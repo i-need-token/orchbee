@@ -16,8 +16,12 @@ import {
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuEntry,
+} from '../types/workbench-action-menu';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** The floating window's move into the layout, as its button and its menu run it. */
@@ -41,6 +45,15 @@ export interface WorkbenchAreaLayout {
 	readonly floatingDock: (terminalContextId: string) => WorkbenchFloatingDockCommand | null;
 	/** The docked Areas the window keeps out of view, which its layout tells as it lays them out. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
+	/**
+	 * The row that maximizes a docked Area of Tabs, or restores it while it is maximized, for that
+	 * Area's menu and for the menu of a Tab of its row; null while it is the Workspace's only docked
+	 * Area of Tabs. A Tab's menu gives `before`, which shows that Tab before its Area grows.
+	 */
+	readonly maximizeRow: (
+		terminalContextId: string,
+		before?: () => void,
+	) => WorkbenchActionMenuCommand | null;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	/** Shows the whole layout again, from the Restore button of the maximized Area's Tab row. */
@@ -59,6 +72,10 @@ export interface WorkbenchAreaLayout {
 }
 
 interface UseWorkbenchAreaLayoutOptions {
+	/** Runs what a Tab's menu row is for once that menu has closed and given the keys back. */
+	readonly afterMenu: WorkbenchFocusRouting['afterMenu'];
+	/** Gives the keys to what the Area that holds them shows. */
+	readonly returnKeyboard: WorkbenchFocusRouting['returnKeyboard'];
 	readonly authority: WorkbenchAuthority;
 	/** Where the docked Areas this window floated whole stood. */
 	readonly floatedAreas: WorkbenchFloatedAreas;
@@ -82,6 +99,7 @@ type MenuSource = Extract<ActionInvocationSource, 'menu'>;
 
 /** The menus and moves of whole Areas in this window, all through the Area commands' Actions. */
 export function useWorkbenchAreaLayout({
+	afterMenu,
 	authority,
 	floatedAreas,
 	hiddenDockedAreas,
@@ -89,6 +107,7 @@ export function useWorkbenchAreaLayout({
 	invokeSelfReporting,
 	maximizedAreas,
 	projectWorkspaceRuntime,
+	returnKeyboard,
 	showsOneArea,
 }: UseWorkbenchAreaLayoutOptions): WorkbenchAreaLayout {
 	const intl = useOrchbeeIntl();
@@ -98,25 +117,44 @@ export function useWorkbenchAreaLayout({
 		projectWorkspaceRuntime
 			.getSnapshot()
 			.workspaces.find((workspace) => workspaceHoldsArea(workspace, terminalContextId));
+	const maximizeRow = useMemoizedFn(
+		(terminalContextId: string, before?: () => void): WorkbenchActionMenuCommand | null => {
+			const workspace = holderOf(terminalContextId);
+			if (!serves || workspace === undefined) return null;
+			const docked = listWorkspaceDockedContexts(workspace);
+			if (docked.length < 2 || !docked.includes(terminalContextId)) return null;
+			const maximized = maximizedAreas.of(workspace.id) === terminalContextId;
+			return {
+				icon: maximized ? 'screen-normal' : 'screen-full',
+				id: 'maximize-area',
+				kind: 'command',
+				label: intl.formatMessage(
+					maximized ? workbenchMessages.areasRestore : workbenchMessages.areasMaximize,
+				),
+				onSelect: () => {
+					const toggle = () =>
+						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source);
+					if (maximized || before === undefined) return toggle();
+					// A Tab's menu still gives the keys back as it closes, to the Tab it opened on. The Tab
+					// comes in front after that, and what it shows then takes the keys, as it does when the
+					// Tab is pressed: a page among them, which never takes them by itself.
+					afterMenu(() => {
+						before();
+						void toggle().completion.then(() => returnKeyboard());
+					});
+					return undefined;
+				},
+			};
+		},
+	);
 	const dockedMenu = useMemoizedFn(
 		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
+			const maximize = maximizeRow(terminalContextId);
 			const workspace = holderOf(terminalContextId);
-			if (!serves || workspace === undefined) return [];
-			const docked = listWorkspaceDockedContexts(workspace);
-			if (docked.length < 2 || !docked.includes(terminalContextId)) return [];
-			const maximized = maximizedAreas.of(workspace.id) === terminalContextId;
+			if (maximize === null || workspace === undefined) return [];
 			return [
 				// In the order a Panel's menu has them: Maximize, the move out, then the red Close.
-				{
-					icon: maximized ? 'screen-normal' : 'screen-full',
-					id: 'maximize-area',
-					kind: 'command',
-					label: intl.formatMessage(
-						maximized ? workbenchMessages.areasRestore : workbenchMessages.areasMaximize,
-					),
-					onSelect: () =>
-						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source),
-				},
+				maximize,
 				{
 					icon: 'open-in-window',
 					id: 'float-area',
@@ -195,6 +233,7 @@ export function useWorkbenchAreaLayout({
 			dockedMenu,
 			floatingDock,
 			hiddenDockedAreas,
+			maximizeRow,
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
 			resizeSplit: serves ? resizeSplit : undefined,
@@ -205,6 +244,7 @@ export function useWorkbenchAreaLayout({
 			dockedMenu,
 			floatingDock,
 			hiddenDockedAreas,
+			maximizeRow,
 			maximizedAreas,
 			moveFileBar,
 			resizeSplit,

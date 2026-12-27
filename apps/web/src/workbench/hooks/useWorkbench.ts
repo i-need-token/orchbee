@@ -1399,6 +1399,7 @@ export function useWorkbench({
 		],
 	);
 	const areaLayout = useWorkbenchAreaLayout({
+		afterMenu: focusRouting.afterMenu,
 		authority: authorityNotice.authority,
 		floatedAreas,
 		hiddenDockedAreas,
@@ -1406,6 +1407,7 @@ export function useWorkbench({
 		invokeSelfReporting: actions.invokeSelfReporting,
 		maximizedAreas,
 		projectWorkspaceRuntime,
+		returnKeyboard: focusRouting.returnKeyboard,
 		showsOneArea,
 	});
 	const areaDrags = useWorkbenchAreaDrags({

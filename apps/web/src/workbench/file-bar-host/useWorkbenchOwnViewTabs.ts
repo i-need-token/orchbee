@@ -137,6 +137,16 @@ export function useWorkbenchOwnViewTabs({
 			}),
 		);
 	});
+	const selectFromMenu = useMemoizedFn((tabId: string) => {
+		if (workspaceId === null) return;
+		const input = { open: { focus: true, pinned: false }, tabId, workspaceId };
+		reportActionOutcome('menu', () =>
+			typedRuntime.execute(WORKBENCH_ACTION_IDS.selectFileOverlayTab, input, {
+				scope: actionScope,
+				source: 'menu',
+			}),
+		);
+	});
 	return React.useMemo(() => {
 		if (workspaceId === null) return null;
 		/** Several of the tabs as an Action that acts on them all names them. */
@@ -173,6 +183,7 @@ export function useWorkbenchOwnViewTabs({
 						invocation,
 					),
 				),
+			selectFromMenu,
 			setPinned: (context, tabIds, pinned) =>
 				followAction(context, actionScope, (invocation) =>
 					typedRuntime.execute(
@@ -195,6 +206,7 @@ export function useWorkbenchOwnViewTabs({
 		ownViewRowMenu,
 		ownViewRows,
 		previewId,
+		selectFromMenu,
 		typedRuntime,
 		unsavedIds,
 		workspaceId,

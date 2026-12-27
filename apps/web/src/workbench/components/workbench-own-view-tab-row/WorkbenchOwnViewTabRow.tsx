@@ -6,6 +6,10 @@ import * as React from 'react';
 import type { WorkbenchOwnViewRowSource } from '../../model/workbench-own-view-row';
 import { WorkbenchOwnViewRow } from '../../model/WorkbenchOwnViewRow';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuEntry,
+} from '../../types/workbench-action-menu';
 import type { WorkbenchOwnViewTabs } from '../../types/workbench-own-view-tabs';
 import { WorkbenchActionContextMenuItems } from '../workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 import { WorkbenchTabBar } from '../workbench-tab-bar/WorkbenchTabBar';
@@ -51,6 +55,14 @@ interface WorkbenchOwnViewTabRowProps extends Pick<
 	| 'titleBar'
 	| 'unsavedContents'
 > {
+	/**
+	 * The row that maximizes this row's docked Area or restores it, for the menu of a Tab that shows a
+	 * view of this window's own, as the menu of every other Tab of the row has it; `before` shows that
+	 * Tab first, with the keys. Absent in the floating window's row, whose window expands instead.
+	 */
+	readonly ownViewMaximizeRow?:
+		| ((before: () => void) => WorkbenchActionMenuCommand | null)
+		| undefined;
 	/** The Tabs of the views this window alone holds; null until it can show any. */
 	readonly ownViewTabs: WorkbenchOwnViewTabs | null;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
@@ -62,6 +74,17 @@ interface WorkbenchOwnViewTabRowProps extends Pick<
 }
 
 const NO_OWN_IDS: ReadonlySet<string> = new Set();
+
+/** A menu's rows with Maximize before the row that moves its Tab out, as every menu with both has them. */
+function withMaximize(
+	rows: readonly WorkbenchActionMenuEntry[],
+	maximize: WorkbenchActionMenuCommand | null,
+): readonly WorkbenchActionMenuEntry[] {
+	if (maximize === null) return rows;
+	const move = rows.findIndex(({ id }) => id === 'move-float');
+	const at = move === -1 ? rows.length : move;
+	return [...rows.slice(0, at), maximize, ...rows.slice(at)];
+}
 
 /**
  * One row of Tabs that holds views of this window's own among those of its Area, such as a new file's
@@ -90,6 +113,7 @@ export function WorkbenchOwnViewTabRow({
 	onSparesSession,
 	onTabDragDetach,
 	onTabsChange,
+	ownViewMaximizeRow,
 	ownViewTabs,
 	panelWorkspaceStore,
 	parentActionScope,
@@ -161,7 +185,10 @@ export function WorkbenchOwnViewTabRow({
 	);
 	const menuItems = useMemoizedFn((tabId: string): React.ReactNode => {
 		if (!ownIds.has(tabId)) return tabMenuItems?.(tabId);
-		const entries = ownViewTabs?.menuRows(tabId) ?? [];
+		const entries = withMaximize(
+			ownViewTabs?.menuRows(tabId) ?? [],
+			ownViewMaximizeRow?.(() => ownViewTabs?.selectFromMenu(tabId)) ?? null,
+		);
 		return entries.length === 0 ? null : <WorkbenchActionContextMenuItems entries={entries} />;
 	});
 	return (

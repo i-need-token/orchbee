@@ -36,6 +36,8 @@ export interface WorkbenchOwnViewTabs {
 	readonly rowMenu: () => readonly WorkbenchActionMenuEntry[];
 	/** Shows one and gives it the keys. */
 	readonly select: (context: ActionExecutionContext, tabId: string) => OwnViewTabsAnswer;
+	/** The same for a row of its Tab's menu, which asks once the menu has closed. */
+	readonly selectFromMenu: (tabId: string) => void;
 	/** Pins or unpins them in the floating window's row. */
 	readonly setPinned: (
 		context: ActionExecutionContext,

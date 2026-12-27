@@ -1018,6 +1018,9 @@ export function Workbench({
 	// Each Area keeps its function while what the rows read stays the same, so its Tab row draws again
 	// only for its own reasons.
 	const tabFloatRow = view.moves?.tabFloatRow;
+	// A docked Tab's Maximize is its Area's, so a row has it where the layout draws several docked Areas;
+	// the mobile layout shows one.
+	const tabMaximizeRow = view.mobileLayout ? undefined : view.areaLayout.maximizeRow;
 	const previewTab = fileOverlay?.previewTab ?? undefined;
 	const fileTabRows = fileOverlay?.panelTabRows;
 	const pagesChangeMachine = authority.webContents !== undefined;
@@ -1090,6 +1093,15 @@ export function Workbench({
 								...(pageProfile === undefined ? [] : [pageProfile]),
 							];
 				const floatRow = tabFloatRow?.(terminalContextId, tabId) ?? null;
+				// Maximize first shows the Tab the menu is of, in front of a view of this window's own.
+				const maximizeRow =
+					tabMaximizeRow?.(terminalContextId, () => {
+						const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+						if (context !== null && context.panelWorkspaceStore.getActiveTabId() !== tabId) {
+							context.tabModel.selectTab(tabId);
+						}
+						projectWorkspaceRuntime.showArea(terminalContextId);
+					}) ?? null;
 				const entries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] = [
 					...(previewTab?.ids.has(tabId) === true
 						? [
@@ -1103,12 +1115,14 @@ export function Workbench({
 								} as const,
 							]
 						: []),
+					// In the order an Area's and a Panel's menus have them: Maximize, then the move out.
+					...(maximizeRow === null ? [] : [maximizeRow]),
 					...(floatRow === null ? [] : [floatRow]),
 					...(machine === undefined ? [] : [machine]),
 					...(contentRows.length === 0
 						? []
 						: [
-								...(floatRow === null
+								...(floatRow === null && maximizeRow === null
 									? []
 									: [{ id: 'content-separator', kind: 'separator' } as const]),
 								...contentRows,
@@ -1128,6 +1142,7 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		shortcutLabelForAction,
 		tabFloatRow,
+		tabMaximizeRow,
 		webPageMenu,
 		webPageProfiles,
 	]);
@@ -1508,6 +1523,7 @@ export function Workbench({
 					place.top && place.start && view.sidebarPresentation !== 'docked'
 				}
 				reserveWindowControlsSpace={place.top && place.end}
+				ownViewMaximizeRow={(before) => view.areaLayout.maximizeRow(terminalContextId, before)}
 				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				panelWorkspaceStore={context.panelWorkspaceStore}
 				runtime={projectWorkspaceRuntime}
