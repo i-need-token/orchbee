@@ -93,14 +93,15 @@ Theme rules:
   collapses the fill onto chrome, current identity keeps a cue that configurable text emphasis
   cannot remove: a stable marker, or an underline across a row whose owner documents the fill as its
   only current cue.
-- `agent-attention`, `agent-done`, and `agent-error` each have one fixed value per polarity,
-  shared by every theme of that polarity: the traffic light on dark themes, and its hues deepened
-  to at least 3:1 on light canvas, chrome, and selected rows on light themes. `terminal-native`
-  takes the values of the known appearance, the person's Light or Dark choice or the settled host
-  polarity, and the dark values while the appearance is unknown. Quantization maps them to the
-  nearest color at each level, which is `Yellow`, `Green`, and `Red` at 16 colors, and to the host
-  default in monochrome, where shape fallbacks keep outcomes distinct. The state's word, wherever it
-  appears, keeps its `status-*` text role.
+- `agent-attention`, `agent-done`, and `agent-error` each have one fixed value per polarity, shared
+  by every theme of that polarity: the traffic light on dark themes, and its hues deepened on light
+  themes. Each holds at least 3:1 on canvas and chrome and 2.5:1 on `surface-current`, which a named
+  theme's colors have to allow. `terminal-native` takes the values of the known appearance, the
+  person's Light or Dark choice or the settled host polarity, and the dark values while the
+  appearance is unknown. Quantization maps them to the nearest color at each level, which is
+  `Yellow`, `Green`, and `Red` at 16 colors, and to the host default in monochrome, where shape
+  fallbacks keep outcomes distinct. The state's word, wherever it appears, keeps its `status-*` text
+  role.
 - `surface-hover`, `surface-pressed`, `surface-selection`, and `surface-current` remain ordered and
   distinguishable after quantization. When a terminal-native or reduced-color mapping cannot
   provide four distinct fills, hover uses the resolver's `REVERSED` band, pressed also bolds the

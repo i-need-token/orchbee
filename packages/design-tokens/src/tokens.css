@@ -672,6 +672,16 @@
 	--ob-sys-color-surface-subtle: var(--ob-ref-color-orchbee-light-ground);
 	--ob-sys-color-surface-raised: var(--ob-ref-color-orchbee-light-surface);
 	--ob-sys-color-surface-overlay: var(--ob-ref-color-orchbee-light-surface);
+	/* What each part of the window lies on. A theme may name any of them; the Orchbee pair keeps
+	   the shell on one ground and the conversation on the canvas. */
+	--ob-sys-color-surface-ground: var(--ob-ref-color-orchbee-light-ground);
+	--ob-sys-color-surface-rail: var(--ob-sys-color-surface-ground);
+	--ob-sys-color-surface-sidebar: var(--ob-sys-color-surface-ground);
+	--ob-sys-color-surface-current: var(--ob-sys-color-surface-overlay);
+	--ob-sys-color-surface-conversation: var(--ob-sys-color-surface-canvas);
+	--ob-sys-color-surface-message: var(--ob-sys-color-surface-subtle);
+	--ob-sys-color-surface-composer: var(--ob-sys-color-surface-overlay);
+	--ob-sys-color-surface-code: var(--ob-sys-color-surface-subtle);
 	--ob-sys-color-surface-inverse: var(--ob-ref-color-neutral-900);
 	--ob-sys-color-surface-hovered: color-mix(
 		in srgb,
@@ -767,6 +777,8 @@
 		var(--ob-ref-color-orchbee-light-text) 7%,
 		transparent
 	);
+	/* The line between the rail and the list beside it; a theme whose two colors part them has none. */
+	--ob-sys-color-border-rail: var(--ob-sys-color-border-subtle);
 	--ob-sys-color-border-default: color-mix(
 		in srgb,
 		var(--ob-ref-color-orchbee-light-text) 10%,
@@ -1503,13 +1515,14 @@
 }
 
 :root,
-[data-drawn-window] {
+[data-theme] {
 	/* What lifts a surface off the shell's ground: a sheet of content, and the smaller thing that is
 	   current there, a Sidebar row or a row's active Tab. Each is the hairline around it and a shadow
 	   of its size, which deepens with the theme's scrim. What is current is small enough for its four
 	   edges to be compared at a glance, so its shadow is soft and nearly even, a little heavier
-	   below: a tight band under the bottom edge alone read as a second line there. A window the
-	   website draws in a color theme of its own works them out again in that theme. */
+	   below: a tight band under the bottom edge alone read as a second line there. A part of the
+	   window that wears a theme of its own, and a window the website draws in one, work them out again
+	   in that theme. */
 	--ob-sys-shadow-sheet:
 		0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
 		0 1px 2px -1px color-mix(in srgb, var(--ob-sys-color-surface-scrim) 18%, transparent);
@@ -1522,7 +1535,7 @@
 	   vanished, and the shadow below was the one edge the row had. */
 	--ob-sys-shadow-current-inset:
 		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
-		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-surface-subtle),
+		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-surface-sidebar),
 		0 1px 3px 0 color-mix(in srgb, var(--ob-sys-color-surface-scrim) 10%, transparent);
 }
 
@@ -1540,6 +1553,14 @@
 	--ob-sys-color-surface-subtle: var(--ob-ref-color-neutral-900);
 	--ob-sys-color-surface-raised: var(--ob-ref-color-orchbee-dark-surface);
 	--ob-sys-color-surface-overlay: var(--ob-ref-color-neutral-800);
+	--ob-sys-color-surface-ground: var(--ob-ref-color-neutral-900);
+	--ob-sys-color-surface-rail: var(--ob-sys-color-surface-ground);
+	--ob-sys-color-surface-sidebar: var(--ob-sys-color-surface-ground);
+	--ob-sys-color-surface-current: var(--ob-sys-color-surface-overlay);
+	--ob-sys-color-surface-conversation: var(--ob-sys-color-surface-canvas);
+	--ob-sys-color-surface-message: var(--ob-sys-color-surface-subtle);
+	--ob-sys-color-surface-composer: var(--ob-sys-color-surface-overlay);
+	--ob-sys-color-surface-code: var(--ob-sys-color-surface-subtle);
 	--ob-sys-color-surface-inverse: var(--ob-ref-color-neutral-50);
 	--ob-sys-color-surface-hovered: color-mix(
 		in srgb,
@@ -1596,6 +1617,7 @@
 	--ob-sys-color-icon-hover: var(--ob-ref-color-neutral-50);
 	--ob-sys-color-icon-disabled: var(--ob-ref-color-neutral-600);
 	--ob-sys-color-border-subtle: var(--ob-ref-color-neutral-0-alpha-10);
+	--ob-sys-color-border-rail: var(--ob-sys-color-border-subtle);
 	--ob-sys-color-border-default: var(--ob-ref-color-neutral-0-alpha-15);
 	--ob-sys-color-border-strong: var(--ob-ref-color-neutral-0-alpha-20);
 	--ob-sys-color-border-focus: oklch(from var(--ob-ref-color-orchbee-dark-accent) 0.68 c h);

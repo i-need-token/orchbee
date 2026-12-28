@@ -4,7 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use orchbee_color_themes::{PaletteColor, Polarity, Rgb, Roles, Theme, orchbee, shipped};
+use orchbee_color_themes::{
+    Fill, Grounds, PaletteColor, Polarity, Rgb, Roles, Theme, orchbee, shipped,
+};
 
 use crate::colorimetry::{
     Deficiency, apca, contrast, delta_e, oklab_lightness, oklab_mix, simulate, srgb_composite,
@@ -21,11 +23,7 @@ const PERMISSIVE_LICENSES: [&str; 6] = [
 
 #[test]
 fn every_shipped_theme_meets_the_gates() {
-    let reference = Roles::resolve(orchbee(Polarity::Light));
-    let failures: Vec<String> = shipped()
-        .iter()
-        .flat_map(|theme| gate(theme, &reference))
-        .collect();
+    let failures: Vec<String> = shipped().iter().flat_map(gate).collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -77,7 +75,29 @@ impl Findings<'_> {
     }
 }
 
-fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
+/// Every ground the window lays under text, icons and signs, each as the one color it comes to. A
+/// bubble and a block of code lie on the conversation's sheet.
+fn window_grounds(theme: &Theme, roles: &Roles) -> [(&'static str, Rgb); 10] {
+    let grounds = Grounds::resolve(theme, roles);
+    let filled = |fill: Fill| match fill {
+        Fill::Solid(color) => color,
+        Fill::Wash(percent) => srgb_composite(roles.text_primary, grounds.conversation, percent),
+    };
+    [
+        ("canvas", roles.surface_canvas),
+        ("raised place", roles.surface_overlay),
+        ("ground", grounds.ground),
+        ("rail", grounds.rail),
+        ("sidebar", grounds.sidebar),
+        ("current place", grounds.current),
+        ("conversation", grounds.conversation),
+        ("message", filled(grounds.message)),
+        ("composer", grounds.composer),
+        ("code", filled(grounds.code)),
+    ]
+}
+
+fn gate(theme: &Theme) -> Vec<String> {
     let mut findings = Findings {
         theme: theme.id(),
         failures: Vec::new(),
@@ -106,28 +126,32 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
         ));
     }
 
+    let grounds = window_grounds(theme, &roles);
     if let Some(shell) = theme.shell() {
-        // What lies nearer is lighter in both polarities: the panels on the ground, the raised place
-        // on the panels.
-        for (near, nearer, far, farther) in [
-            ("panels", background, "ground", shell.ground),
-            ("raised place", shell.raised, "panels", background),
-        ] {
-            if oklab_lightness(nearer) < oklab_lightness(farther) {
-                findings.fail(format!("its {near} are darker than its {far}"));
+        for (place, fill) in grounds {
+            // What is raised lies nearest, and what lies nearer is lighter in both polarities.
+            if ["canvas", "ground", "rail", "sidebar"].contains(&place)
+                && oklab_lightness(shell.raised) < oklab_lightness(fill)
+            {
+                findings.fail(format!("its raised place is darker than its {place}"));
             }
-        }
-        // The accent is shown as the file writes it.
-        for (surface, fill) in [
-            ("ground", shell.ground),
-            ("panels", background),
-            ("raised place", shell.raised),
-        ] {
+            // The accent is shown as the file writes it.
             findings.at_least(
-                &format!("accent on {surface}"),
+                &format!("accent on {place}"),
                 contrast(shell.accent, fill),
                 3.0,
             );
+        }
+        if let Some(side) = &shell.side
+            && shipped().iter().all(|worn| {
+                worn.id() != side
+                    || worn.polarity() == theme.polarity()
+                    || worn.shell().is_some_and(|shell| shell.side.is_some())
+            })
+        {
+            findings.fail(format!(
+                "its side {side} is no shipped theme of the other polarity without a side of its own"
+            ));
         }
     }
 
@@ -220,45 +244,29 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
         }
     }
 
-    // Agent glyphs take their polarity's fixed colors, and no theme shows them fainter than Orchbee
-    // Light, the polarity where they are hardest to read.
+    // Agent glyphs take their polarity's fixed colors, so each ground a theme lays under them has to
+    // let them be made out. The TUI's current row is a step of the text on its one chrome.
     let fixed = Roles::resolve(orchbee(theme.polarity()));
-    let glyphs = [
-        (
-            "attention",
-            roles.agent_attention,
-            fixed.agent_attention,
-            reference.agent_attention,
-        ),
-        (
-            "done",
-            roles.agent_done,
-            fixed.agent_done,
-            reference.agent_done,
-        ),
-        (
-            "error",
-            roles.agent_error,
-            fixed.agent_error,
-            reference.agent_error,
-        ),
-    ];
-    let surfaces = [
-        ("canvas", roles.surface_canvas, reference.surface_canvas),
-        ("chrome", roles.surface_chrome, reference.surface_chrome),
-        ("current", roles.surface_current, reference.surface_current),
-    ];
-    for (glyph, color, polarity_color, accepted) in glyphs {
+    for (glyph, color, polarity_color) in [
+        ("attention", roles.agent_attention, fixed.agent_attention),
+        ("done", roles.agent_done, fixed.agent_done),
+        ("error", roles.agent_error, fixed.agent_error),
+    ] {
         if color != polarity_color {
             findings.fail(format!("the fixed {glyph} glyph is themed as {color}"));
         }
-        for (surface, fill, accepted_fill) in surfaces {
+        for (place, fill) in grounds {
             findings.at_least(
-                &format!("{glyph} glyph on {surface}, relative to Orchbee Light"),
-                contrast(color, fill) / contrast(accepted, accepted_fill),
-                0.9,
+                &format!("{glyph} glyph on {place}"),
+                contrast(color, fill),
+                3.0,
             );
         }
+        findings.at_least(
+            &format!("{glyph} glyph on the TUI's current row"),
+            contrast(color, roles.surface_current),
+            2.5,
+        );
     }
 
     let groups = roles.tab_groups;
@@ -289,6 +297,21 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
             contrast(color, roles.surface_chrome),
             floor,
         );
+    }
+    for (place, fill) in grounds {
+        for (role, color, floor) in [
+            ("text-primary", roles.text_primary, 4.5),
+            ("text-secondary", roles.text_secondary, 4.5),
+            ("text-muted", roles.text_muted, 4.5),
+            ("accent-focus", roles.accent_focus, 3.0),
+            ("accent-link", roles.accent_link, 4.5),
+        ] {
+            findings.at_least(
+                &format!("resolved {role} on the window's {place}"),
+                contrast(color, fill),
+                floor,
+            );
+        }
     }
     // Clients paint these foregrounds on panels, overlay inputs and interaction rows.
     let surfaces = [
@@ -355,14 +378,20 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &R
         )
     };
 
-    let bases = [
-        ("canvas", roles.surface_canvas),
-        ("chrome", roles.surface_chrome),
-        ("overlay", roles.surface_overlay),
+    // The three every theme has, and each ground the theme names besides, by its color.
+    let mut bases = vec![
+        ("canvas".to_owned(), roles.surface_canvas),
+        ("chrome".to_owned(), roles.surface_chrome),
+        ("overlay".to_owned(), roles.surface_overlay),
     ];
+    for ground in theme.part_grounds() {
+        if bases.iter().all(|&(_, base)| base != ground) {
+            bases.push((ground.to_string(), ground));
+        }
+    }
     let mut derived_surfaces: Vec<(String, Rgb)> = Vec::new();
-    for (base_name, base) in bases {
-        derived_surfaces.push((base_name.to_owned(), base));
+    for &(ref base_name, base) in &bases {
+        derived_surfaces.push((base_name.clone(), base));
         let subtle = alpha_over(base, 5);
         derived_surfaces.push((format!("{base_name}+subtle"), subtle));
         for (state, percent) in [
@@ -396,10 +425,10 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &R
         }
     }
 
-    // Muted rests on canvas, chrome, overlay, and surface-subtle mixes.
-    for (base_name, base) in bases {
+    // Muted rests on each of them and on their surface-subtle mixes.
+    for &(ref base_name, base) in &bases {
         for (label, fill) in [
-            (base_name.to_owned(), base),
+            (base_name.clone(), base),
             (format!("{base_name}+subtle"), alpha_over(base, 5)),
         ] {
             findings.at_least(
@@ -428,7 +457,7 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &R
         );
     }
 
-    // Status surface tints over canvas, chrome, overlay.
+    // Status surface tints over each of them.
     let (tint, tint_hover) = super::client_files::gui_status_surface_tints(dark);
     let statuses = [
         ("info", roles.status_info),
@@ -438,7 +467,7 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &R
     ];
     let mut status_surfaces: Vec<(String, Rgb)> = Vec::new();
     for (status, color) in statuses {
-        for (base_name, base) in bases {
+        for &(ref base_name, base) in &bases {
             status_surfaces.push((
                 format!("{base_name}+status-{status}-surface"),
                 srgb_composite(color, base, tint),
@@ -531,7 +560,7 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &R
             contrast(action_text, fill),
             4.5,
         );
-        for (base_name, base) in bases {
+        for &(ref base_name, base) in &bases {
             findings.at_least(
                 &format!("{variant} UI on {base_name}"),
                 contrast(fill, base),

@@ -352,7 +352,19 @@ describe('design tokens', () => {
 			const system = (name: string) => parseCssColor(`var(--ob-sys-color-${name})`, colors);
 			const color = (name: string) => system(`surface-${name}`);
 			const canvas = color('canvas').rgb;
-			for (const surface of ['canvas', 'subtle', 'raised', 'overlay']) {
+			for (const surface of [
+				'canvas',
+				'subtle',
+				'raised',
+				'overlay',
+				'ground',
+				'rail',
+				'sidebar',
+				'conversation',
+				'message',
+				'composer',
+				'code',
+			]) {
 				const beneath = paintOver(color(surface), canvas);
 				const step = (name: string) => contrastRatio(paintOver(color(name), beneath), beneath);
 				const place = `${theme} ${surface}`;
@@ -396,6 +408,14 @@ describe('design tokens', () => {
 			'--ob-sys-color-surface-disabled',
 			'--ob-sys-color-surface-scrim',
 			'--ob-sys-color-surface-scrim-subtle',
+			'--ob-sys-color-surface-ground',
+			'--ob-sys-color-surface-rail',
+			'--ob-sys-color-surface-sidebar',
+			'--ob-sys-color-surface-current',
+			'--ob-sys-color-surface-conversation',
+			'--ob-sys-color-surface-message',
+			'--ob-sys-color-surface-composer',
+			'--ob-sys-color-surface-code',
 			'--ob-sys-color-text-heading',
 			'--ob-sys-color-text-label',
 			'--ob-sys-color-text-placeholder',
@@ -406,6 +426,7 @@ describe('design tokens', () => {
 			'--ob-sys-color-icon-disabled',
 			'--ob-sys-color-border-selected',
 			'--ob-sys-color-border-disabled',
+			'--ob-sys-color-border-rail',
 			'--ob-sys-color-scrollbar-track',
 			'--ob-sys-color-scrollbar-thumb',
 			'--ob-sys-color-scrollbar-thumb-hover',

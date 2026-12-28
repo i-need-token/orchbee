@@ -13,9 +13,9 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use orchbee_color_themes::{Polarity, Rgb, Roles, Theme, orchbee, shipped};
+use orchbee_color_themes::{Fill, Grounds, Polarity, Rgb, Roles, Theme, orchbee, shipped};
 
-use crate::colorimetry::{contrast, srgb_composite};
+use crate::colorimetry::{contrast, oklab_chroma};
 
 const CSS_PATH: &str = "packages/design-tokens/src/color-themes.generated.css";
 const TERMINAL_PATH: &str = "packages/terminal/src/color-themes/color-themes.generated.ts";
@@ -204,11 +204,12 @@ fn declaration(text: &mut String, name: &str, value: &str) {
 /// shifting text, link, and status foregrounds toward white on dark themes and black on light
 /// themes, and shifting primary-action fill states away from their label. A theme with its own
 /// shell is laid out as the Orchbee pair is: its panels take the canvas color and lie on its
-/// ground, and its edges and quiet fills are washes of its ink. The brand honey, the scrims, the
-/// Panels' overlay scrollbar thumb, and every Agent status glyph color keep their polarity's
-/// hand-authored reference.
+/// ground, and its edges are washes of its ink. The brand honey, the scrims, the Panels' overlay
+/// scrollbar thumb, and every Agent status glyph color keep their polarity's hand-authored
+/// reference.
 fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     let roles = Roles::resolve(theme);
+    let grounds = Grounds::resolve(theme, &roles);
     let dark = theme.polarity() == Polarity::Dark;
     let fixed = |light: &str, dark_value: &str| {
         format!(
@@ -251,6 +252,8 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     let disabled = toward(roles.text_muted, 55, &chrome);
     let [guide, divider, strong] = match (own, dark) {
         (true, true) => [12, 17, 23].map(alpha),
+        // Where the ground is nearly the color of the panels, their edges alone part them.
+        (true, false) if grounds.flat => [10, 14, 18].map(alpha),
         (true, false) => [7, 10, 18].map(alpha),
         (false, _) => [
             roles.frame_guide,
@@ -259,10 +262,15 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ]
         .map(|c| c.to_string()),
     };
-    let (ground, panel) = if own {
-        (chrome.clone(), canvas.clone())
+    let panel = if own { canvas.clone() } else { chrome.clone() };
+    let filled = |fill: Fill| match fill {
+        Fill::Solid(color) => color.to_string(),
+        Fill::Wash(percent) => alpha(percent),
+    };
+    let rail_edge = if grounds.rail_apart {
+        "transparent".to_owned()
     } else {
-        (alpha(5), chrome.clone())
+        guide.clone()
     };
     let (hovered, selected) = if own && dark { (6, 10) } else { (8, 11) };
     let focus = roles.accent_focus.to_string();
@@ -287,9 +295,17 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ("brand-on-accent", fixed("neutral-950", "neutral-950")),
         ("surface-canvas", canvas),
         ("surface-inactive", alpha(6)),
-        ("surface-subtle", ground),
+        ("surface-subtle", filled(grounds.subtle)),
         ("surface-raised", panel),
         ("surface-overlay", roles.surface_overlay.to_string()),
+        ("surface-ground", grounds.ground.to_string()),
+        ("surface-rail", grounds.rail.to_string()),
+        ("surface-sidebar", grounds.sidebar.to_string()),
+        ("surface-current", grounds.current.to_string()),
+        ("surface-conversation", grounds.conversation.to_string()),
+        ("surface-message", filled(grounds.message)),
+        ("surface-composer", grounds.composer.to_string()),
+        ("surface-code", filled(grounds.code)),
         ("surface-inverse", primary.clone()),
         ("surface-hovered", alpha(hovered)),
         ("surface-pressed", alpha(14)),
@@ -317,6 +333,7 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ("icon-hover", primary.clone()),
         ("icon-disabled", disabled.clone()),
         ("border-subtle", guide.clone()),
+        ("border-rail", rail_edge),
         ("border-default", divider),
         ("border-strong", strong),
         ("border-focus", focus.clone()),
@@ -472,11 +489,21 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     colors
 }
 
-/// What the GUI paints under a theme: its ground, its panels, its raised place and its body text.
-/// `tokens.css` writes the Orchbee pair's by hand, and the GUI's theme color test holds these to it.
-fn window_colors(theme: &Theme) -> [Rgb; 4] {
+/// What the GUI paints under a theme, for a color that has to be told from it or read on it.
+struct WindowColors {
+    ground: Rgb,
+    panel: Rgb,
+    raised: Rgb,
+    ink: Rgb,
+    /// The further grounds the theme names for parts of the window, each once.
+    others: Vec<Rgb>,
+}
+
+/// `tokens.css` writes the Orchbee pair's colors by hand, and the GUI's theme color test holds these
+/// to it.
+fn window_colors(theme: &Theme) -> WindowColors {
     if is_default(theme) {
-        return match theme.polarity() {
+        let [ground, panel, raised, ink] = match theme.polarity() {
             Polarity::Light => [0xf3_f1_ed, 0xfc_fc_fc, 0xfc_fc_fc, 0x14_14_14],
             Polarity::Dark => [0x17_17_17, 0x1e_1e_1e, 0x26_26_26, 0xfa_fa_fa],
         }
@@ -484,17 +511,47 @@ fn window_colors(theme: &Theme) -> [Rgb; 4] {
             let [_, red, green, blue] = packed.to_be_bytes();
             Rgb::new(red, green, blue)
         });
+        return WindowColors {
+            ground,
+            panel,
+            raised,
+            ink,
+            others: Vec::new(),
+        };
     }
     let roles = Roles::resolve(theme);
-    let (ground, panel) = if theme.shell().is_some() {
-        (roles.surface_chrome, roles.surface_canvas)
+    let ground = Grounds::resolve(theme, &roles).ground;
+    let panel = if theme.shell().is_some() {
+        roles.surface_canvas
     } else {
-        (
-            srgb_composite(roles.text_primary, roles.surface_canvas, 5),
-            roles.surface_chrome,
-        )
+        roles.surface_chrome
     };
-    [ground, panel, roles.surface_overlay, roles.text_primary]
+    let raised = roles.surface_overlay;
+    let mut others = Vec::new();
+    for color in theme.part_grounds() {
+        if ![ground, panel, raised].contains(&color) && !others.contains(&color) {
+            others.push(color);
+        }
+    }
+    WindowColors {
+        ground,
+        panel,
+        raised,
+        ink: roles.text_primary,
+        others,
+    }
+}
+
+/// Where the GUI lists a theme: the ports apart from Orchbee's own, and among those the ones whose
+/// ground reads as a gray apart from the ones whose ground has a hue.
+fn group(theme: &Theme, ground: Rgb) -> &'static str {
+    if !is_default(theme) && theme.shell().is_none() {
+        "classic"
+    } else if oklab_chroma(ground) < 0.0075 {
+        "neutral"
+    } else {
+        "tinted"
+    }
 }
 
 fn terminal_module(themes: &[&Theme]) -> String {
@@ -527,6 +584,8 @@ fn terminal_module(themes: &[&Theme]) -> String {
 fn terminal_theme(text: &mut String, theme: &Theme, depth: usize) {
     let indent = "\t".repeat(depth + 1);
     let roles = Roles::resolve(theme);
+    let window = window_colors(theme);
+    let side = theme.shell().and_then(|shell| shell.side.as_deref());
     let canvas = theme.canvas();
     let selection_foreground = canvas
         .selection_foreground
@@ -536,9 +595,10 @@ fn terminal_theme(text: &mut String, theme: &Theme, depth: usize) {
         ("id", format!("'{}'", theme.id())),
         ("family", format!("'{}'", theme.family())),
         ("polarity", format!("'{}'", polarity_name(theme.polarity()))),
+        ("group", format!("'{}'", group(theme, window.ground))),
         (
-            "classic",
-            (!is_default(theme) && theme.shell().is_none()).to_string(),
+            "side",
+            side.map_or_else(|| "null".to_owned(), |side| format!("'{side}'")),
         ),
         ("background", hex_literal(canvas.background)),
         ("foreground", hex_literal(canvas.foreground)),
@@ -550,12 +610,16 @@ fn terminal_theme(text: &mut String, theme: &Theme, depth: usize) {
         text.push_str(&format!("{indent}{key}: {value},\n"));
     }
     text.push_str(&format!("{indent}window: {{\n"));
-    for (key, color) in ["ground", "panel", "raised", "ink"]
-        .iter()
-        .zip(window_colors(theme))
-    {
+    for (key, color) in [
+        ("ground", window.ground),
+        ("panel", window.panel),
+        ("raised", window.raised),
+        ("ink", window.ink),
+    ] {
         text.push_str(&format!("{indent}\t{key}: {},\n", hex_literal(color)));
     }
+    let others: Vec<String> = window.others.into_iter().map(hex_literal).collect();
+    text.push_str(&format!("{indent}\tothers: [{}],\n", others.join(", ")));
     text.push_str(&format!("{indent}}},\n"));
     text.push_str(&format!("{indent}ansi: {{\n"));
     for (key, color) in ANSI_KEYS.iter().zip(theme.ansi()) {

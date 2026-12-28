@@ -1,6 +1,7 @@
-//! Validated theme data: identity, declared polarity, provenance, shell and canvas colors, and ANSI
-//! 0-15, where every correctable slot keeps the value its gated correction replaced. Parsing rejects
-//! a malformed file; whether a theme meets the legibility gates is the gate test's question.
+//! Validated theme data: identity, declared polarity, provenance, the grounds around the terminal, the
+//! canvas colors, and ANSI 0-15, where every correctable slot keeps the value its gated correction
+//! replaced. Parsing rejects a malformed file; whether a theme meets the legibility gates is the gate
+//! test's question.
 
 use std::fmt;
 
@@ -62,14 +63,34 @@ pub struct Canvas {
 
 /// The colors of what stands around the terminal, for a theme that names its own. A theme without
 /// them has its shell derived from the canvas and its accent from ANSI 4.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Shell {
     /// The ground the panels lie on.
     pub ground: Rgb,
+    /// The narrow bar at the window's edge; absent, it lies on the ground.
+    pub rail: Option<Rgb>,
+    /// The list beside the narrow bar; absent, it lies on the ground.
+    pub sidebar: Option<Rgb>,
     /// The raised place: the current row of a list, menus, and dialogs.
     pub raised: Rgb,
     /// What acts or is chosen, until a person chooses a theme color of their own.
     pub accent: Rgb,
+    /// The id of the shipped theme of the other polarity that the narrow bar and the list beside it
+    /// wear, in place of this one. It then names neither `rail` nor `sidebar`.
+    pub side: Option<String>,
+}
+
+/// The grounds of a conversation that a theme names; each absent one follows the shell and the canvas.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Conversation {
+    /// The sheet the conversation lies on.
+    pub background: Option<Rgb>,
+    /// The bubble of what the person wrote.
+    pub message: Option<Rgb>,
+    /// The box the person writes in.
+    pub composer: Option<Rgb>,
+    /// Blocks of code, output and changed files inside an answer.
+    pub code: Option<Rgb>,
 }
 
 /// Where a ported theme's values come from, pinned for re-verification.
@@ -95,6 +116,7 @@ pub struct Theme {
     family: String,
     polarity: Polarity,
     shell: Option<Shell>,
+    conversation: Conversation,
     canvas: Canvas,
     ansi: [PaletteColor; 16],
     source: Option<Source>,
@@ -129,6 +151,30 @@ impl Theme {
     #[must_use]
     pub const fn shell(&self) -> Option<&Shell> {
         self.shell.as_ref()
+    }
+
+    /// The grounds the theme names for a conversation.
+    #[must_use]
+    pub const fn conversation(&self) -> &Conversation {
+        &self.conversation
+    }
+
+    /// The colors `[shell]` and `[conversation]` give to single parts of the window, beyond the ground,
+    /// the raised place and the canvas that every theme has.
+    pub fn part_grounds(&self) -> impl Iterator<Item = Rgb> {
+        let Conversation {
+            background,
+            message,
+            composer,
+            code,
+        } = self.conversation;
+        let (rail, sidebar) = self
+            .shell
+            .as_ref()
+            .map_or((None, None), |shell| (shell.rail, shell.sidebar));
+        [rail, sidebar, background, message, composer, code]
+            .into_iter()
+            .flatten()
     }
 
     /// The terminal canvas colors.
@@ -197,6 +243,11 @@ impl Theme {
                 PolarityFile::Dark => Polarity::Dark,
             },
             shell: file.shell.map(ShellFile::admit).transpose()?,
+            conversation: file
+                .conversation
+                .map(ConversationFile::admit)
+                .transpose()?
+                .unwrap_or_default(),
             canvas: Canvas {
                 background: color("canvas.background", &file.canvas.background)?,
                 foreground: color("canvas.foreground", &file.canvas.foreground)?,
@@ -241,8 +292,8 @@ impl Theme {
 pub enum ThemeFileError {
     /// Not TOML, a missing or unknown key, or a value of the wrong shape, with the parser's message.
     Syntax(String),
-    /// The named field holds a malformed color, identifier, text, URL, or a correction that
-    /// changes nothing.
+    /// The named field holds a malformed color, identifier, text, or URL, a correction that changes
+    /// nothing, or a side beside colors that it leaves without a use.
     Invalid(&'static str),
 }
 
@@ -259,6 +310,10 @@ impl std::error::Error for ThemeFileError {}
 
 fn color(field: &'static str, text: &str) -> Result<Rgb, ThemeFileError> {
     Rgb::parse_hex(text).ok_or(ThemeFileError::Invalid(field))
+}
+
+fn optional_color(field: &'static str, text: Option<&str>) -> Result<Option<Rgb>, ThemeFileError> {
+    text.map(|text| color(field, text)).transpose()
 }
 
 fn is_kebab_case(value: &str) -> bool {
@@ -280,6 +335,7 @@ struct ThemeFile {
     polarity: PolarityFile,
     source: Option<SourceFile>,
     shell: Option<ShellFile>,
+    conversation: Option<ConversationFile>,
     canvas: CanvasFile,
     ansi: AnsiFile,
 }
@@ -305,16 +361,50 @@ struct SourceFile {
 #[serde(deny_unknown_fields)]
 struct ShellFile {
     ground: String,
+    rail: Option<String>,
+    sidebar: Option<String>,
     raised: String,
     accent: String,
+    side: Option<String>,
 }
 
 impl ShellFile {
     fn admit(self) -> Result<Shell, ThemeFileError> {
-        Ok(Shell {
+        let shell = Shell {
             ground: color("shell.ground", &self.ground)?,
+            rail: optional_color("shell.rail", self.rail.as_deref())?,
+            sidebar: optional_color("shell.sidebar", self.sidebar.as_deref())?,
             raised: color("shell.raised", &self.raised)?,
             accent: color("shell.accent", &self.accent)?,
+            side: self.side,
+        };
+        // Both places wear the side's own colors, so a color for either would never be seen.
+        let unseen = shell.rail.is_some() || shell.sidebar.is_some();
+        match &shell.side {
+            Some(side) if unseen || !is_kebab_case(side) => {
+                Err(ThemeFileError::Invalid("shell.side"))
+            }
+            _ => Ok(shell),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConversationFile {
+    background: Option<String>,
+    message: Option<String>,
+    composer: Option<String>,
+    code: Option<String>,
+}
+
+impl ConversationFile {
+    fn admit(self) -> Result<Conversation, ThemeFileError> {
+        Ok(Conversation {
+            background: optional_color("conversation.background", self.background.as_deref())?,
+            message: optional_color("conversation.message", self.message.as_deref())?,
+            composer: optional_color("conversation.composer", self.composer.as_deref())?,
+            code: optional_color("conversation.code", self.code.as_deref())?,
         })
     }
 }

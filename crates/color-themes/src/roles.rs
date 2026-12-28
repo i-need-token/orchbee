@@ -7,8 +7,8 @@
 use crate::{Polarity, Rgb, Theme, contrast, oklab};
 
 /// The needs-attention, completed and failed glyph colors of every theme of `polarity`. Dark themes
-/// take the macOS window-control traffic light; light themes take its hues deepened to 3:1 on
-/// light canvas, chrome and selected rows, where the traffic light reads at 1.3–2.9:1.
+/// take the macOS window-control traffic light; light themes take its hues deepened to 3:1 on every
+/// ground a light theme lays out, where the traffic light reads at 1.3–2.9:1.
 #[must_use]
 pub const fn agent_colors(polarity: Polarity) -> [Rgb; 3] {
     match polarity {
@@ -258,9 +258,15 @@ impl Roles {
             crate::PaletteColor::value,
         );
         let (tint_rest, tint_hover) = Self::status_surface_tints(theme.polarity());
-        let resting = [background, chrome, overlay];
+        // What text and controls rest on: the three every theme has, and each ground it names besides.
+        let mut resting = vec![background, chrome, overlay];
+        for ground in theme.part_grounds() {
+            if !resting.contains(&ground) {
+                resting.push(ground);
+            }
+        }
         let subtle_over = |base| srgb_composite(foreground, base, 5);
-        let gui_alphas = resting.into_iter().flat_map(|base| {
+        let gui_alphas = resting.iter().flat_map(|&base| {
             let subtle = subtle_over(base);
             [5, 6, 8, 11, 14]
                 .into_iter()
@@ -292,9 +298,9 @@ impl Roles {
         };
         let on_tinted = |initial: Rgb| -> Rgb {
             let mut color = on_surfaces(initial, BODY_FLOOR);
-            // Status fills mix `color` itself over canvas/chrome/overlay; iterate to a fixed point.
+            // Status fills mix `color` itself over what it rests on; iterate to a fixed point.
             for _ in 0..4 {
-                for base in resting {
+                for &base in &resting {
                     for percent in [tint_rest, tint_hover] {
                         color = contrast::raise(
                             color,
@@ -313,7 +319,7 @@ impl Roles {
         let status_fills: Vec<Rgb> = [status_info, status_success, status_warning, status_error]
             .into_iter()
             .flat_map(|fill| {
-                resting.into_iter().flat_map(move |base| {
+                resting.iter().flat_map(move |&base| {
                     [tint_rest, tint_hover]
                         .into_iter()
                         .map(move |percent| srgb_composite(fill, base, percent))
@@ -339,20 +345,18 @@ impl Roles {
             toward_chrome(quiet.map_or(0.28, |(secondary, _)| secondary)),
             BODY_FLOOR,
         );
-        let muted_surfaces = [
-            background,
-            chrome,
-            overlay,
-            subtle_over(background),
-            subtle_over(chrome),
-            subtle_over(overlay),
-        ];
+        let muted_surfaces: Vec<Rgb> = resting
+            .iter()
+            .copied()
+            .chain(resting.iter().copied().map(subtle_over))
+            .chain(current_place(theme, foreground))
+            .collect();
         let text_muted = quiet.map_or_else(
             || quietest_toward(text_secondary, chrome, BODY_FLOOR, &muted_surfaces),
             |(_, muted)| {
                 muted_surfaces
-                    .into_iter()
-                    .fold(toward_chrome(muted), |color, surface| {
+                    .iter()
+                    .fold(toward_chrome(muted), |color, &surface| {
                         contrast::raise(color, surface, BODY_FLOOR)
                     })
             },
@@ -436,7 +440,7 @@ impl Roles {
                     Polarity::Light => foreground,
                     Polarity::Dark => chrome,
                 };
-                labeled_fill(shell.accent, resting, dark_label)
+                labeled_fill(shell.accent, &resting, dark_label)
             });
         Self {
             surface_canvas: background,
@@ -498,7 +502,24 @@ impl Roles {
     }
 }
 
-fn srgb_composite(foreground: Rgb, background: Rgb, opacity_percent: u8) -> Rgb {
+/// What is current on the window's ground, a row of the list or the Tab in front, for a theme whose
+/// raised place is not told from one of the grounds it stands on: a wash of `ink` over the list.
+/// `None` leaves it to the raised place.
+pub(crate) fn current_place(theme: &Theme, ink: Rgb) -> Option<Rgb> {
+    let shell = theme.shell()?;
+    let sidebar = shell.sidebar.unwrap_or(shell.ground);
+    let rail = shell.rail.unwrap_or(shell.ground);
+    let raised = [rail, sidebar, shell.ground]
+        .into_iter()
+        .all(|ground| contrast::ratio(ground, shell.raised) >= contrast::APART);
+    let share = match theme.polarity() {
+        Polarity::Light => 11,
+        Polarity::Dark => 10,
+    };
+    (!raised).then(|| srgb_composite(ink, sidebar, share))
+}
+
+pub(crate) fn srgb_composite(foreground: Rgb, background: Rgb, opacity_percent: u8) -> Rgb {
     let p = u16::from(opacity_percent);
     let channel = |fg: u8, bg: u8| {
         let mixed = (u16::from(fg) * p + u16::from(bg) * (100 - p) + 50) / 100;
@@ -514,14 +535,14 @@ fn srgb_composite(foreground: Rgb, background: Rgb, opacity_percent: u8) -> Rgb 
 /// An action's fill in `accent` and the label it carries: the accent, or its tone at most
 /// [`WHITE_LABEL_STEP`] deeper, under white, and otherwise the accent under `dark_label`. The GUI
 /// applies the same rule to a color a person chooses.
-fn labeled_fill(accent: Rgb, places: [Rgb; 3], dark_label: Rgb) -> (Rgb, Rgb) {
-    let line = places.into_iter().fold(accent, |color, place| {
+fn labeled_fill(accent: Rgb, places: &[Rgb], dark_label: Rgb) -> (Rgb, Rgb) {
+    let line = places.iter().fold(accent, |color, &place| {
         contrast::raise(color, place, NON_TEXT_FLOOR)
     });
     let deeper = contrast::raise(line, WHITE, BODY_FLOOR);
     let step = oklab::to_oklab(line).l - oklab::to_oklab(deeper).l;
-    let holds = |place| contrast::ratio(deeper, place) >= NON_TEXT_FLOOR;
-    if step <= WHITE_LABEL_STEP && places.into_iter().all(holds) {
+    let holds = |&place: &Rgb| contrast::ratio(deeper, place) >= NON_TEXT_FLOOR;
+    if step <= WHITE_LABEL_STEP && places.iter().all(holds) {
         (deeper, WHITE)
     } else {
         (contrast::raise(line, dark_label, BODY_FLOOR), dark_label)

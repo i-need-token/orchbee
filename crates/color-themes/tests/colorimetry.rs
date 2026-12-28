@@ -224,6 +224,12 @@ pub(crate) fn oklab_lightness(color: Rgb) -> f64 {
     to_oklab(color)[0]
 }
 
+/// How far a color is from the gray of its lightness in OKLab, `0.0` for a gray itself.
+pub(crate) fn oklab_chroma(color: Rgb) -> f64 {
+    let [_, a, b] = to_oklab(color);
+    a.hypot(b)
+}
+
 fn assert_close(actual: f64, expected: f64, tolerance: f64, what: &str) {
     assert!(
         (actual - expected).abs() <= tolerance,

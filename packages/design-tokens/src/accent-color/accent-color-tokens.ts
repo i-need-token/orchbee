@@ -28,6 +28,8 @@ interface AccentColorTheme {
 		readonly raised: number;
 		/** The color of body text. */
 		readonly ink: number;
+		/** Each further color a part of the window lies on. */
+		readonly others?: readonly number[];
 	};
 }
 
@@ -76,7 +78,9 @@ export function accentColorTokens(
 ): AccentColorTokens {
 	const dark = polarity === 'dark';
 	const ink = hex(window.ink);
-	const places = [window.ground, window.panel, window.raised].map((place) => channels(hex(place)));
+	const places = [window.ground, window.panel, window.raised, ...(window.others ?? [])].map(
+		(place) => channels(hex(place)),
+	);
 	const surfaces = [...places, ...places.map((place) => over(channels(ink), ROW_WASH, place))];
 	const gray = toOklch(channels(color))[1] < LEAST_CHROMA;
 	const chosen = gray && !holds(channels(color), places, SEEN) ? ink : color;

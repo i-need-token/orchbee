@@ -392,8 +392,8 @@ this source so existing cells recolor immediately, while the controlling Client 
 its effective query colors. `backgroundOpacity` is a source-neutral `0..1` configuration value;
 the composing client applies it to its own default-background root rather than to the terminal
 surface. `terminalColorThemes` carries every shipped color theme's canvas, cursor, selection, and
-ANSI 0–15, whether it is a classic, and in `window` the colors the GUI paints under it, generated
-from [`crates/color-themes`](../../crates/color-themes/README.md#gui-files);
+ANSI 0–15, the group it is listed in, the theme its side wears, and in `window` the colors the GUI
+paints under it, generated from [`crates/color-themes`](../../crates/color-themes/README.md#gui-files);
 `resolveTerminalColorTheme` turns a stored slot id into a theme, falling back to the Orchbee theme of
 the slot's polarity, and `terminalColorThemeAnsi` lists its ANSI colors in palette order. There are no runtime partial setters. `updatePresentationConfiguration` validates and
 isolates the whole candidate, awaits its regular and bold font descriptions, and then prepares

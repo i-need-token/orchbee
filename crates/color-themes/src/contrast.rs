@@ -3,6 +3,9 @@
 
 use crate::{Rgb, oklab};
 
+/// Two surfaces of less contrast than this read as one.
+pub(crate) const APART: f64 = 1.05;
+
 /// The WCAG 2 contrast ratio between two colors, from 1.0 to 21.0.
 pub(crate) fn ratio(left: Rgb, right: Rgb) -> f64 {
     let (left, right) = (luminance(left), luminance(right));

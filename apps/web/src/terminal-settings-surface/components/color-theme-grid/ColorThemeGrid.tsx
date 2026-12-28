@@ -35,8 +35,8 @@ export function ColorThemeGrid({
 			),
 		[accentColor, list.options],
 	);
-	const own = list.options.filter((option) => !option.theme.classic);
-	const classics = list.options.filter((option) => option.theme.classic);
+	const own = list.options.filter((option) => option.theme.group !== 'classic');
+	const classics = list.options.filter((option) => option.theme.group === 'classic');
 	const focus = useChoiceFocus(
 		[...own, ...classics].map((option) => option.id),
 		list.selectedId,

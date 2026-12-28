@@ -64,23 +64,23 @@ These compatibility declarations map Tailwind namespaces to Orchbee tokens; they
 
 ## Semantic coverage
 
-The system tier is a finite cross-component language. Choose the closest existing role before proposing another; a component name does not belong in a system-token name.
+The system tier is a finite cross-component language. Choose the closest existing role before proposing another; a component name does not belong in a system-token name. The grounds are the one exception: each is named for the part of the window that lies on it, because a [theme file](../../crates/color-themes/README.md#theme-files) may name that part's color alone.
 
-| Family     | Required role matrix                                                                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Surface    | canvas, inactive, subtle, raised, overlay, inverse, hovered, pressed, selected, selected-hover, disabled, scrim, scrim-subtle                                    |
-| Text       | primary, heading, secondary, label, muted, placeholder, disabled, inverse, and link rest/hover/focus/pressed                                                     |
-| Icon       | primary, secondary, muted, inverse, hover, disabled                                                                                                              |
-| Border     | subtle, default, strong, focus, selected, disabled                                                                                                               |
-| Scrollbar  | transparent track, plus thumb rest, hover, and pressed                                                                                                           |
-| Action     | primary and secondary rest/hover/pressed/text, plus shared disabled surface/text/border                                                                          |
-| Status     | info, success, warning, and danger; each status has rest, hover, pressed, surface, surface-hover, border, border-hover, text, text-hover, and text-pressed roles |
-| Brand      | accent, accent-hover, and on-accent for branded calls to action and identity emphasis; never substitute them for status                                          |
-| Data       | five categorical series colors                                                                                                                                   |
-| Syntax     | comment, keyword, string, constant, type, tag, attribute, and variable for highlighted code; each keeps body contrast on the canvas, current line, and selection |
-| File type  | Seti's icon hues blue, green, grey, grey-light, ignore, orange, pink, purple, red, white, and yellow; the Orchbee pair keeps Seti's own colors                   |
-| Typography | body sm/md/lg/xl, display sm/md/lg, control sm, label xs/sm/md/lg, heading xs/sm/md/lg/xl, and code sm/md/terminal                                               |
-| Other      | link decoration rest/hover/focus, semantic motion duration/easing, focus-ring geometry, disabled/muted opacity, and raised/overlay/dialog/sheet/current shadow   |
+| Family     | Required role matrix                                                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surface    | canvas, inactive, subtle, raised, overlay, inverse, hovered, pressed, selected, selected-hover, disabled, scrim, scrim-subtle, and the grounds: ground, rail, sidebar, current, conversation, message, composer, code |
+| Text       | primary, heading, secondary, label, muted, placeholder, disabled, inverse, and link rest/hover/focus/pressed                                                                                                          |
+| Icon       | primary, secondary, muted, inverse, hover, disabled                                                                                                                                                                   |
+| Border     | subtle, default, strong, focus, selected, disabled, rail                                                                                                                                                              |
+| Scrollbar  | transparent track, plus thumb rest, hover, and pressed                                                                                                                                                                |
+| Action     | primary and secondary rest/hover/pressed/text, plus shared disabled surface/text/border                                                                                                                               |
+| Status     | info, success, warning, and danger; each status has rest, hover, pressed, surface, surface-hover, border, border-hover, text, text-hover, and text-pressed roles                                                      |
+| Brand      | accent, accent-hover, and on-accent for branded calls to action and identity emphasis; never substitute them for status                                                                                               |
+| Data       | five categorical series colors                                                                                                                                                                                        |
+| Syntax     | comment, keyword, string, constant, type, tag, attribute, and variable for highlighted code; each keeps body contrast on the canvas, current line, and selection                                                      |
+| File type  | Seti's icon hues blue, green, grey, grey-light, ignore, orange, pink, purple, red, white, and yellow; the Orchbee pair keeps Seti's own colors                                                                        |
+| Typography | body sm/md/lg/xl, display sm/md/lg, control sm, label xs/sm/md/lg, heading xs/sm/md/lg/xl, and code sm/md/terminal                                                                                                    |
+| Other      | link decoration rest/hover/focus, semantic motion duration/easing, focus-ring geometry, disabled/muted opacity, and raised/overlay/dialog/sheet/current shadow                                                        |
 
 Every `--ob-sys-color-*` token has explicit `[data-theme='light']` and `[data-theme='dark']` mappings; `:root` shares the light mapping as its fallback. Package tests enforce equal inventories and ensure theme scopes contain no reference or component tokens. Status and typography matrices are also regression-tested so deleting one state cannot leave an apparently valid but incomplete registry.
 

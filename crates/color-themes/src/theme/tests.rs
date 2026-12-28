@@ -16,6 +16,13 @@ fn malformed_theme_files_are_rejected_instead_of_guessed() {
             "[shell]\nground = \"#171717\"\n\n[canvas]",
             None,
         ),
+        // The side's own colors would hide the rail's.
+        (
+            "[canvas]",
+            "[shell]\nground = \"#171717\"\nrail = \"#101010\"\nraised = \"#262626\"\n\
+             accent = \"#57bef8\"\nside = \"snow\"\n\n[canvas]",
+            Some("shell.side"),
+        ),
         ("bright_white = \"#e5e5e5\"", "", None),
         (
             "cursor = \"#57bef8\"",

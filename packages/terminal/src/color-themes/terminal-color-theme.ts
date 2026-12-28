@@ -1,6 +1,12 @@
 /** The background polarity a color theme is designed for. */
 export type TerminalColorThemePolarity = 'dark' | 'light';
 
+/**
+ * Where a list of the shipped themes puts one: drawn for Orchbee on gray grounds or on tinted ones, or
+ * known from elsewhere.
+ */
+type TerminalColorThemeGroup = 'classic' | 'neutral' | 'tinted';
+
 /** ANSI colors 0-15 as packed `0xRRGGBB` values: the normal set, then the bright set. */
 export interface TerminalAnsiColors {
 	readonly black: number;
@@ -30,6 +36,8 @@ interface WindowColors {
 	readonly raised: number;
 	/** Its body text. */
 	readonly ink: number;
+	/** Each further color a part of the window lies on under this theme. */
+	readonly others: readonly number[];
 }
 
 /** One shipped color theme's colors, generated from `crates/color-themes`. */
@@ -39,8 +47,9 @@ export interface TerminalColorTheme {
 	/** The kebab-case family pairing a light and a dark sibling. */
 	readonly family: string;
 	readonly polarity: TerminalColorThemePolarity;
-	/** A theme known from elsewhere, as opposed to one drawn for Orchbee. */
-	readonly classic: boolean;
+	readonly group: TerminalColorThemeGroup;
+	/** The id of the shipped theme of the other polarity that the rail and the Sidebar wear, if any. */
+	readonly side: string | null;
 	readonly background: number;
 	readonly foreground: number;
 	readonly cursor: number;

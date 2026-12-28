@@ -109,7 +109,8 @@ The windows of the demos, of the cards that compare, of the section about sub-ag
 - A window shows the product's light look, or the color theme its `theme` names: its root sets
   `data-theme` and `data-color-theme` as the product's does. A token that refers to a theme's colors
   is worked out where it is declared, so one declared on the page's root keeps the page's colors in
-  every window; the token file declares those the windows use again under `[data-drawn-window]`.
+  every window; the token file declares those the windows use again under `[data-theme]` or
+  `[data-drawn-window]`.
 - A drawn terminal takes the `--ob-sys-color-website-terminal-*` tokens: the Orchbee Light terminal
   theme and the terminal interface's own roles under it, and in a window whose `data-theme` is `dark`
   those of Orchbee Dark. The window of the terminal interface (`TuiWindow`) is the one dark window.
