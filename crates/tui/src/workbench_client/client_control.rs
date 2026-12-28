@@ -25,8 +25,7 @@ pub struct Sample {
 }
 mod desktop;
 pub use desktop::{
-    DesktopFocus, DesktopFocusOutcome, DesktopHandoff, DesktopPeek, DesktopPeekOutcome, Listing,
-    PeekStep, desktop_window, listing, peek_step, submitted,
+    DesktopFocus, DesktopFocusOutcome, DesktopHandoff, Listing, desktop_window, listing, submitted,
 };
 
 pub struct Delivery {

@@ -434,10 +434,10 @@ failed or unconfirmed copy. A press anywhere else on the card focuses its Panel,
 terminal does.
 
 The terminal interface runs no page. It opens one only from a clicked web address, through the
-[Peek box](#peek-box), and never changes a page's browser profile, which Desktop's address bar and
-the command line do. Its cards offer no system browser, since a terminal reached over SSH names no
-single computer whose browser that would be. Its card says where the page shows, and Show in
-Desktop takes the person there.
+[Open Link box](#open-link-box), and never changes a page's browser profile, which Desktop's address
+bar and the command line do. Its cards offer no system browser, since a terminal reached over SSH
+names no single computer whose browser that would be. Its card says where the page shows, and Show
+in Desktop takes the person there.
 
 A Tab that is one page carries the page's title and the page's [machine mark](machines.md#machine-marks),
 and its menu, opened on it alone, offers Copy URL in place of Change machine. Closing the page, by
@@ -445,35 +445,26 @@ its Tab while this window shows it or by its Panel, sends `content.close` and as
 page that asks before it is left refuses, and the status line says to close it in Desktop, where a
 person answers the page. A Tab this window does not show, or a set of Tabs, closes as Tabs do.
 
-### Peek box
+### Open Link box
 
-A `Ctrl`+click on a web address that the [link setting](native-mouse-input.md#link-activation)
-sends to Orchbee opens the Peek box, a dialog titled `Open Link`. It names the address without its
-query and fragment and, unless both the clicked terminal's machine and its Workspace are this
-computer, that machine's mark, since the page runs where the terminal does; for an address local
-to a remote machine, `The address is on <machine>, so it opens only in Orchbee.` follows. Then
+A `Ctrl`+click on a web address that the [link setting](native-mouse-input.md#link-activation) sends
+to Orchbee opens the dialog titled `Open Link`. It names the address without its query and fragment
+and, unless both the clicked terminal's machine and its Workspace are this computer, that machine's
+mark, since the page runs where the terminal does; for an address local to a remote machine,
+`The address is on <machine>, so it opens only in Orchbee.` follows. Then
 `Pages show only in Desktop.` Its hint row reads
-`Esc close │ Enter put beside │ f float │ t new Tab │ d Peek in Desktop │ b system browser`, the
-keys that do not fit the window going from the last.
+`Esc close │ Enter put beside │ f float │ t new Tab │ b system browser`, the keys that do not fit
+the window going from the last.
 
-`Enter` opens the page in the Panel beside the terminal, `f` in a floating window and `t` in a new
-Tab after the terminal's, each through `content.web.open` with the terminal as its opener and the
-Default browser profile. The box closes as the command goes; once the page lands, the window shows
-its card there unless the person acted meanwhile, and a refusal is a status notice. While a page
-from an earlier box is still on its way, a key that places another says so in the box instead.
-
-`d` asks the current Desktop window that the [control lane](windows-client-control.md#content-focus)
-lists to show the page in its own Peek, with the same machine, opener and profile. The box stays,
-saying it is opening there, and takes no key but `Esc` until that window answers, which the lane
-reads every 250 ms for at most 15 s; the box closes once the page shows there. A Peek the person is
-using there, no Desktop window or no answer stays in the box as a line, and `d` tries again. The
-hint is disabled until a list names a current Desktop window, and a press while it names none
-says so. A box closed
-meanwhile leaves only a page that did not open to the status line. `b`
-opens the address in the system browser, once; the row leaves it out where the window's host opens
-no system browser, as over SSH, and for an address local to a remote machine. `Esc`, the frame's
-close control and a press outside close the box, since closing it loses nothing, and only a box a
-frame painted takes its other keys.
+`Enter` opens the page in the Panel beside the terminal, `f` in the Workspace's floating window,
+which every Desktop window shows, and `t` in a new Tab after the terminal's, each through
+`content.web.open` with the terminal as its opener and the Default browser profile. The box closes
+as the command goes; once the page lands, the window shows its card there unless the person acted
+meanwhile, and a refusal is a status notice. While a page from an earlier box is still on its way, a
+key that places another says so in the box instead. `b` opens the address in the system browser,
+once; the row leaves it out where the window's host opens no system browser, as over SSH, and for an
+address local to a remote machine. `Esc`, the frame's close control and a press outside close the
+box, since closing it loses nothing, and only a box a frame painted takes its other keys.
 
 ### Dragging Panels
 

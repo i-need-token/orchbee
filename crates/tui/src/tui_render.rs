@@ -893,8 +893,7 @@ pub fn render_terminal_shell_with_resize<'a>(
             && let Some(native) = workbench_client.as_ref()
             && let Some(card) = native.peek_box()
         {
-            let desktop = native.desktop_button() == crate::localization::DesktopButton::Enabled;
-            let (area, token) = peek_box::render(frame, (locale, desktop), card, view, theme, hits);
+            let (area, token) = peek_box::render(frame, locale, card, view, theme, hits);
             status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
             peek = Some(token);
         }
