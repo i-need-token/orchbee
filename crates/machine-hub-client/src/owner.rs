@@ -13,7 +13,9 @@ use super::{
     attach::{self, Cancel, Link, READ_BUFFER_BYTES, Start},
 };
 use crate::endpoint::LocalStream;
-use orchbee_connection_handshake::{CAPACITY, CapabilitySet, FOLLOW, INSTALL, SESSIONS};
+use orchbee_connection_handshake::{
+    CAPACITY, CapabilitySet, FOLLOW, INSTALL, SESSIONS, SSH_OPTIONS,
+};
 use orchbee_local_runtime::{LogLevel, LogValue, SessionName, log_event};
 use orchbee_machine_protocol::{
     ByeReason, Connection, Delivery, FrameDecoder, Id, Message, ResetReason, SendError, Violation,
@@ -1142,6 +1144,14 @@ fn serves(capabilities: &CapabilitySet, request: &Request) -> bool {
     match request {
         Request::Capacity { .. } => capabilities.contains(CAPACITY),
         Request::Follow { .. } => capabilities.contains(FOLLOW),
+        // A hub that cannot read a draft's options would reach the target without them.
+        Request::Connect(connect) => {
+            connect
+                .draft
+                .as_ref()
+                .is_none_or(|draft| draft.options.is_empty())
+                || capabilities.contains(SSH_OPTIONS)
+        }
         _ => true,
     }
 }

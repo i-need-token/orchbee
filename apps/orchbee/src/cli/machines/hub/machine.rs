@@ -37,7 +37,7 @@ use orchbee_machine_protocol::{
 };
 use orchbee_workbench_client::application::machine_credentials::SecretKind;
 use orchbee_workbench_client::application::machine_retry::Backoff;
-use orchbee_workbench_client::application::machine_ssh;
+use orchbee_workbench_client::application::{machine_address, machine_ssh};
 use remembered::{Holds, Remembered, Use};
 use std::{
     cmp::Ordering,
@@ -68,10 +68,11 @@ pub(super) enum Kind {
     Ssh(Route),
 }
 
-/// Where a carrier goes: the OpenSSH destination and the remote Session.
+/// Where a carrier goes: the OpenSSH destination, the options it takes, and the remote Session.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Route {
     pub(super) target: String,
+    pub(super) options: Vec<String>,
     pub(super) session: SessionName,
 }
 
@@ -1104,7 +1105,10 @@ impl Machine {
             answer,
         } = raised;
         let kind = match &self.kind {
-            Kind::Ssh(route) => attributed(kind, prompt.as_str(), &route.target),
+            Kind::Ssh(route) => {
+                let asked = machine_address::reached(&route.target, &route.options, false);
+                attributed(kind, prompt.as_str(), &asked)
+            }
             Kind::Disabled | Kind::Unsupported => QuestionKind::Other,
         };
         let raised = Raised {

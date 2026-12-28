@@ -25,7 +25,7 @@ use orchbee_machine_protocol::{
         MachineState, Origin, ReloadOutcome, Reply, Request,
     },
 };
-use orchbee_workbench_client::application::machines::valid_target;
+use orchbee_workbench_client::application::machines::Connection;
 use std::{
     io::{self, Read, Write},
     sync::Arc,
@@ -528,8 +528,9 @@ fn answer(hub: &mut Hub, line: &Line, id: u64, request: Id, body: Request) {
 
 /// Where a draft goes, when its target passes the catalog record's own rules.
 fn route(draft: &Draft) -> Option<Route> {
-    valid_target(draft.target.as_str()).then(|| Route {
+    Connection::with_options(draft.target.as_str(), draft.options.clone()).map(|_| Route {
         target: draft.target.as_str().to_owned(),
+        options: draft.options.clone(),
         session: draft.session.clone(),
     })
 }

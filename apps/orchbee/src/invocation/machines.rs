@@ -7,9 +7,8 @@ use super::{
     UsageReason, check_scope, missing_command, missing_required, unexpected_argument,
     unknown_command, usage_with,
 };
-use crate::machines::{
-    Draft, MachineColor, RemoteInstall, default_label, valid_label, valid_target,
-};
+use crate::machines::{Draft, MachineColor, RemoteInstall, default_label, valid_label};
+use orchbee_workbench_client::application::machine_address::{self, LeftOut};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum MachineCommand {
@@ -18,6 +17,8 @@ pub(crate) enum MachineCommand {
     /// a remote without this computer's release receives it before the machine is saved.
     Add {
         draft: Draft,
+        /// What of a command the person gave is not kept, which the command says.
+        left_out: Vec<LeftOut>,
         color: Option<MachineColor>,
         install: bool,
     },
@@ -131,7 +132,7 @@ pub(super) fn parse(
         });
     }
     let operand = if verb == "add" {
-        "<ssh-target>"
+        "<address>"
     } else {
         "<id|label>"
     };
@@ -160,23 +161,23 @@ pub(super) fn parse(
     };
     let seen = |flag| options.seen.contains(&flag);
     let command = if verb == "add" {
-        if !valid_target(arg) {
-            return Err(invalid("<ssh-target>", arg, ExpectedValue::SshTarget));
-        }
+        let wrong = |wrong| usage_with(UsageReason::MachineAddress { context, wrong }, envelope);
+        let address = machine_address::parse(arg).map_err(wrong)?;
         let label = if label.is_empty() {
-            default_label(arg)
+            default_label(&address.target)
         } else {
             label
         };
         // A new record names the remote computer's `default` Session, which an earlier release
         // reads.
-        let draft = Draft::parse(&label, arg, "default")
-            .ok_or_else(|| invalid("<ssh-target>", arg, ExpectedValue::SshTarget))?;
+        let draft = Draft::of(&label, &address, "default")
+            .ok_or_else(|| invalid("--label", &label, ExpectedValue::MachineLabel))?;
         if seen("--no-install") {
             MachineCommand::NotYetAvailable("add")
         } else {
             MachineCommand::Add {
                 draft,
+                left_out: address.left_out,
                 color,
                 install: seen("--install"),
             }

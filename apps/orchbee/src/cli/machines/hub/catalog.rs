@@ -281,8 +281,9 @@ impl Machines {
                 let kind = match &profile.draft.connection {
                     _ if !profile.enabled => Kind::Disabled,
                     Connection::Unsupported(_) => Kind::Unsupported,
-                    Connection::Ssh { target } => Kind::Ssh(Route {
+                    Connection::Ssh { target, options } => Kind::Ssh(Route {
                         target: target.clone(),
+                        options: options.clone(),
                         session: SessionName::new(profile.draft.session.as_str())
                             .map_err(|_| ReloadOutcome::InvalidCatalog)?,
                     }),

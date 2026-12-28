@@ -48,7 +48,7 @@ impl MachineLayer for NoHub {
     fn add(&mut self, mut proposal: Proposal, install: bool) {
         let continued = self.adding.take_if(|adding| {
             install
-                && adding.draft.ssh_target() == proposal.draft.ssh_target()
+                && adding.draft.connection == proposal.draft.connection
                 && adding.draft.session == proposal.draft.session
         });
         match continued {

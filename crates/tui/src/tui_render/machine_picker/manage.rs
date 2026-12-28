@@ -6,6 +6,7 @@ use super::{component_state, picker_interaction, pointer_presentation, render_pi
 use crate::action_projection::ActionTone;
 use crate::client_view::{Binding, KeyCode, Modifiers};
 use crate::localization::{Locale, ManageText};
+use crate::machine_address;
 use crate::machine_color::{MachineColor, Preset};
 use crate::machine_picker::{
     AddForm, Check, Field, FormControl, MENU_KEY, MenuItem, Page, Picker, PickerAction,
@@ -497,6 +498,30 @@ fn hosts_lines(form: &AddForm) -> u16 {
     }
 }
 
+/// The lines under the address field on what was read of it, once it is more than a plain address.
+fn read_lines(form: &AddForm, locale: Locale, width: u16) -> Vec<String> {
+    let Ok(address) = machine_address::parse(form.address.text()) else {
+        return Vec::new();
+    };
+    if !address.detailed {
+        return Vec::new();
+    }
+    let summary = machine_address::summary(&address.target, &address.options);
+    [
+        Some(locale.machine_address_summary(&summary)),
+        locale.machine_address_left_out(&address.left_out),
+    ]
+    .into_iter()
+    .flatten()
+    .flat_map(|text| {
+        wrap_str(&text, usize::from(width))
+            .into_iter()
+            .map(|line| text[line].to_owned())
+            .collect::<Vec<_>>()
+    })
+    .collect()
+}
+
 /// The lines the add form's line on the machine's updates takes in `width` cells.
 fn follows_lines(locale: Locale, width: u16) -> u16 {
     let lines = wrap_str(
@@ -548,7 +573,10 @@ impl Picker {
                 // The line on the machine's updates, five lines for a check's outcome, and room
                 // for the color list below the address, a typed custom color's problem included,
                 // when no host is listed.
-                13 + hosts_lines(form) + follows_lines(locale, width.saturating_sub(4)),
+                13 + hosts_lines(form)
+                    + follows_lines(locale, width.saturating_sub(4))
+                    + u16::try_from(read_lines(form, locale, width.saturating_sub(4)).len())
+                        .unwrap_or(0),
             ),
             Page::List | Page::Menu { .. } | Page::Rename { .. } => return false,
         };
@@ -612,7 +640,7 @@ impl Picker {
                 frame,
                 field,
                 &form.address,
-                Some("user@10.0.0.8"),
+                Some(locale.machine_manage_text(ManageText::Example)),
                 editable
                     && form.field == Field::Address
                     && form.suggestion.is_none()
@@ -626,6 +654,10 @@ impl Picker {
                 hits.record_interaction(HitLayer::Overlay, field, field, target, spec);
             }
             y += 1;
+        }
+        // What was read of a command or a port, and what of it is not kept.
+        for line in read_lines(form, locale, body.width) {
+            text_line(frame, body, &mut y, &line, Role::TextMuted, theme);
         }
         if !form.suggestions.is_empty() {
             let hosts = locale.machine_manage_text(ManageText::Hosts);
@@ -714,10 +746,14 @@ impl Picker {
         }
         y += 1;
         let typed = form.address.text().trim();
-        let label = added_label(typed).unwrap_or_else(|| typed.to_owned());
-        if let Some(problem) = form.problem {
+        let target = machine_address::parse(typed)
+            .map_or_else(|_| typed.to_owned(), |address| address.target);
+        let label = added_label(&target).unwrap_or_else(|| typed.to_owned());
+        if let Some(problem) = &form.problem {
             let text = locale.machine_manage_problem(problem);
-            text_line(frame, body, &mut y, text, Role::StatusWarning, theme);
+            for line in wrap_str(&text, usize::from(body.width)) {
+                text_line(frame, body, &mut y, &text[line], Role::StatusWarning, theme);
+            }
         }
         let mut submit = locale.machine_manage_text(ManageText::Add);
         match &form.check {

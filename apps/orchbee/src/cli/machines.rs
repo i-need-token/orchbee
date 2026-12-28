@@ -302,6 +302,7 @@ fn execute(
             draft,
             color,
             install,
+            left_out: _,
         } => connect::add(&store, draft, *color, *install, context, report, locale),
         MachineCommand::SetColor { machine, color } => {
             commit_selected(&store, machine, context, report, |id| Edit::SetColor {
@@ -548,6 +549,12 @@ fn emit(
                     stderr.push_str(CliText::new(locale).cli_machine_message("already-committed"));
                     stderr.push('\n');
                 }
+            }
+            if let MachineCommand::Add { left_out, .. } = command
+                && let Some(line) = locale.machine_address_left_out(left_out)
+            {
+                stderr.push_str(&line);
+                stderr.push('\n');
             }
             if report.unforgotten {
                 stderr.push_str(CliText::new(locale).cli_machine_message("password-kept"));

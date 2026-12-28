@@ -9,12 +9,13 @@ use crate::{
     client_actions::MenuAction,
     localization::{Locale, MachineColumn, ManageText},
     machine_add::Stage,
+    machine_address,
     machine_capacity::{parts, summary},
     machine_change::Band,
     machine_overview::display_label,
     machine_picker::ManageProblem,
     machine_settings::{Action, Facts, Machine, State},
-    machine_status,
+    machine_status::{self, Line},
 };
 use orchbee_machine_protocol::capacity::Capacity;
 use serde_json::{Value, json};
@@ -26,6 +27,13 @@ pub(super) struct Projected {
     pub(super) offer: Option<Value>,
 }
 
+/// How an add ended while its form was away, for the page's notification.
+pub(super) struct Report {
+    pub(super) number: u64,
+    pub(super) saved: bool,
+    pub(super) text: String,
+}
+
 pub(super) fn project(
     locale: Locale,
     facts: &Facts,
@@ -33,7 +41,7 @@ pub(super) fn project(
     unreadable: bool,
     notice: Option<&(u64, String)>,
     projected: Projected,
-    add: Option<&Add>,
+    (add, report): (Option<&Add>, Option<&Report>),
 ) -> Value {
     json!({
         "catalog": if unreadable { "unreadable" } else { "read" },
@@ -56,8 +64,17 @@ pub(super) fn project(
                 "cancel": locale.machine_manage_text(ManageText::Cancel),
                 "add": locale.machine_manage_text(ManageText::Add),
                 "follows": locale.machine_manage_text(ManageText::Follows),
+                "example": locale.machine_manage_text(ManageText::Example),
+                "cancelAdd": locale.machine_manage_text(ManageText::CancelAdd),
+                "background": locale.machine_manage_text(ManageText::Background),
+                "show": locale.machine_manage_text(ManageText::Show),
             },
             "form": add.map(|add| self::add(locale, add, facts.here)),
+            "report": report.map(|report| json!({
+                "number": report.number,
+                "tone": if report.saved { "success" } else { "error" },
+                "text": report.text,
+            })),
         }),
         "machines": facts
             .machines
@@ -83,6 +100,8 @@ fn machine(locale: Locale, machine: &Machine, here: machine_status::Here) -> Val
         "machine": machine.id,
         "label": machine.label,
         "address": machine.address,
+        "options": (!machine.options.is_empty())
+            .then(|| machine_address::options_line(&machine.options)),
         "color": machine.color.to_string(),
         "updates": machine.remote_install.as_str(),
         "state": state(machine.state),
@@ -99,18 +118,27 @@ fn machine(locale: Locale, machine: &Machine, here: machine_status::Here) -> Val
     })
 }
 
-/// How the add in progress stands: the check running or the one that failed with its lines, the
-/// problem that kept it from starting, the label of the primary button, and the machine it saved.
+/// How the add stands: the check running or the one that failed with its lines, how far a
+/// transfer is, what was read of the address, the problem that kept it from starting, and the
+/// label of the primary button.
 fn add(locale: Locale, add: &Add, here: machine_status::Here) -> Value {
     let mut status = None;
     let mut lines = Vec::new();
     let mut submit = locale.machine_manage_text(ManageText::Add);
     let mut blocked = false;
+    let mut progress = None;
     match &add.check {
         None => {}
         Some(Check::Starting) => status = Some(("pending", locale.machine_checking(Stage::Ssh))),
         Some(Check::Checking(stage)) => status = Some(("pending", locale.machine_checking(*stage))),
         Some(Check::Installing(explanation)) => {
+            progress = explanation.lines.iter().find_map(|line| match line {
+                Line::Copying { done, total }
+                | Line::Downloading {
+                    transfer: Some((done, total)),
+                } => Some(json!({ "done": done, "total": total })),
+                _ => None,
+            });
             let mut words = locale
                 .machine_status_lines(explanation, &add.label, here)
                 .into_iter();
@@ -133,11 +161,21 @@ fn add(locale: Locale, add: &Add, here: machine_status::Here) -> Value {
         }
         Some(Check::Saving) => status = Some(("pending", locale.machine_saving().to_owned())),
     }
-    let problem = add.problem.map(|problem| {
+    let read = machine_address::parse(&add.typed)
+        .ok()
+        .filter(|address| address.detailed)
+        .map(|address| {
+            let summary = machine_address::summary(&address.target, &address.options);
+            json!({
+                "summary": locale.machine_address_summary(&summary),
+                "leftOut": locale.machine_address_left_out(&address.left_out),
+            })
+        });
+    let problem = add.problem.as_ref().map(|problem| {
         json!({
             "field": match problem {
                 // The name comes from the address: the form asks for no other.
-                ManageProblem::Address | ManageProblem::Name => Some("address"),
+                ManageProblem::Address(_) | ManageProblem::Name => Some("address"),
                 ManageProblem::Save => None,
             },
             "text": locale.machine_manage_problem(problem),
@@ -149,13 +187,16 @@ fn add(locale: Locale, add: &Add, here: machine_status::Here) -> Value {
             .iter()
             .map(|host| json!({ "host": host, "label": display_label(host) }))
             .collect::<Vec<_>>(),
+        "shown": add.shown,
+        "address": add.address,
         "running": add.running(),
+        "progress": progress,
+        "read": read,
         "status": status.map(|(tone, text)| json!({ "tone": tone, "text": text })),
         "lines": lines,
         "problem": problem,
         "submit": submit,
         "blocked": blocked,
-        "saved": add.saved.as_ref().map(|machine| machine.as_str()),
         "color": add.color.to_string(),
     })
 }

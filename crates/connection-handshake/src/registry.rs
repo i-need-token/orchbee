@@ -463,6 +463,11 @@ pub const INSTALL: &str = "install";
 /// the `machine` member `follow`. A hub without it installs only when a `connect` consents.
 pub const FOLLOW: &str = "follow";
 
+/// The `machine-hub` capability before a `connect`'s draft may name the `ssh` options a Machine is
+/// reached with. A client never sends such a draft to a hub without it, which would otherwise
+/// reach the target without them.
+pub const SSH_OPTIONS: &str = "ssh-options";
+
 /// The `machine-hub` and `machine-link` capability before a client may open a `tcp`, `listen` or
 /// `inbound` channel to a Machine, and the hub one to its helper. A `tcp` one connects to a host and
 /// port the helper resolves itself, so a web page of that machine reaches what the machine reaches;
@@ -634,7 +639,15 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
                 TERMINAL_PROCESSES,
             ],
-            Self::MachineHub => &[CAPACITY, CATALOG_PARTS, FOLLOW, INSTALL, NODE, SESSIONS],
+            Self::MachineHub => &[
+                CAPACITY,
+                CATALOG_PARTS,
+                FOLLOW,
+                INSTALL,
+                NODE,
+                SESSIONS,
+                SSH_OPTIONS,
+            ],
             Self::MachineLink => &[CAPACITY, INSTALL, NODE],
             // The Worker reads the holdings its platform's Hosts make: program holdings everywhere,
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
@@ -743,6 +756,7 @@ impl ConnectionKind {
                 INSTALL,
                 NODE,
                 SESSIONS,
+                SSH_OPTIONS,
                 TCP,
             ]),
             Self::MachineLink => capability_set(&[CAPACITY, INSTALL, NODE, TCP]),

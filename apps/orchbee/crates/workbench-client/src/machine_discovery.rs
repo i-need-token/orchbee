@@ -63,7 +63,14 @@ impl Connection {
             .lane_before_cancellable(deadline, self.clock.clone(), cancel.wake())
     }
 }
-/// The `ssh` target of the Machine the catalog names `machine`, or of the add in progress.
+/// The target whose host `draft`'s Machine goes by in `known_hosts` and in its words.
+fn known_as(draft: &crate::machines::Draft) -> String {
+    let target = draft.ssh_target().unwrap_or_default();
+    crate::machine_address::reached(target, draft.connection.ssh_options(), true)
+}
+
+/// The `ssh` target whose host the questions of the Machine the catalog names `machine` name, or
+/// those of the add in progress.
 fn ssh_target(profiles: &[Profile], adding: Option<&Proposal>, machine: &str) -> Option<String> {
     profiles
         .iter()
@@ -71,7 +78,10 @@ fn ssh_target(profiles: &[Profile], adding: Option<&Proposal>, machine: &str) ->
         .chain(adding.map(|proposal| (&proposal.id, &proposal.draft)))
         .find(|(id, _)| id.as_str() == machine)
         .and_then(|(_, draft)| match &draft.connection {
-            MachineConnection::Ssh { target } => Some(target.clone()),
+            MachineConnection::Ssh { target, options } => {
+                let reached = crate::machine_address::reached(target, options, false);
+                Some(crate::machine_address::shown(&reached).to_owned())
+            }
             MachineConnection::Unsupported(_) => None,
         })
 }
@@ -203,8 +213,10 @@ impl Discovery {
         let Some(facts) = self.hub.facts(&profile.id) else {
             return Observation::Hub(HubStatus::Unknown);
         };
-        let target = profile.draft.ssh_target().unwrap_or_default();
-        Observation::reported(facts, &crate::machines::known_hosts_name(target))
+        Observation::reported(
+            facts,
+            &crate::machines::known_hosts_name(&known_as(&profile.draft)),
+        )
     }
     /// One observation per Machine: the hub's current state, or why none holds now.
     pub fn observations(&self, _now: Instant) -> Vec<(ProfileId, Observation)> {
@@ -235,11 +247,11 @@ impl Discovery {
             .iter()
             .map(|profile| {
                 let observation = self.observation(profile);
-                let host = profile.draft.ssh_target().unwrap_or_default();
+                let host = known_as(&profile.draft);
                 let facts = self.facts(&profile.id);
                 (
                     profile.id.clone(),
-                    Explanation::of(&observation, &facts, host),
+                    Explanation::of(&observation, &facts, &host),
                 )
             })
             .collect()
@@ -252,7 +264,7 @@ impl Discovery {
     pub fn add(&mut self, mut proposal: Proposal, install: bool) {
         let continued = self.adding.take_if(|adding| {
             install
-                && adding.draft.ssh_target() == proposal.draft.ssh_target()
+                && adding.draft.connection == proposal.draft.connection
                 && adding.draft.session == proposal.draft.session
         });
         match continued {
@@ -274,13 +286,13 @@ impl Discovery {
         // The draft's word and explanation as the hub last reported it.
         let read = || {
             let facts = self.facts(&proposal.id);
-            let host = proposal.draft.ssh_target().unwrap_or_default();
+            let host = known_as(&proposal.draft);
             let observation = facts.state.as_ref().map(|state| {
-                Observation::reported(state, &crate::machines::known_hosts_name(host))
+                Observation::reported(state, &crate::machines::known_hosts_name(&host))
             });
             let mut explanation = observation
                 .as_ref()
-                .map(|observation| Explanation::of(observation, &facts, host))
+                .map(|observation| Explanation::of(observation, &facts, &host))
                 .unwrap_or_default();
             // An add that finds this computer older ends; the person updates and adds again.
             for line in &mut explanation.lines {

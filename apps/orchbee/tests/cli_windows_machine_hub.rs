@@ -434,6 +434,7 @@ fn the_catalog_of_two_machines_serves_events_requests_and_a_reload() {
             origin: Origin::Command { answers: false },
             draft: draft.map(|session| Draft {
                 target: Target::new("user@host.invalid".to_owned()).unwrap(),
+                options: Vec::new(),
                 session: SessionName::new(session.to_owned()).unwrap(),
             }),
             install: false,
@@ -808,6 +809,7 @@ fn a_draft_is_its_owners_alone_until_saved_and_saving_it_keeps_its_link() {
             origin: Origin::Command { answers: false },
             draft: Some(Draft {
                 target: Target::new("user@host.invalid".to_owned()).unwrap(),
+                options: Vec::new(),
                 session: SessionName::new("far".to_owned()).unwrap(),
             }),
             install: false,

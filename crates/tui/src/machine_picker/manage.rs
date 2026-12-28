@@ -8,11 +8,10 @@ use super::{Choice, Picker};
 use crate::client_view::{KeyCode, KeyEvent, Modifiers};
 use crate::localization::{ManageNotice as Notice, ManageProblem as Problem, MenuItem};
 use crate::machine_add::Stage;
+use crate::machine_address::{self, Address};
 use crate::machine_color::{MachineColor, Preset};
 use crate::machine_status::{Action, Explanation, Facts, Here};
-use crate::machines::{
-    Profile, ProfileId, added_label, names_this_computer, valid_label, valid_target,
-};
+use crate::machines::{Profile, ProfileId, added_label, names_this_computer, valid_label};
 use crate::terminal_events::keys::Binding;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use std::sync::Arc;
@@ -42,7 +41,7 @@ const LINE_END: Binding = Binding::new(KeyCode::Char('e'), Modifiers::CTRL);
 /// The session name a new Machine's record carries, as `machine add` saves it.
 const SESSION: &str = "default";
 /// The longest address the field takes, and the longest name the rename takes, in Unicode scalars.
-const FIELD_LIMIT: usize = 1024;
+const FIELD_LIMIT: usize = machine_address::TEXT_LIMIT;
 const NAME_LIMIT: usize = 128;
 
 /// A field of the add form: the color before the address on one row. The name is the host's, and
@@ -180,7 +179,7 @@ pub(crate) struct Record {
 enum Work {
     Add {
         label: String,
-        target: String,
+        address: Address,
         color: MachineColor,
         /// The person's consent to installing this computer's Orchbee there, which the failed
         /// check of the same address offered.
@@ -373,7 +372,10 @@ impl Picker {
             .map(|profile| Record {
                 id: profile.id.clone(),
                 label: profile.draft.label.clone(),
-                target: profile.draft.ssh_target().map(str::to_owned),
+                target: profile
+                    .draft
+                    .ssh_target()
+                    .map(|target| machine_address::shown(target).to_owned()),
                 enabled: profile.enabled,
                 supported: profile.draft.connection.supported(),
             })
@@ -595,13 +597,15 @@ impl Picker {
             return Some(text);
         }
         let single = text.replace(['\r', '\n'], "");
+        // A command copied over several lines keeps its words apart.
+        let spaced = text.replace("\r\n", " ").replace(['\r', '\n'], " ");
         match &mut self.manage.page {
             Page::List => Some(text),
             Page::Add(form) => {
                 if form.editable()
                     && let Some(editor) = form.focused()
                 {
-                    let _ = editor.insert(&single);
+                    let _ = editor.insert(&spaced);
                     form.edited();
                 }
                 None
@@ -935,13 +939,15 @@ impl AddForm {
         if !self.can_submit() {
             return None;
         }
-        let target = self.address.text().trim().to_owned();
-        if !valid_target(&target) {
-            self.problem = Some(Problem::Address);
-            self.field = Field::Address;
-            return None;
-        }
-        let Some(label) = added_label(&target) else {
+        let address = match machine_address::parse(self.address.text()) {
+            Ok(address) => address,
+            Err(wrong) => {
+                self.problem = Some(Problem::Address(wrong));
+                self.field = Field::Address;
+                return None;
+            }
+        };
+        let Some(label) = added_label(&address.target) else {
             self.problem = Some(Problem::Name);
             self.field = Field::Address;
             return None;
@@ -953,7 +959,7 @@ impl AddForm {
         self.check = Some(Check::Starting);
         Some(Work::Add {
             label,
-            target,
+            address,
             color: self.color,
             install,
         })

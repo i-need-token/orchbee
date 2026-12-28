@@ -29,6 +29,7 @@ pub mod independent_popup;
 pub mod link_opening;
 pub mod localization;
 pub mod machine_add;
+pub mod machine_address;
 pub mod machine_agents;
 pub mod machine_capacity;
 pub mod machine_change;

@@ -13,13 +13,14 @@ mod view;
 
 pub use intent::{Intent, LoginAct, parse_intent, parse_locale};
 
-use add::Add;
+use add::{Add, Check};
 
 use crate::{
     localization::Locale,
     machine_color::MachineColor,
     machine_discovery::Discovery,
     machine_login::Act,
+    machine_picker::ManageProblem,
     machine_settings_exchange::Exchange,
     machine_store::Store,
     machines::{Catalog, Error, Profile},
@@ -43,8 +44,12 @@ pub struct DesktopMachines {
     capacity: bool,
     /// How the last request ended, worded, and its number; the page says each number once.
     notice: Option<(u64, String)>,
-    /// Add Machine, while the page shows it.
+    /// Add Machine, from its form opening until it is saved or given up.
     add: Option<Add>,
+    /// How an add ended while its form was away, until the page has told it.
+    report: Option<view::Report>,
+    /// The number of the last such report.
+    reports: u64,
 }
 
 impl DesktopMachines {
@@ -65,6 +70,8 @@ impl DesktopMachines {
             capacity: false,
             notice: None,
             add: None,
+            report: None,
+            reports: 0,
         }
     }
 
@@ -109,6 +116,7 @@ impl DesktopMachines {
                 self.refresh_catalog(Ok(catalog), now);
             }
         }
+        self.conclude_add();
         self.settings.settle(&mut self.discovery, now);
         // Only the login the page asked for may ask the person; any other is dismissed.
         self.discovery.wait_for(self.settings.login());
@@ -144,7 +152,7 @@ impl DesktopMachines {
             self.unreadable,
             self.notice.as_ref(),
             view::Projected { login, offer },
-            self.add.as_ref(),
+            (self.add.as_ref(), self.report.as_ref()),
         )
     }
 
@@ -158,12 +166,11 @@ impl DesktopMachines {
                 act,
             } => return self.carry_login((login, question), act),
             Intent::AddOpen => {
-                self.close_add();
-                self.add = Some(Add::open(
-                    now,
-                    self.discovery.wakeup(),
-                    self.default_color(),
-                ));
+                let color = self.default_color();
+                let wakeup = self.discovery.wakeup();
+                self.add
+                    .get_or_insert_with(|| Add::open(now, wakeup, color))
+                    .shown = true;
                 return;
             }
             Intent::Add { address, color } => {
@@ -173,6 +180,17 @@ impl DesktopMachines {
                 self.add
                     .get_or_insert_with(|| Add::open(now, wakeup.as_ref(), first))
                     .start(&mut self.discovery, store.as_ref(), &address, color);
+                return;
+            }
+            Intent::AddRead { address } => {
+                if let Some(add) = &mut self.add {
+                    add.typed = address;
+                }
+                return;
+            }
+            Intent::AddHide => return self.hide_add(),
+            Intent::AddSeen { number } => {
+                self.report = self.report.take().filter(|report| report.number != number);
                 return;
             }
             Intent::AddClose => return self.close_add(),
@@ -201,6 +219,52 @@ impl DesktopMachines {
         }
     }
 
+    /// The page that showed the form is gone: the add goes on in the background.
+    pub fn page_gone(&mut self) {
+        self.hide_add();
+    }
+
+    /// Puts the form away. An add that was never asked for has nothing to go on with.
+    fn hide_add(&mut self) {
+        let Some(add) = &mut self.add else {
+            return;
+        };
+        add.shown = false;
+        if add.address.is_empty() {
+            self.close_add();
+        }
+    }
+
+    /// Takes the end of an add: a saved one is over, and one whose form is away is reported.
+    fn conclude_add(&mut self) {
+        let Some(add) = &mut self.add else {
+            return;
+        };
+        let Some(saved) = add.ended.take() else {
+            return;
+        };
+        if !add.shown {
+            let text = if saved {
+                self.locale.machine_add_ready(&add.label)
+            } else {
+                let why = match &add.check {
+                    Some(Check::Failed { stage, .. }) => self.locale.machine_check_failed(*stage),
+                    _ => self.locale.machine_manage_problem(&ManageProblem::Save),
+                };
+                self.locale.machine_add_failed(&add.label, &why)
+            };
+            self.reports += 1;
+            self.report = Some(view::Report {
+                number: self.reports,
+                saved,
+                text,
+            });
+        }
+        if saved {
+            self.add = None;
+        }
+    }
+
     /// The color a machine added now takes: the one the fewest saved machines use.
     fn default_color(&self) -> MachineColor {
         MachineColor::least_used(self.profiles.iter().map(|profile| profile.color))
@@ -226,11 +290,11 @@ impl DesktopMachines {
             .unwrap_or(machine)
     }
 
-    /// Closes Add Machine; an add not yet saved, as one still checking or one whose failure kept
-    /// its draft for an install, is given up with its draft, link and login. The person gave it
-    /// up, so its login closes too instead of asking to be closed.
+    /// Gives the add up, as one still checking or one whose failure kept its draft for an
+    /// install, with its draft, link and login. The person gave it up, so its login closes too
+    /// instead of asking to be closed.
     fn close_add(&mut self) {
-        if !self.add.take().is_some_and(|add| add.saved.is_none()) {
+        if self.add.take().is_none() {
             return;
         }
         let machine = self

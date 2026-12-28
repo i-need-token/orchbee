@@ -3,6 +3,7 @@
 //! machine contract is the failure kind plus its envelope.
 
 use super::{OutputFormat, Resource};
+use orchbee_workbench_client::application::machine_address::AddressError;
 
 /// How a parse failure is allowed to answer on stdout.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,7 +48,6 @@ pub(crate) enum ExpectedValue {
     MachineSelector,
     MachineLabel,
     MachineColor,
-    SshTarget,
     /// A `lent close` operand: the 64 lowercase hexadecimal digits `lent list` prints.
     LentNodeId,
     /// The operand of `port get` and the commands that act on a port: 1 to 65535.
@@ -267,6 +267,12 @@ pub(crate) enum UsageReason {
     },
     /// A declared `--file`/`--stdin` source failed local validation before
     /// any runtime effect; `cause` names the closed local cause set and
+    /// `machine add`'s operand names no machine; the operand itself, which can hold a password,
+    /// is never echoed.
+    MachineAddress {
+        context: UsageContext,
+        wrong: AddressError,
+    },
     /// `value` echoes only the `--file` operand — never payload bytes.
     SendSource {
         option: &'static str,

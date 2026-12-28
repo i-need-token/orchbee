@@ -38,6 +38,7 @@ mod requests {
     };
     use orchbee_workbench_client::application::{
         machine_add::Proposal,
+        machine_address,
         machines::{hub_target, new_profile_id},
     };
     use std::{
@@ -71,9 +72,8 @@ mod requests {
             .map_err(Error::Catalog)?;
         proposal.color = color;
         report.id = Some(proposal.id.clone());
-        let console = draft
-            .ssh_target()
-            .and_then(|target| Console::detect(target.to_owned(), locale, None));
+        let console =
+            target_of(&draft.connection).and_then(|target| Console::detect(target, locale, None));
         let waiting = CliText::new(locale).cli_machine_waiting(&draft.label);
         context.check()?;
         let client = open(context)?;
@@ -401,18 +401,20 @@ mod requests {
             .unwrap_or_default()
     }
 
-    /// The `ssh` target of the machine the report resolved.
+    /// The `ssh` target of the machine the report resolved, as its login's questions name it.
     fn target(report: &Report) -> Option<String> {
         let id = report.id.as_ref()?;
-        match &report
-            .catalog
-            .as_ref()?
-            .resolve(id.as_str())
-            .ok()?
-            .draft
-            .connection
-        {
-            Connection::Ssh { target } => Some(target.clone()),
+        let profile = report.catalog.as_ref()?.resolve(id.as_str()).ok()?;
+        target_of(&profile.draft.connection)
+    }
+
+    /// The address `ssh` asks about as it logs in over `connection`.
+    fn target_of(connection: &Connection) -> Option<String> {
+        match connection {
+            Connection::Ssh { target, options } => {
+                let reached = machine_address::reached(target, options, false);
+                Some(machine_address::shown(&reached).to_owned())
+            }
             Connection::Unsupported(_) => None,
         }
     }

@@ -40,16 +40,19 @@ const INSTALL_GATES: Gates = Gates {
     install: true,
     follow: false,
     tcp: false,
+    ssh_options: false,
 };
 const FOLLOW_GATES: Gates = Gates {
     install: true,
     follow: true,
     tcp: false,
+    ssh_options: false,
 };
 const TCP_GATES: Gates = Gates {
     install: false,
     follow: false,
     tcp: true,
+    ssh_options: false,
 };
 
 #[derive(Deserialize)]

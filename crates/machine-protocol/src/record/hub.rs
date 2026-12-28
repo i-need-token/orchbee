@@ -200,6 +200,8 @@ pub enum Origin {
 pub struct Draft {
     /// The `ssh` connection target.
     pub target: Target,
+    /// The arguments `ssh` takes before the target; capability `ssh-options` when any.
+    pub options: Vec<String>,
     /// The Session the Machine will use.
     pub session: SessionName,
 }
@@ -1418,6 +1420,8 @@ struct WireAttach {
 struct WireConnection {
     kind: Name,
     target: Target,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    options: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -1620,7 +1624,21 @@ const USER: &str = "user";
 const COMMAND: &str = "command";
 const REJECTED: &str = "rejected";
 
-/// A member of capability `install`: unknown, so refused, without it.
+/// A draft's `options`: none when absent, otherwise 1 to 32 arguments of at most 2,048 bytes.
+fn options(wire: Option<Vec<String>>) -> Result<Vec<String>, Refused> {
+    match wire {
+        None => Ok(Vec::new()),
+        Some(options)
+            if (1..=32).contains(&options.len())
+                && options.iter().all(|word| word.len() <= 2_048) =>
+        {
+            Ok(options)
+        }
+        Some(_) => Err(Refused),
+    }
+}
+
+/// A member of a capability: unknown, so refused, without it.
 fn gated<Value>(admitted: bool, member: Option<Value>) -> Result<Option<Value>, Refused> {
     match member {
         Some(_) if !admitted => Err(Refused),
@@ -1680,6 +1698,7 @@ fn decode_connect(wire: WireConnect, gates: Gates) -> Result<Connect, Refused> {
     let draft = match wire.draft {
         Some(draft) if draft.connection.kind.as_str() == SSH => Some(Draft {
             target: draft.connection.target,
+            options: options(gated(gates.ssh_options, draft.connection.options)?)?,
             session: draft.session,
         }),
         Some(_) => return Err(Refused),
@@ -1706,6 +1725,7 @@ fn encode_connect(connect: &Connect) -> WireConnect {
             connection: WireConnection {
                 kind: Name::literal(SSH),
                 target: draft.target.clone(),
+                options: (!draft.options.is_empty()).then(|| draft.options.clone()),
             },
             session: draft.session.clone(),
         }),

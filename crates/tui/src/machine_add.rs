@@ -156,7 +156,12 @@ impl Proposal {
     pub fn hub_draft(&self) -> Option<orchbee_machine_protocol::hub::Draft> {
         let target = Target::new(self.draft.ssh_target()?).ok()?;
         let session = SessionName::new(self.draft.session.as_str()).ok()?;
-        Some(orchbee_machine_protocol::hub::Draft { target, session })
+        let options = self.draft.connection.ssh_options().to_vec();
+        Some(orchbee_machine_protocol::hub::Draft {
+            target,
+            options,
+            session,
+        })
     }
 
     /// The `connect` that brings the draft `online` for `origin`; with `install` it consents to

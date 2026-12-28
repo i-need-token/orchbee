@@ -24,6 +24,7 @@ mod directory_startup;
 mod environment;
 mod floating_areas;
 pub(crate) use floating_areas::TabMoveLabel;
+mod machine_address;
 mod machine_change;
 mod machine_lent;
 mod machine_login;

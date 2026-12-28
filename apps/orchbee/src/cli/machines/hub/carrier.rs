@@ -452,7 +452,7 @@ impl Launch {
                 let ssh = machine_ssh::executable().map_err(|error| End::NotStarted {
                     missing: error.kind() == io::ErrorKind::NotFound,
                 })?;
-                machine_ssh::carrier_command(&ssh, &route.target, &remote)
+                machine_ssh::carrier_command(&ssh, &route.options, &route.target, &remote)
             }
         };
         // The program's own settings, such as `ssh`'s askpass ones, win over the view.

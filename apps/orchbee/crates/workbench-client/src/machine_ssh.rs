@@ -653,17 +653,25 @@ fn store_names() -> (&'static str, &'static str) {
 /// The machine hub's carrier `ssh`: without batch mode and with `StrictHostKeyChecking=ask`, so
 /// `ssh` puts every login question to the askpass program the hub sets and refuses a changed host
 /// key without asking; it never rewrites `known_hosts` by itself, and forwards and multiplexes
-/// nothing.
-pub fn carrier_command(ssh: &Path, target: &str, remote: &str) -> Command {
+/// nothing. The machine's own `options` follow Orchbee's, so for a setting both name, `ssh`
+/// takes Orchbee's.
+pub fn carrier_command(ssh: &Path, options: &[String], target: &str, remote: &str) -> Command {
     with_options(
         ssh,
+        options,
         target,
         remote,
         ["BatchMode=no", "StrictHostKeyChecking=ask"],
     )
 }
-/// `ssh` with `policy`, the options every Orchbee `ssh` shares, and `-- <target> <remote>`.
-fn with_options(ssh: &Path, target: &str, remote: &str, policy: [&str; 2]) -> Command {
+/// `ssh` with `policy`, the options every Orchbee `ssh` shares, `own`, and `-- <target> <remote>`.
+fn with_options(
+    ssh: &Path,
+    own: &[String],
+    target: &str,
+    remote: &str,
+    policy: [&str; 2],
+) -> Command {
     let mut command = Command::new(ssh);
     command.arg("-T");
     for option in policy.into_iter().chain([
@@ -683,6 +691,7 @@ fn with_options(ssh: &Path, target: &str, remote: &str, policy: [&str; 2]) -> Co
     ]) {
         command.args(["-o", option]);
     }
+    command.args(own);
     command.args(["--", target, remote]);
     command
 }

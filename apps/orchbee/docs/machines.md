@@ -65,7 +65,8 @@ adds reads Automatic.
 A connection `kind` this build does not know is kept verbatim with every member it carries and
 written back unchanged. That machine is listed as unsupported, the same word in every client,
 cannot be placed on, chosen, or discovered, and leaves every other machine usable. The record never stores a
-credential, password, port, key path, or the remote platform. Duplicate target/session pairs may
+credential, password, or the remote platform; a port is part of the target, and a key's path is one
+of the [`ssh` options](#addresses-and-commands). Duplicate target/session pairs may
 have distinct IDs. It holds as many machines as the person saves; a read admits at most 64 MiB, a
 guard against a damaged file that no person's machines reach.
 
@@ -204,20 +205,55 @@ reads `machineState` `installing`; for `version-incompatible` and `remote-not-in
 then says, in place of the error's own line, that the install is under way and that the machine
 connects by itself once it finishes.
 
+## Addresses and commands
+
+The add forms and `machine add <address>` take an address or a whole `ssh` command, which
+`machine_address` reads the same way for all of them.
+
+- **An address** is `[user@]host`, `[user@]host:port`, `ssh://[user@]host[:port]` or a `Host` alias
+  from the SSH configuration.
+- **A command** is one as it is copied: `ssh` by name or path, after a shell prompt or not, quoted
+  as `sh`, PowerShell or `cmd` quote, continued over lines, its options before or after the
+  address. Its user and port are read into the target.
+- **Kept** as the machine's options is what decides how it is reached and how the login goes: `-i`,
+  `-J`, `-F`, `-4`, `-6`, `-C`, `-c`, `-m`, `-b`, `-B` and the `-o` settings of the same effect,
+  listed in `machine_address`. A path to a file must be one `ssh` finds from any folder, and is
+  kept as typed, `~` included.
+- **Left out** without a word is what a background connection has no use for and what Orchbee sets
+  itself. What the person may count on, such as a forwarded port or agent, X11 or a command after
+  the address, is left out with one line naming it.
+- **Refused**, with what is wrong: no host, a port that is no number, an open quote, an option that
+  is not known by its name, a password, a relative path.
+
+Once the text is more than a plain address, the forms show what was read of it: host, user, port,
+key and jump host, each only if given. Everywhere the address shows it reads `user@host:port`;
+the machine's page and `machine list --format json` also give the options.
+
+The record's `connection` is `{"kind": "ssh", "target": ...}`, the target as `[user@]host`, or as
+`ssh://[user@]host[:port]` where the port is not 22 or the host is an IPv6 address, which earlier
+releases read. The options are the profile's `extensions.sshOptions`, which earlier releases keep
+and leave unused: they connect to the same host and may fail to log in. Where an option can send
+the connection elsewhere (`-J`, `-F`, `-b`, `-B`, or `-o` `HostName`, `ProxyJump`,
+`ProxyCommand` and the like), the kind is `ssh-routed`, which an earlier release lists as
+unsupported and never connects. Options this build does not read make the machine unsupported.
+
+`ssh` takes the options after Orchbee's own, so where both name a setting, Orchbee's holds.
+
 ## Adding a machine
 
-`machine add <ssh-target>` and the TUI's add form run one staged pipeline, `machine_add` in the
+`machine add <address>` and the TUI's add form run one staged pipeline, `machine_add` in the
 workbench Client crate, apart from any drawing, so each check passes or fails the same way in both
 and another interface reuses it. The new machine gets its random ID first and is connected through
 the [machine hub](#machine-hub) as a [draft](#draft-machines) under that ID: `connect` carries
-`draft` with the target and the remote Session name, and the hub carries it as it carries a saved
+`draft` with the target, its options and the remote Session name, and the hub carries it as it carries a saved
 Machine, so every check after the first runs on one connection with one login. The record is saved
 only once the draft reads `online`, under the writer lock against the latest catalog; the hub that
 then rereads the catalog finds the ID with the same connection and Session and keeps the draft's
 link as the saved Machine's. A draft that never comes `online` is dropped with its link, its login
 and any answer remembered for it, and nothing was saved.
 
-The add forms, the TUI's and the desktop page's, ask for the color and the address only: the color
+The add forms, the TUI's and the desktop page's, ask for the color and the
+[address](#addresses-and-commands) only: the color
 before the address on one line, which opens a list of the colors, and the SSH config hosts below
 it, one a line, any of which the address takes. The machine is saved under its host's name, as
 `machine add` names one without `--name`, or under the whole target when that name is no name a
@@ -1470,6 +1506,9 @@ A draft is a Machine a connection asks the hub to carry before the catalog holds
 [adding a machine](#adding-a-machine) checks it on the connection it keeps once saved. It is carried
 as a catalog Machine is, by the same state machine and carrier, with these differences.
 
+- **Options.** A draft's connection names its `ssh` options in `options`, which the hub reads under
+  its capability `ssh-options`. A client sends no draft with options to a hub without it, which
+  would reach the target without them.
 - **Admission.** `connect` with a `draft` whose ID the catalog does not hold makes, or reuses, this
   connection's draft of that target and Session. `invalid-draft` answers a target the record's rule
   rejects, an ID the catalog holds with another connection or Session, and another connection's
@@ -2058,20 +2097,30 @@ Not now, and either closes an ended notice; a choice on a notice no longer shown
 Log in claims the login, whose question then asks as `login`. The page counts a choice only once
 the notice has shown for a second with no other key pressed on it.
 
-Add Machine on the page adds as the TUI's form adds: the same address rule and name, the same
-checks on one draft connection, a failed check giving the add up unless it offers to
-[install](#installing-on-a-machine), and the record saved once every check passed. `add` is the
-form's worded `labels`, among them `follows`, the line on the machine's updates, and its `form`
-while the page shows it, or null: `hosts` (the SSH config
-hosts, each `{host, label}`), `color` (the least-used color it offers first), `running`, `status`
-(`{text, tone}`, `pending` or `error`), `lines` (a failed check's), `problem` (`{field, text}`,
-`address`, which also reports an address that gives no name, or null for a save that failed),
-`submit` (Add, or the failed check's action, Install or Update among them), `blocked` (a failure
-with no way on until the address changes) and `saved` (the machine it saved). The intents are
-`add-open`, `add` with `address` and `color`, which after a check that offered to install, for the
-address that check was asked for as typed, is the person's consent, and `add-close`, which gives an
-add not yet saved up with its login. The proposal's login asks as a page-asked one does, named as
-the machine will be saved.
+Add Machine on the page adds as the TUI's form adds: the same [address](#addresses-and-commands)
+rule and name, the same checks on one draft connection, a failed check giving the add up unless it
+offers to [install](#installing-on-a-machine), and the record saved once every check passed. The
+add is the process's, and goes on while the page shows no form of it: only `add-close` gives it up.
+The page shows it then as a row of its Machines page, and a login it asks for shows over whatever
+the window holds. An add that ends while its form is away makes a `report`, which the page shows as
+a notification; a saved add is over at once, and a failed one stays until the person gives it up or
+adds again. A page that goes leaves the add in the background.
+
+`add` is the form's worded `labels`, among them `follows`, the line on the machine's updates; its
+`form` while there is an add, or null: `hosts` (the SSH config hosts, each `{host, label}`), `shown`
+(whether the page shows the form), `address` (as last submitted, empty before), `color` (at first
+the least-used color), `running`, `status` (`{text, tone}`, `pending` or `error`), `lines` (a failed
+check's), `progress` (`{done, total}` in bytes while a copy or download says both, or null), `read`
+(`{summary, leftOut}` of the typed text once it is more than a plain address, or null), `problem`
+(`{field, text}`, `address`, which also reports an address that gives no name, or null for a save
+that failed), `submit` (Add, or the failed check's action, Install or Update among them) and
+`blocked` (a failure with no way on until the address changes); and `report`, `{number, tone,
+text}` with `tone` `success` or `error`, or null. The intents are `add-open`, which shows the form
+of the add in progress or a new one, `add-read` with `address`, `add` with `address` and `color`,
+which after a check that offered to install, for the address that check was asked for as typed, is
+the person's consent, `add-hide`, which puts the form away, dropping an add never asked for,
+`add-close`, which gives an add up with its login, and `add-seen` with the report's `number`. The
+proposal's login asks as a page-asked one does, named as the machine will be saved.
 
 [Change machine](#change-machine) in the window runs as the TUI's does. `placement` is `here`, the
 word a level's [mark](#machine-marks) says for this computer, the list's worded `labels` (`title`,

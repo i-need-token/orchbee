@@ -5,6 +5,7 @@
 
 use crate::{
     localization::Locale,
+    machine_address,
     machine_color::MachineColor,
     machine_settings::{Action, Release, Request},
     machine_updates::RemoteInstall,
@@ -16,19 +17,34 @@ use std::fmt;
 /// The longest machine id or label an intent may carry, in bytes.
 const LONGEST: usize = 1_024;
 
+/// The `address` member: what the address field takes, which a whole command makes long.
+fn address(value: &Value) -> Option<String> {
+    value
+        .get("address")
+        .and_then(Value::as_str)
+        .filter(|text| text.len() <= machine_address::TEXT_LIMIT)
+        .map(str::to_owned)
+}
+
 /// One request of the page.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Intent {
     /// A Settings › Machines request other than Add.
     Settings(Request),
-    /// Opens Add Machine, giving up an add in progress.
+    /// Shows Add Machine: the form of the add in the background, or a new one.
     AddOpen,
+    /// The address field's text, which the view reads back.
+    AddRead { address: String },
+    /// Puts the form away; an add in progress goes on.
+    AddHide,
+    /// The page has told report `number`.
+    AddSeen { number: u64 },
     /// Adds `address`, named by its host, in `color`, the default when absent.
     Add {
         address: String,
         color: Option<MachineColor>,
     },
-    /// Closes Add Machine, giving up an add in progress.
+    /// Gives up the add and closes its form.
     AddClose,
     /// The person's choice on the notice of command login `login`: log in now, or not, which
     /// fails its commands; either closes a notice whose login ended.
@@ -117,6 +133,16 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
             });
         }
         "add-close" => return Some(Intent::AddClose),
+        "add-hide" => return Some(Intent::AddHide),
+        "add-seen" => {
+            let number = value.get("number")?.as_u64()?;
+            return Some(Intent::AddSeen { number });
+        }
+        "add-read" => {
+            return Some(Intent::AddRead {
+                address: address(value)?,
+            });
+        }
         // The Lent group's Session, by the node ID its row carries.
         "reclaim" => {
             let node = orchbee_local_runtime::NodeName::from_id(value.get("node")?.as_str()?)?;
@@ -128,7 +154,7 @@ pub fn parse_intent(value: &mut Value) -> Option<Intent> {
                 Some(color) => Some(MachineColor::parse(color.as_str()?)?),
             };
             return Some(Intent::Add {
-                address: text("address")?,
+                address: address(value)?,
                 color,
             });
         }

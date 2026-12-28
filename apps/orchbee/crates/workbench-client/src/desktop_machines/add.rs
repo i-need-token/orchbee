@@ -1,19 +1,21 @@
-//! Add Machine for the desktop page, as the TUI's form adds: the address reads as a machine named
-//! by its host, the eight checks run on one draft connection through the hub, a failed check names
-//! itself and gives the add up, and the record is saved once every check passed. The page keeps
-//! what is typed; this keeps how the add stands and the SSH config hosts offered for the address.
+//! Add Machine for the desktop page, as the TUI's form adds: the address or `ssh` command reads as
+//! a machine named by its host, the eight checks run on one draft connection through the hub, a
+//! failed check names itself and gives the add up, and the record is saved once every check
+//! passed. The add goes on whether or not the page shows its form; this keeps how it stands, what
+//! was last typed and the SSH config hosts offered for the address.
 //
 // module-layer: workflow
 
 use crate::{
     machine_add::{Adding, Proposal, Stage},
+    machine_address::{self, AddressError},
     machine_color::MachineColor,
     machine_discovery::Discovery,
     machine_host_read::HostRead,
     machine_picker::ManageProblem,
     machine_status::{self, Explanation},
     machine_store::{Store, new_profile_id},
-    machines::{Catalog, Draft, ProfileId, added_label, valid_target},
+    machines::{Catalog, Draft, added_label},
     ui_wakeup::UiWakeup,
 };
 use std::{sync::Arc, time::Instant};
@@ -40,7 +42,7 @@ pub(super) enum Check {
     Saving,
 }
 
-/// The form the page shows while it is open.
+/// The one add: from the form opening until it is saved or given up.
 pub(super) struct Add {
     /// The SSH config hosts the address can be chosen from, once read.
     pub(super) hosts: Arc<[String]>,
@@ -49,13 +51,16 @@ pub(super) struct Add {
     pub(super) problem: Option<ManageProblem>,
     /// The host name the add in progress will be saved with, which its login and lines name.
     pub(super) label: String,
-    /// The machine the add saved, until the page closes the form.
-    pub(super) saved: Option<ProfileId>,
-    /// The color the form offers first: the one the fewest saved machines use.
+    /// The page shows the form; otherwise the add is in the background.
+    pub(super) shown: bool,
+    /// How the last check ended, until it is told: saved, or not.
+    pub(super) ended: Option<bool>,
+    /// The color of the add, at first the one the fewest saved machines use.
     pub(super) color: MachineColor,
-    /// The address of the add in progress, or of the last one, as typed: the page shows a check's
-    /// outcome, and the button it names, only while the address reads so.
-    address: String,
+    /// The address of the add in progress, or of the last one, as typed; empty before the first.
+    pub(super) address: String,
+    /// What the address field last held, which the view reads back to the person.
+    pub(super) typed: String,
     /// The address whose failed check offered to install this computer's Orchbee there: adding it
     /// again, which that check's button does, is the person's consent.
     offered: Option<String>,
@@ -79,9 +84,11 @@ impl Add {
             check: None,
             problem: None,
             label: String::new(),
-            saved: None,
+            shown: true,
+            ended: None,
             color,
             address: String::new(),
+            typed: String::new(),
             offered: None,
         }
     }
@@ -94,36 +101,37 @@ impl Add {
         )
     }
 
-    /// Starts adding `address` in `color`, named by its host, once it reads as a machine; a fresh
+    /// Starts adding `text`, an address or a command, in `color`, named by its host, once it reads
+    /// as a machine; a fresh
     /// id each time, so a retry never reuses the id of the add it replaces. The name is changed on
     /// the machine's page once it is saved.
     pub(super) fn start(
         &mut self,
         discovery: &mut Discovery,
         store: Option<&Store>,
-        address: &str,
+        text: &str,
         color: Option<MachineColor>,
     ) {
-        if self.running() || self.saved.is_some() {
+        if self.running() {
             return;
         }
-        let install = self
-            .offered
-            .take()
-            .is_some_and(|offered| offered == address);
+        let install = self.offered.take().is_some_and(|offered| offered == text);
         self.check = None;
         self.problem = None;
-        let target = address.trim();
-        if !valid_target(target) {
-            self.problem = Some(ManageProblem::Address);
-            return;
-        }
-        let Some(label) = added_label(target) else {
+        text.clone_into(&mut self.typed);
+        let address = match machine_address::parse(text) {
+            Ok(address) => address,
+            Err(wrong) => {
+                self.problem = Some(ManageProblem::Address(wrong));
+                return;
+            }
+        };
+        let Some(label) = added_label(&address.target) else {
             self.problem = Some(ManageProblem::Name);
             return;
         };
-        let proposal = Draft::parse(&label, target, SESSION)
-            .ok_or(ManageProblem::Address)
+        let proposal = Draft::of(&label, &address, SESSION)
+            .ok_or(ManageProblem::Address(AddressError::Address))
             .and_then(|draft| {
                 let catalog = store
                     .ok_or(ManageProblem::Save)?
@@ -132,13 +140,14 @@ impl Add {
                 let mut proposal = new_profile_id()
                     .and_then(|id| Proposal::new(id, draft, &catalog))
                     .map_err(|_| ManageProblem::Save)?;
-                proposal.color = Some(color.unwrap_or_else(|| catalog.default_color()));
+                self.color = color.unwrap_or_else(|| catalog.default_color());
+                proposal.color = Some(self.color);
                 Ok(proposal)
             });
         match proposal {
             Ok(proposal) => {
                 self.label = label;
-                address.clone_into(&mut self.address);
+                text.clone_into(&mut self.address);
                 self.check = Some(Check::Starting);
                 discovery.add(proposal, install);
             }
@@ -183,6 +192,7 @@ impl Add {
                     Some(machine_status::Action::Install | machine_status::Action::Update)
                 )
                 .then(|| self.address.clone());
+                self.ended = Some(false);
                 self.check = Some(Check::Failed {
                     stage,
                     explanation,
@@ -201,12 +211,13 @@ impl Add {
                 let proposal = discovery.proposal()?.clone();
                 if let Some(Ok((catalog, _))) = store.map(|store| store.save(&proposal)) {
                     discovery.add_saved(catalog.revision);
-                    self.saved = Some(proposal.id);
+                    self.ended = Some(true);
                     Some(catalog)
                 } else {
                     discovery.discard_add();
                     self.check = None;
                     self.problem = Some(ManageProblem::Save);
+                    self.ended = Some(false);
                     None
                 }
             }

@@ -388,12 +388,6 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::MachineLabel) => {
                 "非空白、不含控制字符且最多 128 UTF-8 字节的标签"
             }
-            (Locale::EnUs, ExpectedValue::SshTarget) => {
-                "an SSH alias, [user@]host, or ssh://[user@]host[:port] without a password"
-            }
-            (Locale::ZhCn, ExpectedValue::SshTarget) => {
-                "不含密码的 SSH 别名、[user@]host 或 ssh://[user@]host[:port]"
-            }
             (Locale::EnUs, ExpectedValue::SessionName) => {
                 "1–64 ASCII letters, digits, '.', '_' or '-', neither starting nor ending with '.', and no Windows device name"
             }
@@ -634,6 +628,10 @@ impl super::CliText {
                 },
                 hint(UsageContext::Path("panel current")),
             ),
+            UsageReason::MachineAddress {
+                context: ctx,
+                wrong,
+            } => (self.locale.machine_address_problem(wrong), hint(*ctx)),
             UsageReason::UnexpectedArgument {
                 context: ctx,
                 value,

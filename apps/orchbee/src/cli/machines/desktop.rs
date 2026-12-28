@@ -136,6 +136,7 @@ impl Page {
                 self.awaiting = None;
                 self.sent = None;
                 machines.watch_capacity(false);
+                machines.page_gone();
             }
             Line::Detach(document) => {
                 if self.document.as_deref() == Some(document.as_str()) {
@@ -143,6 +144,7 @@ impl Page {
                     self.awaiting = None;
                     self.sent = None;
                     machines.watch_capacity(false);
+                    machines.page_gone();
                 }
             }
             // A record of a document no longer attached is never carried out.

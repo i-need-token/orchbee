@@ -117,6 +117,7 @@
 				{ "name": "install", "addedIn": "0.1.0-beta.27" },
 				{ "name": "node", "addedIn": "0.1.0-beta.27" },
 				{ "name": "sessions", "addedIn": "0.1.0-beta.27" },
+				{ "name": "ssh-options", "addedIn": "0.1.0-beta.38" },
 				{ "name": "tcp", "addedIn": "0.1.0-beta.34" }
 			],
 			"fingerprintInputs": [

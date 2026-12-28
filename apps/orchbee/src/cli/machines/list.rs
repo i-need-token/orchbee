@@ -26,7 +26,7 @@ use orchbee_machine_protocol::{
     capacity::{Bytes, Capacity},
     hub::{CapacityOutcome, Catalog as HubCatalog, Event, MachineStateName, Reply, Request},
 };
-use orchbee_workbench_client::application::machine_capacity;
+use orchbee_workbench_client::application::{machine_address, machine_capacity};
 use orchbee_workbench_protocol::WorkbenchPlacement;
 use serde_json::{Value, json};
 use std::{
@@ -394,6 +394,7 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                         profile
                             .draft
                             .ssh_target()
+                            .map(machine_address::shown)
                             .unwrap_or_else(|| words.cli_machine_message("unsupported")),
                     ),
                     state(),

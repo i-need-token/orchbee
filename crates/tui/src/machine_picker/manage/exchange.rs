@@ -7,6 +7,7 @@
 
 use super::{Check, Notice, Page, Problem, Work};
 use crate::machine_add::{Adding, Proposal, Stage};
+use crate::machine_address::{Address, AddressError};
 use crate::machine_picker::Picker;
 use crate::machine_port::{MachineLayer, MachineStore};
 use crate::machines::{Catalog, Draft, Edit};
@@ -60,10 +61,10 @@ impl Picker {
             match work {
                 Work::Add {
                     label,
-                    target,
+                    address,
                     color,
                     install,
-                } => self.start_add(discovery, store, &label, &target, color, install),
+                } => self.start_add(discovery, store, &label, &address, color, install),
                 Work::Discard => discovery.discard_add(),
                 Work::Rename { machine, label } => {
                     managed.catalog = self
@@ -111,11 +112,11 @@ impl Picker {
         discovery: &mut dyn MachineLayer,
         store: Option<&dyn MachineStore>,
         label: &str,
-        target: &str,
+        address: &Address,
         color: crate::machine_color::MachineColor,
         install: bool,
     ) {
-        let proposal = Draft::parse(label, target, super::SESSION)
+        let proposal = Draft::of(label, address, super::SESSION)
             .ok_or(None)
             .and_then(|draft| {
                 let store = store.ok_or(Some(Problem::Save))?;
@@ -143,7 +144,7 @@ impl Picker {
             }
             Err(problem) => {
                 form.check = None;
-                form.problem = Some(problem.unwrap_or(Problem::Address));
+                form.problem = Some(problem.unwrap_or(Problem::Address(AddressError::Address)));
             }
         }
     }

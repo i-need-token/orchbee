@@ -727,7 +727,7 @@ The event `machine` replaces everything known about one Machine.
 - When a `connect` starts waiting for a person the hub sends its requester the event
   `connect-waiting` with `request`, that request's id, and `reason`, a name that _grows_ and is
   read as `login` when unknown: `login`.
-- **`draft`** is `{connection: {kind: "ssh", target}, session}` for a Machine not yet in the
+- **`draft`** is `{connection: {kind: "ssh", target, options?}, session}` for a Machine not yet in the
   catalog, connected under the id it will be saved with; `target` is 1–1,024 ASCII bytes under the
   record's rules and `session` a Session name. A draft is visible to its owner's connection only.
   It becomes an ordinary Machine, keeping its link, when a reread catalog holds that id with the
@@ -1021,15 +1021,17 @@ one-time code, or any other answer to a login question.
 | Hub: `node`, `relay` and `files` channels                                                                                    | No       | `node` on `machine-hub`          |
 | Hub: `attach` member `session`; one catalog per local Session                                                                | No       | `sessions` on `machine-hub`      |
 | Hub: `tcp`, `listen` and `inbound` channels                                                                                  | No       | `tcp` on `machine-hub`           |
+| Hub: a `connect` draft's `connection` member `options`                                                                       | No       | `ssh-options` on `machine-hub`   |
 
 A baseline part is in every generation 1 peer and needs no capability name. Generation 1 lists
-`capacity`, `catalog-parts`, `follow`, `install`, `node`, `sessions`, and `tcp`. A hub without `sessions` serves
+`capacity`, `catalog-parts`, `follow`, `install`, `node`, `sessions`, `ssh-options`, and `tcp`. A hub without `sessions` serves
 every connection one catalog, and a client without it belongs to `default`. A later channel kind,
 request, event, or member arrives under its own capability name, and a peer without it answers
 `unsupported` or ignores the event. A record of `install` or `tcp` whose capability the answer did
 not list decodes as it would in a build without that capability: an unknown kind, state, or
 member, so a `tcp` open to an earlier peer is reset with `unsupported`. Releases offer `tcp`
-from 0.1.0-beta.36 on.
+from 0.1.0-beta.36 on. `options` is 1 to 32 strings of at most 2,048 bytes each, the arguments `ssh`
+takes before the target.
 
 ## Fixtures and conformance
 

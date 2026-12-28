@@ -2,6 +2,8 @@
 
 // module-layer: state
 
+use crate::machine_address;
+pub use crate::machine_address::valid_target;
 use crate::machine_color::MachineColor;
 use crate::machine_updates::RemoteInstall;
 use orchbee_user_settings::session_name::SessionName;
@@ -32,47 +34,103 @@ impl ProfileId {
     }
 }
 
-/// How Orchbee reaches a saved machine. The record names only the kind and its target; the
-/// person's own configuration for that kind (for SSH, `~/.ssh/config`, the agent and
-/// `known_hosts`) supplies everything else, so no credential, port, key path or remote platform is
-/// ever stored here.
+/// How Orchbee reaches a saved machine. The record names the kind, its target and, where the
+/// person gave them, the `ssh` options that decide how it is reached, such as a key's path; their
+/// own configuration for that kind (for SSH, `~/.ssh/config`, the agent and `known_hosts`)
+/// supplies everything else. No password, key or remote platform is ever stored here.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Connection {
-    /// An OpenSSH destination admitted by [`valid_target`].
-    Ssh { target: String },
+    /// An OpenSSH destination admitted by [`valid_target`], and the options given with it, as
+    /// [`machine_address`] spells them.
+    Ssh {
+        target: String,
+        options: Vec<String>,
+    },
     /// A kind this build does not know, written by a later release. It is kept exactly as read and
     /// written back unchanged; the machine reads as unsupported and is never contacted.
     Unsupported(serde_json::Map<String, Value>),
 }
 impl Connection {
     pub fn ssh(target: &str) -> Option<Self> {
-        valid_target(target).then(|| Self::Ssh {
-            target: target.to_owned(),
-        })
+        Self::with_options(target, Vec::new())
+    }
+    /// An SSH connection with `options`; `None` for ones this build does not read.
+    pub fn with_options(target: &str, options: Vec<String>) -> Option<Self> {
+        (valid_target(target) && (options.is_empty() || machine_address::holds(&options))).then(
+            || Self::Ssh {
+                target: target.to_owned(),
+                options,
+            },
+        )
     }
     /// The OpenSSH destination, when this build knows how to reach the machine.
     pub fn ssh_target(&self) -> Option<&str> {
         match self {
-            Self::Ssh { target } => Some(target),
+            Self::Ssh { target, .. } => Some(target),
             Self::Unsupported(_) => None,
+        }
+    }
+    /// The options `ssh` takes before the target.
+    pub fn ssh_options(&self) -> &[String] {
+        match self {
+            Self::Ssh { options, .. } => options,
+            Self::Unsupported(_) => &[],
         }
     }
     pub const fn supported(&self) -> bool {
         matches!(self, Self::Ssh { .. })
     }
-    fn parse(value: &Value) -> Option<Self> {
+    /// The record's `connection`, with the options its profile holds beside it in `stored`, which
+    /// it takes. Options this build does not read leave the machine unsupported, both kept as
+    /// read: connecting without one could reach another machine.
+    fn parse(value: &Value, stored: &mut serde_json::Map<String, Value>) -> Option<Self> {
         let object = value.as_object()?;
-        match object.get("kind")?.as_str()? {
-            "ssh" if keys(value, &["kind", "target"]) => Self::ssh(object.get("target")?.as_str()?),
-            "ssh" => None,
-            kind if valid_kind(kind) => Some(Self::Unsupported(object.clone())),
-            _ => None,
+        let kind = object.get("kind")?.as_str()?;
+        if !matches!(kind, SSH | SSH_ROUTED) {
+            return valid_kind(kind).then(|| Self::Unsupported(object.clone()));
         }
+        if !keys(value, &["kind", "target"]) {
+            return None;
+        }
+        let target = object.get("target")?.as_str()?;
+        if !valid_target(target) {
+            return None;
+        }
+        let options = match stored.get(SSH_OPTIONS) {
+            None => Some(Vec::new()),
+            Some(Value::Array(words)) => words
+                .iter()
+                .map(|word| word.as_str().map(str::to_owned))
+                .collect(),
+            Some(_) => None,
+        };
+        let read = options.and_then(|options| {
+            // A routed record without the options that route it is damaged, not direct.
+            (kind == SSH || machine_address::routes(&options))
+                .then(|| Self::with_options(target, options))
+                .flatten()
+        });
+        Some(match read {
+            Some(connection) => {
+                stored.remove(SSH_OPTIONS);
+                connection
+            }
+            None => Self::Unsupported(object.clone()),
+        })
     }
     /// The persisted form: an unsupported kind is written back exactly as it was read.
     fn record(&self) -> Value {
         match self {
-            Self::Ssh { target } => json!({"kind":"ssh","target":target}),
+            // Where an option routes the connection, a kind of its own keeps a release that
+            // cannot read the options from connecting without them.
+            Self::Ssh { target, options } => {
+                let kind = if machine_address::routes(options) {
+                    SSH_ROUTED
+                } else {
+                    SSH
+                };
+                json!({"kind":kind,"target":target})
+            }
             Self::Unsupported(object) => Value::Object(object.clone()),
         }
     }
@@ -80,11 +138,23 @@ impl Connection {
     /// `{ "kind": "unsupported" }` shape, never the unread content.
     pub fn json(&self) -> Value {
         match self {
-            Self::Ssh { target } => json!({"kind":"ssh","target":target}),
+            Self::Ssh { target, options } => {
+                let mut value = json!({"kind":"ssh","target":machine_address::shown(target)});
+                if !options.is_empty() {
+                    value["options"] = json!(options);
+                }
+                value
+            }
             Self::Unsupported(_) => json!({"kind":"unsupported"}),
         }
     }
 }
+const SSH: &str = "ssh";
+/// The kind of an SSH record whose options can send the connection elsewhere than its target says;
+/// a release before it reads the machine as unsupported.
+const SSH_ROUTED: &str = "ssh-routed";
+/// The member of a profile's `extensions` that holds the `ssh` options.
+const SSH_OPTIONS: &str = "sshOptions";
 /// A connection kind's spelling: the handshake name grammar, so a later kind stays a plain word.
 fn valid_kind(value: &str) -> bool {
     (1..=64).contains(&value.len())
@@ -125,6 +195,12 @@ impl Draft {
     }
     pub fn ssh_target(&self) -> Option<&str> {
         self.connection.ssh_target()
+    }
+    /// The draft of what `address` named.
+    pub fn of(label: &str, address: &machine_address::Address, session: &str) -> Option<Self> {
+        let mut draft = Self::parse(label, &address.target, session)?;
+        draft.connection = Connection::with_options(&address.target, address.options.clone())?;
+        Some(draft)
     }
 }
 pub fn valid_label(value: &str) -> bool {
@@ -198,62 +274,6 @@ pub fn known_hosts_name(target: &str) -> String {
         None => host,
     }
 }
-/// Deliberately admits SSH destinations, never option fragments or passwords.
-pub fn valid_target(value: &str) -> bool {
-    if value.is_empty() || value.len() > 1024 || !value.is_ascii() {
-        return false;
-    }
-    let (uri, authority) = match value.strip_prefix("ssh://") {
-        Some(rest) => (true, rest),
-        None => (false, value),
-    };
-    let host = if let Some((user, host)) = authority.split_once('@') {
-        if user.is_empty()
-            || user.starts_with('-')
-            || !user
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"_.+\\-".contains(&b))
-        {
-            return false;
-        }
-        host
-    } else {
-        authority
-    };
-    let (host, port) = if let Some(rest) = host.strip_prefix('[') {
-        let Some((address, suffix)) = rest.split_once(']') else {
-            return false;
-        };
-        if address.parse::<std::net::Ipv6Addr>().is_err() {
-            return false;
-        }
-        (address, suffix)
-    } else {
-        let (host, port) = host
-            .find(':')
-            .map_or((host, ""), |index| (&host[..index], &host[index..]));
-        if host.is_empty()
-            || host.starts_with('-')
-            || !host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
-        {
-            return false;
-        }
-        (host, port)
-    };
-    if host.is_empty() {
-        return false;
-    }
-    if port.is_empty() {
-        return true;
-    }
-    uri && port.strip_prefix(':').is_some_and(|p| {
-        !p.is_empty()
-            && p.bytes().all(|b| b.is_ascii_digit())
-            && p.parse::<u16>().is_ok_and(|n| n != 0)
-    })
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Profile {
@@ -293,6 +313,10 @@ impl Profile {
         if self.color != legacy {
             extensions.insert(COLOR_VALUE.to_owned(), Value::from(self.color.to_string()));
         }
+        let options = self.draft.connection.ssh_options();
+        if !options.is_empty() {
+            extensions.insert(SSH_OPTIONS.to_owned(), json!(options));
+        }
         if self.remote_install == RemoteInstall::Manual {
             extensions.insert(
                 REMOTE_INSTALL.to_owned(),
@@ -327,6 +351,7 @@ impl Profile {
             .or(color)
             .unwrap_or_else(default);
         let remote_install = chosen_remote_install(&mut extensions);
+        let connection = Connection::parse(value.get("connection")?, &mut extensions)?;
         if !keys(
             &value,
             &[
@@ -347,7 +372,7 @@ impl Profile {
             id: ProfileId::parse(value["id"].as_str()?)?,
             draft: Draft {
                 label: label.to_owned(),
-                connection: Connection::parse(&value["connection"])?,
+                connection,
                 session: SessionName::parse(value["session"].as_str()?).ok()?,
             },
             enabled: value["enabled"].as_bool()?,

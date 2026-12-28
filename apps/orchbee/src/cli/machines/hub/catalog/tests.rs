@@ -12,6 +12,7 @@ fn id(hex: &str) -> MachineId {
 fn ssh(target: &str, session: &str) -> Kind {
     Kind::Ssh(Route {
         target: target.to_owned(),
+        options: Vec::new(),
         session: SessionName::new(session).expect("valid session name"),
     })
 }
@@ -35,15 +36,11 @@ fn conditions() -> Conditions {
 fn reread_catalog_that_reuses_draft_id_for_another_target_drops_draft_and_forgets_answers() {
     let draft_id = id("11111111111111111111111111111111");
     let mut machines = Machines::empty();
-    let Route { target, session } = match ssh("alpha@host.invalid", "default") {
+    let route = match ssh("alpha@host.invalid", "default") {
         Kind::Ssh(route) => route,
         _ => unreachable!(),
     };
-    machines.add_draft(Machine::draft(
-        draft_id.clone(),
-        Route { target, session },
-        7,
-    ));
+    machines.add_draft(Machine::draft(draft_id.clone(), route, 7));
 
     let next = Machines {
         revision: Count::new(1).expect("valid revision"),
@@ -120,7 +117,7 @@ fn reread_catalog_that_saves_draft_as_managed_makes_it_follow_the_hub() {
 #[test]
 fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_answers() {
     let shared_id = id("22222222222222222222222222222222");
-    let Route { target, session } = match ssh("draft@host.invalid", "work") {
+    let route = match ssh("draft@host.invalid", "work") {
         Kind::Ssh(route) => route,
         _ => unreachable!(),
     };
@@ -128,7 +125,7 @@ fn constructed_catalog_and_draft_id_conflict_drops_duplicate_draft_and_forgets_a
         revision: Count::new(1).expect("valid revision"),
         entries: vec![
             Machine::new(shared_id.clone(), ssh("saved@host.invalid", "default")),
-            Machine::draft(shared_id.clone(), Route { target, session }, 9),
+            Machine::draft(shared_id.clone(), route, 9),
         ],
         order: 1,
     };

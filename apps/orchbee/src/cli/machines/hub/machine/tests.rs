@@ -82,6 +82,7 @@ fn machine() -> Machine {
 fn toward(session: &str) -> Route {
     Route {
         target: "user@host.invalid".to_owned(),
+        options: Vec::new(),
         session: SessionName::new(session).unwrap(),
     }
 }

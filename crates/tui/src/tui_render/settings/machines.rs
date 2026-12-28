@@ -130,7 +130,13 @@ fn parts(row: Row, page: PageView<'_>, locale: Locale) -> Option<Parts> {
     let address = |machine: &Machine| {
         machine.address.as_deref().map_or_else(
             || machine_capacity::UNKNOWN.to_owned(),
-            |address| sanitize_terminal_text(address).into_owned(),
+            |address| {
+                if machine.options.is_empty() {
+                    return sanitize_terminal_text(address).into_owned();
+                }
+                let line = crate::machine_address::options_line(&machine.options);
+                sanitize_terminal_text(&format!("{address}  {line}")).into_owned()
+            },
         )
     };
     if let Row::Machine(index) = row {

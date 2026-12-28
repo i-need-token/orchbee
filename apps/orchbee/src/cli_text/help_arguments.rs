@@ -299,7 +299,7 @@ impl super::CliText {
                 Argument::Args => ("-- <args> ...", "Arguments passed to the Agent after --; --arg can be repeated instead.", "在 -- 之后传给 Agent 的参数；也可重复使用 --arg。"),
                 Argument::Client => ("<client-id>", "Full client ID returned by orchbee client list.", "orchbee client list 返回的完整客户端 ID。"),
                 Argument::Request => ("<request-id>", "Exact retained request ID returned by the operation.", "操作返回的精确保留请求 ID。"),
-                Argument::Ssh => ("<ssh-target>", "OpenSSH destination, such as user@host or a Host alias from the SSH configuration.", "OpenSSH 目标，例如 user@host 或 SSH 配置中的 Host 别名。"),
+                Argument::Ssh => ("<address>", "user@host, host:port, a Host alias from the SSH configuration, or a whole ssh command as one quoted argument, such as 'ssh -p 2222 user@host'.", "user@host、host:端口、SSH 配置中的 Host 别名，或作为一个带引号参数的整条 ssh 命令，例如 'ssh -p 2222 user@host'。"),
                 Argument::Machine => ("<id|label>", "Saved machine ID, or its exact name when no other machine shares it.", "已保存机器的 ID，或没有其他机器重名时的完整名称。"),
                 Argument::LentNode => ("<id>", "The ID orchbee lent list prints for the Session whose terminals to reclaim.", "orchbee lent list 为要收回其终端的会话输出的 ID。"),
                 Argument::Url => ("<url>", "Address to open: an http or https address, a host such as localhost:5173 or example.com, or a port alone.", "要打开的地址：http 或 https 地址、localhost:5173 或 example.com 这样的主机，或单独一个端口。"),

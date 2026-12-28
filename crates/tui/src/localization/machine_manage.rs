@@ -3,6 +3,7 @@
 
 use super::{Locale, RememberText};
 use crate::machine_add::Stage;
+use crate::machine_address::AddressError;
 
 /// One entry of a Machine's action menu, in the design's order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -15,9 +16,9 @@ pub enum MenuItem {
 }
 
 /// Why the form or an action did not go ahead.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ManageProblem {
-    Address,
+    Address(AddressError),
     /// The name is not a label, or it means this computer.
     Name,
     Save,
@@ -49,6 +50,14 @@ pub enum ManageText {
     CustomColorInvalid,
     Cancel,
     Add,
+    /// The address field's example: both forms it takes.
+    Example,
+    /// Ends an add whose checks or install run.
+    CancelAdd,
+    /// Leaves an add running and closes its form.
+    Background,
+    /// Opens the form of an add that runs or failed in the background.
+    Show,
     Actions,
     Rename,
     Back,
@@ -122,6 +131,14 @@ impl Locale {
             (Self::ZhCn, Cancel) => "取消",
             (Self::EnUs, Add) => "Add",
             (Self::ZhCn, Add) => "添加",
+            (Self::EnUs, Example) => "user@10.0.0.8 or ssh -p 2222 user@10.0.0.8",
+            (Self::ZhCn, Example) => "user@10.0.0.8 或 ssh -p 2222 user@10.0.0.8",
+            (Self::EnUs, CancelAdd) => "Cancel",
+            (Self::ZhCn, CancelAdd) => "取消添加",
+            (Self::EnUs, Background) => "Continue in background",
+            (Self::ZhCn, Background) => "放到后台",
+            (Self::EnUs, Show) => "Show",
+            (Self::ZhCn, Show) => "查看",
             (Self::EnUs, Actions) => "Actions",
             (Self::ZhCn, Actions) => "操作",
             (Self::EnUs, Rename) => "Rename",
@@ -205,23 +222,18 @@ impl Locale {
         }
     }
 
-    pub const fn machine_manage_problem(self, problem: ManageProblem) -> &'static str {
-        match (self, problem) {
-            (Self::EnUs, ManageProblem::Address) => {
-                "Enter an address such as user@10.0.0.8 or a host from your SSH config."
-            }
-            (Self::ZhCn, ManageProblem::Address) => {
-                "请输入地址，例如 user@10.0.0.8，或 SSH 配置里的主机。"
-            }
-            (_, ManageProblem::Name) => self.machine_name_rule(),
-            (_, ManageProblem::Save) => self.machine_save_failed(),
+    pub fn machine_manage_problem(self, problem: &ManageProblem) -> String {
+        match problem {
+            ManageProblem::Address(wrong) => self.machine_address_problem(wrong),
+            ManageProblem::Name => self.machine_name_rule().to_owned(),
+            ManageProblem::Save => self.machine_save_failed().to_owned(),
         }
     }
 
     /// The outcome the picker's status row names until the next key.
     pub(crate) fn machine_manage_notice(self, notice: &ManageNotice) -> String {
         match notice {
-            ManageNotice::Failed(problem) => self.machine_manage_problem(*problem).to_owned(),
+            ManageNotice::Failed(problem) => self.machine_manage_problem(problem),
         }
     }
 }

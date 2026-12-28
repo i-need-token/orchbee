@@ -287,7 +287,11 @@ impl Exchange {
                 Machine {
                     id: id.as_str().to_owned(),
                     label: profile.draft.label.clone(),
-                    address: profile.draft.ssh_target().map(str::to_owned),
+                    address: profile
+                        .draft
+                        .ssh_target()
+                        .map(|target| crate::machine_address::shown(target).to_owned()),
+                    options: profile.draft.connection.ssh_options().to_vec(),
                     state,
                     capacity: online.then(|| discovery.capacity(Some(id))).flatten(),
                     last_attempt: discovery.last_attempt(id),

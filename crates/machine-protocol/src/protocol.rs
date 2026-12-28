@@ -8,7 +8,7 @@
 
 use std::fmt::Debug;
 
-use orchbee_connection_handshake::{CapabilitySet, FOLLOW, INSTALL, TCP};
+use orchbee_connection_handshake::{CapabilitySet, FOLLOW, INSTALL, SSH_OPTIONS, TCP};
 use serde_json::{Map, Value};
 
 use crate::value::ResetReason;
@@ -27,6 +27,8 @@ pub struct Gates {
     pub follow: bool,
     /// Capability `tcp`: the `tcp`, `listen` and `inbound` channels of both connections.
     pub tcp: bool,
+    /// Capability `ssh-options`: the member `options` of a hub `connect`'s draft connection.
+    pub ssh_options: bool,
 }
 
 impl Gates {
@@ -35,6 +37,7 @@ impl Gates {
         install: false,
         follow: false,
         tcp: false,
+        ssh_options: false,
     };
 
     /// The gates of the capability names an answer lists.
@@ -44,6 +47,7 @@ impl Gates {
             install: capabilities.contains(INSTALL),
             follow: capabilities.contains(FOLLOW),
             tcp: capabilities.contains(TCP),
+            ssh_options: capabilities.contains(SSH_OPTIONS),
         }
     }
 }

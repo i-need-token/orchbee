@@ -81,8 +81,11 @@ fn named_order(left: Option<&str>, right: Option<&str>) -> Ordering {
 pub struct Machine {
     pub id: String,
     pub label: String,
-    /// What `ssh` connects to; `None` for a connection kind this build does not know.
+    /// What `ssh` connects to, as it is shown; `None` for a connection kind this build does not
+    /// know.
     pub address: Option<String>,
+    /// The `ssh` options it is reached with.
+    pub options: Vec<String>,
     pub state: State,
     /// What it has free, while it is online and its Orchbee reported it.
     pub capacity: Option<Capacity>,
