@@ -158,7 +158,9 @@ Geist and Geist Mono set the pages; JetBrains Mono is reserved for the text of d
 
 The 404 page has the site's dark look. The home page has a bright one, which `pageTheme` in `src/website/pages.ts` sets as `data-theme='light'` on its root. Agent states use the product's fixed status colors. The three text colors keep a contrast of at least 4.5:1 on the page and on the raised surface, the quietest one included; text inside a drawn window keeps the product's colors instead.
 
-The navigation bar, the home page's bar and the favicon use `resources/icon.svg`; `favicon.ico`, `apple-touch-icon.png`, and `og.png` are copied from `resources/brand/`. The mark carries its own tile and corner radius, so do not crop, recolor, or round it again in page styles.
+The navigation bar, the home page's bar and the favicon use `resources/icon.svg`; `favicon.ico` and `apple-touch-icon.png` are copied from `resources/brand/`. The mark carries its own tile and corner radius, so do not crop, recolor, or round it again in page styles.
+
+`public/og.png`, 1200 × 630 pixels, is what a shared link to any page shows: the slogan beside a [screenshot of the client](#screenshots-of-the-client), in English for every language. The repository's social preview on GitHub is the same picture at 2560 × 1280; replace both together.
 
 ## Privacy
 

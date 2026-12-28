@@ -27,7 +27,7 @@ export default defineConfig(({ command }) => ({
 			output: {
 				distPath: { root: 'dist' },
 				// Brand files and the faces that stand in for a Mac's fonts are published as they are;
-				// public/ adds the Cloudflare headers file.
+				// public/ adds the picture of shared links and the Cloudflare headers file.
 				copy: [
 					{ from: '../../resources/icon.svg', to: 'icon.svg' },
 					{ from: '../../resources/brand/ico/favicon.ico', to: 'favicon.ico' },
@@ -35,7 +35,6 @@ export default defineConfig(({ command }) => ({
 						from: '../../resources/brand/png/square/orchbee-icon-square-180.png',
 						to: 'apple-touch-icon.png',
 					},
-					{ from: '../../resources/brand/social/orchbee-og-1200x630-dark.png', to: 'og.png' },
 					{ from: '../../resources/fonts', to: 'fonts' },
 				],
 			},
