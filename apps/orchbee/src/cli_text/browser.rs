@@ -77,9 +77,9 @@ impl CliText {
         let mut lines = Vec::new();
         if result["outcome"] == "existing" {
             lines.push(if en {
-                format!("That Area already shows {url} as {handle}; nothing new was opened.")
+                format!("{url} is already open there as {handle}; nothing new was opened.")
             } else {
-                format!("那个区域已经以 {handle} 显示 {url}，没有打开新网页。")
+                format!("{url} 在那里已经打开（{handle}），没有打开新网页。")
             });
         } else {
             let place = match (text(&result["placed"]), en) {

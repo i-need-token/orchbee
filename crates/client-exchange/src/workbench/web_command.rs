@@ -143,8 +143,8 @@ pub enum WorkbenchWebCommandCommit {
         placed: WebContentPlacement,
         fallback: Option<WebContentPlacementFallback>,
     },
-    /// The Area the page would join already shows it here, so nothing changed at the expected
-    /// revision.
+    /// The Area or the floating window the page would join already shows it here, so nothing
+    /// changed at the expected revision.
     WebContentExisting {
         revision: WorkbenchRevision,
         content_id: WorkbenchContentId,
