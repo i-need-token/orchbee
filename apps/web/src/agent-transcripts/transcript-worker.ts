@@ -1,11 +1,16 @@
 import type { CensusEntry } from '../agent-conversation-coverage';
-import type { AgentConversation, AgentConversationSource } from '../agent-conversation-model';
+import type {
+	AgentConversation,
+	AgentConversationSource,
+	ConversationEntry,
+} from '../agent-conversation-model';
 import { conversationForms } from '../agent-conversation-policy';
 import { AntigravityTranscript } from './AntigravityTranscript';
 import { ClaudeCodeTranscript } from './ClaudeCodeTranscript';
 import { CodexTranscript } from './CodexTranscript';
 import { isCompressedRecord, unpackLines, unpackRecord } from './compressed-records';
 import { conversationPieceBatches } from './conversation-pieces';
+import { entryDigest, heldPlaces, textDigest } from './entry-digests';
 import {
 	jsonlLineSplitter,
 	readJsonlLines,
@@ -14,13 +19,15 @@ import {
 } from './jsonl-lines';
 import { readContent } from './transcript-content';
 import type {
+	ConversationHeader,
 	ConversationStage,
 	PickedTranscriptFile,
 	TranscriptOpenContext,
+	TranscriptRead,
 	TranscriptRequest,
 	TranscriptResponse,
 } from './transcript-protocol';
-import type { TranscriptContext, TranscriptReader } from './transcript-reader';
+import type { TranscriptContext, TranscriptEnd, TranscriptReader } from './transcript-reader';
 import {
 	readTranscriptIndexes,
 	summarizeTranscript,
@@ -44,22 +51,31 @@ const LIVE_COST_FACTOR = 4;
 
 const cancelled = new Set<number>();
 
-/** A record that grows, read as its bytes arrive. */
-interface LiveRead {
+/** The whole of a record that grows, as read so far, and where it was told last that its conversation ends. */
+interface WholeRead {
+	endsAt: TranscriptEnd | null;
 	readonly reader: TranscriptReader;
 	readonly splitter: JsonlLineSplitter;
-	/** The header and entries last sent, as JSON, which the next conversation keeps where they match. */
-	header: string;
-	entries: readonly string[];
+}
+
+/** A record that grows, read as its bytes arrive. */
+interface LiveRead {
+	readonly context: TranscriptOpenContext;
+	/** The digests of the entries the page holds, of which it is sent none again. */
+	held: readonly string[];
+	/** The conversation sent last of the whole record, as one digest; null before the first. */
+	sent: string | null;
+	readonly source: AgentConversationSource;
+	/** Null until the record's first bytes come. */
+	whole: WholeRead | null;
 	/** When the last conversation went out, and how long finishing and sending it took. */
 	sentAt: number;
 	cost: number;
 	timer: ReturnType<typeof setTimeout> | null;
 }
 
+/** The growing records that are read; bytes of one whose reading was given up are dropped. */
 const lives = new Map<number, LiveRead>();
-/** Growing records whose reading was given up, whose bytes still on their way are dropped. */
-const endedLives = new Set<number>();
 
 function post(response: TranscriptResponse): void {
 	globalThis.postMessage(response);
@@ -86,11 +102,11 @@ function sendConversation(
 	census: readonly CensusEntry[] | null,
 ): void {
 	const { entries, ...header } = conversation;
-	post({ header, keep: 0, kind: 'conversation-start', requestId, stage });
+	post({ header, kind: 'conversation-start', requestId, stage });
 	for (const pieces of conversationPieceBatches(entries)) {
 		post({ kind: 'conversation-pieces', pieces, requestId });
 	}
-	post({ census, kind: 'conversation-end', requestId, stage });
+	post({ census, digests: [], kind: 'conversation-end', read: null, requestId, stage });
 }
 
 async function open(
@@ -138,23 +154,38 @@ async function open(
 }
 
 /**
+ * The `entries` of a record's end from the first turn on that starts in it. What the end holds of the
+ * turn before lacks how that started, so it would show less than all of the record does; it is all of
+ * the end only where no turn starts in that.
+ */
+function fromTurnStart(entries: readonly ConversationEntry[]): readonly ConversationEntry[] {
+	const start = entries.findIndex((entry) => entry.kind === 'turn' && entry.prompt !== null);
+	return start === -1 ? entries : entries.slice(start);
+}
+
+/**
  * The end of a growing record, which shows first while the rest is read. Its last line may still be
  * on its way, so only lines that end are read.
  */
 function readLiveTail({
 	bytes,
-	context,
 	endsAt,
 	offset,
 	requestId,
-	source,
 }: Extract<TranscriptRequest, { readonly kind: 'live-tail' }>): void {
-	if (endedLives.has(requestId)) return;
-	const reader = createReader(source, { ...context, partial: true });
+	const live = lives.get(requestId);
+	if (live === undefined) return;
+	const reader = createReader(live.source, { ...live.context, partial: true });
 	const splitter = jsonlLineSplitter((line) => reader.read(line), offset, Infinity, offset > 0);
 	splitter.push(bytes);
 	if (endsAt !== null) reader.endAt?.(endsAt);
-	sendConversation(requestId, 'provisional', reader.finish(), null);
+	const { entries: all, ...header } = reader.finish();
+	const entries = fromTurnStart(all);
+	const digests = entries.map(entryDigest);
+	const read: TranscriptRead = { endsAt, size: offset + bytes.length };
+	sendLiveConversation(requestId, live, 'provisional', { digests, entries, header, read });
+	// The whole record may hold these entries too, and those the page held before.
+	live.held = [...live.held, ...digests];
 }
 
 /**
@@ -164,70 +195,82 @@ function readLiveTail({
 function readLiveBytes({
 	bytes,
 	caughtUp,
-	context,
 	endsAt,
 	offset,
 	requestId,
-	source,
 }: Extract<TranscriptRequest, { readonly kind: 'live-bytes' }>): void {
-	if (endedLives.has(requestId)) return;
-	let live = lives.get(requestId);
-	if (live === undefined) {
-		const reader = createReader(source, { ...context, partial: false });
-		live = {
-			cost: 0,
-			entries: [],
-			header: '',
-			reader,
-			sentAt: 0,
-			splitter: jsonlLineSplitter((line) => reader.read(line), 0, Infinity, false),
-			timer: null,
-		};
-		lives.set(requestId, live);
-	}
-	if (live.splitter.position() !== offset) throw new Error('A growing record skipped bytes');
-	live.splitter.push(bytes);
-	if (endsAt !== null) live.reader.endAt?.(endsAt);
+	const live = lives.get(requestId);
+	if (live === undefined) return;
+	live.whole ??= wholeRead(live);
+	const { whole } = live;
+	if (whole.splitter.position() !== offset) throw new Error('A growing record skipped bytes');
+	whole.splitter.push(bytes);
+	whole.endsAt = endsAt;
+	if (endsAt !== null) whole.reader.endAt?.(endsAt);
 	post({ kind: 'live-read', offset: offset + bytes.length, requestId });
 	if (!caughtUp || live.timer !== null) return;
 	const due = live.sentAt + Math.max(LIVE_INTERVAL_MS, LIVE_COST_FACTOR * live.cost);
-	const reading = live;
 	live.timer = setTimeout(
 		() => {
-			reading.timer = null;
-			if (lives.get(requestId) === reading) sendLive(requestId, reading);
+			live.timer = null;
+			if (lives.get(requestId) === live) sendLive(requestId, live, whole);
 		},
 		live.sentAt === 0 ? 0 : Math.max(0, due - performance.now()),
 	);
 }
 
-/** Sends the conversation of a growing record, with only the entries that changed since the last. */
-function sendLive(requestId: number, live: LiveRead): void {
+function wholeRead({ context, source }: LiveRead): WholeRead {
+	const reader = createReader(source, { ...context, partial: false });
+	return {
+		endsAt: null,
+		reader,
+		splitter: jsonlLineSplitter((line) => reader.read(line), 0, Infinity, false),
+	};
+}
+
+/** Sends the conversation of a growing record, with only the entries the page does not hold. */
+function sendLive(requestId: number, live: LiveRead, whole: WholeRead): void {
 	const started = performance.now();
-	const { entries, ...header } = live.reader.finish();
-	const shown = entries.map((entry) => JSON.stringify(entry));
-	const headerText = JSON.stringify(header);
-	let keep = 0;
-	while (keep < shown.length && shown[keep] === live.entries[keep]) keep += 1;
-	const changed = keep < shown.length || shown.length !== live.entries.length;
-	if (changed || headerText !== live.header) {
-		post({ header, keep, kind: 'conversation-start', requestId, stage: 'final' });
-		for (const pieces of conversationPieceBatches(entries.slice(keep))) {
-			post({ kind: 'conversation-pieces', pieces, requestId });
-		}
-		post({ census: null, kind: 'conversation-end', requestId, stage: 'final' });
+	const { entries, ...header } = whole.reader.finish();
+	const digests = entries.map(entryDigest);
+	const sent = textDigest([JSON.stringify(header), ...digests].join('\n'));
+	if (sent !== live.sent) {
+		const read: TranscriptRead = { endsAt: whole.endsAt, size: whole.splitter.position() };
+		sendLiveConversation(requestId, live, 'final', { digests, entries, header, read });
+		live.held = digests;
+		live.sent = sent;
 	}
-	live.entries = shown;
-	live.header = headerText;
 	live.sentAt = performance.now();
 	live.cost = live.sentAt - started;
 }
 
-function endLive(requestId: number): void {
-	endedLives.add(requestId);
+/** A conversation of a growing record, with the digest of each of its entries. */
+interface LiveConversationRead {
+	readonly digests: readonly string[];
+	readonly entries: readonly ConversationEntry[];
+	readonly header: ConversationHeader;
+	readonly read: TranscriptRead;
+}
+
+function sendLiveConversation(
+	requestId: number,
+	{ held }: LiveRead,
+	stage: ConversationStage,
+	{ digests, entries, header, read }: LiveConversationRead,
+): void {
+	post({ header, kind: 'conversation-start', requestId, stage });
+	for (const pieces of conversationPieceBatches(entries, heldPlaces(digests, held))) {
+		post({ kind: 'conversation-pieces', pieces, requestId });
+	}
+	post({ census: null, digests, kind: 'conversation-end', read, requestId, stage });
+}
+
+/** Gives up the reading of a growing record, if that is what `requestId` names. */
+function endLive(requestId: number): boolean {
 	const live = lives.get(requestId);
-	if (live?.timer !== null && live?.timer !== undefined) clearTimeout(live.timer);
-	lives.delete(requestId);
+	if (live === undefined) return false;
+	if (live.timer !== null) clearTimeout(live.timer);
+	return lives.delete(requestId);
 }
 
 /** Reads a whole record only to count what it holds and the forms the view shows of it. */
@@ -297,8 +340,7 @@ async function summarize(requestId: number, files: readonly PickedTranscriptFile
 async function handle(request: TranscriptRequest): Promise<void> {
 	switch (request.kind) {
 		case 'cancel':
-			cancelled.add(request.requestId);
-			endLive(request.requestId);
+			if (!endLive(request.requestId)) cancelled.add(request.requestId);
 			return;
 		case 'census':
 			await countRecord(request.requestId, request.file, request.source);
@@ -309,6 +351,20 @@ async function handle(request: TranscriptRequest): Promise<void> {
 		case 'live-bytes':
 			readLiveBytes(request);
 			return;
+		case 'live-open': {
+			const { context, held, requestId, source } = request;
+			lives.set(requestId, {
+				context,
+				cost: 0,
+				held,
+				sent: null,
+				sentAt: 0,
+				source,
+				timer: null,
+				whole: null,
+			});
+			return;
+		}
 		case 'live-tail':
 			readLiveTail(request);
 			return;

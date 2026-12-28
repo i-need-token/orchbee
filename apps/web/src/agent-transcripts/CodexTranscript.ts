@@ -856,7 +856,7 @@ export class CodexTranscript implements TranscriptReader {
 			parent: this.#parent,
 			pullRequest: null,
 			source: 'codex',
-			title: this.#context.title ?? this.#firstPrompt,
+			title: this.#context.title ?? (this.#context.partial ? null : this.#firstPrompt),
 			truncatedStart: this.#context.partial,
 			workspace: this.#workspace ?? this.#context.workspace,
 		};

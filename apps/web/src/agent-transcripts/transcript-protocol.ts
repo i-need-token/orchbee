@@ -36,14 +36,21 @@ export type ConversationStage = 'final' | 'provisional';
 export type ConversationHeader = Omit<AgentConversation, 'entries'>;
 
 /**
- * A part of a conversation small enough to pass between threads without holding either up: a
- * separator, whose rewound turns follow it; a turn with its first items; or more items of the turn
- * before.
+ * A part of a conversation small enough to pass between threads without holding either up: entries
+ * the page holds already, from one of their places among those to before another; a separator, whose
+ * rewound turns follow it; a turn with its first items; or more items of the turn before.
  */
 export type ConversationPiece =
+	| { readonly from: number; readonly kind: 'held'; readonly to: number }
 	| { readonly kind: 'items'; readonly items: readonly ConversationItem[] }
 	| { readonly kind: 'separator'; readonly separator: ConversationSeparator }
 	| { readonly kind: 'turn'; readonly rewound: boolean; readonly turn: ConversationTurn };
+
+/** How far into a record that grows a conversation was read, and where it was told that one ends. */
+export interface TranscriptRead {
+	readonly endsAt: TranscriptEnd | null;
+	readonly size: number;
+}
 
 export type TranscriptRequest =
 	| { readonly kind: 'cancel'; readonly requestId: number }
@@ -63,14 +70,21 @@ export type TranscriptRequest =
 			readonly source: AgentConversationSource;
 	  }
 	| {
-			/** The end of a large record that grows, read on its own while the rest is read. */
-			readonly bytes: Uint8Array;
+			/** A record that grows, to be read from the bytes that follow until it is cancelled. */
 			readonly context: TranscriptOpenContext;
+			/** The digests of the entries the page holds, in their order, which no conversation sends anew. */
+			readonly held: readonly string[];
+			readonly kind: 'live-open';
+			readonly requestId: number;
+			readonly source: AgentConversationSource;
+	  }
+	| {
+			/** The end of a record that grows, read on its own while the rest is read. */
+			readonly bytes: Uint8Array;
 			readonly endsAt: TranscriptEnd | null;
 			readonly kind: 'live-tail';
 			readonly offset: number;
 			readonly requestId: number;
-			readonly source: AgentConversationSource;
 	  }
 	| {
 			/**
@@ -80,12 +94,10 @@ export type TranscriptRequest =
 			 */
 			readonly bytes: Uint8Array;
 			readonly caughtUp: boolean;
-			readonly context: TranscriptOpenContext;
 			readonly endsAt: TranscriptEnd | null;
 			readonly kind: 'live-bytes';
 			readonly offset: number;
 			readonly requestId: number;
-			readonly source: AgentConversationSource;
 	  }
 	| {
 			/** The record, or a copy of only the bytes the token names. */
@@ -111,7 +123,14 @@ export type TranscriptResponse =
 	| {
 			/** What the reader met in the whole record; null for a stage that read only part of it. */
 			readonly census: readonly CensusEntry[] | null;
+			/**
+			 * The digest of each entry of a record that grows. The page holds the entries from then on:
+			 * after those it held where only the record's end was read, and in their place otherwise.
+			 */
+			readonly digests: readonly string[];
 			readonly kind: 'conversation-end';
+			/** How far a record that grows was read for it; null for a picked file. */
+			readonly read: TranscriptRead | null;
 			readonly requestId: number;
 			readonly stage: ConversationStage;
 	  }
@@ -122,11 +141,6 @@ export type TranscriptResponse =
 	  }
 	| {
 			readonly header: ConversationHeader;
-			/**
-			 * How many entries of the conversation sent before this one keeps as they were, which the
-			 * pieces follow; none where the conversation is sent whole.
-			 */
-			readonly keep: number;
 			readonly kind: 'conversation-start';
 			readonly requestId: number;
 			readonly stage: ConversationStage;

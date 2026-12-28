@@ -13,9 +13,14 @@ import type { ConversationHeader, ConversationPiece } from './transcript-protoco
  */
 const ITEMS_PER_BATCH = 600;
 
-/** A conversation's entries as batches of pieces, each sent as one message. */
+/**
+ * A conversation's entries as batches of pieces, each sent as one message. `places` says of each entry
+ * where the page has it among those it holds, and null for one it does not hold; without it all are
+ * sent.
+ */
 export function conversationPieceBatches(
 	entries: readonly ConversationEntry[],
+	places: readonly (number | null)[] = [],
 ): ConversationPiece[][] {
 	const batches: ConversationPiece[][] = [];
 	let batch: ConversationPiece[] = [];
@@ -36,7 +41,15 @@ export function conversationPieceBatches(
 			push({ items, kind: 'items' }, items.length);
 		}
 	};
-	for (const entry of entries) {
+	for (const [index, entry] of entries.entries()) {
+		const place = places[index] ?? null;
+		if (place !== null) {
+			const last = batch.at(-1);
+			if (last?.kind === 'held' && last.to === place) {
+				batch[batch.length - 1] = { ...last, to: place + 1 };
+			} else push({ from: place, kind: 'held', to: place + 1 }, 1);
+			continue;
+		}
 		if (entry.kind === 'turn') {
 			pushTurn(entry, false);
 			continue;
@@ -58,23 +71,33 @@ interface DraftSeparator {
 	readonly turns: DraftTurn[];
 }
 
+/** Entries as the page holds them. */
+interface HeldEntries {
+	readonly held: readonly ConversationEntry[];
+}
+
 /** Puts a conversation back together from the pieces another thread sent. */
 export class ConversationPieceAssembler {
 	readonly #header: ConversationHeader;
-	readonly #entries: (DraftSeparator | DraftTurn)[] = [];
-	/** The entries the conversation before had too, which the pieces follow. */
-	readonly #kept: readonly ConversationEntry[];
+	readonly #entries: (DraftSeparator | DraftTurn | HeldEntries)[] = [];
+	/** The entries the page holds already, which pieces name by their places. */
+	readonly #held: readonly ConversationEntry[];
 	#separator: DraftSeparator | null = null;
 	#turn: DraftTurn | null = null;
 
-	constructor(header: ConversationHeader, kept: readonly ConversationEntry[] = []) {
+	constructor(header: ConversationHeader, held: readonly ConversationEntry[] = []) {
 		this.#header = header;
-		this.#kept = kept;
+		this.#held = held;
 	}
 
 	add(pieces: readonly ConversationPiece[]): void {
 		for (const piece of pieces) {
 			switch (piece.kind) {
+				case 'held':
+					this.#entries.push({ held: this.#held.slice(piece.from, piece.to) });
+					this.#separator = null;
+					this.#turn = null;
+					break;
 				case 'separator': {
 					const separator: DraftSeparator = { separator: piece.separator, turns: [] };
 					this.#entries.push(separator);
@@ -101,12 +124,13 @@ export class ConversationPieceAssembler {
 
 	finish(): AgentConversation {
 		const turnOf = ({ items, turn }: DraftTurn): ConversationTurn => ({ ...turn, items });
-		const entries = this.#entries.map((entry): ConversationEntry => {
+		const entries = this.#entries.flatMap((entry): readonly ConversationEntry[] => {
+			if ('held' in entry) return entry.held;
 			if ('separator' in entry) {
-				return { ...entry.separator, turns: entry.turns.map(turnOf) };
+				return [{ ...entry.separator, turns: entry.turns.map(turnOf) }];
 			}
-			return turnOf(entry);
+			return [turnOf(entry)];
 		});
-		return { ...this.#header, entries: [...this.#kept, ...entries] };
+		return { ...this.#header, entries };
 	}
 }

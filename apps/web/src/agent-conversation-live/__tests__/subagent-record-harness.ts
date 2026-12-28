@@ -131,6 +131,9 @@ export function subagentRecords(agentStartedAt: number | null): {
 			workspace: null,
 		},
 		reads,
-		says: (id, own) => readings.get(id)?.conversation(own, 'final'),
+		says: (id, own) =>
+			readings
+				.get(id)
+				?.conversation({ conversation: own, digests: [], endsAt: null, size: 0 }, 'final'),
 	};
 }

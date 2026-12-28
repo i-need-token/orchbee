@@ -4,12 +4,14 @@ import type {
 	AgentConversation,
 	AgentConversationSource,
 	ConversationContent,
+	ConversationEntry,
 } from '../agent-conversation-model';
 import { ConversationPieceAssembler } from './conversation-pieces';
 import type {
 	ConversationStage,
 	PickedTranscriptFile,
 	TranscriptOpenContext,
+	TranscriptRead,
 	TranscriptRequest,
 	TranscriptResponse,
 } from './transcript-protocol';
@@ -44,9 +46,15 @@ export interface TranscriptOpenListener {
 	unpacked?(file: File): void;
 }
 
+/** A conversation read from a record that grows, and how far, with the digest of each of its entries. */
+export interface LiveReadConversation extends TranscriptRead {
+	readonly conversation: AgentConversation;
+	readonly digests: readonly string[];
+}
+
 export interface TranscriptLiveListener {
 	/** The conversation as read so far: `provisional` from the record's end only, else all of it. */
-	conversation(conversation: AgentConversation, stage: ConversationStage): void;
+	conversation(read: LiveReadConversation, stage: ConversationStage): void;
 	/** How far into the record the reader has read the bytes it was sent. */
 	read(offset: number): void;
 	failed(message: string): void;
@@ -153,23 +161,22 @@ export class TranscriptWorkerClient {
 
 	/**
 	 * Reads a record that grows, from bytes its caller fetches wherever the record is: the
-	 * conversation goes out again as more arrive, with only the entries that changed.
+	 * conversation goes out again as more arrive, with only the entries that changed. Those the page
+	 * holds of it already, as `known` from before, stay the same objects where they still stand.
 	 */
 	live(
 		source: AgentConversationSource,
 		context: TranscriptOpenContext,
 		listener: TranscriptLiveListener,
+		known: Pick<LiveReadConversation, 'conversation' | 'digests'> | null = null,
 	): TranscriptLiveHandle {
 		const requestId = this.#nextRequest++;
 		let assembler: ConversationPieceAssembler | null = null;
-		let shown: AgentConversation | null = null;
+		let held: readonly ConversationEntry[] = known?.conversation.entries ?? [];
 		this.#handlers.set(requestId, (response) => {
 			switch (response.kind) {
 				case 'conversation-start':
-					assembler = new ConversationPieceAssembler(
-						response.header,
-						shown?.entries.slice(0, response.keep) ?? [],
-					);
+					assembler = new ConversationPieceAssembler(response.header, held);
 					return;
 				case 'conversation-pieces':
 					assembler?.add(response.pieces);
@@ -177,10 +184,11 @@ export class TranscriptWorkerClient {
 				case 'conversation-end': {
 					const finished = assembler?.finish();
 					assembler = null;
-					if (finished === undefined) return;
-					// The end of a record alone shares nothing with the whole of it that follows.
-					shown = response.stage === 'final' ? finished : null;
-					listener.conversation(finished, response.stage);
+					const { digests, read, stage } = response;
+					if (finished === undefined || read === null) return;
+					// The whole of a record may hold what its end alone showed, and what was known before.
+					held = stage === 'final' ? finished.entries : [...held, ...finished.entries];
+					listener.conversation({ ...read, conversation: finished, digests }, stage);
 					return;
 				}
 				case 'live-read':
@@ -193,22 +201,20 @@ export class TranscriptWorkerClient {
 				default:
 			}
 		});
+		this.#send({
+			context,
+			held: known?.digests ?? [],
+			kind: 'live-open',
+			requestId,
+			source,
+		});
 		return {
 			bytes: (offset, bytes, caughtUp, endsAt) => {
-				this.#sendBytes({
-					bytes,
-					caughtUp,
-					context,
-					endsAt,
-					kind: 'live-bytes',
-					offset,
-					requestId,
-					source,
-				});
+				this.#sendBytes({ bytes, caughtUp, endsAt, kind: 'live-bytes', offset, requestId });
 			},
 			cancel: () => this.#cancel(requestId),
 			tail: (offset, bytes, endsAt) => {
-				this.#sendBytes({ bytes, context, endsAt, kind: 'live-tail', offset, requestId, source });
+				this.#sendBytes({ bytes, endsAt, kind: 'live-tail', offset, requestId });
 			},
 		};
 	}

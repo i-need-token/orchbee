@@ -587,7 +587,8 @@ export class AntigravityTranscript implements TranscriptReader {
 				return;
 			case 'GENERIC':
 				if (this.#result(record, line)) this.#census.count(record.type, 'details');
-				else this.#unrecognized(line, 'GENERIC', time, 'record');
+				// The call of a part's first results is before the part.
+				else if (!this.#context.partial) this.#unrecognized(line, 'GENERIC', time, 'record');
 				return;
 			case 'SYSTEM_MESSAGE': {
 				const { turn: open } = this.#assembler;
@@ -684,7 +685,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			parent: this.#parent,
 			pullRequest: null,
 			source: 'antigravity',
-			title: this.#context.title ?? this.#firstPrompt,
+			title: this.#context.title ?? (this.#context.partial ? null : this.#firstPrompt),
 			truncatedStart: this.#context.partial,
 			workspace: this.#context.workspace,
 		};
