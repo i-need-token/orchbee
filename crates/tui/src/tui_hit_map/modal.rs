@@ -17,7 +17,7 @@ pub(crate) enum ControlTarget {
         crate::terminal_find::FindControl,
     ),
     TabClose(crate::workbench_state::CloseConfirmationToken, bool),
-    Peek(crate::peek_box::PeekToken),
+    LinkBox(crate::link_box::LinkBoxToken),
     PanelClose(crate::workbench_state::PanelCloseConfirmationToken, bool),
     EndQuestion(crate::processes_page::QuestionToken, bool),
     Rename(crate::workbench_state::rename_draft::RenameDraftToken, bool),
@@ -54,7 +54,7 @@ impl ControlTarget {
             HitTarget::CopyControl { token, control } => Self::Copy(*token, *control),
             HitTarget::FindControl { token, control } => Self::Find(*token, *control),
             HitTarget::TabClose { token, confirm } => Self::TabClose(*token, *confirm),
-            HitTarget::Peek(token) => Self::Peek(*token),
+            HitTarget::LinkBox(token) => Self::LinkBox(*token),
             HitTarget::PanelClose { token, confirm } => Self::PanelClose(*token, *confirm),
             HitTarget::EndQuestion { token, confirm } => Self::EndQuestion(*token, *confirm),
             HitTarget::Rename { token, submit } => Self::Rename(*token, *submit),
@@ -117,7 +117,7 @@ pub(crate) fn accepts_confirmation(target: &ControlTarget) -> bool {
         ControlTarget::Close(..)
             | ControlTarget::TabClose(..)
             | ControlTarget::PanelClose(..)
-            | ControlTarget::Peek(..)
+            | ControlTarget::LinkBox(..)
             | ControlTarget::EndQuestion(..)
     )
 }

@@ -151,7 +151,7 @@ impl WorkbenchClientUi {
             return;
         };
         if self.link_route(&member).in_orchbee(&address) {
-            self.open_peek_box(member, url);
+            self.open_link_box(member, url);
         } else {
             self.browse_service(content, key, service);
         }

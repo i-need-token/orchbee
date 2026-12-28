@@ -2465,7 +2465,7 @@ impl PointerState {
                 | HitTarget::MachineRefusal { .. }
                 | HitTarget::LeftTerminals { .. }
                 | HitTarget::TabClose { .. }
-                | HitTarget::Peek(_)
+                | HitTarget::LinkBox(_)
                 | HitTarget::PanelClose { .. }
                 | HitTarget::EndQuestion { .. }
                 | HitTarget::Rename { .. }

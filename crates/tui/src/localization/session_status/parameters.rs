@@ -92,10 +92,10 @@ pub(crate) enum WorkbenchClientNotice {
     /// A close did not run because the web page it would close asks before it is left, which only
     /// a person in a Desktop window answers.
     PageUnsaved,
-    /// A page a key of the Peek box sent did not open: the Server refused it, or the window could
-    /// not send it.
+    /// A page a key of the Open Link box sent did not open: the Server refused it, or the window
+    /// could not send it.
     PageNotOpened,
-    /// The Server refused the address of a page the Peek box sent as none it loads.
+    /// The Server refused the address of a page the Open Link box sent as none it loads.
     PageAddressRefused,
     /// The Ports & Processes page did not open.
     ProcessesNotOpened,

@@ -1,5 +1,5 @@
 //! The native lane behind the link activation port: fresh reads and one external effect on the
-//! lane's own Client Connection, or the web address a click leaves for the Peek box.
+//! lane's own Client Connection, or the web address a click leaves for the Open Link box.
 
 use std::{
     sync::{
@@ -317,11 +317,11 @@ fn execute(
                     .ok()
                     .filter(|url| job.web.in_orchbee(url.as_str()))
                 {
-                    // The Peek box offers the page; the person's choice there is the effect.
+                    // The Open Link box offers the page; the person's choice there is the effect.
                     if current.catalog != initial_catalog || current.selection.is_some() {
                         Notice::Failed.into()
                     } else {
-                        Outcome::Peek(url)
+                        Outcome::LinkBox(url)
                     }
                 } else if !job.web.browser {
                     // This window's host opens no system browser, as one over SSH does not.

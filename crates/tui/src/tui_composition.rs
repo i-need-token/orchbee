@@ -19,8 +19,8 @@ pub enum WorkbenchCaptureOwner {
     TabClose,
     WorkspaceClose,
     AgentBoard,
-    /// The Peek box a clicked web address opened.
-    Peek,
+    /// The Open Link box a clicked web address opened.
+    LinkBox,
     /// The question before a program of a Ports & Processes page ends.
     EndQuestion,
 }
@@ -51,7 +51,7 @@ pub struct CaptureClaims {
     tab_close: bool,
     workspace_close: bool,
     agent_board: bool,
-    peek: bool,
+    link_box: bool,
     end_question: bool,
     copy: bool,
 }
@@ -107,8 +107,8 @@ impl CaptureClaims {
         self
     }
 
-    pub const fn with_peek(mut self, captured: bool) -> Self {
-        self.peek = captured;
+    pub const fn with_link_box(mut self, captured: bool) -> Self {
+        self.link_box = captured;
         self
     }
 
@@ -134,7 +134,7 @@ impl CaptureClaims {
             WorkbenchCaptureOwner::TabClose => self.tab_close,
             WorkbenchCaptureOwner::WorkspaceClose => self.workspace_close,
             WorkbenchCaptureOwner::AgentBoard => self.agent_board,
-            WorkbenchCaptureOwner::Peek => self.peek,
+            WorkbenchCaptureOwner::LinkBox => self.link_box,
             WorkbenchCaptureOwner::EndQuestion => self.end_question,
         }
     }
@@ -192,8 +192,8 @@ pub(crate) const fn project_native_capture(claims: CaptureClaims) -> Option<Work
             Some(WorkbenchCaptureOwner::WorkspaceClose)
         } else if claims.agent_board {
             Some(WorkbenchCaptureOwner::AgentBoard)
-        } else if claims.peek {
-            Some(WorkbenchCaptureOwner::Peek)
+        } else if claims.link_box {
+            Some(WorkbenchCaptureOwner::LinkBox)
         } else if claims.end_question {
             Some(WorkbenchCaptureOwner::EndQuestion)
         } else {

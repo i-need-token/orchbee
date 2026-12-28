@@ -32,7 +32,7 @@ pub struct DrawReceipt {
     worktree: Option<ModalPresentation<super::WorktreeToken>>,
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     workspace_prompt: Option<ModalPresentation<super::WorkspaceCloseToken>>,
-    peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
+    link_box: Option<ModalPresentation<crate::link_box::LinkBoxToken>>,
     end_question: Option<ModalPresentation<crate::processes_page::QuestionToken>>,
     /// The Start Agent picker's exact-episode draw verdict. `Presented` carries the
     /// successful viewport proof; `NotPresented` reports evaluated geometry.
@@ -160,7 +160,7 @@ impl DrawReceipt {
             settings: None,
             panel_prompt: None,
             workspace_prompt: None,
-            peek: None,
+            link_box: None,
             end_question: None,
             agent_board: None,
             attention: None,
@@ -201,11 +201,11 @@ impl DrawReceipt {
         self.workspace_prompt = prompt;
         self
     }
-    pub(crate) const fn with_peek(
+    pub(crate) const fn with_link_box(
         mut self,
-        peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
+        link_box: Option<ModalPresentation<crate::link_box::LinkBoxToken>>,
     ) -> Self {
-        self.peek = peek;
+        self.link_box = link_box;
         self
     }
     pub(crate) const fn with_end_question(
@@ -1075,7 +1075,7 @@ impl WorkbenchClientUi {
         self.after_setup_draw(receipt.setup);
         self.after_worktree_draw(receipt.worktree);
         self.after_agent_board_draw(receipt.agent_board);
-        self.after_peek_draw(receipt.peek);
+        self.after_link_box_draw(receipt.link_box);
         self.after_end_question_draw(receipt.end_question);
         self.after_processes_draw(receipt.processes);
         if let Some(draw) = receipt.attention {

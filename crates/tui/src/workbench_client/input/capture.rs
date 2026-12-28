@@ -59,7 +59,7 @@ pub enum CaptureContext {
     TabClose(ConfirmationCaptureContext<CloseConfirmationToken>),
     WorkspaceClose(ConfirmationCaptureContext<WorkspaceCloseToken>),
     AgentBoard(crate::agent_board::AgentBoardInputContext),
-    Peek(ConfirmationCaptureContext<crate::peek_box::PeekToken>),
+    LinkBox(ConfirmationCaptureContext<crate::link_box::LinkBoxToken>),
     EndQuestion(ConfirmationCaptureContext<crate::processes_page::QuestionToken>),
 }
 

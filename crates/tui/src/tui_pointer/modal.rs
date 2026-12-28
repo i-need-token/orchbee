@@ -612,8 +612,8 @@ impl PointerState {
                             confirm,
                         }));
                     }
-                    Some(ControlTarget::Peek(token)) => {
-                        port.surface_input(SurfaceInput::Peek {
+                    Some(ControlTarget::LinkBox(token)) => {
+                        port.surface_input(SurfaceInput::LinkBox {
                             token,
                             key: crate::client_view::ClientKey::Escape,
                         });

@@ -111,13 +111,13 @@ mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};
 use terminal_cells::Caret;
+mod link_box;
 mod navigator;
 mod one_time_hint;
 mod pane_graphics;
 mod pane_titles;
 mod panel_close;
 mod panel_reports;
-mod peek_box;
 mod presentation_selector;
 mod processes_page;
 mod recovery;
@@ -420,7 +420,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let mut prompt = None;
     let mut panel_prompt = None;
     let mut workspace_prompt = None;
-    let mut peek = None;
+    let mut link_box = None;
     let mut end_prompt = None;
     let mut rename = None;
     let mut setup = None;
@@ -889,13 +889,13 @@ pub fn render_terminal_shell_with_resize<'a>(
             board_draw = Some(agent_board::render(frame, text, board, theme, hits));
         }
 
-        if native_top(WorkbenchCaptureOwner::Peek)
+        if native_top(WorkbenchCaptureOwner::LinkBox)
             && let Some(native) = workbench_client.as_ref()
-            && let Some(card) = native.peek_box()
+            && let Some(card) = native.link_box()
         {
-            let (area, token) = peek_box::render(frame, locale, card, view, theme, hits);
+            let (area, token) = link_box::render(frame, locale, card, view, theme, hits);
             status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
-            peek = Some(token);
+            link_box = Some(token);
         }
         if native_top(WorkbenchCaptureOwner::EndQuestion)
             && let Some(native) = workbench_client.as_ref()
@@ -973,8 +973,8 @@ pub fn render_terminal_shell_with_resize<'a>(
             if native_top(WorkbenchCaptureOwner::WorkspaceClose) {
                 workspace_prompt = Some(ModalPresentation::NotPresented);
             }
-            if native_top(WorkbenchCaptureOwner::Peek) {
-                peek = Some(ModalPresentation::NotPresented);
+            if native_top(WorkbenchCaptureOwner::LinkBox) {
+                link_box = Some(ModalPresentation::NotPresented);
             }
             if native_top(WorkbenchCaptureOwner::EndQuestion) {
                 end_prompt = Some(ModalPresentation::NotPresented);
@@ -1077,11 +1077,11 @@ pub fn render_terminal_shell_with_resize<'a>(
                     )
                 })
             }
-            WorkbenchCaptureOwner::Peek
-                if matches!(peek.as_ref(), Some(ModalPresentation::NotPresented)) =>
+            WorkbenchCaptureOwner::LinkBox
+                if matches!(link_box.as_ref(), Some(ModalPresentation::NotPresented)) =>
             {
                 native
-                    .peek_box()
+                    .link_box()
                     .map(|card| (card.phase, RecoveryVerb::Close))
             }
             WorkbenchCaptureOwner::EndQuestion
@@ -1297,7 +1297,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let receipt = DrawReceipt::new(prompt, status_draw.map(|(token, _)| token))
         .with_panel_close(panel_prompt)
         .with_workspace_close(workspace_prompt)
-        .with_peek(peek)
+        .with_link_box(link_box)
         .with_end_question(end_prompt)
         .with_rename(rename)
         .with_setup(setup)

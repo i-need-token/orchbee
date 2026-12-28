@@ -1,7 +1,7 @@
-//! The UI-thread owner of link activation: one admitted job at a time, never queued behind
-//! another, run by a lane that the Session's origin opens, and the notice its outcome leaves, or
-//! the web address a click leaves for the Peek box. The native lane reads the clicked cell afresh
-//! and runs the one effect; a host without one answers every job as unavailable.
+//! The UI-thread owner of link activation: one admitted job at a time, never queued behind another,
+//! run by a lane that the Session's origin opens, and the notice its outcome leaves, or the web
+//! address a click leaves for the Open Link box. The native lane reads the clicked cell afresh and
+//! runs the one effect; a host without one answers every job as unavailable.
 
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::WebContentUrl;
@@ -40,8 +40,8 @@ pub enum Outcome {
     /// The notice it leaves on the status line.
     Notice(Notice),
     /// No plugin takes the clicked web address and it opens in Orchbee, so the window offers it in
-    /// the Peek box.
-    Peek(WebContentUrl),
+    /// the Open Link box.
+    LinkBox(WebContentUrl),
 }
 
 impl From<Notice> for Outcome {
@@ -54,7 +54,7 @@ impl From<Notice> for Outcome {
 #[derive(Clone)]
 pub enum Job {
     Click(Box<Click>),
-    /// The system browser opens `url` before `deadline`: the Peek box's other way.
+    /// The system browser opens `url` before `deadline`: the Open Link box's other way.
     Browser {
         url: WebContentUrl,
         deadline: Instant,
@@ -139,8 +139,8 @@ pub struct Driver {
     /// The terminal of the click in flight.
     clicked: Option<SnapshotMember>,
     notice: Option<(Notice, Instant)>,
-    /// The web address a click left for the Peek box, and its terminal.
-    peek: Option<(SnapshotMember, WebContentUrl)>,
+    /// The web address a click left for the Open Link box, and its terminal.
+    link_box: Option<(SnapshotMember, WebContentUrl)>,
 }
 
 impl Driver {
@@ -153,7 +153,7 @@ impl Driver {
             inflight: false,
             clicked: None,
             notice: None,
-            peek: None,
+            link_box: None,
         }
     }
 
@@ -172,7 +172,7 @@ impl Driver {
         self.inflight = false;
         self.clicked = None;
         self.notice = None;
-        self.peek = None;
+        self.link_box = None;
     }
 
     /// Admit one exact painted cell without queueing behind an in-flight job; a web address no
@@ -262,8 +262,8 @@ impl Driver {
             self.inflight = false;
             let clicked = self.clicked.take();
             match (result, clicked) {
-                (Outcome::Peek(url), Some(member)) => self.peek = Some((member, url)),
-                (Outcome::Peek(_), None) => {
+                (Outcome::LinkBox(url), Some(member)) => self.link_box = Some((member, url)),
+                (Outcome::LinkBox(_), None) => {
                     self.notice = now
                         .checked_add(NOTICE_FOR)
                         .map(|until| (Notice::Failed, until));
@@ -310,9 +310,9 @@ impl Driver {
         self.notice = None;
     }
 
-    /// The web address a click left for the Peek box, and its terminal, once.
-    pub(crate) fn take_peek(&mut self) -> Option<(SnapshotMember, WebContentUrl)> {
-        self.peek.take()
+    /// The web address a click left for the Open Link box, and its terminal, once.
+    pub(crate) fn take_link_box(&mut self) -> Option<(SnapshotMember, WebContentUrl)> {
+        self.link_box.take()
     }
 
     #[cfg(test)]

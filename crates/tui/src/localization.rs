@@ -55,8 +55,8 @@ mod panel_contents;
 pub(crate) use panel_contents::{
     ContentCardLabel, ContentMoveLabel, DesktopButton, DesktopUnavailable,
 };
-mod peek_box;
-pub(crate) use peek_box::PeekHint;
+mod link_box;
+pub(crate) use link_box::LinkBoxHint;
 mod presentation;
 mod processes_page;
 pub(crate) use processes_page::{EndedWith, processes_act};

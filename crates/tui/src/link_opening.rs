@@ -1,7 +1,7 @@
 //! Where a person's click on a web address in a terminal opens, as the Session's
-//! `terminal.open_links` setting chooses: the Peek box, which offers the page to Orchbee, or the
-//! system browser. A remote terminal's local address always goes to the Peek box, since this
-//! computer's browser would reach this computer's address of that name, not the remote one.
+//! `terminal.open_links` setting chooses: the Open Link box, which offers the page to Orchbee, or
+//! the system browser. A remote terminal's local address always goes to the Open Link box, since
+//! this computer's browser would reach this computer's address of that name, not the remote one.
 // module-layer: values
 
 use orchbee_workbench_protocol::{SettingPath, SettingScalar, SettingsSnapshot};

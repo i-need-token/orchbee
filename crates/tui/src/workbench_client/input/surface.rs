@@ -67,9 +67,9 @@ pub enum SurfaceInput<'a> {
         token: crate::workbench_state::workspace_close::WorkspaceCloseToken,
         key: ClientKey,
     },
-    /// A key for the exact open Peek box.
-    Peek {
-        token: crate::peek_box::PeekToken,
+    /// A key for the exact Open Link box shown.
+    LinkBox {
+        token: crate::link_box::LinkBoxToken,
         key: ClientKey,
     },
     /// A key for the exact question before a program of a Ports & Processes page ends.

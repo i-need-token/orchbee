@@ -419,8 +419,8 @@ pub struct WorkbenchClientView<'a> {
     desktop: DesktopButton,
     /// The file contents another Client holds unsaved changes for, which their cards say.
     unsaved_contents: &'a [orchbee_workbench_protocol::WorkbenchContentId],
-    /// The Peek box a clicked web address opened.
-    peek: Option<&'a crate::peek_box::PeekCard>,
+    /// The Open Link box a clicked web address opened.
+    link_box: Option<&'a crate::link_box::LinkBoxCard>,
     /// This window's part of the Ports & Processes pages.
     processes: Option<&'a processes_page::ProcessesPages>,
     /// Whether the title of the conversation an Agent holds names its terminal: everywhere but
@@ -458,9 +458,9 @@ impl<'a> WorkbenchClientView<'a> {
         self.desktop
     }
 
-    /// The Peek box a clicked web address opened.
-    pub(crate) const fn peek_box(&self) -> Option<&'a crate::peek_box::PeekCard> {
-        self.peek
+    /// The Open Link box a clicked web address opened.
+    pub(crate) const fn link_box(&self) -> Option<&'a crate::link_box::LinkBoxCard> {
+        self.link_box
     }
 
     /// Whether another Client holds unsaved changes to the file content `content`.
@@ -1772,7 +1772,7 @@ impl<'a> WorkbenchClientView<'a> {
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
-            peek: None,
+            link_box: None,
             processes: None,
             conversation_titles: true,
         }
@@ -1831,7 +1831,7 @@ impl<'a> WorkbenchClientView<'a> {
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
-            peek: None,
+            link_box: None,
             processes: None,
             conversation_titles: true,
         }
@@ -2011,7 +2011,7 @@ pub struct WorkbenchClientUi {
     link_opening: crate::link_opening::LinkOpening,
     /// The hint whose page the person opened, until composition hands it to the view.
     opened_hint_page: Option<crate::one_time_hint::OneTimeHint>,
-    peek_boxes: peek_box::PeekBoxes,
+    link_boxes: link_box::LinkBoxes,
     processes: processes_page::ProcessesPages,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
@@ -2093,9 +2093,9 @@ mod independent_popup;
 mod input_capture;
 mod input_routing;
 mod link_activation;
+mod link_box;
 mod navigation_draw;
 mod pane_arrangement;
-mod peek_box;
 mod processes_page;
 mod terminal_tail;
 mod typing_hold;
@@ -2138,7 +2138,7 @@ impl WorkbenchClientUi {
             .chain(self.held_restore.wake())
             .chain(self.machine_placement.wake())
             .chain(self.carried_moves.wake())
-            .chain(self.peek_boxes.wake())
+            .chain(self.link_boxes.wake())
             .chain(self.processes.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
@@ -2254,7 +2254,7 @@ impl WorkbenchClientUi {
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             link_opening: crate::link_opening::LinkOpening::default(),
             opened_hint_page: None,
-            peek_boxes: peek_box::PeekBoxes::default(),
+            link_boxes: link_box::LinkBoxes::default(),
             processes: processes_page::ProcessesPages::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
@@ -2395,7 +2395,7 @@ impl WorkbenchClientUi {
             child_closes_alone: self.child_terminal_actions(),
             desktop: self.desktop_button(),
             unsaved_contents: self.unsaved_contents(),
-            peek: self.peek_boxes.card(),
+            link_box: self.link_boxes.card(),
             processes: Some(&self.processes),
             conversation_titles: true,
             worktree: Some(&self.worktrees.launcher),
@@ -2860,8 +2860,8 @@ impl WorkbenchClientUi {
                 changed |= self.drive_worktree();
                 changed |= self.drive_action_menu();
                 changed |= self.links.tick();
-                if let Some((member, url)) = self.links.take_peek() {
-                    self.open_peek_box(member, url);
+                if let Some((member, url)) = self.links.take_link_box() {
+                    self.open_link_box(member, url);
                     changed = true;
                 }
                 changed |= self.follow_popup();
@@ -2881,7 +2881,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_held_restore();
             changed |= self.drive_machine_placement();
             changed |= self.drive_carried_moves();
-            changed |= self.drive_peek_box();
+            changed |= self.drive_link_box();
             changed |= self.drive_processes_pages();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());

@@ -151,8 +151,8 @@ pub enum HitTarget {
         token: crate::workbench_state::CloseConfirmationToken,
         confirm: bool,
     },
-    /// The Peek box's close control, and the rest of the window around it: either closes it.
-    Peek(crate::peek_box::PeekToken),
+    /// The Open Link box's close control, and the rest of the window around it: either closes it.
+    LinkBox(crate::link_box::LinkBoxToken),
     PanelClose {
         token: crate::workbench_state::PanelCloseConfirmationToken,
         confirm: bool,

@@ -1,16 +1,16 @@
-//! The window's Peek box. A click whose web address the link setting sends to Orchbee leaves it
-//! here: the box opens over the window, naming the address and the clicked terminal's machine,
-//! where the page would run. `Enter` puts the page beside the terminal, `f` in a floating window
-//! and `t` in a new Tab after the terminal's, each through `content.web.open`, and `b` opens it in
-//! the system browser instead, unless the address is local to the remote machine the terminal runs
-//! on. The box closes as its page goes, and this window then shows the page where it lands while
-//! the person has not acted since; a refusal says so on the status line. `Esc`, the frame's close
-//! control and a press outside close it, and only a box a frame painted takes keys.
+//! The window's Open Link box. A click whose web address the link setting sends to Orchbee leaves
+//! it here: the box opens over the window, naming the address and the clicked terminal's machine,
+//! where the page would run. `Enter` puts the page beside the terminal, `f` in the Workspace's
+//! floating window and `t` in a new Tab after the terminal's, each through `content.web.open`, and
+//! `b` opens it in the system browser instead, unless the address is local to the remote machine
+//! the terminal runs on. The box closes as its page goes, and this window then shows the page where
+//! it lands while the person has not acted since; a refusal says so on the status line. `Esc`, the
+//! frame's close control and a press outside close it, and only a box a frame painted takes keys.
 
 use super::WorkbenchClientUi;
 use crate::client_view::ClientKey;
+use crate::link_box::{LinkBoxBrowser, LinkBoxCard, LinkBoxStatus, LinkBoxToken};
 use crate::localization::WorkbenchClientNotice;
-use crate::peek_box::{PeekBrowser, PeekCard, PeekStatus, PeekToken};
 use crate::terminal_content::SnapshotMember;
 use crate::terminal_link_activation::Admission;
 use crate::tui_presentation::{GeometrySettlement, ModalPresentation, PresentationPhase};
@@ -41,17 +41,17 @@ const NOTICE: Duration = Duration::from_secs(5);
 const MAXIMUM_RESENDS: u8 = 3;
 
 #[derive(Default)]
-pub(super) struct PeekBoxes {
+pub(super) struct LinkBoxes {
     origin: Option<Rc<dyn WorkbenchPort>>,
     /// The last box's token.
-    token: PeekToken,
+    token: LinkBoxToken,
     shown: Option<Shown>,
     flight: Option<Flight>,
 }
 
 /// The open box and the terminal whose click opened it.
 struct Shown {
-    card: PeekCard,
+    card: LinkBoxCard,
     member: SnapshotMember,
 }
 
@@ -86,7 +86,7 @@ enum Settled {
     Unknown,
 }
 
-impl PeekBoxes {
+impl LinkBoxes {
     pub(super) fn set_origin(&mut self, origin: Rc<dyn WorkbenchPort>) {
         self.origin = Some(origin);
     }
@@ -96,7 +96,7 @@ impl PeekBoxes {
     }
 
     /// The open box.
-    pub(super) fn card(&self) -> Option<&PeekCard> {
+    pub(super) fn card(&self) -> Option<&LinkBoxCard> {
         self.shown.as_ref().map(|shown| &shown.card)
     }
 }
@@ -117,17 +117,21 @@ impl WorkbenchClientUi {
     /// Opens the box for `url`, which a click on the terminal `member` left; the click's notice
     /// says it could not when that terminal or this window's state is gone, or a task holds the
     /// keys now.
-    pub(super) fn open_peek_box(&mut self, member: SnapshotMember, url: WebContentUrl) {
+    pub(super) fn open_link_box(&mut self, member: SnapshotMember, url: WebContentUrl) {
         let opened =
             self.retirement_failure.is_none() && !self.view().capture_claims().exclusive_any();
-        let Some(card) = opened.then(|| self.peek_card(&member, url)).flatten() else {
+        let Some(card) = opened.then(|| self.link_box_card(&member, url)).flatten() else {
             self.report_link_notice(WorkbenchClientNotice::LinkFailed);
             return;
         };
-        self.peek_boxes.shown = Some(Shown { card, member });
+        self.link_boxes.shown = Some(Shown { card, member });
     }
 
-    fn peek_card(&mut self, member: &SnapshotMember, url: WebContentUrl) -> Option<PeekCard> {
+    fn link_box_card(
+        &mut self,
+        member: &SnapshotMember,
+        url: WebContentUrl,
+    ) -> Option<LinkBoxCard> {
         let snapshot = self.state.as_ref()?.cache().canonical_snapshot();
         member.snapshot_member(snapshot)?;
         let placements = crate::machine_marks::Placements::of(snapshot, &member.context);
@@ -136,18 +140,18 @@ impl WorkbenchClientUi {
         let local = WorkbenchPlacement::Local;
         let marked = machine != local || *placements.workspace() != local;
         let browser = if machine != local && crate::link_opening::local_address(url.as_str()) {
-            PeekBrowser::Remote
+            LinkBoxBrowser::Remote
         } else if self
             .capabilities
             .supports(crate::tui_capabilities::Capability::Browser)
         {
-            PeekBrowser::Available
+            LinkBoxBrowser::Available
         } else {
-            PeekBrowser::Unsupported
+            LinkBoxBrowser::Unsupported
         };
-        self.peek_boxes.token = self.peek_boxes.token.next();
-        Some(PeekCard {
-            token: self.peek_boxes.token,
+        self.link_boxes.token = self.link_boxes.token.next();
+        Some(LinkBoxCard {
+            token: self.link_boxes.token,
             url,
             machine,
             marked,
@@ -158,55 +162,55 @@ impl WorkbenchClientUi {
         })
     }
 
-    pub(super) fn close_peek_box(&mut self) {
-        self.peek_boxes.shown = None;
+    pub(super) fn close_link_box(&mut self) {
+        self.link_boxes.shown = None;
     }
 
     /// The box owns every key while open: `Esc` closes it, `Enter`, `f` and `t` place its page,
     /// `b` opens it in the system browser, and any other key does nothing. Until a frame painted
     /// it, only `Esc` acts. Returns `false` while `expected` is not the open box.
-    pub(in crate::workbench_client) fn capture_peek_key(
+    pub(in crate::workbench_client) fn capture_link_box_key(
         &mut self,
-        expected: PeekToken,
+        expected: LinkBoxToken,
         key: ClientKey,
     ) -> bool {
-        let Some(card) = self.peek_boxes.card().filter(|card| card.token == expected) else {
+        let Some(card) = self.link_boxes.card().filter(|card| card.token == expected) else {
             return false;
         };
         if key == ClientKey::Escape {
-            self.close_peek_box();
+            self.close_link_box();
             return true;
         }
         if !card.interactive() {
             return true;
         }
         match key {
-            ClientKey::Enter => self.place_peek(Place::Beside),
-            ClientKey::Plain('f') => self.place_peek(Place::Float),
-            ClientKey::Plain('t') => self.place_peek(Place::NewTab),
-            ClientKey::Plain('b') => self.peek_in_browser(),
+            ClientKey::Enter => self.place_page(Place::Beside),
+            ClientKey::Plain('f') => self.place_page(Place::Float),
+            ClientKey::Plain('t') => self.place_page(Place::NewTab),
+            ClientKey::Plain('b') => self.open_in_browser(),
             _ => {}
         }
         true
     }
 
-    fn set_peek_status(&mut self, status: PeekStatus) {
-        if let Some(shown) = &mut self.peek_boxes.shown {
+    fn set_link_box_status(&mut self, status: LinkBoxStatus) {
+        if let Some(shown) = &mut self.link_boxes.shown {
             shown.card.status = Some(status);
         }
     }
 
     /// Sends the box's page to `place`; the box closes once it is on its way.
-    fn place_peek(&mut self, place: Place) {
-        if self.peek_boxes.flight.is_some() {
-            self.set_peek_status(PeekStatus::Busy);
+    fn place_page(&mut self, place: Place) {
+        if self.link_boxes.flight.is_some() {
+            self.set_link_box_status(LinkBoxStatus::Busy);
             return;
         }
-        let Some(shown) = self.peek_boxes.shown.take() else {
+        let Some(shown) = self.link_boxes.shown.take() else {
             return;
         };
         let sent = self
-            .peek_action(&shown, place)
+            .page_open_action(&shown, place)
             .is_some_and(|(action, location)| {
                 self.send_page_open(action, location, None, (0, None))
             });
@@ -216,7 +220,7 @@ impl WorkbenchClientUi {
     }
 
     /// The command that opens the box's page at `place`, and the Area this window shows.
-    fn peek_action(
+    fn page_open_action(
         &self,
         shown: &Shown,
         place: Place,
@@ -270,16 +274,16 @@ impl WorkbenchClientUi {
     }
 
     /// Opens the box's address in the system browser, which the link lane runs.
-    fn peek_in_browser(&mut self) {
-        let Some(card) = self.peek_boxes.card() else {
+    fn open_in_browser(&mut self) {
+        let Some(card) = self.link_boxes.card() else {
             return;
         };
         match card.browser {
-            PeekBrowser::Available => {}
+            LinkBoxBrowser::Available => {}
             // The box already says why.
-            PeekBrowser::Remote => return,
-            PeekBrowser::Unsupported => {
-                self.set_peek_status(PeekStatus::NoBrowser);
+            LinkBoxBrowser::Remote => return,
+            LinkBoxBrowser::Unsupported => {
+                self.set_link_box_status(LinkBoxStatus::NoBrowser);
                 return;
             }
         }
@@ -287,11 +291,11 @@ impl WorkbenchClientUi {
         match self.links.admit_browser(url) {
             Admission::Accepted => {
                 self.clear_synchronous_link_notice();
-                self.close_peek_box();
+                self.close_link_box();
             }
-            Admission::Busy => self.set_peek_status(PeekStatus::Busy),
+            Admission::Busy => self.set_link_box_status(LinkBoxStatus::Busy),
             Admission::Unavailable => {
-                self.close_peek_box();
+                self.close_link_box();
                 self.report_link_notice(WorkbenchClientNotice::LinkFailed);
             }
         }
@@ -310,7 +314,7 @@ impl WorkbenchClientUi {
         let now = self.clock.now();
         let (Some(state), Some(origin), Some(Ok(request_id))) = (
             self.state.as_mut(),
-            self.peek_boxes.origin.as_ref(),
+            self.link_boxes.origin.as_ref(),
             self.mailbox
                 .as_ref()
                 .map(|mailbox| mailbox.allocate_workbench_request_id()),
@@ -330,7 +334,7 @@ impl WorkbenchClientUi {
             return false;
         };
         state.note_move_sent(command.request_id.clone(), previous);
-        self.peek_boxes.flight = Some(Flight {
+        self.link_boxes.flight = Some(Flight {
             command: Box::new(command),
             request,
             deadline,
@@ -341,16 +345,16 @@ impl WorkbenchClientUi {
     }
 
     /// Settles the opening's reply; true when what shows changed.
-    pub(super) fn drive_peek_box(&mut self) -> bool {
+    pub(super) fn drive_link_box(&mut self) -> bool {
         let Some(reply) = self
-            .peek_boxes
+            .link_boxes
             .flight
             .as_ref()
             .and_then(|flight| flight.request.poll())
         else {
             return false;
         };
-        let Some(flight) = self.peek_boxes.flight.take() else {
+        let Some(flight) = self.link_boxes.flight.take() else {
             return false;
         };
         match settle(&flight.command, reply) {
@@ -406,11 +410,11 @@ impl WorkbenchClientUi {
     /// Settles what the last frame did with the box: a box it painted takes keys, one too large
     /// for the window at its first frame closes and says so, and one it no longer fits waits for a
     /// larger window.
-    pub(in crate::workbench_client) fn after_peek_draw(
+    pub(in crate::workbench_client) fn after_link_box_draw(
         &mut self,
-        draw: Option<ModalPresentation<PeekToken>>,
+        draw: Option<ModalPresentation<LinkBoxToken>>,
     ) {
-        let Some(shown) = &mut self.peek_boxes.shown else {
+        let Some(shown) = &mut self.link_boxes.shown else {
             return;
         };
         let card = &mut shown.card;
@@ -424,7 +428,7 @@ impl WorkbenchClientUi {
             Some(ModalPresentation::NotPresented) => {
                 card.drawn = false;
                 if card.phase.geometry_blocked() == GeometrySettlement::Refused {
-                    self.close_peek_box();
+                    self.close_link_box();
                     self.set_page_notice(WorkbenchClientNotice::DialogRefused);
                 }
             }
