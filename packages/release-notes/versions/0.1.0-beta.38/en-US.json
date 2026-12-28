@@ -39,6 +39,9 @@
 	"tab-edges": {
 		"text": "A press at the edge of a Tab chooses it."
 	},
+	"narrow-panel-title": {
+		"text": "In a narrow panel the title stays readable. Before, the machine's name could cover the Conversation | Terminal switch, which now shows two icons there."
+	},
 	"damaged-update": {
 		"text": "If a downloaded version is damaged, Update says that it could not be installed, and another press downloads it again. Before, the sign just went away."
 	},

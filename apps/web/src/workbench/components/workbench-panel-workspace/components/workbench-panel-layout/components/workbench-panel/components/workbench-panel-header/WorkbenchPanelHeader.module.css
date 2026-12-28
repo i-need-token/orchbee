@@ -28,12 +28,14 @@
 	padding-inline: var(--ob-ref-space-1);
 }
 
-/* The size container of a subagent's way back, which its parts take shares of. */
+/* The size container of a subagent's way back, which its parts take shares of. However narrow the
+   Panel, nothing in it is drawn over the actions. */
 .titleGroup {
 	container-type: inline-size;
 	display: flex;
 	min-width: 0;
 	flex: 1;
+	overflow-x: clip;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 	padding-inline: var(--ob-comp-workbench-panel-title-inset) var(--ob-ref-space-2);
@@ -70,6 +72,12 @@
 	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
 	white-space: nowrap;
+}
+
+/* The machine's `@` alone, where its name would leave the title no room. */
+.foldedMachine {
+	display: flex;
+	flex: none;
 }
 
 /* A subagent's way back to the main conversation stands where its title would, its parts keeping

@@ -27,6 +27,7 @@ import collapseAll from '../product-icon/icons/collapse-all.svg?raw';
 import color from '../product-icon/icons/color.svg?raw';
 import compareChanges from '../product-icon/icons/compare-changes.svg?raw';
 import containsEmphasized from '../product-icon/icons/contains-emphasized.svg?raw';
+import conversation from '../product-icon/icons/conversation.svg?raw';
 import copy from '../product-icon/icons/copy.svg?raw';
 import debugDisconnect from '../product-icon/icons/debug-disconnect.svg?raw';
 import diffMultiple from '../product-icon/icons/diff-multiple.svg?raw';
@@ -177,6 +178,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	color,
 	'compare-changes': compareChanges,
 	'contains-emphasized': containsEmphasized,
+	conversation,
 	copy,
 	'debug-disconnect': debugDisconnect,
 	'diff-multiple': diffMultiple,

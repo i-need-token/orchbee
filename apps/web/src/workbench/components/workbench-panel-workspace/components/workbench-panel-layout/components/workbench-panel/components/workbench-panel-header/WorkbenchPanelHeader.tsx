@@ -31,17 +31,34 @@ import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
 import { ConversationBusyIcon } from '../conversation-busy-icon/ConversationBusyIcon';
 import { ConversationWayButton } from './components/conversation-way-button/ConversationWayButton';
-import { useNarrowHeader } from './hooks/useNarrowHeader';
+import { useNarrowerThan } from './hooks/useNarrowerThan';
 import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';
 import { conversationMenuEntries } from './utils/conversationMenuEntries';
 import styles from './WorkbenchPanelHeader.module.css';
+
+/**
+ * Below this width the header folds the ways to another conversation into its menu, as the
+ * conversation's own header folded its actions below 24rem, so the title keeps room beside the
+ * Conversation | Terminal switch.
+ */
+const NARROW_HEADER_PX = 384;
+/**
+ * Below this width the words of the Conversation | Terminal switch would leave the title a few
+ * characters, or none, so the switch shows their icons.
+ */
+const COMPACT_SWITCH_PX = 320;
+/**
+ * Below this width what is before the header's actions holds no title beside even a shortened machine
+ * name, so the machine's mark folds to its `@`.
+ */
+const TIGHT_TITLE_PX = 144;
 
 interface WorkbenchPanelHeaderProps {
 	/**
 	 * The switch between the conversation of the Agent in the main terminal and the terminal, next
 	 * to the Panel menu; absent where the Panel shows no such Agent.
 	 */
-	readonly agentView?: React.ComponentProps<typeof AgentViewSwitch> | undefined;
+	readonly agentView?: Omit<React.ComponentProps<typeof AgentViewSwitch>, 'compact'> | undefined;
 	/** The rows of the shown file's More Actions, which start the Panel menu; null without any. */
 	readonly fileMenuRows: React.ReactNode;
 	/**
@@ -140,6 +157,8 @@ export function WorkbenchPanelHeader({
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
+	const titleRef = React.useRef<HTMLDivElement>(null);
+	const foldsMachine = useNarrowerThan(titleRef, TIGHT_TITLE_PX, machine !== undefined);
 	// Where a chosen row of the menu leaves the keys once it closes: in the conversation, or `kept` by
 	// what it opened, a split's new terminal, the terminal's find or the list of earlier conversations;
 	// null for where they were.
@@ -171,8 +190,9 @@ export function WorkbenchPanelHeader({
 	const titleDirection = conversationTitle === null ? undefined : 'auto';
 	// The ways to another conversation fold into the menu where the header leaves them no room, and on
 	// a touch screen, whose icons no tooltip names.
-	const narrow = useNarrowHeader(headerRef, heading !== null);
+	const narrow = useNarrowerThan(headerRef, NARROW_HEADER_PX, heading !== null);
 	const foldsWays = heading !== null && (heading.touch || narrow);
+	const compactSwitch = useNarrowerThan(headerRef, COMPACT_SWITCH_PX, agentView !== undefined);
 	// Find looks in the terminal the Panel shows: the child its drawer is open on, else the main
 	// terminal, unless a conversation stands in that one's place.
 	let findPresentationId: string | null = null;
@@ -259,6 +279,23 @@ export function WorkbenchPanelHeader({
 		return true;
 	};
 
+	let machineMark: React.ReactNode = null;
+	if (machine !== undefined && foldsMachine) {
+		const name = `@${machine.name}`;
+		machineMark = (
+			<Tooltip>
+				<TooltipTrigger
+					render={<span aria-label={name} className={styles['foldedMachine']} role='img' />}
+				>
+					<WorkbenchMachineMarkText besideGlyph folds mark={machine} />
+				</TooltipTrigger>
+				<TooltipContent side='bottom'>{name}</TooltipContent>
+			</Tooltip>
+		);
+	} else if (machine !== undefined) {
+		machineMark = <WorkbenchMachineMarkText besideGlyph mark={machine} />;
+	}
+
 	const header = (
 		<header
 			className={styles['root']}
@@ -287,7 +324,7 @@ export function WorkbenchPanelHeader({
 					: undefined
 			}
 		>
-			<div className={styles['titleGroup']}>
+			<div ref={titleRef} className={styles['titleGroup']}>
 				{glyph}
 				{trail === null ? (
 					<div
@@ -302,12 +339,16 @@ export function WorkbenchPanelHeader({
 						{trail}
 					</div>
 				)}
-				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
+				{machineMark}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
 				{ways}
 				{agentView === undefined ? null : (
-					<AgentViewSwitch shown={agentView.shown} onShow={agentView.onShow} />
+					<AgentViewSwitch
+						compact={compactSwitch}
+						shown={agentView.shown}
+						onShow={agentView.onShow}
+					/>
 				)}
 				{fileTitleActions === undefined ? null : (
 					<div

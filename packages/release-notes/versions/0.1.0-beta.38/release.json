@@ -51,6 +51,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "narrow-panel-title",
+			"kind": "fixed"
+		},
+		{
 			"id": "damaged-update",
 			"kind": "fixed"
 		},

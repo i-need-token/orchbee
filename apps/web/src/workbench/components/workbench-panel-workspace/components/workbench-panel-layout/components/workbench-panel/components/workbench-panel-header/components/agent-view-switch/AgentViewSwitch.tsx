@@ -1,10 +1,13 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type * as React from 'react';
 
 import type { WorkbenchAgentPanelView } from '../../../../../../../../../../../workbench-layout-storage';
 import styles from './AgentViewSwitch.module.css';
 
 interface AgentViewSwitchProps {
+	/** Icons stand for the words, where these would leave the header's title no room. */
+	readonly compact: boolean;
 	/** What the Panel shows now. */
 	readonly shown: WorkbenchAgentPanelView;
 	readonly onShow: (view: WorkbenchAgentPanelView) => void;
@@ -14,11 +17,19 @@ interface AgentViewSwitchProps {
  * The Panel's choice between its Agent's conversation and its terminal, side by side with the shown
  * one filled. Either way the terminal keeps running; only what the Panel shows changes.
  */
-export function AgentViewSwitch({ onShow, shown }: AgentViewSwitchProps): React.ReactNode {
+export function AgentViewSwitch({ compact, onShow, shown }: AgentViewSwitchProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const options = [
-		{ label: intl.formatMessage(workbenchMessages.agentViewConversation), view: 'conversation' },
-		{ label: intl.formatMessage(workbenchMessages.agentViewTerminal), view: 'terminal' },
+		{
+			icon: 'conversation',
+			label: intl.formatMessage(workbenchMessages.agentViewConversation),
+			view: 'conversation',
+		},
+		{
+			icon: 'terminal',
+			label: intl.formatMessage(workbenchMessages.agentViewTerminal),
+			view: 'terminal',
+		},
 	] as const;
 	return (
 		<div
@@ -28,15 +39,23 @@ export function AgentViewSwitch({ onShow, shown }: AgentViewSwitchProps): React.
 			role='group'
 		>
 			{options.map((option) => (
-				<button
-					key={option.view}
-					aria-pressed={option.view === shown}
-					className={styles['option']}
-					type='button'
-					onClick={() => onShow(option.view)}
-				>
-					{option.label}
-				</button>
+				<Tooltip key={option.view} disabled={!compact}>
+					<TooltipTrigger
+						render={
+							<button
+								aria-label={compact ? option.label : undefined}
+								aria-pressed={option.view === shown}
+								className={styles['option']}
+								data-compact={compact || undefined}
+								type='button'
+								onClick={() => onShow(option.view)}
+							/>
+						}
+					>
+						{compact ? <ProductIcon name={option.icon} /> : option.label}
+					</TooltipTrigger>
+					<TooltipContent side='bottom'>{option.label}</TooltipContent>
+				</Tooltip>
 			))}
 		</div>
 	);

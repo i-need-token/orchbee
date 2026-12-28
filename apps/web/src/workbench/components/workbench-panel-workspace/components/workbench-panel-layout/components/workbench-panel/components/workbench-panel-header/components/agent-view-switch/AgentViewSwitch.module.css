@@ -1,6 +1,6 @@
-/* A segmented control of two short labels, sized to sit among the header's icon buttons: a subtle
-   track with the shown view filled in the canvas color. A finger presses a label anywhere in the
-   header's height. */
+/* A segmented control of two short labels, or of their icons in a narrow header, sized to sit among
+   the header's icon buttons: a subtle track with the shown view filled in the canvas color. A finger
+   presses a label anywhere in the header's height. */
 .root {
 	display: flex;
 	flex: none;
@@ -20,6 +20,12 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-xs);
 	white-space: nowrap;
+}
+
+.option[data-compact] {
+	display: flex;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-2);
 }
 
 .option:hover,

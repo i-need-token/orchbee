@@ -122,6 +122,9 @@
 .ob-product-icon[data-icon='contains-emphasized']::before {
 	mask-image: url('./product-icon/icons/contains-emphasized.svg');
 }
+.ob-product-icon[data-icon='conversation']::before {
+	mask-image: url('./product-icon/icons/conversation.svg');
+}
 .ob-product-icon[data-icon='copy']::before {
 	mask-image: url('./product-icon/icons/copy.svg');
 }

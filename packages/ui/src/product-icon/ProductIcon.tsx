@@ -32,6 +32,7 @@ export type ProductIconName =
 	| 'color'
 	| 'compare-changes'
 	| 'contains-emphasized'
+	| 'conversation'
 	| 'copy'
 	| 'debug-disconnect'
 	| 'diff-multiple'
