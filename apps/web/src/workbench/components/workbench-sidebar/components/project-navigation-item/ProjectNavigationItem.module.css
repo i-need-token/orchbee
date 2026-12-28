@@ -5,9 +5,11 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
-/* Groups stand 16 px apart, further than their Workspaces stand from each other. */
+/* Groups stand 8 px apart, a little further than their Workspaces stand from each other: with the
+   heading's own line between them, a heading's text is as far below the last row's as a Workspace's
+   name is. */
 .project + .project {
-	margin-block-start: var(--ob-ref-space-4);
+	margin-block-start: var(--ob-ref-space-2);
 }
 
 /* Group headings: Projects and Recents. Never current, never filled. The chevron alone folds the
