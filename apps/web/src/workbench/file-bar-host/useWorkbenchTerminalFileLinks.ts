@@ -156,7 +156,7 @@ export function useWorkbenchTerminalFileLinks({
 			terminal: WorkbenchPanelTerminal,
 			path: string,
 			namedBy: 'agent' | 'person',
-		): Promise<string | null> => {
+		): Promise<Blob | null> => {
 			if (sessions === null || workspaceId === null) return null;
 			const { readTerminalPicture } = await import('./readTerminalPicture');
 			return readTerminalPicture(

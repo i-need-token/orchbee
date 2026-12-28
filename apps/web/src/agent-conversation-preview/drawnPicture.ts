@@ -4,9 +4,9 @@ const HEIGHT = 450;
 
 /**
  * A picture drawn for a file a scenario names, as the page reads no files: a made-up page, in a hue
- * of its own for each path, as a `data:` URL; null for a file the scenario says is gone.
+ * of its own for each path; null for a file the scenario says is gone.
  */
-export function drawnPicture(view: Window, path: string): string | null {
+export async function drawnPicture(view: Window, path: string): Promise<Blob | null> {
 	if (path.includes('gone')) return null;
 	const canvas = view.document.createElement('canvas');
 	canvas.width = WIDTH;
@@ -26,5 +26,7 @@ export function drawnPicture(view: Window, path: string): string | null {
 		block(`hsl(${String(hue)} 25% 70%)`, 584, 104 + row * 64, 88, 24);
 	}
 	block(`hsl(${String(hue)} 55% 45%)`, 536, 372, 136, 32);
-	return canvas.toDataURL('image/png');
+	return new Promise((resolve) => {
+		canvas.toBlob(resolve, 'image/png');
+	});
 }

@@ -695,9 +695,10 @@ export interface ConversationContentReference {
 }
 
 /**
- * What reading a reference gives: its text, an image as a `data:` URL, or nothing where the source
- * can no longer read it, as a file changed since.
+ * What reading a reference gives: its text, an image's own data, or nothing where the source can no
+ * longer read it, as a file changed since.
  */
 export type ConversationContent =
+	| { readonly kind: 'picture'; readonly picture: Blob }
 	| { readonly kind: 'read'; readonly text: string }
 	| { readonly kind: 'unreadable' };

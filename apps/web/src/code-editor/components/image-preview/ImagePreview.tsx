@@ -74,8 +74,8 @@ export function ImagePreview({
 	const { outcome, viewer } = useImageViewer({
 		element: viewerReference,
 		image: imageReference,
+		picture: state.kind === 'image' ? state.picture : null,
 		platform,
-		source: state.kind === 'image' ? state.source : null,
 		viewStateKey,
 		viewStates,
 	});

@@ -22,7 +22,7 @@ export interface FileLinkLines {
 export type FileLookContent =
 	| { readonly kind: 'note'; readonly note: FileLookNoteKind; readonly size: number }
 	| {
-			/** A `data:` address of the whole picture. */
+			/** An address of the whole picture, which goes with the look. */
 			readonly address: string;
 			/** How large it shows, in pixels. */
 			readonly height: number;

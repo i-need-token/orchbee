@@ -53,14 +53,16 @@ the system's menu for links needs, and cannot be dragged. Choosing a link asks t
 opens web and mail addresses outside and files in tabs, and a conversation's shows
 [what can be done with it](workbench.md#links).
 
-Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-video-and-pdf-previews) do. Images
-on the web load as VS Code's preview loads them by default: over https, which tells their server who
-reads the document and when, and never over http. Desktop's page sends such a server no cookie, keeps
-none of its, and gives it no client certificate; in a browser, the browser decides. A page has one
-policy, which cannot tell the preview's images from others, so its `img-src` admits https images to
-the whole page. Nothing else in the page shows an image from an address that a file holds, and nothing
-else may start to: any other view of text from a repository would tell servers about it as well. An
-[HTML preview](html-preview.md) loads from the web too, in a frame with a policy of its own.
+Image files show from `data:` URLs, not from `blob:` ones as in an [image's own
+preview](code-editor.md#image-video-and-pdf-previews): what is copied of a preview then carries its
+images along. Images on the web load as VS Code's preview loads them by default: over https, which
+tells their server who reads the document and when, and never over http. Desktop's page sends such a
+server no cookie, keeps none of its, and gives it no client certificate; in a browser, the browser
+decides. A page has one policy, which cannot tell the preview's images from others, so its `img-src`
+admits https images to the whole page. Nothing else in the page shows an image from an address that
+a file holds, and nothing else may start to: any other view of text from a repository would tell
+servers about it as well. An [HTML preview](html-preview.md) loads from the web too, in a frame with
+a policy of its own.
 
 ## Diagrams
 

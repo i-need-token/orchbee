@@ -1352,7 +1352,7 @@ export class CodexTranscript implements TranscriptReader {
 					kind: 'content',
 					mediaType: 'image',
 					reference: {
-						token: encodeContentToken({ end: line.end, mode: 'text', path, start: line.start }),
+						token: encodeContentToken({ end: line.end, mode: 'image', path, start: line.start }),
 					},
 				});
 				return;

@@ -9,9 +9,9 @@ interface ImageViewerOptions {
 	/** The scroll container the viewer zooms in. */
 	readonly element: RefObject<HTMLDivElement | null>;
 	readonly image: RefObject<HTMLImageElement | null>;
+	/** The picture to show, or null while there is none. */
+	readonly picture: Blob | null;
 	readonly platform: KeyboardShortcutPlatform;
-	/** The `data:` URL to show, or null while there is none. */
-	readonly source: string | null;
 	/** The key the shown file's view state is kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<ImageViewerViewState>;
@@ -28,14 +28,14 @@ interface ShownImageViewer {
 
 /**
  * VS Code's image viewer over the preview's elements while the preview is mounted. It shows each
- * source with the file's saved zoom and scroll, and saves them when the source changes or the
+ * picture with the file's saved zoom and scroll, and saves them when the picture changes or the
  * preview unmounts. It fits the image while the page is compact.
  */
 export function useImageViewer({
 	element,
 	image,
+	picture,
 	platform,
-	source,
 	viewStateKey,
 	viewStates,
 }: ImageViewerOptions): ShownImageViewer {
@@ -63,14 +63,15 @@ export function useImageViewer({
 
 	// A layout effect, so the cleanup reads the scroll position before the viewer leaves the page.
 	useLayoutEffect(() => {
-		if (viewer === null || source === null) return undefined;
+		if (viewer === null || picture === null) return undefined;
+		const source = URL.createObjectURL(picture);
 		let current = true;
 		let shows = false;
 		void viewer.setSource(source, viewStates.get(viewStateKey)).then((decoded) => {
 			shows = decoded;
 			if (current) setTried({ decoded, viewStateKey });
 		});
-		// Until its own source shows, the viewer shows the one before.
+		// Until its own picture shows, the viewer shows the one before.
 		const read = (): ImageViewerViewState | null =>
 			shows ? (viewer.getViewState() ?? null) : null;
 		const stopShowing = viewStates.show(viewStateKey, read);
@@ -80,10 +81,12 @@ export function useImageViewer({
 			viewer.cancelPendingSource();
 			const shown = read();
 			if (shown !== null) viewStates.set(viewStateKey, shown);
+			// What it shows stays until the next one is decoded, without its address.
+			URL.revokeObjectURL(source);
 		};
-	}, [source, viewStateKey, viewStates, viewer]);
+	}, [picture, viewStateKey, viewStates, viewer]);
 
-	if (source === null || tried?.viewStateKey !== viewStateKey)
+	if (picture === null || tried?.viewStateKey !== viewStateKey)
 		return { outcome: 'pending', viewer };
 	return { outcome: tried.decoded ? 'decoded' : 'undecodable', viewer };
 }

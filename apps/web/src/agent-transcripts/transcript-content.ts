@@ -9,8 +9,8 @@ import { lineDiff, textLines } from './text-lines';
  * indented JSON, Claude Code's patch hunks as a unified diff, a new file as a diff that adds every
  * line, an edit as a diff of what it changes, Antigravity's message without the tags around it,
  * its tool output without its time lines or what a command it ran printed without the lines that
- * frame it, what one Codex Agent told another without the lines before it, an image as a `data:`
- * address, the record itself, or the line as the file has it.
+ * frame it, what one Codex Agent told another without the lines before it, an image's own data, the
+ * record itself, or the line as the file has it.
  *
  * Four modes take the last part of the path as their argument instead of a key: `pasted` the index
  * of a block the person pasted, `tag` the tags, separated by `|`, whose elements' texts it reads one
@@ -540,8 +540,41 @@ export function codexAgentMessage(text: string): CodexAgentMessage {
 		: { content: text.slice(envelope[0].length), type: envelope[1] ?? null };
 }
 
+/** The start of an address that holds an image's own data, and never of one that would fetch something. */
+const IMAGE_DATA = /^data:(image\/[\w.+-]+)((?:;[^;,]*)*),/u;
+
+function base64Image(data: string, type: string): Blob {
+	const characters = atob(data);
+	const bytes = new Uint8Array(characters.length);
+	for (let at = 0; at < characters.length; at += 1) bytes[at] = characters.charCodeAt(at);
+	return new Blob([bytes], { type });
+}
+
+/** The image a record holds: a block of its type and data, an address of its data, or a PNG's base64. */
+function heldImage(value: unknown): Blob | null {
+	const block = imageBlock.safeParse(value);
+	if (block.success) return base64Image(block.data.source.data, block.data.source.media_type);
+	if (typeof value !== 'string') return null;
+	if (!value.startsWith('data:')) return base64Image(value, 'image/png');
+	const address = IMAGE_DATA.exec(value);
+	if (address === null) return null;
+	const [head, type = '', parameters = ''] = address;
+	const data = decodeURIComponent(value.slice(head.length));
+	return parameters.endsWith(';base64') ? base64Image(data, type) : new Blob([data], { type });
+}
+
+function recordImage(value: unknown): ConversationContent {
+	try {
+		const picture = heldImage(value);
+		if (picture !== null) return { kind: 'picture', picture };
+	} catch {
+		// Data that was cut short is no base64.
+	}
+	return { kind: 'unreadable' };
+}
+
 /** What a value at a token's path shows as in its mode. */
-function contentText(value: unknown, mode: ContentMode): string {
+function contentText(value: unknown, mode: Exclude<ContentMode, 'image'>): string {
 	switch (mode) {
 		case 'after-tag':
 		case 'json-field':
@@ -563,16 +596,6 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return createdText(plainText(value));
 		case 'edit':
 			return editText(value);
-		case 'image': {
-			// A bare string is an image's own data: an address already, or a PNG's base64.
-			if (typeof value === 'string') {
-				return value.startsWith('data:') ? value : `data:image/png;base64,${value}`;
-			}
-			const image = imageBlock.safeParse(value);
-			return image.success
-				? `data:${image.data.source.media_type};base64,${image.data.source.data}`
-				: '';
-		}
 		case 'json':
 			return value === undefined ? '' : JSON.stringify(value, null, 2);
 		case 'line':
@@ -585,8 +608,6 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return plainText(value);
 	}
 }
-
-/** What reading content found: its text, or nothing where the token or its line no longer reads. */
 
 /** Reads the content a token names from the transcript it came from. */
 export async function readContent(blob: Blob, token: string): Promise<ConversationContent> {
@@ -603,6 +624,7 @@ export async function readContent(blob: Blob, token: string): Promise<Conversati
 		return { kind: 'unreadable' };
 	}
 	const { mode, path } = location;
+	if (mode === 'image') return recordImage(valueAt(line, path));
 	if (mode === 'after-tag' || mode === 'json-field' || mode === 'pasted' || mode === 'tag') {
 		const argument = path.at(-1);
 		if (argument === undefined) return { kind: 'unreadable' };

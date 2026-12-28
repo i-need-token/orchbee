@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-
 import { describe, expect, it } from 'vitest';
 
 import type { FileContent, FileResult } from '../../file-session';
@@ -39,11 +37,13 @@ function harness(answers: FileResult<FileContent>[]) {
 }
 
 describe('ImagePreviewDocument', () => {
-	it('shows the bytes as a data URL and keeps the shown image when a reload fails', async () => {
+	it('shows the bytes as what their name says and keeps them when a reload fails', async () => {
 		const { document, settled } = harness([PNG, DENIED]);
 		await settled();
 		const shown = document.getState();
-		expect(shown).toEqual({ kind: 'image', size: 4, source: 'data:image/png;base64,iVBORw==' });
+		const picture = shown.kind === 'image' ? shown.picture : new Blob();
+		expect(picture.type).toBe('image/png');
+		expect([...new Uint8Array(await picture.arrayBuffer())]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 
 		document.reload();
 		await new Promise((resolve) => setTimeout(resolve, 0));

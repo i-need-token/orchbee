@@ -8,6 +8,7 @@ import type { ConversationContentState } from '../../../../ConversationContents'
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationContent } from '../../hooks/useConversationContent';
 import { usePicture } from '../../hooks/usePicture';
+import { usePictureAddress } from '../../hooks/usePictureAddress';
 import { fileName } from '../../utils/conversation-format';
 import { isPicture } from '../../utils/message-files';
 import { FileChip } from '../file-chip/FileChip';
@@ -23,9 +24,6 @@ interface ImageThumbnailsProps {
 	/** What names each image that is a file, where its name alone does not tell it from another's. */
 	readonly names?: ReadonlyMap<string, string> | undefined;
 }
-
-/** Only an image's own data shows, never an address that would fetch something. */
-const IMAGE_DATA = /^data:image\/[\w.+-]+[;,]/u;
 
 /**
  * An image as it reads: room kept for it, then the image at a set height, which opens at full size,
@@ -43,14 +41,15 @@ function Thumbnail({
 }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [open, setOpen] = useState(false);
+	const picture = content.kind === 'picture' ? content.picture : null;
+	const address = usePictureAddress(picture);
 	// Data that says it is an image and does not draw as one, as a file cut short.
-	const [broken, setBroken] = useState<string | null>(null);
+	const [broken, setBroken] = useState<Blob | null>(null);
 	if (content.kind === 'idle' || content.kind === 'loading') {
 		return <span className={styles['pending']} />;
 	}
-	if (content.kind === 'unreadable' || !IMAGE_DATA.test(content.text) || content.text === broken) {
-		return gone;
-	}
+	if (picture === null || picture === broken) return gone;
+	if (address === null) return <span className={styles['pending']} />;
 	const title = name ?? intl.formatMessage(agentConversationMessages.imageTitle);
 	return (
 		<>
@@ -64,12 +63,7 @@ function Thumbnail({
 				type='button'
 				onClick={() => setOpen(true)}
 			>
-				<img
-					alt=''
-					className={styles['image']}
-					src={content.text}
-					onError={() => setBroken(content.text)}
-				/>
+				<img alt='' className={styles['image']} src={address} onError={() => setBroken(picture)} />
 			</button>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
@@ -77,7 +71,7 @@ function Thumbnail({
 					closeLabel={intl.formatMessage(agentConversationMessages.imageClose)}
 				>
 					<DialogTitle className={styles['title']}>{title}</DialogTitle>
-					<img alt='' className={styles['full']} src={content.text} />
+					<img alt='' className={styles['full']} src={address} />
 				</DialogContent>
 			</Dialog>
 		</>

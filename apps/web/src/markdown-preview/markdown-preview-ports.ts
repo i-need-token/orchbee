@@ -12,7 +12,10 @@ export type MarkdownPreviewImageState =
 	| { readonly kind: 'loading' }
 	| { readonly kind: 'missing' };
 
-/** An image file a preview holds while it shows it, with its content as a `data:` address. */
+/**
+ * An image file a preview holds while it shows it, with its content as a `data:` address, which a
+ * copied part of the preview carries along.
+ */
 export interface MarkdownPreviewImage {
 	getState(): MarkdownPreviewImageState;
 	release(): void;

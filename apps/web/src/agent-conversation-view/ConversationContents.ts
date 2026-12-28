@@ -1,6 +1,7 @@
-import type {
-	ConversationContent,
-	ConversationContentReference,
+import {
+	contentLength,
+	type ConversationContent,
+	type ConversationContentReference,
 } from '../agent-conversation-model';
 
 /** How the content a reference names stands in the view. */
@@ -14,10 +15,15 @@ const LOADING: ConversationContentState = { kind: 'loading' };
 const UNREADABLE: ConversationContentState = { kind: 'unreadable' };
 
 /**
- * How much read text the view keeps, in UTF-16 code units, before it lets go of what showed least
+ * How much it read the view keeps, by `contentLength`, before it lets go of what showed least
  * recently and shows nowhere now: a few screenshots, or many long outputs.
  */
 const BUDGET = 8 * 1024 * 1024;
+
+function lengthOf(state: ConversationContentState | undefined): number {
+	if (state === undefined || state.kind === 'idle' || state.kind === 'loading') return 0;
+	return contentLength(state);
+}
 
 /**
  * The content a conversation's references name, read once when a row asks and kept for the rows that
@@ -79,28 +85,27 @@ export class ConversationContents {
 		const shown = new Map<string, ConversationContent>();
 		for (const token of this.#listeners.keys()) {
 			const state = this.#states.get(token);
-			if (state?.kind === 'read') shown.set(token, state);
+			if (state?.kind === 'picture' || state?.kind === 'read') shown.set(token, state);
 		}
 		return shown;
 	}
 
 	#set(token: string, state: ConversationContentState): void {
-		const previous = this.#states.get(token);
-		if (previous?.kind === 'read') this.#size -= previous.text.length;
+		this.#size += lengthOf(state) - lengthOf(this.#states.get(token));
 		this.#states.delete(token);
 		this.#states.set(token, state);
-		if (state.kind === 'read') this.#size += state.text.length;
 		this.#release();
 		for (const listener of this.#listeners.get(token) ?? []) listener();
 	}
 
-	/** Lets go of the least recent text that shows nowhere, until what is kept fits the budget. */
+	/** Lets go of the least recent content that shows nowhere, until what is kept fits the budget. */
 	#release(): void {
 		for (const [token, state] of this.#states) {
 			if (this.#size <= BUDGET) return;
-			if (state.kind !== 'read' || this.#listeners.has(token)) continue;
+			const length = lengthOf(state);
+			if (length === 0 || this.#listeners.has(token)) continue;
 			this.#states.delete(token);
-			this.#size -= state.text.length;
+			this.#size -= length;
 		}
 	}
 }

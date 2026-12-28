@@ -277,10 +277,13 @@ through undocumented modules.
 
 ## Image, video and PDF previews
 
-Images show from `data:` URLs, because the production policy's `img-src` admits `data:` but not
-`blob:`. Videos and PDF files are too large for that, so they show from `blob:` URLs, which its
-`media-src` and `frame-src` admit. As in VS Code, a preview reads the whole file whatever its size,
-and a reload that fails keeps what it shows.
+Images, videos and PDF files show from `blob:` URLs, which the production policy's `img-src`,
+`media-src` and `frame-src` admit, and which a preview gives back once it shows something else.
+Chromium keeps the whole of a `data:` URL that an image loaded in the window's memory long after the
+image shows no more: ten photos looked at took 80 MB. So every picture of a size that adds up shows
+from a `blob:` URL as well, as a conversation's, a hover card's and the stills of covered web pages
+do. As in VS Code, a preview reads the whole file whatever its size, and a reload that fails keeps
+what it shows.
 
 A PDF file shows in Chromium's own viewer, which knows a file by its address alone: the address ends
 in the file's name, and Desktop Main gives the viewer that name for its title and for Download, and

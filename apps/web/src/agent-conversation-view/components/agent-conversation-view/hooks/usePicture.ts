@@ -5,8 +5,8 @@ import { pictureReference } from '../utils/picture-reference';
 import { useContent } from './useContent';
 
 /**
- * A picture on the Agent's computer as a `data:` URL, read once a row that shows it does and kept
- * for the rows that show it again.
+ * A picture on the Agent's computer, read once a row that shows it does and kept for the rows that
+ * show it again.
  */
 export function usePicture(
 	path: string,

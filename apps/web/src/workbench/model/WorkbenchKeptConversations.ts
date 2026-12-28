@@ -1,6 +1,7 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { LiveKeptConversation } from '../../agent-conversation-live';
+import { contentLength } from '../../agent-conversation-model';
 import type { ConversationSight } from '../../agent-conversation-view';
 import type { KeptText } from '../../agent-transcripts';
 import type {
@@ -33,7 +34,7 @@ const KEPT_SIGHT = 2_000_000;
 /** How much it keeps of all of them together, about 10 MB of memory. */
 const KEPT_LENGTH = 8_000_000;
 
-/** The texts among `texts` that fit in `room` characters, and how long they are together. */
+/** The contents among `texts` that fit in `room`, by `contentLength`, and how long they are together. */
 function fitting(
 	texts: ConversationSight['contents'],
 	room: number,
@@ -41,7 +42,7 @@ function fitting(
 	const fit = new Map(texts);
 	let length = 0;
 	for (const [token, content] of texts) {
-		const more = content.kind === 'read' ? content.text.length : 0;
+		const more = contentLength(content);
 		if (length + more > room) fit.delete(token);
 		else length += more;
 	}

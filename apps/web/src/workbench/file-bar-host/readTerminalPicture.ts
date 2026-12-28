@@ -1,4 +1,4 @@
-import { fileDataUrl, imagePreviewMimeType } from '../../code-editor';
+import { fileBlob, imagePreviewMimeType } from '../../code-editor';
 import { readFileSnapshot, type FileSessionRegistry } from '../../file-session';
 import { findLinkFile } from './findLinkFile';
 import { isRelativeLinkPath, machineHome, terminalLinkPaths } from './terminal-link-paths';
@@ -10,17 +10,16 @@ const MOST_BYTES = 32 * 1024 * 1024;
 const READ_MS = 30_000;
 
 /**
- * A picture the conversation of a terminal's Agent names, as a `data:` URL; null where it cannot be
- * read or is no picture. Its path names it as a link in the terminal would. One past the Workspace's
- * boundary is read only where `granted`, by the grant that following a link gives, which ends with
- * the read.
+ * A picture the conversation of a terminal's Agent names; null where it cannot be read or is no
+ * picture. Its path names it as a link in the terminal would. One past the Workspace's boundary is
+ * read only where `granted`, by the grant that following a link gives, which ends with the read.
  */
 export async function readTerminalPicture(
 	sessions: FileSessionRegistry,
 	place: TerminalFileLinkPlace,
 	path: string,
 	granted: boolean,
-): Promise<string | null> {
+): Promise<Blob | null> {
 	const mimeType = imagePreviewMimeType(path);
 	if (mimeType === undefined) return null;
 	const signal = AbortSignal.timeout(READ_MS);
@@ -50,7 +49,7 @@ export async function readTerminalPicture(
 			signal,
 		);
 		if (read.kind === 'error' || read.value.kind !== 'bytes') return null;
-		return await fileDataUrl(read.value.bytes, mimeType);
+		return fileBlob(read.value.bytes, mimeType);
 	} finally {
 		if (lookedUp !== null) session.grants.ungrant([lookedUp]);
 		hold.release();

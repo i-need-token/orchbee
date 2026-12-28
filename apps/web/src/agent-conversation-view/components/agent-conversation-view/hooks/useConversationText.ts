@@ -10,6 +10,7 @@ export type ConversationTextState =
 	| { readonly kind: 'unreadable' };
 
 const READING: ConversationTextState = { kind: 'reading' };
+const UNREADABLE: ConversationTextState = { kind: 'unreadable' };
 
 /**
  * All of a text a row shows, which the conversation holds or the view reads from its source once the
@@ -24,5 +25,6 @@ export function useConversationText(text: ConversationText | null): Conversation
 	);
 	if (text === null) return null;
 	if (held !== null) return held;
-	return content.kind === 'idle' || content.kind === 'loading' ? READING : content;
+	if (content.kind === 'idle' || content.kind === 'loading') return READING;
+	return content.kind === 'read' ? content : UNREADABLE;
 }

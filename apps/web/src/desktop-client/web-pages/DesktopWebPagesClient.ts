@@ -37,19 +37,6 @@ const EMPTY: WorkbenchWebPagesSnapshot = {
 	stills: new Map(),
 };
 
-/** A still as an address the window's policy lets an image show, which allows `data:` but not `blob:`. */
-function stillSource({ bytes, type }: NonNullable<StillMessage['image']>): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.addEventListener('load', () => {
-			if (typeof reader.result === 'string') resolve(reader.result);
-			else reject(new Error('A still did not read as an address.'));
-		});
-		reader.addEventListener('error', () => reject(new Error('A still did not read.')));
-		reader.readAsDataURL(new Blob([bytes.slice()], { type }));
-	});
-}
-
 /**
  * This document's web-pages port. Main runs the Session's web pages beside the window and lays each
  * over the place the window shows it in; the window sends the catalog of pages, where it shows them
@@ -79,8 +66,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	#lastLeaveId = 0;
 	#lastReferenceId = 0;
 	#snapshot = EMPTY;
-	/** The newest still Main sent for each page, which an earlier one still reading never replaces. */
-	readonly #stillIds = new Map<string, number>();
 
 	constructor(port: MessagePort) {
 		this.#port = port;
@@ -109,6 +94,7 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#references.clear();
 		this.#events.clear();
 		this.#listeners.clear();
+		for (const { source } of this.#snapshot.stills.values()) URL.revokeObjectURL(source);
 		this.#port.close();
 	}
 
@@ -322,8 +308,14 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	}
 
 	#publish(next: WorkbenchWebPagesSnapshot): void {
+		const { stills } = this.#snapshot;
 		this.#snapshot = next;
 		for (const listener of this.#listeners) listener();
+		if (next.stills === stills) return;
+		// A still that shows by then stays until the next one is drawn, without its address.
+		for (const [contentId, still] of stills) {
+			if (next.stills.get(contentId) !== still) URL.revokeObjectURL(still.source);
+		}
 	}
 
 	#emit(event: WorkbenchWebPageEvent): void {
@@ -333,9 +325,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	/** Lets go of what the window knew of pages the catalog holds no more. */
 	#forgetUnshown(): void {
 		const kept = this.#catalogued;
-		for (const contentId of this.#stillIds.keys()) {
-			if (!kept.has(contentId)) this.#stillIds.delete(contentId);
-		}
 		const keep = <Value>(entries: ReadonlyMap<string, Value>): ReadonlyMap<string, Value> =>
 			[...entries.keys()].every((contentId) => kept.has(contentId))
 				? entries
@@ -465,25 +454,14 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	}
 
 	#receiveStill({ contentId, image, popupId, stillId }: StillMessage): void {
+		const stills = new Map(this.#snapshot.stills);
 		if (image === null) {
-			// One still reading is withdrawn too.
-			this.#stillIds.delete(contentId);
-			if (!this.#snapshot.stills.has(contentId)) return;
-			const stills = new Map(this.#snapshot.stills);
-			stills.delete(contentId);
-			this.#publish({ ...this.#snapshot, stills });
-			return;
+			if (!stills.delete(contentId)) return;
+		} else {
+			const source = URL.createObjectURL(new Blob([image.bytes.slice()], { type: image.type }));
+			const still: WorkbenchWebPageStill = { popupId, source, stillId };
+			stills.set(contentId, still);
 		}
-		this.#stillIds.set(contentId, stillId);
-		void stillSource(image).then(
-			(source) => {
-				if (this.#disposed || this.#stillIds.get(contentId) !== stillId) return;
-				const still: WorkbenchWebPageStill = { popupId, source, stillId };
-				const stills = new Map(this.#snapshot.stills);
-				stills.set(contentId, still);
-				this.#publish({ ...this.#snapshot, stills });
-			},
-			() => undefined,
-		);
+		this.#publish({ ...this.#snapshot, stills });
 	}
 }

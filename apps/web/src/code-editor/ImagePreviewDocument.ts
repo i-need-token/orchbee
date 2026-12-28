@@ -1,10 +1,10 @@
 import type { FileContent, FileError, FileResult } from '../file-session';
-import { fileDataUrl } from './file-blob';
+import { fileBlob } from './file-blob';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
 
 export type ImagePreviewDocumentState =
 	| { readonly error: FileError; readonly kind: 'error' }
-	| { readonly kind: 'image'; readonly size: number; readonly source: string }
+	| { readonly kind: 'image'; readonly picture: Blob }
 	| { readonly kind: 'loading' };
 
 interface ImagePreviewDocumentOptions {
@@ -17,8 +17,7 @@ interface ImagePreviewDocumentOptions {
 const FAILED: ImagePreviewDocumentState = { error: { code: 'failed' }, kind: 'error' };
 
 /**
- * One image file's content for its preview, as a `data:` URL: Orchbee's content security policy
- * admits `data:` images but not `blob:`. A reload keeps the shown image when its read fails, as
+ * One image file's content for its preview. A reload keeps the shown image when its read fails, as
  * VS Code's does while a file is being written, unless no terminal serves the file here any more.
  */
 export class ImagePreviewDocument {
@@ -82,8 +81,7 @@ export class ImagePreviewDocument {
 			const result = await this.options.read(signal);
 			if (result.kind === 'error') return { error: result.error, kind: 'error' };
 			if (result.value.kind !== 'bytes') return FAILED;
-			const source = await fileDataUrl(result.value.bytes, this.mimeType);
-			return { kind: 'image', size: result.value.bytes.byteLength, source };
+			return { kind: 'image', picture: fileBlob(result.value.bytes, this.mimeType) };
 		} catch {
 			return FAILED;
 		}

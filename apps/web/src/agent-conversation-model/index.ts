@@ -98,6 +98,7 @@ export type {
 	PendingRequest,
 	PlanProgress,
 } from './conversation-requests';
+export { contentLength } from './contentLength';
 export { endsAtRefusal } from './endsAtRefusal';
 export {
 	ownWords,

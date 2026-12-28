@@ -1,7 +1,7 @@
 import type { OrchbeeLocale } from '@orchbee/i18n';
 
 import {
-	fileDataUrl,
+	fileBlob,
 	fileNameExtension,
 	imagePreviewMimeType,
 	loadCodeEditor,
@@ -59,7 +59,8 @@ const PROGRAMS: ReadonlySet<string> = new Set('apk appimage com deb exe msi pkg 
 /**
  * Reads as much of a file as a look into it shows and hands it to `show`: a picture, the file's first
  * lines or those around the ones the link names, and these again once they have their colors, or what
- * the file is and how large. A file that cannot be read shows nothing.
+ * the file is and how large. A file that cannot be read shows nothing. What it holds of the file goes
+ * once `signal` aborts.
  */
 export async function readFileLook(
 	source: FileLookSource,
@@ -103,8 +104,10 @@ async function readPicture(
 	if (size > limit) return tooLarge;
 	const read = await content.read({ limit, mode: 'bytes', path }, signal);
 	if (read.kind === 'error') return read.error.code === 'too-large' ? tooLarge : null;
-	if (read.value.kind !== 'bytes') return null;
-	const address = await fileDataUrl(read.value.bytes, type);
+	if (read.value.kind !== 'bytes' || signal.aborted) return null;
+	const address = URL.createObjectURL(fileBlob(read.value.bytes, type));
+	// A picture that shows by then stays while its card fades.
+	signal.addEventListener('abort', () => URL.revokeObjectURL(address), { once: true });
 	const pixels = await measurePicture(address);
 	if (pixels === null) return { kind: 'note', note: 'unreadableImage', size };
 	// A drawing without a size of its own fills the room there is.

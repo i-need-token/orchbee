@@ -173,8 +173,8 @@ export function useConversationMessagePorts(
 				fileLinks === undefined
 					? undefined
 					: async (path, namedBy) => {
-							const text = await fileLinks.readImage(terminal, path, namedBy);
-							return text === null ? { kind: 'unreadable' } : { kind: 'read', text };
+							const picture = await fileLinks.readImage(terminal, path, namedBy);
+							return picture === null ? { kind: 'unreadable' } : { kind: 'picture', picture };
 						},
 			recentCommands,
 			reportScreen:

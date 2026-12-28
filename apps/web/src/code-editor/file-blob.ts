@@ -7,8 +7,12 @@ export function fileBlob(bytes: Uint8Array, type: string): Blob {
 	return new Blob([part], { type });
 }
 
-/** A file's bytes as a `data:` address of its media type. */
-export function fileDataUrl(bytes: Uint8Array, type: string): Promise<string> {
+/**
+ * A blob as a `data:` address, for a text that carries it along, as a copied part of a document does.
+ * A page shows a picture from a `blob:` address instead, which it gives back: the browser keeps the
+ * whole of a `data:` one in memory long after its picture shows no more.
+ */
+export function blobDataUrl(blob: Blob): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.addEventListener('load', () => {
@@ -18,6 +22,11 @@ export function fileDataUrl(bytes: Uint8Array, type: string): Promise<string> {
 		reader.addEventListener('error', () => {
 			reject(reader.error ?? new Error('The file could not be read.'));
 		});
-		reader.readAsDataURL(fileBlob(bytes, type));
+		reader.readAsDataURL(blob);
 	});
+}
+
+/** A file's bytes as a `data:` address of its media type. */
+export function fileDataUrl(bytes: Uint8Array, type: string): Promise<string> {
+	return blobDataUrl(fileBlob(bytes, type));
 }

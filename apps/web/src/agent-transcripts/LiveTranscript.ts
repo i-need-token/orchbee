@@ -64,23 +64,7 @@ const UNREADABLE: ConversationContent = { kind: 'unreadable' };
 /** The most of a file beside the record one read takes, far more than any image an Agent keeps. */
 const PART_BYTES = 32 * 1024 * 1024;
 
-/**
- * An image as an address the window's policy lets an image show, which allows `data:` but not
- * `blob:`.
- */
-function imageSource(bytes: Uint8Array<ArrayBuffer>, mediaType: string): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.addEventListener('load', () => {
-			if (typeof reader.result === 'string') resolve(reader.result);
-			else reject(new Error('An image did not read as an address.'));
-		});
-		reader.addEventListener('error', () => reject(new Error('An image did not read.')));
-		reader.readAsDataURL(new Blob([bytes], { type: mediaType }));
-	});
-}
-
-/** A file the Agent keeps beside the record, read whole as an image's address. */
+/** An image the Agent keeps in a file beside the record, read whole. */
 async function readPart(
 	file: LiveRecordFile,
 	{ mediaType, path }: ContentPart,
@@ -90,7 +74,7 @@ async function readPart(
 		const bytes = await file.readPart(path, PART_BYTES, signal);
 		return bytes === null
 			? UNREADABLE
-			: { kind: 'read', text: await imageSource(bytes, mediaType) };
+			: { kind: 'picture', picture: new Blob([bytes], { type: mediaType }) };
 	} catch {
 		return UNREADABLE;
 	}

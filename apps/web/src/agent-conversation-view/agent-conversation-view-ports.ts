@@ -593,9 +593,9 @@ export interface AgentConversationViewPorts {
 	 */
 	readonly placesOf?: (() => Promise<readonly (string | null)[] | null>) | undefined;
 	/**
-	 * Reads a picture on the Agent's computer by the path that names it, as a `data:` URL. One the
-	 * person named in a message of theirs is read wherever it is, and one the Agent named only in the
-	 * folders the person gave it. Absent where no file of that computer can be read.
+	 * Reads a picture on the Agent's computer by the path that names it. One the person named in a
+	 * message of theirs is read wherever it is, and one the Agent named only in the folders the person
+	 * gave it. Absent where no file of that computer can be read.
 	 */
 	readonly readImage?:
 		| ((path: string, namedBy: ConversationImageNamer) => Promise<ConversationContent>)

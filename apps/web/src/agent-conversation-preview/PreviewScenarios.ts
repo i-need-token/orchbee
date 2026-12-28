@@ -57,9 +57,9 @@ export class PreviewScenarios {
 			followConversation: () => () => undefined,
 			openConversation: () => undefined,
 			readContent: () => Promise.resolve({ kind: 'unreadable' }),
-			readImage: (path) => {
-				const text = drawnPicture(view, path);
-				return Promise.resolve(text === null ? { kind: 'unreadable' } : { kind: 'read', text });
+			readImage: async (path) => {
+				const picture = await drawnPicture(view, path);
+				return picture === null ? { kind: 'unreadable' } : { kind: 'picture', picture };
 			},
 			// No issue opens for a screen that is made up.
 			reportScreen: (_agent, { rows }) =>

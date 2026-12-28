@@ -1,6 +1,7 @@
-import type {
-	CodeEditorOverlayDocuments,
-	CodeEditorOverlayHold,
+import {
+	blobDataUrl,
+	type CodeEditorOverlayDocuments,
+	type CodeEditorOverlayHold,
 } from '../../../../../../../../../../../code-editor';
 import type {
 	MarkdownPreviewImage,
@@ -50,8 +51,17 @@ export function holdMarkdownImage(
 		const { document } = hold;
 		const read = (): void => {
 			const held = document.getState();
-			if (held.kind === 'image') update({ kind: 'image', source: held.source });
-			else update(held.kind === 'loading' ? LOADING : MISSING);
+			if (held.kind !== 'image') {
+				update(held.kind === 'loading' ? LOADING : MISSING);
+				return;
+			}
+			const settle = (next: MarkdownPreviewImageState): void => {
+				if (document.getState() === held) update(next);
+			};
+			blobDataUrl(held.picture).then(
+				(address) => settle({ kind: 'image', source: address }),
+				() => settle(MISSING),
+			);
 		};
 		unfollow = document.subscribe(read);
 		read();

@@ -68,7 +68,7 @@ export type {
 } from './createCodeEditorFileDocuments';
 export { inStickyScroll } from './inStickyScroll';
 export { loadCodeEditor } from './loadCodeEditor';
-export { fileDataUrl } from './file-blob';
+export { blobDataUrl, fileBlob, fileDataUrl } from './file-blob';
 export type { FileBytesDocumentState } from './FileBytesDocument';
 export { fileNameExtension } from './fileNameExtension';
 export { offerEditorContextMenu } from './offerEditorContextMenu';

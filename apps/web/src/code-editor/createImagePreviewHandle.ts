@@ -28,7 +28,7 @@ export function createImagePreviewHandle({
 		const state = document.getState();
 		// The viewer keeps the image it showed behind the message of a read that failed.
 		return state.kind === 'image'
-			? { image: viewer.getImage() ?? null, size: state.size }
+			? { image: viewer.getImage() ?? null, size: state.picture.size }
 			: { image: null, size: null };
 	};
 	let status = read();
