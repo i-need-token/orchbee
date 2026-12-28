@@ -50,7 +50,7 @@ export const deDEProjectedTerminalMessages = {
 		'Ein Orchbee, das auf diesem Computer als Administrator läuft, etwa eines, das über SSH oder in einem Administratorterminal geöffnet wurde, hält die Maschinenverbindungen, daher kann die Maschine dieses Terminals keine Verbindung wiederherstellen. Schließen Sie dieses Orchbee, dann verbindet sich die Maschine automatisch neu. Programme laufen dort weiter, Ihre Eingaben werden jedoch nicht gesendet.',
 	'terminal.projected.machine.localNeedsUpdate': 'Dieser Computer benötigt ein Update',
 	'terminal.projected.machine.localNeedsUpdateDescription':
-		'Orchbee auf der Maschine dieses Terminals ist neuer als auf diesem Computer. Programme laufen dort weiter, Ihre Eingaben werden jedoch nicht gesendet. Um diesen Computer zu aktualisieren, öffnen Sie „Einstellungen › Über › Updates“.',
+		'Orchbee auf der Maschine dieses Terminals ist neuer als auf diesem Computer. Programme laufen dort weiter, Ihre Eingaben werden jedoch nicht gesendet. Um diesen Computer zu aktualisieren, öffnen Sie „Einstellungen › Info › Updates“.',
 	'terminal.projected.machine.needsUpdate': 'Maschine benötigt ein Update',
 	'terminal.projected.machine.needsUpdateDescription':
 		'Orchbee auf der Maschine dieses Terminals ist älter als auf diesem Computer. Programme laufen dort weiter, Ihre Eingaben werden jedoch nicht gesendet. Um die Maschine zu aktualisieren, wählen Sie auf ihrer Seite unter „Einstellungen › Maschinen“ die Option „Aktualisieren“, oder führen Sie „orchbee machine connect --install“ aus.',
