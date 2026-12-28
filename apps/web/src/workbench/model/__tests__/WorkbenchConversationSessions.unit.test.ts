@@ -318,6 +318,20 @@ describe('what the person typed in a conversation and has not sent', () => {
 		expect(shown().draft.read().text).toBe('');
 	});
 
+	it('is for the conversation that opens to send where they sent it meanwhile, unless that one held words', async () => {
+		const { goTo, shown } = await shownIn(located('first'));
+		shown().draft.write({ ...typed('go'), sends: true });
+		expect(shown().draft.read()).toEqual(typed('go'));
+		goTo(located('second'), 'from here');
+		expect(shown().draft.read()).toEqual({ ...typed('go'), sends: true });
+
+		shown().draft.write(typed('half a thought'));
+		goTo(located('first'), 'in the terminal');
+		shown().draft.write({ ...typed('and this'), sends: true });
+		goTo(located('second'), 'from here');
+		expect(shown().draft.read()).toEqual(typed('half a thought\n\nand this'));
+	});
+
 	it('goes on in the conversation its first message starts, then with what they typed as it started', async () => {
 		const { goTo, handDraft, shown } = await shownIn(EMPTY);
 		const { conversation, draft } = shown();

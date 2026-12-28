@@ -523,12 +523,13 @@ export const Composer = memo(function Composer({
 		place(next.text, next.caret);
 		setReturned(next.text);
 	});
-	const draft = useComposerDraft(
-		actions,
-		() => over,
-		restoreText,
-		(back) => tookBack(back),
-	);
+	const draft = useComposerDraft(actions, {
+		over: () => over,
+		restore: restoreText,
+		returned: (back) => tookBack(back),
+		send: useMemoizedFn(() => send(null)),
+		sendable,
+	});
 	// Files the Agent reads by their paths come from the system's dialog where it runs on this
 	// computer.
 	const pickFiles = capabilities.readsPaths ? host.ports.pickFiles : undefined;
@@ -583,6 +584,8 @@ export const Composer = memo(function Composer({
 	// A command has no way to take a file.
 	const filesKeep = shell && attachments.items.length > 0;
 	const canSend = sendable && goes && !filesKeep;
+	// The text goes along to the conversation that is opening, whose box sends it.
+	const sendsNext = canType && filled && switches.underWay !== null;
 	// What takes the text's place never takes what the person is writing out of sight.
 	const [writing, setWriting] = useState(false);
 	const [wasHeld, setWasHeld] = useState(held);
@@ -803,6 +806,10 @@ export const Composer = memo(function Composer({
 	});
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
 		const deliver = actions.send;
+		if (sendsNext) {
+			draft.sendNext(composed(text, pasted, mentions, attachments.paths()));
+			return;
+		}
 		if (deliver === undefined || !canSend || !filled) return;
 		if (own !== null && typed !== null) {
 			runOwn(own, text.trim(), typed.rest);
@@ -1651,7 +1658,7 @@ export const Composer = memo(function Composer({
 							<SendControls
 								awaitsCommand={awaitsCommand}
 								busy={busy}
-								canSend={canSend}
+								canSend={canSend || sendsNext}
 								canStop={canStop}
 								filled={filled}
 								modes={typed === null ? modes : []}

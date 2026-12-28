@@ -65,7 +65,11 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 	#before = '';
 	#key: string;
 	readonly #memory: WorkbenchConversationDraftMemory;
+	/** Whether it is the draft of the conversation that opened, whose input box reads it next. */
+	#opened = false;
 	readonly #presentationId: TerminalPresentationId;
+	/** Whether the person sent it to the conversation that is opening. */
+	#sends = false;
 
 	constructor(
 		memory: WorkbenchConversationDraftMemory,
@@ -97,11 +101,14 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 		return this.#kept();
 	}
 
-	write({ over, text }: ConversationUnsentDraft): void {
+	write({ over, sends, text }: ConversationUnsentDraft): void {
 		const { drafts } = this.#memory;
 		const whole = joinedTexts(this.#before, text);
+		this.#sends = sends === true;
+		// What the draft there held already the person has yet to see again.
+		const goes = this.#sends && this.#opened && this.#before === '';
 		if (whole === '' && over === null) drafts.delete(this.#key);
-		else drafts.set(this.#key, { over, text: whole });
+		else drafts.set(this.#key, { over, text: whole, ...(goes ? { sends: true } : {}) });
 	}
 
 	/** Puts a text that came back before what the draft holds, for an input box that shows later. */
@@ -110,14 +117,19 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 		this.#memory.drafts.set(this.#key, { over, text: joinedTexts(back, text) });
 	}
 
-	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
-	moveTo(key: string): void {
+	/**
+	 * Goes on as the draft `key` names, after what that one holds, as does what is written later;
+	 * `opened` says that its conversation is another one.
+	 */
+	moveTo(key: string, opened: boolean): void {
+		const sends = this.#sends ? true : undefined;
 		const draft = this.read();
 		const { drafts } = this.#memory;
 		drafts.delete(this.#key);
 		this.#key = key;
+		this.#opened = opened;
 		this.#before = this.#kept().text;
-		this.write(draft);
+		this.write({ ...draft, sends });
 	}
 
 	/**

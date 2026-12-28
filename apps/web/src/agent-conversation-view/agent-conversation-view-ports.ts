@@ -180,6 +180,11 @@ export interface ConversationStart {
 export interface ConversationUnsentDraft {
 	readonly text: string;
 	/**
+	 * Whether the person sent it to the conversation that was opening then, whose input box sends it
+	 * once it reads it; left out for a text they have yet to send.
+	 */
+	readonly sends?: true | undefined;
+	/**
 	 * The text of the Agent's own input box this one took the place of: the person had it in the view's
 	 * box, and went on with it or dropped it; null for none.
 	 */

@@ -988,7 +988,9 @@ class WorkbenchConversationSession {
 		const arrived = deleted || current.live.leaving() || this.#exit?.opens === true;
 		// The conversation shown before the first message goes on in the record that message starts.
 		const started = !arrived && current.id === null && this.#acts();
-		if (arrived || started) current.draft.moveTo(conversationKey(this.#presentationId, id));
+		if (arrived || started) {
+			current.draft.moveTo(conversationKey(this.#presentationId, id), arrived);
+		}
 		if (started) {
 			current.keep.moveTo(conversationKey(this.#presentationId, id));
 			current.id = id;
