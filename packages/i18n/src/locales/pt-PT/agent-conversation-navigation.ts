@@ -77,6 +77,9 @@ export const ptPTAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': 'O que deve o {agent} fazer em {folder}?',
 	'agentConversationNavigation.start.titleNoFolder': 'O que deve o {agent} fazer?',
 	'agentConversationNavigation.start.worktreeOf': 'nova árvore de trabalho de {folder}',
+	'agentConversationNavigation.statusLine': 'Linha de estado',
+	'agentConversationNavigation.statusLine.copy': 'Copiar',
+	'agentConversationNavigation.statusLine.hide': 'Ocultar linha de estado',
 	'agentConversationNavigation.step.running': 'Em execução',
 	'agentConversationNavigation.switch.afterCommand':
 		'Só pode mudar de conversa quando o comando em execução terminar',

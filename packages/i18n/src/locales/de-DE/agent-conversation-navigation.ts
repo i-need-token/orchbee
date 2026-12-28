@@ -81,6 +81,9 @@ export const deDEAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': 'Was soll {agent} in {folder} tun?',
 	'agentConversationNavigation.start.titleNoFolder': 'Was soll {agent} tun?',
 	'agentConversationNavigation.start.worktreeOf': 'einem neuen Worktree von {folder}',
+	'agentConversationNavigation.statusLine': 'Statuszeile',
+	'agentConversationNavigation.statusLine.copy': 'Kopieren',
+	'agentConversationNavigation.statusLine.hide': 'Statuszeile ausblenden',
 	'agentConversationNavigation.step.running': 'Läuft',
 	'agentConversationNavigation.switch.afterCommand':
 		'Ein Wechsel der Unterhaltung ist erst möglich, wenn der laufende Befehl beendet ist',

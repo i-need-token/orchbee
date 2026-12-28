@@ -17,6 +17,7 @@ export const deDEAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': 'Denkt nach: {heading}',
 	'agentConversation.activity.unknown': 'Status unbekannt',
 	'agentConversation.activity.writing': 'Schreibt',
+	'agentConversation.changes.all': 'Alle Änderungen anzeigen',
 	'agentConversation.changes.back': 'Zurück zur Unterhaltung',
 	'agentConversation.changes.close': 'Änderungen schließen',
 	'agentConversation.changes.files': 'Geänderte Dateien',

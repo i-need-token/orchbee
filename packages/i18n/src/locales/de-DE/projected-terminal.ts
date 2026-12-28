@@ -145,10 +145,14 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.mobile.keyboard.show': 'Tastatur einblenden',
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': 'Fortschritt der Terminalaufgabe',
+	'terminal.projected.link.actions': 'Linkaktionen',
 	'terminal.projected.link.blocked':
 		'Der Link konnte nicht geöffnet werden: Links dieser Art sind blockiert.',
+	'terminal.projected.link.copied': 'Kopiert',
 	'terminal.projected.link.copy': 'Link kopieren',
+	'terminal.projected.link.copyEmail': 'E-Mail-Adresse kopieren',
 	'terminal.projected.link.copyFailed': 'Der Link konnte nicht kopiert werden.',
+	'terminal.projected.link.copyPath': 'Pfad kopieren',
 	'terminal.projected.link.failed': 'Der Link oder die Datei konnte nicht geöffnet werden.',
 	'terminal.projected.link.fileMissing':
 		'Die Datei konnte nicht geöffnet werden: Sie ist nicht vorhanden.',

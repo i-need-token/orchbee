@@ -220,6 +220,8 @@ export const ptPTAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.xhigh': 'Muito alto',
 	'agentConversationComposer.effort.xhighDescription':
 		'Pensa muito mais tempo; para os problemas mais difíceis',
+	'agentConversationComposer.exit.armed': 'Prima {keys} novamente para sair do {agent}',
+	'agentConversationComposer.exit.notTyped': '{keys} não chegou ao {agent}',
 	'agentConversationComposer.input.label': 'Mensagem para o {agent}',
 	'agentConversationComposer.mode.acceptEdits': 'Aceitar edições',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -320,6 +322,7 @@ export const ptPTAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': 'Parar e depois enviar',
 	'agentConversationComposer.sending': 'A enviar…',
 	'agentConversationComposer.shortcut.focusRequest': 'Ir para o que está à sua espera',
+	'agentConversationComposer.shortcut.interrupt': 'Interromper o agente ou sair dele',
 	'agentConversationComposer.shortcut.sendOtherWay': 'Enviar da outra forma',
 	'agentConversationComposer.shortcut.stop': 'Parar o agente',
 	'agentConversationComposer.stop': 'Parar',

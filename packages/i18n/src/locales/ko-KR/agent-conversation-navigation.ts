@@ -73,6 +73,9 @@ export const koKRAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': '{folder}에서 {agent}에게 무엇을 맡길까요?',
 	'agentConversationNavigation.start.titleNoFolder': '{agent}에게 무엇을 맡길까요?',
 	'agentConversationNavigation.start.worktreeOf': '{folder}의 새 작업 트리',
+	'agentConversationNavigation.statusLine': '상태 줄',
+	'agentConversationNavigation.statusLine.copy': '복사',
+	'agentConversationNavigation.statusLine.hide': '상태 줄 숨기기',
 	'agentConversationNavigation.step.running': '진행 중',
 	'agentConversationNavigation.switch.afterCommand':
 		'실행 중인 명령이 끝나야 대화를 바꿀 수 있습니다',

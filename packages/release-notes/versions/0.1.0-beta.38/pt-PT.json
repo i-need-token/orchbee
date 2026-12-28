@@ -1,0 +1,75 @@
+{
+	"conversation-first": {
+		"title": "O Antigravity CLI abre em forma de conversa",
+		"text": "Os seus separadores mostram primeiro a conversa. Para ver o terminal em vez dela, prima **Terminal** no topo do painel; cada dispositivo memoriza a sua escolha."
+	},
+	"changes-in-place": {
+		"title": "As alterações de um ficheiro sem sair da conversa",
+		"text": "Prima um ficheiro alterado, ou um passo que tenha alterado um, e as alterações abrem num cartão ali mesmo. A conversa fica onde está e é possível continuar a escrever."
+	},
+	"conversation-links": {
+		"title": "Ligações e ficheiros numa conversa",
+		"text": "Ao clicar numa ligação ou num nome de ficheiro, uma pequena barra permite abrir no Orchbee, abrir no browser do sistema ou copiar. No terminal, essa barra agora também copia."
+	},
+	"conversation-exit": {
+		"title": "Ctrl+C numa conversa",
+		"text": "Prima Ctrl+C duas vezes para sair do agente, como no terminal dele. Da primeira vez, interrompe o que o agente estiver a fazer ou, se não estiver a fazer nada, avisa que premir de novo o faz sair. Enter volta a abri-lo."
+	},
+	"view-change": {
+		"title": "O terminal transforma-se na conversa, e vice-versa",
+		"text": "Prima **Conversa** ou **Terminal** no topo do painel: as letras desfazem-se em grãos finos na cor do tema e assentam na outra vista. Se o sistema pedir menos movimento, as vistas mudam sem animação."
+	},
+	"status-line": {
+		"title": "A sua linha de estado na conversa",
+		"text": "Se configurou no Antigravity CLI uma linha de estado sua, ela aparece também por baixo da caixa de texto, com as mesmas cores. Pode reduzi-la a uma só linha ou ocultá-la no menu dela."
+	},
+	"update-on-opening": {
+		"title": "Uma atualização transferida instala-se ao abrir o Orchbee",
+		"text": "Depois de reiniciar o computador, por exemplo, a nova versão já lá está, e um indicador no canto inferior esquerdo diz o que mudou. Passa a ser assim a partir da atualização seguinte a esta."
+	},
+	"conversation-again": {
+		"text": "Ao voltar a uma conversa, ela aparece de imediato, onde a deixou e com o que tinha escrito."
+	},
+	"terminal-memory": {
+		"text": "Os terminais precisam de muito menos memória, e de menos processador enquanto um agente escreve, sobretudo em ecrãs de alta resolução."
+	},
+	"terminal-text": {
+		"text": "O texto do terminal fica nítido em qualquer escala do ecrã, e as linhas das tabelas unem-se sem falhas."
+	},
+	"unread-screens": {
+		"text": "Quando o Antigravity CLI mostra algo que a conversa ainda não consegue desenhar, esse ecrã aparece como texto, e um botão prepara um relatório para o GitHub."
+	},
+	"resting-terminals": {
+		"text": "Um terminal visível com o ecrã parado é lido menos vezes, por isso o Orchbee gasta cerca de metade do tempo de processador enquanto o terminal de um agente espera por si."
+	},
+	"rating-question": {
+		"text": "A pergunta em que o Antigravity CLI pede a sua opinião já não ocupa o lugar da caixa de texto. O Orchbee fecha-a sem responder."
+	},
+	"waiting-message": {
+		"text": "Uma mensagem à espera do fim do turno volta sempre à caixa de texto ao parar o turno. Antes, por vezes perdia-se."
+	},
+	"early-stop": {
+		"text": "Uma mensagem parada logo depois de enviada já não aparece como se ainda estivesse a ser tratada."
+	},
+	"message-while-opening": {
+		"text": "Uma mensagem enviada enquanto uma conversa nova ou anterior está a abrir vai para essa conversa. Antes, nessa altura, Enter não fazia nada."
+	},
+	"child-terminal-files": {
+		"text": "Os ficheiros já abrem a partir de um terminal filho em execução numa máquina diferente da do seu terminal principal. Antes, o separador deles indicava que o terminal tinha fechado."
+	},
+	"focus-frames": {
+		"text": "Já não aparece uma linha colorida à volta de uma imagem, de uma pré-visualização de Markdown ou de uma conversa quando usa o teclado nelas."
+	},
+	"tab-edges": {
+		"text": "Um clique na margem de um separador já o seleciona."
+	},
+	"narrow-panel-title": {
+		"text": "Num painel estreito, o título continua legível. Antes, o nome da máquina podia tapar o comutador Conversa | Terminal, que agora mostra aí dois ícones."
+	},
+	"damaged-update": {
+		"text": "Se uma versão transferida estiver danificada, o botão Atualizar indica que não foi possível instalá-la, e premir de novo transfere-a outra vez. Antes, o indicador simplesmente desaparecia."
+	},
+	"appimage-first-update": {
+		"text": "No Linux, a primeira atualização de uma AppImage já não exige premir Atualizar uma segunda vez."
+	}
+}

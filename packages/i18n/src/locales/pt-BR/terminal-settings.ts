@@ -290,6 +290,8 @@ export const ptBRTerminalSettingsMessages = {
 		'Retoma as conversas dos agentes compatíveis; os outros terminais mostram novamente a saída recente. Fica guardado neste computador e pode incluir segredos.',
 	'terminal.settings.page.automaticDownload.label': 'Baixar atualizações automaticamente',
 	'terminal.settings.page.automaticDownload.aliases': 'atualizações automáticas, upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'Uma versão baixada é instalada na próxima vez que o Orchbee iniciar ou quando você clicar em Atualizar. Quando desativado, o Orchbee continua procurando novas versões e marca Configurações com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases': 'cor de destaque, cor primária, cor de realce',
 	'terminal.settings.page.accentColor.custom': 'Cor personalizada',
@@ -336,6 +338,9 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'área de transferência, copiar, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia o texto assim que você termina de selecioná-lo.',
+	'terminal.settings.page.openLinks.label': 'Abrir links',
+	'terminal.settings.page.openLinks.description':
+		'Onde abrir os links da web de terminais e conversas.',
 	'terminal.settings.page.openLinks.orchbee': 'No Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Endereços locais no Orchbee, os demais no navegador do sistema',

@@ -208,6 +208,8 @@ export const esESAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.xhigh': 'Muy alto',
 	'agentConversationComposer.effort.xhighDescription':
 		'Piensa mucho más; para los problemas más difíciles',
+	'agentConversationComposer.exit.armed': 'Pulsa {keys} otra vez para salir de {agent}',
+	'agentConversationComposer.exit.notTyped': '{keys} no llegó a {agent}',
 	'agentConversationComposer.input.label': 'Mensaje para {agent}',
 	'agentConversationComposer.mode.acceptEdits': 'Aceptar ediciones',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -308,6 +310,7 @@ export const esESAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': 'Detenerlo y enviar',
 	'agentConversationComposer.sending': 'Enviando…',
 	'agentConversationComposer.shortcut.focusRequest': 'Ir a lo que te espera',
+	'agentConversationComposer.shortcut.interrupt': 'Interrumpir o cerrar el agente',
 	'agentConversationComposer.shortcut.sendOtherWay': 'Enviar de la otra forma',
 	'agentConversationComposer.shortcut.stop': 'Detener el agente',
 	'agentConversationComposer.stop': 'Detener',

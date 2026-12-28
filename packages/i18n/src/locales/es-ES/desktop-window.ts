@@ -36,4 +36,5 @@ export const esESDesktopWindowMessages = {
 		'Una página web o un programa de un terminal quiere usar la cámara.',
 	'desktop.window.systemPermission.microphone':
 		'Una página web o un programa de un terminal quiere usar el micrófono.',
+	'desktop.window.updating': 'Actualizando a Orchbee {version}…',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

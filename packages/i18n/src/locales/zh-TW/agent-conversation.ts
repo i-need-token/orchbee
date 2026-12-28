@@ -16,6 +16,7 @@ export const zhTWAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': '正在思考：{heading}',
 	'agentConversation.activity.unknown': '狀態不明',
 	'agentConversation.activity.writing': '正在撰寫回答',
+	'agentConversation.changes.all': '檢視所有變更',
 	'agentConversation.changes.back': '回到對話',
 	'agentConversation.changes.close': '關閉變更',
 	'agentConversation.changes.files': '已變更的檔案',

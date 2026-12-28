@@ -3,6 +3,7 @@ import type { ReleaseNotesMessageId } from '../en-US';
 export const jaJPReleaseNotesMessages = {
 	'releaseNotes.about.description': '各バージョンで追加、改善、修正された内容です。',
 	'releaseNotes.about.open': '表示',
+	'releaseNotes.close': '閉じる',
 	'releaseNotes.kind.fixed': '修正',
 	'releaseNotes.kind.improved': '改善',
 	'releaseNotes.kind.new': '新機能',

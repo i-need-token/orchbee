@@ -273,11 +273,25 @@ export const koKRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '서비스 약관 및 데이터 사용',
 	'agentConversationPage.turnedDown': '거부됨',
 	'agentConversationPage.unconfirmed': '적용되었는지 확실하지 않음',
+	'agentConversationPage.unread': '{agent}이(가) 아직 여기서 지원되지 않는 화면을 열었습니다',
+	'agentConversationPage.unread.body':
+		'화면에 표시된 내용은 다음과 같습니다. 터미널에서 처리하거나, 닫고 여기에서 계속하세요.',
+	'agentConversationPage.unread.bodyUntold': '터미널에서 처리하거나, 닫고 여기에서 계속하세요.',
 	'agentConversationPage.unread.close': '닫기',
+	'agentConversationPage.unread.report': 'GitHub에 보고',
+	'agentConversationPage.unread.reported':
+		'복사했습니다. 이슈에 붙여넣고, 먼저 비공개 내용은 지우세요.',
 	'agentConversationPage.unread.request': '하위 에이전트가 허용을 기다리는 중',
 	'agentConversationPage.unread.requestBody':
 		'요청이 너무 길어 여기에 전부 표시할 수 없으므로 허용하거나 거부할 수 없습니다. 따로 할 일은 없습니다. 약 1분 후 허용하지 않은 것으로 처리되고 하위 에이전트는 계속 진행합니다.',
+	'agentConversationPage.unread.shown': '화면에 표시된 내용은 다음과 같습니다.',
+	'agentConversationPage.unread.stands': '아직 열려 있습니다. 터미널에서 처리하세요.',
 	'agentConversationPage.unread.stop': '이번 턴 중지',
+	'agentConversationPage.unread.terminal': '터미널 열기',
+	'agentConversationPage.unread.working':
+		'화면에 표시된 내용은 다음과 같으며, 답변을 기다리는 중일 수 있습니다. 터미널에서 처리하거나, 이번 턴을 중지하고 여기에서 계속하세요.',
+	'agentConversationPage.unread.workingUntold':
+		'답변을 기다리는 중일 수 있습니다. 터미널에서 처리하거나, 이번 턴을 중지하고 여기에서 계속하세요.',
 	'agentConversationPage.update': '업데이트',
 	'agentConversationPage.usage.answers': '에이전트의 답변',
 	'agentConversationPage.usage.compact': '{amount} 토큰에서 자동 압축',

@@ -38,4 +38,5 @@ export const deDEDesktopWindowMessages = {
 		'Eine Webseite oder ein Programm in einem Terminal möchte die Kamera verwenden.',
 	'desktop.window.systemPermission.microphone':
 		'Eine Webseite oder ein Programm in einem Terminal möchte das Mikrofon verwenden.',
+	'desktop.window.updating': 'Wird auf Orchbee {version} aktualisiert…',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

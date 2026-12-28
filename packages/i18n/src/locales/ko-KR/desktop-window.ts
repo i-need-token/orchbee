@@ -37,4 +37,5 @@ export const koKRDesktopWindowMessages = {
 		'웹 페이지 또는 터미널의 프로그램에서 카메라를 사용하려고 합니다.',
 	'desktop.window.systemPermission.microphone':
 		'웹 페이지 또는 터미널의 프로그램에서 마이크를 사용하려고 합니다.',
+	'desktop.window.updating': 'Orchbee {version}(으)로 업데이트하는 중…',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

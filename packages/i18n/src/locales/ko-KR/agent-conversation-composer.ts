@@ -201,6 +201,8 @@ export const koKRAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.noneDescription': '생각하지 않고 바로 답변',
 	'agentConversationComposer.effort.xhigh': '매우 높음',
 	'agentConversationComposer.effort.xhighDescription': '훨씬 오래 생각, 가장 어려운 문제에 적합',
+	'agentConversationComposer.exit.armed': '{agent}을(를) 종료하려면 {keys} 키를 다시 누르세요',
+	'agentConversationComposer.exit.notTyped': '{keys} 키가 {agent}에 전달되지 않음',
 	'agentConversationComposer.input.label': '{agent}에게 보낼 메시지',
 	'agentConversationComposer.mode.acceptEdits': '편집 자동 수락',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -287,6 +289,7 @@ export const koKRAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': '중지하고 보내기',
 	'agentConversationComposer.sending': '보내는 중…',
 	'agentConversationComposer.shortcut.focusRequest': '응답이 필요한 항목으로 이동',
+	'agentConversationComposer.shortcut.interrupt': '에이전트 중단 또는 종료',
 	'agentConversationComposer.shortcut.sendOtherWay': '다른 방식으로 보내기',
 	'agentConversationComposer.shortcut.stop': '에이전트 중지',
 	'agentConversationComposer.stop': '중지',

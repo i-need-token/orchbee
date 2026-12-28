@@ -262,11 +262,23 @@ export const zhTWAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '服務條款和資料使用',
 	'agentConversationPage.turnedDown': '已拒絕',
 	'agentConversationPage.unconfirmed': '不確定是否生效',
+	'agentConversationPage.unread': '{agent} 開啟了一個這裡還不支援的畫面',
+	'agentConversationPage.unread.body': '它顯示的內容如下。可以到終端機處理，或關閉它後在這裡繼續。',
+	'agentConversationPage.unread.bodyUntold': '可以到終端機處理，或關閉它後在這裡繼續。',
 	'agentConversationPage.unread.close': '關閉它',
+	'agentConversationPage.unread.report': '在 GitHub 上回報',
+	'agentConversationPage.unread.reported': '已複製。貼到 issue 裡，並先刪掉任何私人內容。',
 	'agentConversationPage.unread.request': '有個子代理程式在等你允許',
 	'agentConversationPage.unread.requestBody':
 		'這項要求太長，這裡無法完整顯示，所以不能允許，也不能拒絕。你不需要做任何事：約一分鐘後會視為不允許，子代理程式繼續進行。',
+	'agentConversationPage.unread.shown': '它顯示的內容如下。',
+	'agentConversationPage.unread.stands': '它還開著。到終端機處理。',
 	'agentConversationPage.unread.stop': '停止這一輪',
+	'agentConversationPage.unread.terminal': '開啟終端機',
+	'agentConversationPage.unread.working':
+		'它顯示的內容如下，可能正在等你回答。可以到終端機處理，或停止這一輪後在這裡繼續。',
+	'agentConversationPage.unread.workingUntold':
+		'它可能正在等你回答。可以到終端機處理，或停止這一輪後在這裡繼續。',
 	'agentConversationPage.update': '更新',
 	'agentConversationPage.usage.answers': '代理程式的回答',
 	'agentConversationPage.usage.compact': '達到 {amount} token 時自動壓縮',

@@ -290,6 +290,8 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Transferir atualizações automaticamente',
 	'terminal.settings.page.automaticDownload.aliases':
 		'atualizações automáticas, atualizar, upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'Uma versão transferida é instalada no próximo arranque do Orchbee ou ao clicar em Atualizar. Com a opção desativada, o Orchbee continua a procurar novas versões e assinala as Definições com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases':
 		'cor de destaque, cor principal, cor de realce, accent color',
@@ -338,6 +340,9 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'área de transferência, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia o texto assim que terminar de o selecionar.',
+	'terminal.settings.page.openLinks.label': 'Abrir ligações',
+	'terminal.settings.page.openLinks.description':
+		'Onde abrem as ligações Web dos terminais e das conversas.',
 	'terminal.settings.page.openLinks.orchbee': 'No Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Endereços locais no Orchbee, os restantes no browser do sistema',

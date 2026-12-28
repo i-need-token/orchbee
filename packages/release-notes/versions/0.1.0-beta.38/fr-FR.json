@@ -1,0 +1,75 @@
+{
+	"conversation-first": {
+		"title": "Antigravity CLI s’ouvre sous forme de conversation",
+		"text": "Ses onglets affichent d’abord la conversation. Appuyez sur **Terminal** en haut du panneau pour voir plutôt le terminal ; chaque appareil retient votre choix."
+	},
+	"changes-in-place": {
+		"title": "Les modifications d’un fichier sans quitter la conversation",
+		"text": "Appuyez sur un fichier modifié, ou sur une étape qui en a modifié un, et ses modifications s’ouvrent dans une carte, sur place. La conversation ne bouge pas, et vous pouvez continuer à écrire."
+	},
+	"conversation-links": {
+		"title": "Les liens et les fichiers d’une conversation",
+		"text": "Cliquez sur un lien ou un nom de fichier : une petite barre permet de l’ouvrir dans Orchbee ou dans le navigateur système, ou de le copier. Dans le terminal, la même barre permet désormais de copier, elle aussi."
+	},
+	"conversation-exit": {
+		"title": "Ctrl+C dans une conversation",
+		"text": "Appuyez deux fois pour quitter l’agent, comme dans son terminal. La première pression arrête ce que fait l’agent ou, s’il ne fait rien, vous prévient que la suivante permettra de le quitter. La touche Enter le rouvre."
+	},
+	"view-change": {
+		"title": "Le terminal se transforme en conversation, et inversement",
+		"text": "Appuyez sur **Conversation** ou **Terminal** en haut du panneau : les lettres se dispersent en fins grains de la couleur du thème, puis se posent pour former l’autre vue. Si votre système demande de réduire les animations, on passe simplement d’une vue à l’autre."
+	},
+	"status-line": {
+		"title": "Votre ligne d’état dans la conversation",
+		"text": "Si vous avez défini votre propre ligne d’état pour Antigravity CLI, elle s’affiche aussi sous la zone de saisie, avec ses couleurs. Réduisez-la à une seule ligne, ou masquez-la depuis son menu."
+	},
+	"update-on-opening": {
+		"title": "Une mise à jour téléchargée s’installe à l’ouverture d’Orchbee",
+		"text": "Après un redémarrage de l’ordinateur, par exemple, la nouvelle version est tout simplement là, et un indicateur en bas à gauche vous dit ce qui a changé. Ce sera le cas à partir de la mise à jour qui suivra celle-ci."
+	},
+	"conversation-again": {
+		"text": "Quand vous revenez à une conversation, elle s’affiche aussitôt, là où vous l’aviez laissée, avec ce que vous aviez saisi."
+	},
+	"terminal-memory": {
+		"text": "Les terminaux demandent beaucoup moins de mémoire, et sollicitent moins le processeur pendant qu’un agent écrit, surtout sur les écrans à haute résolution."
+	},
+	"terminal-text": {
+		"text": "Le texte des terminaux est net quelle que soit la mise à l’échelle de l’affichage, et les traits des tableaux se rejoignent sans interruption."
+	},
+	"unread-screens": {
+		"text": "Quand Antigravity CLI affiche quelque chose que la conversation ne sait pas encore représenter, vous voyez cet écran sous forme de texte, et un bouton prépare un signalement pour GitHub."
+	},
+	"resting-terminals": {
+		"text": "Un terminal affiché dont l’écran ne change pas est lu moins souvent : Orchbee consomme ainsi environ deux fois moins de temps processeur pendant que le terminal d’un agent vous attend."
+	},
+	"rating-question": {
+		"text": "La question d’Antigravity CLI qui vous demande ce que vous pensez de lui ne prend plus la place de la zone de saisie. Orchbee la ferme sans y répondre."
+	},
+	"waiting-message": {
+		"text": "Un message qui attend la fin du tour revient toujours dans la zone de saisie quand vous arrêtez ce tour. Auparavant, il était parfois perdu."
+	},
+	"early-stop": {
+		"text": "Un message que vous arrêtez juste après l’avoir envoyé n’apparaît plus comme étant toujours en cours de traitement."
+	},
+	"message-while-opening": {
+		"text": "Un message envoyé pendant l’ouverture d’une conversation, nouvelle ou précédente, parvient à cette conversation. Auparavant, la touche Enter ne faisait alors rien."
+	},
+	"child-terminal-files": {
+		"text": "Les fichiers s’ouvrent depuis un terminal enfant qui s’exécute sur une autre machine que son terminal principal. Auparavant, leur onglet indiquait que le terminal avait été fermé."
+	},
+	"focus-frames": {
+		"text": "Plus aucun liseré de couleur n’entoure une image, un aperçu Markdown ou une conversation quand vous y utilisez le clavier."
+	},
+	"tab-edges": {
+		"text": "Appuyer au bord d’un onglet le sélectionne."
+	},
+	"narrow-panel-title": {
+		"text": "Dans un panneau étroit, le titre reste lisible. Auparavant, le nom de la machine pouvait recouvrir le sélecteur Conversation | Terminal, qui s’y réduit désormais à deux icônes."
+	},
+	"damaged-update": {
+		"text": "Si une version téléchargée est endommagée, Mettre à jour signale qu’elle n’a pas pu être installée, et une nouvelle pression la télécharge à nouveau. Auparavant, l’indicateur disparaissait sans rien dire."
+	},
+	"appimage-first-update": {
+		"text": "Sous Linux, la première mise à jour d’une AppImage ne demande plus d’appuyer une seconde fois sur Mettre à jour."
+	}
+}

@@ -275,11 +275,25 @@ export const jaJPAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '利用規約とデータの使用',
 	'agentConversationPage.turnedDown': '却下',
 	'agentConversationPage.unconfirmed': '反映されたか不明です',
+	'agentConversationPage.unread': '{agent}が、ここではまだ使えない画面を開きました',
+	'agentConversationPage.unread.body':
+		'画面の内容は次のとおりです。ターミナルで対応するか、閉じてここで続けてください。',
+	'agentConversationPage.unread.bodyUntold': 'ターミナルで対応するか、閉じてここで続けてください。',
 	'agentConversationPage.unread.close': '閉じる',
+	'agentConversationPage.unread.report': 'GitHubで報告',
+	'agentConversationPage.unread.reported':
+		'コピーしました。issueに貼り付けて、公開したくない内容は先に削除してください。',
 	'agentConversationPage.unread.request': 'サブエージェントが許可を待っています',
 	'agentConversationPage.unread.requestBody':
 		'リクエストが長すぎて全体を表示できないため、許可も拒否もできません。操作は不要です。約1分後に不許可とみなされ、サブエージェントは作業を続けます。',
+	'agentConversationPage.unread.shown': '画面の内容は次のとおりです。',
+	'agentConversationPage.unread.stands': '画面はまだ開いています。ターミナルで対応してください。',
 	'agentConversationPage.unread.stop': 'このターンを停止',
+	'agentConversationPage.unread.terminal': 'ターミナルを開く',
+	'agentConversationPage.unread.working':
+		'画面の内容は次のとおりで、回答を待っている可能性があります。ターミナルで対応するか、このターンを停止してここで続けてください。',
+	'agentConversationPage.unread.workingUntold':
+		'回答を待っている可能性があります。ターミナルで対応するか、このターンを停止してここで続けてください。',
 	'agentConversationPage.update': '更新',
 	'agentConversationPage.usage.answers': 'エージェントの回答',
 	'agentConversationPage.usage.compact': '{amount}トークンで自動圧縮',

@@ -38,4 +38,5 @@ export const ptBRDesktopWindowMessages = {
 		'Uma página web ou um programa em um terminal quer usar a câmera.',
 	'desktop.window.systemPermission.microphone':
 		'Uma página web ou um programa em um terminal quer usar o microfone.',
+	'desktop.window.updating': 'Atualizando para o Orchbee {version}…',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

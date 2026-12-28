@@ -81,6 +81,9 @@ export const frFRAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': 'Que doit faire {agent} dans {folder} ?',
 	'agentConversationNavigation.start.titleNoFolder': 'Que doit faire {agent} ?',
 	'agentConversationNavigation.start.worktreeOf': 'un nouvel arbre de travail de {folder}',
+	'agentConversationNavigation.statusLine': 'Ligne d’état',
+	'agentConversationNavigation.statusLine.copy': 'Copier',
+	'agentConversationNavigation.statusLine.hide': 'Masquer la ligne d’état',
 	'agentConversationNavigation.step.running': 'En cours',
 	'agentConversationNavigation.switch.afterCommand':
 		'Pour changer de conversation, attendez la fin de la commande en cours',

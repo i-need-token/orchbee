@@ -4,6 +4,7 @@ export const frFRReleaseNotesMessages = {
 	'releaseNotes.about.description':
 		'Les nouveautés, améliorations et corrections de chaque version.',
 	'releaseNotes.about.open': 'Voir',
+	'releaseNotes.close': 'Fermer',
 	'releaseNotes.kind.fixed': 'Corrections',
 	'releaseNotes.kind.improved': 'Améliorations',
 	'releaseNotes.kind.new': 'Nouveautés',

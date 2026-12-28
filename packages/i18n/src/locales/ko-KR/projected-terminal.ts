@@ -137,9 +137,13 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.mobile.keyboard.show': '키보드 표시',
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': '터미널 작업 진행률',
+	'terminal.projected.link.actions': '링크 작업',
 	'terminal.projected.link.blocked': '링크를 열 수 없습니다. 이 종류의 링크는 차단되어 있습니다.',
+	'terminal.projected.link.copied': '복사됨',
 	'terminal.projected.link.copy': '링크 복사',
+	'terminal.projected.link.copyEmail': '이메일 주소 복사',
 	'terminal.projected.link.copyFailed': '링크를 복사할 수 없습니다.',
+	'terminal.projected.link.copyPath': '경로 복사',
 	'terminal.projected.link.failed': '링크 또는 파일을 열 수 없습니다.',
 	'terminal.projected.link.fileMissing': '파일을 열 수 없습니다. 파일이 존재하지 않습니다.',
 	'terminal.projected.link.fileOutside':

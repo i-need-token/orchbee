@@ -17,6 +17,7 @@ export const ptPTAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': 'A pensar: {heading}',
 	'agentConversation.activity.unknown': 'Estado desconhecido',
 	'agentConversation.activity.writing': 'A escrever',
+	'agentConversation.changes.all': 'Ver todas as alterações',
 	'agentConversation.changes.back': 'Voltar à conversa',
 	'agentConversation.changes.close': 'Fechar alterações',
 	'agentConversation.changes.files': 'Ficheiros alterados',

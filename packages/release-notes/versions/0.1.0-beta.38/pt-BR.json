@@ -1,0 +1,75 @@
+{
+	"conversation-first": {
+		"title": "O Antigravity CLI abre como conversa",
+		"text": "As abas dele mostram primeiro a conversa. Pressione **Terminal** no topo do painel para ver o terminal no lugar dela; cada dispositivo se lembra da sua escolha."
+	},
+	"changes-in-place": {
+		"title": "As alterações de um arquivo sem sair da conversa",
+		"text": "Pressione um arquivo alterado, ou uma etapa que alterou um, e as alterações dele abrem em um cartão ali mesmo. A conversa fica onde está, e você pode continuar escrevendo."
+	},
+	"conversation-links": {
+		"title": "Links e arquivos em uma conversa",
+		"text": "Clique em um link ou no nome de um arquivo, e uma pequena barra permite abri-lo no Orchbee, abri-lo no navegador do sistema ou copiá-lo. A mesma barra no terminal agora também copia."
+	},
+	"conversation-exit": {
+		"title": "Ctrl+C em uma conversa",
+		"text": "Pressione duas vezes para encerrar o agente, como no terminal dele. A primeira vez interrompe o que o agente está fazendo ou, se ele não estiver fazendo nada, avisa que a próxima o encerra. Enter o abre de novo."
+	},
+	"view-change": {
+		"title": "O terminal se transforma na conversa, e vice-versa",
+		"text": "Pressione **Conversa** ou **Terminal** no topo do painel: as letras se desfazem em grãos finos na sua cor do tema e se assentam formando a outra visualização. Se o sistema estiver configurado para reduzir o movimento, a troca é direta, sem efeito."
+	},
+	"status-line": {
+		"title": "Sua linha de status na conversa",
+		"text": "Se você definiu uma linha de status própria no Antigravity CLI, ela também aparece abaixo da caixa de entrada, com as cores dela. Você pode recolhê-la para ocupar uma só linha ou ocultá-la pelo menu dela."
+	},
+	"update-on-opening": {
+		"title": "Uma atualização baixada é instalada quando você abre o Orchbee",
+		"text": "Depois de reiniciar o computador, por exemplo, a nova versão simplesmente já está lá, e um sinal no canto inferior esquerdo conta o que mudou. Isso vale a partir da atualização seguinte a esta."
+	},
+	"conversation-again": {
+		"text": "Ao voltar a uma conversa, ela aparece na hora, onde você parou, com o que você tinha digitado."
+	},
+	"terminal-memory": {
+		"text": "Os terminais usam muito menos memória e exigem menos do processador enquanto um agente escreve, principalmente em telas de alta resolução."
+	},
+	"terminal-text": {
+		"text": "O texto do terminal fica nítido em qualquer escala de tela, e as linhas de uma tabela se unem sem falhas."
+	},
+	"unread-screens": {
+		"text": "Quando o Antigravity CLI mostra algo que a conversa ainda não consegue desenhar, você vê essa tela como texto, e um botão deixa pronto um relato para o GitHub."
+	},
+	"resting-terminals": {
+		"text": "Um terminal visível cuja tela está parada é lido com menos frequência, e assim o Orchbee usa cerca de metade do tempo de processador enquanto o terminal de um agente espera por você."
+	},
+	"rating-question": {
+		"text": "A pergunta do Antigravity CLI sobre o que você está achando dele não toma mais o lugar da caixa de entrada. O Orchbee a fecha sem responder."
+	},
+	"waiting-message": {
+		"text": "Uma mensagem que aguarda o fim do turno sempre volta para a caixa de entrada quando você para o turno. Antes, às vezes ela se perdia."
+	},
+	"early-stop": {
+		"text": "Uma mensagem que você para logo depois de enviar não aparece mais como se ainda estivesse sendo processada."
+	},
+	"message-while-opening": {
+		"text": "Uma mensagem enviada enquanto uma conversa nova ou anterior está abrindo vai para essa conversa. Antes, Enter não fazia nada nesse momento."
+	},
+	"child-terminal-files": {
+		"text": "Arquivos agora abrem a partir de um terminal filho executado em uma máquina diferente da do terminal principal. Antes, a aba deles dizia que o terminal tinha sido fechado."
+	},
+	"focus-frames": {
+		"text": "Nenhuma linha colorida aparece em volta de uma imagem, de uma visualização de Markdown ou de uma conversa quando você usa o teclado nela."
+	},
+	"tab-edges": {
+		"text": "Um clique na borda de uma aba a seleciona."
+	},
+	"narrow-panel-title": {
+		"text": "Em um painel estreito, o título continua legível. Antes, o nome da máquina podia cobrir o seletor Conversa | Terminal, que agora mostra dois ícones nesse caso."
+	},
+	"damaged-update": {
+		"text": "Se uma versão baixada estiver corrompida, Atualizar informa que não foi possível instalá-la, e um novo clique a baixa outra vez. Antes, o sinal simplesmente sumia."
+	},
+	"appimage-first-update": {
+		"text": "No Linux, a primeira atualização de um AppImage não exige mais que você pressione Atualizar uma segunda vez."
+	}
+}

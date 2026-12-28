@@ -270,6 +270,8 @@ export const zhTWTerminalSettingsMessages = {
 		'繼續支援的代理程式對話；其他終端機會再次顯示最近的輸出。資料保存在這台電腦上，可能包含機密資訊。',
 	'terminal.settings.page.automaticDownload.label': '自動下載更新',
 	'terminal.settings.page.automaticDownload.aliases': '自動更新, 升級',
+	'terminal.settings.page.automaticDownload.installs':
+		'下載好的版本會在下次啟動 Orchbee 時安裝，或在你按「更新」時安裝。關閉後，Orchbee 仍會檢查新版本，並在「設定」上顯示圓點。',
 	'terminal.settings.page.accentColor.label': '主題色彩',
 	'terminal.settings.page.accentColor.aliases': '強調色, 輔色, 主色, 醒目提示色彩',
 	'terminal.settings.page.accentColor.custom': '自訂色彩',
@@ -312,6 +314,8 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選取時複製',
 	'terminal.settings.page.copyOnSelect.aliases': '剪貼簿, clipboard',
 	'terminal.settings.page.copyOnSelect.description': '選取完成後立即複製文字。',
+	'terminal.settings.page.openLinks.label': '連結開啟方式',
+	'terminal.settings.page.openLinks.description': '終端機和對話中的網頁連結要在哪裡開啟。',
 	'terminal.settings.page.openLinks.orchbee': '在 Orchbee 中開啟',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'本機位址在 Orchbee 中開啟，其他使用系統瀏覽器',

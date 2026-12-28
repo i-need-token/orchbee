@@ -76,6 +76,9 @@ export const jaJPAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': '{folder}で{agent}に何をさせますか?',
 	'agentConversationNavigation.start.titleNoFolder': '{agent}に何をさせますか?',
 	'agentConversationNavigation.start.worktreeOf': '{folder}の新しいワークツリー',
+	'agentConversationNavigation.statusLine': 'ステータス ライン',
+	'agentConversationNavigation.statusLine.copy': 'コピー',
+	'agentConversationNavigation.statusLine.hide': 'ステータス ラインを非表示',
 	'agentConversationNavigation.step.running': '実行中',
 	'agentConversationNavigation.switch.afterCommand':
 		'実行中のコマンドが終わるまで会話は切り替えられません',

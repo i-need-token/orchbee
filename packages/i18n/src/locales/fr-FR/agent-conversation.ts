@@ -17,6 +17,7 @@ export const frFRAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': 'Réflexion : {heading}',
 	'agentConversation.activity.unknown': 'État inconnu',
 	'agentConversation.activity.writing': 'Rédaction',
+	'agentConversation.changes.all': 'Voir toutes les modifications',
 	'agentConversation.changes.back': 'Retour à la conversation',
 	'agentConversation.changes.close': 'Fermer les modifications',
 	'agentConversation.changes.files': 'Fichiers modifiés',

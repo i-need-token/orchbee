@@ -78,6 +78,9 @@ export const esESAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': '¿Qué debe hacer {agent} en {folder}?',
 	'agentConversationNavigation.start.titleNoFolder': '¿Qué debe hacer {agent}?',
 	'agentConversationNavigation.start.worktreeOf': 'un nuevo árbol de trabajo de {folder}',
+	'agentConversationNavigation.statusLine': 'Línea de estado',
+	'agentConversationNavigation.statusLine.copy': 'Copiar',
+	'agentConversationNavigation.statusLine.hide': 'Ocultar línea de estado',
 	'agentConversationNavigation.step.running': 'En ejecución',
 	'agentConversationNavigation.switch.afterCommand':
 		'Para cambiar de conversación hay que esperar a que termine el comando en ejecución',

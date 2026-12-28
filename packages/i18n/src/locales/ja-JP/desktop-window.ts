@@ -37,4 +37,5 @@ export const jaJPDesktopWindowMessages = {
 		'Webページまたはターミナル内のプログラムがカメラの使用を求めています。',
 	'desktop.window.systemPermission.microphone':
 		'Webページまたはターミナル内のプログラムがマイクの使用を求めています。',
+	'desktop.window.updating': 'Orchbee {version}に更新中…',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

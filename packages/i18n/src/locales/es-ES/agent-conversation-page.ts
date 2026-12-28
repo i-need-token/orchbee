@@ -278,11 +278,26 @@ export const esESAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Condiciones del servicio y uso de datos',
 	'agentConversationPage.turnedDown': 'Rechazado',
 	'agentConversationPage.unconfirmed': 'No se sabe si se ha aplicado',
+	'agentConversationPage.unread': '{agent} ha abierto una pantalla que aquí aún no funciona',
+	'agentConversationPage.unread.body':
+		'Esto es lo que muestra. Resuélvelo en el terminal o ciérralo para continuar aquí.',
+	'agentConversationPage.unread.bodyUntold':
+		'Resuélvelo en el terminal o ciérralo para continuar aquí.',
 	'agentConversationPage.unread.close': 'Cerrarlo',
+	'agentConversationPage.unread.report': 'Informar en GitHub',
+	'agentConversationPage.unread.reported':
+		'Copiado. Pégalo en la incidencia y quita antes cualquier dato privado.',
 	'agentConversationPage.unread.request': 'Un subagente espera tu permiso',
 	'agentConversationPage.unread.requestBody':
 		'La solicitud es demasiado larga para mostrarla entera aquí, así que no se puede permitir ni rechazar. No tienes que hacer nada: pasado un minuto aproximadamente, cuenta como no permitida y el subagente continúa.',
+	'agentConversationPage.unread.shown': 'Esto es lo que muestra.',
+	'agentConversationPage.unread.stands': 'La pantalla sigue abierta. Resuélvelo en el terminal.',
 	'agentConversationPage.unread.stop': 'Detener este turno',
+	'agentConversationPage.unread.terminal': 'Abrir terminal',
+	'agentConversationPage.unread.working':
+		'Esto es lo que muestra, y puede que esté esperando tu respuesta. Resuélvelo en el terminal o detén este turno para continuar aquí.',
+	'agentConversationPage.unread.workingUntold':
+		'Puede que esté esperando tu respuesta. Resuélvelo en el terminal o detén este turno para continuar aquí.',
 	'agentConversationPage.update': 'Actualizar',
 	'agentConversationPage.usage.answers': 'Respuestas del agente',
 	'agentConversationPage.usage.compact': 'Compacta automáticamente al llegar a {amount} tokens',

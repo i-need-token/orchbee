@@ -292,6 +292,8 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Updates automatisch herunterladen',
 	'terminal.settings.page.automaticDownload.aliases':
 		'automatische Updates, Aktualisierung, Upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'Eine heruntergeladene Version wird beim nächsten Start von Orchbee installiert oder wenn Sie auf „Aktualisieren“ klicken. Ist die Option aus, sucht Orchbee trotzdem nach neuen Versionen und markiert die Einstellungen mit einem Punkt.',
 	'terminal.settings.page.accentColor.label': 'Designfarbe',
 	'terminal.settings.page.accentColor.aliases': 'Akzentfarbe, Primärfarbe, Hervorhebungsfarbe',
 	'terminal.settings.page.accentColor.custom': 'Eigene Farbe',
@@ -338,6 +340,9 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'Zwischenablage, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Kopiert Text, sobald Sie die Auswahl abgeschlossen haben.',
+	'terminal.settings.page.openLinks.label': 'Links öffnen',
+	'terminal.settings.page.openLinks.description':
+		'Wo Weblinks aus Terminals und Unterhaltungen geöffnet werden.',
 	'terminal.settings.page.openLinks.orchbee': 'In Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Lokale Adressen in Orchbee, andere im Systembrowser',

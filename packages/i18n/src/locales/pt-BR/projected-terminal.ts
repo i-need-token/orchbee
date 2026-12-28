@@ -140,10 +140,14 @@ export const ptBRProjectedTerminalMessages = {
 	'terminal.projected.mobile.keyboard.show': 'Mostrar teclado',
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': 'Progresso da tarefa do terminal',
+	'terminal.projected.link.actions': 'Ações do link',
 	'terminal.projected.link.blocked':
 		'Não foi possível abrir o link: links deste tipo estão bloqueados.',
+	'terminal.projected.link.copied': 'Copiado',
 	'terminal.projected.link.copy': 'Copiar link',
+	'terminal.projected.link.copyEmail': 'Copiar endereço de e-mail',
 	'terminal.projected.link.copyFailed': 'Não foi possível copiar o link.',
+	'terminal.projected.link.copyPath': 'Copiar caminho',
 	'terminal.projected.link.failed': 'Não foi possível abrir o link ou o arquivo.',
 	'terminal.projected.link.fileMissing': 'Não foi possível abrir o arquivo: ele não existe.',
 	'terminal.projected.link.fileOutside':

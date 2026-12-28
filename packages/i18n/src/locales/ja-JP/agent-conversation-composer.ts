@@ -202,6 +202,8 @@ export const jaJPAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.noneDescription': '考えずに回答',
 	'agentConversationComposer.effort.xhigh': '超高',
 	'agentConversationComposer.effort.xhighDescription': 'さらに長く考える。最も難しい問題向け',
+	'agentConversationComposer.exit.armed': 'もう一度{keys}を押すと{agent}を終了します',
+	'agentConversationComposer.exit.notTyped': '{keys}が{agent}に届きませんでした',
 	'agentConversationComposer.input.label': '{agent}へのメッセージ',
 	'agentConversationComposer.mode.acceptEdits': '編集を自動承認',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -296,6 +298,7 @@ export const jaJPAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': '停止して送信',
 	'agentConversationComposer.sending': '送信中…',
 	'agentConversationComposer.shortcut.focusRequest': '対応待ちの項目に移動',
+	'agentConversationComposer.shortcut.interrupt': 'エージェントを中断または終了',
 	'agentConversationComposer.shortcut.sendOtherWay': 'もう一方の方法で送信',
 	'agentConversationComposer.shortcut.stop': 'エージェントを停止',
 	'agentConversationComposer.stop': '停止',

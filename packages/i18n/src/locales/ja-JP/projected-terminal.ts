@@ -140,10 +140,14 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.mobile.keyboard.show': 'キーボードを表示',
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': 'ターミナル タスクの進行状況',
+	'terminal.projected.link.actions': 'リンクの操作',
 	'terminal.projected.link.blocked':
 		'リンクを開けませんでした: この種類のリンクはブロックされています。',
+	'terminal.projected.link.copied': 'コピーしました',
 	'terminal.projected.link.copy': 'リンクをコピー',
+	'terminal.projected.link.copyEmail': 'メール アドレスをコピー',
 	'terminal.projected.link.copyFailed': 'リンクをコピーできませんでした。',
+	'terminal.projected.link.copyPath': 'パスをコピー',
 	'terminal.projected.link.failed': 'リンクまたはファイルを開けませんでした。',
 	'terminal.projected.link.fileMissing': 'ファイルを開けませんでした: ファイルが存在しません。',
 	'terminal.projected.link.fileOutside':

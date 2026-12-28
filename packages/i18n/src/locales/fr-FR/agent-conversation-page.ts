@@ -281,11 +281,26 @@ export const frFRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Conditions d’utilisation et données',
 	'agentConversationPage.turnedDown': 'Rejeté',
 	'agentConversationPage.unconfirmed': 'Effet non confirmé',
+	'agentConversationPage.unread': '{agent} a ouvert un écran qui ne fonctionne pas encore ici',
+	'agentConversationPage.unread.body':
+		'Voici ce qu’il affiche. Traitez-le dans le terminal, ou fermez-le pour continuer ici.',
+	'agentConversationPage.unread.bodyUntold':
+		'Traitez-le dans le terminal, ou fermez-le pour continuer ici.',
 	'agentConversationPage.unread.close': 'Fermer',
+	'agentConversationPage.unread.report': 'Signaler sur GitHub',
+	'agentConversationPage.unread.reported':
+		'Copié. Collez-le dans le ticket, en retirant d’abord toute information privée.',
 	'agentConversationPage.unread.request': 'Un sous-agent attend votre accord',
 	'agentConversationPage.unread.requestBody':
 		'La demande est trop longue pour être affichée en entier ici, vous ne pouvez donc ni l’autoriser ni la refuser. Vous n’avez rien à faire : au bout d’une minute environ, elle est considérée comme non autorisée et le sous-agent continue.',
+	'agentConversationPage.unread.shown': 'Voici ce qu’il affiche.',
+	'agentConversationPage.unread.stands': 'Il est toujours ouvert. Traitez-le dans le terminal.',
 	'agentConversationPage.unread.stop': 'Arrêter ce tour',
+	'agentConversationPage.unread.terminal': 'Ouvrir le terminal',
+	'agentConversationPage.unread.working':
+		'Voici ce qu’il affiche, et il attend peut-être votre réponse. Traitez-le dans le terminal, ou arrêtez ce tour pour continuer ici.',
+	'agentConversationPage.unread.workingUntold':
+		'Il attend peut-être votre réponse. Traitez-le dans le terminal, ou arrêtez ce tour pour continuer ici.',
 	'agentConversationPage.update': 'Mettre à jour',
 	'agentConversationPage.usage.answers': 'Les réponses de l’agent',
 	'agentConversationPage.usage.compact': 'Compaction automatique à {amount} tokens',

@@ -284,11 +284,28 @@ export const deDEAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Nutzungsbedingungen und Datennutzung',
 	'agentConversationPage.turnedDown': 'Abgelehnt',
 	'agentConversationPage.unconfirmed': 'Nicht sicher, ob das wirksam wurde',
+	'agentConversationPage.unread':
+		'{agent} hat eine Ansicht geöffnet, die hier noch nicht funktioniert',
+	'agentConversationPage.unread.body':
+		'Das ist darin zu sehen. Erledigen Sie das im Terminal, oder schließen Sie die Ansicht, um hier weiterzumachen.',
+	'agentConversationPage.unread.bodyUntold':
+		'Erledigen Sie das im Terminal, oder schließen Sie die Ansicht, um hier weiterzumachen.',
 	'agentConversationPage.unread.close': 'Schließen',
+	'agentConversationPage.unread.report': 'Auf GitHub melden',
+	'agentConversationPage.unread.reported':
+		'Kopiert. Fügen Sie den Bericht in das Issue ein und entfernen Sie vor dem Absenden alles Private.',
 	'agentConversationPage.unread.request': 'Ein Subagent wartet auf Ihr OK',
 	'agentConversationPage.unread.requestBody':
 		'Die Anfrage ist zu lang, um sie hier vollständig anzuzeigen, daher kann sie weder erlaubt noch abgelehnt werden. Sie müssen nichts tun: Nach etwa einer Minute gilt sie als nicht erlaubt, und der Subagent macht weiter.',
+	'agentConversationPage.unread.shown': 'Das ist darin zu sehen.',
+	'agentConversationPage.unread.stands':
+		'Die Ansicht ist noch offen. Erledigen Sie das im Terminal.',
 	'agentConversationPage.unread.stop': 'Diesen Durchlauf stoppen',
+	'agentConversationPage.unread.terminal': 'Terminal öffnen',
+	'agentConversationPage.unread.working':
+		'Das ist darin zu sehen, und möglicherweise wird Ihre Antwort erwartet. Erledigen Sie das im Terminal, oder stoppen Sie diesen Durchlauf, um hier weiterzumachen.',
+	'agentConversationPage.unread.workingUntold':
+		'Möglicherweise wird Ihre Antwort erwartet. Erledigen Sie das im Terminal, oder stoppen Sie diesen Durchlauf, um hier weiterzumachen.',
 	'agentConversationPage.update': 'Aktualisieren',
 	'agentConversationPage.usage.answers': 'Antworten des Agenten',
 	'agentConversationPage.usage.compact': 'Komprimiert selbst bei {amount} Tokens',

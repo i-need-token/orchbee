@@ -283,6 +283,8 @@ export const koKRTerminalSettingsMessages = {
 		'지원되는 에이전트 대화를 이어서 진행하고, 다른 터미널은 최근 출력을 다시 표시합니다. 이 컴퓨터에 보관되며 비밀 정보가 포함될 수 있습니다.',
 	'terminal.settings.page.automaticDownload.label': '업데이트 자동 다운로드',
 	'terminal.settings.page.automaticDownload.aliases': '자동 업데이트, 업그레이드',
+	'terminal.settings.page.automaticDownload.installs':
+		'다운로드한 버전은 다음에 Orchbee를 시작할 때 또는 업데이트를 클릭하면 설치됩니다. 끄더라도 Orchbee는 새 버전을 계속 확인하고 설정에 점을 표시합니다.',
 	'terminal.settings.page.accentColor.label': '테마 색',
 	'terminal.settings.page.accentColor.aliases': '강조 색, 기본 색, 하이라이트 색',
 	'terminal.settings.page.accentColor.custom': '사용자 지정 색',
@@ -326,6 +328,8 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '선택 시 복사',
 	'terminal.settings.page.copyOnSelect.aliases': 'clipboard, 클립보드',
 	'terminal.settings.page.copyOnSelect.description': '텍스트 선택을 마치는 즉시 복사합니다.',
+	'terminal.settings.page.openLinks.label': '링크 열기',
+	'terminal.settings.page.openLinks.description': '터미널과 대화의 웹 링크가 열리는 위치입니다.',
 	'terminal.settings.page.openLinks.orchbee': 'Orchbee에서 열기',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'로컬 주소는 Orchbee, 그 외는 시스템 브라우저에서 열기',

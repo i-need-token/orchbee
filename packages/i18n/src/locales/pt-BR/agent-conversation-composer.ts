@@ -217,6 +217,8 @@ export const ptBRAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.xhigh': 'Extra alto',
 	'agentConversationComposer.effort.xhighDescription':
 		'Pensa muito mais; para os problemas mais difíceis',
+	'agentConversationComposer.exit.armed': 'Pressione {keys} novamente para encerrar {agent}',
+	'agentConversationComposer.exit.notTyped': '{keys} não chegou a {agent}',
 	'agentConversationComposer.input.label': 'Mensagem para {agent}',
 	'agentConversationComposer.mode.acceptEdits': 'Aceitar edições',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -316,6 +318,7 @@ export const ptBRAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': 'Parar e enviar',
 	'agentConversationComposer.sending': 'Enviando…',
 	'agentConversationComposer.shortcut.focusRequest': 'Ir para o que espera por você',
+	'agentConversationComposer.shortcut.interrupt': 'Interromper ou encerrar o agente',
 	'agentConversationComposer.shortcut.sendOtherWay': 'Enviar do outro modo',
 	'agentConversationComposer.shortcut.stop': 'Parar o agente',
 	'agentConversationComposer.stop': 'Parar',

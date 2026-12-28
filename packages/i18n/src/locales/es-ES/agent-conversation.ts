@@ -17,6 +17,7 @@ export const esESAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': 'Pensando: {heading}',
 	'agentConversation.activity.unknown': 'Estado desconocido',
 	'agentConversation.activity.writing': 'Escribiendo',
+	'agentConversation.changes.all': 'Ver todos los cambios',
 	'agentConversation.changes.back': 'Volver a la conversación',
 	'agentConversation.changes.close': 'Cerrar cambios',
 	'agentConversation.changes.files': 'Archivos cambiados',

@@ -291,6 +291,8 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Descargar actualizaciones automáticamente',
 	'terminal.settings.page.automaticDownload.aliases':
 		'actualizaciones automáticas, actualizar, automatic updates, upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'Una versión descargada se instala la próxima vez que se inicie Orchbee o cuando pulses Actualizar. Si lo desactivas, Orchbee sigue buscando versiones nuevas y marca Configuración con un punto.',
 	'terminal.settings.page.accentColor.label': 'Color del tema',
 	'terminal.settings.page.accentColor.aliases':
 		'color de énfasis, color principal, color de resaltado, accent color, primary color, highlight color',
@@ -341,6 +343,9 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'portapapeles, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia el texto en cuanto terminas de seleccionarlo.',
+	'terminal.settings.page.openLinks.label': 'Abrir vínculos',
+	'terminal.settings.page.openLinks.description':
+		'Dónde se abren los vínculos web de los terminales y las conversaciones.',
 	'terminal.settings.page.openLinks.orchbee': 'En Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Direcciones locales en Orchbee, las demás en el navegador del sistema',

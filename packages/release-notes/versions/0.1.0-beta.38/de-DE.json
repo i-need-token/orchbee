@@ -1,0 +1,75 @@
+{
+	"conversation-first": {
+		"title": "Antigravity CLI öffnet sich als Unterhaltung",
+		"text": "Seine Tabs zeigen jetzt zuerst die Unterhaltung. Klicken Sie oben im Panel auf **Terminal**, um stattdessen das Terminal zu sehen; jedes Gerät merkt sich Ihre Wahl."
+	},
+	"changes-in-place": {
+		"title": "Änderungen an einer Datei, ohne die Unterhaltung zu verlassen",
+		"text": "Klicken Sie auf eine geänderte Datei oder auf einen Schritt, der eine geändert hat, und die Änderungen öffnen sich direkt dort in einer Karte. Die Unterhaltung bleibt, wo sie ist, und Sie können weiterschreiben."
+	},
+	"conversation-links": {
+		"title": "Links und Dateien in einer Unterhaltung",
+		"text": "Klicken Sie auf einen Link oder Dateinamen, und in einer kleinen Leiste können Sie ihn in Orchbee oder im Systembrowser öffnen oder kopieren. Mit derselben Leiste im Terminal lässt sich jetzt auch kopieren."
+	},
+	"conversation-exit": {
+		"title": "Ctrl+C in einer Unterhaltung",
+		"text": "Drücken Sie zweimal Ctrl+C, um den Agenten zu beenden, wie in seinem Terminal. Das erste Drücken stoppt, was der Agent gerade tut; tut er nichts, erscheint der Hinweis, dass das nächste ihn beendet. Enter öffnet ihn wieder."
+	},
+	"view-change": {
+		"title": "Das Terminal verwandelt sich in die Unterhaltung und zurück",
+		"text": "Klicken Sie oben im Panel auf **Unterhaltung** oder **Terminal**: Die Buchstaben zerfallen in feine Körnchen in Ihrer Designfarbe und setzen sich zur anderen Ansicht zusammen. Ist auf Ihrem System weniger Bewegung eingestellt, wechselt die Ansicht ohne Effekt."
+	},
+	"status-line": {
+		"title": "Ihre Statuszeile in der Unterhaltung",
+		"text": "Wenn Sie in Antigravity CLI eine eigene Statuszeile eingerichtet haben, erscheint sie auch unter dem Eingabefeld, mit ihren Farben. Sie lässt sich auf eine Zeile einklappen oder über ihr Menü ausblenden."
+	},
+	"update-on-opening": {
+		"title": "Ein heruntergeladenes Update wird beim Öffnen von Orchbee installiert",
+		"text": "Nach einem Neustart des Computers zum Beispiel ist die neue Version einfach da, und ein Zeichen unten links sagt Ihnen, was sich geändert hat. Das gilt ab dem Update nach diesem."
+	},
+	"conversation-again": {
+		"text": "Wenn Sie zu einer Unterhaltung zurückkehren, ist sie sofort wieder da, an der Stelle, an der Sie sie verlassen haben, samt dem, was Sie getippt hatten."
+	},
+	"terminal-memory": {
+		"text": "Terminals brauchen weit weniger Arbeitsspeicher und, während ein Agent schreibt, auch weniger Prozessorleistung, vor allem auf hochauflösenden Bildschirmen."
+	},
+	"terminal-text": {
+		"text": "Text im Terminal ist bei jeder Bildschirmskalierung scharf, und die Linien von Tabellen schließen lückenlos aneinander an."
+	},
+	"unread-screens": {
+		"text": "Zeigt Antigravity CLI etwas, das die Unterhaltung noch nicht darstellen kann, sehen Sie diese Ansicht als Text, und eine Schaltfläche bereitet einen Bericht für GitHub vor."
+	},
+	"resting-terminals": {
+		"text": "Ein sichtbares Terminal, dessen Bildschirm stillsteht, wird seltener gelesen. So braucht Orchbee etwa halb so viel Prozessorzeit, während das Terminal eines Agenten auf Sie wartet."
+	},
+	"rating-question": {
+		"text": "Die Frage von Antigravity CLI, wie es Ihnen gefällt, verdrängt nicht mehr das Eingabefeld. Orchbee schließt sie, ohne zu antworten."
+	},
+	"waiting-message": {
+		"text": "Eine Nachricht, die auf das Ende des Durchlaufs wartet, kommt immer zurück ins Eingabefeld, wenn Sie den Durchlauf stoppen. Vorher ging sie manchmal verloren."
+	},
+	"early-stop": {
+		"text": "Eine Nachricht, die Sie direkt nach dem Senden stoppen, wird nicht mehr so angezeigt, als würde noch daran gearbeitet."
+	},
+	"message-while-opening": {
+		"text": "Eine Nachricht, die Sie senden, während sich eine neue oder frühere Unterhaltung öffnet, geht an diese Unterhaltung. Vorher passierte dann beim Drücken von Enter nichts."
+	},
+	"child-terminal-files": {
+		"text": "Dateien lassen sich aus einem Unterterminal öffnen, das auf einer anderen Maschine läuft als sein Hauptterminal. Vorher stand in ihrem Tab, das Terminal sei geschlossen."
+	},
+	"focus-frames": {
+		"text": "Um ein Bild, eine Markdown-Vorschau oder eine Unterhaltung erscheint keine farbige Linie mehr, wenn Sie darin die Tastatur benutzen."
+	},
+	"tab-edges": {
+		"text": "Auch ein Klick auf den Rand eines Tabs wählt ihn aus."
+	},
+	"narrow-panel-title": {
+		"text": "In einem schmalen Panel bleibt der Titel lesbar. Vorher konnte der Name der Maschine den Umschalter „Unterhaltung | Terminal“ verdecken, der dort jetzt zwei Symbole zeigt."
+	},
+	"damaged-update": {
+		"text": "Ist eine heruntergeladene Version beschädigt, meldet „Aktualisieren“, dass sie nicht installiert werden konnte, und ein weiterer Klick lädt sie erneut herunter. Vorher verschwand das Zeichen einfach."
+	},
+	"appimage-first-update": {
+		"text": "Unter Linux braucht das erste Update eines AppImage keinen zweiten Klick auf „Aktualisieren“ mehr."
+	}
+}

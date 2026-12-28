@@ -288,6 +288,8 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': '更新を自動的にダウンロード',
 	'terminal.settings.page.automaticDownload.aliases':
 		'自動更新, 自動アップデート, アップグレード, automatic updates, upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'ダウンロードしたバージョンは、次にOrchbeeを起動したとき、または「更新」をクリックしたときにインストールされます。オフにしても、Orchbeeは新しいバージョンを確認し、「設定」にドットを付けて知らせます。',
 	'terminal.settings.page.accentColor.label': 'テーマ カラー',
 	'terminal.settings.page.accentColor.aliases':
 		'アクセント カラー, メイン カラー, 強調色, accent color, primary color, highlight color',
@@ -336,6 +338,8 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選択時にコピー',
 	'terminal.settings.page.copyOnSelect.aliases': 'クリップボード, clipboard',
 	'terminal.settings.page.copyOnSelect.description': 'テキストの選択を終えるとすぐにコピーします。',
+	'terminal.settings.page.openLinks.label': 'リンクの開き方',
+	'terminal.settings.page.openLinks.description': 'ターミナルと会話内のWebリンクを開く場所です。',
 	'terminal.settings.page.openLinks.orchbee': 'Orchbeeで開く',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'ローカル アドレスはOrchbee、その他はシステム ブラウザーで開く',

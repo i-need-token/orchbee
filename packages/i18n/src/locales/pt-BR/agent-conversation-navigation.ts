@@ -78,6 +78,9 @@ export const ptBRAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': 'O que {agent} deve fazer em {folder}?',
 	'agentConversationNavigation.start.titleNoFolder': 'O que {agent} deve fazer?',
 	'agentConversationNavigation.start.worktreeOf': 'uma nova árvore de trabalho de {folder}',
+	'agentConversationNavigation.statusLine': 'Linha de status',
+	'agentConversationNavigation.statusLine.copy': 'Copiar',
+	'agentConversationNavigation.statusLine.hide': 'Ocultar linha de status',
 	'agentConversationNavigation.step.running': 'Em execução',
 	'agentConversationNavigation.switch.afterCommand':
 		'Só dá para mudar de conversa depois que o comando em execução terminar',

@@ -226,6 +226,8 @@ export const deDEAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.xhigh': 'Sehr hoch',
 	'agentConversationComposer.effort.xhighDescription':
 		'Denkt viel länger nach; für die schwierigsten Probleme',
+	'agentConversationComposer.exit.armed': 'Drücken Sie erneut {keys}, um {agent} zu beenden',
+	'agentConversationComposer.exit.notTyped': '{keys} ist nicht bei {agent} angekommen',
 	'agentConversationComposer.input.label': 'Nachricht an {agent}',
 	'agentConversationComposer.mode.acceptEdits': 'Änderungen annehmen',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -329,6 +331,7 @@ export const deDEAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': 'Stoppen, dann senden',
 	'agentConversationComposer.sending': 'Wird gesendet…',
 	'agentConversationComposer.shortcut.focusRequest': 'Zu dem wechseln, was auf Sie wartet',
+	'agentConversationComposer.shortcut.interrupt': 'Agent unterbrechen oder beenden',
 	'agentConversationComposer.shortcut.sendOtherWay': 'Auf die andere Art senden',
 	'agentConversationComposer.shortcut.stop': 'Agent stoppen',
 	'agentConversationComposer.stop': 'Stoppen',

@@ -275,11 +275,26 @@ export const ptBRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Termos de serviço e uso de dados',
 	'agentConversationPage.turnedDown': 'Rejeitado',
 	'agentConversationPage.unconfirmed': 'Não há certeza de que funcionou',
+	'agentConversationPage.unread': '{agent} abriu uma tela que ainda não funciona aqui',
+	'agentConversationPage.unread.body':
+		'É isto que ela mostra. Resolva no terminal ou feche a tela para continuar aqui.',
+	'agentConversationPage.unread.bodyUntold':
+		'Resolva no terminal ou feche a tela para continuar aqui.',
 	'agentConversationPage.unread.close': 'Fechar',
+	'agentConversationPage.unread.report': 'Relatar no GitHub',
+	'agentConversationPage.unread.reported':
+		'Copiado. Cole na issue e, antes de enviar, remova o que for privado.',
 	'agentConversationPage.unread.request': 'Um subagente está esperando seu OK',
 	'agentConversationPage.unread.requestBody':
 		'O pedido é longo demais para aparecer inteiro aqui, então não pode ser permitido nem recusado. Você não precisa fazer nada: depois de cerca de um minuto, ele conta como não permitido, e o subagente continua.',
+	'agentConversationPage.unread.shown': 'É isto que ela mostra.',
+	'agentConversationPage.unread.stands': 'Ela continua aberta. Resolva no terminal.',
 	'agentConversationPage.unread.stop': 'Parar este turno',
+	'agentConversationPage.unread.terminal': 'Abrir terminal',
+	'agentConversationPage.unread.working':
+		'É isto que ela mostra, e ela pode estar esperando sua resposta. Resolva no terminal ou pare este turno para continuar aqui.',
+	'agentConversationPage.unread.workingUntold':
+		'Ela pode estar esperando sua resposta. Resolva no terminal ou pare este turno para continuar aqui.',
 	'agentConversationPage.update': 'Atualizar',
 	'agentConversationPage.usage.answers': 'Respostas do agente',
 	'agentConversationPage.usage.compact': 'Compacta sozinho ao chegar a {amount} tokens',

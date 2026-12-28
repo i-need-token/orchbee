@@ -292,6 +292,8 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Télécharger automatiquement les mises à jour',
 	'terminal.settings.page.automaticDownload.aliases':
 		'mises à jour automatiques, mise à niveau, automatic updates, upgrade',
+	'terminal.settings.page.automaticDownload.installs':
+		'Une version téléchargée s’installe au prochain démarrage d’Orchbee, ou quand vous cliquez sur Mettre à jour. Si l’option est désactivée, Orchbee recherche toujours les nouvelles versions et marque Paramètres d’un point.',
 	'terminal.settings.page.accentColor.label': 'Couleur du thème',
 	'terminal.settings.page.accentColor.aliases':
 		'couleur d’accentuation, couleur principale, couleur de surbrillance, accent color, primary color, highlight color',
@@ -340,6 +342,9 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'presse-papiers, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copie le texte dès que vous avez fini de le sélectionner.',
+	'terminal.settings.page.openLinks.label': 'Ouvrir les liens',
+	'terminal.settings.page.openLinks.description':
+		'Où s’ouvrent les liens web des terminaux et des conversations.',
 	'terminal.settings.page.openLinks.orchbee': 'Dans Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Adresses locales dans Orchbee, les autres dans le navigateur système',
