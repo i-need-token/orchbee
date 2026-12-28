@@ -12,6 +12,7 @@ import {
 import { markdownLinkTarget } from '../../../../markdown-preview';
 import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
 import type { ConversationViewport } from '../../../ConversationViewport';
+import { linkPieceAt, type WindowPoint } from '../utils/linkPieceAt';
 
 interface LinkBarOptions {
 	readonly focusList: () => void;
@@ -39,27 +40,8 @@ interface NamedLink {
 	readonly otherWay: LinkBarOtherWay | null;
 }
 
-/** A point in the window. */
-interface Point {
-	readonly x: number;
-	readonly y: number;
-}
-
 /** What a path ends in that names a folder. */
 const FOLDER = /[\\/]$/u;
-
-/** The box of the piece of `link` that was pressed, since one over two lines has two, or of its first. */
-function pieceAt(link: HTMLElement, press: Point | null): DOMRect | null {
-	const pieces = [...link.getClientRects()].filter(({ width }) => width > 0);
-	const away = ({ bottom, left, right, top }: DOMRect): number =>
-		press === null
-			? 0
-			: Math.max(left - press.x, press.x - right, 0) + Math.max(top - press.y, press.y - bottom, 0);
-	return pieces.reduce<DOMRect | null>(
-		(nearest, piece) => (nearest === null || away(piece) < away(nearest) ? piece : nearest),
-		null,
-	);
-}
 
 /**
  * Whether the click on a link ended a drag that selected some of its words, and is not meant for it.
@@ -118,11 +100,11 @@ export function useLinkBar({
 	const show = (
 		link: HTMLElement,
 		named: NamedLink,
-		press: Point | null,
+		press: WindowPoint | null,
 		keyless: boolean,
 	): void => {
 		const root = frame.current;
-		const anchor = pieceAt(link, press);
+		const anchor = linkPieceAt(link, press);
 		if (root === null || anchor === null) return;
 		const controller = new AbortController();
 		const { signal } = controller;

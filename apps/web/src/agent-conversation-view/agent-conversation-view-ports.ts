@@ -31,6 +31,7 @@ import type {
 	RewoundFiles,
 	SubagentSibling,
 } from '../agent-conversation-policy';
+import type { FileLinkHover } from '../file-hover';
 import type { LinkBarOtherWay } from '../link-bar';
 import type { MarkdownMessagePorts } from '../markdown-preview';
 
@@ -501,6 +502,12 @@ export interface AgentConversationViewPorts {
 		read: (conversation: AgentConversation | null) => void,
 	) => () => void;
 	readonly highlight: MarkdownMessagePorts['highlight'];
+	/**
+	 * Shows what is in the file of a link that the pointer or the keys came to rest on, once they
+	 * stayed there for a moment and the link is known to name a file. Call what it returns as soon as
+	 * they are off the link. Absent where nothing can look into the Agent's files.
+	 */
+	readonly hoverFile?: ((link: FileLinkHover) => () => void) | undefined;
 	/** Opens what a link in a message names: a file, at the lines it names, or an address the main way. */
 	readonly openLink: (href: string) => void;
 	/** The other way a web address opens; absent where the application has one way for every address. */

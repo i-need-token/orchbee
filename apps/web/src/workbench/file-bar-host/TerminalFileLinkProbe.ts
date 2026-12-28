@@ -128,10 +128,11 @@ class ProbeSession {
 /**
  * Whether the file a terminal file link names exists, asked while the pointer rests on the link so
  * that a terminal shows a link only where following it opens a file, and where that file is, for a
- * copy of its path. It states the places following the link would try, in one request on the machine
- * of the link's files, wherever they lie, and grants none of them. An answer holds a little while, a
- * file found longer than a path where none is yet; a session it opened stays open a little after its
- * last question. `clear` lets everything go, and the probe asks again after it.
+ * copy of its path and for a look into it. It states the places following the link would try, in one
+ * request on the machine of the link's files, wherever they lie, and grants none of them. An answer
+ * holds a little while, a file found longer than a path where none is yet; a session it opened stays
+ * open a little after its last question. `clear` lets everything go, and the probe asks again after
+ * it.
  */
 export class TerminalFileLinkProbe {
 	readonly #answers = new Map<string, { readonly end: LinkEnd; readonly until: number }>();
@@ -146,6 +147,17 @@ export class TerminalFileLinkProbe {
 		signal: AbortSignal,
 	): Promise<boolean | null> {
 		return (await this.#endOf(registry, place, target, signal)).file;
+	}
+
+	/** The whole path of the file following the link opens; null for a folder, nothing or no answer. */
+	async file(
+		registry: FileSessionRegistry,
+		place: TerminalFileLinkPlace,
+		target: WorkbenchTerminalFileTarget,
+		signal: AbortSignal,
+	): Promise<string | null> {
+		const { file, path } = await this.#endOf(registry, place, target, signal);
+		return file === true ? path : null;
 	}
 
 	/** The whole path of what following the link comes to, as `LinkEnd` tells it. */

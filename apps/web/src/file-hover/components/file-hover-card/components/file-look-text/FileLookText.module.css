@@ -1,0 +1,36 @@
+/* A file's lines as an editor sets them, one step smaller, each cut where the card ends. */
+.lines {
+	display: grid;
+	flex: 0 1 auto;
+	grid-template-columns: auto minmax(0, 1fr);
+	min-block-size: 0;
+	padding-block: var(--ob-ref-space-2);
+	overflow: hidden;
+	font: var(--ob-sys-typography-code-editor);
+	font-variant-ligatures: none;
+	tab-size: 4;
+}
+
+.line {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.line[data-named] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.number {
+	padding-inline: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-muted);
+	text-align: end;
+}
+
+.code {
+	min-inline-size: 0;
+	padding-inline-end: var(--ob-ref-space-3);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+}

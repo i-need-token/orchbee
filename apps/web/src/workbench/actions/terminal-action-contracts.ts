@@ -38,8 +38,9 @@ export function terminalActionScopeId(presentationId: string): string {
 	return `workbench.terminal:${presentationId}`;
 }
 
-/** Revision-pinned link facts captured when a terminal context menu opens. */
+/** A link to follow, with the facts that pin it to where the terminal showed it. */
 export interface WorkbenchTerminalLinkActionInput {
+	/** Absent only for a file chosen by its name, on the card that looks into it. */
 	readonly context?:
 		| {
 				readonly column: number;

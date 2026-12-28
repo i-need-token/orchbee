@@ -69,6 +69,7 @@ in the table below have none.
 | `--ob-sys-typography-heading-xl`      | `700 36px/40px`   | Rare hero or product-introduction statement                                        | Ordinary application screens                              |
 | `--ob-sys-typography-code-sm`         | `400 12px/16px`   | Inline code, compact identifiers, and code-like metadata                           | Specialized cell rendering or normal prose                |
 | `--ob-sys-typography-code-md`         | `400 14px/20px`   | Code blocks, commands, logs, and adjacent read-only information                    | An interactive content canvas that owns its font settings |
+| `--ob-sys-typography-code-editor`     | `400 12px/16px`   | Lines of a file shown outside an editor, in the face the editors set them in       | Code in an answer, or an editor, which sets its own text  |
 | `--ob-sys-typography-code-terminal`   | `400 12px/16px`   | Rows of a terminal shown as text outside one, with the symbols its programs draw   | Code, or a terminal, which owns its font settings         |
 
 Apply these hierarchy rules:

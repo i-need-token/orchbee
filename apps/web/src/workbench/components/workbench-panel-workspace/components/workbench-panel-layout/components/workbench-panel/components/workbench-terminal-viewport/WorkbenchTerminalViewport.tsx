@@ -161,6 +161,15 @@ export function WorkbenchTerminalViewport({
 							terminalRole === 'child' ? view.childTerminalCreation(panelId)?.create : undefined
 						}
 						createTab={view.createTerminalTab}
+						hoverFile={
+							terminalFileLinks === undefined
+								? undefined
+								: (link) =>
+										terminalFileLinks.hover(
+											{ panelId, presentationId: terminal.presentationId },
+											link,
+										)
+						}
 						notifications={view.terminalNotifications}
 						openFile={
 							terminalFileLinks === undefined

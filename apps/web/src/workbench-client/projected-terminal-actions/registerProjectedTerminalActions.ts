@@ -37,6 +37,7 @@ import {
 	PROJECTED_TERMINAL_ACTION_IDS,
 	type ProjectedTerminalActionCatalog,
 	projectedTerminalFindActionInput,
+	type ProjectedTerminalLinkActionInput,
 	projectedTerminalLinkActionInput,
 } from './projected-terminal-action-ids';
 
@@ -592,23 +593,19 @@ export function registerProjectedTerminalActions({
 					concurrencyKey: () => 'terminal-link-open',
 					mode: 'foreground',
 				},
-				getAvailability: (_context, input) => {
-					const request = terminalLinkOpenRequest(input);
-					return request === null || terminalOpenTarget(request.target) === null
-						? { kind: 'disabled' }
-						: { kind: 'enabled' };
-				},
+				getAvailability: (_context, input) => ({
+					kind: terminalLinkToOpen(input) === null ? 'disabled' : 'enabled',
+				}),
 				handler: {
 					execute: async (context, input) => {
-						const request = terminalLinkOpenRequest(input);
-						const target = request === null ? null : terminalOpenTarget(request.target);
+						const link = terminalLinkToOpen(input);
 						if (
-							request === null ||
-							target === null ||
-							!terminal.linkOpenRequestIsCurrent(request)
+							link === null ||
+							(link.request !== null && !terminal.linkOpenRequestIsCurrent(link.request))
 						) {
 							return { code: 'stale-terminal-link-context', kind: 'blocked' };
 						}
+						const { target } = link;
 						if (context.signal.aborted) return { kind: 'cancelled' };
 						const result =
 							target.kind === 'url'
@@ -670,30 +667,39 @@ function clipboardWriteIsAvailable(platformEffects: ProjectedTerminalPlatformEff
 	}
 }
 
-function terminalLinkOpenRequest(
-	input: ProjectedTerminalActionCatalog[typeof PROJECTED_TERMINAL_ACTION_IDS.openLink]['input'],
-): ProjectedTerminalLinkOpenRequest | null {
-	if (input.context === undefined) return null;
-	if (input.target.kind === 'url') return { context: input.context, target: input.target };
-	if (input.target.kind !== 'file') return null;
-	return {
-		context: input.context,
-		target: {
-			kind: 'file',
-			path: input.target.path,
-			...(typeof input.target.line === 'number' ? { line: input.target.line } : {}),
-			...(typeof input.target.column === 'number' ? { column: input.target.column } : {}),
-		},
-	};
+/** What following a link opens. */
+interface TerminalLinkToOpen {
+	/**
+	 * The link at its place in the terminal, which must still show it; null for a file chosen by its
+	 * name on the card that looks into it, which opens whatever stands in the link's place by then.
+	 */
+	readonly request: ProjectedTerminalLinkOpenRequest | null;
+	readonly target: Extract<TerminalOpenTarget, { readonly kind: 'file' | 'url' }>;
 }
 
-function terminalOpenTarget(
-	target: TerminalOpenTarget,
-): Extract<TerminalOpenTarget, { readonly kind: 'file' | 'url' }> | null {
-	if (target.kind === 'file') return target;
-	if (target.kind !== 'url') return null;
-	const url = normalizePermittedExternalTerminalUrl(target.url);
-	return url === null ? null : { kind: 'url', url };
+function terminalLinkToOpen({
+	context,
+	target,
+}: ProjectedTerminalLinkActionInput): TerminalLinkToOpen | null {
+	switch (target.kind) {
+		case 'file': {
+			const { column, line, path } = target;
+			const file = {
+				kind: 'file' as const,
+				path,
+				...(line === undefined ? {} : { line }),
+				...(column === undefined ? {} : { column }),
+			};
+			return { request: context === undefined ? null : { context, target: file }, target: file };
+		}
+		case 'unknown':
+			return null;
+		case 'url': {
+			const url = normalizePermittedExternalTerminalUrl(target.url);
+			if (context === undefined || url === null) return null;
+			return { request: { context, target }, target: { kind: 'url', url } };
+		}
+	}
 }
 
 function normalizedExternalTarget(target: TerminalOpenTarget): string | null {

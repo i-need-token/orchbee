@@ -295,6 +295,19 @@ way at once. Three decisions hold for both:
 - A terminal keeps the keys while its bar stands, which are its program's. Enter on a conversation's
   link gives them to the bar; a press leaves them where they were.
 
+While the pointer rests on such a link to a file, or on one that Tab reached in a conversation, one card
+for the whole window (`src/file-hover/`) shows what is in it: a picture, its first lines or those around
+the line the link names, or what kind of file it is and how large.
+
+- The card is about a file that is there. It never shows for a folder, a name nothing is known of or a
+  read that failed, which the link itself answers once it is followed.
+- It comes unasked, so it takes no keys, stands clear of the link, and goes with any press, key, wheel
+  or scrolling and before the bar or a menu stands. Only its own press does something: it opens the
+  file as the bar's first item does. A finger rests on nothing and sees none.
+- It reads as opening the link reads, on the terminal's machine, but only what it shows: the first
+  chunk of a text, or up to 1 MiB on the way to a named line, and a picture up to 10 MB whole. A look
+  ends with the rest it is for, and nothing that was read outlives its card.
+
 A web address that opens here, a service of Ports & Processes among them, is a page of the shown
 Workspace: a new Tab in its floating window, which comes up large with the keys on the page. Where the
 Workspace has a page of that address on that machine already, docked or floating, that page comes in

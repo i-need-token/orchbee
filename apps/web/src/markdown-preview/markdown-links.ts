@@ -48,6 +48,15 @@ export function markdownLinkTarget(href: string): MarkdownLinkTarget {
 }
 
 /**
+ * The address a link names a file by, at the lines named with it, empty for none, which
+ * `markdownLinkTarget` reads the path back from as it is.
+ */
+export function markdownFileAddress(path: string, lines = ''): string {
+	const written = path.replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('?', '%3F');
+	return lines === '' ? written : `${written}#${lines}`;
+}
+
+/**
  * The path that a document's link or image means, in the machine's own form: from the document's
  * folder, or from the Workspace's root where it starts with `/`, as VS Code resolves it. A Windows
  * path that starts with a drive stands as it is. Null where it has no folder to start from.

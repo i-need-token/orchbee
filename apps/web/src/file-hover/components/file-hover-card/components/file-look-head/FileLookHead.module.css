@@ -1,0 +1,50 @@
+/* What is in the file sets how wide the card is, whatever the names here need. */
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	contain: inline-size;
+}
+
+.words {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	white-space: nowrap;
+}
+
+.name {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+}
+
+/* Cut at its start, as the folders next to the file tell the most. */
+.folder {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: left;
+	text-overflow: ellipsis;
+	direction: rtl;
+}
+
+/* That a press opens the file, which the whole card takes. */
+.open {
+	display: flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+[data-slot='file-hover']:hover .open {
+	color: var(--ob-sys-color-icon-primary);
+}

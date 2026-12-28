@@ -34,8 +34,12 @@ interface AnchoredHoverCardProps {
 	readonly children: ReactNode;
 	/** Whether the card takes the keys as it opens, as one the keyboard asked for does. */
 	readonly focused: boolean;
-	/** A `card` the pointer moves onto, or `text`, which the pointer passes through. */
-	readonly kind: 'card' | 'text';
+	/**
+	 * A `card` the pointer moves onto; a `sheet`, a card that starts where its anchor does, whose
+	 * content reaches its edges and is cut rather than scrolled where the window has no room; or
+	 * `text`, which the pointer passes through.
+	 */
+	readonly kind: 'card' | 'sheet' | 'text';
 	readonly open: boolean;
 	/** The side of the anchor the card shows on while there is room. */
 	readonly side: 'bottom' | 'left' | 'right' | 'top';
@@ -141,7 +145,7 @@ export function AnchoredHoverCard({
 					collisionAvoidance={{ align: 'shift', side: 'flip' }}
 					data-kind={kind}
 					side={side}
-					sideOffset={kind === 'card' ? OFFSET : 0}
+					sideOffset={kind === 'text' ? 0 : OFFSET}
 				>
 					<PreviewCard.Popup
 						className={styles['popup']}

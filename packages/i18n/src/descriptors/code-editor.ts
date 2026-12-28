@@ -57,6 +57,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.fileSize',
 		'A file’s size, as VS Code writes it; {size} is the number in the unit {unit} names.',
 	),
+	fileSizeShort: message(
+		'codeEditor.fileSizeShort',
+		'A file’s size for a glance, as 187.9 KB; {size} is the number, with at most one decimal, in the unit {unit} names. The spaces do not break.',
+	),
 	find: message(
 		'codeEditor.actions.find',
 		'Action that opens the box that finds text in the file or diff the editor shows.',

@@ -121,6 +121,8 @@
 	/* The symbols programs draw in a terminal, which no system font has: the face a client
 	   registers for its terminals. */
 	--ob-ref-font-family-terminal-symbols: 'Orchbee Symbols Nerd Font';
+	/* The face the editors and the terminals set their text in, which a client registers for both. */
+	--ob-ref-font-family-editor: 'Orchbee JetBrains Mono';
 	/* The product's stacks as a Mac sets them, for a visitor on any system: a Mac's own fonts, and
 	   right after them the free lookalikes the website serves where those are missing, for Latin
 	   text only: Inter for SF Pro, and DejaVu Sans Mono for SF Mono and Menlo. */
@@ -1021,6 +1023,10 @@
 		var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono);
 	--ob-sys-typography-code-md: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-sm) /
 		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-mono);
+	--ob-sys-typography-code-editor:
+		var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
+			var(--ob-ref-font-size-xs-line-height) var(--ob-ref-font-family-editor),
+		var(--ob-sys-font-family-mono);
 	--ob-sys-typography-code-terminal:
 		var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
 			var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono),

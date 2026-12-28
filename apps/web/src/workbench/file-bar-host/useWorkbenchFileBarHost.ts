@@ -3,6 +3,7 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarTerminals } from '../../file-bar';
+import { FileHover, FileHoverCard } from '../../file-hover';
 import type { FileTab, FileTabContentPort, FileTabSearchEditorFactory } from '../../file-overlay';
 import {
 	DEFAULT_SEARCH_EDITOR_CONFIG,
@@ -416,8 +417,11 @@ export function useWorkbenchFileBarHost({
 		session: fileBar.toggle.shown || editorsShown ? gitSession : null,
 		storage: recordStorage,
 	});
+	const [fileHover] = React.useState(() => new FileHover(window));
+	React.useEffect(() => fileHover.end, [fileHover]);
 	const terminalFileLinks = useWorkbenchTerminalFileLinks({
 		actionScope: view.actionScope,
+		fileHover,
 		machineOf,
 		openFile: fileOverlay.openFile,
 		sessions,
@@ -763,6 +767,8 @@ export function useWorkbenchFileBarHost({
 		downloads,
 		fileBar,
 		fileEditors,
+		fileHover,
+		FileHoverCard,
 		fileOperations,
 		fileOverlay,
 		fileTabContents: fileTabContents.shown,

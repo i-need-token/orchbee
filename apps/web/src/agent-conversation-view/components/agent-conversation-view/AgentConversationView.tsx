@@ -97,6 +97,7 @@ import { useConversationJumps } from './hooks/useConversationJumps';
 import { useConversationRows } from './hooks/useConversationRows';
 import { useConversationSwitches } from './hooks/useConversationSwitches';
 import { useConversationViewport } from './hooks/useConversationViewport';
+import { useFileHover } from './hooks/useFileHover';
 import { useFileMenu } from './hooks/useFileMenu';
 import { useHoverless } from './hooks/useHoverless';
 import { useKeysAcrossExit } from './hooks/useKeysAcrossExit';
@@ -425,6 +426,7 @@ export function AgentConversationView({
 	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
 	const fileMenu = useFileMenu(touch, ports.copyPath);
 	const { followFile, followLink } = useLinkBar({ focusList, frame, ports, touch, viewport });
+	useFileHover(frame, ports);
 	const titleTooltip = useTitleTooltip();
 	const agentState = snapshot.activity?.state ?? null;
 	const away = agentAway(agentState);

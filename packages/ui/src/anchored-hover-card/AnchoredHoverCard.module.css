@@ -15,3 +15,12 @@
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	white-space: pre-wrap;
 }
+
+/* What it holds sets its size, up to what one side of its anchor has room for in any window. */
+.popup[data-kind='sheet'] {
+	display: flex;
+	max-width: calc(100cqi - 2 * var(--ob-ref-space-2));
+	max-height: calc(50cqb - var(--ob-ref-space-8));
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+}

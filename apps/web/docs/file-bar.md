@@ -276,9 +276,11 @@ is 4 ms.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
   ([why](../../orchbee-files/README.md#scope-and-grants)). An open Markdown text brings along the
-  images it shows from its own folder, as VS Code's preview does. Resting the pointer on a terminal
-  link, or offering a copy of its whole path, states its places and grants none. Grants are those of
-  one session, so the one that reads a tab's file asks for it.
+  images it shows from its own folder, as VS Code's preview does. Asking whether a terminal link
+  names a file, or offering a copy of its whole path, states its places and grants none; the
+  [look into that file](workbench.md#links) takes the grant that following the link would, and only
+  for as long as it reads. Grants are those of one session, so the one that reads a tab's file asks
+  for it.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.

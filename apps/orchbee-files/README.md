@@ -61,7 +61,9 @@ They are the contract a Client builds on; no single declaration holds them.
   in Quick Open does and as VS Code opens it, rather than refusing a file past the boundary: the
   terminal can already read it. The entry is read before the grant is recorded, so a grant that fails
   grants nothing, and a directory is refused; a Save As destination where nothing is yet is granted
-  without an entry, and the save creates it.
+  without an entry, and the save creates it. Since 2026-12-28 the look into a file whose terminal
+  link the pointer rests on takes the same grant, by the owner's wish to see what is in a file before
+  opening it; the Client reads what its card shows and gives the grant back.
 - `fs.stat` with source `terminal-link` states the places a terminal file link may name, at most
   three in the order following it tries them, wherever they lie, and admits nothing. The owner
   decided on 2026-12-13 that a terminal shows a file link only once its file is known to exist, so

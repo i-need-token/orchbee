@@ -44,6 +44,8 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': '显示空格差异',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size}B} kb {{size}KB} mb {{size}MB} gb {{size}GB} other {{size}TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size}\u00a0B} kb {{size}\u00a0KB} mb {{size}\u00a0MB} gb {{size}\u00a0GB} other {{size}\u00a0TB}}',
 	'codeEditor.imagePreview.actualSize': '实际大小',
 	'codeEditor.imagePreview.category': '图片预览',
 	'codeEditor.imagePreview.copy': '复制',

@@ -2362,6 +2362,7 @@ export function Workbench({
 							returnFocus={fileBarView.fileOverlay.focusFront}
 						/>
 						<fileBarView.QuestionDialog questions={fileBarView.questions} />
+						<fileBarView.FileHoverCard hover={fileBarView.fileHover} />
 					</>
 				)}
 				{notices}

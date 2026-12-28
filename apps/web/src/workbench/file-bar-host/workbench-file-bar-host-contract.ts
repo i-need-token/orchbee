@@ -1,6 +1,7 @@
 import type { ActionRuntime } from '@orchbee/actions';
 
 import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from '../../file-bar';
+import type { FileHover, FileHoverCard } from '../../file-hover';
 import type {
 	FileOverlayBreadcrumbs,
 	FileOverlayEditorHost,
@@ -140,6 +141,10 @@ export interface WorkbenchFileBarHostView {
 	readonly fileBar: WorkbenchFileBarView;
 	/** Where the Explorer's compare commands and Open With show files. */
 	readonly fileEditors: FileBarFileEditors;
+	/** What the window's card over a link to a file shows. */
+	readonly fileHover: FileHover;
+	/** The card that looks into the file of a link in a terminal or a conversation. */
+	readonly FileHoverCard: typeof FileHoverCard;
 	/** What the views' file operations share with the window: clipboard, tabs, undo and previews. */
 	readonly fileOperations: FileBarFileOperations;
 	readonly fileOverlay: WorkbenchFileOverlayView;

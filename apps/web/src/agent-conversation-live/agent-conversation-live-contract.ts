@@ -430,6 +430,7 @@ export type LiveConversationPorts = Pick<
 	| 'copyAddress'
 	| 'copyPath'
 	| 'highlight'
+	| 'hoverFile'
 	| 'keepClear'
 	| 'offerInput'
 	| 'openFile'

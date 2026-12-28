@@ -174,6 +174,8 @@ export interface ProjectedTerminalWorkbenchHost {
 	readonly bindContextProvider: (
 		provider: WorkbenchTerminalActionContextProvider,
 	) => ActionDisposable;
+	/** Shows what is in the file of a link the pointer rests on, until what it returns is called. */
+	readonly hoverFile?: WorkbenchTerminalSurfaceProps['hoverFile'];
 	/**
 	 * Opens the file a followed link names. Its presence as the terminal starts makes file links
 	 * live, which otherwise only the attachment's own local file effects do.
@@ -589,6 +591,9 @@ export async function startProjectedTerminalRenderer(
 	const webLinks = workbenchHost?.webLinks;
 	/** Whether the link followed now opens the other way, as its bar's second item asked. */
 	let linkOpensOtherWay = false;
+	/** Opens a file chosen on the card that looks into it, once the terminal has its Actions. */
+	let openLookedInto: (target: ProjectedTerminalFileLinkTarget) => void = () => undefined;
+	const hoverFile = workbenchHost?.hoverFile;
 	/** Copies what a link names, as its bar does, and says so where it could not; whether it did. */
 	const copyLink = async (text: string, kind: LinkBarKind): Promise<boolean> => {
 		let copied: boolean;
@@ -928,6 +933,22 @@ export async function startProjectedTerminalRenderer(
 					wholePath: workbenchHost?.wholePath,
 				}),
 			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
+			...(hoverFile === undefined
+				? {}
+				: {
+						hoverFileLink: ({ box, pointerX, root: inside, target }) => {
+							const { line, path } = target;
+							return hoverFile({
+								box,
+								by: 'pointer',
+								inside,
+								lines: line === undefined ? null : { from: line, to: line },
+								open: () => openLookedInto(target),
+								path,
+								pointerX,
+							});
+						},
+					}),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,
 			port: {
@@ -1333,6 +1354,14 @@ export async function startProjectedTerminalRenderer(
 			);
 			const liveCropSubscription = terminal.onLiveCropChange?.(notifyControlPresentation);
 			if (liveCropSubscription !== undefined) pendingSubscriptions.push(liveCropSubscription);
+			openLookedInto = (target) => {
+				void activeActions.execute(
+					PROJECTED_TERMINAL_ACTION_IDS.openLink,
+					{ target },
+					activeActions.terminalScope,
+					'pointer',
+				).completion;
+			};
 			pendingSubscriptions.push(
 				terminal.onLinkOpenRequest((event) => {
 					void activeActions.execute(

@@ -1,5 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 
+import { markdownFileAddress } from '../../markdown-links';
 import {
 	MarkdownMessageFilesContext,
 	type MarkdownFileMention,
@@ -15,12 +16,6 @@ interface MarkdownFileNameProps {
 
 const NO_PROPERTIES = {};
 
-/** What a link's address writes a file as, which reading the address gives back whole. */
-function addressOf({ lines, name }: MarkdownFileMention): string {
-	const path = name.replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('?', '%3F');
-	return lines === '' ? path : `${path}#${lines}`;
-}
-
 /**
  * A name of a file a message writes: a link to the file, at the lines named with it, once the
  * application found that the name names one, as the message's other links to files are; as the
@@ -30,7 +25,7 @@ export function MarkdownFileName({ children, file }: MarkdownFileNameProps): Rea
 	const files = useContext(MarkdownMessageFilesContext);
 	if (files?.found.has(file.name) !== true) return children;
 	return (
-		<MarkdownLink href={addressOf(file)} properties={NO_PROPERTIES}>
+		<MarkdownLink href={markdownFileAddress(file.name, file.lines)} properties={NO_PROPERTIES}>
 			{children}
 		</MarkdownLink>
 	);

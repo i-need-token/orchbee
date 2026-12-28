@@ -87,6 +87,7 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'restoreTerminal'
 			| 'restoreFolderGone'
 			| 'focusRequest'
+			| 'hoverFile'
 			| 'onPresentationReady'
 			| 'presentationMode'
 			| 'onTerminalEdit'
@@ -101,9 +102,11 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 
 type WorkbenchTerminalFileOpener = NonNullable<WorkbenchTerminalSurfaceProps['openFile']>;
 type WorkbenchTerminalFileProbe = NonNullable<WorkbenchTerminalSurfaceProps['probeFile']>;
+type WorkbenchTerminalHoverFile = NonNullable<WorkbenchTerminalSurfaceProps['hoverFile']>;
 type WorkbenchTerminalWebLinks = NonNullable<WorkbenchTerminalSurfaceProps['webLinks']>;
 type WorkbenchTerminalWholePath = NonNullable<WorkbenchTerminalSurfaceProps['wholePath']>;
 
+const NOTHING_RESTS = (): void => undefined;
 /** What a link answers once the host stops opening files, until the terminal starts again without. */
 const NO_FILE_OPENER = { code: 'unsupported', kind: 'failed', retryable: false } as const;
 /** Where a web link's bar opens it second once the host stops opening them. */
@@ -130,6 +133,7 @@ export function useProjectedTerminalSurface(
 	const openFile = workbenchHost?.openFile;
 	// Whether the host opens files decides, as the terminal starts, whether its file links are live.
 	const opensFiles = openFile !== undefined;
+	const hoverFile = workbenchHost?.hoverFile;
 	const probeFile = workbenchHost?.probeFile;
 	// Whether the host can tell, as the terminal starts, decides whether file links wait for it.
 	const probesFiles = probeFile !== undefined;
@@ -230,6 +234,9 @@ export function useProjectedTerminalSurface(
 	const probeLinkedFile = useMemoizedFn(
 		(target: Parameters<WorkbenchTerminalFileProbe>[0], signal: AbortSignal) =>
 			probeFile === undefined ? Promise.resolve(null) : probeFile(target, signal),
+	);
+	const hoverLinkedFile = useMemoizedFn(
+		(link: Parameters<WorkbenchTerminalHoverFile>[0]) => hoverFile?.(link) ?? NOTHING_RESTS,
 	);
 	const openWebLink = useMemoizedFn(
 		(...[url, way, signal]: Parameters<WorkbenchTerminalWebLinks['open']>) =>
@@ -374,6 +381,7 @@ export function useProjectedTerminalSurface(
 								onTerminalEdit: reportTerminalEdit,
 								notifications,
 								bindContextProvider: bindActionContextProvider,
+								hoverFile: hoverLinkedFile,
 								openFile: opensFiles ? openLinkedFile : undefined,
 								probeFile: probesFiles ? probeLinkedFile : undefined,
 								runtime: actionRuntime,
@@ -446,6 +454,7 @@ export function useProjectedTerminalSurface(
 		admitBellEffect,
 		bindActionContextProvider,
 		capability,
+		hoverLinkedFile,
 		notifications,
 		openLinkedFile,
 		openWebLink,

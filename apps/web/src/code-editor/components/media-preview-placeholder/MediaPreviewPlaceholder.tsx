@@ -1,7 +1,7 @@
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import { fileSizeText } from '../../fileSizeText';
+import { fileSizeText } from '../../file-size-text';
 import type { MediaPreviewDocument, MediaPreviewDocumentState } from '../../MediaPreviewDocument';
 import { CodeEditorErrorPlaceholder } from '../code-editor-error-placeholder/CodeEditorErrorPlaceholder';
 import { CodeEditorPlaceholder } from '../code-editor-placeholder/CodeEditorPlaceholder';

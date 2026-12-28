@@ -1,0 +1,33 @@
+/* A checkerboard tells where the picture ends and what of it is transparent. */
+.ground {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 0;
+	padding: var(--ob-ref-space-3);
+	overflow: hidden;
+	background-image: conic-gradient(
+		var(--ob-sys-color-surface-subtle) 25%,
+		transparent 25% 50%,
+		var(--ob-sys-color-surface-subtle) 50% 75%,
+		transparent 75%
+	);
+	background-size: var(--ob-ref-space-4) var(--ob-ref-space-4);
+}
+
+/* Smaller in a low window, where the card has less room. */
+.picture {
+	max-inline-size: 100%;
+	max-block-size: calc(50cqb - 2 * var(--ob-ref-space-16));
+	object-fit: contain;
+}
+
+.foot {
+	flex: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}

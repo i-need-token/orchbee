@@ -1,0 +1,29 @@
+/* What is in the file stands under its name, and is cut where the window has no room for it. */
+.card {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: var(--ob-ref-space-0);
+	min-block-size: var(--ob-ref-space-0);
+	max-inline-size: 100%;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	background: transparent;
+	color: var(--ob-sys-color-text-primary);
+	text-align: start;
+	cursor: default;
+}
+
+/* Lines have one width, so that the next file's stand where these did. */
+.card[data-kind='text'] {
+	inline-size: var(--ob-ref-size-dialog);
+}
+
+/* A picture brings its own width, and a small one leaves room for its file's name. */
+.card[data-kind='picture'] {
+	inline-size: max-content;
+	min-inline-size: var(--ob-ref-size-menu);
+}
+
+.card[data-kind='note'] {
+	inline-size: var(--ob-ref-size-menu-wide);
+}

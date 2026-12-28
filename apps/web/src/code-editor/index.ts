@@ -72,7 +72,7 @@ export { fileDataUrl } from './file-blob';
 export type { FileBytesDocumentState } from './FileBytesDocument';
 export { fileNameExtension } from './fileNameExtension';
 export { offerEditorContextMenu } from './offerEditorContextMenu';
-export { fileSizeText } from './fileSizeText';
+export { fileSizeText, shortFileSizeText } from './file-size-text';
 export type { ImagePreviewHandle } from './image-preview-handle';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { imageZoomText } from './imageZoomText';

@@ -5,7 +5,7 @@ import type {
 	CodeEditorTextDocumentState,
 	CodeEditorTextOrigin,
 } from '../../CodeEditorTextDocument';
-import { fileSizeText } from '../../fileSizeText';
+import { fileSizeText } from '../../file-size-text';
 import { CodeEditorErrorPlaceholder } from '../code-editor-error-placeholder/CodeEditorErrorPlaceholder';
 import { CodeEditorPlaceholder } from '../code-editor-placeholder/CodeEditorPlaceholder';
 

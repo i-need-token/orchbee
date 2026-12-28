@@ -23,7 +23,8 @@ const SHOWN_ADDRESS = /^(?:https?|mailto):/iu;
  * A link of the document or message. The page never follows it itself, whatever it names: choosing
  * it scrolls to its place in the document, or has the view follow it. Where the view shows links'
  * targets, a link to a web page carries its address, which the pointer and the system's menu for links
- * show; any other link carries none.
+ * show; any other link carries none. A link to a file says so, for a view that shows what is in the
+ * file while the pointer rests on it.
  */
 export function MarkdownLink({ children, href, properties }: MarkdownLinkProps): ReactNode {
 	const ports = requiredMarkdownElementPorts(useContext(MarkdownElementPortsContext));
@@ -40,6 +41,7 @@ export function MarkdownLink({ children, href, properties }: MarkdownLinkProps):
 			else ports.followLink(href, choice);
 		}),
 		className: styles['link'],
+		'data-file-link': target.kind === 'path' ? href : undefined,
 	};
 	// A link with an address is one to the browser; one without is made one.
 	if (address !== null) {

@@ -1,11 +1,16 @@
 import type { FileWorkspaceSession } from '../../file-session';
 
 /**
- * The file a link opens, with whether the link's grant admits it past the Workspace's boundary; or
- * the File Bar's code for why no path is one.
+ * The file a link opens and its size in bytes, with whether the link's grant admits it past the
+ * Workspace's boundary; or the File Bar's code for why no path is one.
  */
 type LinkFile =
-	| { readonly granted: boolean; readonly kind: 'file'; readonly path: string }
+	| {
+			readonly granted: boolean;
+			readonly kind: 'file';
+			readonly path: string;
+			readonly size: number;
+	  }
 	| { readonly code: string; readonly kind: 'missed' };
 
 /**
@@ -28,15 +33,18 @@ export async function findLinkFile(
 	for (const item of stated.value) {
 		if (signal.aborted) break;
 		if (item.kind === 'entry') {
-			if (item.entry.type === 'file') return { granted: false, kind: 'file', path: item.path };
-			if (item.entry.type === 'directory') return { code: 'is-directory', kind: 'missed' };
+			const { size, type } = item.entry;
+			if (type === 'file') return { granted: false, kind: 'file', path: item.path, size };
+			if (type === 'directory') return { code: 'is-directory', kind: 'missed' };
 			missed ??= 'not-file';
 		} else if (item.error.code === 'is-directory') {
 			return { code: 'is-directory', kind: 'missed' };
 		} else if (item.error.code === 'outside-scope' && beyond) {
 			const granted = await session.grants.grant(item.path, 'terminal-link', signal);
 			if (granted.kind === 'ok') {
-				if (granted.value?.type === 'file') return { granted: true, kind: 'file', path: item.path };
+				if (granted.value?.type === 'file') {
+					return { granted: true, kind: 'file', path: item.path, size: granted.value.size };
+				}
 				// A device or a pipe: the machine grants what is no folder, but no tab shows it.
 				session.grants.ungrant([item.path]);
 				missed ??= 'not-file';

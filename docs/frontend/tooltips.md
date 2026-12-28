@@ -19,6 +19,8 @@ Everything else stays without one: a tooltip that repeats visible text; one that
 
 A list may instead show one hover card for all its rows, as the [sidebar](../../apps/web/docs/project-workspace.md#row-cards) and the [virtual tree](../../apps/web/docs/virtual-tree.md#row-hovers) do. A card holds secondary detail, which the row leaves out so that the list stays easy to scan; what a person must see to act stays on the row. A row with a card has no tooltip.
 
+A link to a file, in a terminal or a conversation, shows [a card with what is in the file](../../apps/web/docs/workbench.md#links) 350 ms after the pointer came to rest on it, and the next such link at once. It has no tooltip either.
+
 ## Content contract
 
 - Required instructions, state, validation, or error recovery remain visible without hover.

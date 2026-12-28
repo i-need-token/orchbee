@@ -41,15 +41,15 @@ const WEB_ADDRESS = /^https?:/iu;
 /**
  * What a Panel's conversation does with the files, links and code its messages name, as the terminal
  * its Agent runs in does with its own links: a file opens from the terminal's folder on its machine,
- * at the lines named with it or where a change left its text, a name of one is looked up and its path
- * copied whole from there, and a web address opens where the person's setting for links has it, on
- * the terminal's machine; a failure says why where the terminal's link would. The commands the
- * person ran lately are those of every conversation of the same Agent, and what names the
- * conversation goes to the Panel's header through `showHeading`. Files on the computer the Agent runs
- * on already, which it reads where they are, are picked there from `folder` on, the Agent's. What the
- * person drops on `root`, the Panel's place for the conversation, from the File Bar goes into its
- * input box, as what the terminal takes from elsewhere in the window does. A screen of the Agent's
- * that only its terminal shows is dealt with there, which the next Panels do not follow.
+ * at the lines named with it or where a change left its text, a name of one is looked up, its path
+ * copied whole and its content looked into from there, and a web address opens where the person's
+ * setting for links has it, on the terminal's machine; a failure says why where the terminal's link
+ * would. The commands the person ran lately are those of every conversation of the same Agent, and
+ * what names the conversation goes to the Panel's header through `showHeading`. Files on the computer
+ * the Agent runs on already, which it reads where they are, are picked there from `folder` on, the
+ * Agent's. What the person drops on `root`, the Panel's place for the conversation, from the File Bar
+ * goes into its input box, as what the terminal takes from elsewhere in the window does. A screen of
+ * the Agent's that only its terminal shows is dealt with there, which the next Panels do not follow.
  */
 export function useConversationMessagePorts(
 	conversations: WorkbenchPanelAgentConversations,
@@ -129,6 +129,7 @@ export function useConversationMessagePorts(
 			},
 			highlight: (code, language) =>
 				loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
+			hoverFile: fileLinks === undefined ? undefined : (link) => fileLinks.hover(terminal, link),
 			keepClear,
 			offerInput: (input) => {
 				const scope = actionRuntime.createScope(terminalActionScopeId(presentationId), actionScope);

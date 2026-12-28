@@ -9,6 +9,7 @@ import type {
 } from '@orchbee/actions';
 import type { ComponentType, RefObject } from 'react';
 
+import type { FileLinkHover } from '../../file-hover';
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchTerminalBellEffect } from '../model/WorkbenchTerminalBellEffectCoordinator';
 import type { WorkbenchChildTerminalCreationSource } from './workbench-child-terminal-creation';
@@ -105,6 +106,12 @@ export interface WorkbenchPanelTerminalFileLinks {
 		target: WorkbenchTerminalFileTarget,
 		signal: AbortSignal,
 	) => Promise<boolean | null>;
+	/**
+	 * Shows what is in the file of a link that the pointer or the keys came to rest on, once they
+	 * stayed there for a moment and the link is known to open a file. Call what it returns as soon as
+	 * they are off the link.
+	 */
+	readonly hover: (terminal: WorkbenchPanelTerminal, link: FileLinkHover) => () => void;
 	/**
 	 * The whole path, as its machine writes it, of what a link names: of the file following it opens or
 	 * the folder it comes to; null where that cannot be told.
@@ -217,6 +224,11 @@ export interface WorkbenchTerminalSurfaceProps {
 		| undefined;
 	/** Opens a new Tab as the Workbench's New Tab does. */
 	readonly createTab: (source: ActionInvocationSource) => void;
+	/**
+	 * Shows what is in the file of a link that the pointer came to rest on; what it returns is called
+	 * once the pointer is off it. Absent where nothing can look into a terminal's files.
+	 */
+	readonly hoverFile?: ((link: FileLinkHover) => () => void) | undefined;
 	/**
 	 * Opens the file a followed link names, in the file overlay. Absent in a window that does not
 	 * offer the File Bar, where file links keep the terminal's own behavior.

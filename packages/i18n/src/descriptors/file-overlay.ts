@@ -331,6 +331,46 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.loadFailed',
 		'Error card shown when the file overlay could not be loaded, so the file opened does not show.',
 	),
+	lookArchive: message(
+		'fileOverlay.look.archive',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size: a zip, tar or other archive.',
+	),
+	lookAudio: message(
+		'fileOverlay.look.audio',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size: a sound or music file.',
+	),
+	lookBinary: message(
+		'fileOverlay.look.binary',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size: one that holds no text and is no kind of file the card names.',
+	),
+	lookEmpty: message(
+		'fileOverlay.look.empty',
+		'Shown on the small card that looks into a file while the pointer rests on a link to it, for a file with nothing in it.',
+	),
+	lookPdf: message(
+		'fileOverlay.look.pdf',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size.',
+	),
+	lookPicture: message(
+		'fileOverlay.look.picture',
+		'Below the picture on the small card that looks into a file while the pointer rests on a link to it: how many pixels it is wide and high, and the size of its file, as 1400 × 610 · 187.9 KB.',
+	),
+	lookProgram: message(
+		'fileOverlay.look.program',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size: one that installs or runs as a program.',
+	),
+	lookTooLarge: message(
+		'fileOverlay.look.tooLarge',
+		'Shown on the small card that looks into a file while the pointer rests on a link to it, above its size, for a picture that is too large to show there.',
+	),
+	lookUnreadableImage: message(
+		'fileOverlay.look.unreadableImage',
+		'Shown on the small card that looks into a file while the pointer rests on a link to it, above its size, for a picture that is damaged or in a form the window does not know.',
+	),
+	lookVideo: message(
+		'fileOverlay.look.video',
+		'What a file is, on the small card that looks into a file while the pointer rests on a link to it, above its size.',
+	),
 	moreActions: message(
 		'fileOverlay.actions.moreActions',
 		'Label of the button near the end of the file overlay’s tab row that opens a menu of more actions for its file tabs.',
