@@ -8,9 +8,10 @@
 	border-block-end: none;
 }
 
-/* The last file too has room to come to the top, where every file asked for shows. */
+/* Where the files scroll, the last one too has room to come to the top, where every file asked for
+   shows; where all of them are in sight it takes no more than it needs. */
 .root + .root:last-child {
-	min-block-size: 100cqb;
+	min-block-size: min(100cqb, (var(--ob-comp-agent-conversation-changes-height) - 100cqb) * 1000);
 }
 
 .name {
@@ -21,9 +22,8 @@
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
 	padding-block: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	padding-inline: var(--ob-ref-space-2);
 	background: var(--ob-sys-color-surface-canvas);
-	color: var(--ob-sys-color-icon-muted);
 }
 
 /* One change after another to the same file, a little apart. */

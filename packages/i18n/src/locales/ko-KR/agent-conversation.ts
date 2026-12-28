@@ -17,7 +17,6 @@ export const koKRAgentConversationMessages = {
 	'agentConversation.activity.unknown': '상태 알 수 없음',
 	'agentConversation.activity.writing': '답변 작성 중',
 	'agentConversation.changes.all': '모든 변경 내용 보기',
-	'agentConversation.changes.back': '대화로 돌아가기',
 	'agentConversation.changes.close': '변경 내용 닫기',
 	'agentConversation.changes.files': '변경된 파일',
 	'agentConversation.changes.more': '{count, plural, other {파일 #개 더 보기}}',

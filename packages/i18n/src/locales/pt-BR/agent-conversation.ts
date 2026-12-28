@@ -18,7 +18,6 @@ export const ptBRAgentConversationMessages = {
 	'agentConversation.activity.unknown': 'Status desconhecido',
 	'agentConversation.activity.writing': 'Escrevendo',
 	'agentConversation.changes.all': 'Ver todas as alterações',
-	'agentConversation.changes.back': 'Voltar à conversa',
 	'agentConversation.changes.close': 'Fechar alterações',
 	'agentConversation.changes.files': 'Arquivos alterados',
 	'agentConversation.changes.more':

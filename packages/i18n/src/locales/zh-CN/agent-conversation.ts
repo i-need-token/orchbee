@@ -17,7 +17,6 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.activity.unknown': '状态未知',
 	'agentConversation.activity.writing': '正在写回答',
 	'agentConversation.changes.all': '查看全部改动',
-	'agentConversation.changes.back': '回到对话',
 	'agentConversation.changes.close': '关闭改动',
 	'agentConversation.changes.files': '改过的文件',
 	'agentConversation.changes.more': '显示其余 {count} 个文件',

@@ -82,7 +82,15 @@ export const DiffLines = memo(function DiffLines({
 		>
 			{blocks.map((start) => (
 				// The blocks are fixed slices of the same lines, which never reorder.
-				<div key={start} className={styles['block']}>
+				<div
+					key={start}
+					className={styles['block']}
+					style={
+						{
+							'--ob-comp-agent-conversation-change-block-height': `${String(Math.min(BLOCK, lines.length - start))}lh`,
+						} satisfies React.CSSProperties
+					}
+				>
 					{lines.slice(start, start + BLOCK).map((line, offset) => {
 						const index = start + offset;
 						return (

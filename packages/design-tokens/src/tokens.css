@@ -1216,14 +1216,19 @@
 	--ob-comp-agent-conversation-content-height: 0px;
 	--ob-comp-agent-conversation-content-offset: 0px;
 	--ob-comp-agent-conversation-placeholder-height: 0px;
-	/* A change to a file: how tall it is guessed to be before it is drawn, and how wide the numbers of
-	   its lines are. */
+	/* A change to a file: how tall it is guessed to be before it is drawn, as each block of its lines
+	   is, and how wide the numbers of its lines are. */
 	--ob-comp-agent-conversation-change-height: 0px;
+	--ob-comp-agent-conversation-change-block-height: 0px;
 	--ob-comp-agent-conversation-change-number-width: 0px;
 	/* The card that shows a change over the conversation: how far below the top of the row it was opened
 	   from its near edge is, and how tall it may be. */
 	--ob-comp-agent-conversation-changes-edge: 0px;
 	--ob-comp-agent-conversation-changes-room: 0px;
+	/* The window of all that a turn changed: where across the page it has its middle, and how tall the
+	   changes in it are. */
+	--ob-comp-agent-conversation-changes-middle: 50%;
+	--ob-comp-agent-conversation-changes-height: 0px;
 	/* How much of the room a conversation has in its model's context is taken, on the bar that shows it. */
 	--ob-comp-agent-conversation-context-share: 0%;
 	/* A model's reasoning effort on its scale: which step it stands on, and how wide a step is. */

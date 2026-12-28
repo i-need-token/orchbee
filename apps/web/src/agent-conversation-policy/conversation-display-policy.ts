@@ -73,8 +73,8 @@ export const CONVERSATION_LIMITS = {
 	diffInPlace: 400,
 	/** A new file shows its first lines up to this many. */
 	createdFileLines: 20,
-	/** The pane of a turn's changes shows each change up to this many lines before the rest. */
-	paneLines: 500,
+	/** A place of its own for changes shows each up to this many lines before the rest. */
+	changeLines: 500,
 	/** A step that changed more files than this shows each file's title line first. */
 	stepFilesOpen: 3,
 	/** The list of files a turn changed names this many before "more". */

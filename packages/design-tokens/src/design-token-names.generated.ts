@@ -1,8 +1,11 @@
 /* Generated from tokens.css by scripts/generate-design-token-inventory.mjs. */
 export const designTokenNames = [
+	'--ob-comp-agent-conversation-change-block-height',
 	'--ob-comp-agent-conversation-change-height',
 	'--ob-comp-agent-conversation-change-number-width',
 	'--ob-comp-agent-conversation-changes-edge',
+	'--ob-comp-agent-conversation-changes-height',
+	'--ob-comp-agent-conversation-changes-middle',
 	'--ob-comp-agent-conversation-changes-room',
 	'--ob-comp-agent-conversation-content-height',
 	'--ob-comp-agent-conversation-content-offset',

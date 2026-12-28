@@ -17,7 +17,7 @@ interface CardActionProps {
 	readonly onPress: () => void;
 }
 
-/** What a card of changes can do, as an icon at the end of its head. */
+/** What a card or the window of changes can do, as an icon at the end of its head. */
 export function CardAction({ icon, label, onPress }: CardActionProps): ReactNode {
 	return (
 		<Tooltip>

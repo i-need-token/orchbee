@@ -1,0 +1,36 @@
+/* A sheet over the page, as wide as code wants and as tall as what it holds, up to nearly the whole
+   page: it stays under the window's top band, where the system's buttons are. Its middle is the
+   conversation's, or as near to that as leaves the sheet whole on the page. */
+.root {
+	inset-block-start: calc(
+		50% + (var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-space-3)) / 2
+	);
+	inset-inline-start: clamp(
+		var(--ob-ref-space-6) + min(50% - var(--ob-ref-space-6), var(--ob-ref-container-5xl) / 2),
+		var(--ob-comp-agent-conversation-changes-middle),
+		100% - var(--ob-ref-space-6) - min(50% - var(--ob-ref-space-6), var(--ob-ref-container-5xl) / 2)
+	);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0);
+	box-sizing: border-box;
+	inline-size: min(100% - 2 * var(--ob-ref-space-6), var(--ob-ref-container-5xl));
+	max-inline-size: none;
+	min-block-size: min(100%, var(--ob-ref-container-xs));
+	max-block-size: calc(
+		100% - var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-space-3) -
+			var(--ob-ref-space-6)
+	);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+}
+
+@media (max-width: 40rem) {
+	.root {
+		inset-inline-start: 50%;
+		inline-size: calc(100% - 2 * var(--ob-ref-space-2));
+	}
+}

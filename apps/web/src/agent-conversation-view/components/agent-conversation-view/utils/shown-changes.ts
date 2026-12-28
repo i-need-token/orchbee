@@ -11,7 +11,7 @@ export function shownChanges(file: ChangedFile): ChangedFile['changes'] {
 export function guessedLines(changes: readonly ConversationFileChange[]): number {
 	let lines = 0;
 	for (const { added, removed } of changes) {
-		lines += Math.min((added ?? 0) + (removed ?? 0), CONVERSATION_LIMITS.paneLines) + 1;
+		lines += Math.min((added ?? 0) + (removed ?? 0), CONVERSATION_LIMITS.changeLines) + 1;
 	}
 	return lines;
 }

@@ -1,6 +1,6 @@
 /* A change's lines: in a box on a quiet surface of their own, where a long change shown in full
-   scrolls inside it, and flush in the card or the pane that is there to read changes in, whose edges
-   they reach. */
+   scrolls inside it, and flush in the card or the window that is there to read changes in, whose
+   edges they reach. */
 .root {
 	display: flex;
 	flex-direction: column;

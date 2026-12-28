@@ -25,7 +25,7 @@ interface ChangeDiffProps {
 
 /** How many lines of a change show before someone asks for all of them. */
 function shownAtFirst({ change }: ConversationFileChange, flush: boolean): number {
-	if (flush) return CONVERSATION_LIMITS.paneLines;
+	if (flush) return CONVERSATION_LIMITS.changeLines;
 	return change === 'created'
 		? CONVERSATION_LIMITS.createdFileLines
 		: CONVERSATION_LIMITS.diffLines;

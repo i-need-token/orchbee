@@ -10,7 +10,7 @@
 
 .block {
 	content-visibility: auto;
-	contain-intrinsic-block-size: auto 100lh;
+	contain-intrinsic-block-size: auto var(--ob-comp-agent-conversation-change-block-height);
 }
 
 .line {

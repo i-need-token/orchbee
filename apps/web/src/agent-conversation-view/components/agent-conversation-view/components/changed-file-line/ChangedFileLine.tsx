@@ -10,8 +10,7 @@ import styles from './ChangedFileLine.module.css';
 
 /**
  * What a changed file's line opens: its changes under it, with whether they show; its changes in a
- * place of their own, a card or the pane, with whether that shows this file; or nothing, for a line
- * whose changes always show under it.
+ * card, with whether that shows this file; or nothing, for a line whose changes always show under it.
  */
 type ChangedFileOpens =
 	| { readonly kind: 'toggle'; readonly open: boolean; readonly toggle: (open: boolean) => void }

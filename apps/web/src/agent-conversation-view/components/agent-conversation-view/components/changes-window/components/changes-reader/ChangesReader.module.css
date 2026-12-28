@@ -1,0 +1,55 @@
+/* A line of tools, and the files one under another in the one part that scrolls, edge to edge, so that
+   nothing in the window is a box within a box. That part is as tall as the files, as far as the window
+   may be. */
+.root {
+	display: flex;
+	flex: auto;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.counts {
+	display: flex;
+	flex: none;
+	margin-inline: auto var(--ob-ref-space-2);
+}
+
+.room {
+	container-type: size;
+	flex: 1 1 var(--ob-comp-agent-conversation-changes-height);
+	min-block-size: 0;
+	overflow: hidden auto;
+	outline: none;
+	overscroll-behavior: contain;
+}
+
+.room[data-tabbed] {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.base {
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+/* On a touch screen its buttons take a finger, as the conversation's do. */
+.root[data-touch] :is(button, [role='button']) {
+	min-inline-size: var(--ob-ref-size-control-md);
+	min-block-size: var(--ob-ref-size-control-md);
+}

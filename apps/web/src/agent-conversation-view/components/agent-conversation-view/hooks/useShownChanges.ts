@@ -21,18 +21,12 @@ import {
 	type TurnChanges,
 } from '../../../../agent-conversation-policy';
 import type { ConversationViewport } from '../../../ConversationViewport';
-import type {
-	AskedChanges,
-	ChangesCardFit,
-	ChangesPanePlace,
-	ShownChanges,
-} from '../../../ShownChanges';
+import type { AskedChanges, ChangesCardFit, ShownChanges } from '../../../ShownChanges';
+import type { ShownChangesWindow } from '../components/changes-window/ChangesWindow';
 import { fitChangesCard } from '../utils/fitChangesCard';
 import { giveListKeys } from '../utils/giveListKeys';
 import { TEXT_FIELD } from '../utils/text-field';
 
-/** How wide a view shows the pane beside its conversation, in pixels; a narrower one over its list. */
-const BESIDE = 1024;
 const CARD = '[data-changes-card]';
 /** The part of a card that scrolls. */
 const READER = '[data-changes-reader]';
@@ -50,23 +44,22 @@ interface ShownChangesOptions {
 	readonly viewport: ConversationViewport;
 }
 
-/** What a view shows of a turn's changes, in a card or in the pane, and how that opens and closes. */
+/** What a view shows of a turn's changes, in a card or in the window, and how that opens and closes. */
 interface ShownChangesHandle {
-	/** What the pane shows, and from where on; null while it does not show. */
-	readonly pane: { readonly asked: AskedChanges; readonly told: TurnChanges } | null;
-	/** Whether the pane stands beside the conversation; else it lies over its list. */
-	readonly beside: boolean;
-	/** The part of the pane that scrolls. */
-	readonly room: RefObject<HTMLDivElement | null>;
-	/** Puts away what shows: the pane, back to the card it was opened from, or the card. */
+	/** What the window shows; null while it does not. */
+	readonly window: ShownChangesWindow | null;
+	/** Puts the card away, and gives back the keys it had. */
 	readonly close: () => void;
-	/** Closes what shows for a key that means so, which it then takes. */
+	/** Closes the card for a key that means so, which it then takes. */
 	readonly closeByKey: (event: KeyboardEvent<HTMLElement>) => void;
 	/** Puts the card away for a click elsewhere in the list. */
 	readonly closeByClick: (event: MouseEvent<HTMLElement>) => void;
-	/** Shows in the pane what the card does, and all else its turn changed. */
+	/** Puts the window away, which asks `keysBack` what takes its keys. */
+	readonly closeWindow: () => void;
+	/** Shows in the window what the card does, and all else its turn changed. */
 	readonly enlarge: () => void;
-	/** Goes to the file before or after the one in sight, while the keys are at it; whether they are. */
+	readonly keysBack: () => HTMLElement | null;
+	/** Goes to the file before or after the card's, while the keys are at it; whether they are. */
 	readonly toFile: (direction: 'next' | 'previous') => boolean;
 	/**
 	 * Shows what a row tells of: a file of a turn's list by its path, or its first, or what a step
@@ -90,7 +83,7 @@ function changesOf(conversation: AgentConversation, turn: string | null): TurnCh
 function placeOfStep(
 	{ files }: TurnChanges,
 	{ changes }: ConversationToolStep,
-): Pick<ChangesPanePlace, 'change' | 'path'> | null {
+): AskedChanges | null {
 	for (const file of files) {
 		const change = file.changes.findIndex((one) => changes.includes(one));
 		if (change >= 0) return { change, path: file.path };
@@ -100,12 +93,13 @@ function placeOfStep(
 
 /**
  * Shows what a turn changed: at first in a card over the conversation, which stays where it is, and
- * on request in the pane, beside the conversation or over its list as the view has room. A view with
- * no room for a card shows the pane at once, and so does one whose pane shows already. While a card
- * shows, its row keeps its place as the conversation goes on, which the list follows again after that.
+ * on request large, in a window over the page. A view with no room for a card opens the window at
+ * once. While either shows, the row it was opened from keeps its place as the conversation goes on,
+ * which the list follows again after that.
  *
- * The keys go to what shows where the person pressed a key for it, and back to the line that opened
- * it once it closes; what they type stays in the input box.
+ * The keys go to a card where the person pressed a key for it, and back to the line that opened it
+ * once it closes; what they type stays in the input box. The window takes them, and gives them back to
+ * what had them.
  */
 export function useShownChanges({
 	changes,
@@ -116,29 +110,21 @@ export function useShownChanges({
 	rows,
 	viewport,
 }: ShownChangesOptions): ShownChangesHandle {
-	const asked = useSyncExternalStore(changes.subscribe, changes.asked);
+	const place = useSyncExternalStore(changes.subscribe, changes.window);
 	const card = useSyncExternalStore(changes.subscribe, changes.card);
-	const [beside, setBeside] = useState(false);
-	useLayoutEffect(() => {
-		const element = frame.current;
-		if (element === null) return undefined;
-		const measure = (): void => setBeside(element.clientWidth >= BESIDE);
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(element);
-		return () => observer.disconnect();
-	}, [frame]);
-	const turn = asked?.turn ?? null;
+	const turn = place?.turn ?? null;
 	const told = useMemo(() => changesOf(conversation, turn), [conversation, turn]);
-	// A turn that went, as the conversation went back to before it, takes its changes with it; one not
-	// read yet, as while the record is still being read, has them to come.
-	const [had, setHad] = useState<string | null>(null);
-	if (told !== null && had !== turn) setHad(turn);
-	const gone = turn !== null && told === null && had === turn;
+	const shown = useMemo(
+		() => (place === null || told === null ? null : { place, told }),
+		[place, told],
+	);
+	// A turn that went, as the conversation went back to before it, takes its changes with it.
+	const gone = place !== null && told === null;
 	useEffect(() => {
-		if (gone) changes.closePane();
+		if (gone) changes.close();
 	}, [changes, gone]);
-	// The card goes with its row in the same way, as with a step once its process is folded.
+	// The card goes with its row, as with a step once its process is folded; one not read yet, as while
+	// the record is still being read, is to come.
 	const cardRow = card?.row ?? null;
 	const stands = useMemo(
 		() => cardRow !== null && rows.some(({ key }) => key === cardRow),
@@ -148,21 +134,22 @@ export function useShownChanges({
 	if (stands && stood !== cardRow) setStood(cardRow);
 	const cardGone = cardRow !== null && !stands && stood === cardRow;
 	useEffect(() => {
-		if (cardGone) changes.closeCard();
+		if (cardGone) changes.close();
 	}, [cardGone, changes]);
+	const pinned = cardRow ?? place?.row ?? null;
 	useLayoutEffect(() => {
-		if (cardRow === null) viewport.unpin(false);
-		else viewport.pin(cardRow);
-	}, [cardRow, viewport]);
+		if (pinned === null) viewport.unpin(false);
+		else viewport.pin(pinned);
+	}, [pinned, viewport]);
 
-	const room = useRef<HTMLDivElement>(null);
-	/** What the changes were opened from, which takes the keys back. */
+	/** What the card was opened from, which takes the keys back. */
 	const opener = useRef<HTMLElement | null>(null);
 	const takesKeys = useRef(false);
+	/** What had the keys before the window. */
+	const before = useRef<HTMLElement | null>(null);
 	const cardElement = (): HTMLElement | null =>
 		list.current?.querySelector<HTMLElement>(CARD) ?? null;
-	const shownElement = (): HTMLElement | null =>
-		asked === null ? cardElement() : (room.current?.parentElement ?? null);
+	const inCard = (): boolean => cardElement()?.contains(document.activeElement) === true;
 	/** How a card fits by a line of a row as the list shows them now; null where it does not. */
 	const fitAt = (
 		key: string,
@@ -178,7 +165,7 @@ export function useShownChanges({
 		return fitChangesCard(view, row.getBoundingClientRect(), line.getBoundingClientRect(), kept);
 	};
 	const refit = useMemoizedFn(() => {
-		if (card === null || asked !== null) return;
+		if (card === null) return;
 		const { fit, path, row } = card;
 		const next = fitAt(row, path, fit.side) ?? fitAt(row, path, null);
 		if (next !== null) changes.fitCard(next);
@@ -195,36 +182,44 @@ export function useShownChanges({
 
 	useLayoutEffect(() => {
 		if (!takesKeys.current) return;
-		const takes = asked === null ? list.current?.querySelector<HTMLElement>(READER) : room.current;
-		if (takes === null || takes === undefined) return;
+		const takes = list.current?.querySelector<HTMLElement>(READER) ?? null;
+		if (takes === null) return;
 		takesKeys.current = false;
 		giveListKeys(takes);
 	});
-	/** Notes what had the keys, for them to go on to what is to show and to come back afterwards. */
-	const leaveKeys = (toPane: boolean): void => {
+	/** Notes what had the keys, for them to go on to a card and to come back afterwards. */
+	const leaveKeys = (): void => {
 		const { activeElement } = document;
 		if (!(activeElement instanceof HTMLElement)) return;
 		if (frame.current?.contains(activeElement) !== true || activeElement.matches(TEXT_FIELD))
 			return;
-		const covers = toPane && !beside;
-		takesKeys.current = covers || activeElement.matches(':focus-visible');
-		const inShown = shownElement()?.contains(activeElement) === true;
-		if (inShown) takesKeys.current = true;
-		else opener.current = activeElement;
+		takesKeys.current = inCard() || activeElement.matches(':focus-visible');
+		if (!inCard()) opener.current = activeElement;
+	};
+	const openWindow = (from: string, row: string, asked: AskedChanges): void => {
+		const { activeElement } = document;
+		// The card goes, so the keys it had go back to the line it was opened from.
+		if (inCard()) before.current = opener.current;
+		else before.current = activeElement instanceof HTMLElement ? activeElement : null;
+		const view = frame.current?.getBoundingClientRect();
+		const { clientWidth } = document.documentElement;
+		const middle =
+			view === undefined ? 50 : ((view.left + view.width / 2) / Math.max(1, clientWidth)) * 100;
+		changes.showWindow({ ...asked, middle, row, turn: from });
 	};
 	const show = useMemoizedFn((row: ChangesRow | StepRow, path: string | null): boolean => {
 		const held = changesOf(conversation, row.turn);
 		if (row.turn === null || held === null) return false;
 		const first = held.files[0]?.path ?? null;
-		const place = row.kind === 'step' ? placeOfStep(held, row.step) : { change: null, path };
-		if (place === null) return false;
+		const asked = row.kind === 'step' ? placeOfStep(held, row.step) : { change: null, path };
+		if (asked === null) return false;
 		const file = row.kind === 'step' ? null : (path ?? first);
-		const fit = asked === null ? fitAt(row.key, file, null) : null;
-		leaveKeys(fit === null);
+		const fit = fitAt(row.key, file, null);
 		if (fit === null) {
-			changes.showPane({ ...place, turn: row.turn });
+			openWindow(row.turn, row.key, asked);
 			return true;
 		}
+		leaveKeys();
 		changes.showCard({ fit, path: file, row: row.key, turn: row.turn });
 		return true;
 	});
@@ -233,26 +228,25 @@ export function useShownChanges({
 		const held = changesOf(conversation, card.turn);
 		const row = rows.find(({ key }) => key === card.row);
 		if (held === null) return;
-		const place =
+		const asked =
 			row?.kind === 'step' ? placeOfStep(held, row.step) : { change: null, path: card.path };
-		if (place === null) return;
-		leaveKeys(true);
-		changes.showPane({ ...place, turn: card.turn });
+		if (asked !== null) openWindow(card.turn, card.row, asked);
+	});
+	const putAway = (): void => {
+		flushSync(() => {
+			changes.close();
+			viewport.unpin(true);
+		});
+	};
+	const closeWindow = useMemoizedFn(putAway);
+	const keysBack = useMemoizedFn((): HTMLElement | null => {
+		const back = before.current;
+		before.current = null;
+		return back?.isConnected === true ? back : list.current;
 	});
 	const close = useMemoizedFn(() => {
-		const { activeElement, body } = document;
-		const hadKeys = activeElement === body || shownElement()?.contains(activeElement) === true;
-		if (asked !== null) {
-			// What the pane was opened from is in sight again once it closed, the card with it.
-			takesKeys.current = hadKeys && card !== null;
-			flushSync(() => changes.closePane());
-			if (card !== null) return;
-		} else {
-			flushSync(() => {
-				changes.closeCard();
-				viewport.unpin(true);
-			});
-		}
+		const hadKeys = document.activeElement === document.body || inCard();
+		putAway();
 		const back = opener.current;
 		opener.current = null;
 		if (!hadKeys) return;
@@ -263,14 +257,14 @@ export function useShownChanges({
 		const { altKey, ctrlKey, currentTarget, defaultPrevented, key, metaKey, shiftKey, target } =
 			event;
 		if (key !== 'Escape' || altKey || ctrlKey || metaKey || shiftKey || defaultPrevented) return;
-		if ((told === null && card === null) || event.nativeEvent.isComposing) return;
+		if (card === null || event.nativeEvent.isComposing) return;
 		// A popup's keys come here too, though it stands elsewhere in the page.
 		if (!(target instanceof Node) || !currentTarget.contains(target)) return;
 		event.preventDefault();
 		close();
 	});
 	const closeByClick = useMemoizedFn(({ currentTarget, target }: MouseEvent<HTMLElement>) => {
-		if (card === null || asked !== null || !(target instanceof Element)) return;
+		if (card === null || !(target instanceof Element)) return;
 		// A popup's clicks come here too; one that ends a selection chose text, and nothing else.
 		if (!currentTarget.contains(target) || document.getSelection()?.isCollapsed === false) return;
 		if (target.closest(CARD) !== null) return;
@@ -281,36 +275,29 @@ export function useShownChanges({
 		close();
 	});
 	const toFile = useMemoizedFn((direction: 'next' | 'previous'): boolean => {
-		if (shownElement()?.contains(document.activeElement) !== true) return false;
-		const of = asked?.turn ?? card?.turn ?? null;
-		const held = changesOf(conversation, of);
 		// What a step changed is not one file of several to go through.
-		if (of === null || held === null || (asked === null && card?.path === null)) return false;
-		const at = held.files.findIndex(({ path }) => path === changes.fileOf(of));
+		if (card === null || card.path === null || !inCard()) return false;
+		const held = changesOf(conversation, card.turn);
+		if (held === null) return false;
+		const at = held.files.findIndex(({ path }) => path === card.path);
 		const file = held.files[at + (direction === 'next' ? 1 : -1)];
 		if (file === undefined) return true;
-		if (asked !== null) changes.showPane({ change: null, path: file.path, turn: of });
-		else if (card !== null) {
-			const { fit, row } = card;
-			const next = fitAt(row, file.path, fit.side) ?? fitAt(row, file.path, null) ?? fit;
-			changes.showCard({ ...card, fit: next, path: file.path });
-		}
+		const { fit, row } = card;
+		const next = fitAt(row, file.path, fit.side) ?? fitAt(row, file.path, null) ?? fit;
+		changes.showCard({ ...card, fit: next, path: file.path });
 		return true;
 	});
-	const uncover = useMemoizedFn(() => {
-		changes.closeCard();
-		if (!beside) changes.closePane();
-	});
+	const uncover = useMemoizedFn(() => changes.close());
 	return {
-		beside,
 		close,
 		closeByClick,
 		closeByKey,
+		closeWindow,
 		enlarge,
-		pane: asked === null || told === null ? null : { asked, told },
-		room,
+		keysBack,
 		show,
 		toFile,
 		uncover,
+		window: shown,
 	};
 }

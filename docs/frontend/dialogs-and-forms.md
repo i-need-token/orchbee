@@ -123,6 +123,12 @@ optional onboarding, reminders, routine single-value edits, or progress that can
 the background. Do not stack modals. A temporary subtask replaces the current modal body and actions
 under the same owner, or the first modal closes before another opens.
 
+A large view of something the page already shows, such as a picture, a diagram, or everything an
+Agent's turn changed, opens over the page for one look and needs none of the reasons above. Its one
+control of its own closes it, as Escape and a press beside it do; it holds no draft, is not kept, and
+gives the keyboard back to where it was. What leads on from it, such as opening a file, closes it
+first.
+
 Prefer direct execution with undo for readily reversible actions. Use an Alert Dialog only when a
 brief important message requires a decision, typically before an irreversible or difficult-to-
 reverse effect. An Alert Dialog contains no ordinary form, progress workflow, or informational

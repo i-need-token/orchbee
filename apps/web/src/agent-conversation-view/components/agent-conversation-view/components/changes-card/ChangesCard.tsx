@@ -7,10 +7,10 @@ import type { ShownChangesCard } from '../../../../ShownChanges';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { changedPassages } from '../../utils/changedPassages';
 import { pathNow, shownChanges } from '../../utils/shown-changes';
+import { CardAction } from '../card-action/CardAction';
 import { ChangeDiff } from '../change-diff/ChangeDiff';
 import { ChangedFileLine } from '../changed-file-line/ChangedFileLine';
 import styles from './ChangesCard.module.css';
-import { CardAction } from './components/card-action/CardAction';
 
 interface ChangesCardProps {
 	readonly card: ShownChangesCard;

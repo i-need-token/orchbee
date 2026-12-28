@@ -77,19 +77,15 @@ export const agentConversationMessages = defineMessages({
 	),
 	changesAll: message(
 		'agentConversation.changes.all',
-		'Icon button in the card that shows what a turn, or one of its steps, changed in a file: shows all the files the turn changed together, in a large view.',
-	),
-	changesBack: message(
-		'agentConversation.changes.back',
-		'Icon button at the start of the pane of a turn’s changes where that lies over the conversation: goes back to the conversation.',
+		'Icon button in the card that shows what a turn, or one of its steps, changed in a file: shows all the files the turn changed together, in a large window over the page.',
 	),
 	changesClose: message(
 		'agentConversation.changes.close',
-		'Icon button that closes the card or the pane that shows what a turn changed, over or beside the conversation.',
+		'Icon button that closes the card or the large window that shows what a turn changed.',
 	),
 	changesFiles: message(
 		'agentConversation.changes.files',
-		'Accessible name of the menu of files a turn changed, which goes to the one chosen in the pane of the changes.',
+		'Accessible name of the menu of files a turn changed, which goes to the one chosen in the large window of the changes.',
 	),
 	changesMore: message(
 		'agentConversation.changes.more',
@@ -101,7 +97,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	changesTitle: message(
 		'agentConversation.changes.title',
-		'Heading of the list of files a turn changed, under its answer, and of the pane that shows their changes.',
+		'Heading of the list of files a turn changed, under its answer, and of the card and the large window that show their changes.',
 	),
 	collapse: message(
 		'agentConversation.fold.collapse',

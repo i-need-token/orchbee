@@ -1,6 +1,3 @@
-/* The title stands in the line of tools as the text of a button does, whether it opens the list or
-   not, so that it keeps its place as the turn changes its second file. */
-.title,
 .trigger {
 	display: inline-flex;
 	align-items: center;

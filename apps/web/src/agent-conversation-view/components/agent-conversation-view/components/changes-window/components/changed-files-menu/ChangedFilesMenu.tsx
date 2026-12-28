@@ -22,7 +22,7 @@ interface ChangedFilesMenuProps {
 	readonly onChoose: (path: string) => void;
 }
 
-/** The pane's title, which lists the files to go to where there are more than one. */
+/** The title of the window of several files' changes, which lists the files to go to. */
 export function ChangedFilesMenu({
 	files,
 	onChoose,
@@ -31,7 +31,6 @@ export function ChangedFilesMenu({
 }: ChangedFilesMenuProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const chosen = useRef(false);
-	if (files.length < 2) return <h2 className={styles['title']}>{title}</h2>;
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger className={styles['trigger']} render={<button type='button' />}>

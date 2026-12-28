@@ -3,7 +3,7 @@ import { ConversationDisclosure } from './ConversationDisclosure';
 import type { LinkedConversationState } from './ConversationLinks';
 import { ConversationOutbox } from './ConversationOutbox';
 import type { ConversationListPlace } from './ConversationViewport';
-import type { ChangesPlace } from './ShownChanges';
+import type { ChangesCardPlace } from './ShownChanges';
 
 /**
  * What a view read for what it has in sight that the conversation itself does not hold, for the view
@@ -22,7 +22,7 @@ export interface ConversationSight {
 
 /** A view that shows the conversation now, as the memory reads it. */
 interface ShowingView {
-	readonly changes: () => ChangesPlace | null;
+	readonly changes: () => ChangesCardPlace | null;
 	readonly disclosure: ConversationDisclosure;
 	readonly place: () => ConversationListPlace;
 	readonly sight: () => ConversationSight;
@@ -31,7 +31,7 @@ interface ShowingView {
 /**
  * What the views of one conversation remember of where the person reads it, for as long as its
  * owner keeps it: what they opened and folded, where they read, down to the line at the list's top
- * or its end, and which changes they look at. A view that shows the conversation after another, as one
+ * or its end, and the card of changes they have open. A view that shows the conversation after another, as one
  * does once its Panel is maximized or moved, or shows it again, starts where the other left it, even
  * while that one still shows, and has what the other sent that comes back. It holds nothing else of
  * what the conversation says.
@@ -39,7 +39,7 @@ interface ShowingView {
 export class ConversationViewMemory {
 	/** What the views sent, for the input box that shows to take back what did not go. */
 	readonly outbox = new ConversationOutbox();
-	#changes: ChangesPlace | null = null;
+	#changes: ChangesCardPlace | null = null;
 	#disclosure: ConversationDisclosure | null = null;
 	#place: ConversationListPlace | null = null;
 	#showing: ShowingView | null = null;
@@ -68,8 +68,8 @@ export class ConversationViewMemory {
 		return this.#showing?.sight() ?? null;
 	}
 
-	/** The changes the view that shows now shows, or the last one left open; null for none. */
-	changes(): ChangesPlace | null {
+	/** The card of changes the view that shows now has open, or the last one left so; null for none. */
+	changes(): ChangesCardPlace | null {
 		return this.#showing === null ? this.#changes : this.#showing.changes();
 	}
 

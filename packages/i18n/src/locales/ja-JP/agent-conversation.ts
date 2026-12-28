@@ -17,7 +17,6 @@ export const jaJPAgentConversationMessages = {
 	'agentConversation.activity.unknown': '状態不明',
 	'agentConversation.activity.writing': '回答を作成中',
 	'agentConversation.changes.all': 'すべての変更を表示',
-	'agentConversation.changes.back': '会話に戻る',
 	'agentConversation.changes.close': '変更を閉じる',
 	'agentConversation.changes.files': '変更されたファイル',
 	'agentConversation.changes.more': '{count, plural, other {ほか#個のファイルを表示}}',

@@ -24,36 +24,13 @@
 	grid-template-rows: minmax(0, 2fr) minmax(auto, 3fr);
 }
 
-/* A turn's changes stand beside the conversation, dock and all, and take the wider part, since code
-   needs the room more than text does. */
-.frame[data-beside] {
-	grid-template:
-		'list pane' minmax(0, 1fr)
-		'dock pane' auto / minmax(0, 2fr) minmax(0, 3fr);
-}
-
-/* What floats over the list keeps to it, under the pane where that lies over both. */
+/* What floats over the list keeps to it. */
 .body {
 	position: relative;
 	grid-area: list;
 	min-block-size: 0;
 	container-type: inline-size;
 	isolation: isolate;
-}
-
-/* Where there is no room beside the conversation, the changes lie over its list, which stays where
-   it is under them, and leave the dock in reach. */
-.pane {
-	position: relative;
-	grid-area: list;
-	min-block-size: 0;
-	min-inline-size: 0;
-	isolation: isolate;
-}
-
-.frame[data-beside] > .pane {
-	grid-area: pane;
-	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
 .root {

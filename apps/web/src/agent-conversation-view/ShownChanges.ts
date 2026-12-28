@@ -1,21 +1,3 @@
-/** Where in what a turn changed the pane is: at one of its files, from one of its changes on. */
-export interface ChangesPanePlace {
-	/** The turn that made the changes. */
-	readonly turn: string;
-	/** The file, by the path the turn's list has it under; null for the first of the list. */
-	readonly path: string | null;
-	/** Which of the file's changes, in the order made; null for where the file starts. */
-	readonly change: number | null;
-	/** How far past where that starts the person went, in pixels. */
-	readonly past: number;
-}
-
-/** A place asked for; each new serial goes there again, even to the same one. */
-export interface AskedChanges extends ChangesPanePlace {
-	/** 0 for the place another view left, which nobody asked for in this one. */
-	readonly serial: number;
-}
-
 /** How a card of changes stands at the row it was opened from. */
 export interface ChangesCardFit {
 	/** Whether it ends at its edge, above what was pressed, or starts there, below it. */
@@ -45,60 +27,67 @@ export interface ShownChangesCard extends ChangesCardPlace {
 	readonly serial: number;
 }
 
-/** What a view shows of the changes, for a view that shows the conversation after it. */
-export interface ChangesPlace {
-	readonly card: ChangesCardPlace | null;
-	readonly pane: ChangesPanePlace | null;
+/** Where in what a turn changed a person goes: to one of its files, from one of its changes on. */
+export interface AskedChanges {
+	/** The file, by the path the turn's list has it under; null for the first of the list. */
+	readonly path: string | null;
+	/** Which of the file's changes, in the order made; null for where the file starts. */
+	readonly change: number | null;
+}
+
+/** The window of all that a turn changed, as the person opened it. */
+export interface ChangesWindowPlace extends AskedChanges {
+	/** The turn that made the changes. */
+	readonly turn: string;
+	/** The row it was opened from. */
+	readonly row: string;
+	/** Where across the page the conversation has its middle, in percent of the page's width. */
+	readonly middle: number;
 }
 
 /**
  * Which changes a view shows. A press on a file of a turn's list, or on a step that changed some,
  * shows them in a card over the conversation, right by what was pressed; from there the person can go
- * on to the pane, which has all that the turn changed and takes the place of the card until it closes.
- * The pane tells which file it has come to as the person reads on, which marks that file in the list.
+ * on to a window with all that the turn changed, which takes the place of the card. That window is for
+ * one look: it closes to the conversation as it was, and no view after this one opens it again.
  */
 export class ShownChanges {
 	readonly #listeners = new Set<() => void>();
 	#card: ShownChangesCard | null;
 	/** How far the person scrolled what the card shows, which only a view after this one asks for. */
 	#cardPast: number;
-	#asked: AskedChanges | null;
-	#inSight: string | null = null;
-	/** How far past the start of the file in sight the person went; null while they are where they asked for. */
-	#past: number | null = null;
+	#window: ChangesWindowPlace | null = null;
 
-	constructor(place: ChangesPlace | null) {
-		const card = place?.card ?? null;
-		const pane = place?.pane ?? null;
+	constructor(card: ChangesCardPlace | null) {
 		this.#card = card === null ? null : { ...card, serial: 0 };
 		this.#cardPast = card?.past ?? 0;
-		this.#asked = pane === null ? null : { ...pane, serial: 0 };
 	}
 
-	/** The card that shows, or would once the pane closes; null for none. */
+	/** The card that shows; null for none. */
 	readonly card = (): ShownChangesCard | null => this.#card;
 
-	/** The place in the pane asked for last; null while the pane does not show. */
-	readonly asked = (): AskedChanges | null => this.#asked;
+	/** The window that shows; null for none. */
+	readonly window = (): ChangesWindowPlace | null => this.#window;
 
 	/** The card that shows at a row; null where none does. */
 	cardAt(row: string): ShownChangesCard | null {
-		return this.#asked === null && this.#card?.row === row ? this.#card : null;
+		return this.#card?.row === row ? this.#card : null;
 	}
 
-	/** Which file of a turn's list shows, by its path; null where none of them does. */
+	/** Which file of a turn's list the card shows, by its path; null where it shows none of them. */
 	fileOf(turn: string | null): string | null {
-		if (this.#asked !== null) return this.#asked.turn === turn ? this.#inSight : null;
 		return this.#card !== null && this.#card.turn === turn ? this.#card.path : null;
 	}
 
-	/** What shows, for a view that shows the conversation after this one; null for nothing. */
-	place(): ChangesPlace | null {
-		if (this.#card === null && this.#asked === null) return null;
-		return { card: this.#cardPlace(), pane: this.#panePlace() };
+	/** The card, for a view that shows the conversation after this one; null for none. */
+	place(): ChangesCardPlace | null {
+		if (this.#card === null) return null;
+		const { fit, path, row, turn } = this.#card;
+		return { fit, past: this.#cardPast, path, row, turn };
 	}
 
 	showCard(place: Omit<ChangesCardPlace, 'past'>): void {
+		this.#window = null;
 		this.#card = { ...place, past: 0, serial: (this.#card?.serial ?? 0) + 1 };
 		this.#cardPast = 0;
 		this.#tell();
@@ -119,37 +108,19 @@ export class ShownChanges {
 		this.#cardPast = past;
 	}
 
-	closeCard(): void {
-		if (this.#card === null) return;
+	showWindow(place: ChangesWindowPlace): void {
 		this.#card = null;
 		this.#cardPast = 0;
+		this.#window = place;
 		this.#tell();
 	}
 
-	showPane(place: Omit<ChangesPanePlace, 'past'>): void {
-		this.#asked = { ...place, past: 0, serial: (this.#asked?.serial ?? 0) + 1 };
-		this.#inSight = place.path;
-		this.#past = null;
-		this.#tell();
-	}
-
-	/**
-	 * Takes which file the pane has come to, and how far `past` its start the person went there; null
-	 * for the place asked for.
-	 */
-	see(path: string | null, past: number | null): void {
-		if (this.#asked === null) return;
-		this.#past = past;
-		if (this.#inSight === path) return;
-		this.#inSight = path;
-		this.#tell();
-	}
-
-	closePane(): void {
-		if (this.#asked === null) return;
-		this.#asked = null;
-		this.#inSight = null;
-		this.#past = null;
+	/** Puts away the card or the window. */
+	close(): void {
+		if (this.#card === null && this.#window === null) return;
+		this.#card = null;
+		this.#cardPast = 0;
+		this.#window = null;
 		this.#tell();
 	}
 
@@ -159,20 +130,6 @@ export class ShownChanges {
 			this.#listeners.delete(listener);
 		};
 	};
-
-	#cardPlace(): ChangesCardPlace | null {
-		if (this.#card === null) return null;
-		const { fit, path, row, turn } = this.#card;
-		return { fit, past: this.#cardPast, path, row, turn };
-	}
-
-	#panePlace(): ChangesPanePlace | null {
-		if (this.#asked === null) return null;
-		const { change, past, path, turn } = this.#asked;
-		return this.#past === null
-			? { change, past, path, turn }
-			: { change: null, past: this.#past, path: this.#inSight, turn };
-	}
 
 	#tell(): void {
 		for (const listener of this.#listeners) listener();

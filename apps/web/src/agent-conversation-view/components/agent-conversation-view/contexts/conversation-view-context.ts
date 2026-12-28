@@ -56,14 +56,14 @@ export interface ConversationViewCapabilities {
 	readonly togglePart: (row: ConversationRow, part: string, open: boolean) => void;
 	/** Folds the fold line kept at the top, which then shows where it was kept. */
 	readonly foldFromTop: (row: ConversationRow) => void;
-	/** Which changes show, in a card at one of the rows or in the pane for all of a turn's. */
+	/** Which changes show, in a card at one of the rows or in the window for all of a turn's. */
 	readonly changes: ShownChanges;
 	/**
 	 * Shows what the turn of a list of files changed in one of them, by its path, or in the first, or
 	 * what a step changed; answers whether the turn's changes hold it, as they hold none that failed.
 	 */
 	readonly showChanges: (row: ChangesRow | StepRow, path: string | null) => boolean;
-	/** Has all that the turn changed show in the pane, from what the card shows on. */
+	/** Has all that the turn changed show in the window, from what the card shows on. */
 	readonly enlargeChanges: () => void;
 	readonly closeChanges: () => void;
 	/** Opens the rows that hold a row, outermost first, and brings that row into sight. */

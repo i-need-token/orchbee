@@ -16,7 +16,6 @@ import {
 	type KeyboardEvent as ReactKeyboardEvent,
 	type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
 
 import type {
 	AgentConversation,
@@ -71,7 +70,7 @@ import { readPicture } from './utils/picture-reference';
 import { startingActivity } from './utils/starting-activity';
 import styles from './AgentConversationView.module.css';
 import { BackButton } from './components/back-button/BackButton';
-import { ChangesPane } from './components/changes-pane/ChangesPane';
+import { ChangesWindow } from './components/changes-window/ChangesWindow';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
 import { ConversationDock } from './components/conversation-dock/ConversationDock';
 import type {
@@ -212,8 +211,8 @@ interface ViewState {
  * once back.
  *
  * What a turn changed shows in a card over the conversation, right by the file or the step it is asked
- * for at, while the rows stay where they are; all of it together shows on request in a pane beside the
- * conversation, or over its list where the view is narrow. The input box stays in reach below either.
+ * for at, while the rows stay where they are and the input box stays in reach; all of it together
+ * shows on request in a large window over the page, for one look. Nothing takes a side of the view.
  *
  * What names the conversation and the ways to another one, to the person's messages and find go to
  * the application, which shows them where it names the view, as a Panel's header does; jumps leave a
@@ -616,8 +615,7 @@ export function AgentConversationView({
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.
 	const showFind = useMemoizedFn(() => {
-		// The box takes the keys, which nothing takes under the pane.
-		flushSync(() => changed.uncover());
+		changed.uncover();
 		find.show();
 	});
 	const goStep = useMemoizedFn((direction: 'next' | 'previous') => {
@@ -744,7 +742,6 @@ export function AgentConversationView({
 			<div
 				ref={frame}
 				className={styles['frame']}
-				data-beside={changed.pane !== null && changed.beside ? '' : undefined}
 				data-blank={blank ? '' : undefined}
 				data-touch={touch ? '' : undefined}
 				// A press beside everything in the view keeps the keys in it.
@@ -761,7 +758,7 @@ export function AgentConversationView({
 				onPointerDown={mouse.onPointerDown}
 				onPointerDownCapture={controlC.takePress}
 			>
-				<div className={styles['body']} inert={changed.pane !== null && !changed.beside}>
+				<div className={styles['body']}>
 					{list}
 					{invites ? (
 						<EmptyConversation
@@ -786,22 +783,6 @@ export function AgentConversationView({
 						</div>
 					) : null}
 				</div>
-				{changed.pane === null || capabilities === null ? null : (
-					<div className={styles['pane']}>
-						<ConversationViewContext value={capabilities}>
-							<ChangesPane
-								asked={changed.pane.asked}
-								beside={changed.beside}
-								changes={shownChanges}
-								disclosure={disclosure}
-								room={changed.room}
-								told={changed.pane.told}
-								onClose={changed.close}
-								onContextMenu={fileMenu.ask}
-							/>
-						</ConversationViewContext>
-					</div>
-				)}
 				{/* What a screen reader announces as the conversation goes on, and only that. */}
 				<div aria-live='polite' className={styles['announcer']}>
 					<span key={announcement.serial}>{announcement.text}</span>
@@ -828,6 +809,17 @@ export function AgentConversationView({
 					/>
 				</ConversationViewContext>
 			</div>
+			{/* Not in the view's root, whose keys and shortcuts are the conversation's. */}
+			{capabilities === null ? null : (
+				<ConversationViewContext value={capabilities}>
+					<ChangesWindow
+						disclosure={disclosure}
+						keysBack={changed.keysBack}
+						shown={changed.window}
+						onClose={changed.closeWindow}
+					/>
+				</ConversationViewContext>
+			)}
 		</OpenPopupsProvider>
 	);
 }
