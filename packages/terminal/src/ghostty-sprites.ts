@@ -8,10 +8,10 @@ import {
 type LineStyle = 'none' | 'light' | 'heavy' | 'double';
 
 interface BoxLines {
-	readonly up?: LineStyle;
-	readonly right?: LineStyle;
-	readonly down?: LineStyle;
-	readonly left?: LineStyle;
+	readonly up: LineStyle;
+	readonly right: LineStyle;
+	readonly down: LineStyle;
+	readonly left: LineStyle;
 }
 
 interface SpriteGeometry {
@@ -31,19 +31,36 @@ interface DecodedSpriteRaster {
 	readonly runs: Uint8Array;
 }
 
-const BOX_LINES = new Map<number, BoxLines>([
-	[0x2500, { left: 'light', right: 'light' }],
-	[0x2501, { left: 'heavy', right: 'heavy' }],
-	[0x2502, { up: 'light', down: 'light' }],
-	[0x250c, { right: 'light', down: 'light' }],
-	[0x2510, { down: 'light', left: 'light' }],
-	[0x2514, { up: 'light', right: 'light' }],
-	[0x2518, { up: 'light', left: 'light' }],
-	[0x252c, { right: 'light', down: 'light', left: 'light' }],
-	[0x2534, { up: 'light', right: 'light', left: 'light' }],
-	[0x253c, { up: 'light', right: 'light', down: 'light', left: 'light' }],
-	[0x2551, { up: 'double', down: 'double' }],
+const LINE_STYLES = new Map<string, LineStyle>([
+	['l', 'light'],
+	['h', 'heavy'],
+	['d', 'double'],
 ]);
+/**
+ * Every box character made of solid lines, by its first codepoint: the lines from its middle up,
+ * right, down and left, each light, heavy, double or absent (-). The dashed characters between the
+ * runs and the arcs and diagonals after them have shapes of their own.
+ */
+const BOX_LINES = new Map<number, BoxLines>(
+	(
+		[
+			[0x2500, '-l-l -h-h l-l- h-h-'],
+			[0x250c, '-ll- -hl- -lh- -hh- --ll --lh --hl --hh ll-- lh-- hl-- hh-- l--l l--h h--l h--h'],
+			[0x251c, 'lll- lhl- hll- llh- hlh- hhl- lhh- hhh- l-ll l-lh h-ll l-hl h-hl h-lh l-hh h-hh'],
+			[0x252c, '-lll -llh -hll -hlh -lhl -lhh -hhl -hhh ll-l ll-h lh-l lh-h hl-l hl-h hh-l hh-h'],
+			[0x253c, 'llll lllh lhll lhlh hlll llhl hlhl hllh hhll llhh lhhl hhlh lhhh hlhh hhhl hhhh'],
+			[0x2550, '-d-d d-d- -dl- -ld- -dd- --ld --dl --dd ld-- dl-- dd-- l--d d--l d--d'],
+			[0x255e, 'ldl- dld- ddd- l-ld d-dl d-dd -dld -ldl -ddd ld-d dl-l dd-d ldld dldl dddd'],
+			[0x2574, '---l l--- -l-- --l- ---h h--- -h-- --h- -h-l l-h- -l-h h-l-'],
+		] as const
+	).flatMap(([first, characters]) =>
+		characters.split(' ').map((arms, index): [number, BoxLines] => {
+			const styles = Array.from(arms, (arm) => LINE_STYLES.get(arm));
+			const [up = 'none', right = 'none', down = 'none', left = 'none'] = styles;
+			return [first + index, { up, right, down, left }];
+		}),
+	),
+);
 
 const POWERLINE_CODEPOINTS = new Set([0xe0b0, 0xe0b1, 0xe0b2, 0xe0b3]);
 const ROUNDED_CORNER_START = 0x256d;
@@ -359,14 +376,8 @@ function drawBoxLines(
 	x: number,
 	y: number,
 	geometry: SpriteGeometry,
-	source: BoxLines,
+	lines: BoxLines,
 ): void {
-	const lines = {
-		up: source.up ?? 'none',
-		right: source.right ?? 'none',
-		down: source.down ?? 'none',
-		left: source.left ?? 'none',
-	} satisfies Required<BoxLines>;
 	const { width, height, boxThickness: light } = geometry;
 	const heavy = light * 2;
 

@@ -181,6 +181,67 @@ describe('Ghostty sprites', () => {
 		expect(shade.restore).toHaveBeenCalledOnce();
 	});
 
+	it.each([
+		[8, 17, 1],
+		[10, 21, 1],
+		[12, 26, 2],
+		[16, 34, 2],
+		[27, 51, 3],
+	])('joins the lines of neighbors in cells of %i by %i pixels', (width, height, thickness) => {
+		/** The pixels a character inks along one edge of its cell. */
+		const ink = (character: string, covers: (x: number, y: number) => boolean) => {
+			const context = createContext();
+			drawGhosttySprite(context, character.codePointAt(0) ?? 0, 0, 0, width, height, thickness);
+			const pixels = new Set<string>();
+			for (const [left, top, w, h] of context.fillRect.mock.calls) {
+				for (let y = top; y < top + h; y++) {
+					for (let x = left; x < left + w; x++)
+						if (covers(x, y)) pixels.add(`${x % (width - 1)},${y % (height - 1)}`);
+				}
+			}
+			return pixels;
+		};
+		const pairs = (line: string) =>
+			Array.from(line, (character, index) => [character, line[index + 1]] as const);
+
+		for (const line of [
+			'┌─┬─┐',
+			'├─┼─┤',
+			'└─┴─┘',
+			'┏━┳━┓',
+			'┣━╋━┫',
+			'╔═╦═╗',
+			'╠═╬═╣',
+			'╞═╪═╡',
+			'┝━┿━┥',
+		]) {
+			for (const [left, right] of pairs(line)) {
+				if (right === undefined) continue;
+				const start = ink(right, (x) => x === 0);
+				expect(start.size).toBeGreaterThan(0);
+				expect(ink(left, (x) => x === width - 1)).toEqual(start);
+			}
+		}
+		for (const line of [
+			'┌│├│└',
+			'┬│┼│┴',
+			'┐│┤│┘',
+			'┏┃┣┃┗',
+			'┳┃╋┃┻',
+			'╔║╠║╚',
+			'╦║╬║╩',
+			'╓║╟║╙',
+			'┎┃┠┃┖',
+		]) {
+			for (const [above, below] of pairs(line)) {
+				if (below === undefined) continue;
+				const start = ink(below, (_, y) => y === 0);
+				expect(start.size).toBeGreaterThan(0);
+				expect(ink(above, (_, y) => y === height - 1)).toEqual(start);
+			}
+		}
+	});
+
 	it('draws overlapping odd-cell quadrants and full-cell corner triangles', () => {
 		const quadrant = createContext();
 		const triangle = createContext();
