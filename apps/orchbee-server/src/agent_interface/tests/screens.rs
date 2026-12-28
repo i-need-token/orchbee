@@ -2417,6 +2417,7 @@ fn a_request_higher_than_the_window_shows_in_part() {
         request,
         screen: None,
         version: None,
+        exit_armed: false,
     };
     assert_eq!(shown("subagent-high-160-full"), (None, part(true)));
     let page = |name: Option<&str>, asks| {
@@ -2439,6 +2440,7 @@ fn a_request_higher_than_the_window_shows_in_part() {
     let ends = AgentInterface::Read {
         surface: ends,
         status_line: None,
+        exit_armed: false,
     };
     assert_eq!(given, ends);
 }

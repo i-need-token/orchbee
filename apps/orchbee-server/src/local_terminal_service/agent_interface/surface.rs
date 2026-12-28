@@ -19,7 +19,7 @@ use orchbee_workbench_protocol::{
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
 use crate::agent_interface::{
-    Mode, Reading, Screen, Surface, ToldSettings, interface, looks, screen_rows,
+    Capture, Exit, Mode, Reading, Surface, ToldSettings, ended, interface, rows, screen_rows,
 };
 use crate::agent_screen::Version;
 use crate::session_coordinator::{
@@ -46,11 +46,16 @@ const MAXIMUM_LEFT: usize = 64;
 /// there.
 type Shown = (SessionId, TerminalPresentationId, PresentationBinding);
 
-/// What a terminal's screens told of the mode and the model there, and the run they told it of.
-type Told = (Option<HostAgentRun>, ToldSettings);
+/// What a terminal's screens and the Server's own keys there told of the run they show.
+#[derive(Default)]
+struct Told {
+    run: Option<HostAgentRun>,
+    settings: ToldSettings,
+    exit: Exit,
+}
 
 /// The terminals open streams read, by terminal, and what those told that no stream reads any more:
-/// only keys change a mode or a model, so it holds until one goes there.
+/// only keys change any of it, so it holds until one goes there.
 #[derive(Default)]
 pub(in crate::local_terminal_service) struct Surfaces {
     watched: Mutex<BTreeMap<[u8; 16], Watched>>,
@@ -72,7 +77,6 @@ struct Watched {
     draft: Option<AgentInterfaceDraft>,
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
     vim: bool,
-    /// The run whose screens told its mode and its model, and what they told.
     told: Told,
     /// When a key that may change either went to the terminal last.
     keyed: Option<Instant>,
@@ -110,18 +114,34 @@ impl RunFiles {
 
 impl Watched {
     /// Takes the next `reading` of `run`, none where its screen is not one of agy's, and tells the
-    /// mode and the model there where the screen does not.
-    fn follow(&mut self, run: HostAgentRun, reading: Option<&mut Reading>, acting: bool) {
-        if self.told.0 != Some(run) {
+    /// mode and the model there where the screen does not, and that the next Ctrl+C ends it.
+    fn follow(&mut self, run: HostAgentRun, mut reading: Option<&mut Reading>, acting: bool) {
+        if self.told.run != Some(run) {
             let opens = reading.is_none() && antigravity_starting(run);
-            let told = if opens {
-                ToldSettings::opening()
+            let (settings, exit) = if opens {
+                (ToldSettings::opening(), Exit::Far)
             } else {
-                ToldSettings::default()
+                Default::default()
             };
-            self.told = (Some(run), told);
+            self.told = Told {
+                run: Some(run),
+                settings,
+                exit,
+            };
         }
-        self.told.1.follow(reading, acting);
+        if let Some(reading) = reading.as_deref_mut() {
+            self.told.exit.tell(reading);
+        }
+        self.told.settings.follow(reading, acting);
+    }
+
+    /// Has the terminal's screen read again though nothing on it changes, and no key rest on the last
+    /// one read any more.
+    fn reads_anew(&mut self) {
+        if let Some(read) = &mut self.read {
+            read.frame = None;
+            read.screen = None;
+        }
     }
 
     /// Whether the next `reading` shows a survey that the Server is to leave now: one it has not
@@ -171,6 +191,8 @@ struct Read {
     size: Option<AgentInterfaceSize>,
     /// Whether an intent was under way in the terminal as it was read.
     acting: bool,
+    /// The screen, while no key went there since, where agy's footer tells what a Ctrl+C does.
+    screen: Option<Capture>,
 }
 
 /// What an `interface` stream reads: the binding its Presentation has, what the terminal's last
@@ -229,14 +251,54 @@ impl Surfaces {
 
     /// The mode agy works in in `terminal`, as far as its screen told while a stream read it.
     pub(super) fn mode(&self, terminal: [u8; 16]) -> Option<Mode> {
-        self.watched().get(&terminal)?.told.1.mode()
+        self.watched().get(&terminal)?.told.settings.mode()
     }
 
     /// Notes the mode an intent has brought agy into in `terminal`, none where it left that open.
     pub(super) fn note_mode(&self, terminal: [u8; 16], mode: Option<Mode>) {
         if let Some(entry) = self.watched().get_mut(&terminal) {
-            entry.told.1.reached(mode);
+            entry.told.settings.reached(mode);
         }
+    }
+
+    /// Whether the next Ctrl+C ends the agy in `terminal`, as far as a stream that reads it knows.
+    pub(super) fn exit(&self, terminal: [u8; 16]) -> Exit {
+        (self.watched().get(&terminal)).map_or_else(Exit::default, |entry| entry.told.exit)
+    }
+
+    /// Notes that a key of the Server's own has left the agy in `terminal` at `exit`, for which its
+    /// screen reads anew, as it may not show that.
+    pub(super) fn note_exit(&self, terminal: [u8; 16], exit: Exit) {
+        if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.told.exit = exit;
+            entry.reads_anew();
+            // The streams need not wait for the screen to hear that nothing stands any more.
+            if exit == Exit::Far
+                && let Some(read) = &mut entry.read
+            {
+                read.interface.disarm();
+            }
+        }
+    }
+
+    /// The screen of `run` that the last reading of `terminal` read, where a key may still rest on it:
+    /// no other went there since, and agy's footer tells what a Ctrl+C does there.
+    pub(super) fn take_screen(
+        &self,
+        terminal: [u8; 16],
+        physical: Physical,
+        run: HostAgentRun,
+    ) -> Option<Capture> {
+        let mut watched = self.watched();
+        let entry = (watched.get_mut(&terminal)).filter(|entry| entry.told.run == Some(run))?;
+        let read = (entry.read.as_mut())
+            .filter(|read| read.physical == physical && read.observed.elapsed() < STALE_AFTER)?;
+        read.screen.take()
+    }
+
+    /// The release of the Agent `run` in `terminal`, where its own files tell it.
+    pub(super) fn release(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<Version> {
+        self.files(terminal, run).map(|files| files.release)
     }
 
     /// Where the terminals are whose survey the Server is to leave, of those that are `free`: each is
@@ -256,10 +318,9 @@ impl Surfaces {
     /// nothing on it changes.
     pub(super) fn note_typing(&self, terminal: [u8; 16]) {
         if let Some(entry) = self.watched().get_mut(&terminal) {
-            entry.told.1.typed();
-            if let Some(read) = &mut entry.read {
-                read.frame = None;
-            }
+            entry.told.settings.typed();
+            entry.told.exit = Exit::default();
+            entry.reads_anew();
         }
         self.note_key(terminal);
     }
@@ -318,12 +379,12 @@ impl Drop for Watch {
             return;
         }
         let kept = watched.remove(&self.terminal).filter(|entry| {
-            entry.told.0.is_some()
+            entry.told.run.is_some()
                 && (entry.keyed).is_none_or(|at| at.elapsed() >= KEY_SHOWS_WITHIN)
         });
         if let Some(Watched { mut told, .. }) = kept {
             // The next screen may be far from the last one read.
-            told.1.follow(None, false);
+            told.settings.follow(None, false);
             let mut left = self.surfaces.left();
             if left.len() == MAXIMUM_LEFT {
                 left.pop_front();
@@ -405,20 +466,21 @@ impl LocalTerminalService {
     }
 
     /// One sampler turn's reading of `target` for its `interface` streams: `selected` is the run
-    /// the first process sample names, and `screen` the visible rows, joined by line breaks,
-    /// captured between two process samples that name the run it holds, with their frame.
+    /// the first process sample names, and `screen` the frame read between two process samples that
+    /// name the run it comes with.
     pub(in crate::local_terminal_service) fn observe_agent_interface(
         &self,
         target: BindingViewerTarget,
         selected: Option<HostAgentRun>,
         named: Option<Vec<&'static str>>,
-        screen: Option<(HostAgentRun, &str, &TerminalTextFrame)>,
+        screen: Option<(HostAgentRun, &TerminalTextFrame)>,
     ) {
         let surfaces = &self.agent_interfaces.surfaces;
         let key = target.terminal_id.as_bytes();
         let physical = (target.worker.generation, target.identity);
         let observed = Instant::now();
         let acting = self.agent_interfaces.acts(key);
+        let mut kept = None;
         let (frame, size, interface) = match (selected, screen) {
             (None, _) => (
                 None,
@@ -434,7 +496,7 @@ impl LocalTerminalService {
                     reason: AgentInterfaceAbsence::UnsupportedAgent,
                 },
             ),
-            (Some(run), Some((agent, text, frame))) if agent == run => {
+            (Some(run), Some((agent, frame))) if agent == run => {
                 let read = (frame.route.generation.get(), frame.route.revision);
                 // A frame already read reads the same again, unless an intent under way then has ended.
                 if let Some(last) = surfaces
@@ -448,22 +510,21 @@ impl LocalTerminalService {
                     last.named = named;
                     return;
                 }
-                let Some(recognizers) = self.agent_interfaces.recognizers() else {
+                let Some((recognizers, rows)) =
+                    self.agent_interfaces.recognizers().zip(rows(frame))
+                else {
                     return;
                 };
                 let files = surfaces.files(key, run);
-                let rows: Vec<String> = text.split('\n').map(str::to_owned).collect();
-                let blank = rows.iter().all(|row| row.trim().is_empty());
-                let cursor = frame.cursor;
-                let screen = Screen {
-                    rows: &rows,
-                    looks: &looks(frame),
-                    columns: frame.geometry.columns,
-                    cursor: cursor.visible.then_some((cursor.column, cursor.row)),
-                };
+                let screen = Capture::new(frame, rows);
+                let rows = &screen.rows;
+                let drawn = (rows.iter()).rposition(|row| !row.trim().is_empty());
+                let drawn = drawn.map_or(0, |last| last + 1);
+                let blank = drawn == 0 || ended(rows);
                 let cells = |count| NonZeroU16::new(count);
+                let release = files.as_ref().map(|files| &files.release);
                 let mut reading = (!blank)
-                    .then(|| recognizers.read(&screen, files.as_ref().map(|files| &files.release)))
+                    .then(|| recognizers.read(&screen.screen(), release))
                     .flatten();
                 let survey = surfaces.watched().get_mut(&key).is_some_and(|entry| {
                     entry.follow(run, reading.as_mut(), acting);
@@ -473,14 +534,17 @@ impl LocalTerminalService {
                     self.call_agent_start_delivery();
                 }
                 if blank {
-                    // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
+                    // An Agent that has drawn nothing yet, as one that starts, shows nothing to read,
+                    // and one that has ended shows nothing more.
                     (Some(read), None, AgentInterface::Pending {})
                 } else {
-                    let mut interface = interface(reading.as_ref(), &rows);
+                    let mut interface = interface(reading.as_ref(), rows);
+                    let tells = reading.as_ref().is_some_and(Reading::foot_tells);
                     match &mut interface {
                         AgentInterface::Read {
                             surface,
                             status_line,
+                            ..
                         } => {
                             if let AgentInterfaceSurface::Main {
                                 model: Some(model),
@@ -498,12 +562,13 @@ impl LocalTerminalService {
                         AgentInterface::Unknown {
                             screen, version, ..
                         } => {
-                            let first = rows.len().saturating_sub(MAXIMUM_AGENT_SCREEN_ROWS);
-                            *screen = Some(screen_rows(&frame.rows, first..rows.len(), 0));
+                            let first = drawn.saturating_sub(MAXIMUM_AGENT_SCREEN_ROWS);
+                            *screen = Some(screen_rows(&frame.rows, first..drawn, 0));
                             *version = files.map(|files| files.release.release());
                         }
                         AgentInterface::Pending {} | AgentInterface::Absent { .. } => {}
                     }
+                    kept = tells.then_some(screen);
                     (
                         Some(read),
                         cells(frame.geometry.columns)
@@ -527,6 +592,7 @@ impl LocalTerminalService {
                 observed,
                 size,
                 acting,
+                screen: kept,
             });
         }
     }

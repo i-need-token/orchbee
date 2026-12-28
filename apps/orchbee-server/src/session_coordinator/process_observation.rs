@@ -738,6 +738,14 @@ impl SessionCoordinator {
             .and_then(Sample::published)
     }
 
+    /// Whether the last sample of the terminal the Presentation `presentation` shows, one on this
+    /// machine, held no Agent.
+    pub(crate) fn agent_exited(&self, presentation: &str) -> bool {
+        self.presentation_here(presentation)
+            .and_then(|binding| self.process_samples.get(&key(binding)))
+            .is_some_and(|sample| sample.published().is_none())
+    }
+
     /// The published run of every tracked generation, with that generation's identity result, the
     /// run's processes as its latest sample gave them, if read, and the arguments after its program
     /// as [`Self::published_command_line`] gives them.

@@ -2,7 +2,7 @@
 //! Terminal Host hashes them for a region gate, between two process samples that name the same
 //! Agent run.
 use super::{ViewerAttachment, WorkerRequest, fresh_frame, process, visible_rows};
-use crate::agent_interface::{Capture, Stop, looks};
+use crate::agent_interface::{Capture, Stop};
 use crate::session_coordinator::HostAgentRun;
 use orchbee_capability_node_protocol::ViewerRowDetail;
 use orchbee_terminal_protocol::{
@@ -52,18 +52,8 @@ pub(in crate::local_terminal_service) fn interface_screen(
     }
     let after = identify(&process(viewer, template, stop)?)?;
     (before == after).then(|| {
-        let cursor = frame.cursor;
-        Ok((
-            Capture {
-                generation: frame.route.generation.get(),
-                revision: frame.route.revision,
-                columns: frame.geometry.columns,
-                rows: window.rows.into_iter().map(|row| row.text.into()).collect(),
-                looks: looks(&frame),
-                cursor: cursor.visible.then_some((cursor.column, cursor.row)),
-            },
-            before,
-        ))
+        let rows = window.rows.into_iter().map(|row| row.text.into()).collect();
+        Ok((Capture::new(&frame, rows), before))
     })
 }
 

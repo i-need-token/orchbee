@@ -12,6 +12,7 @@
 				{ "name": "agent-conversation-title", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-drafts", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-earlier-conversations", "addedIn": "0.1.0-beta.37" },
+				{ "name": "agent-exit-hint", "addedIn": "0.1.0-beta.38" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
 				{ "name": "agent-interface", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-interface-actions", "addedIn": "0.1.0-beta.35" },
@@ -672,6 +673,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json",
 			"sha256": "9fa332d04a96b9da15f2e400483732d3775a5d9dba7cdf9d51859216138f0e32"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-panel-agent-exit-hint-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json",

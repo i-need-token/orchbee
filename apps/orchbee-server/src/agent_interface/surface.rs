@@ -10,8 +10,8 @@ use orchbee_workbench_protocol::{
 };
 
 use super::{
-    Choice, Composer, DialogKind, Efforts, Ended, Main, Meaning, Mode, ModelList, OptionMeaning,
-    Reading, Shell, ShellState, Side, SubagentPage, Surface, requests_in_part,
+    Choice, Composer, DialogKind, Efforts, Ended, Foot, Main, Meaning, Mode, ModelList,
+    OptionMeaning, Reading, Shell, ShellState, Side, SubagentPage, Surface, requests_in_part,
 };
 
 impl From<Mode> for AgentInterfaceMode {
@@ -296,16 +296,19 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
 /// What the `reading` of a screen of `rows` is for a conversation view: a surface the contract carries
 /// whole, else `unknown`, as where no recognizer read the screen. Both without rows of the screen.
 pub(crate) fn interface(reading: Option<&Reading>, rows: &[String]) -> AgentInterface {
+    let exit_armed = reading.map_or_else(|| Foot::unread(rows).armed, |reading| reading.foot.armed);
     reading
         .and_then(surface)
         .map(|surface| AgentInterface::Read {
             surface,
             status_line: None,
+            exit_armed,
         })
         .filter(AgentInterface::valid)
         .unwrap_or_else(|| AgentInterface::Unknown {
             request: requests_in_part(rows),
             screen: None,
             version: None,
+            exit_armed,
         })
 }

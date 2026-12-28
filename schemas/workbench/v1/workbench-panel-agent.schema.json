@@ -3155,6 +3155,31 @@
 					"required": ["kind"]
 				},
 				{
+					"$comment": "Sent only where the handshake answer lists agent-exit-hint. The person's Ctrl+C at the Agent, confirmed once it went in. again where they did nothing else in the conversation since their last one; otherwise the Server takes back first that the next one ends the Agent.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "control-c"
+						},
+						"again": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "again"]
+				},
+				{
+					"$comment": "Sent only where the handshake answer lists agent-exit-hint. Takes back that the next Ctrl+C ends the Agent, by a key that does nothing else there; confirmed at once where it does not.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "disarm-exit"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
 					"$comment": "Opens this Agent again in the terminal it exited in, once the shell there waits for a line: in its conversation of this ID, or, where null, in a new one.",
 					"type": "object",
 					"additionalProperties": false,
@@ -4175,6 +4200,10 @@
 							"items": {
 								"$ref": "#/$defs/interfaceScreenRow"
 							}
+						},
+						"exitArmed": {
+							"$comment": "Sent only to a Client whose handshake answer lists agent-exit-hint: the next Ctrl+C ends the Agent. Absent while it does not.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "surface"]
@@ -4201,6 +4230,10 @@
 							"$comment": "Sent likewise, where the Server knows it: the Agent's release, such as 1.6.4.",
 							"type": "string",
 							"pattern": "^[0-9A-Za-z.+-]{1,64}$"
+						},
+						"exitArmed": {
+							"$comment": "As in a reading, where the screen's foot says so.",
+							"type": "boolean"
 						}
 					},
 					"required": ["kind", "request"]

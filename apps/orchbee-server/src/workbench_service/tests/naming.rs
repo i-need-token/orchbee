@@ -35,6 +35,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         workspace_git_changes: true,
         agent_provider_doubao: true,
         agent_screen_rows: true,
+        agent_exit_hint: true,
         worktrees_path: true,
         worktree_branch_removal: true,
         worktree_progress: true,

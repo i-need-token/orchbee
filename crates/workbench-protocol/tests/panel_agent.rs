@@ -76,6 +76,9 @@ fn panel_agent_shared_corpus_and_carrier_bounds() {
             "../../../schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json"
         ),
         include_str!(
+            "../../../schemas/workbench/v1/workbench-panel-agent-exit-hint-conformance-v1.json"
+        ),
+        include_str!(
             "../../../schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json"
         ),
         include_str!(

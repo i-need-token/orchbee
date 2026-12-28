@@ -488,6 +488,19 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	 */
 	z.strictObject({ kind: z.literal('close-side-question') }).readonly(),
 	/**
+	 * The person's Ctrl+C at the Agent, which does with it what it does in its terminal: done once it
+	 * went in. `again` where the person did nothing else in the conversation since their last one;
+	 * otherwise the Server takes back first that the next one ends the Agent. Only where the handshake
+	 * lists `agent-exit-hint`.
+	 */
+	z.strictObject({ kind: z.literal('control-c'), again: z.boolean() }).readonly(),
+	/**
+	 * Takes back that the next Ctrl+C ends the Agent, by a key that does nothing else there: done once
+	 * it no longer does, and at once where it did not. Only where the handshake lists
+	 * `agent-exit-hint`.
+	 */
+	z.strictObject({ kind: z.literal('disarm-exit') }).readonly(),
+	/**
 	 * Opens this Agent again in the terminal it exited in, once the shell there waits for a line: in
 	 * its conversation of this ID, or, where null, in a new one.
 	 */
@@ -998,7 +1011,8 @@ const agentScreenRows = (least: number, most: number) =>
 /**
  * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
  * takes over; `pending` while no fresh reading is at hand; or why there is none. The rows of a
- * screen come only where the handshake lists `agent-screen-rows`.
+ * screen come only where the handshake lists `agent-screen-rows`, and `exitArmed`, true while the
+ * next Ctrl+C ends the Agent, only where it lists `agent-exit-hint`.
  */
 const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 	z
@@ -1007,6 +1021,7 @@ const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 			surface: AgentInterfaceSurfaceSchema,
 			/** The status line the person has the Agent draw at the foot of its screen, if any. */
 			statusLine: agentScreenRows(1, 24).optional(),
+			exitArmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z
@@ -1020,6 +1035,7 @@ const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 				.string()
 				.regex(/^[0-9A-Za-z.+-]{1,64}$/u)
 				.optional(),
+			exitArmed: z.boolean().optional(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('pending') }).readonly(),

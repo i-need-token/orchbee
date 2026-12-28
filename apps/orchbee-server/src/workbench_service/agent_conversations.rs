@@ -1,7 +1,8 @@
 //! The Agent conversations one Client connection shows. Each `conversation` stream of the Panel
 //! Agent protocol holds a lease while it stays open: the record it last named, located again at
 //! most once a second while the stream is evaluated, and released when the stream closes or fails.
-//! Before there is an Agent to read of, each evaluation looks whether one came.
+//! Before there is an Agent to read of, each evaluation looks whether one came, and what a lease
+//! names stands no longer once the Session sees that the Agent has exited.
 //! The connection's File Bar relays `fs.follow` only for a record, or a file in a folder, that a
 //! lease of the same Presentation names now, and ends a follow once none does; so an Agent's
 //! files are read for a Client only while it shows that conversation, and only for that Client's
@@ -33,6 +34,8 @@ struct Lease {
     presentation: TerminalPresentationId,
     /// Whether it names a subagent's record.
     subagent: bool,
+    /// Whether no Agent ran in the terminal any more as the record was located.
+    exited: bool,
     conversation: AgentConversation,
     located: Instant,
     memory: RecordMemory,
@@ -84,15 +87,16 @@ impl AgentConversations {
     }
 
     /// The record the stream `request` of `presentation` names now, a `subagent`'s or the
-    /// conversation's: the one it named while that stands, else what `locate` finds, which runs
-    /// without the lock. `known` says whether the Client named a conversation it knew there, and
-    /// `moved` hears when what was found is of another conversation than the stream named last.
+    /// conversation's: the one it named while that stands and its Agent has not `exited`, else what
+    /// `locate` finds, which runs without the lock. `known` says whether the Client named a
+    /// conversation it knew there, and `moved` hears when what was found is of another conversation
+    /// than the stream named last.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
         presentation: &TerminalPresentationId,
-        subagent: bool,
-        known: bool,
+        (subagent, known): (bool, bool),
+        exited: impl Fn() -> bool,
         locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
         moved: impl FnOnce(),
     ) -> AgentConversation {
@@ -102,11 +106,12 @@ impl AgentConversations {
             .remove(request)
             .filter(|lease| lease.presentation == *presentation);
         let mut lease = match held {
-            Some(lease) if lease.stands(known, now) => lease,
+            Some(lease) if lease.stands(known, now) && (lease.exited || !exited()) => lease,
             held => {
                 let (last, mut memory) = held
                     .map(|lease| (Some(lease.conversation), lease.memory))
                     .unwrap_or_default();
+                let exited = exited();
                 let conversation = locate(&mut memory);
                 if last.is_some_and(|last| identity(&last) != identity(&conversation)) {
                     moved();
@@ -114,6 +119,7 @@ impl AgentConversations {
                 Lease {
                     presentation: presentation.clone(),
                     subagent,
+                    exited,
                     conversation,
                     located: now,
                     memory,

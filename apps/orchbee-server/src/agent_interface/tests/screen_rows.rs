@@ -44,6 +44,7 @@ fn carried(rows: Vec<AgentScreenRow>) -> bool {
         request: false,
         screen: Some(rows),
         version: None,
+        exit_armed: false,
     };
     unread.valid()
 }

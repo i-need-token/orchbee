@@ -204,6 +204,21 @@ impl SessionCoordinator {
         }
     }
 
+    /// The terminal the Presentation `presentation` shows, where it runs on this machine.
+    pub(crate) fn presentation_here(&self, presentation: &str) -> Option<&PresentationBinding> {
+        let snapshot = self.workbench.as_ref()?.snapshot();
+        match Scoped::find(snapshot, presentation)? {
+            Scoped::Terminal(workspace, presentation) => {
+                let placement = snapshot
+                    .navigation
+                    .context_placement(&workspace.terminal_context_id);
+                (presentation.binding.as_ref())
+                    .filter(|_| presentation.placement(&placement).machine().is_none())
+            }
+            Scoped::Workspace(_) => None,
+        }
+    }
+
     /// Whether the terminal of the Presentation `presentation` did not start, as one a restore holds
     /// for a person, so that none comes there by itself.
     pub(crate) fn presentation_unstarted(&self, presentation: &str) -> bool {

@@ -372,6 +372,16 @@ impl LocalTerminalService {
             .map(|open| open.conversation.conversation_id)
     }
 
+    /// Whether the Session saw last that no Agent runs in `presentation`'s terminal, on this machine.
+    pub(crate) fn agent_exited(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> bool {
+        self.coordinator
+            .lock()
+            .is_ok_and(|coordinator| coordinator.agent_exited(presentation.as_str()))
+    }
+
     /// The record of the conversation the Agent in `presentation`'s terminal is in, comes back to or
     /// left, or that of the conversation's subagent `subagent`, located with `memory`: the Session
     /// lock is held only to name the Agent's run, and the record is located outside it. `last` is

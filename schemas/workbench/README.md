@@ -1618,6 +1618,9 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   only field is no form's; `close-page`, which leaves every page, nothing.
 - **Beside a turn**: `stop-task` the `command` a background task runs and how many running ones
   `above` it run the same; `close-side-question` nothing.
+- **Ending the Agent**: `control-c`, the person's Ctrl+C at it, `again`, true where they did nothing
+  else in the conversation since their last one; `disarm-exit`, which takes back that the next one
+  ends it, nothing. A Client sends either only where the handshake answer lists `agent-exit-hint`.
 
 A text is 1 to 131,072 UTF-8 bytes, not blank, with no control character but a tab or a line break,
 and so is a `call`, which may hold a whole script, but without tabs; every other string is 1 to 4,096
@@ -1757,6 +1760,20 @@ blanks, and nothing else it draws is told. The rows of one `interface` hold at m
 which is 200 rows of 320 ASCII characters, and 1,024 stretches, with which they take at most half of
 what a result may; a screen that has more is given its upper rows without their colors, then without
 those rows. Cases in `workbench-panel-agent-screen-rows-conformance-v1.json` cover them.
+
+With the `client-server` capability `agent-exit-hint`, a `read` or an `unknown` one also has
+`exitArmed`, true while the next Ctrl+C ends the Agent, as it does at some once a first one went in,
+and absent otherwise. The Agent says so on most of its screens; on the others, as where the person's
+status line has the place of that, the Server tells it from the keys it typed itself, and leaves it
+out where it cannot.
+`control-c` types the person's key, whatever the Agent shows, and is `confirmed` once it went in.
+Any other key at the Agent takes back what the last one did there, but what the person goes on with
+may never reach it. So with `again` false the Server types one first that does nothing else there,
+unless it knows that nothing stands, and the person's own once nothing does. `disarm-exit` types
+that one alone, and is `confirmed` once nothing stands, at once where nothing did. The Server types
+`control-c` past its check of the screen where that cannot let it in or would hold it up, but not
+one that might then end the Agent though `again` is false: that is `refused`. Cases in
+`workbench-panel-agent-exit-hint-conformance-v1.json` cover all three.
 
 With the `client-server` capability `agent-start-message`, an `interface` outcome also carries
 `start`: the first message of the Agent's [start](#agent-start-choices-and-first-message) in that

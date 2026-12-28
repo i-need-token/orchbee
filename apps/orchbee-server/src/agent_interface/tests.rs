@@ -22,6 +22,8 @@
 //! and `survey` the survey agy 1.6.1 shows by itself.
 mod agent_view;
 mod back;
+mod control_c;
+mod exit;
 mod prompt;
 mod screen_rows;
 mod screens;
@@ -577,12 +579,7 @@ fn capture(text: &str) -> Capture {
 
 /// The screen `capture` shows.
 fn screen(capture: &Capture) -> Screen<'_> {
-    Screen {
-        rows: &capture.rows,
-        looks: &capture.looks,
-        columns: capture.columns,
-        cursor: capture.cursor,
-    }
+    capture.screen()
 }
 
 /// The recording `name`.

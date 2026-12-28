@@ -4,15 +4,20 @@
 //! `local_terminal_service::agent_interface` reads screens, carries surfaces to conversation views
 //! and types the keys.
 //! `../docs/agent-interface.md` owns the rules.
+mod control_c;
 mod drive;
+mod exit;
 mod recognizer;
 mod screen_rows;
 mod script;
 mod surface;
 mod told_settings;
 
+pub(crate) use control_c::{ControlC, Pressed, Step};
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
-use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
+use exit::Foot;
+pub(crate) use exit::{Exit, ended};
+use orchbee_terminal_protocol::{TerminalTextCell, TerminalTextFrame, TerminalTextStyle};
 use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInterfaceRowKind};
 pub(crate) use recognizer::Recognizers;
 pub(crate) use screen_rows::screen_rows;
@@ -34,6 +39,28 @@ pub(crate) struct Screen<'a> {
     pub(crate) looks: &'a [Runs],
     pub(crate) columns: u16,
     pub(crate) cursor: Option<(u16, u16)>,
+}
+
+/// The text of each visible row of `frame`, as the Host hashes it for a region gate: a blank cell
+/// before the last one written is a space. None for a frame of changed rows alone.
+pub(crate) fn rows(frame: &TerminalTextFrame) -> Option<Vec<String>> {
+    /// A cell that a wide character takes besides its own, or leaves free at the end of a row.
+    const SPACER: u8 = 2;
+    let text = |cells: &[TerminalTextCell]| {
+        let written = (cells.iter()).rposition(|cell| !cell.text.is_empty());
+        (cells.iter().take(written.map_or(0, |last| last + 1)))
+            .filter(|cell| cell.width < SPACER)
+            .map(|cell| {
+                if cell.text.is_empty() {
+                    " "
+                } else {
+                    &cell.text
+                }
+            })
+            .collect()
+    };
+    (frame.route.base_revision.is_none())
+        .then(|| frame.rows.iter().map(|row| text(&row.cells)).collect())
 }
 
 /// How each visible row of `frame` is drawn.
@@ -736,6 +763,7 @@ pub(crate) struct Reading {
     hint: Option<std::ops::Range<usize>>,
     /// The rows of the question of the side question above the prompt box or a question.
     side: Option<std::ops::Range<usize>>,
+    foot: Foot,
     /// Rows inside the block that change on their own.
     volatile: Vec<std::ops::Range<usize>>,
     pub(crate) status_line: StatusLine,
@@ -780,6 +808,11 @@ impl Reading {
     /// recognizer knows; empty for every other surface.
     pub(crate) fn meanings(&self) -> &[Option<OptionMeaning>] {
         &self.meanings
+    }
+
+    /// Whether agy's footer tells what a Ctrl+C does there, and so changes with it.
+    pub(crate) const fn foot_tells(&self) -> bool {
+        self.foot.tells
     }
 
     /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the

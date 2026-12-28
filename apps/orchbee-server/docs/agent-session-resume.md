@@ -473,12 +473,12 @@ A Client that shows the conversation of a Panel's Agent asks the Server which re
 writes now, on the Panel Agent `conversation` stream that
 [`schemas/workbench`](../../../schemas/workbench/README.md) declares. The Server answers from the
 same published run and the same run table and session store sources, read again only while such a
-stream is open and at most once a second for it; it never reads them for this otherwise, and it
-names files without reading any conversation. Where a source cannot tell the run from another run
-of the same Agent in the same directory, it names nothing rather than guess. The Server admits the
-files process's follow and reads of exactly that record, or a file in its folder, for that Client's
-connection while the stream lasts. Locating a record changes nothing that capture, retention or
-delivery reads.
+stream is open, at most once a second for it, and once more as soon as the run has ended; it never
+reads them for this otherwise, and it names files without reading any conversation. Where a source
+cannot tell the run from another run of the same Agent in the same directory, it names nothing
+rather than guess. The Server admits the files process's follow and reads of exactly that record, or
+a file in its folder, for that Client's connection while the stream lasts. Locating a record changes
+nothing that capture, retention or delivery reads.
 
 ### Carried options
 

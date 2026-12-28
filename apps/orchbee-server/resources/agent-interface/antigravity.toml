@@ -47,6 +47,10 @@
 #
 # `badge` is what agy's Vim editing puts before the footer's words while the prompt box is in another
 # of its modes than Normal, for which it draws none.
+#
+# Once a Ctrl+C went in where it stops no turn, the footer says on its left on most surfaces that the
+# next one ends agy, until any other key goes in, so every footer may say that instead of its own
+# words. Where the person's status line has the footer's place, a row over it may.
 
 # Hints agy draws in an empty prompt box, each with the mode it names.
 placeholders = [
@@ -99,8 +103,10 @@ queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send 
 # rule below it may tell how much of the model's context window the conversation takes.
 composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>[>!](?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*)(?:{rule}|─+ ctx \S+ ──)\n'
 badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
+# What the footer says on its left where the key it names is one the surface names itself.
+foot = '(?:\S+ to cancel|press \S+ again to exit)'
 footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel| activated bash mode · (?P<shell_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
-dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
+dialog_footer = '(?:(?P<cancel_key>\S+) to cancel|press \S+ again to exit)(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
 # that opens the files waiting for the person's review where there are any. Where a hook of the
 # person's or the place of a file is why agy asks, it says so after `Reason:`, with every further line
@@ -159,7 +165,7 @@ rows = [
 	'\n',
 	'(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n)',
 	# Here the footer's key closes the menu rather than cancelling a turn.
-	'(?:{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
+	'(?:{badge}(?:{foot}(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
 
 # The prompt box while another menu that completes the draft is open: files after an `@`, folders
@@ -181,7 +187,7 @@ rows = [
 	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
 	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
 	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
-	'(?:{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
+	'(?:{badge}(?:{foot}(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
 
 # A survey agy shows by itself in the prompt box's place after some turns, where a digit rates agy
@@ -393,7 +399,7 @@ rows = [
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?)',
 	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
-	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
+	'(?:(?:{foot}(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
 ]
 
 # The same page with no request, when it is longer than the screen: agy then shows its last rows.
@@ -404,7 +410,7 @@ volatile = ["history"]
 rows = [
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?  \([0-9]+–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ scroll(?:{then}[^\n·]+)*{then}\S+ kill{then}(?P<back_key>\S+) back\n)',
-	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
+	'(?:(?:{foot}(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
 ]
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.
@@ -424,7 +430,7 @@ rows = [
 	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
 	'\n',
 	'  ↑/↓ Navigate · enter Confirm\n',
-	'(?: +(?P<setup_alone>\S[^\n]*)\n)?',
+	'(?:(?:press \S+ again to exit(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))\n)?',
 ]
 # Trusting the folder adds it to agy's trusted workspaces in its settings.
 options = [{ meaning = "trust", settings = true }, { meaning = "exit" }]

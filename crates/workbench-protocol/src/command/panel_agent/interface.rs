@@ -196,6 +196,15 @@ pub enum AgentInterfaceIntent {
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
     /// that: one still answered is cancelled.
     CloseSideQuestion {},
+    /// The person's Ctrl+C at the Agent, which does with it what it does in its terminal: done once it
+    /// went in. `again` where the person did nothing else in the conversation since their last one;
+    /// otherwise the Server takes back first that the next one ends the Agent. Only where the
+    /// handshake answer lists `agent-exit-hint`.
+    ControlC { again: bool },
+    /// Takes back that the next Ctrl+C ends the Agent, by a key that does nothing else there: done
+    /// once it no longer does, and at once where it did not. Only where the handshake answer lists
+    /// `agent-exit-hint`.
+    DisarmExit {},
     /// Opens the Agent `provider` again in the terminal it exited in, once the shell there waits for
     /// a line: in its conversation `conversation_id`, or, where null, in a new one.
     Reopen {
@@ -306,7 +315,9 @@ impl AgentInterfaceIntent {
             | Self::NewConversation {}
             | Self::OpenConversations {}
             | Self::ClosePage {}
-            | Self::CloseSideQuestion {} => true,
+            | Self::CloseSideQuestion {}
+            | Self::ControlC { .. }
+            | Self::DisarmExit {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
             Self::Reopen {
                 conversation_id, ..

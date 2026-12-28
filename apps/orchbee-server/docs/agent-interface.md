@@ -27,13 +27,14 @@ gate each key passes.
   set and still type only Enter. The one exception is the survey agy shows by itself, since the
   owner's rule is not to rate by default: while a conversation view shows the terminal, the Server
   leaves it unanswered with an Esc, once for each survey, on no other screen and while no turn runs.
-- **No key on a screen it cannot read, but for one Esc a person asked for.** A screen no recognizer
+- **No key on a screen it cannot read, but for one a person asked for.** A screen no recognizer
   reads whole takes no key, and an intent that meets one for longer than agy is at times read
   between two drawings answers `unknown-screen`, as does one whose reads fail for a whole step: that
   the Agent exited is told only by a read that finds its process gone. Only a person who closes what
   stands there, or stops the turn, sends one Esc into it, gated on every row: `close-page` unless a
   row says `esc to cancel`, since the Esc would stop the turn, or belongs to a sub-agent's request,
-  which hides the row that would say so, and `stop` only where a row says so.
+  which hides the row that would say so, and `stop` only where a row says so. The person's
+  [Ctrl+C](#the-persons-ctrlc), and the key that takes it back, go in there too.
 - **Nothing sent twice.** The key that settles an intent, such as the Enter that sends a message,
   goes in again only where the screen shows that the Agent did not take it: the prompt box still
   holds the whole text, and no person typed since. Where the effect does not show and that is not
@@ -76,6 +77,41 @@ block, so the Agent's own animation does not refuse it.
 - One intent runs on a terminal at a time, because two scripts would each gate on a screen the other
   is changing. Another one waits a few seconds for it and only then answers `busy`.
 - One step waits a few seconds at most, and each kind of key goes in a bounded number of times.
+
+## The person's Ctrl+C
+
+A person's Ctrl+C in a conversation view goes into the terminal as that key, whatever the screen
+shows, and the Agent does with it what it always does. `control-c` is no script: it is done once
+the key went in. At agy the key passes the region gate like every other one, since the Host takes a
+key past it for the person typing there, and then holds back for three seconds whatever they do next
+in the conversation.
+
+- **Only two in a row end the Agent.** One that stops nothing has the next one end agy, however much
+  later that comes, until any other key goes in, but what the person goes on with in a conversation
+  view may never reach agy. So the Client says with each one whether it comes `again`, right after
+  the last with nothing else done there, and sends them in the order they were pressed. For one that
+  does not, the Server first types a key that does nothing else, →, or Ctrl+End where a row of agy's
+  names what → does, and the person's own once nothing stands any more. As soon as the person goes on
+  with anything else, the Client has `disarm-exit` type that key alone, so that the terminal says
+  nothing of it either.
+- **What the next one does.** agy's footer says when the next one ends it, which the Server reads on
+  any screen, one no recognizer reads among them. Where the footer does not show, or
+  [leaves it out](#antigravity-cli), the Server's own keys tell: the next one ends agy once a Ctrl+C
+  of the Server's met it at rest, until any other key goes in or a turn begins. The stream carries
+  both as `exitArmed` to a Client that lists `agent-exit-hint`, and no Client guesses it. After the
+  person typed in the terminal, or on a screen of which nobody has measured what a Ctrl+C does there,
+  neither may tell. The stream claims nothing then, and a Ctrl+C that does not come `again` first
+  takes back what may stand.
+- **Its rows.** Either key is gated on the row that says so, else on the last two rows agy draws,
+  which stand still while a turn works; on a screen no recognizer reads, on the last two rows that
+  show anything.
+- **Past the gate.** The person's key has to break what is stuck, so it goes in as a plain key where
+  the gate cannot let it in, or has not for half a second: in a terminal on an older Orchbee, after
+  the person typed there, while another intent holds the terminal, and where no screen reads. Where
+  no footer tells what a Ctrl+C did at rest, agy draws nothing the gate could wait for, so the next
+  one goes in so at once, as does the key that takes back. A Ctrl+C that may end agy without coming
+  `again` never does: it is refused. Of another provider's Agent nothing is known, so each goes in as
+  a plain key there.
 
 ## Surface streams
 
@@ -403,6 +439,15 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   person stopped a turn, which the row `⎿  Interrupted · …` says; the error uses up the number of a
   step there, so the record goes on with one step left out. The surface carries both as `ended`,
   while they are the last thing above the box.
+- Ctrl+C interrupts a turn on the main screen, and one that waits for a permission. At rest, in a
+  question, and on a page or list of agy's own even while a turn works under it, it interrupts
+  nothing: until any other key goes in, however long that takes, the next one ends agy without a
+  question, whatever runs in the background. This is measured on agy 1.6.4, but not for a sub-agent's
+  page, the survey, the transcript mode and the view with the list of conversations. agy says so in
+  the footer, as `press ctrl+c again to exit` before what stands at the footer's end, but nowhere
+  while its list of models or of conversations, `/config` or the `?` shortcuts are open, or while a
+  status line of the person's has the footer's place. An agy that ends so leaves the line that would
+  resume its conversation, which reads as `pending` until the shell has the terminal again.
 - An agy that opens a conversation again draws `⎿  Interrupted · …` below a last turn that the end of
   its earlier run cut off as well. The record tells that end no better: of a step under way it holds
   nothing after a crash, and `CANCELED` after its terminal closed, as after Esc in a call. Only an

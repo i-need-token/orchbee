@@ -1522,8 +1522,8 @@ impl WorkbenchClientConnection<'_> {
             let conversation = self.conversations.answer(
                 &request.request_id,
                 presentation,
-                subagent.is_some(),
-                last.is_some(),
+                (subagent.is_some(), last.is_some()),
+                || terminals.agent_exited(presentation),
                 |memory| terminals.agent_conversation(presentation, subagent, last, memory),
                 || terminals.name_moved_conversation(presentation),
             );
@@ -1574,6 +1574,9 @@ impl WorkbenchClientConnection<'_> {
         let answer = answer.map(|(binding, mut interface, size)| {
             if !self.named.agent_screen_rows {
                 leave_screen_rows_out(&mut interface);
+            }
+            if !self.named.agent_exit_hint {
+                interface.disarm();
             }
             (binding, interface, size)
         });
@@ -2208,6 +2211,8 @@ pub(crate) struct Naming {
     pub(crate) agent_provider_doubao: bool,
     /// `agent-screen-rows`: the rows of an Agent's screen in the `interface` stream.
     pub(crate) agent_screen_rows: bool,
+    /// `agent-exit-hint`: that the next Ctrl+C ends the Agent, in the same stream.
+    pub(crate) agent_exit_hint: bool,
     /// `worktrees-path`: the configuration snapshot's Worktree location rule.
     pub(crate) worktrees_path: bool,
     /// `worktree-branch-removal`: what became of the branch a Worktree removal deleted.

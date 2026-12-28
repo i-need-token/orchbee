@@ -3,6 +3,7 @@
 //! gate, so it is typed only while the rows it was decided on still hold, the Agent process is the
 //! one the intent began with, and nobody has typed since the screen was read or just before.
 //! `../../docs/agent-interface.md` owns the rules.
+mod control_c;
 mod first_message;
 mod reopen;
 mod surface;
@@ -32,8 +33,8 @@ use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Intent, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND, Script,
-    StepKey, Stop, Target, Terminal, Typed, drive,
+    Capture, DialogKind, Exit, Intent, Open, Outcome, Pressed, Recognizers, Room,
+    SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
     AntigravityRun, FoundConversation, HostAgentRun, ProcessObservationTarget, RunProbe,
@@ -113,14 +114,12 @@ impl AgentInterfaces {
     }
 
     /// The claim to `terminal`, once no other intent is under way there; none where one takes
-    /// longer than [`CLAIM_TIME`].
-    fn claim(&self, terminal: [u8; 16]) -> Option<Claim<'_>> {
+    /// longer than `time`.
+    fn claim(&self, terminal: [u8; 16], time: Duration) -> Option<Claim<'_>> {
         let running = self.running.lock().ok()?;
         let (mut running, waited) = self
             .ended
-            .wait_timeout_while(running, CLAIM_TIME, |running| {
-                running.contains_key(&terminal)
-            })
+            .wait_timeout_while(running, time, |running| running.contains_key(&terminal))
             .ok()?;
         if waited.timed_out() {
             return None;
@@ -134,8 +133,7 @@ impl AgentInterfaces {
 }
 
 /// Where an intent acts: the terminal its Presentation shows, the carrier of the Worker that serves
-/// it, and, while it runs on this computer, the Antigravity run the Session knows there and what
-/// the run's own files say of it.
+/// it, and the Agent run the Session knows there.
 struct Place {
     target: ProcessObservationTarget,
     /// The terminal's exact generation.
@@ -147,36 +145,25 @@ struct Place {
 }
 
 impl Place {
+    /// The Antigravity run there and what its own files say of it, while it runs on this computer.
     fn files(&self) -> Option<(HostAgentRun, AntigravityRun)> {
-        let run = self
-            .run
-            .filter(|run| run.provider == AgentReportProvider::Antigravity)?;
+        let run = (self.run)
+            .filter(|run| self.here && run.provider == AgentReportProvider::Antigravity)?;
         Some((run, antigravity_run(run, true)?))
     }
 }
 
-/// The terminal an intent acts on, read and typed into through the Server's own paths.
-struct HostTerminal<'a> {
+/// The screen of the Agent in one terminal, read and typed at through the Server's own paths.
+struct AgentScreen<'a> {
     service: &'a LocalTerminalService,
     target: ProcessObservationTarget,
     handle: WorkerRequestHandle,
-    claim: &'a Claim<'a>,
-    /// Since when the Host counts a person's typing against a key: since the intent began, or
-    /// since it last waited for them to pause.
-    began: Instant,
-    /// Until when it waits for that; none where a person's typing ends the intent.
-    patience: Option<Instant>,
     /// The Agent run whose files were read, else the one the first read showed: every later read
     /// must show it too.
     agent: Option<HostAgentRun>,
-    /// The run whose files tell which conversation it has open, for an intent that leaves it or
-    /// goes into it.
-    probe: Option<RunProbe>,
-    /// When the current step has had its time.
-    deadline: Instant,
 }
 
-impl Terminal for HostTerminal<'_> {
+impl AgentScreen<'_> {
     fn read(&mut self) -> Result<Option<Capture>, Stop> {
         let Some(read) = self
             .service
@@ -193,28 +180,68 @@ impl Terminal for HostTerminal<'_> {
         }
     }
 
+    /// Types `key` while `rows` of `capture` still hold, where no person has typed for the time the
+    /// Host asks for before the last `age`, nor since.
+    fn press(&self, key: &StepKey, capture: &Capture, rows: Range<usize>, age: Duration) -> Typed {
+        let gated = (self.agent)
+            .and_then(|agent| gate(agent, capture, rows, age))
+            .zip(records(key));
+        gated.map_or(Typed::NotSent, |(gate, records)| {
+            self.send(SendPrecondition::Region(gate), records, || true)
+        })
+    }
+
+    fn send(
+        &self,
+        precondition: SendPrecondition,
+        records: SendRecords,
+        admit: impl FnOnce() -> bool,
+    ) -> Typed {
+        let target = self.target.target;
+        self.service
+            .send_at_agent_screen(&self.handle, target, None, precondition, records, admit)
+            .map_or(Typed::NotSent, typed)
+    }
+
+    /// Notes that a key of the Server's own has left the Agent at `exit`.
+    fn note_exit(&self, exit: Exit) {
+        let terminal = self.target.target.terminal_id.as_bytes();
+        (self.service.agent_interfaces.surfaces).note_exit(terminal, exit);
+    }
+}
+
+/// The terminal an intent acts on.
+struct HostTerminal<'a> {
+    screen: AgentScreen<'a>,
+    claim: &'a Claim<'a>,
+    /// Since when the Host counts a person's typing against a key: since the intent began, or
+    /// since it last waited for them to pause.
+    began: Instant,
+    /// Until when it waits for that; none where a person's typing ends the intent.
+    patience: Option<Instant>,
+    /// The run whose files tell which conversation it has open, for an intent that leaves it or
+    /// goes into it.
+    probe: Option<RunProbe>,
+    /// When the current step has had its time.
+    deadline: Instant,
+}
+
+impl Terminal for HostTerminal<'_> {
+    fn read(&mut self) -> Result<Option<Capture>, Stop> {
+        self.screen.read()
+    }
+
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
-        let Some((gate, records)) = self
-            .agent
-            .and_then(|agent| gate(agent, capture, rows, self.began.elapsed()))
-            .zip(records(key))
-        else {
-            return Typed::NotSent;
+        let age = self.began.elapsed();
+        let typed = self.screen.press(key, capture, rows, age);
+        // No script types a Ctrl+C, and any other key has agy forget that the next one ends it.
+        let exit = match typed {
+            Typed::Written => Exit::Far,
+            Typed::Uncertain => Exit::Unsure,
+            _ => return typed,
         };
-        let typed = self
-            .service
-            .send_at_agent_screen(
-                &self.handle,
-                self.target.target,
-                None,
-                SendPrecondition::Region(gate),
-                records,
-                || true,
-            )
-            .map_or(Typed::NotSent, typed);
-        if matches!(typed, Typed::Written | Typed::Uncertain) {
-            self.deadline = Instant::now() + STEP_TIME;
-        }
+        self.screen.note_exit(exit);
+        self.deadline = Instant::now() + STEP_TIME;
         typed
     }
 
@@ -308,9 +335,8 @@ fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
             TerminalSendOutcome::Accepted { .. } => Typed::Written,
             TerminalSendOutcome::Rejected { reason, .. } => match reason {
                 SendRejection::ScreenRefused(state) => match state {
-                    SendScreenState::Changed
-                    | SendScreenState::AlreadyTyped
-                    | SendScreenState::InputPending => Typed::Changed,
+                    SendScreenState::Changed | SendScreenState::InputPending => Typed::Changed,
+                    SendScreenState::AlreadyTyped => Typed::Early,
                     SendScreenState::PersonInput | SendScreenState::PersonRecent => Typed::Person,
                     SendScreenState::AgentGone => Typed::Gone,
                 },
@@ -371,8 +397,8 @@ const fn answers(intent: &AgentInterfaceIntent) -> bool {
     )
 }
 
-/// The script's intent for `intent`, or none for one that acts on no screen of the Agent's. agy's
-/// own command for a side question asks it as one, which goes in beside a running turn too.
+/// The script's intent for `intent`, or none for one that no script carries out. agy's own command
+/// for a side question asks it as one, which goes in beside a running turn too.
 fn intent(intent: &AgentInterfaceIntent) -> Option<Intent> {
     Some(match intent.clone() {
         AgentInterfaceIntent::Send { text } => Intent::Send { text },
@@ -477,7 +503,9 @@ fn intent(intent: &AgentInterfaceIntent) -> Option<Intent> {
             },
         },
         AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
-        AgentInterfaceIntent::Reopen { .. } => return None,
+        AgentInterfaceIntent::ControlC { .. }
+        | AgentInterfaceIntent::DisarmExit {}
+        | AgentInterfaceIntent::Reopen { .. } => return None,
     })
 }
 
@@ -550,6 +578,13 @@ impl LocalTerminalService {
     /// `person-typed`. What it did to the Agent's mode may show nowhere.
     pub(super) fn note_interface_input(&self, target: BindingViewerTarget) {
         let terminal = target.terminal_id.as_bytes();
+        self.agent_interfaces.surfaces.note_typing(terminal);
+        self.note_input_beside(terminal);
+    }
+
+    /// Notes for an intent, and for a first message that waits, that a person's input reached
+    /// `terminal`.
+    fn note_input_beside(&self, terminal: [u8; 16]) {
         if let Some(inputs) = self
             .agent_interfaces
             .running
@@ -559,7 +594,6 @@ impl LocalTerminalService {
         {
             *inputs += 1;
         }
-        self.agent_interfaces.surfaces.note_typing(terminal);
         self.agent_interfaces.first_messages.note_input(terminal);
         self.note_typed(terminal);
     }
@@ -598,7 +632,7 @@ impl LocalTerminalService {
             worker_generation: generation,
             identity,
         };
-        let run = coordinator.published_run(&physical).filter(|_| here);
+        let run = coordinator.published_run(&physical);
         let target = coordinator
             .process_observation_targets()
             .map_err(|_| Failure::Unavailable)?
@@ -633,17 +667,30 @@ impl LocalTerminalService {
         requested: &AgentInterfaceIntent,
         known_texts: &[String],
     ) -> Result<PanelAgentOutcome, Failure> {
-        if let AgentInterfaceIntent::Reopen {
-            provider,
-            conversation_id,
-        } = requested
-        {
-            let result = self.reopen_agent(
+        let unscripted = match requested {
+            AgentInterfaceIntent::Reopen {
+                provider,
+                conversation_id,
+            } => Some(self.reopen_agent(
                 session,
                 presentation_id,
                 expected,
                 (*provider, conversation_id.as_deref()),
-            )?;
+            )?),
+            AgentInterfaceIntent::ControlC { again } => {
+                let pressed = if *again {
+                    Pressed::Again
+                } else {
+                    Pressed::First
+                };
+                Some(self.press_control_c(session, presentation_id, expected, pressed)?)
+            }
+            AgentInterfaceIntent::DisarmExit {} => {
+                Some(self.press_control_c(session, presentation_id, expected, Pressed::Other)?)
+            }
+            _ => None,
+        };
+        if let Some(result) = unscripted {
             return Ok(PanelAgentOutcome::InterfaceActed {
                 presentation_id: presentation_id.clone(),
                 binding: expected.clone(),
@@ -724,7 +771,7 @@ impl LocalTerminalService {
             if place.here && antigravity_deleted(conversation));
         let mut script = Script::new(intent, room.clone());
         let terminal_id = place.target.target.terminal_id.as_bytes();
-        let Some(claim) = self.agent_interfaces.claim(terminal_id) else {
+        let Some(claim) = self.agent_interfaces.claim(terminal_id, CLAIM_TIME) else {
             return Ok(Acted::stopped(script.stopped(Stop::Busy)));
         };
         // agy shows its mode but not the key that goes on to the next one.
@@ -739,13 +786,15 @@ impl LocalTerminalService {
             coordinator.conversation_probe(presentation_id).ok()
         };
         let mut terminal = HostTerminal {
-            service: self,
-            target: place.target,
-            handle: place.handle,
+            screen: AgentScreen {
+                service: self,
+                target: place.target,
+                handle: place.handle,
+                agent,
+            },
             claim: &claim,
             began,
             patience,
-            agent,
             probe: (script.moves() || script.enters()).then(probe).flatten(),
             deadline: Instant::now() + STEP_TIME,
         };

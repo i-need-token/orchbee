@@ -1,7 +1,7 @@
 //! agy's Agent View: the list of the person's conversations, with the open one beside it, or under
 //! it in a narrow window. agy draws the open one there as it does alone, only smaller, so its part
 //! of the screen reads as a screen of its own.
-use super::super::{Runs, Screen, StatusLine};
+use super::super::{Foot, Runs, Screen, StatusLine};
 use super::strays::char_width;
 
 /// How the first row of the list starts, and the one over the open conversation, which names it.
@@ -59,6 +59,13 @@ impl Part {
         StatusLine {
             rows: line.rows.start + self.top..line.rows.end + self.top,
             left: line.left + self.left,
+        }
+    }
+
+    pub(super) const fn foot_on_screen(&self, foot: &Foot) -> Foot {
+        Foot {
+            rows: foot.rows.start + self.top..foot.rows.end + self.top,
+            ..*foot
         }
     }
 

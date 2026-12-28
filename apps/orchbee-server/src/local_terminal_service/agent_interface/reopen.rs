@@ -19,7 +19,7 @@ use super::super::{
     prompt_line::{self, Answer},
     prompt_readiness::{MarkedShell, Readiness, Refusal, readiness},
 };
-use super::Place;
+use super::{CLAIM_TIME, Place};
 
 /// How long the shell may take to wait for a line, as after the Agent only just exited.
 const PROMPT_TIME: Duration = Duration::from_secs(8);
@@ -88,7 +88,7 @@ impl LocalTerminalService {
             return Ok(refused(Reason::Unsupported));
         }
         let terminal_id = first.target.target.terminal_id.as_bytes();
-        let Some(_claim) = self.agent_interfaces.claim(terminal_id) else {
+        let Some(_claim) = self.agent_interfaces.claim(terminal_id, CLAIM_TIME) else {
             return Ok(refused(Reason::Busy));
         };
         let until = Instant::now() + PROMPT_TIME;

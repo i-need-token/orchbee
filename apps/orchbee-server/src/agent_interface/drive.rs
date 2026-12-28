@@ -2,8 +2,10 @@
 //! decide, type at most one gated key, and read again until the script ends.
 use std::ops::Range;
 
+use orchbee_terminal_protocol::TerminalTextFrame;
+
 use super::{
-    Anchor, Next, Open, Outcome, Reading, Recognizers, Runs, Screen, Script, StepKey, Stop,
+    Anchor, Next, Open, Outcome, Reading, Recognizers, Runs, Screen, Script, StepKey, Stop, looks,
 };
 use crate::agent_screen::Version;
 
@@ -19,6 +21,30 @@ pub(crate) struct Capture {
     pub(crate) cursor: Option<(u16, u16)>,
 }
 
+impl Capture {
+    /// What `frame` shows, whose visible rows have the text `rows`.
+    pub(crate) fn new(frame: &TerminalTextFrame, rows: Vec<String>) -> Self {
+        let cursor = frame.cursor;
+        Self {
+            generation: frame.route.generation.get(),
+            revision: frame.route.revision,
+            columns: frame.geometry.columns,
+            rows,
+            looks: looks(frame),
+            cursor: cursor.visible.then_some((cursor.column, cursor.row)),
+        }
+    }
+
+    pub(crate) fn screen(&self) -> Screen<'_> {
+        Screen {
+            rows: &self.rows,
+            looks: &self.looks,
+            columns: self.columns,
+            cursor: self.cursor,
+        }
+    }
+}
+
 /// What became of one gated key.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Typed {
@@ -26,6 +52,8 @@ pub(crate) enum Typed {
     /// The rows the key was decided on changed, or other input was still on its way: nothing
     /// was typed.
     Changed,
+    /// The Agent has drawn nothing since the last gated key: nothing was typed.
+    Early,
     /// A person typed or moved the pointer into the terminal: nothing was typed.
     Person,
     /// The terminal's Host or Worker is an older one that gates no key on rows: nothing was typed.
@@ -80,13 +108,7 @@ pub(crate) fn drive(
         let (capture, reading) = match &mut last {
             Some(last) if last.0 == capture => last,
             last => {
-                let screen = Screen {
-                    rows: &capture.rows,
-                    looks: &capture.looks,
-                    columns: capture.columns,
-                    cursor: capture.cursor,
-                };
-                let reading = recognizers.read(&screen, version);
+                let reading = recognizers.read(&capture.screen(), version);
                 last.insert((capture, reading))
             }
         };
@@ -116,7 +138,7 @@ pub(crate) fn drive(
                         script.typed();
                         continue;
                     }
-                    Typed::Changed => Stop::StateChanged,
+                    Typed::Changed | Typed::Early => Stop::StateChanged,
                     Typed::Person if terminal.quiet() => Stop::PersonTyped,
                     Typed::Person => return script.stopped(Stop::PersonTyped),
                     Typed::TooOld => return script.stopped(Stop::TerminalTooOld),

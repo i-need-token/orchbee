@@ -15,6 +15,7 @@ use super::screen_rows::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::num::{NonZeroU16, NonZeroU32};
+use std::ops::Not;
 
 /// The most options a dialog or a question draws; an intent names one by a digit.
 pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
@@ -628,6 +629,11 @@ pub enum AgentInterface {
             deserialize_with = "deserialize_present"
         )]
         status_line: Option<Vec<AgentScreenRow>>,
+        /// The next Ctrl+C ends the Agent, which any other key there takes back: the Agent says so,
+        /// or, where it does not, the keys the Server typed tell it. Only where the handshake answer
+        /// lists `agent-exit-hint`, and absent while it does not.
+        #[serde(default, skip_serializing_if = "Not::not")]
+        exit_armed: bool,
     },
     /// The Agent is one the Server acts on, and its screen is not one it reads whole, or holds
     /// words longer than an intent names.
@@ -650,6 +656,9 @@ pub enum AgentInterface {
             deserialize_with = "deserialize_present"
         )]
         version: Option<String>,
+        /// As in a reading, where the screen's foot says so.
+        #[serde(default, skip_serializing_if = "Not::not")]
+        exit_armed: bool,
     },
     /// No fresh reading is at hand: the stream has just opened, the Presentation's terminal
     /// changed, or its screen could not be read lately. A reading follows.
@@ -798,6 +807,7 @@ impl AgentInterface {
             Self::Read {
                 surface,
                 status_line,
+                ..
             } => {
                 surface.valid()
                     && status_line.as_ref().is_none_or(|rows| {
@@ -811,6 +821,14 @@ impl AgentInterface {
                     && version.as_deref().is_none_or(release)
             }
             Self::Pending {} | Self::Absent { .. } => true,
+        }
+    }
+
+    /// Leaves out that the next Ctrl+C ends the Agent.
+    pub const fn disarm(&mut self) {
+        match self {
+            Self::Read { exit_armed, .. } | Self::Unknown { exit_armed, .. } => *exit_armed = false,
+            Self::Pending {} | Self::Absent { .. } => {}
         }
     }
 

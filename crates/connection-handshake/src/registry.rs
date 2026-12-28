@@ -153,6 +153,12 @@ pub const AGENT_PROVIDER_DOUBAO: &str = "agent-provider-doubao";
 /// the Agent's release. Any other Client reads each outcome without them, as before.
 pub const AGENT_SCREEN_ROWS: &str = "agent-screen-rows";
 
+/// The `client-server` capability before a Server says, in an `interface` outcome, that the next
+/// Ctrl+C ends the Agent, and before a Client may send the `interface-act` intents `control-c`, the
+/// person's key in a conversation view, and `disarm-exit`, which takes back what the last one did. A
+/// Client without it reads each outcome as before; one whose Server lacks it hands no Ctrl+C on.
+pub const AGENT_EXIT_HINT: &str = "agent-exit-hint";
+
 /// The `client-server` capability that marks a Session of the first automatic-update release or
 /// later, which keeps the compatibility window, so a newer Client may join it. Every build from
 /// that release lists it in [`ConnectionKind::capabilities`], and the registry records that
@@ -563,6 +569,7 @@ impl ConnectionKind {
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
                 AGENT_EARLIER_CONVERSATIONS,
+                AGENT_EXIT_HINT,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE,
                 AGENT_NEW_CONVERSATION,
@@ -654,6 +661,7 @@ impl ConnectionKind {
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
                 AGENT_EARLIER_CONVERSATIONS,
+                AGENT_EXIT_HINT,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE,
                 AGENT_INTERFACE_ACTIONS,

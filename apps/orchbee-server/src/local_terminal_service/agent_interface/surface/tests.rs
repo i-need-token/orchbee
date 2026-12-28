@@ -42,7 +42,7 @@ fn stream(surfaces: &Arc<Surfaces>) -> Watch {
 fn told_plan(surfaces: &Arc<Surfaces>) -> Watch {
     let stream = stream(surfaces);
     let mut watched = surfaces.watched();
-    watched.get_mut(&TERMINAL).unwrap().told.0 = Some(agy());
+    watched.get_mut(&TERMINAL).unwrap().told.run = Some(agy());
     drop(watched);
     surfaces.note_mode(TERMINAL, Some(Mode::Plan));
     stream

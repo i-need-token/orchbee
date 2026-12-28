@@ -114,7 +114,7 @@ fn cut(rows: &[String], columns: usize) -> Vec<String> {
 }
 
 /// Whether `row` is agy's footer: what it says on the left, or the model.
-fn is_footer(row: &str) -> bool {
+pub(super) fn is_footer(row: &str) -> bool {
     let left = row.trim_start().split("  ").next().unwrap_or_default();
     let says = [" for shortcuts", " to cancel", " queued messages"];
     row.ends_with(MODEL)
@@ -125,7 +125,7 @@ fn is_footer(row: &str) -> bool {
 /// `given` without what only agy's footer tells: the mode, the model and what goes on in the
 /// background, and whether the turn itself still runs beside a sub-agent's request, which then counts
 /// as if it did.
-fn without_footer(mut given: AgentInterface) -> AgentInterface {
+pub(super) fn without_footer(mut given: AgentInterface) -> AgentInterface {
     if let AgentInterface::Read {
         surface:
             AgentInterfaceSurface::Main {

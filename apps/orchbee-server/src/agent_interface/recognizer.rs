@@ -27,7 +27,7 @@ use serde::Deserialize;
 
 use super::{
     AgentView, Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended,
-    Failure, Main, Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest,
+    Failure, Foot, Main, Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest,
     Question, Queued, Reading, Retry, SHELL, Said, Screen, Side, StatusLine, SubagentPage,
     SubagentRequest, Surface, Transcript,
 };
@@ -531,6 +531,10 @@ impl Recognizers {
         let open = (shown.open.as_ref())
             .and_then(|part| Some((part, self.conversation(&part.screen(), version, true)?)));
         let status_line = (open.as_ref()).map(|(part, open)| part.on_screen(&open.status_line));
+        let foot = (open.as_ref()).map_or_else(
+            || Foot::unread(screen.rows),
+            |(part, open)| part.foot_on_screen(&open.foot),
+        );
         Some(Reading {
             surface: Surface::AgentView(AgentView {
                 keys: shown.keys,
@@ -543,6 +547,7 @@ impl Recognizers {
             subagent: None,
             hint: Some(0..1),
             side: None,
+            foot,
             volatile: Vec::new(),
             status_line: status_line.unwrap_or_default(),
         })
@@ -569,6 +574,7 @@ impl Recognizers {
             match self.surface(&rows[..end], rows.len() - end, screen, version, &compiled) {
                 Ok(Some(mut reading)) if self.ends_there(&reading, rows, screen, part) => {
                     reading.status_line.rows = status_line::shown(rows, reading.block.end);
+                    reading.foot = Foot::read(&reading, rows);
                     return Some(reading);
                 }
                 Err(Unsure) if self.unlike(&rows[end..], screen.columns) => return None,
@@ -583,7 +589,7 @@ impl Recognizers {
             return None;
         }
         let status_line = status_line::shown(rows, block.end);
-        Some(Reading {
+        let mut reading = Reading {
             surface: Surface::AgentPage(Box::new(page)),
             meanings: Vec::new(),
             block,
@@ -591,12 +597,15 @@ impl Recognizers {
             subagent: None,
             hint: Some(hint),
             side: None,
+            foot: Foot::default(),
             volatile: Vec::new(),
             status_line: StatusLine {
                 rows: status_line,
                 left: 0,
             },
-        })
+        };
+        reading.foot = Foot::read(&reading, rows);
+        Some(reading)
     }
 
     /// Whether agy draws nothing under the block of `reading`, so that all of `rows` under it, the
@@ -716,11 +725,6 @@ impl Recognizers {
         screen: &Screen<'_>,
     ) -> Option<Reading> {
         let captures = pattern.captures(block.from(start))?;
-        let footed = self.footer(block.row(block.len() - 1), screen.columns);
-        // A row of the person's status line may start with spaces, as the footer's right part does.
-        let end = (captures.name("setup_alone").filter(|_| !footed))
-            .map_or(block.len(), |drawn| block.rows(start, drawn.range()).start);
-        let foot = foot + block.len() - end;
         let text = |name: &str| captures.name(name).map(|found| found.as_str());
         let lines = |name: &str| text(name).map_or_else(Vec::new, split_rows);
         let range = |name: &str| {
@@ -728,6 +732,14 @@ impl Recognizers {
                 .name(name)
                 .map(|found| block.rows(start, found.range()))
         };
+        // The row over the footer that says what the next key does is none, and may stand without one.
+        let last = block.len() - 1;
+        let footed = !range("keys").is_some_and(|keys| keys.contains(&last))
+            && self.footer(block.row(last), screen.columns);
+        // A row of the person's status line may start with spaces, as the footer's right part does.
+        let end =
+            (range("setup_alone").filter(|_| !footed)).map_or(block.len(), |drawn| drawn.start);
+        let foot = foot + block.len() - end;
         let volatile = surface
             .volatile
             .iter()
@@ -1135,6 +1147,12 @@ impl Recognizers {
             }
             meanings
         };
+        // agy's lists and pages may leave the hint out of a footer that shows.
+        let tells = footed
+            && matches!(
+                surface_read,
+                Surface::Main(_) | Surface::Question(_) | Surface::Dialog(_)
+            );
         Some(Reading {
             surface: surface_read,
             meanings,
@@ -1143,6 +1161,10 @@ impl Recognizers {
             subagent: range("subagent").filter(|range| !range.is_empty()),
             hint: range("hint").or_else(|| range("lookup_hint")).or(keys),
             side: range("side_question"),
+            foot: Foot {
+                tells,
+                ..Foot::default()
+            },
             volatile,
             status_line: StatusLine::default(),
         })
