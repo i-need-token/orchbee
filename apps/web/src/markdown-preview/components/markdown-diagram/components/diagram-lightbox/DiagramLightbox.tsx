@@ -1,6 +1,6 @@
 import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Dialog, DialogContent, DialogTitle } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import type { MermaidImage } from '../../../../../mermaid-diagram';
 import styles from './DiagramLightbox.module.css';
@@ -18,7 +18,8 @@ const ENLARGED_SCALE = 2;
 
 /**
  * A diagram shown large over the window, as a conversation's images open: twice its drawn size, or
- * as large as the window holds, with a button and Escape to close it.
+ * as large as the window holds, with a button and Escape to close it. It has the keyboard itself, so
+ * that nothing on it is marked before a person uses Tab.
  */
 export function DiagramLightbox({
 	image,
@@ -27,11 +28,14 @@ export function DiagramLightbox({
 	open,
 }: DiagramLightboxProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const popup = useRef<HTMLDivElement>(null);
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				className={styles['root']}
 				closeLabel={intl.formatMessage(markdownPreviewMessages.diagramClose)}
+				initialFocus={popup}
+				ref={popup}
 			>
 				<DialogTitle className={styles['title']}>{label}</DialogTitle>
 				<img

@@ -1,6 +1,6 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Dialog, DialogContent, DialogTitle, ProductIcon } from '@orchbee/ui/components';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { ConversationImage } from '../../../../../agent-conversation-model';
 import type { ConversationImageNamer } from '../../../../agent-conversation-view-ports';
@@ -27,7 +27,8 @@ interface ImageThumbnailsProps {
 
 /**
  * An image as it reads: room kept for it, then the image at a set height, which opens at full size,
- * or `gone` where it cannot be read.
+ * or `gone` where it cannot be read. Open, the image has the keyboard, so that nothing on it is
+ * marked before a person uses Tab.
  */
 function Thumbnail({
 	content,
@@ -41,6 +42,7 @@ function Thumbnail({
 }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [open, setOpen] = useState(false);
+	const large = useRef<HTMLDivElement>(null);
 	const picture = content.kind === 'picture' ? content.picture : null;
 	const address = usePictureAddress(picture);
 	// Data that says it is an image and does not draw as one, as a file cut short.
@@ -69,6 +71,8 @@ function Thumbnail({
 				<DialogContent
 					className={styles['lightbox']}
 					closeLabel={intl.formatMessage(agentConversationMessages.imageClose)}
+					initialFocus={large}
+					ref={large}
 				>
 					<DialogTitle className={styles['title']}>{title}</DialogTitle>
 					<img alt='' className={styles['full']} src={address} />
