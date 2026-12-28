@@ -308,7 +308,7 @@ export const websiteHomeMessages = defineMessages({
 	),
 	themesLead: message(
 		'website.home.themes.lead',
-		'Sentences under the heading about color themes: how many there are, that the accent color is free to choose, and that the app can use one theme by day and another by night.',
+		'Sentences under the heading about color themes: how many there are, that the theme color, the one of buttons and links, is free to choose, and that the app can use one theme by day and another by night.',
 	),
 	themesPicture: message(
 		'website.home.themes.picture',
