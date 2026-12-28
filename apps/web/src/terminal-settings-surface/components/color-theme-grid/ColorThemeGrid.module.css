@@ -19,3 +19,8 @@
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
+
+/* The first one stands under the name of the whole choice, which keeps its own distance. */
+.heading:first-child {
+	margin-block-start: var(--ob-ref-space-0);
+}

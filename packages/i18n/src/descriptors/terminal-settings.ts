@@ -286,6 +286,14 @@ export const terminalSettingsMessages = defineMessages({
 	pageFilterAgents: message('terminal.settings.page.filter.agents'),
 	pageFilterLightThemes: message('terminal.settings.page.filter.lightThemes'),
 	pageFilterDarkThemes: message('terminal.settings.page.filter.darkThemes'),
+	pageThemesNeutral: message(
+		'terminal.settings.page.themes.neutral',
+		'Heading of the app’s own color themes whose backgrounds are white, gray or black.',
+	),
+	pageThemesTinted: message(
+		'terminal.settings.page.themes.tinted',
+		'Heading of the app’s own color themes whose backgrounds have a color, such as green or violet.',
+	),
 	pageThemesClassics: message(
 		'terminal.settings.page.themes.classics',
 		'Heading of the well-known color themes made elsewhere, such as Dracula, below the app’s own.',

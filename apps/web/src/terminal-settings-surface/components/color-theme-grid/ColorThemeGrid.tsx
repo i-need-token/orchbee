@@ -1,6 +1,6 @@
 import { accentColorTokens } from '@orchbee/design-tokens/accent-color';
 import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 
 import { useChoiceFocus } from '../../hooks/useChoiceFocus';
 import type { TerminalColorThemeListView } from '../../types/terminal-settings-surface';
@@ -15,7 +15,14 @@ interface ColorThemeGridProps {
 	readonly onChoose: (themeId: string) => void;
 }
 
-/** One polarity's themes as pictures, ours first and the classics under a heading of their own. */
+/** The groups of the page in their order, each under a heading of its own. */
+const GROUPS = [
+	{ group: 'neutral', heading: terminalSettingsMessages.pageThemesNeutral },
+	{ group: 'tinted', heading: terminalSettingsMessages.pageThemesTinted },
+	{ group: 'classic', heading: terminalSettingsMessages.pageThemesClassics },
+] as const;
+
+/** One polarity's themes as pictures: ours, the quiet ones before the tinted, then the classics. */
 export function ColorThemeGrid({
 	accentColor,
 	disabled,
@@ -35,26 +42,13 @@ export function ColorThemeGrid({
 			),
 		[accentColor, list.options],
 	);
-	const own = list.options.filter((option) => option.theme.group !== 'classic');
-	const classics = list.options.filter((option) => option.theme.group === 'classic');
+	const groups = GROUPS.map(({ group, heading }) => ({
+		heading,
+		options: list.options.filter((option) => option.theme.group === group),
+	})).filter(({ options }) => options.length > 0);
 	const focus = useChoiceFocus(
-		[...own, ...classics].map((option) => option.id),
+		groups.flatMap(({ options }) => options.map((option) => option.id)),
 		list.selectedId,
-	);
-	const cards = (options: typeof own): ReactNode => (
-		<div className={styles['grid']}>
-			{options.map((option) => (
-				<ColorThemeCard
-					accent={accents.get(option.id) ?? null}
-					checked={option.id === list.selectedId}
-					disabled={disabled}
-					key={option.id}
-					option={option}
-					tabIndex={focus.stop === option.id ? 0 : -1}
-					onChoose={() => onChoose(option.id)}
-				/>
-			))}
-		</div>
 	);
 	return (
 		<div
@@ -66,15 +60,24 @@ export function ColorThemeGrid({
 			onFocus={focus.onFocus}
 			onKeyDown={focus.onKeyDown}
 		>
-			{cards(own)}
-			{classics.length === 0 ? null : (
-				<>
-					<h3 className={styles['heading']}>
-						{intl.formatMessage(terminalSettingsMessages.pageThemesClassics)}
-					</h3>
-					{cards(classics)}
-				</>
-			)}
+			{groups.map(({ heading, options }) => (
+				<Fragment key={heading.id}>
+					<h3 className={styles['heading']}>{intl.formatMessage(heading)}</h3>
+					<div className={styles['grid']}>
+						{options.map((option) => (
+							<ColorThemeCard
+								accent={accents.get(option.id) ?? null}
+								checked={option.id === list.selectedId}
+								disabled={disabled}
+								key={option.id}
+								option={option}
+								tabIndex={focus.stop === option.id ? 0 : -1}
+								onChoose={() => onChoose(option.id)}
+							/>
+						))}
+					</div>
+				</Fragment>
+			))}
 		</div>
 	);
 }

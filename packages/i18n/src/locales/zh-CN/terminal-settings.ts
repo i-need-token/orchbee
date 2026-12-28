@@ -265,6 +265,8 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.filter.agents': '筛选 Agent',
 	'terminal.settings.page.filter.lightThemes': '筛选浅色主题',
 	'terminal.settings.page.filter.darkThemes': '筛选深色主题',
+	'terminal.settings.page.themes.neutral': '中性',
+	'terminal.settings.page.themes.tinted': '彩色',
 	'terminal.settings.page.themes.classics': '经典',
 	'terminal.settings.page.themes.inUse': '正在使用',
 	'terminal.settings.page.themes.preview': '在窗口上预览',

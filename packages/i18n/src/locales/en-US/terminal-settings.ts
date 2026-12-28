@@ -275,6 +275,8 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.filter.agents': 'Filter Agents',
 	'terminal.settings.page.filter.lightThemes': 'Filter light themes',
 	'terminal.settings.page.filter.darkThemes': 'Filter dark themes',
+	'terminal.settings.page.themes.neutral': 'Neutral',
+	'terminal.settings.page.themes.tinted': 'Tinted',
 	'terminal.settings.page.themes.classics': 'Classics',
 	'terminal.settings.page.themes.inUse': 'In use now',
 	'terminal.settings.page.themes.preview': 'Preview on the window',

@@ -1,5 +1,5 @@
-/* Every color comes from the theme's own semantic colors: the shadows and component values of the
-   window are worked out once, on its root, in the theme the window wears. */
+/* Colors and shadows are the semantic ones, which follow the theme the picture wears: the component
+   values of the window are worked out once, on its root, in the theme the window wears. */
 .root {
 	position: relative;
 	display: grid;
@@ -7,20 +7,50 @@
 	overflow: hidden;
 	aspect-ratio: 8 / 5;
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: linear-gradient(
-			var(--ob-sys-color-surface-subtle),
-			var(--ob-sys-color-surface-subtle)
-		)
-		var(--ob-sys-color-surface-canvas);
-	grid-template-columns: 38% minmax(0, 1fr);
+	background: var(--ob-sys-color-surface-ground);
+	grid-template-columns: 42% minmax(0, 1fr);
 }
 
-.rows,
-.sheet {
+.side {
+	display: grid;
+	grid-template-columns: var(--ob-ref-space-3) minmax(0, 1fr);
+}
+
+.rail {
+	position: relative;
+	display: flex;
+	align-items: center;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	padding-block: var(--ob-ref-space-2);
+	background: var(--ob-sys-color-surface-rail);
+}
+
+/* As in the window, a line as long as the sheet is high, which shows only where the two colors do not
+   part the bar from the list. */
+.rail::after {
+	position: absolute;
+	inset-block: var(--ob-ref-space-1);
+	inset-inline-end: 0;
+	width: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-rail);
+	content: '';
+}
+
+.tile {
+	width: var(--ob-ref-space-1);
+	height: var(--ob-ref-space-1);
+	flex: none;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-muted);
+}
+
+.list {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	background: var(--ob-sys-color-surface-sidebar);
 }
 
 .line {
@@ -30,6 +60,7 @@
 	background: var(--ob-sys-color-text-muted);
 }
 
+.tile[data-ink='primary'],
 .line[data-ink='primary'] {
 	background: var(--ob-sys-color-text-primary);
 }
@@ -38,33 +69,59 @@
 	background: var(--ob-sys-color-text-secondary);
 }
 
-.line[data-length='short'] {
-	width: 28%;
-}
-
 .line[data-length='middle'] {
-	width: 44%;
+	width: 48%;
 }
 
 .line[data-length='long'] {
-	width: 62%;
+	width: 72%;
 }
 
 .line[data-length='full'] {
-	width: 84%;
+	width: 100%;
 }
 
-/* The raised row reaches as far around its line as the rows' ground lets it. */
+/* The current row reaches as far around its line as the list's ground lets it. */
 .current {
+	flex: none;
+	margin: calc(var(--ob-ref-space-0-5) * -1) calc(var(--ob-ref-space-1) * -1);
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-current);
+	box-shadow: var(--ob-sys-shadow-current);
+}
+
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	margin: var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-0-5);
+	padding: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-conversation);
+	box-shadow: var(--ob-sys-shadow-sheet);
+}
+
+.bubble {
+	width: 60%;
+	flex: none;
+	align-self: flex-end;
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-message);
+}
+
+.composer {
 	display: flex;
 	flex: none;
 	align-items: center;
 	justify-content: space-between;
-	margin: calc(var(--ob-ref-space-0-5) * -1) calc(var(--ob-ref-space-1) * -1);
+	margin-block-start: auto;
 	padding: var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-surface-composer);
+	box-shadow: var(--ob-sys-shadow-current);
 }
 
 .dot {
@@ -76,14 +133,6 @@
 
 .dot[data-chosen] {
 	background: var(--ob-comp-settings-accent-color);
-}
-
-.sheet {
-	margin-block: var(--ob-ref-space-1);
-	margin-inline-end: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
-	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
 }
 
 /* The edge lies over the picture's own colors, so it is as clear on a dark picture as on a light. */

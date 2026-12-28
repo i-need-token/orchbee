@@ -313,10 +313,12 @@ disc shows its color as the theme on show wears it. A press applies and saves; a
 through the picker rests on shows on the whole window, and the one it lets go of is saved. The row
 shows only while the Server publishes its key.
 
-Each group shows the themes of its polarity as pictures of a small window: the theme's ground, a
-sheet with lines of text, and a raised row with a dot in the theme color in effect. Orchbee's own
-come first and the ports follow under Classics. A press stores the theme in the group's slot. The row
-of discs and each group are one Tab stop: the arrow keys, Home and End move the focus through it, and
+Each group shows the themes of its polarity as pictures of a small window, every part on the ground
+the theme gives it: the rail, the list with its current row, and a conversation's sheet with a
+bubble and the input box, whose button wears the theme color in effect. They stand under three
+headings: Neutral, Orchbee's own on a gray ground with the default first; Tinted, its own on a
+ground with a hue; and Classics, the ports. A press stores the theme in the group's slot. The row of
+discs and each group are one Tab stop: the arrow keys, Home and End move the focus through it, and
 Enter or Space chooses. The group whose slot is in use carries a muted In use now tag; when Appearance
 is fixed, the other group carries a one-line note saying when it would apply.
 
