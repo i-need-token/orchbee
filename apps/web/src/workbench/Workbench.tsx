@@ -401,6 +401,10 @@ export function Workbench({
 		[coveredByFrame, focusFront],
 	);
 	const webPagesSandboxed = useWebPagesSandboxed(webPages);
+	const terminalElsewhere = useMemoizedFn(
+		(presentationId: string): boolean =>
+			(fileSessionPort?.machineOf(presentationId) ?? THIS_COMPUTER) !== THIS_COMPUTER,
+	);
 	const view = useWorkbench({
 		actionRuntime,
 		agentObservationSource,
@@ -427,6 +431,7 @@ export function Workbench({
 		shortcutPlatform,
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
+		terminalElsewhere,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
 		webPages,
 		webPagesShown: webPagesSandboxed !== null,
@@ -871,10 +876,9 @@ export function Workbench({
 							localFiles.openFiles(
 								folder ?? projectWorkspaceRuntime.getPresentationWorkspaceFolder(presentationId),
 							),
-						picksFor: (presentationId) =>
-							(fileSessionPort?.machineOf(presentationId) ?? THIS_COMPUTER) === THIS_COMPUTER,
+						picksFor: (presentationId) => !terminalElsewhere(presentationId),
 					},
-		[fileSessionPort, localFiles, projectWorkspaceRuntime],
+		[localFiles, projectWorkspaceRuntime, terminalElsewhere],
 	);
 	const { storeTerminalFile, terminalDirectory } = view.authority;
 	const terminalFolder = React.useMemo(

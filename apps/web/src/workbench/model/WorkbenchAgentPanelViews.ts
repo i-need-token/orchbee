@@ -15,23 +15,24 @@ type PanelSwitchListener = (presentationId: string, view: WorkbenchAgentPanelVie
 
 /**
  * What each Panel running an Agent shows, its conversation or its terminal, by the Panel's main
- * Presentation. A Panel shows first what the person last switched one to on this device, else its
- * terminal on a desktop layout and its conversation on a phone's; from then on it keeps its own until
- * switched, also in a window that opens anew, so switching one never changes another already shown. A
- * Panel whose Agent exited goes on showing the conversation it showed, where that outlives its Agent.
+ * Presentation. A Panel shows first what the person last switched one to on this device, else the
+ * conversation, and where nothing reads the conversation, as on another machine, the terminal; from
+ * then on it keeps its own until switched, also in a window that opens anew, so switching one never
+ * changes another already shown. A Panel whose Agent exited goes on showing the conversation it
+ * showed, where that outlives its Agent.
  */
 export class WorkbenchAgentPanelViews {
 	/** The Agents that run now, by their Panels. */
 	#agents: ReadonlyMap<string, WorkbenchConversationAgent> = new Map();
 	/** The device's choice as a person last made it; null before anyone has made one. */
 	#chosen: WorkbenchAgentPanelView | null;
+	readonly #elsewhere: (presentationId: string) => boolean;
 	/**
 	 * The Panels whose Agents exited while they showed the conversation, which they can go on showing,
 	 * and those another window showed an Agent in, which may run or come back there.
 	 */
 	readonly #left = new Set<string>();
 	readonly #listeners = new Set<() => void>();
-	readonly #mobile: () => boolean;
 	/** The Agents whose conversations outlive them, as they count once they exited, by their Panels. */
 	readonly #outlived = new Map<string, WorkbenchConversationAgent>();
 	/** What this device keeps of the Panels for the windows after this one. */
@@ -49,14 +50,17 @@ export class WorkbenchAgentPanelViews {
 	#version = 0;
 	readonly #views = new Map<string, WorkbenchAgentPanelView>();
 
-	/** `session` is the window's Session, by its name in lower case; null where the Client has none. */
+	/**
+	 * `session` is the window's Session, by its name in lower case; null where the Client has none.
+	 * `elsewhere` tells whether a Presentation's terminal runs on another machine.
+	 */
 	constructor(
 		storage: WorkbenchLayoutStorage | undefined,
 		session: string | null,
-		mobile: () => boolean,
+		elsewhere: (presentationId: string) => boolean,
 	) {
 		this.#chosen = readWorkbenchAgentPanelView(storage);
-		this.#mobile = mobile;
+		this.#elsewhere = elsewhere;
 		this.#storage = storage;
 		this.records = new WorkbenchAgentPanelRecords(storage, session);
 		for (const [presentationId, { agent, view }] of this.records.panels) {
@@ -85,21 +89,21 @@ export class WorkbenchAgentPanelViews {
 		};
 	};
 
-	/** What a Panel this device has not shown yet shows first. */
+	/** What a Panel this device has not shown yet shows first, for an Agent on this computer. */
 	next(): WorkbenchAgentPanelView {
-		return this.#chosen ?? (this.#mobile() ? 'conversation' : 'terminal');
+		return this.#chosen ?? 'conversation';
 	}
 
 	/** What that Panel shows, or would if it were shown now, which leaves its own open until it is. */
 	peek(presentationId: string): WorkbenchAgentPanelView {
-		return this.#views.get(presentationId) ?? this.next();
+		return this.#views.get(presentationId) ?? this.#first(presentationId);
 	}
 
 	/** What the Panel whose main Presentation this is shows; the first answer stays its own. */
 	of(presentationId: string): WorkbenchAgentPanelView {
 		let view = this.#views.get(presentationId);
 		if (view === undefined) {
-			view = this.next();
+			view = this.#first(presentationId);
 			this.#views.set(presentationId, view);
 		}
 		return view;
@@ -248,6 +252,10 @@ export class WorkbenchAgentPanelViews {
 			presentationId,
 			this.of(presentationId) === 'conversation' ? 'terminal' : 'conversation',
 		);
+	}
+
+	#first(presentationId: string): WorkbenchAgentPanelView {
+		return this.#elsewhere(presentationId) ? 'terminal' : this.next();
 	}
 
 	/** Keeps what each Panel shows of the Agent that runs there, or left its conversation there. */

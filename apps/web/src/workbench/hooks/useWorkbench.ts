@@ -696,6 +696,8 @@ interface UseWorkbenchOptions {
 	readonly session: string | null;
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
+	/** Whether the terminal of this Presentation runs on another machine than this computer. */
+	readonly terminalElsewhere: (presentationId: string) => boolean;
 	readonly terminalSurfaceAvailable: boolean;
 	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
@@ -728,6 +730,7 @@ export function useWorkbench({
 	shortcutPlatform,
 	storage,
 	suppressClientUpdateFailureNotice = false,
+	terminalElsewhere,
 	terminalSurfaceAvailable,
 	webPages,
 	webPagesShown,
@@ -1263,12 +1266,9 @@ export function useWorkbench({
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [floatedAreas] = React.useState(() => new Map<string, WorkbenchDockedAreaReturn>());
-	// The mobile layout at the moment a Panel first shows its Agent, which then keeps its view.
-	const mobileLayout = React.useRef(sidebar.mobile);
-	mobileLayout.current = sidebar.mobile;
 	const showsOneArea = useMemoizedFn(() => sidebar.mobile);
 	const [agentPanelViews] = React.useState(
-		() => new WorkbenchAgentPanelViews(storage, session, () => mobileLayout.current),
+		() => new WorkbenchAgentPanelViews(storage, session, terminalElsewhere),
 	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const [tabRowDrag] = React.useState(
