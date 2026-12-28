@@ -77,10 +77,13 @@ fn component_state(
     )
 }
 
+/// The `[x]` on the frame's top edge; a press outside closes the same way unless something typed or
+/// running would be lost.
 fn render_picker_close(
     frame: &mut Frame<'_>,
     area: Rect,
     source: &PickerSource,
+    dismiss_outside: bool,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) -> Option<Rect> {
@@ -99,7 +102,9 @@ fn render_picker_close(
         ),
         theme,
     )?;
-    hits.record_overlay_dismissal(&target);
+    if dismiss_outside {
+        hits.record_overlay_dismissal(&target);
+    }
     hits.record_interaction(HitLayer::Overlay, painted, painted, target, spec);
     Some(painted)
 }
@@ -340,7 +345,7 @@ impl Picker {
             .saturating_sub(3)
             .min((self.visible_rows().len() + 13).min(24) as u16);
         if width < 5 || height == 0 {
-            let _ = render_picker_close(frame, area, &source, theme, hits);
+            let _ = render_picker_close(frame, area, &source, true, theme, hits);
             return;
         }
         let panel = Rect::new(
@@ -364,7 +369,7 @@ impl Picker {
             ),
             panel,
         );
-        let _ = render_picker_close(frame, panel, &source, theme, hits);
+        let _ = render_picker_close(frame, panel, &source, true, theme, hits);
         if width < 34 || height < 5 {
             return;
         }

@@ -805,6 +805,11 @@ impl AddForm {
         matches!(self.check, None | Some(Check::Failed { .. }))
     }
 
+    /// No address is typed and nothing runs, so closing the form loses nothing.
+    pub(crate) fn untouched(&self) -> bool {
+        self.address.text().is_empty() && self.editable()
+    }
+
     /// Enter would add: nothing runs, and a failure that offers no retry was answered by an edit.
     pub(crate) const fn can_submit(&self) -> bool {
         match &self.check {

@@ -172,15 +172,18 @@ pub(super) fn render(
         render_hints(frame, status, view, locale, theme);
     }
     hits.record(HitLayer::OverlaySurface, dialog, HitTarget::OverlaySurface);
-    render_close(frame, dialog, token, theme, hits);
+    let holds_draft = matches!(view, View::Page(page) if page.holds_draft());
+    render_close(frame, dialog, token, !holds_draft, theme, hits);
     ModalPresentation::Presented(draw)
 }
 
-/// The `[x]` on the frame's top edge; a press outside the dialog closes it the same way.
+/// The `[x]` on the frame's top edge; a press outside the dialog closes it the same way unless
+/// something typed would be lost.
 fn render_close(
     frame: &mut Frame<'_>,
     dialog: Rect,
     token: crate::native_settings::Token,
+    dismiss_outside: bool,
     theme: &Theme,
     hits: &mut HitMapBuilder,
 ) {
@@ -212,8 +215,10 @@ fn render_close(
         theme,
     );
     if painted == Some(rect) {
-        hits.record_interaction(HitLayer::Overlay, rect, rect, target.clone(), spec);
-        hits.record_overlay_dismissal(&target);
+        if dismiss_outside {
+            hits.record_overlay_dismissal(&target);
+        }
+        hits.record_interaction(HitLayer::Overlay, rect, rect, target, spec);
     }
 }
 

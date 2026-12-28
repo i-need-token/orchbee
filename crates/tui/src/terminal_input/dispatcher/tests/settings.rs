@@ -625,6 +625,23 @@ fn a_press_outside_the_settings_dialog_closes_it() {
     assert!(forwarded_bytes(&port.calls).is_empty());
 }
 
+/// A press outside keeps what is typed in a row's editor and not applied yet.
+#[test]
+fn a_press_outside_settings_never_drops_typed_text() {
+    let mut port = foreground_editor();
+    let (mut dispatcher, mut view) = capturing(&mut port);
+    let map = render_settings_map(&dispatcher, &mut port, 140, 40);
+    dispatcher.publish_hit_map(map);
+    dispatch_all(&mut dispatcher, &mut view, &mut port, b"#1");
+    let map = render_settings_map(&dispatcher, &mut port, 140, 40);
+    dispatcher.publish_hit_map(map);
+    dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;1;1M");
+    dispatch_all(&mut dispatcher, &mut view, &mut port, b"\x1b[<0;1;1m");
+    assert!(port.editor.visible());
+    assert_eq!(page(&port).text(), Some(("#1", 2)));
+    assert!(forwarded_bytes(&port.calls).is_empty());
+}
+
 /// Enter on About's Updates row reaches the port through the dispatcher: it asks for a check while
 /// no version is offered, runs the Update control's switch once one is, and asks for nothing while
 /// a run is under way or none can run; nothing reaches a pane.

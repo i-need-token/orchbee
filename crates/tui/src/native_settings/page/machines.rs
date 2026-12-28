@@ -246,6 +246,21 @@ impl Machines {
 }
 
 impl PageState {
+    /// What the editor of the shown machine's name or custom color opens on.
+    pub(in crate::native_settings) fn machine_editor_text(
+        &self,
+        machines: &Machines,
+        row: Row,
+    ) -> Option<String> {
+        let machine = machines.machine(self.machines.machine.as_deref())?;
+        match (row, machine.color) {
+            (Row::MachineName, _) => Some(machine.label.clone()),
+            (Row::MachineColor, color @ MachineColor::Custom(_)) => Some(color.to_string()),
+            (Row::MachineColor, MachineColor::Preset(_)) => Some("#".to_owned()),
+            _ => None,
+        }
+    }
+
     /// Whether `Esc` clears the Machines list's filter: the list shows and the filter holds a
     /// query.
     pub(in crate::native_settings) fn machine_query_clears(&self) -> bool {
@@ -606,14 +621,9 @@ impl Editor {
         let State::Open(page) = &mut self.state else {
             return;
         };
-        let start = match self
-            .machines
-            .machine(page.machines.machine.as_deref())
-            .map(|machine| machine.color)
-        {
-            Some(color @ MachineColor::Custom(_)) => color.to_string(),
-            _ => "#".to_owned(),
-        };
+        let start = page
+            .machine_editor_text(&self.machines, Row::MachineColor)
+            .unwrap_or_default();
         if let Some(limit) = Row::MachineColor.text_limit() {
             page.text = Some(LineEditor::new(start, LengthLimit::Bytes(limit)));
             page.invalid = false;

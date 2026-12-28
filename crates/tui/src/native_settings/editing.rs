@@ -1,13 +1,32 @@
 //! Keys, clicks and wheel turns on the page. A change on a category's row becomes one edit the
 //! Server applies at once; the launch-profile editor applies its catalog when it closes.
 use super::{
-    AdjustmentStep, Category, Choice, ChoicePicker, Control, Edit, Editor, Page, Pane, Row, State,
-    Submission, Token, changes::Change, rows::KeyControl, values,
+    AdjustmentStep, Category, Choice, ChoicePicker, Control, Edit, Editor, Page, PageView, Pane,
+    Row, State, Submission, Token, changes::Change, rows::KeyControl, values,
 };
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor};
 use orchbee_workbench_protocol::{
     SettingChange, SettingPath, SettingScalar, SettingValue, UserLaunchField, UserSettingsValues,
 };
+
+impl PageView<'_> {
+    /// Typed text or an edited launch profile waits to be applied, so a press outside Settings
+    /// closes nothing.
+    pub(crate) fn holds_draft(self) -> bool {
+        let page = self.state;
+        let typed = page.text.as_ref().is_some_and(|typed| {
+            page.row != Row::FindMachine
+                && page
+                    .machine_editor_text(self.machines, page.row)
+                    .or_else(|| values::text(page))
+                    .as_deref()
+                    != Some(typed.text())
+        });
+        typed
+            || (page.page == Page::Profiles
+                && page.values.launch_profiles != page.confirmed.values.launch_profiles)
+    }
+}
 
 impl Editor {
     /// One key's edit. Keys act on the state the keys before them left, so every key of a packet

@@ -567,9 +567,10 @@ impl Picker {
     ) -> bool {
         let area = frame.area();
         let width = area.width.saturating_sub(4).min(72);
-        let (title, rows) = match self.manage().page() {
+        let (title, untouched, rows) = match self.manage().page() {
             Page::Add(form) => (
                 locale.machine_manage_text(ManageText::AddTitle),
+                form.untouched(),
                 // The line on the machine's updates, five lines for a check's outcome, and room
                 // for the color list below the address, a typed custom color's problem included,
                 // when no host is listed.
@@ -582,7 +583,7 @@ impl Picker {
         };
         let height = area.height.saturating_sub(3).min(rows);
         if width < 34 || height < 6 {
-            let _ = render_picker_close(frame, area, source, theme, hits);
+            let _ = render_picker_close(frame, area, source, untouched, theme, hits);
             return true;
         }
         let panel = Rect::new(
@@ -595,7 +596,7 @@ impl Picker {
             crate::tui_render::titled_overlay(theme, Padding::ZERO, title, panel.width),
             panel,
         );
-        let _ = render_picker_close(frame, panel, source, theme, hits);
+        let _ = render_picker_close(frame, panel, source, untouched, theme, hits);
         let inner = panel.inner(Margin::new(2, 1));
         match self.manage().page() {
             Page::Add(form) => self.render_add(frame, inner, form, source, locale, theme, hits),
@@ -939,12 +940,16 @@ impl Picker {
         };
         let dismiss = picker_interaction(source, PickerAction::Close);
         match self.manage().page() {
-            Page::Rename { name, .. } => {
+            Page::Rename { machine, name } => {
                 hits.start_modal();
                 let field = Rect::new(row.x + 1, row.y, row.width.saturating_sub(2), 1);
                 frame.render_widget(Clear, field);
                 render_field(frame, field, name, None, true, theme);
-                if let Some((target, _)) = &dismiss {
+                let unchanged = self
+                    .manage()
+                    .record(machine)
+                    .is_some_and(|record| record.label == name.text());
+                if let Some((target, _)) = dismiss.as_ref().filter(|_| unchanged) {
                     hits.record_overlay_dismissal(target);
                 }
             }
