@@ -539,6 +539,9 @@ export class DesktopServerClientApplication {
 				// A document behind other windows still has to keep its terminal current.
 				backgroundThrottling: false,
 				contextIsolation: true,
+				// Lets the window draw its own HTML into a canvas, as Chrome does without it from version
+				// 157 on: a conversation falls off its Agent's terminal as a sheet with that page on it.
+				enableBlinkFeatures: 'CanvasDrawElement',
 				nodeIntegration: false,
 				preload: options.preloadPath,
 				sandbox: true,

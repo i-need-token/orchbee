@@ -168,7 +168,7 @@ import {
 	type ProjectedPromptNavigationDirection,
 } from './projected-prompt-navigation';
 import { cropLiveGrid, type LiveCrop } from './cropLiveGrid';
-import { offerTerminalPicture, type TerminalPicture } from './terminal-picture';
+import { offerTerminalPicture } from './terminal-picture';
 import { trailingBlankRowsToTrim } from './trailingBlankRowsToTrim';
 import { TrailingBlankRowsTrim } from './TrailingBlankRowsTrim';
 
@@ -1198,8 +1198,6 @@ export class ProjectedTerminal {
 	#linkLookupActive = false;
 	#pendingLinkPoint: PendingLinkPoint | undefined;
 	#openingPresentationSnapshot: ProjectedTerminalPresentationSnapshot | undefined;
-	/** How often the terminal has drawn what it shows. */
-	#paints = 0;
 	#pendingExit: TerminalExited | undefined;
 	#latestExitFinalRevision: bigint | undefined;
 	#frameConnectionTerminal = false;
@@ -3757,7 +3755,6 @@ export class ProjectedTerminal {
 
 	/** Draws what shows; false when that failed, which the terminal's error listeners hear. */
 	#paint(renderer: WebGPURenderer, forceAll: boolean): boolean {
-		this.#paints += 1;
 		try {
 			const visibleStore = this.#visibleStore();
 			const openingPresentationSnapshot =
@@ -3788,23 +3785,17 @@ export class ProjectedTerminal {
 		}
 	}
 
-	/** Draws what shows once more, for the task that takes its picture; null with nothing to show. */
-	#drawPicture(): TerminalPicture | null {
+	/** Draws what shows once more, for the task that takes its picture; false with nothing to show. */
+	#drawPicture(): boolean {
 		const renderer = this.#renderer;
-		if (this.#isDisposed() || renderer === undefined) return null;
-		if (renderer.getBackend() === 'uninitialized') return null;
+		if (this.#isDisposed() || renderer === undefined) return false;
+		if (renderer.getBackend() === 'uninitialized') return false;
 		if (this.#visibleStore().metadata === null) {
 			// Until the first live frame the terminal shows its opening one, which is drawn only once.
 			this.#openingPresentationSnapshot ??= this.#lastPresentedSnapshot;
-			if (this.#openingPresentationSnapshot === undefined) return null;
+			if (this.#openingPresentationSnapshot === undefined) return false;
 		}
-		if (!this.#paint(renderer, false)) return null;
-		const paint = this.#paints;
-		return {
-			cellHeight: renderer.charHeight,
-			cellWidth: renderer.charWidth,
-			isCurrent: () => this.#paints === paint,
-		};
+		return this.#paint(renderer, false);
 	}
 
 	#flushOpeningFrameAcknowledgement(): void {

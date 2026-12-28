@@ -1,8 +1,8 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { prepareDust } from '../dust/prepareDust';
-import { ViewChange } from '../ViewChange';
+import { prepareSheet } from '../sheet/prepareSheet';
+import { ViewChange, type KeptFall } from '../ViewChange';
 
 type AgentView = 'conversation' | 'terminal';
 
@@ -18,22 +18,25 @@ export interface ViewChangesSource {
 }
 
 /** Plays each change of the Panel's view over it, one at a time, for as long as the Panel stands. */
-export function useViewChanges({ control, presentationId, subscribeSwitches }: ViewChangesSource): {
-	readonly layer: React.RefObject<HTMLDivElement | null>;
-	readonly tint: React.RefObject<HTMLDivElement | null>;
-} {
+export function useViewChanges({
+	control,
+	presentationId,
+	subscribeSwitches,
+}: ViewChangesSource): React.RefObject<HTMLDivElement | null> {
 	const layer = React.useRef<HTMLDivElement>(null);
-	const tint = React.useRef<HTMLDivElement>(null);
 	const controlNow = useMemoizedFn(control);
 	React.useEffect(() => {
 		let change: ViewChange | null = null;
-		if (layer.current !== null) prepareDust(layer.current.ownerDocument);
-		const stop = subscribeSwitches((switched, view) => {
-			if (switched !== presentationId || layer.current === null || tint.current === null) return;
+		let kept: KeptFall | null = null;
+		if (layer.current !== null) prepareSheet(layer.current.ownerDocument);
+		const stop = subscribeSwitches((switched, to) => {
+			if (switched !== presentationId || layer.current === null) return;
+			if (change?.turn(to) === true) return;
 			change?.end();
 			change = null;
 			try {
-				change = ViewChange.start({ layer: layer.current, tint: tint.current }, view, controlNow());
+				change = ViewChange.start({ control: controlNow(), kept, layer: layer.current, to });
+				kept = change?.kept ?? kept;
 			} catch (error) {
 				// The Panel shows the other view all the same, plainly.
 				reportError(error);
@@ -44,5 +47,5 @@ export function useViewChanges({ control, presentationId, subscribeSwitches }: V
 			change?.end();
 		};
 	}, [controlNow, presentationId, subscribeSwitches]);
-	return { layer, tint };
+	return layer;
 }

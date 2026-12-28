@@ -46,7 +46,6 @@ export type {
 	ProjectedTerminalSideEffectResult,
 	ProjectedTerminalThemePreparationResult,
 	ProjectedTerminalThemeReadinessResult,
-	TerminalPicture,
 } from './projected';
 
 export { TerminalBufferRowDetail } from './buffer-rows';

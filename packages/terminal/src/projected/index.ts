@@ -42,4 +42,4 @@ export {
 	type ProjectedTerminalThemeReadinessResult,
 	type ProjectedRowsResult,
 } from './projected-terminal';
-export { drawTerminalPicture, type TerminalPicture } from './terminal-picture';
+export { drawTerminalPicture } from './terminal-picture';

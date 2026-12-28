@@ -1,139 +1,163 @@
-import { drawTerminalPicture, type TerminalPicture } from '@orchbee/terminal';
+import { drawTerminalPicture } from '@orchbee/terminal';
 
-import { DustPainter } from './dust/DustPainter';
-import { dustTimes } from './dust/dustTimes';
-import type { DustBox, DustColor, DustScene } from './dust/dust-types';
-import { isDark } from './dust/isDark';
+import { SheetFall } from './sheet/SheetFall';
+import { SheetPainter } from './sheet/SheetPainter';
+import type { SheetColor } from './sheet/sheet-types';
 import { copyOfView } from './utils/copyOfView';
-import { evenLines } from './utils/evenLines';
-import { linesInSight } from './utils/linesInSight';
-import { groundOf, shownShares } from './utils/shown-shares';
+import { groundOf } from './utils/groundOf';
 
 /** The most of a frame's time a change takes in: a busy moment slows it rather than cutting it. */
 const FRAME_MS = 34;
-/** How far a change is as its first frame shows, so that a press is answered at once. */
-const FIRST_MS = 12;
-/** How far it goes before the terminal's picture is there, and the longest it waits for that. */
-const HELD_MS = 40;
-const PICTURE_WAIT_MS = 600;
-/** Until when the pieces can still turn to the lines of a conversation that has just come. */
-const LINES_BY_MS = 80;
-/** How long after the front has passed everything the last of a conversation that leaves is covered. */
-const COVERED_AFTER_MS = 70;
-/** How strongly a conversation that comes shows in the theme color, and how long that takes to fade. */
-const TINT = 0.9;
-const TINT_FADE_MS = 340;
+/** How much faster than it fell the sheet is hung again. */
+const HANGING_SPEED = 1.15;
+/** How long the sheet takes to turn around when the person switches back while it moves. */
+const TURNING_MS = 70;
+/** How far into its fall a sheet waits, in seconds, while the terminal behind it shows nothing. */
+const HELD_S = 0.07;
+/** The longest a sheet waits, for that terminal or for the page that is to show on it. */
+const WAIT_MS = 600;
+/** How long a conversation that comes is given to show its first text. */
+const EMPTY_MS = 120;
 /** The longest a change stays over the Panel, as in a window that has gone out of sight. */
 const LIMIT_MS = 3000;
 
-/** Where a change is drawn: `layer` over the Panel's view, which stands right before `tint`. */
-interface ViewChangePlaces {
+type AgentView = 'conversation' | 'terminal';
+
+/** The last sheet that fell in a Panel, for the next one of its size. */
+export interface KeptFall {
+	readonly fall: SheetFall;
+	readonly height: number;
+	readonly origin: number;
+	readonly width: number;
+}
+
+/** A change to start: over which Panel, to which view, and from where. */
+interface ViewChangeStart {
+	/** The control that was pressed, beside which the sheet comes loose; null where none shows. */
+	readonly control: Element | null;
+	readonly kept: KeptFall | null;
+	/** Lies over the Panel's view, right after it. */
 	readonly layer: HTMLElement;
-	/** Colors the conversation's text as it comes. */
-	readonly tint: HTMLElement;
+	readonly to: AgentView;
 }
 
 /** The Panel's view as it is now. */
-function viewOf({ tint }: ViewChangePlaces): HTMLElement | null {
-	const view = tint.previousElementSibling;
+function viewOf(layer: HTMLElement): HTMLElement | null {
+	const view = layer.previousElementSibling;
 	return view instanceof HTMLElement ? view : null;
 }
 
+/** How fast the fall runs on the way to a view, once the sheet moves. */
+function speedTo(view: AgentView): number {
+	return view === 'terminal' ? 1 : -HANGING_SPEED;
+}
+
+/** Whether a terminal in `view` shows something, which its canvases then hold until the task ends. */
+function drawTerminals(view: HTMLElement): boolean {
+	let shows = false;
+	for (const canvas of view.querySelectorAll('canvas')) {
+		if (!canvas.checkVisibility({ visibilityProperty: true })) continue;
+		if (drawTerminalPicture(canvas)) shows = true;
+	}
+	return shows;
+}
+
 /**
- * One change of a Panel between its Agent's terminal and its conversation. The Panel shows the other
- * view at once, which takes the keys and the pointer from then on, and the change plays over it: a
- * front runs out from the control that was pressed, and behind it the letters of the one view break
- * into dust that settles as the text of the other.
+ * One change of a Panel between its Agent's terminal and its conversation. The conversation hangs
+ * before the terminal like a sheet of cloth: it comes loose beside the control that was pressed and
+ * falls, and it is hung again the same way back; it turns around where it is when the person switches
+ * back meanwhile. The Panel shows the other view at once, which takes the keys and the pointer from
+ * then on, and the sheet moves over it.
  */
 export class ViewChange {
-	/** What the conversation that leaves showed, until dust has taken all of it. */
-	#copy: HTMLElement | null = null;
+	/** What fell or was hung, for the next change of this Panel. */
+	readonly kept: KeptFall;
+	/** How far into its fall the sheet is, in seconds, once its page is on it. */
+	#at = 0;
+	/** Whether the Panel shows its terminal behind the sheet, or was given long enough to. */
+	#behind = false;
+	/** The conversation as it showed, until the sheet lies over it. */
+	#cover: HTMLElement | null = null;
 	#ended = false;
 	#frame = 0;
-	/** The conversation that comes, once the Panel shows it. */
-	#coming: HTMLElement | null = null;
 	#last: number | null = null;
-	readonly #limit: ReturnType<typeof setTimeout>;
-	#lined = false;
-	#now = 0;
-	readonly #painter: DustPainter;
-	/** The ground of the view that leaves. */
-	#left: DustColor = [0, 0, 0];
-	/** The terminal's picture that the letters come from. */
-	#picture: TerminalPicture | null = null;
-	readonly #place: DOMRectReadOnly;
-	readonly #places: ViewChangePlaces;
+	readonly #layer: HTMLElement;
+	/** The view that leaves, which the Panel may still show as the change begins. */
+	#leaving: HTMLElement;
+	#limit: ReturnType<typeof setTimeout> | undefined;
+	/** The page that is to be on the sheet, until it is. */
+	#page: HTMLElement | null = null;
+	readonly #painter: SheetPainter;
+	readonly #points: Float32Array;
 	readonly #sizes: ResizeObserver;
+	/** How fast the fall runs: backwards as the sheet is hung. */
+	#speed: number;
 	#started: number | null = null;
-	readonly #times: ReturnType<typeof dustTimes>;
-	readonly #to: DustScene['to'];
+	#taken = false;
+	#to: AgentView;
+	/** The terminal as it showed, for as long as the Panel shows none behind the sheet. */
+	#wall: HTMLElement | null = null;
 
 	private constructor(
-		places: ViewChangePlaces,
+		{ layer, to }: ViewChangeStart,
+		leaving: HTMLElement,
 		place: DOMRectReadOnly,
-		painter: DustPainter,
-		scene: DustScene,
+		painter: SheetPainter,
+		kept: KeptFall,
 	) {
+		this.kept = kept;
+		this.#layer = layer;
+		this.#leaving = leaving;
 		this.#painter = painter;
-		this.#place = place;
-		this.#places = places;
-		this.#times = dustTimes(place.width, place.height, scene.origin);
-		this.#to = scene.to;
-		this.#limit = setTimeout(() => this.end(), LIMIT_MS);
+		this.#points = new Float32Array(kept.fall.columns * kept.fall.rows * 3);
+		this.#speed = speedTo(to);
+		this.#to = to;
+		this.#limitTime();
 		this.#sizes = new ResizeObserver(() => {
-			const { height, width } = places.layer.getBoundingClientRect();
+			const { height, width } = layer.getBoundingClientRect();
 			if (height !== place.height || width !== place.width) this.end();
 		});
 	}
 
 	/**
-	 * Starts the change to a view just before the Panel shows it, from where `control` stands. Null
-	 * where the Panel changes plainly: the person wants no motion, the Panel is out of sight or drawn
-	 * smaller than it is, or there is nothing to draw with.
+	 * Starts a change just before the Panel shows the other view. Null where the Panel changes plainly:
+	 * the person wants less motion, the Panel is out of sight or drawn smaller than it is, or the
+	 * browser cannot put a page on a sheet.
 	 */
-	static start(
-		places: ViewChangePlaces,
-		to: DustScene['to'],
-		control: Element | null,
-	): ViewChange | null {
-		const { layer } = places;
-		const document = layer.ownerDocument;
-		const view = viewOf(places);
+	static start(start: ViewChangeStart): ViewChange | null {
+		const { control, kept, layer } = start;
+		const view = viewOf(layer);
 		const place = layer.getBoundingClientRect();
 		if (
 			view === null ||
 			layer.offsetWidth === 0 ||
 			Math.abs(layer.offsetWidth - place.width) > 1 ||
-			document.visibilityState !== 'visible' ||
+			layer.ownerDocument.visibilityState !== 'visible' ||
 			!layer.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
 			matchMedia('(prefers-reduced-motion: reduce)').matches
 		) {
 			return null;
 		}
-		const pixelRatio = devicePixelRatio;
-		const pixels = (from: number, until: number): number =>
-			Math.round(until * pixelRatio) - Math.round(from * pixelRatio);
-		const from = control?.getBoundingClientRect();
-		const scene: DustScene = {
-			accent: shownShares(document, [getComputedStyle(layer).color]),
-			deviceHeight: pixels(place.top, place.bottom),
-			deviceWidth: pixels(place.left, place.right),
-			origin:
-				from === undefined || from.width === 0
-					? { left: place.width, top: 0 }
-					: {
-							left: from.left + from.width / 2 - place.left,
-							top: from.top + from.height / 2 - place.top,
-						},
-			pixelRatio,
-			to,
-		};
-		const painter = DustPainter.begin(document);
+		const painter = SheetPainter.begin(layer.ownerDocument, devicePixelRatio);
 		if (painter === null) return null;
-		const change = new ViewChange(places, place, painter, scene);
+		const { height, width } = place;
+		const pressed = control?.getBoundingClientRect();
+		const middle =
+			pressed === undefined || pressed.width === 0
+				? width
+				: pressed.left + pressed.width / 2 - place.left;
+		const origin = Math.round(Math.min(width, Math.max(0, middle)));
+		const same = kept?.height === height && kept.origin === origin && kept.width === width;
+		const change = new ViewChange(
+			start,
+			view,
+			place,
+			painter,
+			same ? kept : { fall: new SheetFall(width, height, origin), height, origin, width },
+		);
 		let started = false;
 		try {
-			started = painter.setScene(scene) && change.#leave(view);
+			started = change.#leave(view, place);
 		} finally {
 			if (!started) change.end();
 		}
@@ -147,121 +171,140 @@ export class ViewChange {
 		cancelAnimationFrame(this.#frame);
 		clearTimeout(this.#limit);
 		this.#sizes.disconnect();
-		this.#copy?.remove();
+		this.#cover?.remove();
+		this.#wall?.remove();
 		this.#painter.dispose();
-		this.#places.tint.hidden = true;
+	}
+
+	/**
+	 * Turns the moving sheet around just before the Panel shows the view it came from; false when the
+	 * change is over or has not begun to move, so that another one is to start.
+	 */
+	turn(to: AgentView): boolean {
+		const view = this.#coming();
+		if (this.#ended || !this.#taken || to === this.#to || view === null) return false;
+		if (to === 'conversation' && this.#wall === null) {
+			if (!this.#putWall(view)) return false;
+			this.#layer.append(this.#painter.canvas);
+		}
+		this.#behind = false;
+		this.#leaving = view;
+		this.#started = null;
+		this.#to = to;
+		this.#limitTime();
+		return true;
+	}
+
+	#limitTime(): void {
+		clearTimeout(this.#limit);
+		this.#limit = setTimeout(() => this.end(), LIMIT_MS);
 	}
 
 	/** Puts what shows now over the Panel, before its view goes; false with nothing to show. */
-	#leave(view: HTMLElement): boolean {
-		const { layer, tint } = this.#places;
-		const { height, width } = this.#place;
+	#leave(view: HTMLElement, place: DOMRectReadOnly): boolean {
+		const { canvas } = this.#painter;
+		canvas.addEventListener('webglcontextlost', () => this.end());
+		canvas.addEventListener('paint', this.#takePage);
 		if (this.#to === 'conversation') {
-			const terminal = this.#takePicture(view);
-			if (terminal === null) return false;
-			this.#left = groundOf(terminal);
-			this.#painter.setLines(evenLines(width, height));
-			tint.style.opacity = String(TINT);
-			tint.hidden = false;
+			if (!this.#putWall(view)) return false;
 		} else {
-			const lines = linesInSight(view, this.#place);
-			this.#painter.setLines(lines.length === 0 ? evenLines(width, height) : lines);
-			this.#copy = copyOfView(view, layer);
-			if (this.#copy === null) return false;
-			this.#left = groundOf(view);
+			const ground = groundOf(view);
+			this.#cover = copyOfView(view, this.#layer, ground);
+			if (this.#cover === null || !this.#dress(view, ground, place)) return false;
 		}
-		this.#painter.setGrounds(this.#left, this.#left);
-		this.#painter.canvas.addEventListener('webglcontextlost', () => this.end());
-		this.#painter.draw(0);
-		layer.append(this.#painter.canvas);
-		this.#sizes.observe(layer);
+		this.#sizes.observe(this.#layer);
 		this.#frame = requestAnimationFrame(this.#step);
 		return true;
 	}
 
+	/** Puts a still of the terminal in `view` over the Panel; false while it shows nothing. */
+	#putWall(view: HTMLElement): boolean {
+		this.#wall = drawTerminals(view) ? copyOfView(view, this.#layer, groundOf(view)) : null;
+		return this.#wall !== null;
+	}
+
+	/** Has the browser paint a copy of the conversation in `view` for the sheet; false if it cannot. */
+	#dress(view: HTMLElement, ground: SheetColor, place: DOMRectReadOnly): boolean {
+		const pixels = (from: number, until: number): number =>
+			Math.round(until * devicePixelRatio) - Math.round(from * devicePixelRatio);
+		const ready = this.#painter.setScene({
+			deviceHeight: pixels(place.top, place.bottom),
+			deviceWidth: pixels(place.left, place.right),
+			ground,
+			pixelRatio: devicePixelRatio,
+		});
+		if (!ready) return false;
+		this.#layer.append(this.#painter.canvas);
+		this.#page = copyOfView(view, this.#painter.canvas, ground);
+		return this.#page !== null;
+	}
+
+	/** Takes the page the browser has just painted onto the sheet, once. */
+	readonly #takePage = (): void => {
+		if (this.#page === null || this.#ended) return;
+		this.#painter.takePicture(this.#page);
+		this.#page.remove();
+		this.#page = null;
+		this.#taken = true;
+		if (this.#to === 'conversation') this.#at = this.kept.fall.duration;
+		this.#show();
+	};
+
 	readonly #step = (time: number): void => {
 		let goesOn = false;
 		try {
-			goesOn = this.#draw(time);
+			goesOn = this.#goOn(time);
 		} finally {
 			if (goesOn) this.#frame = requestAnimationFrame(this.#step);
 			else this.end();
 		}
 	};
 
-	/** Draws the change as it stands in the frame at `time`; false once it is over. */
-	#draw(time: number): boolean {
+	/** The view that comes, once the Panel shows it. */
+	#coming(): HTMLElement | null {
+		const view = viewOf(this.#layer);
+		return view === this.#leaving ? null : view;
+	}
+
+	/** Moves the sheet to where it is in the frame at `time`; false once it has fallen or hangs. */
+	#goOn(time: number): boolean {
 		this.#started ??= time;
-		const passed = this.#last === null ? FIRST_MS : Math.min(FRAME_MS, time - this.#last);
+		const passed = this.#last === null ? 0 : Math.min(FRAME_MS, time - this.#last);
 		this.#last = time;
-		const view = viewOf(this.#places);
-		if (this.#to === 'conversation') {
-			this.#now += passed;
-			if (view !== null) this.#meet(view);
-			const fading = (this.#now - this.#times.sweep) / TINT_FADE_MS;
-			this.#places.tint.style.opacity = String(TINT * Math.min(1, Math.max(0, 1 - fading)));
-		} else {
-			// The front sets out at once and waits, a short way on, for the letters it is to bring home,
-			// which stay those the terminal shows while its Agent goes on writing.
-			if (view !== null && this.#picture?.isCurrent() !== true) this.#fetch(view);
-			if (this.#picture === null && time - this.#started > PICTURE_WAIT_MS) return false;
-			this.#now += passed;
-			if (this.#picture === null) this.#now = Math.min(this.#now, HELD_MS);
-			if (this.#now > this.#times.sweep + COVERED_AFTER_MS) this.#copy?.remove();
+		const waited = time - this.#started;
+		const view = this.#coming();
+		if (!this.#taken) {
+			if (this.#page === null && view !== null && this.#to === 'conversation') {
+				const ready = waited > EMPTY_MS || view.innerText.trim() !== '';
+				const place = this.#layer.getBoundingClientRect();
+				if (ready && !this.#dress(view, groundOf(view), place)) return false;
+			}
+			return waited < WAIT_MS;
 		}
-		if (this.#now >= this.#times.whole) return false;
-		this.#painter.draw(this.#now);
+		// The sheet lies where the copy beneath it showed the same until this frame.
+		this.#cover?.remove();
+		this.#cover = null;
+		if (this.#to === 'terminal' && !this.#behind && (this.#wall !== null || this.#at >= HELD_S)) {
+			this.#behind = (view !== null && drawTerminals(view)) || waited > WAIT_MS;
+			if (this.#behind) {
+				this.#wall?.remove();
+				this.#wall = null;
+			} else if (this.#wall === null) {
+				return true;
+			}
+		}
+		const speed = speedTo(this.#to);
+		this.#speed = speed + (this.#speed - speed) * Math.exp(-passed / TURNING_MS);
+		this.#at += (this.#speed * passed) / 1000;
+		return this.#show();
+	}
+
+	/** Draws the sheet as it is now; false once it has fallen or hangs. */
+	#show(): boolean {
+		const { fall } = this.kept;
+		const falls = fall.readAt(this.#at, this.#points);
+		if (this.#to === 'terminal' ? !falls : this.#at <= 0 && this.#speed < 0) return false;
+		this.#painter.draw(this.#points, fall.columns, fall.rows);
 		return true;
-	}
-
-	/** Takes in the conversation that comes, and the lines of its text as soon as it shows some. */
-	#meet(view: HTMLElement): void {
-		if (this.#coming === null) {
-			this.#coming = view;
-			const sheet = groundOf(view);
-			this.#painter.setGrounds(this.#left, sheet);
-			this.#places.tint.toggleAttribute('data-dark', isDark(sheet));
-		}
-		if (this.#lined || this.#now > LINES_BY_MS) return;
-		const lines = linesInSight(view, this.#place);
-		if (lines.length === 0) return;
-		this.#lined = true;
-		this.#painter.setLines(lines);
-	}
-
-	/** Fetches the letters of the terminal that comes, once it shows some. */
-	#fetch(view: HTMLElement): void {
-		const terminal = this.#takePicture(view);
-		if (terminal !== null) this.#painter.setGrounds(groundOf(terminal), this.#left);
-	}
-
-	/** Takes the picture of the terminal in `view`, which it answers; null while none shows. */
-	#takePicture(view: HTMLElement): HTMLCanvasElement | null {
-		for (const canvas of view.querySelectorAll('canvas')) {
-			if (!canvas.checkVisibility({ visibilityProperty: true })) continue;
-			const picture = drawTerminalPicture(canvas);
-			if (picture === null) continue;
-			this.#picture = picture;
-			this.#painter.setPicture(canvas, this.#frameOf(canvas), {
-				height: picture.cellHeight,
-				width: picture.cellWidth,
-			});
-			return canvas;
-		}
-		return null;
-	}
-
-	/** Where a terminal's canvas stands in the drawing, to the device pixel. */
-	#frameOf(canvas: HTMLCanvasElement): DustBox {
-		const pixelRatio = devicePixelRatio;
-		const { left, top } = canvas.getBoundingClientRect();
-		const along = (at: number, start: number): number =>
-			(Math.round(at * pixelRatio) - Math.round(start * pixelRatio)) / pixelRatio;
-		return {
-			height: canvas.height / pixelRatio,
-			left: along(left, this.#place.left),
-			top: along(top, this.#place.top),
-			width: canvas.width / pixelRatio,
-		};
 	}
 }

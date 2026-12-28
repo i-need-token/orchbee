@@ -1,39 +1,27 @@
-/* Both lie over the Panel's view and under a child terminal's drawer, which stands after them. The tint
-   blends with the view itself, so it is no part of the layer, whose own order it would keep to. */
-.layer,
-.tint {
+/* Lies over the Panel's view and under a child terminal's drawer, which stands after it. */
+.layer {
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
+	overflow: hidden;
 	pointer-events: none;
 }
 
-/* A copy of the conversation lies in it as the conversation did in the Panel, and the drawing over
-   that. The color is the one the change glows in. */
-.layer {
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-	color: var(--ob-sys-color-action-primary);
-}
-
-.layer > :not(canvas) {
-	isolation: isolate;
-}
-
-.layer > canvas {
+/* What the Panel showed, and the drawing of the sheet over that. */
+.layer > * {
 	position: absolute;
 	inset: 0;
 	inline-size: 100%;
 	block-size: 100%;
 }
 
-/* The text of a conversation that comes shows in the theme color first, its ground as it is. */
-.tint {
-	background: var(--ob-sys-color-text-link);
-	mix-blend-mode: lighten;
-}
-
-.tint[data-dark] {
-	mix-blend-mode: darken;
+/* A copy of a view lies in its page as the view does in the Panel. A canvas lays out the page it
+   holds in the normal flow, whatever its position says. */
+.layer > div,
+.layer > canvas > div {
+	display: flex;
+	flex-direction: column;
+	isolation: isolate;
+	inline-size: 100%;
+	block-size: 100%;
 }

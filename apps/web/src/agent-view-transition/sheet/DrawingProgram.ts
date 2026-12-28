@@ -1,5 +1,5 @@
 /** One program of a drawing, with its uniforms by name. */
-export class DustProgram {
+export class DrawingProgram {
 	readonly #gl: WebGL2RenderingContext;
 	readonly #places = new Map<string, WebGLUniformLocation | null>();
 	readonly #program: WebGLProgram;
@@ -36,25 +36,19 @@ export class DustProgram {
 		);
 	}
 
-	/** Takes an attribute of two numbers from the buffer that is bound. */
-	readPairs(name: string): void {
-		const place = this.#gl.getAttribLocation(this.#program, name);
-		this.#gl.enableVertexAttribArray(place);
-		this.#gl.vertexAttribPointer(place, 2, this.#gl.FLOAT, false, 0, 0);
-	}
-
-	/** Sets a uniform of one to four numbers of the program in use. */
+	/** Sets a uniform of one to three numbers of the program in use. */
 	set(name: string, ...values: readonly number[]): void {
 		const place = this.#place(name);
 		if (values.length === 1) this.#gl.uniform1fv(place, values);
 		else if (values.length === 2) this.#gl.uniform2fv(place, values);
-		else if (values.length === 3) this.#gl.uniform3fv(place, values);
-		else this.#gl.uniform4fv(place, values);
+		else this.#gl.uniform3fv(place, values);
 	}
 
-	/** Sets a uniform of one whole number, such as a texture's unit, of the program in use. */
-	setWhole(name: string, value: number): void {
-		this.#gl.uniform1i(this.#place(name), value);
+	/** Sets a uniform of one or two whole numbers, such as a texture's unit, of the program in use. */
+	setWhole(name: string, ...values: readonly number[]): void {
+		const place = this.#place(name);
+		if (values.length === 1) this.#gl.uniform1iv(place, values);
+		else this.#gl.uniform2iv(place, values);
 	}
 
 	use(): void {
