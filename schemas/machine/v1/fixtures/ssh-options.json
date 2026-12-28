@@ -1,0 +1,25 @@
+{
+	"cases": [
+		{
+			"name": "hub-connect-ssh-options",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"connect\",\"id\":5,\"machine\":\"00112233445566778899aabbccddeeff\",\"origin\":\"user\",\"answers\":true,\"draft\":{\"connection\":{\"kind\":\"ssh\",\"target\":\"user@build-box.example\",\"options\":[\"-p\",\"2222\",\"-i\",\"~/.ssh/build key\",\"-o\",\"ServerAliveInterval=30\"]},\"session\":\"default\"}}"
+		},
+		{
+			"name": "hub-connect-ssh-option-of-no-bytes",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"connect\",\"id\":5,\"machine\":\"00112233445566778899aabbccddeeff\",\"origin\":\"user\",\"answers\":true,\"draft\":{\"connection\":{\"kind\":\"ssh\",\"target\":\"user@build-box.example\",\"options\":[\"-o\",\"\"]},\"session\":\"default\"}}"
+		},
+		{
+			"name": "hub-connect-ssh-options-at-their-limits",
+			"connection": "machine-hub",
+			"direction": "initiator",
+			"kind": "message",
+			"payload": "{\"type\":\"connect\",\"id\":5,\"machine\":\"00112233445566778899aabbccddeeff\",\"origin\":\"user\",\"answers\":true,\"draft\":{\"connection\":{\"kind\":\"ssh\",\"target\":\"user@build-box.example\",\"options\":[\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"-4\",\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]},\"session\":\"default\"}}"
+		}
+	]
+}

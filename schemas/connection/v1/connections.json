@@ -376,6 +376,12 @@
 			"sha256": "9ee5f7a34eb06067127e78e0efc930934b7a0e0c909605cd1ebedb485285adb6"
 		},
 		{
+			"path": "schemas/machine/v1/fixtures/ssh-options-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/ssh-options.json"
+		},
+		{
 			"path": "schemas/machine/v1/fixtures/tcp-invalid.json",
 			"sha256": "53f15a56829a29b06fdf07341f761937522cef380c8d791a979211dae9baebea"
 		},

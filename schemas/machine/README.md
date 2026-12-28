@@ -1059,6 +1059,8 @@ its `direction`, `initiator` or `acceptor`.
 | [`follow-invalid.json`](v1/fixtures/follow-invalid.json)               | Cases of capability `follow`, decoded with it and with `install`, held to the claim of `invalid.json`                                                                          |
 | [`tcp.json`](v1/fixtures/tcp.json)                                     | Cases of capability `tcp`, decoded with it, held to the claim of `valid.json`; decoded without it, each `open` is an unknown kind                                              |
 | [`tcp-invalid.json`](v1/fixtures/tcp-invalid.json)                     | Cases of capability `tcp`, decoded with it, held to the claim of `invalid.json`                                                                                                |
+| [`ssh-options.json`](v1/fixtures/ssh-options.json)                     | Cases of capability `ssh-options`, decoded with it, held to the claims of `valid.json` and `boundary.json`; decoded without it, each is refused at `record`                    |
+| [`ssh-options-invalid.json`](v1/fixtures/ssh-options-invalid.json)     | Cases of capability `ssh-options`, decoded with it, held to the claim of `invalid.json`                                                                                        |
 | [`sequences.json`](v1/fixtures/sequences.json)                         | Each is an ordered list of frames with their senders and the verdict of the receiving state machine: accepted, discarded, a reply it must send, or a violation at a named step |
 
 A sequence case names its `connection`, the `machine` under test, `initiator` or `acceptor`, and

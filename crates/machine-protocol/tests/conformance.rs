@@ -32,10 +32,13 @@ const FOLLOW_INVALID: &str =
     include_str!("../../../schemas/machine/v1/fixtures/follow-invalid.json");
 const TCP: &str = include_str!("../../../schemas/machine/v1/fixtures/tcp.json");
 const TCP_INVALID: &str = include_str!("../../../schemas/machine/v1/fixtures/tcp-invalid.json");
+const SSH_OPTIONS: &str = include_str!("../../../schemas/machine/v1/fixtures/ssh-options.json");
+const SSH_OPTIONS_INVALID: &str =
+    include_str!("../../../schemas/machine/v1/fixtures/ssh-options-invalid.json");
 
 /// The gates a fixture file's cases are decoded with: those of capability `install` for its own
-/// files, those of `install` and `follow` for the follow files, that of `tcp` for its own files,
-/// and none for every other, whose cases hold without them.
+/// files, those of `install` and `follow` for the follow files, those of `tcp` and `ssh-options`
+/// for their own files, and none for every other, whose cases hold without them.
 const INSTALL_GATES: Gates = Gates {
     install: true,
     follow: false,
@@ -53,6 +56,12 @@ const TCP_GATES: Gates = Gates {
     follow: false,
     tcp: true,
     ssh_options: false,
+};
+const SSH_OPTIONS_GATES: Gates = Gates {
+    install: false,
+    follow: false,
+    tcp: false,
+    ssh_options: true,
 };
 
 #[derive(Deserialize)]
@@ -136,6 +145,7 @@ fn valid_and_boundary_cases_decode_and_re_encode_to_an_equal_value() -> TestResu
         (INSTALL, INSTALL_GATES),
         (FOLLOW, FOLLOW_GATES),
         (TCP, TCP_GATES),
+        (SSH_OPTIONS, SSH_OPTIONS_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -203,6 +213,7 @@ fn every_invalid_case_is_refused_by_its_first_layer() -> TestResult {
         (INSTALL_INVALID, INSTALL_GATES),
         (FOLLOW_INVALID, FOLLOW_GATES),
         (TCP_INVALID, TCP_GATES),
+        (SSH_OPTIONS_INVALID, SSH_OPTIONS_GATES),
     ] {
         let fixtures: Cases = serde_json::from_str(source)?;
         assert!(!fixtures.cases.is_empty());
@@ -248,6 +259,15 @@ fn a_tcp_open_without_its_capability_is_an_unknown_kind() -> TestResult {
             "{} must be an unknown kind without `tcp`",
             case.name
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn ssh_options_without_their_capability_are_an_unknown_member() -> TestResult {
+    let fixtures: Cases = serde_json::from_str(SSH_OPTIONS)?;
+    for case in &fixtures.cases {
+        refuse::<Hub>(case, "record", Gates::NONE)?;
     }
     Ok(())
 }
