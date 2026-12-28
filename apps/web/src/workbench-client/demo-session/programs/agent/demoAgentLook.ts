@@ -393,7 +393,7 @@ const OPENCODE = {
 	warning: scheme(0xd6_8c_27, 0xf5_a7_42),
 } as const;
 /** opencode runs the model the person picks; this person picks Claude's, as Claude Code runs. */
-const OPENCODE_MODEL = 'Claude Opus 5.5 · Anthropic';
+const OPENCODE_MODEL = 'Claude Opus 5.6 · Anthropic';
 const OPENCODE_MUTED: DemoStyle = { foreground: OPENCODE.muted };
 const OPENCODE_TEXT: DemoStyle = { foreground: OPENCODE.text };
 /** The columns a session's tab takes in opencode's tab row. */
@@ -641,7 +641,7 @@ const claudeLook: DemoAgentLook = {
 		];
 		const text: readonly DemoLine[] = [
 			[span('Claude Code', BOLD), span(` v${CLAUDE_VERSION}`, DIM)],
-			[span('Opus 5.5 · Claude Max', DIM)],
+			[span('Opus 5.6 · Claude Max', DIM)],
 			[span(directory, DIM)],
 		];
 		return [
