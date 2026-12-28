@@ -99,7 +99,7 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.graph.picture':
 		'Orchbee 應用程式中，所有分支的提交畫成一張圖形，並開著一個分支的選單',
 	'website.home.machines.title': '其他電腦也能一起用',
-	'website.home.machines.lead': '能用 SSH 連上的機器都可以新增，上面的代理程式會列在同一份清單裡。',
+	'website.home.machines.lead': '能用 SSH 連上的機器都可以新增，上面的代理程式都在同一份清單裡。',
 	'website.home.machines.picture':
 		'Orchbee 應用程式中一個工作區的選單：有三台電腦可選，並顯示各自可用的 CPU、記憶體和磁碟',
 	'website.home.themes.title': '換成你的風格',

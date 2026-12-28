@@ -118,6 +118,13 @@
 	top: calc(-1 * var(--ob-ref-length-website-10));
 	left: 90%;
 }
+/* On the narrowest phones a long name reaches the page's edge, and so would the star beside it. */
+@media (max-width: 24rem) {
+	.third {
+		top: calc(-1 * var(--ob-ref-length-website-10));
+		left: 90%;
+	}
+}
 
 @keyframes twinkle {
 	from {
