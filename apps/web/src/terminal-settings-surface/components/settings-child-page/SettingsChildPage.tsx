@@ -10,6 +10,8 @@ import styles from './SettingsChildPage.module.css';
 
 interface SettingsChildPageProps {
 	readonly children: React.ReactNode;
+	/** The page holds typed values not yet saved, so a press beside Settings closes nothing. */
+	readonly holdsDraft?: boolean | undefined;
 	/** A saved machine's color, which the title, its name, is written in. */
 	readonly machineColor?: TerminalSettingsMachineColor | undefined;
 	/** Leaves the page; a page that edits several values commits them first. */
@@ -24,6 +26,7 @@ interface SettingsChildPageProps {
  */
 export function SettingsChildPage({
 	children,
+	holdsDraft = false,
 	machineColor,
 	onBack,
 	title,
@@ -31,7 +34,7 @@ export function SettingsChildPage({
 	const intl = useOrchbeeIntl();
 	// The title takes focus as the page opens, so a screen reader announces where Back leads from.
 	const titleReference = React.useRef<HTMLHeadingElement>(null);
-	const host = useSettingsChildPageEntry(onBack, titleReference);
+	const host = useSettingsChildPageEntry(onBack, titleReference, holdsDraft);
 	const page = (
 		<section aria-label={title} className={styles['root']} data-slot='settings-child-page'>
 			<Button className={styles['back']} size='sm' type='button' variant='ghost' onClick={onBack}>

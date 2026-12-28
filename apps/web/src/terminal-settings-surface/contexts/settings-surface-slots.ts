@@ -1,8 +1,10 @@
 import { createContext } from 'react';
 
-/** A child page open in place of its category: how Escape leaves it. */
+/** A child page open in place of its category: how Escape leaves it, and what a press beside loses. */
 export interface SettingsChildPageEntry {
 	readonly back: () => void;
+	/** Whether the page holds typed values not yet saved. */
+	readonly holdsDraft: () => boolean;
 }
 
 /**

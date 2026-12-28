@@ -146,6 +146,8 @@ interface TerminalLaunchProfileSettingsView {
 	readonly addProfile: AddProfileView;
 	readonly commandEditor: CommandEditorView;
 	readonly deleteAction: ConfirmableActionView;
+	/** The editor holds values not yet saved. */
+	readonly draftChanged: boolean;
 	readonly makeDefaultAction: ButtonActionView;
 	/** Whether the catalog differs from the product's single system-shell profile. */
 	readonly modified: boolean;
@@ -509,6 +511,7 @@ export function useTerminalLaunchProfileSettings(
 			}),
 		},
 		commandEditor,
+		draftChanged: JSON.stringify(draft) !== JSON.stringify(selectedProfileDraft),
 		deleteAction: deleteConfirmation
 			? {
 					cancelLabel: messages.cancel,

@@ -68,6 +68,7 @@ export function WorkbenchAgentStartDialog({
 
 	return (
 		<Dialog
+			disablePointerDismissal
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}

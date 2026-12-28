@@ -44,6 +44,7 @@ export function CreateProjectFolderDialog({
 	}, [failure]);
 	return (
 		<Dialog
+			disablePointerDismissal
 			open
 			onOpenChange={(open) => {
 				if (!open && !pending) onClose();

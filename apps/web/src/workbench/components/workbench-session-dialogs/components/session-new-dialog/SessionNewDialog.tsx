@@ -168,6 +168,7 @@ export function SessionNewDialog({
 
 	return (
 		<Dialog
+			disablePointerDismissal
 			onOpenChange={(open) => {
 				if (!open) onCancel();
 			}}

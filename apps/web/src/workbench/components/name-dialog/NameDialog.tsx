@@ -84,6 +84,7 @@ export function NameDialog({
 	}
 	return (
 		<Dialog
+			disablePointerDismissal
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}

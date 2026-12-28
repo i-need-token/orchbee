@@ -102,8 +102,10 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 			className={styles['backdrop']}
 			onKeyDown={page.onSurfaceKeyDown}
 			onPointerDown={(event) => {
-				// A press on the backdrop itself, not one that started inside the dialog, closes it.
-				if (event.target === event.currentTarget && event.button === 0) props.onRequestClose();
+				// A press on the backdrop itself, not one that started inside the dialog, closes it,
+				// unless a page there holds values not yet saved.
+				if (event.target !== event.currentTarget || event.button !== 0) return;
+				if (!page.holdsDraft()) props.onRequestClose();
 			}}
 		>
 			<div aria-hidden='true' className={styles['windowDragRegion']} />

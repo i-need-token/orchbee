@@ -226,10 +226,17 @@ clear.
 - End-align the footer and place the non-destructive cancel action before the primary action, so
   the primary action is last. A Dialog keeps its header close button when its footer has a cancel
   or close action. Scope every exit path to a named task boundary. In a single-step surface, Close,
-  Escape, backdrop dismissal, and Cancel have the same no-commit outcome whenever enabled. In a multistep surface before commit, Cancel and
-  Escape cancel the innermost foreground step and restore the preceding stable step, while the
-  outer close control and backdrop dismissal exit the complete surface. Never wire a step-local
-  Cancel action to full dismissal or present an outer Close action as step-local cancellation.
+  Escape, and Cancel have the same no-commit outcome whenever enabled. In a multistep surface before
+  commit, Cancel and Escape cancel the innermost foreground step and restore the preceding stable
+  step, while the outer close control exits the complete surface. Never wire a step-local Cancel
+  action to full dismissal or present an outer Close action as step-local cancellation.
+- A press beside a surface never closes one that holds typed text or running work: a form, a
+  question with a field, or a task whose work goes on. A surface that only shows something may close
+  so, with the outcome of Close. Where Settings holds unsaved values, a press beside it closes
+  nothing either.
+- Work that outlasts its surface offers two named exits while it runs: the action that ends it, and
+  one that leaves it running in the background, which Escape and Close take. The background work
+  stays visible where its subject is listed, with a way back to the surface, and says how it ended.
 - Do not disable submit as the only validation explanation. When a person can reasonably attempt
   submission, accept the attempt, reveal localized field errors, and focus the first invalid field.
   Disable only for an active duplicate submission or an unmet prerequisite already explained in the

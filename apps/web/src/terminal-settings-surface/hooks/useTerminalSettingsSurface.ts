@@ -24,6 +24,8 @@ interface TerminalSettingsSurfaceState {
 	readonly childPageReference: (element: HTMLElement | null) => void;
 	readonly contentReference: React.RefObject<HTMLElement | null>;
 	readonly dismissBanner: (id: string) => void;
+	/** The open child page holds values not yet saved. */
+	readonly holdsDraft: () => boolean;
 	readonly isBannerDismissed: (id: string) => boolean;
 	readonly noticeReference: (element: HTMLElement | null) => void;
 	readonly onCategorySelect: (category: TerminalSettingsCategory) => void;
@@ -221,6 +223,7 @@ export function useTerminalSettingsSurface({
 			setQuery(next);
 			setReleaseNotesShown(false);
 		},
+		holdsDraft: () => childPage?.entry.holdsDraft() ?? false,
 		onSurfaceKeyDown: (event) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return;
 			event.preventDefault();

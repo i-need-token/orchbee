@@ -109,6 +109,7 @@ function MachineLoginQuestion({ login, request }: MachineLoginQuestionProps): Re
 	const shownClear = hostKey && YES.startsWith(answer.toLowerCase());
 	return (
 		<Dialog
+			disablePointerDismissal
 			open
 			onOpenChange={(open) => {
 				if (!open) close();

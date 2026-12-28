@@ -158,7 +158,7 @@ export function TerminalLaunchProfileSettings({
 				/>
 			)}
 			{edited === undefined ? null : (
-				<SettingsChildPage title={edited.label} onBack={back}>
+				<SettingsChildPage holdsDraft={view.draftChanged} title={edited.label} onBack={back}>
 					<ProfileEditor view={view} onDone={done} />
 				</SettingsChildPage>
 			)}

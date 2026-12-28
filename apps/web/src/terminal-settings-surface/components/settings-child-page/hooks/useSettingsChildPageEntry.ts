@@ -12,12 +12,14 @@ import { SettingsSurfaceSlotsContext } from '../../../contexts/settings-surface-
 export function useSettingsChildPageEntry(
 	onBack: () => void,
 	title: React.RefObject<HTMLElement | null>,
+	draft: boolean,
 ): HTMLElement | null {
 	const slots = React.useContext(SettingsSurfaceSlotsContext);
 	const back = useMemoizedFn(onBack);
+	const holdsDraft = useMemoizedFn(() => draft);
 	const enter = slots?.enterChildPage;
 	const host = slots?.childPageHost ?? null;
-	React.useLayoutEffect(() => enter?.({ back }), [back, enter]);
+	React.useLayoutEffect(() => enter?.({ back, holdsDraft }), [back, enter, holdsDraft]);
 	// A page that Settings opens on is there before the dialog's slot, and is drawn anew in it.
 	React.useLayoutEffect(() => title.current?.focus({ preventScroll: true }), [host, title]);
 	return host;

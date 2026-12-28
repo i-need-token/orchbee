@@ -43,6 +43,7 @@ export function CreateProjectDialog({
 	const pathInput = React.useRef<HTMLInputElement>(null);
 	return (
 		<Dialog
+			disablePointerDismissal
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}

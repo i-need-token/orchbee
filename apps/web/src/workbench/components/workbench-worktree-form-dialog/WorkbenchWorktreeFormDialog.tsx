@@ -233,6 +233,7 @@ export function WorkbenchWorktreeFormDialog({
 	if (!visible) return null;
 	return (
 		<Dialog
+			disablePointerDismissal
 			onOpenChange={(open, details) => {
 				if (open) return;
 				// The Escape that closes Settings shows this form again before it reaches the document.
