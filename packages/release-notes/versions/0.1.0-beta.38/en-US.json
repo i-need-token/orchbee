@@ -3,9 +3,33 @@
 		"title": "Antigravity CLI opens as a conversation",
 		"text": "Its Tabs show the conversation first. Press **Terminal** at the top of the Panel to see the terminal instead; each device remembers what you chose."
 	},
+	"view-change": {
+		"title": "The conversation falls off its terminal like a cloth",
+		"text": "Press **Terminal** at the top of the Panel: the conversation comes loose, folds and drops, and the terminal stands behind it. **Conversation** hangs it up again. Where your system asks for less motion, the views change plainly."
+	},
+	"floating-links": {
+		"title": "Links open in the floating window",
+		"text": "A web address you open from a terminal, a conversation or Ports & Processes gets a Tab in the floating window. The window stays until you close it, shrinks to picture in picture and docks into the layout. A page that is open already comes to the front instead."
+	},
+	"file-cards": {
+		"title": "A look into a file before you open it",
+		"text": "Rest the pointer on a file's link in a terminal or a conversation, and a card shows the picture, the first lines or the lines around the one it names. Press the card to open the file."
+	},
+	"quiet-schemes": {
+		"title": "Twelve more color schemes, most of them gray",
+		"text": "Settings › Themes adds ten neutral ones, from nearly white to dark gray, and two that set light panels beside a dark Sidebar. The Sidebar, the narrow bar, the conversation and its input box now each take a shade of their own."
+	},
+	"ssh-command": {
+		"title": "Add a machine with your whole ssh command",
+		"text": "Paste it as you have it, such as `ssh -p 2222 user@host`. Orchbee shows what it read and keeps the port, the key, the jump host and the other options that decide how the machine is reached."
+	},
 	"changes-in-place": {
 		"title": "A file's changes without leaving the conversation",
-		"text": "Press a changed file, or a step that changed one, and its changes open in a card right there. The conversation stays where it is, and you can go on writing."
+		"text": "Press a changed file, or a step that changed one: its changes open in a card right there, and you can go on writing. **View all changes** shows everything the turn changed in one large window."
+	},
+	"quotes": {
+		"title": "Quote a part of the conversation",
+		"text": "Select text in a conversation or in its changes and press **Add to message**. It stands in the input box as a quote, so the Agent knows which part you mean."
 	},
 	"conversation-links": {
 		"title": "Links and files in a conversation",
@@ -14,10 +38,6 @@
 	"conversation-exit": {
 		"title": "Ctrl+C in a conversation",
 		"text": "Press it twice to exit the Agent, as in its terminal. The first press stops what the Agent is doing or, when it is doing nothing, says that the next one exits. Enter opens it again."
-	},
-	"view-change": {
-		"title": "The terminal turns into the conversation, and back",
-		"text": "Press **Conversation** or **Terminal** at the top of the Panel: the letters break into fine grains in your theme color and settle as the other view. Where your system asks for less motion, the views change plainly."
 	},
 	"status-line": {
 		"title": "Your status line in the conversation",
@@ -30,11 +50,20 @@
 	"conversation-again": {
 		"text": "Going back to a conversation shows it at once, where you left it, with what you had typed."
 	},
+	"narrow-bar-buttons": {
+		"text": "**New workspace** and **Search** moved to the narrow bar at the left and stay there while the Sidebar is hidden. A folder above your Projects lists the Workspaces outside them alone."
+	},
+	"machine-in-background": {
+		"text": "Adding a machine no longer ends when you click beside it. The installation shows how far it is and can go on in the background, and a card says when the machine is ready or what went wrong."
+	},
 	"terminal-memory": {
 		"text": "Terminals need far less memory, and less of the processor while an Agent writes, most of all on high-resolution screens."
 	},
 	"terminal-text": {
 		"text": "Terminal text is sharp at every display scaling, and the lines of a table join without gaps."
+	},
+	"diagram-colors": {
+		"text": "Diagrams and charts in a reply follow the color scheme, and their labels stay readable in a narrow panel."
 	},
 	"unread-screens": {
 		"text": "When Antigravity CLI shows something the conversation can't draw yet, you see that screen as text, and a button gets a report for GitHub ready."
@@ -54,6 +83,15 @@
 	"message-while-opening": {
 		"text": "A message you send while a new or an earlier conversation opens goes to that conversation. Before, Enter did nothing then."
 	},
+	"model-search": {
+		"text": "The search field in the list of models takes every letter you type and stays in sight. Before, it kept only the first letter and could scroll away."
+	},
+	"typed-text": {
+		"text": "A click beside Settings, the form for a machine or another dialog no longer loses what you typed. The same holds in the terminal interface."
+	},
+	"picture-memory": {
+		"text": "Large pictures leave the window's memory once you close them. Before, every one you had looked at stayed there for a long time."
+	},
 	"child-terminal-files": {
 		"text": "Files open from a child terminal that runs on another machine than its main terminal. Before, their Tab said that the terminal had closed."
 	},
@@ -65,6 +103,9 @@
 	},
 	"narrow-panel-title": {
 		"text": "In a narrow panel the title stays readable. Before, the machine's name could cover the Conversation | Terminal switch, which now shows two icons there."
+	},
+	"browser-open-again": {
+		"text": "`orchbee browser open` no longer says that the result is unknown when the floating window shows that page already."
 	},
 	"damaged-update": {
 		"text": "If a downloaded version is damaged, Update says that it could not be installed, and another press downloads it again. Before, the sign just went away."

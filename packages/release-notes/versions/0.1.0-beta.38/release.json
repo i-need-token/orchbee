@@ -7,7 +7,31 @@
 			"kind": "new"
 		},
 		{
+			"id": "view-change",
+			"kind": "new"
+		},
+		{
+			"id": "floating-links",
+			"kind": "new"
+		},
+		{
+			"id": "file-cards",
+			"kind": "new"
+		},
+		{
+			"id": "quiet-schemes",
+			"kind": "new"
+		},
+		{
+			"id": "ssh-command",
+			"kind": "new"
+		},
+		{
 			"id": "changes-in-place",
+			"kind": "new"
+		},
+		{
+			"id": "quotes",
 			"kind": "new"
 		},
 		{
@@ -16,10 +40,6 @@
 		},
 		{
 			"id": "conversation-exit",
-			"kind": "new"
-		},
-		{
-			"id": "view-change",
 			"kind": "new"
 		},
 		{
@@ -35,11 +55,23 @@
 			"kind": "improved"
 		},
 		{
+			"id": "narrow-bar-buttons",
+			"kind": "improved"
+		},
+		{
+			"id": "machine-in-background",
+			"kind": "improved"
+		},
+		{
 			"id": "terminal-memory",
 			"kind": "improved"
 		},
 		{
 			"id": "terminal-text",
+			"kind": "improved"
+		},
+		{
+			"id": "diagram-colors",
 			"kind": "improved"
 		},
 		{
@@ -67,6 +99,18 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "model-search",
+			"kind": "fixed"
+		},
+		{
+			"id": "typed-text",
+			"kind": "fixed"
+		},
+		{
+			"id": "picture-memory",
+			"kind": "fixed"
+		},
+		{
 			"id": "child-terminal-files",
 			"kind": "fixed"
 		},
@@ -80,6 +124,10 @@
 		},
 		{
 			"id": "narrow-panel-title",
+			"kind": "fixed"
+		},
+		{
+			"id": "browser-open-again",
 			"kind": "fixed"
 		},
 		{

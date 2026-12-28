@@ -3,9 +3,33 @@
 		"title": "O Antigravity CLI abre em forma de conversa",
 		"text": "Os seus separadores mostram primeiro a conversa. Para ver o terminal em vez dela, prima **Terminal** no topo do painel; cada dispositivo memoriza a sua escolha."
 	},
+	"view-change": {
+		"title": "A conversa cai do terminal como um pano",
+		"text": "Prima **Terminal** no topo do painel: a conversa solta-se, dobra-se e cai, e por trás dela está o terminal. **Conversa** volta a pendurá-la. Se o sistema pedir menos movimento, as vistas mudam sem animação."
+	},
+	"floating-links": {
+		"title": "As ligações abrem na janela flutuante",
+		"text": "Um endereço Web aberto a partir de um terminal, de uma conversa ou de Portas e Processos fica num separador da janela flutuante. A janela mantém-se até a fechar, pode encolher para imagem na imagem e ancorar na disposição. Se a página já estiver aberta, é essa que vem para a frente."
+	},
+	"file-cards": {
+		"title": "Uma espreitadela a um ficheiro antes de o abrir",
+		"text": "Deixe o ponteiro sobre a ligação de um ficheiro num terminal ou numa conversa e um cartão mostra a imagem, as primeiras linhas ou as linhas à volta da que a ligação indica. Prima o cartão para abrir o ficheiro."
+	},
+	"quiet-schemes": {
+		"title": "Mais doze esquemas de cores, quase todos cinzentos",
+		"text": "Em Definições › Temas há mais dez neutros, do quase branco ao cinzento-escuro, e dois com painéis claros ao lado de uma barra lateral escura. A barra lateral, a barra estreita, a conversa e a respetiva caixa de texto têm agora um tom próprio cada uma."
+	},
+	"ssh-command": {
+		"title": "Adicionar uma máquina com o comando ssh completo",
+		"text": "Cole-o tal como o tem, por exemplo `ssh -p 2222 user@host`. O Orchbee mostra o que leu e guarda a porta, a chave, o anfitrião de salto e as outras opções que determinam como se chega à máquina."
+	},
 	"changes-in-place": {
 		"title": "As alterações de um ficheiro sem sair da conversa",
-		"text": "Prima um ficheiro alterado, ou um passo que tenha alterado um, e as alterações abrem num cartão ali mesmo. A conversa fica onde está e é possível continuar a escrever."
+		"text": "Prima um ficheiro alterado, ou um passo que tenha alterado um: as alterações abrem num cartão ali mesmo e é possível continuar a escrever. **Ver todas as alterações** mostra numa janela grande tudo o que o turno alterou."
+	},
+	"quotes": {
+		"title": "Citar uma parte da conversa",
+		"text": "Selecione texto numa conversa ou nas respetivas alterações e prima **Adicionar à mensagem**. Fica na caixa de texto como citação, para o agente saber de que parte se trata."
 	},
 	"conversation-links": {
 		"title": "Ligações e ficheiros numa conversa",
@@ -14,10 +38,6 @@
 	"conversation-exit": {
 		"title": "Ctrl+C numa conversa",
 		"text": "Prima Ctrl+C duas vezes para sair do agente, como no terminal dele. Da primeira vez, interrompe o que o agente estiver a fazer ou, se não estiver a fazer nada, avisa que premir de novo o faz sair. Enter volta a abri-lo."
-	},
-	"view-change": {
-		"title": "O terminal transforma-se na conversa, e vice-versa",
-		"text": "Prima **Conversa** ou **Terminal** no topo do painel: as letras desfazem-se em grãos finos na cor do tema e assentam na outra vista. Se o sistema pedir menos movimento, as vistas mudam sem animação."
 	},
 	"status-line": {
 		"title": "A sua linha de estado na conversa",
@@ -30,11 +50,20 @@
 	"conversation-again": {
 		"text": "Ao voltar a uma conversa, ela aparece de imediato, onde a deixou e com o que tinha escrito."
 	},
+	"narrow-bar-buttons": {
+		"text": "**Novo espaço de trabalho** e **Pesquisar** passaram para a barra estreita à esquerda e continuam lá com a barra lateral oculta. Uma pasta acima dos projetos lista apenas os espaços de trabalho fora de projetos."
+	},
+	"machine-in-background": {
+		"text": "Um clique fora do formulário já não interrompe a adição de uma máquina. A instalação mostra o andamento e pode continuar em segundo plano, e um cartão avisa quando a máquina está pronta ou o que correu mal."
+	},
 	"terminal-memory": {
 		"text": "Os terminais precisam de muito menos memória, e de menos processador enquanto um agente escreve, sobretudo em ecrãs de alta resolução."
 	},
 	"terminal-text": {
 		"text": "O texto do terminal fica nítido em qualquer escala do ecrã, e as linhas das tabelas unem-se sem falhas."
+	},
+	"diagram-colors": {
+		"text": "Os diagramas e gráficos de uma resposta seguem o esquema de cores, e os seus rótulos continuam legíveis num painel estreito."
 	},
 	"unread-screens": {
 		"text": "Quando o Antigravity CLI mostra algo que a conversa ainda não consegue desenhar, esse ecrã aparece como texto, e um botão prepara um relatório para o GitHub."
@@ -54,6 +83,15 @@
 	"message-while-opening": {
 		"text": "Uma mensagem enviada enquanto uma conversa nova ou anterior está a abrir vai para essa conversa. Antes, nessa altura, Enter não fazia nada."
 	},
+	"model-search": {
+		"text": "O campo de pesquisa na lista de modelos aceita todas as letras que escrever e mantém-se à vista. Antes, ficava só com a primeira letra e podia desaparecer ao deslocar a lista."
+	},
+	"typed-text": {
+		"text": "Um clique fora das Definições, do formulário de uma máquina ou de outra caixa de diálogo já não faz perder o que escreveu. O mesmo acontece na interface de terminal."
+	},
+	"picture-memory": {
+		"text": "As imagens grandes saem da memória da janela assim que são fechadas. Antes, todas as que tinha visto ficavam lá durante muito tempo."
+	},
 	"child-terminal-files": {
 		"text": "Os ficheiros já abrem a partir de um terminal filho em execução numa máquina diferente da do seu terminal principal. Antes, o separador deles indicava que o terminal tinha fechado."
 	},
@@ -65,6 +103,9 @@
 	},
 	"narrow-panel-title": {
 		"text": "Num painel estreito, o título continua legível. Antes, o nome da máquina podia tapar o comutador Conversa | Terminal, que agora mostra aí dois ícones."
+	},
+	"browser-open-again": {
+		"text": "`orchbee browser open` deixou de indicar que o resultado é desconhecido quando a janela flutuante já mostra essa página."
 	},
 	"damaged-update": {
 		"text": "Se uma versão transferida estiver danificada, o botão Atualizar indica que não foi possível instalá-la, e premir de novo transfere-a outra vez. Antes, o indicador simplesmente desaparecia."

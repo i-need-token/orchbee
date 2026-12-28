@@ -3,9 +3,33 @@
 		"title": "Antigravity CLI s’ouvre sous forme de conversation",
 		"text": "Ses onglets affichent d’abord la conversation. Appuyez sur **Terminal** en haut du panneau pour voir plutôt le terminal ; chaque appareil retient votre choix."
 	},
+	"view-change": {
+		"title": "La conversation tombe de son terminal comme un drap",
+		"text": "Appuyez sur **Terminal** en haut du panneau : la conversation se détache, se plisse et tombe, et le terminal apparaît derrière. **Conversation** la raccroche. Si votre système demande de réduire les animations, on passe simplement d’une vue à l’autre."
+	},
+	"floating-links": {
+		"title": "Les liens s’ouvrent dans la fenêtre flottante",
+		"text": "Une adresse web ouverte depuis un terminal, une conversation ou Ports et processus s’affiche dans un onglet de la fenêtre flottante. Celle-ci reste là jusqu’à ce que vous la fermiez, se réduit en image dans l’image et s’ancre dans la disposition. Si la page est déjà ouverte, elle passe simplement au premier plan."
+	},
+	"file-cards": {
+		"title": "Un coup d’œil dans un fichier avant de l’ouvrir",
+		"text": "Laissez le pointeur sur le lien d’un fichier, dans un terminal ou une conversation : une carte montre l’image, les premières lignes ou celles qui entourent la ligne indiquée. Appuyez sur la carte pour ouvrir le fichier."
+	},
+	"quiet-schemes": {
+		"title": "Douze jeux de couleurs de plus, pour la plupart gris",
+		"text": "Paramètres › Thèmes en ajoute dix neutres, du presque blanc au gris foncé, et deux qui placent des panneaux clairs à côté d’une barre latérale sombre. La barre latérale, la barre étroite, la conversation et sa zone de saisie ont désormais chacune leur propre nuance."
+	},
+	"ssh-command": {
+		"title": "Ajoutez une machine avec votre commande ssh complète",
+		"text": "Collez-la telle quelle, par exemple `ssh -p 2222 user@host`. Orchbee affiche ce qu’il a lu et conserve le port, la clé, l’hôte de rebond et les autres options qui déterminent comment joindre la machine."
+	},
 	"changes-in-place": {
 		"title": "Les modifications d’un fichier sans quitter la conversation",
-		"text": "Appuyez sur un fichier modifié, ou sur une étape qui en a modifié un, et ses modifications s’ouvrent dans une carte, sur place. La conversation ne bouge pas, et vous pouvez continuer à écrire."
+		"text": "Appuyez sur un fichier modifié, ou sur une étape qui en a modifié un : ses modifications s’ouvrent dans une carte, sur place, et vous pouvez continuer à écrire. **Voir toutes les modifications** montre dans une grande fenêtre tout ce que le tour a changé."
+	},
+	"quotes": {
+		"title": "Citez un passage de la conversation",
+		"text": "Sélectionnez du texte dans une conversation ou dans ses modifications, puis appuyez sur **Ajouter au message**. Il apparaît dans la zone de saisie sous forme de citation : l’agent sait ainsi de quel passage vous parlez."
 	},
 	"conversation-links": {
 		"title": "Les liens et les fichiers d’une conversation",
@@ -14,10 +38,6 @@
 	"conversation-exit": {
 		"title": "Ctrl+C dans une conversation",
 		"text": "Appuyez deux fois pour quitter l’agent, comme dans son terminal. La première pression arrête ce que fait l’agent ou, s’il ne fait rien, vous prévient que la suivante permettra de le quitter. La touche Enter le rouvre."
-	},
-	"view-change": {
-		"title": "Le terminal se transforme en conversation, et inversement",
-		"text": "Appuyez sur **Conversation** ou **Terminal** en haut du panneau : les lettres se dispersent en fins grains de la couleur du thème, puis se posent pour former l’autre vue. Si votre système demande de réduire les animations, on passe simplement d’une vue à l’autre."
 	},
 	"status-line": {
 		"title": "Votre ligne d’état dans la conversation",
@@ -30,11 +50,20 @@
 	"conversation-again": {
 		"text": "Quand vous revenez à une conversation, elle s’affiche aussitôt, là où vous l’aviez laissée, avec ce que vous aviez saisi."
 	},
+	"narrow-bar-buttons": {
+		"text": "**Nouvel espace de travail** et **Rechercher** ont rejoint la barre étroite à gauche et y restent quand la barre latérale est masquée. Un dossier au-dessus de vos projets liste uniquement les espaces de travail hors projet."
+	},
+	"machine-in-background": {
+		"text": "L’ajout d’une machine ne s’interrompt plus quand vous cliquez à côté. L’installation indique son avancement et peut se poursuivre en arrière-plan, puis une carte vous prévient que la machine est prête, ou vous dit ce qui a échoué."
+	},
 	"terminal-memory": {
 		"text": "Les terminaux demandent beaucoup moins de mémoire, et sollicitent moins le processeur pendant qu’un agent écrit, surtout sur les écrans à haute résolution."
 	},
 	"terminal-text": {
 		"text": "Le texte des terminaux est net quelle que soit la mise à l’échelle de l’affichage, et les traits des tableaux se rejoignent sans interruption."
+	},
+	"diagram-colors": {
+		"text": "Les diagrammes et les graphiques d’une réponse suivent le jeu de couleurs, et leurs libellés restent lisibles dans un panneau étroit."
 	},
 	"unread-screens": {
 		"text": "Quand Antigravity CLI affiche quelque chose que la conversation ne sait pas encore représenter, vous voyez cet écran sous forme de texte, et un bouton prépare un signalement pour GitHub."
@@ -54,6 +83,15 @@
 	"message-while-opening": {
 		"text": "Un message envoyé pendant l’ouverture d’une conversation, nouvelle ou précédente, parvient à cette conversation. Auparavant, la touche Enter ne faisait alors rien."
 	},
+	"model-search": {
+		"text": "Le champ de recherche de la liste des modèles prend en compte chaque lettre saisie et reste visible. Auparavant, il ne gardait que la première lettre et pouvait disparaître au défilement."
+	},
+	"typed-text": {
+		"text": "Un clic à côté des Paramètres, du formulaire d’une machine ou d’une autre boîte de dialogue ne vous fait plus perdre votre saisie. Il en va de même dans l’interface en terminal."
+	},
+	"picture-memory": {
+		"text": "Les grandes images quittent la mémoire de la fenêtre dès que vous les fermez. Auparavant, chaque image consultée y restait longtemps."
+	},
 	"child-terminal-files": {
 		"text": "Les fichiers s’ouvrent depuis un terminal enfant qui s’exécute sur une autre machine que son terminal principal. Auparavant, leur onglet indiquait que le terminal avait été fermé."
 	},
@@ -65,6 +103,9 @@
 	},
 	"narrow-panel-title": {
 		"text": "Dans un panneau étroit, le titre reste lisible. Auparavant, le nom de la machine pouvait recouvrir le sélecteur Conversation | Terminal, qui s’y réduit désormais à deux icônes."
+	},
+	"browser-open-again": {
+		"text": "`orchbee browser open` n’indique plus que le résultat est inconnu quand la fenêtre flottante affiche déjà la page."
 	},
 	"damaged-update": {
 		"text": "Si une version téléchargée est endommagée, Mettre à jour signale qu’elle n’a pas pu être installée, et une nouvelle pression la télécharge à nouveau. Auparavant, l’indicateur disparaissait sans rien dire."
