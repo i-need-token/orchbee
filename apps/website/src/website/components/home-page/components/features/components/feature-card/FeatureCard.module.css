@@ -4,12 +4,19 @@
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-stage-radius);
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
+	background: var(--ob-sys-color-website-stage);
 	container-type: inline-size;
+}
+/* Half white: eight themes side by side would otherwise draw more attention than what they show. The
+   veil in the pictures has the same shade. */
+.card[data-color-theme] {
+	background-color: var(--ob-sys-color-surface-raised);
+	background-image:
+		linear-gradient(
+			var(--ob-sys-color-website-card-lightening),
+			var(--ob-sys-color-website-card-lightening)
+		),
+		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle));
 }
 .picture {
 	margin-top: auto;

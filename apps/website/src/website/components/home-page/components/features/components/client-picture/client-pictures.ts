@@ -6,8 +6,9 @@ export type ClientPictureName = keyof typeof enUS;
 interface ClientPicture {
 	/** A whole window across the page, a part of one over a card's width, or one of its own cards. */
 	readonly shape: 'window' | 'part' | 'card';
-	/** The light theme the client wears in it, whose ground the card around it takes. */
-	readonly theme: string;
+	/** The light theme the client wears in it, where that is not its default one. The card around it takes
+	 * a lighter shade of that theme's ground. */
+	readonly theme?: string;
 	/** Whether the window goes on above the picture, which then comes out of the card's ground. */
 	readonly goesOn?: true;
 	/** Whether what it is about stands at its right end, which a narrow page then keeps of it. */
@@ -17,12 +18,12 @@ interface ClientPicture {
 }
 
 const PART = { shape: 'part', width: 746, height: 511 } as const;
-const CARD = { shape: 'card', theme: 'sky', goesOn: true, width: 508, height: 450 } as const;
+const CARD = { shape: 'card', goesOn: true, width: 508, height: 450 } as const;
 
 /** What each screenshot of the client shows of its window, in the window's own pixels. A file holds two
  * of its pixels for each of them. */
 export const CLIENT_PICTURES: Readonly<Record<ClientPictureName, ClientPicture>> = {
-	conversation: { shape: 'window', theme: 'sky', width: 1360, height: 830 },
+	conversation: { shape: 'window', width: 1360, height: 830 },
 	plan: CARD,
 	question: CARD,
 	model: CARD,

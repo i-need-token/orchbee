@@ -1771,6 +1771,7 @@
 		'Microsoft YaHei', monospace;
 	--ob-ref-color-website-bg: #0b0a08;
 	--ob-ref-color-website-bright-button-hover: #2a2a2e;
+	--ob-ref-color-website-bright-card-lightening: rgba(255, 255, 255, 0.5);
 	--ob-ref-color-website-bright-fg: #0a0a0b;
 	--ob-ref-color-website-bright-fg2: #5e5e64;
 	--ob-ref-color-website-bright-fg3: #6f6f75;
@@ -2224,6 +2225,7 @@
 	/* The flat field under the home page's demo, a tint of the product's accent. The stage under its
 	   other pictures is the ground the product itself lays its sheets on. */
 	--ob-sys-color-website-field-petrol: var(--ob-ref-color-website-field-petrol);
+	--ob-sys-color-website-card-lightening: var(--ob-ref-color-website-bright-card-lightening);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
 		0 0 0 1px rgba(10, 10, 11, 0.08), 0 16px 40px -20px rgba(10, 10, 11, 0.22),

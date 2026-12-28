@@ -6,7 +6,7 @@ import { CLIENT_PICTURES, type ClientPictureName } from '../client-picture/clien
 import styles from './FeatureCard.module.css';
 
 /** One of the cards that stand side by side: two sentences over a screenshot of the client. The card has
- * the ground of the theme the client wears there, so the window begins where the words end. */
+ * the ground of the client's default theme, or a light shade of the ground of the one it wears there. */
 export function FeatureCard({
 	title,
 	lead,

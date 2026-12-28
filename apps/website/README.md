@@ -81,8 +81,8 @@ Each demo's window is a `Figure` (`components/figure/`), which tells a story. `t
 
 The home page shows the product in two ways. What a feature looks like is a screenshot of the real client: a few drawn parts on an empty field look put together, while the client with its own content around them looks like the product it is. What moves, compares or lets a visitor try something is drawn (see below). `ClientPicture` (`features/components/client-picture/`) shows a screenshot by its name; `client-pictures.ts` says what each holds and how a narrow page cuts it.
 
-- Each shows one thing, in the state where the client itself puts that thing in front: a dialog, a menu, a floating window, a lit place for a dragged Tab. A light veil in the theme's ground color lies over the rest, in place of the client's own dark one.
-- The client is a Mac's window and wears another light theme and theme color in each card. The card takes that theme's ground, so the window begins where the card's words end.
+- Each shows one thing, in the state where the client itself puts that thing in front: a dialog, a menu, a floating window, a lit place for a dragged Tab. A light veil in the card's ground color lies over the rest, in place of the client's own dark one.
+- The client is a Mac's window and wears another light theme and theme color in each card. The card takes that theme's ground mixed half with white, so eight colors side by side stay quiet and the window begins where the card's words end. The conversation wears the default theme, as most people see it.
 - A file holds two pixels for each of the window's, as WebP. Text stays readable: where a page is too narrow for that, it cuts the picture off instead of shrinking it further.
 - Every language has a folder of its own in `pictures/`, with the client's words in that language and titles, code and terminal contents in English; a page in a language without them shows the English ones.
 - Nothing keeps them in step with the product. After a change to something they show, take them again in every language at once, from the client over a simulated Session as `pnpm web:demo` shows it.
