@@ -8,6 +8,7 @@ import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
+import type { WorkbenchUpdatedVersion } from '../../types/workbench-updated-version';
 import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
 import { matchesNavigationMenuShortcut } from '../../utils/navigation-menu-shortcuts';
 import { ProjectRenameDialog } from '../project-rename-dialog/ProjectRenameDialog';
@@ -18,6 +19,7 @@ import { RailProjectCard } from './components/rail-project-card/RailProjectCard'
 import { RailProjectIconChooser } from './components/rail-project-icon-chooser/RailProjectIconChooser';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
 import { RailUpdateSign } from './components/rail-update-sign/RailUpdateSign';
+import { RailUpdatedSign } from './components/rail-updated-sign/RailUpdatedSign';
 import { useRailMenu, type RailMenuOptions } from './hooks/useRailMenu';
 import styles from './WorkbenchRail.module.css';
 
@@ -34,6 +36,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly onSettings: (() => void) | undefined;
 	/** Opens the page of what each version changed; absent where the host has none. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
+	/** The person has looked at what `updatedVersion` changed, or closed that. */
+	readonly onVersionTold: () => void;
 	/** False while the window shows no Workspace to open the page in. */
 	readonly processesPageAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
@@ -45,6 +49,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly settingsShortcutLabel: string | undefined;
 	/** Update's sign, or the mark on Settings that a newer version is out; absent while neither shows. */
 	readonly update: WorkbenchClientUpdateView | undefined;
+	/** The version that installed itself as Orchbee opened, until the person has looked at it. */
+	readonly updatedVersion: WorkbenchUpdatedVersion | undefined;
 }
 
 /** A right click asks for a menu alone, so the keys stay with what has them and return there. */
@@ -83,9 +89,10 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
  * that one, and at the foot what belongs to no Workspace, Update's sign above the doors while a newer
- * version waits for the person. The raised tile, whose list shows, hides it, so each tile is its own
- * way back. It switches what the list shows, never what the window does. A tile has the menu of its
- * Project's heading in the list, and everything else the list's own.
+ * version waits for the person, or in its place the one that says a version installed itself. The
+ * raised tile, whose list shows, hides it, so each tile is its own way back. It switches what the
+ * list shows, never what the window does. A tile has the menu of its Project's heading in the list,
+ * and everything else the list's own.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
 	activateWorkspace,
@@ -99,6 +106,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	onScope,
 	onSettings,
 	onShowReleaseNotes,
+	onVersionTold,
 	processesPageAvailable,
 	processesPageShortcutLabel,
 	projectAgents,
@@ -111,6 +119,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	sidebarMenu,
 	subscribeNavigation,
 	update,
+	updatedVersion,
 	workspaceLocationSource,
 	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
@@ -216,6 +225,14 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 								onUpdate={update.onUpdate}
 							/>
 						) : null}
+						{updatedVersion === undefined || update?.shows === 'sign' ? null : (
+							<RailUpdatedSign
+								since={updatedVersion.since}
+								version={updatedVersion.version}
+								onShowReleaseNotes={onShowReleaseNotes}
+								onTold={onVersionTold}
+							/>
+						)}
 						{onProcessesPage === undefined ? null : (
 							<RailDoor
 								icon='plug'

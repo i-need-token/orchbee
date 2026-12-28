@@ -120,13 +120,15 @@ owns what is kept, deleted and replayed, and the
 About holds “Download updates automatically”, the `update.automatic` key, on by default, under the
 Updates row. A search lists it alone, without the version and Updates rows, and finds it by its
 former name too. The row edits the key through the settings control, applies at once and has no
-capability gate; the Server reads it before each background update check. Off, those checks go on
-and only the download stops: a newer version is then marked by a dot rather than by
-[Update's sign](workbench.md#updates-sign), which the description says, and Update in
-[About](#about-and-check-for-updates) downloads it. It renders only while the settings
-registry marks the key for the page, which the
-[automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
-its slice 1 switch. The key belongs to the computer, so it reaches every Session on it.
+capability gate; the Server reads it before each background update check. A version it downloaded
+installs [the next time Orchbee opens](../../desktop/README.md#opening-with-a-version-that-waits), or
+at a press on [Update's sign](workbench.md#updates-sign). Off, those checks go on and only the
+download stops: a newer version is then marked by a dot rather than by that sign, Update in
+[About](#about-and-check-for-updates) downloads it, and nothing installs by itself, a version
+downloaded before included. The description says when a version installs and what off leaves on. It
+renders only while the settings registry marks the key for the page, which the [automatic updates
+proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with its slice 1 switch.
+The key belongs to the computer, so it reaches every Session on it.
 
 Workbench exposes increase, decrease, and reset font-size Actions through the same controller.
 Increase and decrease apply a two-point step and clamp at `8` and `48`; reset restores only the

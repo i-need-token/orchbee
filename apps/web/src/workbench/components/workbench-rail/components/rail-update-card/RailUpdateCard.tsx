@@ -2,7 +2,6 @@ import { releaseNotesMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import { ClientUpdateButton } from '../../../../../client-update-progress';
 import type { ListHoverTarget } from '../../../../../list-hover';
 import {
 	RELEASE_NOTE_KIND_LABELS,
@@ -15,32 +14,34 @@ import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
 import styles from './RailUpdateCard.module.css';
 
 interface RailUpdateCardProps {
-	/** What the update brings, as far as the card has room; at least one kind. */
+	/** The button beside the way to everything each version changed. */
+	readonly action: React.ReactNode;
+	/** What the update brings, or brought, as far as the card has room; at least one kind. */
 	readonly highlights: readonly ReleaseHighlights[];
 	/** Opens the page of everything each version changed. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
-	readonly onUpdate: () => void;
 	/** Why the last try stopped, or null. */
-	readonly reason: string | null;
+	readonly reason?: string | null | undefined;
 	readonly signReference: React.RefObject<HTMLElement | null>;
-	/** What a press does, or the step under way. */
+	/** What a press does, the step under way, or that the update is done. */
 	readonly title: string;
-	readonly updating: boolean;
 }
 
 function signTargetAt(sign: HTMLElement): ListHoverTarget {
 	return { element: sign, key: 'update', kind: 'card' };
 }
 
-/** The card beside Update's sign: what the update brings, the way to all of it, and Update itself. */
+/**
+ * The card beside the sign of an update, one that waits or one that is done: what the update brings,
+ * the way to all of it, and the sign's own action.
+ */
 export function RailUpdateCard({
+	action,
 	highlights,
 	onShowReleaseNotes,
-	onUpdate,
-	reason,
+	reason = null,
 	signReference,
 	title,
-	updating,
 }: RailUpdateCardProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const cardOf = (): React.ReactNode => (
@@ -67,7 +68,7 @@ export function RailUpdateCard({
 						{intl.formatMessage(releaseNotesMessages.viewAll)}
 					</Button>
 				)}
-				<ClientUpdateButton updating={updating} onUpdate={onUpdate} />
+				{action}
 			</div>
 		</>
 	);

@@ -290,8 +290,6 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Transferir atualizações automaticamente',
 	'terminal.settings.page.automaticDownload.aliases':
 		'atualizações automáticas, atualizar, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'Quando desativado, o Orchbee continua a procurar novas versões e assinala as Definições com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases':
 		'cor de destaque, cor principal, cor de realce, accent color',

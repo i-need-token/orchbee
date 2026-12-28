@@ -297,13 +297,16 @@ export const terminalSettingsMessages = defineMessages({
 	pageRestoreTerminalsDescription: message('terminal.settings.page.restoreTerminals.description'),
 	pageAutomaticDownloadLabel: message(
 		'terminal.settings.page.automaticDownload.label',
-		'Setting that has new versions downloaded in the background, ready for a press on Update. Turned off, Orchbee still checks for them every hour and downloads none by itself.',
+		'Setting that has new versions downloaded in the background, to be installed as Orchbee next starts or at a press on Update. Turned off, Orchbee still checks for them every hour, and downloads and installs none by itself.',
 	),
 	pageAutomaticDownloadAliases: message(
 		'terminal.settings.page.automaticDownload.aliases',
 		'Comma-separated words that also find the Download updates automatically setting in a search, its former name Automatic updates among them; never shown.',
 	),
-	pageAutomaticDownloadDescription: message('terminal.settings.page.automaticDownload.description'),
+	pageAutomaticDownloadDescription: message(
+		'terminal.settings.page.automaticDownload.installs',
+		'Description of the setting Download updates automatically: when a version it downloaded is installed, and what Orchbee still does while it is off. “Update” is the name of the button.',
+	),
 	pageAccentColorLabel: message(
 		'terminal.settings.page.accentColor.label',
 		'The one color of buttons, links, focus and what is selected, chosen apart from the light and dark themes.',

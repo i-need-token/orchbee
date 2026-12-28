@@ -291,8 +291,6 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Descargar actualizaciones automáticamente',
 	'terminal.settings.page.automaticDownload.aliases':
 		'actualizaciones automáticas, actualizar, automatic updates, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'Si se desactiva, Orchbee sigue buscando versiones nuevas y marca Configuración con un punto.',
 	'terminal.settings.page.accentColor.label': 'Color del tema',
 	'terminal.settings.page.accentColor.aliases':
 		'color de énfasis, color principal, color de resaltado, accent color, primary color, highlight color',

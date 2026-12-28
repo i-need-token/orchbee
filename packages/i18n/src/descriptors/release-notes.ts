@@ -7,7 +7,7 @@ const message = createMessageDescriptorFactory(enUSReleaseNotesMessages);
 
 /**
  * What each version changed: its page in About, the line that says an update is done, and the card
- * of a version that waits.
+ * of a version that waits or installed itself.
  */
 export const releaseNotesMessages = defineMessages({
 	aboutDescription: message(
@@ -17,6 +17,10 @@ export const releaseNotesMessages = defineMessages({
 	aboutOpen: message(
 		'releaseNotes.about.open',
 		'Button of the row in Settings › About that opens the page of what each version changed.',
+	),
+	close: message(
+		'releaseNotes.close',
+		'Button beside “View all” on the card that says Orchbee was updated as it was opened and what is new; the card and its sign go for good.',
 	),
 	kindFixed: message(
 		'releaseNotes.kind.fixed',
@@ -40,7 +44,7 @@ export const releaseNotesMessages = defineMessages({
 	),
 	updated: message(
 		'releaseNotes.updated',
-		'Notice at the foot of the window, once after an update; a button named “What’s new” follows it. `version` is such as 0.1.0-beta.37.',
+		'Notice at the foot of the window, once after an update; a button named “What’s new” follows it. Also the name of the sign that Orchbee was updated as it was opened, and the title of its card, over what is new. `version` is such as 0.1.0-beta.37.',
 	),
 	versionRunning: message(
 		'releaseNotes.version.running',
@@ -52,6 +56,6 @@ export const releaseNotesMessages = defineMessages({
 	),
 	viewAll: message(
 		'releaseNotes.viewAll',
-		'Button beside Update on the card of a newer version that waits, which names up to eight of its changes; it opens the page of everything each version changed.',
+		'Button beside Update on the card of a newer version that waits, or beside Close on the card of one that installed itself, which names up to eight of its changes; it opens the page of everything each version changed.',
 	),
 });

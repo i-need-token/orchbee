@@ -288,8 +288,6 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': '更新を自動的にダウンロード',
 	'terminal.settings.page.automaticDownload.aliases':
 		'自動更新, 自動アップデート, アップグレード, automatic updates, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'オフにしても、Orchbeeは新しいバージョンを確認し、「設定」にドットを付けて知らせます。',
 	'terminal.settings.page.accentColor.label': 'テーマ カラー',
 	'terminal.settings.page.accentColor.aliases':
 		'アクセント カラー, メイン カラー, 強調色, accent color, primary color, highlight color',

@@ -283,8 +283,6 @@ export const koKRTerminalSettingsMessages = {
 		'지원되는 에이전트 대화를 이어서 진행하고, 다른 터미널은 최근 출력을 다시 표시합니다. 이 컴퓨터에 보관되며 비밀 정보가 포함될 수 있습니다.',
 	'terminal.settings.page.automaticDownload.label': '업데이트 자동 다운로드',
 	'terminal.settings.page.automaticDownload.aliases': '자동 업데이트, 업그레이드',
-	'terminal.settings.page.automaticDownload.description':
-		'꺼도 Orchbee는 새 버전을 계속 확인하고 설정에 점을 표시합니다.',
 	'terminal.settings.page.accentColor.label': '테마 색',
 	'terminal.settings.page.accentColor.aliases': '강조 색, 기본 색, 하이라이트 색',
 	'terminal.settings.page.accentColor.custom': '사용자 지정 색',

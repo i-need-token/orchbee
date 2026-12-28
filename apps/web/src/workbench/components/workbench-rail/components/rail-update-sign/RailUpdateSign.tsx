@@ -3,6 +3,7 @@ import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/u
 import * as React from 'react';
 
 import {
+	ClientUpdateButton,
 	describeClientUpdateStep,
 	describeClientUpdateStop,
 	type ClientUpdateProgress,
@@ -117,13 +118,12 @@ export function RailUpdateSign({
 			</Tooltip>
 			{highlights.length === 0 ? null : (
 				<RailUpdateCard
+					action={<ClientUpdateButton updating={running !== null} onUpdate={onUpdate} />}
 					highlights={highlights}
 					reason={reason}
 					signReference={signReference}
 					title={title}
-					updating={running !== null}
 					onShowReleaseNotes={onShowReleaseNotes}
-					onUpdate={onUpdate}
 				/>
 			)}
 		</>

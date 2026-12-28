@@ -290,8 +290,6 @@ export const ptBRTerminalSettingsMessages = {
 		'Retoma as conversas dos agentes compatíveis; os outros terminais mostram novamente a saída recente. Fica guardado neste computador e pode incluir segredos.',
 	'terminal.settings.page.automaticDownload.label': 'Baixar atualizações automaticamente',
 	'terminal.settings.page.automaticDownload.aliases': 'atualizações automáticas, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'Quando desativado, o Orchbee continua procurando novas versões e marca Configurações com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases': 'cor de destaque, cor primária, cor de realce',
 	'terminal.settings.page.accentColor.custom': 'Cor personalizada',

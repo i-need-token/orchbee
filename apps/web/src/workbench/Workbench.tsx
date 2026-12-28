@@ -1363,6 +1363,13 @@ export function Workbench({
 	const referenceOffer = webPageReferences.offer;
 	const [versionTold, setVersionTold] = React.useState(false);
 	const untoldVersion = versionTold ? undefined : updatedVersion;
+	// One that installed itself has its sign on the rail; the line is for one the person asked for.
+	const signedVersion = untoldVersion?.installedOnOpening === true ? untoldVersion : undefined;
+	const announcedVersion = signedVersion === undefined ? untoldVersion : undefined;
+	const settleVersionTold = useMemoizedFn((): void => {
+		updatedVersion?.told();
+		setVersionTold(true);
+	});
 	const starHintShown = useWorkbenchStarHint({
 		agentOverviews: agentPresentation.workspaceAgentOverviews,
 		cards: fileBarView?.notifications,
@@ -1441,6 +1448,7 @@ export function Workbench({
 			onScope={view.pressSidebarScope}
 			onSettings={view.settings}
 			onShowReleaseNotes={onShowReleaseNotes}
+			onVersionTold={settleVersionTold}
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
 			projectAgents={agentPresentation.projectAgents}
@@ -1453,6 +1461,7 @@ export function Workbench({
 			sidebarMenu={sidebarMenu}
 			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 			update={view.update}
+			updatedVersion={signedVersion}
 			workspaceLocationSource={workspaceLocationSource}
 			worktreeCommands={view.worktreeCommands}
 		/>
@@ -2129,22 +2138,19 @@ export function Workbench({
 				/>
 			)}
 			{/* An Agent's question is answered first; an update leaves by itself, before what stays. */}
-			{untoldVersion === undefined ||
+			{announcedVersion === undefined ||
 			confirmationOffer !== null ||
 			referenceOffer !== null ||
 			!statusLineFree ? null : (
 				<WorkbenchUpdatedNotice
-					onEnd={() => {
-						untoldVersion.told();
-						setVersionTold(true);
-					}}
+					onEnd={settleVersionTold}
 					onShowReleaseNotes={onShowReleaseNotes}
-					version={untoldVersion.version}
+					version={announcedVersion.version}
 				/>
 			)}
 			{/* The terminals left wait for no one. */}
 			{terminalsLeftNotice === null ||
-			untoldVersion !== undefined ||
+			announcedVersion !== undefined ||
 			confirmationOffer !== null ||
 			referenceOffer !== null ||
 			!statusLineFree ? null : (

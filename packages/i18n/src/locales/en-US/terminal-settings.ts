@@ -279,8 +279,8 @@ export const enUSTerminalSettingsMessages = {
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',
 	'terminal.settings.page.automaticDownload.label': 'Download updates automatically',
 	'terminal.settings.page.automaticDownload.aliases': 'automatic updates, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'When off, Orchbee still checks for new versions and marks Settings with a dot.',
+	'terminal.settings.page.automaticDownload.installs':
+		'A downloaded version installs the next time Orchbee starts, or when you click Update. When off, Orchbee still checks for new versions and marks Settings with a dot.',
 	'terminal.settings.page.accentColor.label': 'Theme color',
 	'terminal.settings.page.accentColor.aliases': 'accent color, primary color, highlight color',
 	'terminal.settings.page.accentColor.custom': 'Custom color',

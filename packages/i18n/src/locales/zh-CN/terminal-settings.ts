@@ -269,8 +269,8 @@ export const zhCNTerminalSettingsMessages = {
 		'恢复支持的 Agent 会话，其他终端再次显示最近的输出。保存在本机，可能包含密钥等敏感信息。',
 	'terminal.settings.page.automaticDownload.label': '自动下载更新',
 	'terminal.settings.page.automaticDownload.aliases': '自动更新, 升级',
-	'terminal.settings.page.automaticDownload.description':
-		'关闭后仍会检查新版本，并在“设置”上显示小圆点。',
+	'terminal.settings.page.automaticDownload.installs':
+		'下载好的新版本会在 Orchbee 下次启动时安装，也可以点击“更新”立即安装。关闭后仍会检查新版本，并在“设置”上显示小圆点。',
 	'terminal.settings.page.accentColor.label': '主题色',
 	'terminal.settings.page.accentColor.aliases': '强调色, 主色, 重点色',
 	'terminal.settings.page.accentColor.custom': '自定义颜色',

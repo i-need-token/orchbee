@@ -292,8 +292,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Updates automatisch herunterladen',
 	'terminal.settings.page.automaticDownload.aliases':
 		'automatische Updates, Aktualisierung, Upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'Ist dies ausgeschaltet, sucht Orchbee trotzdem nach neuen Versionen und markiert die Einstellungen mit einem Punkt.',
 	'terminal.settings.page.accentColor.label': 'Designfarbe',
 	'terminal.settings.page.accentColor.aliases': 'Akzentfarbe, Primärfarbe, Hervorhebungsfarbe',
 	'terminal.settings.page.accentColor.custom': 'Eigene Farbe',

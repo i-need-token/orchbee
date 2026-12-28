@@ -1,8 +1,6 @@
-import {
-	compareReleaseVersions,
-	readReleaseNotes,
-	type ReleaseNotesVersion,
-} from '@orchbee/release-notes';
+import { readReleaseNotes, type ReleaseNotesVersion } from '@orchbee/release-notes';
+
+import { selectUpdateNotes } from './selectUpdateNotes';
 
 /** The version that runs, and the one the update brings. */
 interface UpdateRange {
@@ -26,8 +24,5 @@ export function readUpdateNotes(
 	} catch {
 		return [];
 	}
-	return readReleaseNotes(document, language).filter(
-		({ version }) =>
-			compareReleaseVersions(version, running) > 0 && compareReleaseVersions(version, offered) <= 0,
-	);
+	return selectUpdateNotes(readReleaseNotes(document, language), { from: running, to: offered });
 }

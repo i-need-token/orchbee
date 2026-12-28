@@ -3,6 +3,8 @@ import { compareReleaseVersions } from '@orchbee/release-notes';
 import { readToldVersion, writeToldVersion, type ToldVersionStorage } from './told-version-storage';
 
 interface UpdatedVersion {
+	/** The version the device knew before; null where it kept no record yet. */
+	readonly since: string | null;
 	/** Records that the person was told, so that no window of this device tells them again. */
 	readonly told: () => void;
 	readonly version: string;
@@ -26,6 +28,6 @@ export function readUpdatedVersion(
 		return undefined;
 	}
 	return known === null || compareReleaseVersions(running, known) > 0
-		? { told, version: running }
+		? { since: known, told, version: running }
 		: undefined;
 }

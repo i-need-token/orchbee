@@ -2,6 +2,7 @@
 export const enUSReleaseNotesMessages = {
 	'releaseNotes.about.description': 'What each version added, improved and fixed.',
 	'releaseNotes.about.open': 'View',
+	'releaseNotes.close': 'Close',
 	'releaseNotes.kind.fixed': 'Fixed',
 	'releaseNotes.kind.improved': 'Improved',
 	'releaseNotes.kind.new': 'New',

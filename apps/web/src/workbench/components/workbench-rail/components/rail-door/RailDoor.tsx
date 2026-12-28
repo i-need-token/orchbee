@@ -11,32 +11,43 @@ import type * as React from 'react';
 import styles from './RailDoor.module.css';
 
 interface RailDoorProps {
+	/** Whether a card says what the door leads to under the pointer; the keys then have the tooltip. */
+	readonly hasCard?: boolean | undefined;
 	readonly icon: ProductIconName;
 	readonly label: string;
 	/** A small dot at the icon's corner says that something new waits behind the door, as `label` does. */
 	readonly marked?: boolean | undefined;
 	/** Absent while the Action is unavailable, which the button then says. */
 	readonly onPress: ((event: React.MouseEvent) => void) | undefined;
-	readonly shortcutId: string;
-	readonly shortcutLabel: string | undefined;
+	readonly ref?: React.Ref<HTMLButtonElement> | undefined;
+	/** Absent for a door that no Action opens. */
+	readonly shortcutId?: string | undefined;
+	readonly shortcutLabel?: string | undefined;
 	readonly slot: string;
 }
 
 /** A page or surface that belongs to no Workspace, as an icon at the rail's foot. */
 export function RailDoor({
+	hasCard = false,
 	icon,
 	label,
 	marked = false,
 	onPress,
+	ref,
 	shortcutId,
 	shortcutLabel,
 	slot,
 }: RailDoorProps): React.ReactNode {
 	return (
-		<Tooltip>
+		<Tooltip
+			onOpenChange={(open, details) => {
+				if (open && hasCard && details.reason === 'trigger-hover') details.cancel();
+			}}
+		>
 			<TooltipTrigger
 				render={
 					<button
+						ref={ref}
 						aria-disabled={onPress === undefined}
 						aria-label={label}
 						className={styles['root']}

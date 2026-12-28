@@ -404,7 +404,7 @@ async function run(
 	session.onEnded(() => starHint.dispose());
 	// Read before the Workbench keeps its place, which tells a device that ran Orchbee from a new one.
 	// A development build changes its version with its checkout, not by an update.
-	const updatedVersion =
+	const untoldVersion =
 		bootstrap.distribution === 'development' || bootstrap.applicationVersion === null
 			? undefined
 			: readUpdatedVersion(
@@ -412,6 +412,10 @@ async function run(
 					bootstrap.applicationVersion,
 					hasWorkbenchFocusRecovery(storage.preferences),
 				);
+	const updatedVersion =
+		untoldVersion === undefined
+			? undefined
+			: { ...untoldVersion, installedOnOpening: bootstrap.installedOnOpening };
 
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.

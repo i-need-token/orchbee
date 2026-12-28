@@ -292,8 +292,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Télécharger automatiquement les mises à jour',
 	'terminal.settings.page.automaticDownload.aliases':
 		'mises à jour automatiques, mise à niveau, automatic updates, upgrade',
-	'terminal.settings.page.automaticDownload.description':
-		'Lorsque cette option est désactivée, Orchbee continue de rechercher les nouvelles versions et marque Paramètres d’un point.',
 	'terminal.settings.page.accentColor.label': 'Couleur du thème',
 	'terminal.settings.page.accentColor.aliases':
 		'couleur d’accentuation, couleur principale, couleur de surbrillance, accent color, primary color, highlight color',

@@ -270,8 +270,6 @@ export const zhTWTerminalSettingsMessages = {
 		'繼續支援的代理程式對話；其他終端機會再次顯示最近的輸出。資料保存在這台電腦上，可能包含機密資訊。',
 	'terminal.settings.page.automaticDownload.label': '自動下載更新',
 	'terminal.settings.page.automaticDownload.aliases': '自動更新, 升級',
-	'terminal.settings.page.automaticDownload.description':
-		'關閉後，Orchbee 仍會檢查新版本，並在「設定」上顯示圓點。',
 	'terminal.settings.page.accentColor.label': '主題色彩',
 	'terminal.settings.page.accentColor.aliases': '強調色, 輔色, 主色, 醒目提示色彩',
 	'terminal.settings.page.accentColor.custom': '自訂色彩',
