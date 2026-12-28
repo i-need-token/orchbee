@@ -149,6 +149,9 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'the text to replace wasn’t found',
 	'agentConversation.retries.recovered':
 		'Recovered after {count, plural, one {# retry} other {# retries}}',
+	'agentConversation.selection.add': 'Add to message',
+	'agentConversation.selection.copy': 'Copy',
+	'agentConversation.selection.label': 'Selected text',
 	'agentConversation.side.answerUnshown': 'This view can’t show this answer',
 	'agentConversation.side.answering': 'Answering',
 	'agentConversation.side.cancel': 'Cancel',

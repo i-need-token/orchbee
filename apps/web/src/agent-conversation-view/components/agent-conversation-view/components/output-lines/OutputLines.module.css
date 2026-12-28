@@ -1,7 +1,8 @@
 /* Output in monospace on its parent's surface: lines run on and scroll sideways, the button that
    shows the lines left out keeps to the visible start as they do, and a long output shown in full
    scrolls in a viewer of its own, which lays out only the blocks of lines in sight. A copy button
-   waits in the top corner, over the lines on a surface of the same color, until the pointer comes. */
+   waits in the top corner, over the lines on a surface of the same color, until the pointer comes.
+   A selection takes the lines and no button. */
 .root {
 	position: relative;
 	display: flex;
@@ -64,6 +65,7 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	text-align: start;
+	user-select: none;
 }
 
 .more {

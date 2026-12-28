@@ -90,7 +90,7 @@ export function ChangeDiff({ all, change, flush = false, onShowAll }: ChangeDiff
 	const unshown = change.unshown ?? 0;
 	const viewer = !flush && all && lines.length > CONVERSATION_LIMITS.diffInPlace;
 	return (
-		<div className={styles['root']}>
+		<div className={styles['root']} data-lines-of={change.path}>
 			<div
 				className={styles['diff']}
 				data-flush={flush ? '' : undefined}

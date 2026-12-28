@@ -1,0 +1,72 @@
+/* What can be done with a selection, side by side above its first line, as a link's bar looks; but
+   nothing in it leads anywhere, so that its words are in the ink of any other button. */
+.root:popover-open {
+	position: fixed;
+	inset: 0 auto auto 0;
+	display: inline-flex;
+	align-items: stretch;
+	max-width: 100%;
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	overflow: hidden;
+	user-select: none;
+}
+
+/* Out of sight while the selection is. */
+.root[data-away] {
+	visibility: hidden;
+}
+
+.action {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: none;
+	background: transparent;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.action + .action {
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.action > :first-child {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.action:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+/* The words of the item that copies, and what it says once it did, one over the other. */
+.words {
+	display: inline-grid;
+}
+
+.words > * {
+	grid-area: 1 / 1;
+}
+
+.room {
+	visibility: hidden;
+}
+
+/* What a screen reader hears once it copied, which shows nothing. */
+.status {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

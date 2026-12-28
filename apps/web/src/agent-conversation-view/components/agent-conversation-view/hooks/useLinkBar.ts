@@ -11,17 +11,17 @@ import {
 } from '../../../../link-bar';
 import { markdownLinkTarget } from '../../../../markdown-preview';
 import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
-import type { ConversationViewport } from '../../../ConversationViewport';
+import type { HeldRow } from '../../../HeldRow';
 import { linkPieceAt, type WindowPoint } from '../utils/linkPieceAt';
 
 interface LinkBarOptions {
 	readonly focusList: () => void;
 	/** The view's root, which the bar stands in. */
 	readonly frame: RefObject<HTMLElement | null>;
+	readonly heldRow: HeldRow;
 	readonly ports: AgentConversationViewPorts;
 	/** Whether the view shows as on a touch screen, whose keys open no link at once. */
 	readonly touch: boolean;
-	readonly viewport: ConversationViewport;
 }
 
 /** How a view follows the links the person chooses in it. */
@@ -54,20 +54,6 @@ function endsSelection(link: HTMLElement): boolean {
 }
 
 /**
- * Calls `then` once the press under way is over, and the click that comes of it: with true, or with
- * false where the finger went on to scroll.
- */
-function oncePressed(then: (released: boolean) => void): void {
-	const over = new AbortController();
-	const end = ({ type }: PointerEvent): void => {
-		over.abort();
-		setTimeout(() => then(type === 'pointerup'));
-	};
-	window.addEventListener('pointerup', end, { capture: true, signal: over.signal });
-	window.addEventListener('pointercancel', end, { capture: true, signal: over.signal });
-}
-
-/**
  * Follows the links and the names of files in a conversation as a terminal does its links: a click, a
  * tap or Enter shows the bar of what can be done with one, and with `Ctrl`/`Cmd` held, or by the
  * middle button, it opens at once. While a bar stands, a list that follows its end keeps the link's
@@ -76,9 +62,9 @@ function oncePressed(then: (released: boolean) => void): void {
 export function useLinkBar({
 	focusList,
 	frame,
+	heldRow,
 	ports,
 	touch,
-	viewport,
 }: LinkBarOptions): LinkFollowing {
 	const intl = useOrchbeeIntl();
 	const modifier = ports.shortcutPlatform === 'apple' ? '⌘' : 'Ctrl';
@@ -87,16 +73,7 @@ export function useLinkBar({
 		readonly end: (press: PointerEvent | null) => void;
 		readonly link: HTMLElement;
 	} | null>(null);
-	/** The row the list keeps in place for a bar; null for none. */
-	const held = useRef<string | null>(null);
 	useEffect(() => () => bar.current?.end(null), []);
-	const letGo = useMemoizedFn((follows: boolean) => {
-		const row = held.current;
-		// What the press or the key did since may be a bar at another link, or a card about a row.
-		if (row === null || bar.current !== null) return;
-		held.current = null;
-		if (viewport.pinned === row) viewport.unpin(follows);
-	});
 	const show = (
 		link: HTMLElement,
 		named: NamedLink,
@@ -108,21 +85,14 @@ export function useLinkBar({
 		if (root === null || anchor === null) return;
 		const controller = new AbortController();
 		const { signal } = controller;
+		const letGo = heldRow.keepAt(link);
 		const end = (pressed: PointerEvent | null): void => {
 			if (signal.aborted) return;
 			bar.current = null;
 			controller.abort();
-			// The list goes on once what ended the bar is over: rows would move from under a press, and
-			// it would take the person's own scrolling for its own.
-			if (pressed === null) setTimeout(() => letGo(true));
-			else oncePressed(letGo);
+			letGo(pressed);
 		};
 		bar.current = { end, link };
-		const row = link.closest<HTMLElement>('[data-row-key]')?.dataset['rowKey'];
-		if (row !== undefined && viewport.followsEnd) {
-			held.current = row;
-			viewport.pin(row);
-		}
 		const closing = (open: () => void) => (): void => {
 			end(null);
 			open();

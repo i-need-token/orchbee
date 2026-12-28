@@ -1,7 +1,7 @@
 /* A code block of an Agent's message: a header with its language and copy button that stays in
    sight while the block scrolls by, and code that scrolls sideways rather than wrapping. The header
    lies over what the message stands on, the conversation or a card, since it stands over the code as
-   that scrolls under it. */
+   that scrolls under it. A selection takes the code alone. */
 .root {
 	margin-block-end: var(--ob-ref-space-4);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
@@ -28,6 +28,7 @@
 	border-start-end-radius: var(--ob-ref-radius-sm);
 	background:
 		linear-gradient(var(--ob-sys-color-surface-code) 0 0), var(--ob-sys-color-surface-conversation);
+	user-select: none;
 }
 
 [data-in-card] .header {
@@ -64,6 +65,7 @@
 	font: var(--ob-sys-typography-label-sm);
 	text-align: start;
 	inline-size: 100%;
+	user-select: none;
 }
 
 .toggle:hover {

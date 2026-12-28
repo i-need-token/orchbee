@@ -1,6 +1,7 @@
 /* The person's message: a bubble on the right, at most most of the column wide, with its text as
    written; its time and copy button come under it with the pointer, over the room before what
-   follows, and stay in a row of their own on a screen with no pointer to come. */
+   follows, and stay in a row of their own on a screen with no pointer to come. They are no part of a
+   selection, nor is a button that shows more of the text. */
 .root {
 	container-type: inline-size;
 }
@@ -117,6 +118,7 @@
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+	user-select: none;
 }
 
 .pastedLine:hover {
@@ -173,6 +175,7 @@
 	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+	user-select: none;
 }
 
 .toggle:hover {
@@ -183,6 +186,7 @@
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
+	user-select: none;
 }
 
 .time {

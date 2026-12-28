@@ -64,7 +64,8 @@ const LEAVE_MS = 200;
 const FADE_MS = 300;
 
 /** What a person opened over the window, which a card nobody asked for does not stand beside. */
-const ASKED_FOR = '[data-slot="link-bar"], [role="menu"]';
+const ASKED_FOR =
+	'[data-slot="link-bar"], [data-slot="selection-bar"]:not([data-away]), [role="menu"]';
 /** The card, whose own presses do not end it. */
 const CARD = '[data-slot="file-hover"]';
 /** Keys that do nothing alone, as the one a person holds for the click that opens a link at once. */

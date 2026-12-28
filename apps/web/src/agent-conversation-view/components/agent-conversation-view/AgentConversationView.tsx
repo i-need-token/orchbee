@@ -60,6 +60,7 @@ import {
 	type ConversationViewKeep,
 } from '../../ConversationViewMemory';
 import { ConversationViewport } from '../../ConversationViewport';
+import { HeldRow } from '../../HeldRow';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownChanges } from '../../ShownChanges';
 import { ShownFeed } from '../../ShownFeed';
@@ -81,6 +82,7 @@ import { EmptyConversation } from './components/empty-conversation/EmptyConversa
 import { FileMenu } from './components/file-menu/FileMenu';
 import { FindBar } from './components/find-bar/FindBar';
 import { LatestButton } from './components/latest-button/LatestButton';
+import { SelectionBar } from './components/selection-bar/SelectionBar';
 import { TitleTooltip } from './components/title-tooltip/TitleTooltip';
 import { TrailBar } from './components/trail-bar/TrailBar';
 import {
@@ -106,6 +108,7 @@ import { useLinkBar } from './hooks/useLinkBar';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useMouseLeavesKeys } from './hooks/useMouseLeavesKeys';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
+import { useSelectionBar } from './hooks/useSelectionBar';
 import { useShownChanges } from './hooks/useShownChanges';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 import { useTabbedMark } from './hooks/useTabbedMark';
@@ -425,8 +428,10 @@ export function AgentConversationView({
 	});
 	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
 	const fileMenu = useFileMenu(touch, ports.copyPath);
-	const { followFile, followLink } = useLinkBar({ focusList, frame, ports, touch, viewport });
+	const [heldRow] = useState(() => new HeldRow(viewport));
+	const { followFile, followLink } = useLinkBar({ focusList, frame, heldRow, ports, touch });
 	useFileHover(frame, ports);
+	const selectionBar = useSelectionBar({ dock, frame, heldRow });
 	const titleTooltip = useTitleTooltip();
 	const agentState = snapshot.activity?.state ?? null;
 	const away = agentAway(agentState);
@@ -791,6 +796,14 @@ export function AgentConversationView({
 				</div>
 				<FileMenu ports={ports} request={fileMenu.request} onClose={fileMenu.close} />
 				<TitleTooltip shown={titleTooltip.shown} onClose={titleTooltip.close} />
+				{selectionBar.stands ? (
+					<SelectionBar
+						add={selectionBar.add}
+						frame={frame}
+						workspace={conversation.workspace}
+						onEnd={selectionBar.end}
+					/>
+				) : null}
 				<ConversationViewContext value={capabilities}>
 					<ConversationDock
 						ref={dock}

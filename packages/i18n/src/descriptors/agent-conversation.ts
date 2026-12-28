@@ -527,6 +527,18 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.divider.rewind',
 		'Line across the conversation where the person rewound it.',
 	),
+	selectionAdd: message(
+		'agentConversation.selection.add',
+		'Button in the small bar over text selected in a conversation: puts that text into the message being written, as a quote above it.',
+	),
+	selectionCopy: message(
+		'agentConversation.selection.copy',
+		'Button in the small bar over text selected in a conversation: copies that text.',
+	),
+	selectionLabel: message(
+		'agentConversation.selection.label',
+		'Accessible name of the small bar over text selected in a conversation, with what to do with that text.',
+	),
 	showAll: message(
 		'agentConversation.details.showAll',
 		'Link under folded content that shows all of it; {count} is how many lines it has.',

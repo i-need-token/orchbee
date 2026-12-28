@@ -2,7 +2,7 @@
    steps is the same text, a size smaller, as the rest of the process is. Under an answer, its copy
    button and time come with the pointer, over the room before what follows, the button's icon in line
    with the text's start; under the answer a conversation ends with they stay, in a row of their
-   own. */
+   own. Neither is part of a selection. */
 .root {
 	position: relative;
 	min-inline-size: 0;
@@ -39,6 +39,7 @@
 	gap: var(--ob-ref-space-1);
 	margin-inline-start: calc((var(--ob-ref-size-control-xs) - var(--ob-ref-size-icon-md)) / -2);
 	padding-block-start: var(--ob-ref-space-1);
+	user-select: none;
 }
 
 /* The button is larger on a touch screen, its icon still in line with the text. */
