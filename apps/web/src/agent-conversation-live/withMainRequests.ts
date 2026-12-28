@@ -5,6 +5,8 @@ import { withAwaitedStep } from './awaited-step';
 /** A subagent's conversation as it was last put together, and what it was put together from. */
 interface Joined {
 	readonly agentStatusLine: ConversationSnapshot['agentStatusLine'];
+	/** What the Agent does once it has exited, which ends its subagents with it; null before. */
+	readonly ended: ConversationSnapshot['activity'];
 	readonly exitArmed: ConversationSnapshot['exitArmed'];
 	readonly own: ConversationSnapshot;
 	readonly pending: ConversationSnapshot['pending'];
@@ -33,8 +35,8 @@ function startedBy(main: AgentConversation, id: string): string | null {
  * whose Agent alone asks on its screen, for its subagents too: a request shows below whichever of the
  * conversations shows, and is answered there. The call a request of the subagent's own is about
  * waits for the person in its conversation as well, whose record holds it like one under way. The
- * status line at the foot of that screen shows below either conversation too, and Ctrl+C in either
- * is that Agent's.
+ * status line at the foot of that screen shows below either conversation too, Ctrl+C in either is that
+ * Agent's, and once it has exited it has in both.
  */
 export function withMainRequests(
 	own: ConversationFeed,
@@ -53,11 +55,13 @@ export function withMainRequests(
 		},
 		current: () => {
 			const snapshot = own.current();
-			const { agentStatusLine, conversation, exitArmed, pending } = main.current();
+			const { activity, agentStatusLine, conversation, exitArmed, pending } = main.current();
+			const ended = activity?.state === 'ended' ? activity : null;
 			if (
 				last === null ||
 				last.own !== snapshot ||
 				last.agentStatusLine !== agentStatusLine ||
+				last.ended !== ended ||
 				last.exitArmed !== exitArmed ||
 				!samePending(last.pending, pending)
 			) {
@@ -70,11 +74,12 @@ export function withMainRequests(
 				);
 				const asked =
 					pending.length === 0 ? snapshot : { ...snapshot, conversation: awaited, pending };
-				const shown =
+				const told =
 					(agentStatusLine ?? null) === null && exitArmed !== true
 						? asked
 						: { ...asked, agentStatusLine, exitArmed };
-				last = { agentStatusLine, exitArmed, own: snapshot, pending, shown };
+				const shown = ended === null ? told : { ...told, activity: ended };
+				last = { agentStatusLine, ended, exitArmed, own: snapshot, pending, shown };
 			}
 			return last.shown;
 		},
