@@ -153,11 +153,12 @@
 	transition: left var(--ob-sys-motion-duration-tab-strip-layout)
 		var(--ob-sys-motion-easing-standard);
 }
+/* It reaches over its neighbours' edges, so what it holds takes the pointer in its place. */
 .ct-horizontal-item {
 	position: absolute;
 	top: 0;
 	height: var(--ob-comp-tab-strip-length-36);
-	pointer-events: auto;
+	pointer-events: none;
 	transition:
 		left var(--ob-sys-motion-duration-tab-strip-layout) var(--ob-sys-motion-easing-standard),
 		width var(--ob-sys-motion-duration-tab-strip-layout) var(--ob-sys-motion-easing-standard),
@@ -169,7 +170,6 @@
 }
 .ct-horizontal-item[data-drag-source] {
 	position: fixed;
-	pointer-events: none;
 	transition: none;
 }
 .ct-horizontal-item[data-drag-source][data-drag-settling] {
@@ -179,7 +179,6 @@
 }
 .ct-horizontal-item[data-group-collapsed-hidden] {
 	visibility: hidden;
-	pointer-events: none;
 }
 /* A Tab on its way elsewhere: its surface stays, so the row and what the Tab shows keep their shape. */
 .ct-horizontal-item[data-carried] .ct-tab__content {
@@ -760,6 +759,7 @@
 	width: 100%;
 	height: var(--ob-comp-tab-strip-length-36);
 	padding: 0;
+	pointer-events: auto;
 	clip-path: inset(
 		var(--ob-comp-tab-strip-length-6) var(--ob-comp-tab-strip-length-9) 0
 			var(--ob-comp-tab-strip-length-9)

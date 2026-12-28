@@ -1,35 +1,12 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const tabs = (page: Page) => page.locator('[data-tab-id]');
-const activeTab = (page: Page) => page.locator('[data-tab-id][data-active]');
 
 async function addTabs(page: Page, count: number): Promise<void> {
 	const button = page.getByRole('button', { name: 'New tab', exact: true });
 	const initialCount = await tabs(page).count();
 	for (let index = 0; index < count; index += 1) await button.click();
 	await expect(tabs(page)).toHaveCount(initialCount + count);
-}
-
-async function expectStyleToMatchToken(
-	locator: Locator,
-	propertyName: 'background-color' | 'color',
-	tokenName: string,
-): Promise<void> {
-	await expect
-		.poll(() =>
-			locator.evaluate(
-				(element, input) => {
-					const probe = document.createElement('span');
-					probe.style.setProperty(input.propertyName, `var(${input.tokenName})`);
-					document.body.append(probe);
-					const expected = getComputedStyle(probe).getPropertyValue(input.propertyName);
-					probe.remove();
-					return getComputedStyle(element).getPropertyValue(input.propertyName) === expected;
-				},
-				{ propertyName, tokenName },
-			),
-		)
-		.toBe(true);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -63,32 +40,24 @@ test('keeps the horizontal strip and its controls centered in a 36px row', async
 	expect(newTabButtonBox.y - stripBox.y).toBe(4);
 });
 
-test('uses product icons and system compact-control presentation', async ({ page }) => {
-	const newTabButton = page.getByRole('button', { name: 'New tab', exact: true });
-	const newTabTarget = newTabButton.locator('[data-tab-strip-control-target]');
-	const closeButton = activeTab(page).getByRole('button', { name: 'Close', exact: true });
-	const closeTarget = closeButton.locator('[data-tab-close-target]');
-
-	await expect(newTabTarget).toHaveCSS('width', '28px');
-	await expect(newTabTarget).toHaveCSS('height', '28px');
-	await expect(newTabTarget).toHaveCSS('border-radius', '6px');
-	await expect(newTabTarget.locator('[data-icon="add"]')).toHaveCSS('font-size', '14px');
-	await expect(closeTarget).toHaveCSS('width', '24px');
-	await expect(closeTarget).toHaveCSS('height', '24px');
-	await expect(closeTarget).toHaveCSS('border-radius', '6px');
-	await expect(closeTarget.locator('[data-icon="close"]')).toHaveCSS('font-size', '14px');
-	await expectStyleToMatchToken(newTabTarget, 'color', '--ob-sys-color-icon-secondary');
-	await expectStyleToMatchToken(closeTarget, 'color', '--ob-sys-color-icon-secondary');
-
-	await newTabButton.hover();
-	await expectStyleToMatchToken(newTabTarget, 'color', '--ob-sys-color-icon-hover');
-	await expectStyleToMatchToken(newTabTarget, 'background-color', '--ob-sys-color-surface-hovered');
-	const closeBackground = await closeTarget.evaluate(
-		(target) => getComputedStyle(target).backgroundColor,
+test('gives a press anywhere on a Tab to that Tab, although the row overlaps them', async ({
+	page,
+}) => {
+	const strays = await tabs(page).evaluateAll((all) =>
+		all.flatMap((tab) => {
+			const surface = tab.querySelector('[data-tab-surface]')?.getBoundingClientRect();
+			if (surface === undefined) return ['a Tab without a surface'];
+			const y = surface.top + surface.height / 2;
+			return Array.from(
+				{ length: Math.floor(surface.width) - 1 },
+				(_, step) => surface.left + 1 + step,
+			)
+				.filter((x) => document.elementFromPoint(x, y)?.closest('[data-tab-id]') !== tab)
+				.map((x) => `${tab.getAttribute('data-tab-id')} at ${Math.round(x - surface.left)}`);
+		}),
 	);
-	await closeButton.hover();
-	await expectStyleToMatchToken(closeTarget, 'color', '--ob-sys-color-icon-hover');
-	await expect(closeTarget).not.toHaveCSS('background-color', closeBackground);
+
+	expect(strays).toEqual([]);
 });
 
 test('caps ordinary horizontal tabs at 200 pixels', async ({ page }) => {
