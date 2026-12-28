@@ -13,11 +13,12 @@
 	max-block-size: min(10lh, 30cqb);
 	min-inline-size: 0;
 	overflow-y: auto;
+	outline: none;
 	font: var(--ob-sys-typography-code-terminal);
 	user-select: text;
 }
 
-.words:focus-visible {
+.words[data-tabbed] {
 	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }

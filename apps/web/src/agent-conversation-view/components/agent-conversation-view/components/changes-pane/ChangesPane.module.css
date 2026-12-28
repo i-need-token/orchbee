@@ -45,7 +45,7 @@
 	overscroll-behavior: contain;
 }
 
-.room:focus-visible {
+.room[data-tabbed] {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }

@@ -7,13 +7,14 @@
 	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2)
 		calc(var(--ob-ref-space-1-5) + 2 * var(--ob-ref-space-2) + var(--ob-ref-size-icon-md));
 	overflow: auto;
+	outline: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-code-sm);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 
-.words:focus-visible {
+.words[data-tabbed] {
 	border-radius: var(--ob-ref-radius-ui-md);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);

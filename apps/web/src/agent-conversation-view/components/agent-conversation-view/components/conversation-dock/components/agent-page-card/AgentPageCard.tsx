@@ -99,7 +99,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 			if (touch && landing === FIELD) continue;
 			const target = root.current?.querySelector<HTMLElement>(landing);
 			if (target === null || target === undefined) continue;
-			// Nobody went to the text by the keys, so no ring frames it until one is pressed.
+			// Nobody went to the text by the keys, so no ring frames it.
 			target.focus(target.matches(TEXT) ? { focusVisible: false } : undefined);
 			return true;
 		}

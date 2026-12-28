@@ -48,12 +48,13 @@
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
 	overflow-y: auto;
 	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
 	background: var(--ob-sys-color-surface-subtle);
 	font: var(--ob-sys-typography-code-terminal);
 	user-select: text;
 }
 
-.screen:focus-visible {
+.screen[data-tabbed] {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 

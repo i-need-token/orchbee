@@ -66,6 +66,7 @@
 	   its place. */
 	scrollbar-gutter: stable both-edges;
 	contain: size layout;
+	outline: none;
 	overflow-anchor: none;
 	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
@@ -105,7 +106,8 @@
 	padding-block-start: var(--ob-ref-space-16);
 }
 
-.root:focus-visible {
+/* Framed for keys that came by Tab alone, as every part of the view that scrolls. */
+.root[data-tabbed] {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }

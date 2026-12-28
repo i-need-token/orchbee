@@ -105,6 +105,7 @@ import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useMouseLeavesKeys } from './hooks/useMouseLeavesKeys';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
+import { useTabbedMark } from './hooks/useTabbedMark';
 import { useTitleTooltip } from './hooks/useTitleTooltip';
 import { useToday } from './hooks/useToday';
 
@@ -440,6 +441,7 @@ export function AgentConversationView({
 		[files, ports.highlight, ports.openLink],
 	);
 	const mouse = useMouseLeavesKeys(frame);
+	const tabbed = useTabbedMark();
 	const latestConversation = useMemoizedFn(() => snapshot.conversation);
 	const lostBackTo = useMemoizedFn(
 		(messageId: string) => changedSince(latestConversation(), messageId) ?? NOTHING_LOST,
@@ -712,7 +714,9 @@ export function AgentConversationView({
 			data-touch={touch ? '' : undefined}
 			// A press beside everything in the view keeps the keys in it.
 			tabIndex={-1}
+			onBlur={tabbed.onBlur}
 			onClickCapture={mouse.onClickCapture}
+			onFocus={tabbed.onFocus}
 			onKeyDown={keyDown}
 			onMouseDown={mouse.onMouseDown}
 			onPointerDown={mouse.onPointerDown}
