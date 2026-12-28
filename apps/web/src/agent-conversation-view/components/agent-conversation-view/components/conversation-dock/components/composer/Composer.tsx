@@ -200,6 +200,7 @@ const NO_MENTIONS: Mentions = new Map();
 const NO_PASTED: readonly ComposerPasted[] = [];
 const NO_SWITCHING: ReadonlyMap<string, string> = new Map();
 const NO_WORK: ReadonlyMap<string, QueueWork> = new Map();
+const NO_MODES: readonly ConversationSendMode[] = [];
 /**
  * A paste longer than the box shows, which would push what the person wrote out of sight, keeps to a
  * piece of its own: past this many lines, or this many characters.
@@ -412,7 +413,7 @@ export const Composer = memo(function Composer({
 		(actions.send !== undefined || actions.writeDraft !== undefined);
 	/** Whether the box holds a command for the person's own shell, which never goes into a turn. */
 	const shell = capabilities.shellCommands && takesShellCommand(text);
-	const offered = busy ? capabilities.busySendModes : [];
+	const offered = busy ? capabilities.busySendModes : NO_MODES;
 	const modes = shell ? offered.filter((mode) => mode === 'after-turn') : offered;
 	const canCompact = canType && !opens && actions.compact !== undefined && waitsOn === null;
 	const hasModel = controls.some(({ category }) => category === 'model');
@@ -728,6 +729,32 @@ export const Composer = memo(function Composer({
 			text: contextPage,
 		});
 	});
+	const compactNow = useMemoizedFn(() => compact(null));
+	const takesCompact = actions.compact !== undefined;
+	// The same element from letter to letter, so that typing draws nothing of the bar that holds it.
+	const usageDetails = useMemo(
+		() =>
+			usage === null ? null : (
+				<UsageDetails
+					agent={agent}
+					canCompact={canCompact}
+					now={host.now}
+					usage={usage}
+					onCompact={takesCompact ? compactNow : null}
+					onDetails={showsContextPage ? showContextPage : null}
+				/>
+			),
+		[
+			agent,
+			canCompact,
+			compactNow,
+			host.now,
+			showContextPage,
+			showsContextPage,
+			takesCompact,
+			usage,
+		],
+	);
 	const copyAnswer = useCopyAnswer(host);
 	/** Says for a moment what became of a command that is done. */
 	const tell = useMemoizedFn((said: MessageDescriptor) => {
@@ -1727,18 +1754,7 @@ export const Composer = memo(function Composer({
 								source={source}
 								switching={switching}
 								usage={usage}
-								usageDetails={
-									usage === null ? null : (
-										<UsageDetails
-											agent={agent}
-											canCompact={canCompact}
-											now={host.now}
-											usage={usage}
-											onCompact={actions.compact === undefined ? null : () => compact(null)}
-											onDetails={showsContextPage ? showContextPage : null}
-										/>
-									)
-								}
+								usageDetails={usageDetails}
 								usageOpen={usageOpen && usage !== null}
 								onChoose={actions.setControl === undefined ? null : choose}
 								onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
@@ -1750,7 +1766,7 @@ export const Composer = memo(function Composer({
 								canSend={canSend || sendsNext}
 								canStop={canStop}
 								filled={filled}
-								modes={typed === null ? modes : []}
+								modes={typed === null ? modes : NO_MODES}
 								otherWayKeys={conversationShortcutKeys(
 									'send-other-way',
 									host.ports.shortcutPlatform,

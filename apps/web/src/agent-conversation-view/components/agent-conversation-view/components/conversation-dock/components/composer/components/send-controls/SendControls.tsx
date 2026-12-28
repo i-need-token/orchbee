@@ -17,7 +17,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 
 import type { ConversationSendMode } from '../../../../../../../../../agent-conversation-model';
 import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
@@ -107,7 +107,7 @@ function IconAction({
  * takes a message only after that, and leaving off to wait stops nothing, so the button only takes no
  * second click until the Agent has answered.
  */
-export function SendControls({
+export const SendControls = memo(function SendControls({
 	awaitsCommand,
 	busy,
 	canSend,
@@ -211,4 +211,4 @@ export function SendControls({
 			{stop}
 		</div>
 	);
-}
+});

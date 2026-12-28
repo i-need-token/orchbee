@@ -162,6 +162,14 @@ function drawnInSmallWindow(element: Element): Box | null {
 	return element.checkVisibility({ visibilityProperty: true }) ? boxOf(element) : null;
 }
 
+/**
+ * Whether a change is to the text a text box began with, which React keeps in step with every letter
+ * typed: nothing of it shows, so it neither moves nor covers a page.
+ */
+function isTextBoxText({ target, type }: MutationRecord): boolean {
+	return type === 'childList' && target.nodeName === 'TEXTAREA';
+}
+
 /** The height of a popup's header as the bridge takes it, whole pixels up to 256. */
 function popupHeaderHeight(header: HTMLElement | null): number {
 	if (header === null || !header.isConnected) return 0;
@@ -330,7 +338,9 @@ export class WebPageSlots {
 		const visibilityChanged = (): void => this.#flush();
 		this.#resizes = new ResizeObserver(schedule);
 		for (const { placement } of this.#registrations) this.#observe(null, placement);
-		this.#mutations = new MutationObserver(schedule);
+		this.#mutations = new MutationObserver((changes) => {
+			if (!changes.every(isTextBoxText)) schedule();
+		});
 		this.#mutations.observe(this.#document.body, {
 			attributeFilter: [
 				'class',

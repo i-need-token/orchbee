@@ -10,7 +10,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { memo, useRef, type ReactNode, type RefObject } from 'react';
 
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import styles from './AddMenu.module.css';
@@ -48,7 +48,7 @@ const messages = agentConversationComposerMessages;
  * starts naming a file of the folder. With one way only, the button takes it at once, its tooltip
  * naming it; with none, there is no button.
  */
-export function AddMenu({
+export const AddMenu = memo(function AddMenu({
 	disabled,
 	files,
 	focusAfter,
@@ -156,4 +156,4 @@ export function AddMenu({
 			{input}
 		</>
 	);
-}
+});

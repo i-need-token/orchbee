@@ -42,6 +42,11 @@ function ownerTerminalAutoFocus(owner: WorkbenchFocusOwner): WorkbenchOwnerTermi
 	return owner === null ? 'uncovered' : 'withheld';
 }
 
+/** Whether a change to the document brought or took away an element. */
+function changesElements({ addedNodes, removedNodes }: MutationRecord): boolean {
+	return [...addedNodes, ...removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE);
+}
+
 export function useWorkbenchFocusRouting({
 	areas,
 	contentTarget,
@@ -344,7 +349,10 @@ export function useWorkbenchFocusRouting({
 			setExclusiveSurfaceMounted(hasWorkbenchExclusiveFocusSurface(document));
 		};
 		reconcileExclusiveSurface();
-		const observer = new MutationObserver(reconcileExclusiveSurface);
+		const observer = new MutationObserver((changes) => {
+			// Text alone brings or takes away no surface, and it comes with every letter typed or written.
+			if (changes.some(changesElements)) reconcileExclusiveSurface();
+		});
 		observer.observe(document.body, { childList: true, subtree: true });
 		return () => observer.disconnect();
 	}, []);
@@ -414,6 +422,8 @@ export function useWorkbenchFocusRouting({
 		const countInteraction = (event: Event): void => {
 			interactionSequenceReference.current += 1;
 			pendingFocusReference.current = null;
+			// A key only ends what a press in a Tab row left to give back.
+			if (event.type === 'keydown' && heldThroughRowReference.current === null) return;
 			// What is pressed or typed in a menu or dialog belongs to the press that opened it, as does an
 			// Escape more than its menus took, pressed before the last of them has given the keys back.
 			if (hasWorkbenchExclusiveFocusSurface(document)) return;
