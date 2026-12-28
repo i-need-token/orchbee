@@ -520,14 +520,15 @@ A seeded program-output fuzz pass feeds random bytes, invalid UTF-8, CSI, OSC, D
 sequences with extreme or missing parameters, Kitty graphics and animation commands, and sequences
 up to 70,000 bytes through one terminal's reader commit with a real PTY, with attachment resizes and
 strictly validated projection frames in between. Each batch must commit or fail only that terminal.
-`zig build test` runs it in Debug for two reader batches on each of three fixed seeds, under
-Ghostty's slow integrity checks. Volume belongs to the release build mode: the first command runs
-300 batches per fixed seed, and the second runs one seed for as long as asked. A failing pass prints
-the seed and batch count that reproduce it. The release commands also resize a terminal after a
-1,000-line hyperlinked listing, which Debug skips because Ghostty's integrity checks make it outlast
-the per-test bound. A long run can still stop at an open Ghostty check that
-the [runtime model](docs/runtime-model.md#pinned-ghostty-checks-that-program-output-reaches) lists
-with its input and proposed upstream fix.
+`zig build test` runs it in Debug for two reader batches of at most 16 KiB on each of three fixed
+seeds, under Ghostty's slow integrity checks. Volume belongs to the release build mode: the first
+command runs 300 batches per fixed seed, and the second runs one seed for as long as asked. A
+failing pass prints the build mode, seed and batch count that reproduce it. The release commands
+also resize a terminal after a 1,000-line hyperlinked listing, which Debug skips because Ghostty's
+integrity checks make it outlast the per-test bound. A long run can still stop at an open Ghostty
+check that the
+[runtime model](docs/runtime-model.md#pinned-ghostty-checks-that-program-output-reaches) lists with
+its input and proposed upstream fix.
 
 ```sh
 (cd apps/terminal-host && zig build test-output-fuzz -Doptimize=ReleaseSafe)

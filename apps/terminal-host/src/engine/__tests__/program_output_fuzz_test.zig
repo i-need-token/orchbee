@@ -31,6 +31,10 @@ const gate_seed: u64 = 0x6f72_6368_6265_6501;
 /// Reader batches per seed without `-Doutput-fuzz-batches`. A Debug batch takes seconds, so the
 /// gate's pass stays a few batches long.
 const default_batches: u64 = if (builtin.mode == .Debug) 2 else 300;
+/// The most bytes one batch feeds. In Debug, Ghostty's integrity checks and each rebuild from the
+/// journal cost time with every byte, and a single batch of the reader's own size can outlast the
+/// gate's per-test bound on a slow machine.
+const batch_bytes: usize = if (builtin.mode == .Debug) 16 * 1024 else read_batch_bytes;
 /// A valid 1x1 RGBA PNG, so the decoded-image placement paths are reached too.
 const tiny_png_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
@@ -519,14 +523,14 @@ fn run(seed: u64, batch_budget: u64, totals: *Totals) !void {
 
     var batches: u64 = 0;
     errdefer std.debug.print(
-        "program output fuzz failed after {d} batches; reproduce with -Doutput-fuzz-seed={d} -Doutput-fuzz-batches={d}\n",
-        .{ batches, seed, batches },
+        "program output fuzz failed after {d} batches; reproduce with -Doptimize={s} -Doutput-fuzz-seed={d} -Doutput-fuzz-batches={d}\n",
+        .{ batches, @tagName(builtin.mode), seed, batches },
     );
     while (batches < batch_budget) {
         const output = try generator.chunk();
         var rest = output;
         while (rest.len != 0 and batches < batch_budget) {
-            const length = @min(rest.len, 1 + random.uintLessThan(usize, if (random.boolean()) 64 else read_batch_bytes));
+            const length = @min(rest.len, 1 + random.uintLessThan(usize, if (random.boolean()) 64 else batch_bytes));
             scrubber.scrub(rest[0..length]);
             const outcome = commitReaderBatch(terminal.runtime, rest[0..length]);
             rest = rest[length..];
