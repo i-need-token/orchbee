@@ -18,8 +18,8 @@ type DesktopAnswerParagraph = string | readonly (string | { readonly link: strin
 /** What a conversation holds, in its order: what the person `said`; a step of the Agent's in a turn that
  * goes on, and at its end what the Agent is at now (`works`), for how long by the `clock`; once the turn
  * is over, how many seconds the Agent `worked`, which is all that is left of its steps, what it
- * `answered`, a paragraph each, and the files it `changed`, by how many lines, with how many `more` it
- * leaves out. In a figure each shows during its `cue`. */
+ * `answered`, a paragraph each, and the files it `changed`, by how many lines. In a figure each shows
+ * during its `cue`. */
 export type DesktopConversationEntry = { readonly cue?: Cue } & (
 	| { readonly said: string }
 	| DesktopAgentStep
@@ -28,7 +28,6 @@ export type DesktopConversationEntry = { readonly cue?: Cue } & (
 	| { readonly answered: readonly DesktopAnswerParagraph[] }
 	| {
 			readonly changed: readonly DesktopChangedFile[];
-			readonly more?: number;
 			readonly added: number;
 			readonly removed: number;
 	  }
@@ -95,12 +94,7 @@ function Entry({ entry }: { entry: DesktopConversationEntry }): ReactElement {
 	if ('changed' in entry) {
 		return (
 			<Block kind='changes' cue={cue}>
-				<ChangedFiles
-					files={entry.changed}
-					more={entry.more}
-					added={entry.added}
-					removed={entry.removed}
-				/>
+				<ChangedFiles files={entry.changed} added={entry.added} removed={entry.removed} />
 			</Block>
 		);
 	}

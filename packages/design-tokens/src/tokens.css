@@ -1805,11 +1805,6 @@
 	--ob-ref-color-website-pressed: rgba(248, 247, 244, 0.11);
 	--ob-ref-color-website-scrim: rgba(11, 10, 8, 0.72);
 	--ob-ref-color-website-selection: rgba(242, 181, 31, 0.3);
-	--ob-ref-color-website-shop-action: #24392f;
-	--ob-ref-color-website-shop-ink: #1e1f1c;
-	--ob-ref-color-website-shop-line: #e5e2db;
-	--ob-ref-color-website-shop-page: #fbfaf8;
-	--ob-ref-color-website-shop-soft: #6d6f68;
 	--ob-ref-color-website-surface: rgba(248, 247, 244, 0.035);
 	/* The drawn terminals: the Orchbee Light terminal theme, and the terminal interface's roles, which
 	 * crates/color-themes works out from it; then the same of the Orchbee Dark one. */
@@ -1901,11 +1896,6 @@
 	--ob-sys-color-website-pressed: var(--ob-ref-color-website-pressed);
 	--ob-sys-color-website-scrim: var(--ob-ref-color-website-scrim);
 	--ob-sys-color-website-selection: var(--ob-ref-color-website-selection);
-	--ob-sys-color-website-shop-action: var(--ob-ref-color-website-shop-action);
-	--ob-sys-color-website-shop-ink: var(--ob-ref-color-website-shop-ink);
-	--ob-sys-color-website-shop-line: var(--ob-ref-color-website-shop-line);
-	--ob-sys-color-website-shop-page: var(--ob-ref-color-website-shop-page);
-	--ob-sys-color-website-shop-soft: var(--ob-ref-color-website-shop-soft);
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-surface);
 	--ob-sys-color-website-state-done: var(--ob-ref-color-traffic-light-green);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-surface);
@@ -1944,7 +1934,6 @@
 	--ob-sys-typography-website-demo-line-tracking: -0.014em;
 	--ob-sys-typography-website-detail-lead: 400 17px / 1.6 var(--ob-ref-font-family-website-sans);
 	/* The product's editor, whose rows are 18 pixels high. */
-	--ob-sys-typography-website-diff: 400 12px / 18px var(--ob-sys-font-family-mono);
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display-tracking: -0.05em;
@@ -2085,22 +2074,17 @@
 	--ob-ref-length-website-65: 65px;
 	--ob-ref-length-website-72: 72px;
 	--ob-ref-length-website-80: 80px;
-	--ob-ref-length-website-88: 88px;
 	--ob-ref-length-website-120: 120px;
 	--ob-ref-length-website-130: 130px;
 	--ob-ref-length-website-150: 150px;
 	--ob-ref-length-website-178: 178px;
 	--ob-ref-length-website-190: 190px;
 	--ob-ref-length-website-200: 200px;
-	--ob-ref-length-website-206: 206px;
 	--ob-ref-length-website-250: 250px;
 	--ob-ref-length-website-262: 262px;
 	--ob-ref-length-website-300: 300px;
-	--ob-ref-length-website-340: 340px;
 	--ob-ref-length-website-356: 356px;
-	--ob-ref-length-website-372: 372px;
 	--ob-ref-length-website-420: 420px;
-	--ob-ref-length-website-460: 460px;
 	--ob-ref-length-website-470: 470px;
 	--ob-ref-length-website-500: 500px;
 	--ob-ref-length-website-560: 560px;

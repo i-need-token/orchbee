@@ -2,7 +2,6 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { DesktopFileIcon, type DesktopFileType } from '../../../desktop-file-icon/DesktopFileIcon';
-import { ProductIcon } from '../../../product-icon/ProductIcon';
 import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangedFiles.module.css';
 
@@ -17,16 +16,14 @@ export interface DesktopChangedFile {
 	readonly removed: number;
 }
 
-/** The files a turn changed, on a surface of their own: how many and by how many lines, the first of
- * them, a line each, and how many `more` there are. */
+/** The files a turn changed, on a surface of their own: how many and by how many lines, then a line
+ * each. */
 export function ChangedFiles({
 	files,
-	more = 0,
 	added,
 	removed,
 }: {
 	files: readonly DesktopChangedFile[];
-	more?: number | undefined;
 	added: number;
 	removed: number;
 }): ReactElement {
@@ -34,7 +31,7 @@ export function ChangedFiles({
 	return (
 		<div className={styles['changes']}>
 			<span className={styles['header']}>
-				{t(agentConversationMessages.changesTitle, { count: files.length + more })}
+				{t(agentConversationMessages.changesTitle, { count: files.length })}
 				<span className={styles['counts']}>
 					<LineCounts added={added} removed={removed} />
 				</span>
@@ -54,12 +51,6 @@ export function ChangedFiles({
 					</span>
 				</span>
 			))}
-			{more === 0 ? null : (
-				<span className={styles['more']}>
-					{t(agentConversationMessages.changesMore, { count: more })}
-					<ProductIcon name='chevron-down' size='disclosure' />
-				</span>
-			)}
 		</div>
 	);
 }
