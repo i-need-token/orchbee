@@ -4,6 +4,7 @@ import {
 	agentConversationMessages,
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
+import { OpenPopups, OpenPopupsProvider } from '@orchbee/ui/components';
 import {
 	useDeferredValue,
 	useEffect,
@@ -236,6 +237,7 @@ export function AgentConversationView({
 	const markdown = useMarkdownMessage();
 	const touch = useHoverless() || hoverless;
 	const today = useToday(feed.now);
+	const [popups] = useState(() => new OpenPopups());
 	const [state] = useState((): ViewState => {
 		const memory = keep?.remembered(() => new ConversationViewMemory()) ?? null;
 		const disclosure = memory?.disclosure() ?? new ConversationDisclosure();
@@ -738,91 +740,94 @@ export function AgentConversationView({
 		</section>
 	);
 	return (
-		<div
-			ref={frame}
-			className={styles['frame']}
-			data-beside={changed.pane !== null && changed.beside ? '' : undefined}
-			data-blank={blank ? '' : undefined}
-			data-touch={touch ? '' : undefined}
-			// A press beside everything in the view keeps the keys in it.
-			tabIndex={-1}
-			onBlur={tabbed.onBlur}
-			onClickCapture={mouse.onClickCapture}
-			onFocus={tabbed.onFocus}
-			// Not in the capture phase, after which React puts a text box back before `onChange` reads it.
-			onInput={controlC.takePress}
-			onKeyDown={keyDown}
-			onKeyDownCapture={keysToInput.onKeyDownCapture}
-			onMouseDown={mouse.onMouseDown}
-			onPaste={controlC.takePress}
-			onPointerDown={mouse.onPointerDown}
-			onPointerDownCapture={controlC.takePress}
-		>
-			<div className={styles['body']} inert={changed.pane !== null && !changed.beside}>
-				{list}
-				{invites ? (
-					<EmptyConversation
-						folder={conversation.workspace}
-						source={conversation.source}
-						start={start ?? null}
-						onChoose={feed.actions.chooseStart === undefined ? null : chooseStart}
-						onChosen={() => {
-							if (!touch) focusInput();
-						}}
-					/>
-				) : null}
-				{find.open ? <FindBar find={find} /> : null}
-				{jumps.canGoBack ? (
-					<div className={styles['corner']}>
-						<BackButton onClick={() => pressCorner(jumps.goBack)} />
-					</div>
-				) : null}
-				{view.moreBelow ? (
-					<div className={styles['latest']}>
-						<LatestButton fresh={fresh} onClick={() => pressCorner(followEnd)} />
-					</div>
-				) : null}
-			</div>
-			{changed.pane === null || capabilities === null ? null : (
-				<div className={styles['pane']}>
-					<ConversationViewContext value={capabilities}>
-						<ChangesPane
-							asked={changed.pane.asked}
-							beside={changed.beside}
-							changes={shownChanges}
-							disclosure={disclosure}
-							room={changed.room}
-							told={changed.pane.told}
-							onClose={changed.close}
-							onContextMenu={fileMenu.ask}
+		<OpenPopupsProvider popups={popups}>
+			<div
+				ref={frame}
+				className={styles['frame']}
+				data-beside={changed.pane !== null && changed.beside ? '' : undefined}
+				data-blank={blank ? '' : undefined}
+				data-touch={touch ? '' : undefined}
+				// A press beside everything in the view keeps the keys in it.
+				tabIndex={-1}
+				onBlur={tabbed.onBlur}
+				onClickCapture={mouse.onClickCapture}
+				onFocus={tabbed.onFocus}
+				// Not in the capture phase, after which React puts a text box back before `onChange` reads it.
+				onInput={controlC.takePress}
+				onKeyDown={keyDown}
+				onKeyDownCapture={keysToInput.onKeyDownCapture}
+				onMouseDown={mouse.onMouseDown}
+				onPaste={controlC.takePress}
+				onPointerDown={mouse.onPointerDown}
+				onPointerDownCapture={controlC.takePress}
+			>
+				<div className={styles['body']} inert={changed.pane !== null && !changed.beside}>
+					{list}
+					{invites ? (
+						<EmptyConversation
+							folder={conversation.workspace}
+							source={conversation.source}
+							start={start ?? null}
+							onChoose={feed.actions.chooseStart === undefined ? null : chooseStart}
+							onChosen={() => {
+								if (!touch) focusInput();
+							}}
 						/>
-					</ConversationViewContext>
+					) : null}
+					{find.open ? <FindBar find={find} /> : null}
+					{jumps.canGoBack ? (
+						<div className={styles['corner']}>
+							<BackButton onClick={() => pressCorner(jumps.goBack)} />
+						</div>
+					) : null}
+					{view.moreBelow ? (
+						<div className={styles['latest']}>
+							<LatestButton fresh={fresh} onClick={() => pressCorner(followEnd)} />
+						</div>
+					) : null}
 				</div>
-			)}
-			{/* What a screen reader announces as the conversation goes on, and only that. */}
-			<div aria-live='polite' className={styles['announcer']}>
-				<span key={announcement.serial}>{announcement.text}</span>
+				{changed.pane === null || capabilities === null ? null : (
+					<div className={styles['pane']}>
+						<ConversationViewContext value={capabilities}>
+							<ChangesPane
+								asked={changed.pane.asked}
+								beside={changed.beside}
+								changes={shownChanges}
+								disclosure={disclosure}
+								room={changed.room}
+								told={changed.pane.told}
+								onClose={changed.close}
+								onContextMenu={fileMenu.ask}
+							/>
+						</ConversationViewContext>
+					</div>
+				)}
+				{/* What a screen reader announces as the conversation goes on, and only that. */}
+				<div aria-live='polite' className={styles['announcer']}>
+					<span key={announcement.serial}>{announcement.text}</span>
+				</div>
+				<FileMenu ports={ports} request={fileMenu.request} onClose={fileMenu.close} />
+				<TitleTooltip shown={titleTooltip.shown} onClose={titleTooltip.close} />
+				<ConversationViewContext value={capabilities}>
+					<ConversationDock
+						ref={dock}
+						actions={feed.actions}
+						backToMain={trail?.ancestors[0]?.back ?? null}
+						blank={blank}
+						elsewhere={elsewhere}
+						focusList={focusList}
+						host={host}
+						input={input}
+						keepClear={ports.keepClear}
+						popups={popups}
+						revealAsked={trail === null ? revealItem : trail.reveal}
+						revealItem={revealItem}
+						snapshot={snapshot}
+						switches={switches}
+						touch={touch}
+					/>
+				</ConversationViewContext>
 			</div>
-			<FileMenu ports={ports} request={fileMenu.request} onClose={fileMenu.close} />
-			<TitleTooltip shown={titleTooltip.shown} onClose={titleTooltip.close} />
-			<ConversationViewContext value={capabilities}>
-				<ConversationDock
-					ref={dock}
-					actions={feed.actions}
-					backToMain={trail?.ancestors[0]?.back ?? null}
-					blank={blank}
-					elsewhere={elsewhere}
-					focusList={focusList}
-					host={host}
-					input={input}
-					keepClear={ports.keepClear}
-					revealAsked={trail === null ? revealItem : trail.reveal}
-					revealItem={revealItem}
-					snapshot={snapshot}
-					switches={switches}
-					touch={touch}
-				/>
-			</ConversationViewContext>
-		</div>
+		</OpenPopupsProvider>
 	);
 }

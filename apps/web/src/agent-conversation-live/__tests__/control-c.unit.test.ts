@@ -49,6 +49,8 @@ function atRest(reads: { readonly screen: boolean } = { screen: true }) {
 				if (intent.kind !== 'control-c') return intent.kind;
 				return intent.again ? 'again' : 'first';
 			}),
+		/** The menu of the Agent's models closes, and its own list with it. */
+		closeModels: () => feed.terminal?.closeControl('model'),
 		/** The person types a letter in the conversation, or presses something there. */
 		goOn: noteGoingOn,
 		press: typeControlC,
@@ -109,6 +111,19 @@ describe('the person’s Ctrl+C in a conversation', () => {
 		await answer(DONE);
 		read(armed());
 		expect(says()).toBe(true);
+	});
+
+	it('goes in after the key that closes the Agent’s list of models, which would take it back', async () => {
+		const { answer, asked, closeModels, press, read } = atRest();
+		const choices = [{ current: true, description: null, label: 'Small', marked: true }];
+		const models = { choices, effort: null, efforts: [], more: false, writesSettings: true };
+		read(inputBox({ model: 'Small', models }));
+		void closeModels();
+		void press();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(asked()).toEqual(['close-models']);
+		await answer(DONE);
+		expect(asked()).toEqual(['close-models', 'first']);
 	});
 
 	it('counts as none where it did not go in, or once the Agent has exited', async () => {

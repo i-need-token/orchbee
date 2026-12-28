@@ -5,6 +5,9 @@ import type {
 	LiveInterfaceReply,
 } from './live-interface-contract';
 
+/** How long a request waits at most for the Agent's own list to close before it. */
+const CLOSES_MS = 500;
+
 /**
  * The person's Ctrl+C in the conversation, which the Session types into the Agent's terminal as that
  * key. One that stops nothing may have the next one end the Agent, however much later that comes,
@@ -17,6 +20,7 @@ export class LiveControlC {
 	/** Whether the person did nothing else since their last one. */
 	#again = false;
 	readonly #changed: () => void;
+	readonly #closing: () => Promise<unknown> | null;
 	/** The last request while any is under way, as the Session is to hear of each in its order. */
 	#last: Promise<LiveInterfaceReply> | null = null;
 	/** Whether the person went on since the last one, of which the Agent's screen may yet say something. */
@@ -25,13 +29,27 @@ export class LiveControlC {
 	#reads = false;
 	readonly #takesBack: boolean;
 
-	/**
-	 * `takesBack` says whether the Session knows what the next one does, and takes that back; `changed`
-	 * hears that `armed` may differ.
-	 */
-	constructor(act: LiveInterfaceAct, takesBack: boolean, changed: () => void) {
+	constructor(
+		act: LiveInterfaceAct,
+		{
+			changed,
+			closing,
+			takesBack,
+		}: {
+			/** Hears that `armed` may differ. */
+			readonly changed: () => void;
+			/**
+			 * What closes on the Agent's screen now, as its list of models does with the menu here, by a key
+			 * that would take back what a Ctrl+C before it does; null for nothing.
+			 */
+			readonly closing: () => Promise<unknown> | null;
+			/** Whether the Session knows what the next one does, and takes that back. */
+			readonly takesBack: boolean;
+		},
+	) {
 		this.#act = act;
 		this.#changed = changed;
+		this.#closing = closing;
 		this.#takesBack = takesBack;
 	}
 
@@ -72,7 +90,13 @@ export class LiveControlC {
 	}
 
 	async #ask(intent: LiveInterfaceIntent): Promise<LiveInterfaceReply> {
-		const act = (): Promise<LiveInterfaceReply> => this.#act(intent, []);
+		const act = async (): Promise<LiveInterfaceReply> => {
+			const closing = this.#closing();
+			if (closing !== null) {
+				await Promise.race([closing, new Promise((resolve) => setTimeout(resolve, CLOSES_MS))]);
+			}
+			return this.#act(intent, []);
+		};
 		const asked = this.#last === null ? act() : this.#last.then(act);
 		this.#last = asked;
 		const reply = await asked;

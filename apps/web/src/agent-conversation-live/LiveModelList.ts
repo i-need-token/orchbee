@@ -203,6 +203,11 @@ export class LiveModelList {
 		return this.#ending(() => this.#close());
 	}
 
+	/** Settles once the list closed, while that is under way; null while it is not. */
+	closing(): Promise<unknown> | null {
+		return this.#closing > 0 ? this.#last : null;
+	}
+
 	/**
 	 * Chooses an option of the list the person sees, done once the Agent's screen names it. Where the
 	 * Agent's own list is not open yet it opens first.

@@ -6,18 +6,14 @@ import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu
 import { cn } from '#lib';
 
 import { MenuCloseContext } from '../../menu-close';
+import { usePopupActions } from '../../open-popups-provider';
 import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 import { ProductIcon } from '../../product-icon';
 
 function ContextMenu({ actionsRef, ...props }: ContextMenuPrimitive.Root.Props) {
 	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
-	const actions = React.useRef<ContextMenuPrimitive.Root.Actions>(null);
-	React.useImperativeHandle(actionsRef, () => ({
-		close: () => actions.current?.close(),
-		unmount: () => actions.current?.unmount(),
-	}));
-	const [close] = React.useState(() => () => actions.current?.close());
+	const { actions, close } = usePopupActions(actionsRef);
 	return (
 		<MenuCloseContext value={close}>
 			<ContextMenuPrimitive.Root data-slot='context-menu' actionsRef={actions} {...props} />

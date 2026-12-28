@@ -6,6 +6,7 @@ import {
 	agentConversationPageMessages,
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
+import type { OpenPopups } from '@orchbee/ui/components';
 import {
 	memo,
 	useImperativeHandle,
@@ -115,6 +116,8 @@ interface ConversationDockProps {
 	readonly backToMain: (() => void) | null;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	/** The menus and cards open in the view, whichever part of it they opened from. */
+	readonly popups: OpenPopups;
 	readonly keepClear: AgentConversationViewPorts['keepClear'];
 	/** Where another run of the Agent has the conversation open too; null for none. */
 	readonly elsewhere: ConversationElsewhere | null;
@@ -144,6 +147,7 @@ export const ConversationDock = memo(function ConversationDock({
 	host,
 	input,
 	keepClear,
+	popups,
 	ref,
 	revealAsked,
 	revealItem,
@@ -193,9 +197,12 @@ export const ConversationDock = memo(function ConversationDock({
 	const exitKeys = conversationShortcutKeys('interrupt', host.ports.shortcutPlatform);
 	const interrupt = useMemoizedFn((): boolean => {
 		// What starts with the first message is stopped as by its button, until its Agent has that.
-		if (startingState(snapshot) !== null && composer.current?.stop() === true) return true;
+		const stopped = startingState(snapshot) !== null && composer.current?.stop() === true;
 		const { typeControlC } = actions;
-		if (typeControlC === undefined) return false;
+		if (!stopped && typeControlC === undefined) return false;
+		// What is open over the box would cover what the box says next, as that one more ends the Agent.
+		popups.closeAll();
+		if (stopped || typeControlC === undefined) return true;
 		const failed = (reason: string | null): void => {
 			const agent = agentName(intl, snapshot.conversation.source);
 			const said = agentConversationComposerMessages.exitKeyNotTyped;

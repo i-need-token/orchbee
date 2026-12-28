@@ -4,21 +4,20 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { cn } from '#lib';
 
 import { MenuCloseContext } from '../../menu-close';
+import { OpenPopup, PopupCloseContext, usePopupActions } from '../../open-popups-provider';
 import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 import { ProductIcon } from '../../product-icon';
 
 function DropdownMenu({ actionsRef, ...props }: MenuPrimitive.Root.Props) {
-	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
-	const actions = React.useRef<MenuPrimitive.Root.Actions>(null);
-	React.useImperativeHandle(actionsRef, () => ({
-		close: () => actions.current?.close(),
-		unmount: () => actions.current?.unmount(),
-	}));
-	const [close] = React.useState(() => () => actions.current?.close());
+	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`, and what closes every
+	// popup open from a part of the page through `OpenPopups`.
+	const { actions, close } = usePopupActions(actionsRef);
 	return (
 		<MenuCloseContext value={close}>
-			<MenuPrimitive.Root data-slot='dropdown-menu' actionsRef={actions} {...props} />
+			<PopupCloseContext value={close}>
+				<MenuPrimitive.Root data-slot='dropdown-menu' actionsRef={actions} {...props} />
+			</PopupCloseContext>
 		</MenuCloseContext>
 	);
 }
@@ -48,6 +47,7 @@ function DropdownMenuContent({
 	const container = usePopupContainer();
 	return (
 		<MenuPrimitive.Portal container={container}>
+			<OpenPopup />
 			<MenuPrimitive.Positioner
 				className='isolate z-(--ob-ref-layer-modal) outline-none'
 				align={align}
@@ -122,8 +122,14 @@ function DropdownMenuItem({
 	);
 }
 
-function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
-	return <MenuPrimitive.SubmenuRoot data-slot='dropdown-menu-sub' {...props} />;
+function DropdownMenuSub({ actionsRef, ...props }: MenuPrimitive.SubmenuRoot.Props) {
+	// Orchbee adaptation: it is one of the `OpenPopups` of its own, beside the menu it opens from.
+	const { actions, close } = usePopupActions(actionsRef);
+	return (
+		<PopupCloseContext value={close}>
+			<MenuPrimitive.SubmenuRoot data-slot='dropdown-menu-sub' actionsRef={actions} {...props} />
+		</PopupCloseContext>
+	);
 }
 
 function DropdownMenuSubTrigger({

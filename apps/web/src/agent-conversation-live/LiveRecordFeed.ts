@@ -447,7 +447,13 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
 		const controlC =
-			typeControlC === null ? null : new LiveControlC(typeControlC, act !== null, changed);
+			typeControlC === null
+				? null
+				: new LiveControlC(typeControlC, {
+						changed,
+						closing: () => this.#models?.closing() ?? null,
+						takesBack: act !== null,
+					});
 		this.#controlC = controlC;
 		this.actions =
 			controlC === null

@@ -15,6 +15,14 @@ interface ControlCOptions {
 	readonly platform: KeyboardShortcutPlatform;
 }
 
+/**
+ * Whether a key went to a dialog the view opened, as a picture shown large, which covers what would
+ * say that the next one ends the Agent.
+ */
+function overView({ target }: KeyboardEvent): boolean {
+	return target instanceof Element && target.closest('[data-slot="dialog-content"]') !== null;
+}
+
 /** The person's Ctrl+C in the view, and what they do there beside it. */
 interface ControlC {
 	/** Whether it is the last that the person did in the view. */
@@ -36,7 +44,7 @@ export function useControlC({ interrupt, noteGoingOn, platform }: ControlCOption
 		noteGoingOn?.();
 	});
 	const takeKey = useMemoizedFn((event: KeyboardEvent): boolean => {
-		if (conversationShortcutAction(event, platform, true) === 'interrupt') {
+		if (conversationShortcutAction(event, platform, true) === 'interrupt' && !overView(event)) {
 			pressedLast.current = interrupt();
 			return pressedLast.current;
 		}

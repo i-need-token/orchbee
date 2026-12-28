@@ -2,11 +2,19 @@ import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 
 import { cn } from '#lib';
 
+import { OpenPopup, PopupCloseContext, usePopupActions } from '../../open-popups-provider';
 import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-	return <PopoverPrimitive.Root data-slot='popover' {...props} />;
+function Popover({ actionsRef, ...props }: PopoverPrimitive.Root.Props) {
+	// Orchbee adaptation: what closes every popup open from a part of the page reaches it through
+	// `OpenPopups`.
+	const { actions, close } = usePopupActions(actionsRef);
+	return (
+		<PopupCloseContext value={close}>
+			<PopoverPrimitive.Root data-slot='popover' actionsRef={actions} {...props} />
+		</PopupCloseContext>
+	);
 }
 
 function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
@@ -37,6 +45,7 @@ function PopoverContent({
 	const container = usePopupContainer();
 	return (
 		<PopoverPrimitive.Portal container={container}>
+			<OpenPopup />
 			<PopoverPrimitive.Positioner
 				className='isolate z-(--ob-ref-layer-modal) outline-none'
 				align={align}
