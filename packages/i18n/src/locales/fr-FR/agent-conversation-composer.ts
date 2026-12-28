@@ -71,6 +71,8 @@ export const frFRAgentConversationComposerMessages = {
 		'Voir les tâches en arrière-plan lancées par {agent}',
 	'agentConversationComposer.command.noFiles':
 		'Une commande ne peut pas recevoir de fichiers. Retirez-les d’abord.',
+	'agentConversationComposer.command.noQuotes':
+		'Une commande ne peut pas recevoir de citations. Retirez-les d’abord.',
 	'agentConversationComposer.command.runs':
 		'S’exécute comme une commande. {agent} ne voit pas le résultat.',
 	'agentConversationComposer.placeholder.afterCommand': 'Envoyer après la commande…',
@@ -300,6 +302,8 @@ export const frFRAgentConversationComposerMessages = {
 		'{count, plural, one {# en attente} other {# en attente}}',
 	'agentConversationComposer.queue.taking': 'Reprise…',
 	'agentConversationComposer.queuedInstead': 'Mis en attente jusqu’à la fin du tour',
+	'agentConversationComposer.quote.list': 'Citations',
+	'agentConversationComposer.quote.remove': 'Retirer la citation',
 	'agentConversationComposer.refused.agentGone': '{agent} s’est arrêté',
 	'agentConversationComposer.refused.busy': 'l’action précédente est encore en cours',
 	'agentConversationComposer.refused.draftPresent':

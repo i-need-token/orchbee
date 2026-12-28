@@ -46,6 +46,8 @@ export const frFRCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': 'Afficher les différences d’espaces blancs',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size} o} kb {{size} Ko} mb {{size} Mo} gb {{size} Go} other {{size} To}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} o} kb {{size} Ko} mb {{size} Mo} gb {{size} Go} other {{size} To}}',
 	'codeEditor.imagePreview.actualSize': 'Taille réelle',
 	'codeEditor.imagePreview.category': 'Aperçu de l’image',
 	'codeEditor.imagePreview.copy': 'Copier',

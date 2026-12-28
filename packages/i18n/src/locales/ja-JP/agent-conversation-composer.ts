@@ -59,6 +59,8 @@ export const jaJPAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.tasks': '{agent}のバックグラウンド タスクを表示',
 	'agentConversationComposer.command.noFiles':
 		'コマンドにはファイルを添付できません。先に除外してください。',
+	'agentConversationComposer.command.noQuotes':
+		'コマンドには引用を付けられません。先に除外してください。',
 	'agentConversationComposer.command.runs':
 		'コマンドとして実行されます。{agent}に結果は見えません。',
 	'agentConversationComposer.placeholder.afterCommand': 'コマンド終了後に送信…',
@@ -268,6 +270,8 @@ export const jaJPAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '{count, plural, other {キュー: #件}}',
 	'agentConversationComposer.queue.taking': '取り戻し中…',
 	'agentConversationComposer.queuedInstead': 'このターンの後に送信するよう、キューに追加しました',
+	'agentConversationComposer.quote.list': '引用',
+	'agentConversationComposer.quote.remove': '引用を除外',
 	'agentConversationComposer.refused.agentGone': '{agent}は終了しました',
 	'agentConversationComposer.refused.busy': '前の操作がまだ進行中です',
 	'agentConversationComposer.refused.draftPresent':

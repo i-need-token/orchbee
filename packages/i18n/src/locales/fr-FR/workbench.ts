@@ -85,6 +85,7 @@ export const frFRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': 'Réinitialiser la taille de police du terminal',
 	'workbench.rail.label': 'Projets',
 	'workbench.rail.allWorkspaces': 'Tous les espaces de travail',
+	'workbench.rail.recents': 'Espaces de travail hors projet',
 	'workbench.rail.scopeState': '{scope}, {state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Navigation du Workbench',

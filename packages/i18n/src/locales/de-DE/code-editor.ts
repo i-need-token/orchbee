@@ -45,6 +45,8 @@ export const deDECodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': 'Leerzeichenunterschiede anzeigen',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
 	'codeEditor.imagePreview.actualSize': 'Originalgröße',
 	'codeEditor.imagePreview.category': 'Bildvorschau',
 	'codeEditor.imagePreview.copy': 'Kopieren',

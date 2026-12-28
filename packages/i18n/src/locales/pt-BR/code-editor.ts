@@ -46,6 +46,8 @@ export const ptBRCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': 'Mostrar Diferenças de Espaço em Branco',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size}B} kb {{size}KB} mb {{size}MB} gb {{size}GB} other {{size}TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
 	'codeEditor.imagePreview.actualSize': 'Tamanho Real',
 	'codeEditor.imagePreview.category': 'Visualização de Imagem',
 	'codeEditor.imagePreview.copy': 'Copiar',

@@ -70,6 +70,8 @@ export const ptPTAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.tasks': 'Ver as tarefas em segundo plano do {agent}',
 	'agentConversationComposer.command.noFiles':
 		'Um comando não aceita ficheiros. Remova-os primeiro.',
+	'agentConversationComposer.command.noQuotes':
+		'Um comando não aceita citações. Remova-as primeiro.',
 	'agentConversationComposer.command.runs':
 		'É executado como comando. O {agent} não vê o resultado.',
 	'agentConversationComposer.placeholder.afterCommand': 'Enviar depois do comando…',
@@ -292,6 +294,8 @@ export const ptPTAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '{count, plural, one {# em fila} other {# em fila}}',
 	'agentConversationComposer.queue.taking': 'A recuperar…',
 	'agentConversationComposer.queuedInstead': 'Em vez disso, ficou em fila para depois deste turno',
+	'agentConversationComposer.quote.list': 'Citações',
+	'agentConversationComposer.quote.remove': 'Remover a citação',
 	'agentConversationComposer.refused.agentGone': 'o {agent} encerrou',
 	'agentConversationComposer.refused.busy': 'a ação anterior ainda está em curso',
 	'agentConversationComposer.refused.draftPresent':

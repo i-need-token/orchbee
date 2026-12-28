@@ -84,6 +84,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': '터미널 글꼴 크기 다시 설정',
 	'workbench.rail.label': '프로젝트',
 	'workbench.rail.allWorkspaces': '모든 작업 영역',
+	'workbench.rail.recents': '프로젝트에 없는 작업 영역',
 	'workbench.rail.scopeState': '{scope}, {state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Workbench 탐색',

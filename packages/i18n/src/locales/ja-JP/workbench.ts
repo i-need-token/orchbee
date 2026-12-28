@@ -85,6 +85,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': 'ターミナルのフォント サイズをリセット',
 	'workbench.rail.label': 'プロジェクト',
 	'workbench.rail.allWorkspaces': 'すべてのワークスペース',
+	'workbench.rail.recents': 'プロジェクト外のワークスペース',
 	'workbench.rail.scopeState': '{scope}、{state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'ワークベンチのナビゲーション',

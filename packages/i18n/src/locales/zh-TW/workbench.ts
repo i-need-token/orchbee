@@ -79,6 +79,7 @@ export const zhTWWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': '重設終端機字型大小',
 	'workbench.rail.label': '專案',
 	'workbench.rail.allWorkspaces': '所有工作區',
+	'workbench.rail.recents': '專案以外的工作區',
 	'workbench.rail.scopeState': '{scope}，{state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Workbench 導覽',

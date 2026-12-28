@@ -51,6 +51,7 @@ export const zhTWAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.swarm': '讓多個代理程式同時做一件事，很耗額度',
 	'agentConversationComposer.agentCommand.tasks': '檢視 {agent} 的背景工作',
 	'agentConversationComposer.command.noFiles': '命令不能附帶檔案。先移除檔案。',
+	'agentConversationComposer.command.noQuotes': '命令無法附帶引用。先移除引用。',
 	'agentConversationComposer.command.runs': '會當作命令執行。{agent} 看不到結果。',
 	'agentConversationComposer.placeholder.afterCommand': '命令結束後傳送…',
 	'agentConversationComposer.queue.afterCommand': '命令結束後送達',
@@ -240,6 +241,8 @@ export const zhTWAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '佇列中 {count, plural, other {# 則}}',
 	'agentConversationComposer.queue.taking': '正在取回…',
 	'agentConversationComposer.queuedInstead': '已改排在這一輪結束後傳送',
+	'agentConversationComposer.quote.list': '引用',
+	'agentConversationComposer.quote.remove': '移除引用',
 	'agentConversationComposer.refused.agentGone': '{agent} 已結束',
 	'agentConversationComposer.refused.busy': '上一個動作還在進行中',
 	'agentConversationComposer.refused.draftPresent':

@@ -45,6 +45,8 @@ export const koKRCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': '공백 차이 표시',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size}B} kb {{size}KB} mb {{size}MB} gb {{size}GB} other {{size}TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
 	'codeEditor.imagePreview.actualSize': '실제 크기',
 	'codeEditor.imagePreview.category': '이미지 미리 보기',
 	'codeEditor.imagePreview.copy': '복사',

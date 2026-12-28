@@ -157,6 +157,9 @@ export const deDEAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'Der zu ersetzende Text wurde nicht gefunden',
 	'agentConversation.retries.recovered':
 		'Nach {count, plural, one {# Wiederholung} other {# Wiederholungen}} erfolgreich',
+	'agentConversation.selection.add': 'Zur Nachricht hinzufügen',
+	'agentConversation.selection.copy': 'Kopieren',
+	'agentConversation.selection.label': 'Ausgewählter Text',
 	'agentConversation.side.answerUnshown': 'Diese Antwort kann hier nicht angezeigt werden',
 	'agentConversation.side.answering': 'Wird beantwortet',
 	'agentConversation.side.cancel': 'Abbrechen',

@@ -64,6 +64,7 @@ export const esESAgentConversationComposerMessages = {
 		'Poner a varios agentes a la vez en una tarea; gasta mucha cuota',
 	'agentConversationComposer.agentCommand.tasks': 'Ver las tareas en segundo plano de {agent}',
 	'agentConversationComposer.command.noFiles': 'Un comando no admite archivos. Quítalos primero.',
+	'agentConversationComposer.command.noQuotes': 'Un comando no admite citas. Quítalas primero.',
 	'agentConversationComposer.command.runs': 'Se ejecuta como comando. {agent} no ve el resultado.',
 	'agentConversationComposer.placeholder.afterCommand': 'Enviar después del comando…',
 	'agentConversationComposer.queue.afterCommand': 'Después del comando',
@@ -280,6 +281,8 @@ export const esESAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '{count, plural, one {# en cola} other {# en cola}}',
 	'agentConversationComposer.queue.taking': 'Recuperándolo…',
 	'agentConversationComposer.queuedInstead': 'En cola para después de este turno',
+	'agentConversationComposer.quote.list': 'Citas',
+	'agentConversationComposer.quote.remove': 'Quitar la cita',
 	'agentConversationComposer.refused.agentGone': '{agent} ha salido',
 	'agentConversationComposer.refused.busy': 'la acción anterior sigue en curso',
 	'agentConversationComposer.refused.draftPresent':

@@ -69,6 +69,8 @@ export const deDEAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.tasks': 'Hintergrundaufgaben von {agent} ansehen',
 	'agentConversationComposer.command.noFiles':
 		'Ein Befehl kann keine Dateien annehmen. Entfernen Sie sie zuerst.',
+	'agentConversationComposer.command.noQuotes':
+		'Ein Befehl kann keine Zitate annehmen. Entfernen Sie sie zuerst.',
 	'agentConversationComposer.command.runs':
 		'Wird als Befehl ausgeführt. {agent} sieht das Ergebnis nicht.',
 	'agentConversationComposer.placeholder.afterCommand': 'Nach dem Befehl senden…',
@@ -301,6 +303,8 @@ export const deDEAgentConversationComposerMessages = {
 		'{count, plural, one {# in Warteschlange} other {# in Warteschlange}}',
 	'agentConversationComposer.queue.taking': 'Wird zurückgeholt…',
 	'agentConversationComposer.queuedInstead': 'Stattdessen für nach diesem Durchlauf eingereiht',
+	'agentConversationComposer.quote.list': 'Zitate',
+	'agentConversationComposer.quote.remove': 'Zitat entfernen',
 	'agentConversationComposer.refused.agentGone': '{agent} wurde beendet',
 	'agentConversationComposer.refused.busy': 'Die vorherige Aktion läuft noch',
 	'agentConversationComposer.refused.draftPresent':

@@ -157,6 +157,9 @@ export const ptPTAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'o texto a substituir não foi encontrado',
 	'agentConversation.retries.recovered':
 		'Recuperado após {count, plural, one {# nova tentativa} other {# novas tentativas}}',
+	'agentConversation.selection.add': 'Adicionar à mensagem',
+	'agentConversation.selection.copy': 'Copiar',
+	'agentConversation.selection.label': 'Texto selecionado',
 	'agentConversation.side.answerUnshown': 'Esta vista não consegue mostrar esta resposta',
 	'agentConversation.side.answering': 'A responder',
 	'agentConversation.side.cancel': 'Cancelar',

@@ -159,6 +159,9 @@ export const frFRAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'le texte à remplacer est introuvable',
 	'agentConversation.retries.recovered':
 		'Rétabli après {count, plural, one {# nouvel essai} other {# nouveaux essais}}',
+	'agentConversation.selection.add': 'Ajouter au message',
+	'agentConversation.selection.copy': 'Copier',
+	'agentConversation.selection.label': 'Texte sélectionné',
 	'agentConversation.side.answerUnshown': 'Cette vue ne peut pas afficher cette réponse',
 	'agentConversation.side.answering': 'Réponse en cours',
 	'agentConversation.side.cancel': 'Annuler',

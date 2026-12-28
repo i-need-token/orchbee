@@ -44,6 +44,8 @@ export const jaJPCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': '空白の違いを表示',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size}B} kb {{size}KB} mb {{size}MB} gb {{size}GB} other {{size}TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
 	'codeEditor.imagePreview.actualSize': '実際のサイズ',
 	'codeEditor.imagePreview.category': '画像プレビュー',
 	'codeEditor.imagePreview.copy': 'コピー',

@@ -158,6 +158,9 @@ export const esESAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'no se encontró el texto que hay que reemplazar',
 	'agentConversation.retries.recovered':
 		'Recuperado tras {count, plural, one {# reintento} other {# reintentos}}',
+	'agentConversation.selection.add': 'Añadir al mensaje',
+	'agentConversation.selection.copy': 'Copiar',
+	'agentConversation.selection.label': 'Texto seleccionado',
 	'agentConversation.side.answerUnshown': 'Esta vista no puede mostrar esta respuesta',
 	'agentConversation.side.answering': 'Respondiendo',
 	'agentConversation.side.cancel': 'Cancelar',

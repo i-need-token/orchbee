@@ -85,6 +85,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': 'Redefinir tamanho da fonte do terminal',
 	'workbench.rail.label': 'Projetos',
 	'workbench.rail.allWorkspaces': 'Todos os espaços de trabalho',
+	'workbench.rail.recents': 'Espaços de trabalho fora de projetos',
 	'workbench.rail.scopeState': '{scope}, {state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Navegação do Workbench',

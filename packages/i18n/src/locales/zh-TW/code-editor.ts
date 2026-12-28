@@ -44,6 +44,8 @@ export const zhTWCodeEditorMessages = {
 	'codeEditor.diff.showWhitespaceDifferences': '顯示空白字元差異',
 	'codeEditor.fileSize':
 		'{unit, select, b {{size}B} kb {{size}KB} mb {{size}MB} gb {{size}GB} other {{size}TB}}',
+	'codeEditor.fileSizeShort':
+		'{unit, select, b {{size} B} kb {{size} KB} mb {{size} MB} gb {{size} GB} other {{size} TB}}',
 	'codeEditor.imagePreview.actualSize': '實際大小',
 	'codeEditor.imagePreview.category': '影像預覽',
 	'codeEditor.imagePreview.copy': '複製',

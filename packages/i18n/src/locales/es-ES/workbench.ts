@@ -85,6 +85,7 @@ export const esESWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': 'Restablecer el tamaño de fuente del terminal',
 	'workbench.rail.label': 'Proyectos',
 	'workbench.rail.allWorkspaces': 'Todos los espacios de trabajo',
+	'workbench.rail.recents': 'Espacios de trabajo sin proyecto',
 	'workbench.rail.scopeState': '{scope}, {state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Navegación de Workbench',

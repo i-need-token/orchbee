@@ -60,6 +60,8 @@ export const koKRAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.tasks': '{agent}의 백그라운드 작업 보기',
 	'agentConversationComposer.command.noFiles':
 		'명령에는 파일을 첨부할 수 없습니다. 먼저 파일을 제거하세요.',
+	'agentConversationComposer.command.noQuotes':
+		'명령에는 인용문을 첨부할 수 없습니다. 먼저 인용문을 제거하세요.',
 	'agentConversationComposer.command.runs':
 		'명령으로 실행됩니다. {agent}에게는 결과가 보이지 않습니다.',
 	'agentConversationComposer.placeholder.afterCommand': '명령이 끝난 후 보내기…',
@@ -262,6 +264,8 @@ export const koKRAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '{count, plural, other {#개 대기 중}}',
 	'agentConversationComposer.queue.taking': '다시 가져오는 중…',
 	'agentConversationComposer.queuedInstead': '대신 이번 턴 후에 보내도록 대기열에 추가함',
+	'agentConversationComposer.quote.list': '인용문',
+	'agentConversationComposer.quote.remove': '인용문 제거',
 	'agentConversationComposer.refused.agentGone': '{agent}이(가) 종료됨',
 	'agentConversationComposer.refused.busy': '이전 작업이 아직 진행 중',
 	'agentConversationComposer.refused.draftPresent':

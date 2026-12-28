@@ -157,6 +157,9 @@ export const ptBRAgentConversationMessages = {
 	'agentConversation.reason.textNotFound': 'o texto a substituir não foi encontrado',
 	'agentConversation.retries.recovered':
 		'Recuperado após {count, plural, one {# nova tentativa} other {# novas tentativas}}',
+	'agentConversation.selection.add': 'Adicionar à mensagem',
+	'agentConversation.selection.copy': 'Copiar',
+	'agentConversation.selection.label': 'Texto selecionado',
 	'agentConversation.side.answerUnshown': 'Esta visualização não consegue mostrar a resposta',
 	'agentConversation.side.answering': 'Respondendo',
 	'agentConversation.side.cancel': 'Cancelar',
