@@ -87,6 +87,14 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.agents.lead',
 		'Sentence under the heading over the agent marks.',
 	),
+	agentsMore: message(
+		'website.home.agents.more',
+		'Word under three dots, the last item of the row of agent marks: a button that shows the marks of all the other agents Orchbee runs.',
+	),
+	agentsFewer: message(
+		'website.home.agents.fewer',
+		'Words under the same button while the marks of all agents are shown: it takes the others away again.',
+	),
 	compareLabel: message(
 		'website.home.compare.label',
 		'Accessible name of the two pictures side by side that compare many terminal windows with Orchbee.',

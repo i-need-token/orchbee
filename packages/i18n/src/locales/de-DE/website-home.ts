@@ -25,6 +25,8 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.agents.title': 'Läuft mit den Agenten, die Sie schon nutzen',
 	'website.home.agents.lead':
 		'Gleiche Installation, gleiche Anmeldung, gleiche Einstellungen. Insgesamt mehr als 30 Agenten.',
+	'website.home.agents.more': 'Mehr',
+	'website.home.agents.fewer': 'Weniger anzeigen',
 	'website.home.compare.label': 'Viele Terminals oder Orchbee',
 	'website.home.compare.terminals': 'In zehn Terminals müssen Sie suchen.',
 	'website.home.compare.terminals.lead': 'Eines davon wartet auf Ihre Antwort.',

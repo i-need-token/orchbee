@@ -1,34 +1,65 @@
+/* Fifteen marks and the button for the others fill two rows of eight, and on a narrow page four rows of
+   four; with all the marks shown, the last row stands in the middle. */
 .marks {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
 	row-gap: var(--ob-ref-length-website-32);
+	width: 100%;
+	max-width: var(--ob-ref-length-website-1180);
+	margin-inline: auto;
+}
+.item {
+	flex: none;
+	width: 12.5%;
 }
 .agent {
 	display: grid;
-	flex: none;
 	align-content: start;
 	justify-items: center;
 	gap: var(--ob-ref-length-website-14);
-	width: var(--ob-ref-length-website-150);
+	width: 100%;
 	color: var(--ob-sys-color-website-fg2);
 	font: var(--ob-sys-typography-website-facts);
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 	text-align: center;
 }
-/* Fifteen marks fill three rows of five, and on a phone five rows of three. */
-@media (max-width: 80rem) {
-	.marks {
-		display: grid;
-		grid-template-columns: repeat(5, minmax(0, 1fr));
-	}
-	.agent {
-		width: auto;
+button.agent:enabled {
+	cursor: pointer;
+}
+button.agent:enabled:hover {
+	color: var(--ob-sys-color-website-fg);
+}
+/* The button's sign, as tall as a mark in its box. */
+.sign {
+	width: var(--ob-ref-length-website-44);
+	height: var(--ob-ref-length-website-44);
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.tile {
+	fill: var(--ob-sys-color-website-line);
+	stroke: none;
+}
+.dots {
+	stroke-width: 2.8;
+}
+.chevron {
+	stroke-width: 1.8;
+}
+button[aria-expanded='false'] :is(.chevron, .fewer),
+button[aria-expanded='true'] :is(.dots, .more) {
+	display: none;
+}
+@media (max-width: 64rem) {
+	.item {
+		width: 25%;
 	}
 }
 @media (max-width: 48rem) {
 	.marks {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 		row-gap: var(--ob-ref-length-website-28);
 	}
 }

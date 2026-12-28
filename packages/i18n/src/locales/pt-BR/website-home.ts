@@ -26,6 +26,8 @@ export const ptBRWebsiteHomeMessages = {
 	'website.home.agents.title': 'Roda os agentes que você já usa',
 	'website.home.agents.lead':
 		'Mesma instalação, mesmo login, mesmas configurações. São mais de 30 agentes no total.',
+	'website.home.agents.more': 'Mais',
+	'website.home.agents.fewer': 'Mostrar menos',
 	'website.home.compare.label': 'Muitos terminais ou o Orchbee',
 	'website.home.compare.terminals': 'Em dez terminais, você tem que procurar.',
 	'website.home.compare.terminals.lead': 'Um deles está esperando a sua resposta.',

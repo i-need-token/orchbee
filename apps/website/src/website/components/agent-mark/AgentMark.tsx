@@ -1,17 +1,47 @@
 import { useId, type ReactElement } from 'react';
 
-import type { AgentMarkDrawing } from './agent-mark-drawings';
+import type { AgentMarkDrawing, AgentMarkGradient } from './agent-mark-drawings';
 import styles from './AgentMark.module.css';
 
-function fillOf(paint: AgentMarkDrawing['paint'], gradientId: string): string {
-	switch (paint.kind) {
-		case 'text':
-			return 'currentColor';
-		case 'color':
-			return paint.color;
-		case 'gradient':
-			return `url(#${gradientId})`;
-	}
+type DrawnShapes = Extract<AgentMarkDrawing, { shapes: unknown }>;
+
+function fillOf(paint: string | AgentMarkGradient | undefined, gradientId: string): string {
+	if (paint === undefined) return 'currentColor';
+	return typeof paint === 'string' ? paint : `url(#${gradientId})`;
+}
+
+function Shapes({ drawing: { shapes, viewBox } }: { drawing: DrawnShapes }): ReactElement {
+	const gradientId = useId();
+	const gradient = shapes.map(({ paint }) => paint).find((paint) => typeof paint === 'object');
+	return (
+		<svg viewBox={viewBox} overflow='visible' aria-hidden='true'>
+			{shapes.map(({ evenOdd, opacity, paint, path }) => (
+				<path
+					key={path}
+					d={path}
+					fill={fillOf(paint, gradientId)}
+					fillRule={evenOdd === true ? 'evenodd' : undefined}
+					opacity={opacity}
+				/>
+			))}
+			{gradient === undefined ? null : (
+				<defs>
+					<linearGradient
+						gradientUnits='userSpaceOnUse'
+						id={gradientId}
+						x1={gradient.line[0]}
+						y1={gradient.line[1]}
+						x2={gradient.line[2]}
+						y2={gradient.line[3]}
+					>
+						{gradient.stops.map(([offset, color]) => (
+							<stop key={offset} offset={offset} stopColor={color} />
+						))}
+					</linearGradient>
+				</defs>
+			)}
+		</svg>
+	);
 }
 
 /**
@@ -25,39 +55,13 @@ export function AgentMark({
 	drawing: AgentMarkDrawing;
 	size?: 'large' | 'word';
 }): ReactElement {
-	const gradientId = useId();
-	const { paint } = drawing;
 	return (
 		<span className={styles['mark']} data-size={size}>
-			<svg viewBox={drawing.viewBox} overflow='visible' aria-hidden='true'>
-				{drawing.ground === undefined ? null : (
-					<path d={drawing.ground.path} fill={drawing.ground.color} />
-				)}
-				<path
-					d={drawing.path}
-					fill={fillOf(paint, gradientId)}
-					fillRule={drawing.evenOdd ? 'evenodd' : undefined}
-				/>
-				{drawing.detail === undefined ? null : (
-					<path d={drawing.detail.path} fill={drawing.detail.color} />
-				)}
-				{paint.kind === 'gradient' ? (
-					<defs>
-						<linearGradient
-							gradientUnits='userSpaceOnUse'
-							id={gradientId}
-							x1={paint.line[0]}
-							y1={paint.line[1]}
-							x2={paint.line[2]}
-							y2={paint.line[3]}
-						>
-							{paint.stops.map(([offset, color]) => (
-								<stop key={offset} offset={offset} stopColor={color} />
-							))}
-						</linearGradient>
-					</defs>
-				) : null}
-			</svg>
+			{'picture' in drawing ? (
+				<img src={drawing.picture} alt='' loading='lazy' decoding='async' />
+			) : (
+				<Shapes drawing={drawing} />
+			)}
 		</span>
 	);
 }

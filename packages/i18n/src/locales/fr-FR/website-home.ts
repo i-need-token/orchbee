@@ -25,6 +25,8 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.agents.title': 'Fonctionne avec les agents que vous utilisez déjà',
 	'website.home.agents.lead':
 		'Mêmes installations, mêmes identifiants, mêmes paramètres. Plus de 30 agents au total.',
+	'website.home.agents.more': 'Plus',
+	'website.home.agents.fewer': 'Afficher moins',
 	'website.home.compare.label': 'De nombreux terminaux, ou Orchbee',
 	'website.home.compare.terminals': 'Dans dix terminaux, il faut chercher.',
 	'website.home.compare.terminals.lead': 'L’un d’eux attend votre réponse.',

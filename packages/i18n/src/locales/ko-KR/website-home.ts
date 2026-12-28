@@ -25,6 +25,8 @@ export const koKRWebsiteHomeMessages = {
 	'website.home.agents.title': '쓰던 에이전트를 그대로 쓰세요',
 	'website.home.agents.lead':
 		'설치도, 로그인도, 설정도 그대로입니다. 모두 30개가 넘는 에이전트를 지원합니다.',
+	'website.home.agents.more': '더 보기',
+	'website.home.agents.fewer': '간략히 보기',
 	'website.home.compare.label': '여러 터미널과 Orchbee 비교',
 	'website.home.compare.terminals': '터미널이 열 개면 찾아다녀야 합니다.',
 	'website.home.compare.terminals.lead': '그중 하나가 여러분의 답을 기다리고 있습니다.',

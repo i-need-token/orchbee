@@ -24,6 +24,8 @@ export const zhTWWebsiteHomeMessages = {
 		'Orchbee 應用程式：Claude Code 旁邊是它正在製作的網頁，網頁中有一部分已選取，準備傳送給它',
 	'website.home.agents.title': '你慣用的代理程式，直接就能跑',
 	'website.home.agents.lead': '沿用原有的安裝、登入和設定，總共支援 30 多種代理程式。',
+	'website.home.agents.more': '更多',
+	'website.home.agents.fewer': '顯示較少',
 	'website.home.compare.label': '開一堆終端機，還是用 Orchbee',
 	'website.home.compare.terminals': '開十個終端機，你得一個一個找。',
 	'website.home.compare.terminals.lead': '其中一個正在等你回答。',

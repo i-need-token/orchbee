@@ -26,6 +26,8 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.demo.play': '播放演示',
 	'website.home.agents.title': '你在用的 Agent，直接就能跑',
 	'website.home.agents.lead': '安装、登录和设置都照旧，一共支持 30 多种 Agent。',
+	'website.home.agents.more': '更多',
+	'website.home.agents.fewer': '收起',
 	'website.home.compare.label': '开很多终端，还是用 Orchbee',
 	'website.home.compare.terminals': '开十个终端，你得一个个找。',
 	'website.home.compare.terminals.lead': '其中一个正等着你回答。',

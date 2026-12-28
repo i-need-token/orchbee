@@ -26,6 +26,8 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.agents.title': 'いつものエージェントが、そのまま動く',
 	'website.home.agents.lead':
 		'インストールも、ログインも、設定もそのまま。全部で30種類以上のエージェントに対応しています。',
+	'website.home.agents.more': 'その他',
+	'website.home.agents.fewer': '折りたたむ',
 	'website.home.compare.label': 'たくさんのターミナルとOrchbeeの比較',
 	'website.home.compare.terminals': 'ターミナルが10個あると、探し回る。',
 	'website.home.compare.terminals.lead': 'そのうちの1つが、あなたの返事を待っています。',

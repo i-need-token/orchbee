@@ -9,18 +9,18 @@
 	height: var(--ob-ref-size-icon-md);
 	color: var(--ob-sys-color-text-primary);
 }
-.mark > svg {
+.mark > * {
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
 }
 /* On the page itself, among the page's own words. */
 .mark[data-size='large'],
-.mark[data-size='large'] > svg {
+.mark[data-size='large'] > * {
 	width: var(--ob-ref-length-website-44);
 	height: var(--ob-ref-length-website-44);
 }
 .mark[data-size='word'],
-.mark[data-size='word'] > svg {
+.mark[data-size='word'] > * {
 	width: var(--ob-ref-length-website-letter);
 	height: var(--ob-ref-length-website-letter);
 }
