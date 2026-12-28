@@ -21,6 +21,7 @@ import {
 } from '../agent-conversation-policy';
 import {
 	recordedSnapshot,
+	type ConversationActionResult,
 	type ConversationActions,
 	type ConversationOutgoingMessage,
 	type ConversationSnapshot,
@@ -43,6 +44,7 @@ import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type { FeedNotes, LeftLine } from './feed-notes';
 import type {
+	LiveInterfaceAct,
 	LiveInterfaceMain,
 	LiveInterfaceReading,
 	LiveInterfaceRefusal,
@@ -50,6 +52,7 @@ import type {
 import { inputCapabilities } from './inputCapabilities';
 import { leftByEarlierRun } from './leftByEarlierRun';
 import { LiveBackground } from './LiveBackground';
+import { LiveControlC } from './LiveControlC';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveDriver } from './LiveDriver';
@@ -75,6 +78,8 @@ import { withoutSpace } from './withoutSpace';
 
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
+const DONE: ConversationActionResult = { kind: 'done' };
+const NOT_TYPED: ConversationActionResult = { kind: 'failed', reason: null };
 
 /** How far apart two readings may put the same moment, as the screen counts whole seconds. */
 const COUNT_SLACK = 1_500;
@@ -323,6 +328,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #background: LiveBackground | null;
 	/** At how many tokens the Agent compacts the conversation, as told last; null where nothing tells. */
 	#compactsAt: number | null = null;
+	/** The person's Ctrl+C; null where none goes to the Agent from here. */
+	readonly #controlC: LiveControlC | null;
 	readonly #controls: LiveControls | null;
 	/** The conversation its record holds, without what the person went back past. */
 	#conversation: AgentConversation;
@@ -401,6 +408,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			rewinds: known,
 			takes,
 			turnEnds,
+			typeControlC = null,
 		}: Pick<
 			LiveConversationOptions,
 			| 'act'
@@ -417,7 +425,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			| 'rewinds'
 			| 'takes'
 			| 'turnEnds'
-		>,
+		> & {
+			/** Types the person's Ctrl+C for any Agent; absent or null where the Session does not. */
+			readonly typeControlC?: LiveInterfaceAct | null;
+		},
 		notes: FeedNotes | null = null,
 	) {
 		const rewinds = new LiveRewinds(recorded, known, noteRewind);
@@ -435,6 +446,17 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#turnEnds = new LiveTurnEnds(turnEnds, noteTurnEnd);
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
+		const controlC =
+			typeControlC === null ? null : new LiveControlC(typeControlC, act !== null, changed);
+		this.#controlC = controlC;
+		this.actions =
+			controlC === null
+				? {}
+				: {
+						noteGoingOn: () => controlC.goOn(),
+						typeControlC: async () =>
+							agentAway(this.#activity) || (await controlC.type()) ? DONE : NOT_TYPED,
+					};
 		if (act === null) {
 			this.#background = null;
 			this.#controls = null;
@@ -595,7 +617,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#snapshot = this.#take();
 	}
 
-	readonly actions: Partial<ConversationActions> = {};
+	readonly actions: Partial<ConversationActions>;
 
 	readonly terminal: LiveTerminalActions | null;
 
@@ -711,6 +733,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#placeEnding();
 		}
 		this.#statusLine.read(reading);
+		this.#controlC?.read(reading);
 		this.#settleActivity();
 		this.#pages?.read(reading);
 		this.#background?.read(reading, this.now());
@@ -1073,6 +1096,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			capabilities: inputCapabilities(terminal.takesCommands),
 			controls: this.#controls?.controls(turnUnderWay(asked)) ?? snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
+			exitArmed: runs && this.#controlC?.armed === true,
 			handedBack: this.#driver?.handedBack(),
 			pending: withAskers(withCalls(requests, asked), asked),
 			queue: [...terminal.queued(), ...(this.#held?.queued() ?? [])],

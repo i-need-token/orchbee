@@ -388,7 +388,7 @@ interface ConversationPorts {
  */
 const SENDING_MS = 90_000;
 
-const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
+const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, controlC: false, trust: false };
 const NO_SCREEN: LiveInterfaceReading = { kind: 'none' };
 const UNSUPPORTED: LiveActResult = { kind: 'refused', reason: 'unsupported' };
 

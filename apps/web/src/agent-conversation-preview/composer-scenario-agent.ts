@@ -337,6 +337,44 @@ export function scenarioStop(stage: ScenarioStage, answers: boolean): Conversati
 	};
 }
 
+/**
+ * Takes the person's Ctrl+C as Antigravity CLI does in its terminal: one stops the turn under way,
+ * unless that asks a question; any other has the Agent say that the next one ends it, which it does
+ * unless the person went on with something else.
+ */
+export function scenarioControlC(
+	stage: ScenarioStage,
+): Pick<ConversationActions, 'noteGoingOn' | 'typeControlC'> {
+	const say = (exitArmed: boolean): void =>
+		stage.update((snapshot) => ({ ...snapshot, exitArmed }));
+	const exit = (snapshot: ConversationSnapshot): ConversationSnapshot => {
+		const { activity } = idle(snapshot);
+		return {
+			...snapshot,
+			activity: activity === null ? null : { ...activity, state: 'ended' },
+			exitArmed: false,
+			pending: [],
+		};
+	};
+	return {
+		noteGoingOn: () => {
+			if (stage.current().exitArmed === true) say(false);
+		},
+		typeControlC: () => {
+			const { activity, exitArmed, pending, start } = stage.current();
+			// No Agent runs yet that takes it.
+			if ((start ?? null) !== null) return Promise.resolve(DONE);
+			if (exitArmed === true) stage.update(exit);
+			else if (busy(activity) && pending.length === 0) {
+				stage.update((snapshot) =>
+					idle(withLastTurn(snapshot, (turn) => ended(turn, 'interrupted', stage.now()))),
+				);
+			} else if (activity?.state !== 'ended') say(true);
+			return Promise.resolve(DONE);
+		},
+	};
+}
+
 /** Starts the made-up Agent that exited again, in the same conversation. */
 export function scenarioReopen(stage: ScenarioStage): ConversationActions['reopen'] {
 	return () => {

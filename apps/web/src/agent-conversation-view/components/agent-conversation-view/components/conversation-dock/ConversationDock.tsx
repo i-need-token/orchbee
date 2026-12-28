@@ -1,5 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
+	agentConversationComposerMessages,
 	agentConversationMessages,
 	agentConversationNavigationMessages,
 	agentConversationPageMessages,
@@ -26,6 +27,7 @@ import {
 	listsMessages,
 	rewindLoss,
 } from '../../../../../agent-conversation-policy';
+import { conversationShortcutKeys } from '../../../../agent-conversation-shortcuts';
 import type {
 	AgentConversationViewPorts,
 	ConversationActions,
@@ -188,10 +190,30 @@ export const ConversationDock = memo(function ConversationDock({
 		(): ConversationDockLinks => ({ appendToDraft, focusComposer, focusPending }),
 		[appendToDraft, focusComposer, focusPending],
 	);
+	const exitKeys = conversationShortcutKeys('interrupt', host.ports.shortcutPlatform);
+	const interrupt = useMemoizedFn((): boolean => {
+		// What starts with the first message is stopped as by its button, until its Agent has that.
+		if (startingState(snapshot) !== null && composer.current?.stop() === true) return true;
+		const { typeControlC } = actions;
+		if (typeControlC === undefined) return false;
+		const failed = (reason: string | null): void => {
+			const agent = agentName(intl, snapshot.conversation.source);
+			const said = agentConversationComposerMessages.exitKeyNotTyped;
+			noteFailure(intl.formatMessage(said, { agent, keys: exitKeys }), reason);
+		};
+		typeControlC()
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+		return true;
+	});
 	const run = useMemoizedFn((action: DockShortcutAction): boolean => {
 		switch (action) {
 			case 'focus-request':
 				return focusPending() || (page.current?.focus() ?? false);
+			case 'interrupt':
+				return interrupt();
 			case 'send-other-way':
 				return composer.current?.sendOtherWay() ?? false;
 			case 'stop':
@@ -427,6 +449,7 @@ export const ConversationDock = memo(function ConversationDock({
 					capabilities={capabilities}
 					cards={cards}
 					controls={snapshot.controls}
+					exitKeys={snapshot.exitArmed === true ? exitKeys : null}
 					handedBack={snapshot.handedBack ?? NOTHING_BACK}
 					held={held}
 					hindrances={hindrances}

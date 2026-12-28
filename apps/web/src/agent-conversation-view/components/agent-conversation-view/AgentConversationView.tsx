@@ -89,6 +89,7 @@ import {
 } from './contexts/conversation-view-context';
 import { ConversationWaitsContext } from './contexts/conversation-waits-context';
 import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
+import { useControlC } from './hooks/useControlC';
 import { useConversationAnnouncement } from './hooks/useConversationAnnouncement';
 import { useConversationFind } from './hooks/useConversationFind';
 import { useConversationHeading } from './hooks/useConversationHeading';
@@ -426,7 +427,19 @@ export function AgentConversationView({
 	const away = agentAway(agentState);
 	const announcement = useConversationAnnouncement(snapshot.conversation, agentState);
 	const focusInput = useMemoizedFn(() => dock.current?.focusInput() ?? false);
-	useKeysAcrossExit(agentState, touch, listReference, focusInput);
+	const controlC = useControlC({
+		interrupt: useMemoizedFn(() => dock.current?.run('interrupt') === true),
+		noteGoingOn: feed.actions.noteGoingOn,
+		platform: ports.shortcutPlatform,
+	});
+	useKeysAcrossExit({
+		byKey: controlC.pressedLast,
+		focusInput,
+		frame,
+		list: listReference,
+		state: agentState,
+		touch,
+	});
 	// A request to bring something into sight waits until what it names is read and the list shows
 	// where the person left it, then is done once.
 	const revealed = useRef<number | null>(null);
@@ -618,9 +631,10 @@ export function AgentConversationView({
 		frame,
 		platform: ports.shortcutPlatform,
 		runShortcut,
+		takeFirst: controlC.takeKey,
 	});
 	const keyDown = useMemoizedFn((event: ReactKeyboardEvent<HTMLElement>) => {
-		keysToInput(event);
+		keysToInput.onKeyDown(event);
 		changed.closeByKey(event);
 	});
 	// A button in the list's corner goes as it is pressed: the list takes the keys it had, from where
@@ -729,9 +743,14 @@ export function AgentConversationView({
 			onBlur={tabbed.onBlur}
 			onClickCapture={mouse.onClickCapture}
 			onFocus={tabbed.onFocus}
+			// Not in the capture phase, after which React puts a text box back before `onChange` reads it.
+			onInput={controlC.takePress}
 			onKeyDown={keyDown}
+			onKeyDownCapture={keysToInput.onKeyDownCapture}
 			onMouseDown={mouse.onMouseDown}
+			onPaste={controlC.takePress}
 			onPointerDown={mouse.onPointerDown}
+			onPointerDownCapture={controlC.takePress}
 		>
 			<div className={styles['body']} inert={changed.pane !== null && !changed.beside}>
 				{list}

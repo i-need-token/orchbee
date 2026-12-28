@@ -705,6 +705,14 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.control.permissions',
 		"Name of the Agent's group of modes that decide what it asks before doing.",
 	),
+	exitArmed: message(
+		'agentConversationComposer.exit.armed',
+		"Line above the input box after the person pressed Ctrl+C, once the Agent says in its terminal that the next one ends it; keys is the keyboard shortcut, as Ctrl+C, and agent is the Agent's name.",
+	),
+	exitKeyNotTyped: message(
+		'agentConversationComposer.exit.notTyped',
+		"Shown when the person's Ctrl+C could not be typed into the Agent's terminal; keys is the keyboard shortcut, as Ctrl+C, and agent is the Agent's name.",
+	),
 	inputLabel: message(
 		'agentConversationComposer.input.label',
 		"Accessible name of the conversation's input box; agent is the Agent's name, such as Claude Code.",
@@ -1020,6 +1028,10 @@ export const agentConversationComposerMessages = defineMessages({
 	shortcutFocusRequest: message(
 		'agentConversationComposer.shortcut.focusRequest',
 		'Name of the keyboard shortcut that moves focus to what the Agent asks of the person.',
+	),
+	shortcutInterrupt: message(
+		'agentConversationComposer.shortcut.interrupt',
+		"Name of the keyboard shortcut, Ctrl+C, that the Agent takes as in its terminal: it stops what is under way, and pressed twice in a row ends the Agent's program.",
 	),
 	shortcutSendOtherWay: message(
 		'agentConversationComposer.shortcut.sendOtherWay',

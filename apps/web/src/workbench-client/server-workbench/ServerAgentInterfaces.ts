@@ -109,11 +109,16 @@ function startOf(
 function readingOf(read: AgentInterface, size: InterfaceSize): LiveInterfaceReading {
 	switch (read.kind) {
 		case 'read':
-			return { kind: 'read', statusLine: read.statusLine, surface: surfaceOf(read.surface) };
+			return {
+				exitArmed: read.exitArmed,
+				kind: 'read',
+				statusLine: read.statusLine,
+				surface: surfaceOf(read.surface),
+			};
 		case 'unknown': {
-			const { request, screen: rows, version = null } = read;
+			const { exitArmed, request, screen: rows, version = null } = read;
 			const screen = rows === undefined ? undefined : { rows, size, version };
-			return { kind: 'unknown', request, screen };
+			return { exitArmed, kind: 'unknown', request, screen };
 		}
 		case 'pending':
 			return PENDING;

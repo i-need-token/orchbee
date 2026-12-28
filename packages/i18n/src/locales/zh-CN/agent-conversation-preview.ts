@@ -241,6 +241,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.customMode': '当前模式不在清单里',
 	'agentConversationPreview.scenario.composer.danger': '危险模式',
 	'agentConversationPreview.scenario.composer.ended': 'Agent 已经退出',
+	'agentConversationPreview.scenario.composer.exitArmed': '再按一次 Ctrl+C 就退出',
 	'agentConversationPreview.scenario.composer.idle': '空闲，有草稿',
 	'agentConversationPreview.scenario.composer.locked': '忙的时候不能换',
 	'agentConversationPreview.scenario.composer.mentions': '@ 的候选分两批回来',

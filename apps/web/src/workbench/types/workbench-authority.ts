@@ -693,8 +693,9 @@ export interface WorkbenchAuthority {
 	/** Absent where no Server reads its Agents' screens for a conversation view to show. */
 	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
 	/**
-	 * The intents beyond its usual ones that `actOnAgentInterface` takes: the Agent's commands, and an
-	 * answer to its question whether to trust its folder; absent where it takes neither.
+	 * The intents beyond its usual ones that `actOnAgentInterface` takes: the Agent's commands, the
+	 * person's Ctrl+C, and an answer to its question whether to trust its folder; absent where it takes
+	 * none of them.
 	 */
 	readonly agentInterfaceIntents?: LiveIntentsTaken | undefined;
 	/** Absent where no Server answers what an Agent offers a conversation view. */

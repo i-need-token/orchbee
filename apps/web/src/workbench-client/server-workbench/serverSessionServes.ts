@@ -31,6 +31,7 @@ type ServerSessionAction =
 	| 'show-processes'
 	| 'start-agents-in-terminals'
 	| 'transfer-terminal-files'
+	| 'type-control-c'
 	| 'use-agent-interfaces'
 	| 'use-web-pages';
 
@@ -54,6 +55,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation lists the Agent's earlier conversations only where it is listed; elsewhere it
 	// offers none, and never opens the Agent's own list.
 	['agent-earlier-conversations', ['list-earlier-conversations']],
+	// Ctrl+C in a conversation goes to its Agent only where it is listed; elsewhere the Session takes
+	// none, nor tells when the next one ends the Agent.
+	['agent-exit-hint', ['type-control-c']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
 	// A conversation shows what its Agent's screen asks of the person and the pages it opens, sends to

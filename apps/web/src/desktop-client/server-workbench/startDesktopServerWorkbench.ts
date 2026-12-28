@@ -581,6 +581,7 @@ async function run(
 		agentInterfaces: serverSessionServes(bootstrap.negotiatedCapabilities, 'use-agent-interfaces'),
 		agentOffers: {
 			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),
+			controlC: serverSessionServes(bootstrap.negotiatedCapabilities, 'type-control-c'),
 			drafts: serverSessionServes(bootstrap.negotiatedCapabilities, 'hold-agent-drafts'),
 			earlierConversations: serverSessionServes(
 				bootstrap.negotiatedCapabilities,

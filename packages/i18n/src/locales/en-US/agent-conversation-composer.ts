@@ -199,6 +199,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.effort.xhigh': 'Extra high',
 	'agentConversationComposer.effort.xhighDescription':
 		'Thinks much longer; for the hardest problems',
+	'agentConversationComposer.exit.armed': 'Press {keys} again to exit {agent}',
+	'agentConversationComposer.exit.notTyped': '{keys} didn’t reach {agent}',
 	'agentConversationComposer.input.label': 'Message to {agent}',
 	'agentConversationComposer.mode.acceptEdits': 'Accept edits',
 	'agentConversationComposer.mode.acceptEditsDescription':
@@ -294,6 +296,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.send.stopAndSend': 'Stop it, then send',
 	'agentConversationComposer.sending': 'Sending…',
 	'agentConversationComposer.shortcut.focusRequest': 'Go to what waits for you',
+	'agentConversationComposer.shortcut.interrupt': 'Interrupt or exit the agent',
 	'agentConversationComposer.shortcut.sendOtherWay': 'Send the other way',
 	'agentConversationComposer.shortcut.stop': 'Stop the agent',
 	'agentConversationComposer.stop': 'Stop',

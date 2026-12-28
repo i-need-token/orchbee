@@ -4,7 +4,12 @@ import type {
 	ConversationFeed,
 	ConversationSnapshot,
 } from '../agent-conversation-view';
-import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
+import {
+	scenarioControlC,
+	scenarioDraft,
+	scenarioReopen,
+	scenarioSend,
+} from './composer-scenario-agent';
 import type { PreviewScenario, ScenarioCapabilities, ScenarioStage } from './preview-scenario';
 import type { PreviewNotice } from './PreviewNotice';
 
@@ -57,13 +62,19 @@ function limited(
 
 /**
  * What a scenario's Agent takes, its own actions over what any running Agent takes from the input
- * box: a draft it keeps, and messages.
+ * box: a draft it keeps, messages, and Ctrl+C, with the way to start it again once that ended it.
  */
 function withInputBox(
 	stage: ScenarioStage,
 	actions: Partial<ConversationActions>,
 ): Partial<ConversationActions> {
-	return { ...scenarioDraft(''), send: scenarioSend(stage, { kind: 'taken' }), ...actions };
+	return {
+		...scenarioControlC(stage),
+		...scenarioDraft(''),
+		reopen: scenarioReopen(stage),
+		send: scenarioSend(stage, { kind: 'taken' }),
+		...actions,
+	};
 }
 
 /** What the scenario's Agent takes once the page took away what `capabilities` says. */

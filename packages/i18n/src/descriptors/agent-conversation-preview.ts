@@ -946,6 +946,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.ended',
 		"Scenario: the Agent's program has exited.",
 	),
+	scenarioComposerExitArmed: message(
+		'agentConversationPreview.scenario.composer.exitArmed',
+		'Scenario: the Agent says that the next Ctrl+C ends it.',
+	),
 	scenarioComposerIdle: message(
 		'agentConversationPreview.scenario.composer.idle',
 		'Scenario: an idle Agent with a draft, which takes a message.',

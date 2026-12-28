@@ -15,7 +15,7 @@ function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			return reply(outcome);
 		},
-		takes: { commands: false, trust: false },
+		takes: { commands: false, controlC: false, trust: false },
 	});
 	feed.setInterface(inputBox());
 	const { terminal } = feed;

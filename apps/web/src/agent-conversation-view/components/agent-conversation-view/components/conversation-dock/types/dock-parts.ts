@@ -67,7 +67,7 @@ export interface DockRequestsHandle extends DockCardHandle {
 /** The view's shortcuts that act on the dock: the rest act on the conversation above it. */
 export type DockShortcutAction = Extract<
 	ConversationShortcutAction,
-	'focus-request' | 'send-other-way' | 'stop'
+	'focus-request' | 'interrupt' | 'send-other-way' | 'stop'
 >;
 
 /** What a conversation's dock lets the view around it do with it. */

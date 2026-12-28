@@ -107,7 +107,7 @@ export class RecordConversation implements LiveConversation {
 		this.#opened = kept?.opened ?? null;
 		this.#recordRead = context.id === null;
 		this.reader = recordReader;
-		// Antigravity CLI is the one Agent whose screen the Session acts on.
+		// Antigravity CLI is the one Agent whose screen the Session acts on, but for a Ctrl+C.
 		const acts = source === 'antigravity' ? act : null;
 		const ways = {
 			act: acts,
@@ -124,6 +124,7 @@ export class RecordConversation implements LiveConversation {
 			rewinds,
 			takes,
 			turnEnds,
+			typeControlC: takes.controlC ? act : null,
 		};
 		const reader =
 			subagents === null

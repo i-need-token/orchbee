@@ -10,8 +10,9 @@ import type { ComposerNote } from '../../types/composer-parts';
 import styles from './ComposerNotes.module.css';
 
 interface ComposerNotesProps {
-	/** The Agent's name, as a stop it does not answer names it. */
 	readonly agent: string;
+	/** The keys of which the Agent says that they end it the next time; null while it does not. */
+	readonly exitKeys: string | null;
 	/** What did not work, until the person dismisses it. */
 	readonly notes: readonly ComposerNote[];
 	readonly onDismiss: (id: number) => void;
@@ -61,12 +62,13 @@ function StopUnanswered({
 
 /**
  * The lines just above the input box: what did not work, each until the person dismisses it, a stop
- * the Agent does not answer, the queued messages a stop kept from going, and a message that waits for
- * its files.
+ * the Agent does not answer, the queued messages a stop kept from going, a message that waits for its
+ * files, and, nearest to the box, that the Agent ends with the next Ctrl+C.
  */
 export function ComposerNotes({
 	agent,
 	clock,
+	exitKeys,
 	notes,
 	onDismiss,
 	onStopAgain,
@@ -75,9 +77,8 @@ export function ComposerNotes({
 	waitingFiles,
 }: ComposerNotesProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	if (notes.length === 0 && stoppingSince === null && stoppedQueue === 0 && !waitingFiles) {
-		return null;
-	}
+	const tells = stoppingSince !== null || stoppedQueue > 0 || waitingFiles || exitKeys !== null;
+	if (notes.length === 0 && !tells) return null;
 	const dismiss = intl.formatMessage(messages.dismiss);
 	return (
 		<ul className={styles['root']}>
@@ -123,6 +124,13 @@ export function ComposerNotes({
 					</DockLine>
 				</li>
 			))}
+			{exitKeys === null ? null : (
+				<li role='status'>
+					<DockLine icon={<ProductIcon name='info' />}>
+						{intl.formatMessage(messages.exitArmed, { agent, keys: exitKeys })}
+					</DockLine>
+				</li>
+			)}
 		</ul>
 	);
 }

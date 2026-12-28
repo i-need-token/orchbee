@@ -44,7 +44,7 @@ function agent() {
 			reader: { dispose: nothing, share, start: nothing },
 			source: 'antigravity',
 			subagents: null,
-			takes: { commands: false, trust: false },
+			takes: { commands: false, controlC: false, trust: false },
 		});
 	/** Has the window read what the record and the Agent's screen hold now. */
 	const reads = (

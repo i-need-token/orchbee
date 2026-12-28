@@ -5,6 +5,7 @@ import { withAwaitedStep } from './awaited-step';
 /** A subagent's conversation as it was last put together, and what it was put together from. */
 interface Joined {
 	readonly agentStatusLine: ConversationSnapshot['agentStatusLine'];
+	readonly exitArmed: ConversationSnapshot['exitArmed'];
 	readonly own: ConversationSnapshot;
 	readonly pending: ConversationSnapshot['pending'];
 	readonly shown: ConversationSnapshot;
@@ -32,28 +33,32 @@ function startedBy(main: AgentConversation, id: string): string | null {
  * whose Agent alone asks on its screen, for its subagents too: a request shows below whichever of the
  * conversations shows, and is answered there. The call a request of the subagent's own is about
  * waits for the person in its conversation as well, whose record holds it like one under way. The
- * status line at the foot of that screen shows below either conversation too.
+ * status line at the foot of that screen shows below either conversation too, and Ctrl+C in either
+ * is that Agent's.
  */
 export function withMainRequests(
 	own: ConversationFeed,
 	main: ConversationFeed,
 	link: ConversationLink,
 ): ConversationFeed {
-	const { answer, dismiss } = main.actions;
+	const { answer, dismiss, noteGoingOn, typeControlC } = main.actions;
 	let last: Joined | null = null;
 	return {
 		actions: {
 			...own.actions,
 			...(answer === undefined ? {} : { answer }),
 			...(dismiss === undefined ? {} : { dismiss }),
+			...(noteGoingOn === undefined ? {} : { noteGoingOn }),
+			...(typeControlC === undefined ? {} : { typeControlC }),
 		},
 		current: () => {
 			const snapshot = own.current();
-			const { agentStatusLine, conversation, pending } = main.current();
+			const { agentStatusLine, conversation, exitArmed, pending } = main.current();
 			if (
 				last === null ||
 				last.own !== snapshot ||
 				last.agentStatusLine !== agentStatusLine ||
+				last.exitArmed !== exitArmed ||
 				!samePending(last.pending, pending)
 			) {
 				const stepId = pending.length === 0 ? null : startedBy(conversation, link.id);
@@ -65,8 +70,11 @@ export function withMainRequests(
 				);
 				const asked =
 					pending.length === 0 ? snapshot : { ...snapshot, conversation: awaited, pending };
-				const shown = (agentStatusLine ?? null) === null ? asked : { ...asked, agentStatusLine };
-				last = { agentStatusLine, own: snapshot, pending, shown };
+				const shown =
+					(agentStatusLine ?? null) === null && exitArmed !== true
+						? asked
+						: { ...asked, agentStatusLine, exitArmed };
+				last = { agentStatusLine, exitArmed, own: snapshot, pending, shown };
 			}
 			return last.shown;
 		},

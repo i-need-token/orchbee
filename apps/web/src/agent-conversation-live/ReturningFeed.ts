@@ -36,14 +36,18 @@ function agentDraft(
 /**
  * The conversation as it showed last, as far as that can still stand where the Session sees the Agent
  * do something else `now`: a request goes unless the Agent waits, and all of what an Agent shows and
- * asks once it is away.
+ * asks once it is away. What the next Ctrl+C does is told only as the Agent says it now.
  */
 function standing(
 	{ activity: then, snapshot: last }: KeptConversation,
 	now: LiveConversationActivity,
 	inBox: string | null,
 ): ConversationSnapshot {
-	const snapshot = { ...last, agentDraft: agentDraft(last.agentDraft, inBox) };
+	const snapshot = {
+		...last,
+		agentDraft: agentDraft(last.agentDraft, inBox),
+		exitArmed: undefined,
+	};
 	if (now === then || snapshot.activity === null) return snapshot;
 	const shown: ConversationSnapshot = {
 		...snapshot,

@@ -96,6 +96,8 @@ export interface ConversationSnapshot {
 	 * screen.
 	 */
 	readonly agentStatusLine?: readonly AgentScreenRow[] | null | undefined;
+	/** Whether the Agent says that the next Ctrl+C ends it; absent where nothing reads its screen. */
+	readonly exitArmed?: boolean | undefined;
 	/**
 	 * The texts that came out of the Agent's input box and queue, for the view's input box to take,
 	 * the first that came back first. Absent where none can.
@@ -312,6 +314,18 @@ export interface ConversationEarlierList {
 export interface ConversationActions {
 	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationSendResult>;
 	readonly stop: () => Promise<ConversationActionResult>;
+	/**
+	 * Types the person's Ctrl+C into the Agent's terminal, where the Agent does with it what it always
+	 * does, but ends by none that comes after anything `noteGoingOn` heard of; done once it went in, or
+	 * where no Agent runs to take it.
+	 */
+	readonly typeControlC: () => Promise<ConversationActionResult>;
+	/**
+	 * Hears of everything else the person does in the view: each other key and press, and text and
+	 * files that come in without one, as by dictation or a drop. In the Agent's terminal each key has it
+	 * forget that the next Ctrl+C ends it.
+	 */
+	readonly noteGoingOn: () => void;
 	/** Has an idle Agent compact what came before, as its command does; done once it starts to. */
 	readonly compact: () => Promise<ConversationActionResult>;
 	/** Has an idle Agent start another conversation, which then shows; this one stays among its earlier ones. */

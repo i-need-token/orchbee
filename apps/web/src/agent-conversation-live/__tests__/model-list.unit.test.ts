@@ -66,7 +66,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null, late: number
 			show(kind === 'open-models' ? MODELS : null);
 			return reply(CONFIRMED);
 		},
-		takes: { commands: false, trust: false },
+		takes: { commands: false, controlC: false, trust: false },
 	});
 	feed.setInterface(screen(null));
 	const { terminal } = feed;

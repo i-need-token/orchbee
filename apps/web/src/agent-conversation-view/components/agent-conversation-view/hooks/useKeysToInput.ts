@@ -16,20 +16,29 @@ interface KeysToInputOptions {
 	readonly platform: KeyboardShortcutPlatform;
 	/** Does what a key is a shortcut of the view for; false for nothing. */
 	readonly runShortcut: (event: globalThis.KeyboardEvent, inText: boolean) => boolean;
+	/** Hears of a key before anything in the view does; true for one that is for nothing else there. */
+	readonly takeFirst: (event: globalThis.KeyboardEvent) => boolean;
+}
+
+/** What the view's root does with a key. */
+interface KeysToInput {
+	readonly onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+	readonly onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
 /**
  * Takes the keys the view has a use for wherever they are in it: its shortcuts, and what the person
  * types or pastes where nothing takes it, which goes into the input box. What had the keys may go or
  * take no press any more, as a button that did what it is for: they fall to the page then, from where
- * the view that had them last still takes them. Gives what the view's root does with a key.
+ * the view that had them last still takes them.
  */
 export function useKeysToInput({
 	focusInput,
 	frame,
 	platform,
 	runShortcut,
-}: KeysToInputOptions): (event: KeyboardEvent<HTMLElement>) => void {
+	takeFirst,
+}: KeysToInputOptions): KeysToInput {
 	const write = useMemoizedFn((event: globalThis.KeyboardEvent) => {
 		// The browser types a key into what has the keys once this is over.
 		if (typesText(event, platform)) focusInput();
@@ -37,7 +46,7 @@ export function useKeysToInput({
 	const hadKeys = useRef(false);
 	const fallen = useMemoizedFn((event: globalThis.KeyboardEvent) => {
 		if (!hadKeys.current || event.defaultPrevented || event.target !== document.body) return;
-		if (runShortcut(event, false)) event.preventDefault();
+		if (takeFirst(event) || runShortcut(event, false)) event.preventDefault();
 		else write(event);
 	});
 	useEffect(() => {
@@ -51,7 +60,12 @@ export function useKeysToInput({
 			document.removeEventListener('keydown', fallen);
 		};
 	}, [fallen, frame]);
-	return useMemoizedFn((event) => {
+	const onKeyDownCapture = useMemoizedFn((event: KeyboardEvent<HTMLElement>) => {
+		if (!takeFirst(event.nativeEvent)) return;
+		event.preventDefault();
+		event.stopPropagation();
+	});
+	const onKeyDown = useMemoizedFn((event: KeyboardEvent<HTMLElement>) => {
 		const { currentTarget, nativeEvent, target } = event;
 		const at = target instanceof Element ? target : null;
 		if (runShortcut(nativeEvent, at !== null && at.closest(TEXT_FIELD) !== null)) {
@@ -62,4 +76,5 @@ export function useKeysToInput({
 		if (event.defaultPrevented || at === null || !currentTarget.contains(at)) return;
 		if (at.closest(KEEPS_LETTERS) === null) write(nativeEvent);
 	});
+	return { onKeyDown, onKeyDownCapture };
 }

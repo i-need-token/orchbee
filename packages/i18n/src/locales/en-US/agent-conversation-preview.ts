@@ -241,6 +241,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.customMode': 'Mode outside the list',
 	'agentConversationPreview.scenario.composer.danger': 'Mode that asks nothing',
 	'agentConversationPreview.scenario.composer.ended': 'Agent exited',
+	'agentConversationPreview.scenario.composer.exitArmed': 'Next Ctrl+C exits the agent',
 	'agentConversationPreview.scenario.composer.idle': 'Idle, with a draft',
 	'agentConversationPreview.scenario.composer.locked': 'Busy: settings locked',
 	'agentConversationPreview.scenario.composer.mentions': '@ files in two batches',

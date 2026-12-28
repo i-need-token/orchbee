@@ -174,6 +174,14 @@ export type LiveInterfaceIntent =
 	 */
 	| { readonly kind: 'close-side-question' }
 	/**
+	 * Types the person's Ctrl+C into the terminal of the Agent, any one, which does with it what it
+	 * always does. Unless it comes `again`, right after their last one, what that one has it do there
+	 * is taken back first, so that it never ends the Agent.
+	 */
+	| { readonly kind: 'control-c'; readonly again: boolean }
+	/** Takes back that the next Ctrl+C ends the Agent, with a key that does nothing else. */
+	| { readonly kind: 'disarm-exit' }
+	/**
 	 * Opens this Agent, which exited, again in the shell it ran in, as its last run there was started:
 	 * in the conversation with this ID, or in a new one for null.
 	 */
@@ -378,6 +386,8 @@ export type LiveInterfaceReading =
 			readonly surface: LiveInterfaceSurface;
 			/** The rows of the status line the person has the Agent draw under it; absent for none. */
 			readonly statusLine?: readonly AgentScreenRow[] | undefined;
+			/** Whether the next Ctrl+C there ends the Agent; absent where it does not, or nothing tells. */
+			readonly exitArmed?: boolean | undefined;
 	  }
 	| { readonly kind: 'none' }
 	| { readonly kind: 'pending' }
@@ -389,6 +399,7 @@ export type LiveInterfaceReading =
 			readonly kind: 'unknown';
 			readonly request: boolean;
 			readonly screen?: AgentScreen | undefined;
+			readonly exitArmed?: boolean | undefined;
 	  };
 
 /**
@@ -450,6 +461,8 @@ export type LiveInterfaceAct = (
 export interface LiveIntentsTaken {
 	/** The Agent's commands, which a message that starts with one then runs. */
 	readonly commands: boolean;
+	/** The person's Ctrl+C, and its being taken back. */
+	readonly controlC: boolean;
 	/** An answer to the Agent's question whether to trust its folder, which a card then gives. */
 	readonly trust: boolean;
 }

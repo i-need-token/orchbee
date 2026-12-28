@@ -48,7 +48,7 @@ export function readSubagent(
 		reader,
 		source,
 		subagents: opened ? subagents : null,
-		takes: { commands: false, trust: false },
+		takes: { commands: false, controlC: false, trust: false },
 	});
 	const tell = (): void => {
 		const reading = conversation.getSnapshot();

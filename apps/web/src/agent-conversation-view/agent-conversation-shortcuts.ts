@@ -12,13 +12,15 @@ import {
 } from '@orchbee/keyboard-shortcuts';
 
 /**
- * What a key does in a conversation view: stop the Agent's turn, send a message to a busy Agent the
- * other common way, go to what it asks of the person, find in the conversation, or go to the person's
- * message before or after the one at the top.
+ * What a key does in a conversation view: stop the Agent's turn, interrupt or end the Agent as the
+ * same key does in its terminal, send a message to a busy Agent the other common way, go to what it
+ * asks of the person, find in the conversation, or go to the person's message before or after the one
+ * at the top.
  */
 export type ConversationShortcutAction =
 	| 'find'
 	| 'focus-request'
+	| 'interrupt'
 	| 'next-message'
 	| 'previous-message'
 	| 'send-other-way'
@@ -55,6 +57,14 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 		name: agentConversationComposerMessages.shortcutStop,
 		shortcutId: 'agent-conversation.turn.stop',
 	},
+	// The key of every terminal, which goes to the Agent as it is, for whatever the Agent does with it.
+	{
+		action: 'interrupt',
+		defaults: { apple: chord('KeyC', ['control']), standard: chord('KeyC', ['mod']) },
+		inText: true,
+		name: agentConversationComposerMessages.shortcutInterrupt,
+		shortcutId: 'agent-conversation.agent.interrupt',
+	},
 	// Enter sends the way the Agent takes a message while it works; the modified Enter of chat inputs,
 	// which VS Code's chat takes to send as well, sends the other common way.
 	{
@@ -72,8 +82,8 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 		name: agentConversationComposerMessages.shortcutFocusRequest,
 		shortcutId: 'agent-conversation.request.focus',
 	},
-	// The key of find in a page and in VS Code's editor and chat. The conversation sends no keys to a
-	// program, so Control+F stays free outside macOS too, unlike a terminal's Control+Shift+F.
+	// The key of find in a page and in VS Code's editor and chat. The conversation sends a program no
+	// key but Ctrl+C, so Control+F stays free outside macOS too, unlike a terminal's Control+Shift+F.
 	{
 		action: 'find',
 		defaults: { apple: chord('KeyF', ['mod']), standard: chord('KeyF', ['mod']) },
@@ -99,9 +109,19 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 	},
 ];
 
+/** Whether text is selected, in the text field that has the keys or on the page. */
+function selectsText(): boolean {
+	const { activeElement } = document;
+	const field =
+		activeElement instanceof HTMLTextAreaElement || activeElement instanceof HTMLInputElement;
+	if (field && activeElement.selectionStart !== activeElement.selectionEnd) return true;
+	const selection = document.getSelection();
+	return selection !== null && !selection.isCollapsed && selection.toString() !== '';
+}
+
 /**
  * What a key pressed in a conversation view asks for; null for a key the view leaves alone, as one
- * that moves the caret of the text box `inText` says has focus.
+ * that moves the caret of the text box `inText` says has focus, or Ctrl+C where it copies text.
  */
 export function conversationShortcutAction(
 	event: KeyboardShortcutEvent,
@@ -111,7 +131,9 @@ export function conversationShortcutAction(
 	for (const shortcut of CONVERSATION_SHORTCUTS) {
 		if (inText && !shortcut.inText) continue;
 		if (matchesKeyboardShortcutChord(event, shortcut.defaults[platform], platform)) {
-			return shortcut.action;
+			// On macOS another key copies.
+			const copies = shortcut.action === 'interrupt' && platform === 'standard' && selectsText();
+			return copies ? null : shortcut.action;
 		}
 	}
 	return null;

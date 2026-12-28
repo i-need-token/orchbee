@@ -22,7 +22,7 @@ function returning() {
 		...NOTHING_REMEMBERED,
 		act,
 		handBack: (text) => draft.push(text),
-		takes: { commands: true, trust: false },
+		takes: { commands: true, controlC: false, trust: false },
 	});
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');

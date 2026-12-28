@@ -24,7 +24,7 @@ import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-scr
 import { ownRecord, runs, step as underWay } from './subagent-record-harness';
 import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
-const TAKES = { commands: true, trust: false };
+const TAKES = { commands: true, controlC: false, trust: false };
 
 function conversationWith(
 	source: AgentConversationSource,

@@ -146,9 +146,11 @@ interface ServerWorkbenchFileSessions extends Omit<
 	readonly returns?: ServerMachineReturns | undefined;
 }
 
-/** What a Server offers a conversation view of an Agent's start and its commands. */
+/** What a Server offers a conversation view of an Agent's start, its commands and its end. */
 interface ServerAgentOffers {
 	readonly commandList: boolean;
+	/** Types the person's Ctrl+C for them, tells when the next one ends the Agent, and takes that back. */
+	readonly controlC: boolean;
 	/** Holds a new conversation's start until its first message; only beside the two below. */
 	readonly drafts: boolean;
 	readonly earlierConversations: boolean;
@@ -158,6 +160,7 @@ interface ServerAgentOffers {
 
 const NO_AGENT_OFFERS: ServerAgentOffers = {
 	commandList: false,
+	controlC: false,
 	drafts: false,
 	earlierConversations: false,
 	startChoices: false,
@@ -287,9 +290,10 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentInterfaces?: boolean | undefined;
 	/**
-	 * What the Session's Server offers a conversation view of an Agent's start and its commands, as
-	 * its handshake answer lists `agent-start-choices`, `agent-start-message`, `agent-command-list`
-	 * and `agent-earlier-conversations`. Without one, the view does without it.
+	 * What the Session's Server offers a conversation view of an Agent's start, its commands and its
+	 * end, as its handshake answer lists `agent-start-choices`, `agent-start-message`,
+	 * `agent-command-list`, `agent-earlier-conversations` and `agent-exit-hint`. Without one, the view
+	 * does without it.
 	 */
 	readonly agentOffers?: ServerAgentOffers | undefined;
 	/**
@@ -589,6 +593,7 @@ export function createServerWorkbenchRuntime({
 		agentInterfaces: interfaces,
 		agentInterfaceIntents: {
 			commands: agentOffers.commandList,
+			controlC: agentOffers.controlC,
 			trust: agentOffers.startMessage,
 		},
 		agentLookups:

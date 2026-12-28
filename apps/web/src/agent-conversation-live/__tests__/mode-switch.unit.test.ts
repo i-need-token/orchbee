@@ -53,7 +53,7 @@ function opened(
 				for (const one of passed) shows(one);
 				return Promise.resolve(reply(outcome));
 			},
-			takes: { commands: false, trust: false },
+			takes: { commands: false, controlC: false, trust: false },
 		},
 	);
 	const shows = (shown: LiveInterfaceMode | null): void =>

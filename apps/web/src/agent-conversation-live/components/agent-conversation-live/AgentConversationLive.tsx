@@ -262,14 +262,17 @@ export function AgentConversationLive({
 			terminal === null
 				? feed
 				: {
-						actions: terminalActions(intl, feed, terminal, draft, previous, {
-							commands,
-							earlier,
-							findFiles,
-							openInTab,
-							reopening,
-							storeFile,
-						}),
+						actions: {
+							...feed.actions,
+							...terminalActions(intl, feed, terminal, draft, previous, {
+								commands,
+								earlier,
+								findFiles,
+								openInTab,
+								reopening,
+								storeFile,
+							}),
+						},
 						current: feed.current,
 						now: feed.now,
 						subscribe: feed.subscribe,

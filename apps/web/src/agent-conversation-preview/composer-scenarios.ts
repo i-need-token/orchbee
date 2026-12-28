@@ -17,7 +17,6 @@ import {
 	scenarioHeldDraft,
 	scenarioModelList,
 	scenarioQueueActions,
-	scenarioReopen,
 	scenarioSend,
 	scenarioSetAutoAllow,
 	scenarioSetControl,
@@ -498,8 +497,12 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		conversation: cartConversation('composer-background', stage, { devServer: true }),
 		snapshot: { background: backgroundTasks(stage) },
 	})),
+	scenario('composer', 'composer-exit-armed', messages.scenarioComposerExitArmed, (stage) => ({
+		...idleAgent('composer-exit-armed', stage),
+		draft: 'Check the coupon path.',
+		snapshot: { exitArmed: true },
+	})),
 	scenario('composer', 'composer-ended', messages.scenarioComposerEnded, (stage) => ({
-		actions: { reopen: scenarioReopen(stage) },
 		activity: scenarioActivity('ended', null),
 		conversation: cartConversation('composer-ended', stage),
 		draft: 'Check the coupon path.',

@@ -143,6 +143,8 @@ interface ComposerProps {
 	/** The texts that came out of the Agent's own box and queue, for the box to take. */
 	readonly handedBack: readonly ConversationHandedBack[];
 	readonly controls: readonly ConversationControl[];
+	/** The keys of which the Agent says that they end it the next time; null while it does not. */
+	readonly exitKeys: string | null;
 	readonly usage: ConversationUsage | null;
 	readonly capabilities: ConversationCapabilities;
 	readonly autoAllow: ConversationAutoAllow | null;
@@ -316,6 +318,7 @@ export const Composer = memo(function Composer({
 	capabilities,
 	cards,
 	controls,
+	exitKeys,
 	handedBack,
 	held,
 	hindrances,
@@ -614,13 +617,13 @@ export const Composer = memo(function Composer({
 	});
 
 	// A menu opens for what the person types, not for a text that shows as the Agent has it, nor for a
-	// command, where `@` and `/` are the shell's.
+	// command, where `@` and `/` are the shell's; and none covers that the next keys end the Agent.
 	const trigger = useMemo(
 		() =>
-			canType && !copied && !shell && text !== returned
+			canType && !copied && !shell && text !== returned && exitKeys === null
 				? suggestionTrigger(text, caret, capabilities)
 				: null,
-		[canType, capabilities, caret, copied, returned, shell, text],
+		[canType, capabilities, caret, copied, exitKeys, returned, shell, text],
 	);
 
 	/**
@@ -1068,11 +1071,19 @@ export const Composer = memo(function Composer({
 
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLTextAreaElement>) => {
 		// A key that finishes composing text in an input method belongs to the input method.
-		if (!canType || event.nativeEvent.isComposing || event.keyCode === 229) return;
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+		if (!canType) {
+			// The box of an Agent that exited holds the keys for the button beside it.
+			if (plain && event.key === 'Enter' && !event.repeat && reopen?.held === null) {
+				event.preventDefault();
+				openAgain();
+			}
+			return;
+		}
 		const element = event.currentTarget;
 		const at = element.selectionStart;
 		const collapsed = at === element.selectionEnd;
-		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 		if (suggestions.trigger !== null) {
 			const listed = suggestions.suggestions.length > 0;
 			if (plain && listed && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -1152,7 +1163,7 @@ export const Composer = memo(function Composer({
 			// A menu opens only for what the person types there.
 			setReturned(before + insert + after);
 		}
-		goOn();
+		goOnWithAdded();
 	});
 	const addFiles = useMemoizedFn((paths: readonly string[], forShell: string) => {
 		// A command takes its files as the shell does.
@@ -1161,11 +1172,11 @@ export const Composer = memo(function Composer({
 			return;
 		}
 		attachments.addPicked(paths.map((path) => ({ image: null, name: fileName(path), path })));
-		goOn();
+		goOnWithAdded();
 	});
 	const addDropped = useMemoizedFn((files: readonly File[]) => {
 		attachments.add(files, placesOf?.());
-		goOn();
+		goOnWithAdded();
 	});
 	const dragging = useInputOffer({
 		addDropped,
@@ -1360,6 +1371,11 @@ export const Composer = memo(function Composer({
 	const goOn = useMemoizedFn(() => {
 		if (!touch) focus();
 	});
+	/** The person added something to the message with no key or press in the view. */
+	const goOnWithAdded = useMemoizedFn(() => {
+		actions.noteGoingOn?.();
+		goOn();
+	});
 	/** A press beside what stands around the text is one on the text. */
 	const pressBox = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
 		const { button, currentTarget, defaultPrevented, target } = event;
@@ -1480,6 +1496,7 @@ export const Composer = memo(function Composer({
 					<ComposerNotes
 						agent={agent}
 						clock={host.clock}
+						exitKeys={exitKeys}
 						notes={shownNotes}
 						stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
 						stoppingSince={busy && !awaitsCommand ? stopRequest.since : null}

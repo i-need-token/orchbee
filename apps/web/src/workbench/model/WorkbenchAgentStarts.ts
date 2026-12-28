@@ -866,7 +866,7 @@ export class WorkbenchAgentStarts {
 						() => {
 							if (!run.done) this.#cardsChanged(presentationId, place, run);
 						},
-						{ commands: false, trust: this.#trust },
+						{ commands: false, controlC: false, trust: this.#trust },
 					);
 					run.cards = cards;
 					cards.read(watch.getSnapshot());

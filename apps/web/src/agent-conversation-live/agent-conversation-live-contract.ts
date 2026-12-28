@@ -181,7 +181,8 @@ export interface LiveConversationOptions {
 	readonly source: AgentConversationSource;
 	/**
 	 * Acts on the Agent's screen for the person where the Session reads it; null where nothing can, so
-	 * the conversation is only read. Only Antigravity CLI's conversation takes it.
+	 * the conversation is only read. Only Antigravity CLI's conversation takes it, but for the person's
+	 * Ctrl+C, which goes to any Agent.
 	 */
 	readonly act: LiveInterfaceAct | null;
 	/**
