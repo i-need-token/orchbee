@@ -16,7 +16,7 @@ import styles from './SelectionBar.module.css';
 interface SelectionBarProps {
 	/** Puts a text into the next message; null where there is no input box that takes one. */
 	readonly add: ((text: string) => void) | null;
-	/** The view's root, in which the selection is. */
+	/** What holds the selection: a view's root, or the window of a turn's changes. */
 	readonly frame: RefObject<HTMLElement | null>;
 	/** The folder the Agent works in, from which a changed file is named; null where it is not known. */
 	readonly workspace: string | null;
@@ -26,13 +26,20 @@ interface SelectionBarProps {
 /** How long the bar says how its copy went before it goes, in ms. */
 const COPIED_MILLISECONDS = 800;
 
-/** Has the bar stand by what is selected in the view for as long as it shows. */
-function standBy(bar: HTMLElement, frame: HTMLElement): () => void {
+/**
+ * Has the bar stand by what is selected in the frame for as long as it shows, or until nothing is, as
+ * once the list no longer draws the row it was in: `gone` ends the bar then.
+ */
+function standBy(bar: HTMLElement, frame: HTMLElement, gone: () => void): () => void {
 	const listening = new AbortController();
 	const { signal } = listening;
 	const stand = (): void => {
 		const range = selectedRange(frame);
-		const place = range === null ? null : placeByRange(range, frame, bar);
+		if (range === null) {
+			gone();
+			return;
+		}
+		const place = placeByRange(range, frame, bar);
 		bar.toggleAttribute('data-away', place === null);
 		if (place === null) return;
 		bar.style.left = `${String(place.left)}px`;
@@ -69,8 +76,8 @@ export function SelectionBar({ add, frame, workspace, onEnd }: SelectionBarProps
 	const [copied, setCopied] = useState<boolean | null>(null);
 	useLayoutEffect(() => {
 		if (bar.current === null || frame.current === null) return undefined;
-		return standBy(bar.current, frame.current);
-	}, [frame]);
+		return standBy(bar.current, frame.current, onEnd);
+	}, [frame, onEnd]);
 	useEffect(() => {
 		if (copied === null) return undefined;
 		const timer = setTimeout(onEnd, COPIED_MILLISECONDS);

@@ -6,6 +6,7 @@ import type { TurnChanges } from '../../../../../agent-conversation-policy';
 import type { ConversationDisclosure } from '../../../../ConversationDisclosure';
 import type { ChangesWindowPlace } from '../../../../ShownChanges';
 import { giveListKeys } from '../../utils/giveListKeys';
+import type { MessageQuotes } from '../conversation-dock/types/dock-parts';
 import styles from './ChangesWindow.module.css';
 import { ChangesReader } from './components/changes-reader/ChangesReader';
 
@@ -19,6 +20,7 @@ export interface ShownChangesWindow {
 interface ChangesWindowProps {
 	/** Holds the files whose changes the person folded, and the changes they show all of. */
 	readonly disclosure: ConversationDisclosure;
+	readonly quotes: MessageQuotes;
 	/** Null while the window does not show. */
 	readonly shown: ShownChangesWindow | null;
 	/** What had the keys before, which takes them back; null for nothing that is still there. */
@@ -30,12 +32,14 @@ interface ChangesWindowProps {
  * All that a turn changed, large over the page for one look: as near to the conversation's own middle
  * as the page has room, so that the eyes stay where they were, with everything under it dimmed. It
  * can only be read and closed, by its button, Escape or a press beside it, and leaves the
- * conversation as it was. What opens a file from it closes it first, as the file would open under it.
+ * conversation as it was. What opens a file from it, or adds some of its lines to the next message,
+ * closes it first, as the person goes on under it.
  */
 export function ChangesWindow({
 	disclosure,
 	keysBack,
 	onClose,
+	quotes,
 	shown,
 }: ChangesWindowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -89,6 +93,7 @@ export function ChangesWindow({
 				<ChangesReader
 					disclosure={disclosure}
 					opened={place}
+					quotes={quotes}
 					room={room}
 					told={told}
 					onClose={onClose}

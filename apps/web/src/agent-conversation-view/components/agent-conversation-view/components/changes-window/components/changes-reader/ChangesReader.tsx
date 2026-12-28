@@ -3,6 +3,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	useLayoutEffect,
 	useMemo,
+	useRef,
 	type KeyboardEvent,
 	type ReactNode,
 	type RefObject,
@@ -14,13 +15,16 @@ import type { ConversationDisclosure } from '../../../../../../ConversationDiscl
 import type { AskedChanges, ChangesWindowPlace } from '../../../../../../ShownChanges';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { useFileMenu } from '../../../../hooks/useFileMenu';
+import { useSelectionBar } from '../../../../hooks/useSelectionBar';
 import { useTabbedMark } from '../../../../hooks/useTabbedMark';
 import { changedPassages } from '../../../../utils/changedPassages';
 import { guessedLines, pathNow, shownChanges } from '../../../../utils/shown-changes';
 import { CardAction } from '../../../card-action/CardAction';
 import { ChangedFileLine } from '../../../changed-file-line/ChangedFileLine';
+import type { MessageQuotes } from '../../../conversation-dock/types/dock-parts';
 import { FileMenu } from '../../../file-menu/FileMenu';
 import { LineCounts } from '../../../line-counts/LineCounts';
+import { SelectionBar } from '../../../selection-bar/SelectionBar';
 import { useAskedPlace } from '../../hooks/useAskedPlace';
 import { useContentHeight } from '../../hooks/useContentHeight';
 import { ChangedFileSection } from '../changed-file-section/ChangedFileSection';
@@ -30,6 +34,7 @@ import styles from './ChangesReader.module.css';
 interface ChangesReaderProps {
 	readonly disclosure: ConversationDisclosure;
 	readonly opened: ChangesWindowPlace;
+	readonly quotes: MessageQuotes;
 	/** The part that scrolls, which takes the keys. */
 	readonly room: RefObject<HTMLDivElement | null>;
 	readonly told: TurnChanges;
@@ -77,11 +82,12 @@ export function ChangesReader({
 	onClose,
 	onGoOn,
 	opened,
+	quotes,
 	room,
 	told,
 }: ChangesReaderProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { ports, touch } = useConversationView();
+	const { ports, touch, workspace } = useConversationView();
 	const { turn } = opened;
 	const { files } = told;
 	const { asked, content, goTo, moved, step } = useAskedPlace(room, opened, told);
@@ -111,6 +117,12 @@ export function ChangesReader({
 		}),
 		[onGoOn, ports, revealFile],
 	);
+	const frame = useRef<HTMLDivElement>(null);
+	const addQuote = useMemoizedFn((text: string) => onGoOn(() => quotes.addQuote(text)));
+	const selectionBar = useSelectionBar({
+		frame,
+		quotes: { addQuote, takesQuotes: quotes.takesQuotes },
+	});
 	const tabbed = useTabbedMark();
 	const onKeyDown = useMemoizedFn((event: KeyboardEvent<HTMLElement>) => {
 		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform, false);
@@ -122,6 +134,7 @@ export function ChangesReader({
 	const [only] = files.length === 1 ? files : [];
 	return (
 		<div
+			ref={frame}
 			className={styles['root']}
 			data-touch={touch ? '' : undefined}
 			style={
@@ -204,6 +217,14 @@ export function ChangesReader({
 				</div>
 			</div>
 			<FileMenu ports={menuPorts} request={fileMenu.request} onClose={fileMenu.close} />
+			{selectionBar.stands ? (
+				<SelectionBar
+					add={selectionBar.add}
+					frame={frame}
+					workspace={workspace}
+					onEnd={selectionBar.end}
+				/>
+			) : null}
 		</div>
 	);
 }

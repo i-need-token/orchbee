@@ -17,9 +17,9 @@ function scrolls(element: Element): boolean {
 }
 
 /**
- * What is selected in a view's list, or in the changes it shows: of a selection that goes on past
- * what it began in, as into the input box, the part that is there. Null for none, and for one that
- * began anywhere else.
+ * What is selected in a frame that shows a conversation's texts: in a view's list or its card of
+ * changes, or in the window of all of a turn's. Of a selection that goes on past what it began in, as
+ * into the input box, the part that is there. Null for none, and for one that began anywhere else.
  */
 export function selectedRange(frame: HTMLElement): Range | null {
 	const selection = document.getSelection();
@@ -38,7 +38,7 @@ export function selectedRange(frame: HTMLElement): Range | null {
 }
 
 /**
- * Where a bar stands for what is selected in a view: above its first line, or below that where the
+ * Where a bar stands for what is selected in a frame: above its first line, or below that where the
  * window has no room, and at the top of what it scrolls in once that line is past it. Null while none
  * of the selection shows.
  */

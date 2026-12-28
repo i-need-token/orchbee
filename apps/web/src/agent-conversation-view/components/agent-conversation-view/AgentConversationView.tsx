@@ -77,6 +77,7 @@ import { ConversationDock } from './components/conversation-dock/ConversationDoc
 import type {
 	ComposerHost,
 	ConversationDockHandle,
+	MessageQuotes,
 } from './components/conversation-dock/types/dock-parts';
 import { EmptyConversation } from './components/empty-conversation/EmptyConversation';
 import { FileMenu } from './components/file-menu/FileMenu';
@@ -431,7 +432,15 @@ export function AgentConversationView({
 	const [heldRow] = useState(() => new HeldRow(viewport));
 	const { followFile, followLink } = useLinkBar({ focusList, frame, heldRow, ports, touch });
 	useFileHover(frame, ports);
-	const selectionBar = useSelectionBar({ dock, frame, heldRow });
+	const quotes = useMemo(
+		(): MessageQuotes => ({
+			addQuote: (text) => dock.current?.addQuote(text),
+			takesQuotes: () => dock.current?.takesQuotes() === true,
+		}),
+		[],
+	);
+	const keepAt = useMemoizedFn((place: Element) => heldRow.keepAt(place));
+	const selectionBar = useSelectionBar({ frame, keepAt, quotes });
 	const titleTooltip = useTitleTooltip();
 	const agentState = snapshot.activity?.state ?? null;
 	const away = agentAway(agentState);
@@ -830,6 +839,7 @@ export function AgentConversationView({
 					<ChangesWindow
 						disclosure={disclosure}
 						keysBack={changed.keysBack}
+						quotes={quotes}
 						shown={changed.window}
 						onClose={changed.closeWindow}
 					/>
