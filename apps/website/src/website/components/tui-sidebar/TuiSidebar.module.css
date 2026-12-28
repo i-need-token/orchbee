@@ -28,7 +28,7 @@
    after it. */
 .labeledAction {
 	padding: 0 var(--ob-ref-length-website-1ch);
-	background: var(--ob-sys-color-action-secondary-hover);
+	background: var(--ob-sys-color-action-secondary);
 }
 .secondary {
 	color: var(--ob-sys-color-website-terminal-secondary);
@@ -82,10 +82,10 @@
 	margin-left: auto;
 }
 .added {
-	color: var(--ob-sys-color-website-state-done-on-paper);
+	color: var(--ob-sys-color-website-terminal-success);
 }
 .removed {
-	color: var(--ob-sys-color-website-state-failed-on-paper);
+	color: var(--ob-sys-color-website-terminal-error);
 }
 /* Agents sit one level in: the guide under their Workspace's disclosure, the state glyph in its
    name's column. A blank line closes the list before the next Workspace. */

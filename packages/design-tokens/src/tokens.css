@@ -1792,6 +1792,7 @@
 	--ob-ref-color-website-fg3: #837e73;
 	--ob-ref-color-website-honey: #f2b51f;
 	--ob-ref-color-website-host-title: #7c7c7c;
+	--ob-ref-color-website-host-title-on-dark: #9b9b9b;
 	--ob-ref-color-website-hover-current: rgba(248, 247, 244, 0.08);
 	--ob-ref-color-website-hover-faint: rgba(248, 247, 244, 0.06);
 	--ob-ref-color-website-hover-soft: rgba(248, 247, 244, 0.07);
@@ -1810,8 +1811,8 @@
 	--ob-ref-color-website-shop-page: #fbfaf8;
 	--ob-ref-color-website-shop-soft: #6d6f68;
 	--ob-ref-color-website-surface: rgba(248, 247, 244, 0.035);
-	/* The drawn terminals: the Orchbee Light terminal theme, and the terminal interface's roles, mixed
-	 * from that theme's foreground and background. */
+	/* The drawn terminals: the Orchbee Light terminal theme, and the terminal interface's roles, which
+	 * crates/color-themes works out from it; then the same of the Orchbee Dark one. */
 	--ob-ref-color-website-terminal-ansi-9: #cd3131;
 	--ob-ref-color-website-terminal-ansi-10: #14ce14;
 	--ob-ref-color-website-terminal-ansi-14: #0598bc;
@@ -1819,15 +1820,33 @@
 	--ob-ref-color-website-terminal-bold: #060606;
 	--ob-ref-color-website-terminal-chrome: #f5f5f5;
 	--ob-ref-color-website-terminal-dim: #787878;
+	--ob-ref-color-website-terminal-error: #b1041a;
 	--ob-ref-color-website-terminal-focus: #0451a5;
 	--ob-ref-color-website-terminal-foreground: #141414;
 	--ob-ref-color-website-terminal-guide: #dbdbdb;
-	--ob-ref-color-website-terminal-idle: #b2b2b2;
 	--ob-ref-color-website-terminal-input: #ededed;
 	--ob-ref-color-website-terminal-line: #c7c7c7;
 	--ob-ref-color-website-terminal-muted: #696969;
 	--ob-ref-color-website-terminal-row-selection: #d9d9d9;
 	--ob-ref-color-website-terminal-secondary: #4a4a4a;
+	--ob-ref-color-website-terminal-success: #006602;
+	--ob-ref-color-website-terminal-ansi-9-on-dark: #f14c4c;
+	--ob-ref-color-website-terminal-ansi-10-on-dark: #23d18b;
+	--ob-ref-color-website-terminal-ansi-14-on-dark: #29b8db;
+	--ob-ref-color-website-terminal-background-on-dark: #1e1e1e;
+	--ob-ref-color-website-terminal-bold-on-dark: #f2f2f2;
+	--ob-ref-color-website-terminal-chrome-on-dark: #181818;
+	--ob-ref-color-website-terminal-dim-on-dark: #868686;
+	--ob-ref-color-website-terminal-error-on-dark: #ffa69a;
+	--ob-ref-color-website-terminal-focus-on-dark: #509df4;
+	--ob-ref-color-website-terminal-foreground-on-dark: #d4d4d4;
+	--ob-ref-color-website-terminal-guide-on-dark: #282828;
+	--ob-ref-color-website-terminal-input-on-dark: #2a2a2a;
+	--ob-ref-color-website-terminal-line-on-dark: #353535;
+	--ob-ref-color-website-terminal-muted-on-dark: #999999;
+	--ob-ref-color-website-terminal-row-selection-on-dark: #292929;
+	--ob-ref-color-website-terminal-secondary-on-dark: #bdbdbd;
+	--ob-ref-color-website-terminal-success-on-dark: #3ed68f;
 	/* The colors two Agents bring of their own, as their light themes set them. */
 	--ob-ref-color-website-agent-agy-blue: #1a73e8;
 	--ob-ref-color-website-agent-agy-gold: #b06000;
@@ -1894,10 +1913,7 @@
 	--ob-sys-color-website-shop-page: var(--ob-ref-color-website-shop-page);
 	--ob-sys-color-website-shop-soft: var(--ob-ref-color-website-shop-soft);
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-surface);
-	--ob-sys-color-website-state-attention-on-paper: var(--ob-ref-color-agent-attention-light);
 	--ob-sys-color-website-state-done: var(--ob-ref-color-traffic-light-green);
-	--ob-sys-color-website-state-done-on-paper: var(--ob-ref-color-agent-done-light);
-	--ob-sys-color-website-state-failed-on-paper: var(--ob-ref-color-agent-error-light);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-surface);
 	--ob-sys-color-website-terminal-ansi-9: var(--ob-ref-color-website-terminal-ansi-9);
 	--ob-sys-color-website-terminal-ansi-10: var(--ob-ref-color-website-terminal-ansi-10);
@@ -1906,15 +1922,16 @@
 	--ob-sys-color-website-terminal-bold: var(--ob-ref-color-website-terminal-bold);
 	--ob-sys-color-website-terminal-chrome: var(--ob-ref-color-website-terminal-chrome);
 	--ob-sys-color-website-terminal-dim: var(--ob-ref-color-website-terminal-dim);
+	--ob-sys-color-website-terminal-error: var(--ob-ref-color-website-terminal-error);
 	--ob-sys-color-website-terminal-focus: var(--ob-ref-color-website-terminal-focus);
 	--ob-sys-color-website-terminal-foreground: var(--ob-ref-color-website-terminal-foreground);
 	--ob-sys-color-website-terminal-guide: var(--ob-ref-color-website-terminal-guide);
-	--ob-sys-color-website-terminal-idle: var(--ob-ref-color-website-terminal-idle);
 	--ob-sys-color-website-terminal-input: var(--ob-ref-color-website-terminal-input);
 	--ob-sys-color-website-terminal-line: var(--ob-ref-color-website-terminal-line);
 	--ob-sys-color-website-terminal-muted: var(--ob-ref-color-website-terminal-muted);
 	--ob-sys-color-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
 	--ob-sys-color-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
+	--ob-sys-color-website-terminal-success: var(--ob-ref-color-website-terminal-success);
 	--ob-sys-color-website-agent-agy-blue: var(--ob-ref-color-website-agent-agy-blue);
 	--ob-sys-color-website-agent-agy-gold: var(--ob-ref-color-website-agent-agy-gold);
 	--ob-sys-color-website-agent-agy-green: var(--ob-ref-color-website-agent-agy-green);
@@ -2166,6 +2183,34 @@
 		color-mix(in srgb, var(--ob-ref-color-website-icon-violet) 16%, transparent),
 		color-mix(in srgb, var(--ob-ref-color-website-icon-violet) 22%, transparent)
 	);
+}
+
+/* The terminal in a window drawn dark. */
+[data-drawn-window][data-theme='dark'] {
+	--ob-sys-color-website-host-title: var(--ob-ref-color-website-host-title-on-dark);
+	--ob-sys-color-website-terminal-ansi-9: var(--ob-ref-color-website-terminal-ansi-9-on-dark);
+	--ob-sys-color-website-terminal-ansi-10: var(--ob-ref-color-website-terminal-ansi-10-on-dark);
+	--ob-sys-color-website-terminal-ansi-14: var(--ob-ref-color-website-terminal-ansi-14-on-dark);
+	--ob-sys-color-website-terminal-background: var(
+		--ob-ref-color-website-terminal-background-on-dark
+	);
+	--ob-sys-color-website-terminal-bold: var(--ob-ref-color-website-terminal-bold-on-dark);
+	--ob-sys-color-website-terminal-chrome: var(--ob-ref-color-website-terminal-chrome-on-dark);
+	--ob-sys-color-website-terminal-dim: var(--ob-ref-color-website-terminal-dim-on-dark);
+	--ob-sys-color-website-terminal-error: var(--ob-ref-color-website-terminal-error-on-dark);
+	--ob-sys-color-website-terminal-focus: var(--ob-ref-color-website-terminal-focus-on-dark);
+	--ob-sys-color-website-terminal-foreground: var(
+		--ob-ref-color-website-terminal-foreground-on-dark
+	);
+	--ob-sys-color-website-terminal-guide: var(--ob-ref-color-website-terminal-guide-on-dark);
+	--ob-sys-color-website-terminal-input: var(--ob-ref-color-website-terminal-input-on-dark);
+	--ob-sys-color-website-terminal-line: var(--ob-ref-color-website-terminal-line-on-dark);
+	--ob-sys-color-website-terminal-muted: var(--ob-ref-color-website-terminal-muted-on-dark);
+	--ob-sys-color-website-terminal-row-selection: var(
+		--ob-ref-color-website-terminal-row-selection-on-dark
+	);
+	--ob-sys-color-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary-on-dark);
+	--ob-sys-color-website-terminal-success: var(--ob-ref-color-website-terminal-success-on-dark);
 }
 
 /* Chinese, Japanese and Korean headings keep their natural spacing: the negative tracking that

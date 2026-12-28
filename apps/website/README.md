@@ -110,8 +110,9 @@ The windows of the demos, of the cards that compare, of the section about sub-ag
   `data-theme` and `data-color-theme` as the product's does. A token that refers to a theme's colors
   is worked out where it is declared, so one declared on the page's root keeps the page's colors in
   every window; the token file declares those the windows use again under `[data-drawn-window]`.
-- A drawn terminal takes the `--ob-sys-color-website-terminal-*` tokens, which hold the Orchbee Light
-  terminal theme and the terminal interface's own roles under it, so only a light window shows one.
+- A drawn terminal takes the `--ob-sys-color-website-terminal-*` tokens: the Orchbee Light terminal
+  theme and the terminal interface's own roles under it, and in a window whose `data-theme` is `dark`
+  those of Orchbee Dark. The window of the terminal interface (`TuiWindow`) is the one dark window.
 - Nothing keeps the drawings in step with the product. After adding or changing a drawn part, and
   after the product changes one, compare it with the product's own interface, which `pnpm web:demo`
   shows over a simulated Session: every difference is a fault of the drawing.

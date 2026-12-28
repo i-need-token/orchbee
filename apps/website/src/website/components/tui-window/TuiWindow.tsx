@@ -4,8 +4,9 @@ import { WindowControls } from '../window-controls/WindowControls';
 import styles from './TuiWindow.module.css';
 
 /**
- * The Orchbee terminal interface in the window of the host terminal that runs it, 820 by 500 pixels,
- * as a current terminal app on a Mac draws it: the terminal's background runs up under the title bar,
+ * The Orchbee terminal interface in its dark theme, in the window of the host terminal that runs it, 820
+ * by 500 pixels, as a current terminal app on a Mac draws it: the terminal's background runs up under
+ * the title bar,
  * which shows the traffic lights at its start and the title centered; then the sidebar beside the main
  * area (`children`: a Tab strip and the terminal under it). It zooms to the width of its nearest
  * container. It is a picture, labelled by `label`.
@@ -23,7 +24,7 @@ export function TuiWindow({
 		<div
 			className={styles['window']}
 			data-drawn-window=''
-			data-theme='light'
+			data-theme='dark'
 			role='img'
 			aria-label={label}
 		>

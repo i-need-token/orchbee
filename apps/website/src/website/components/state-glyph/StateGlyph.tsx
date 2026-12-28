@@ -14,9 +14,9 @@ type StateGlyphHost = 'terminal' | 'desktop';
 /**
  * The product's hexagon status glyph: its color names the state and its shape whether the Agent is
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
- * Working breathes slowly and attention pulses. It takes the colors of the interface it belongs to
- * (`host`): in the terminal interface it keeps one cell of the grid; in the desktop application it
- * takes the product's status colors, 12 px large, or 14 px where it leads an Agent's row (`sign`).
+ * Working breathes slowly and attention pulses. It has the size its interface gives it (`host`): one
+ * cell of the grid in the terminal interface; in the desktop application 12 px, or 14 px where it
+ * leads an Agent's row (`sign`).
  */
 export function StateGlyph({
 	state,
