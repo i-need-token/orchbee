@@ -27,6 +27,9 @@
 	"unread-screens": {
 		"text": "遇到对话还画不出来的 Antigravity CLI 界面时，会直接显示那一屏的文字，还能一键整理好内容，到 GitHub 反馈。"
 	},
+	"resting-terminals": {
+		"text": "显示着的终端在画面静止时读得更少，Agent 的终端等你输入时，Orchbee 占用的处理器时间大约减半。"
+	},
 	"rating-question": {
 		"text": "Antigravity CLI 请你打分时，不再占住输入框。Orchbee 会替你关掉，不会打分。"
 	},

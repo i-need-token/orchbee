@@ -561,6 +561,7 @@ impl LocalTerminalService {
         }
         self.agent_interfaces.surfaces.note_typing(terminal);
         self.agent_interfaces.first_messages.note_input(terminal);
+        self.note_typed(terminal);
     }
 
     /// Refuses a request that names another Session than this one.

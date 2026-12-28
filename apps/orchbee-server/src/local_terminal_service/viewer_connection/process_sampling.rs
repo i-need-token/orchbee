@@ -34,6 +34,8 @@ pub(in crate::local_terminal_service) struct ScreenNeeds {
     pub(in crate::local_terminal_service) agent: bool,
     /// The last screen captured held a dialog told apart by style, read with its text.
     pub(in crate::local_terminal_service) styles: bool,
+    /// The generation and revision of the frame this sample found; none where it found none.
+    pub(in crate::local_terminal_service) version: Option<(u64, u64)>,
     /// The screen the last sample of a remote node's terminal read, which the next one names as
     /// seen: while the terminal still shows it, the Worker sends neither its frame nor its rows.
     pub(in crate::local_terminal_service) last: Option<SampledScreen>,

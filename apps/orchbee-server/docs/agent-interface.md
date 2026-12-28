@@ -85,10 +85,10 @@ intent names. A recognizer that knows what an option does says so, and marks eac
 writes the Agent's own settings; a Client words the rest by their labels.
 
 - **Only while a stream is open.** A stream holds the terminal its Presentation shows, located again
-  at most once a second. The screen sampler reads a held terminal every turn while its screen
-  changes or an intent is under way there, and four times a second once it has stood still for two
-  seconds. It reads the screen into a surface only when the frame changed, and drops the reading
-  with the last stream that holds the terminal, whether that stream closed or its connection ended.
+  at most once a second. The screen sampler reads a held terminal as often as
+  [one that a Client shows](agent-report-model.md#periodic-windows-sampling-owner). It reads the
+  screen into a surface only when the frame changed, and drops the reading with the last stream that
+  holds the terminal, whether that stream closed or its connection ended.
 - **Only to Clients that ask for it.** A Client whose handshake answer does not list
   `agent-interface` is answered `unavailable`.
 - **Nothing logged.** A surface carries words from the Agent's screen, which is conversation

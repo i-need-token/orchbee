@@ -782,7 +782,8 @@ fn bounded_text<'a>(rows: impl Iterator<Item = &'a str>) -> Option<String> {
     Some(text)
 }
 /// `needs` says what this sample reads of the screen, and holds the screen the last remote sample
-/// read; the screen this sample read comes back. Nothing it read is older than `started`.
+/// read; the screen this sample read comes back, and its version in `needs`. Nothing it read is
+/// older than `started`.
 pub(super) fn observe(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
@@ -831,6 +832,7 @@ pub(super) fn observe(
     );
     let projection = screen.as_ref().map(|screen| &screen.frame);
     let version = projection.map(|frame| (frame.route.generation.get(), frame.route.revision));
+    needs.version = version;
     let rules = viewer.service.worker_path_rules(&viewer.handle);
     let reported = projection
         .and_then(|frame| frame.current_directory.as_deref())

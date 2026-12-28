@@ -27,6 +27,9 @@
 	"unread-screens": {
 		"text": "When Antigravity CLI shows something the conversation can't draw yet, you see that screen as text, and a button gets a report for GitHub ready."
 	},
+	"resting-terminals": {
+		"text": "A shown terminal whose screen stands still is read less often, so Orchbee uses about half the processor time while an Agent's terminal waits for you."
+	},
 	"rating-question": {
 		"text": "Antigravity CLI's question about how you like it no longer takes the place of the input box. Orchbee closes it without an answer."
 	},

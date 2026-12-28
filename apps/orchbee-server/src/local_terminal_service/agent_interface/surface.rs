@@ -37,11 +37,6 @@ type Physical = (WorkerGeneration, HostTerminalIdentity);
 /// watched terminal several times a second, so only one it can no longer read goes that long.
 const STALE_AFTER: Duration = Duration::from_secs(3);
 
-/// How long a watched terminal stands still before the sampler reads it only every [`RESTING`]: a
-/// person reads what the Agent wrote far longer than it took to write.
-const STILL_AFTER: Duration = Duration::from_secs(2);
-const RESTING: Duration = Duration::from_millis(250);
-
 /// A key that went to a terminal so lately may still change what its screen tells.
 const KEY_SHOWS_WITHIN: Duration = Duration::from_secs(2);
 /// At most this many terminals no stream reads keep what they told, the latest ones.
@@ -172,8 +167,6 @@ struct Read {
     /// when a row could hide one.
     named: Option<Vec<&'static str>>,
     observed: Instant,
-    /// When the sampler first found it so, or a person typed there since.
-    changed: Instant,
     /// The size of the terminal as its screen was read; none where none was.
     size: Option<AgentInterfaceSize>,
     /// Whether an intent was under way in the terminal as it was read.
@@ -266,7 +259,6 @@ impl Surfaces {
             entry.told.1.typed();
             if let Some(read) = &mut entry.read {
                 read.frame = None;
-                read.changed = Instant::now();
             }
         }
         self.note_key(terminal);
@@ -398,25 +390,18 @@ impl LocalTerminalService {
             .contains_key(&target.terminal_id.as_bytes())
     }
 
-    /// The least time between two samples of `target` for the `interface` streams that read it at
-    /// `now`: zero while its screen changes or an intent is under way there, and [`RESTING`] once
-    /// it has stood still for [`STILL_AFTER`]. None where no stream reads it.
-    pub(in crate::local_terminal_service) fn agent_interface_pace(
+    /// Whether something waits for the next reading of `target`: an `interface` stream that has none
+    /// yet, or an intent under way there.
+    pub(in crate::local_terminal_service) fn awaits_agent_interface(
         &self,
         target: BindingViewerTarget,
-        now: Instant,
-    ) -> Option<Duration> {
+    ) -> bool {
         let key = target.terminal_id.as_bytes();
-        let still = {
+        let unread = {
             let watched = self.agent_interfaces.surfaces.watched();
-            let read = watched.get(&key)?.read.as_ref();
-            read.is_some_and(|read| now.saturating_duration_since(read.changed) >= STILL_AFTER)
+            watched.get(&key).is_some_and(|entry| entry.read.is_none())
         };
-        Some(if still && !self.agent_interfaces.acts(key) {
-            RESTING
-        } else {
-            Duration::ZERO
-        })
+        unread || self.agent_interfaces.acts(key)
     }
 
     /// One sampler turn's reading of `target` for its `interface` streams: `selected` is the run
@@ -534,19 +519,12 @@ impl LocalTerminalService {
         };
         if let Some(entry) = surfaces.watched().get_mut(&key) {
             let interface = entry.given(interface, acting);
-            let changed = entry
-                .read
-                .as_ref()
-                .filter(|last| last.physical == physical && last.frame == frame)
-                .filter(|last| last.interface == interface)
-                .map_or(observed, |last| last.changed);
             entry.read = Some(Read {
                 physical,
                 frame,
                 interface,
                 named,
                 observed,
-                changed,
                 size,
                 acting,
             });

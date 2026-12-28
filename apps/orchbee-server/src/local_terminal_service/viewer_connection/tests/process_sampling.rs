@@ -66,37 +66,36 @@ fn explanation_process_refusal_releases_viewer_and_uncertain_detach_keeps_owners
     assert_eq!(b, c);
     assert_eq!(c, d);
 }
-#[test]
-fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_sample() {
+/// The terminals one turn at `now` samples.
+fn next_turn(
+    fixture: &Fixture,
+    schedule: &mut crate::local_terminal_service::process_observer::Schedule,
+    now: Instant,
+) -> std::collections::BTreeSet<usize> {
+    fixture.barrier().unwrap();
+    fixture.effects.lock().unwrap().clear();
+    fixture
+        .service
+        .process_observer_turn_at_for_test(schedule, now);
+    let effects = fixture.barrier().unwrap();
+    effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::Attach(_, target) => Some(*target),
+            _ => None,
+        })
+        .collect()
+}
+/// A Client that shows the terminal `target` for as long as its connection stands.
+fn show(fixture: &Fixture, target: usize) -> super::super::LocalTerminalConnection<'_> {
     use orchbee_client_server_protocol::{
         ClientMessage, ServerMessage, TerminalViewerOutcome, TerminalViewerRequest,
     };
-    use std::collections::BTreeSet;
-    fn next_turn(
-        fixture: &Fixture,
-        schedule: &mut crate::local_terminal_service::process_observer::Schedule,
-        now: std::time::Instant,
-    ) -> BTreeSet<usize> {
-        fixture.barrier().unwrap();
-        fixture.effects.lock().unwrap().clear();
-        fixture
-            .service
-            .process_observer_turn_at_for_test(schedule, now);
-        let effects = fixture.barrier().unwrap();
-        effects
-            .iter()
-            .filter_map(|effect| match effect {
-                Effect::Attach(_, target) => Some(*target),
-                _ => None,
-            })
-            .collect()
-    }
-    let fixture = Fixture::new();
     let mut connection = fixture.service.client_connection();
     let ServerMessage::TerminalViewerResult(result) =
         connection.execute(ClientMessage::TerminalViewer(TerminalViewerRequest::new(
             client_id(9100),
-            fixture.attach(3, true),
+            fixture.attach(target, true),
         )))
     else {
         panic!("viewer result")
@@ -105,6 +104,13 @@ fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_
         result.into_outcome(),
         TerminalViewerOutcome::Attached { .. }
     ));
+    connection
+}
+#[test]
+fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_sample() {
+    use std::collections::BTreeSet;
+    let fixture = Fixture::new();
+    let connection = show(&fixture, 3);
     let mut schedule = Default::default();
     // The turns all read one instant, however long the test takes; the last reads a second later.
     let now = std::time::Instant::now();
@@ -120,6 +126,32 @@ fn a_terminal_some_client_shows_is_due_every_turn_and_any_other_waits_after_its_
     // A second after their samples every terminal is due again, eight a turn.
     let later = now + std::time::Duration::from_secs(1);
     assert_eq!(next_turn(&fixture, &mut schedule, later).len(), 8);
+}
+// A person looks at a finished answer for minutes, and every sample costs this computer work.
+#[test]
+fn a_shown_terminal_that_stands_still_is_sampled_less_often_until_its_screen_changes() {
+    let fixture = Fixture::new();
+    let _connection = show(&fixture, 3);
+    let mut schedule = Default::default();
+    // How many of three turns at one instant sample the shown terminal; two take all ten in.
+    let mut sampled = |at: Instant| {
+        (0..3)
+            .filter(|_| next_turn(&fixture, &mut schedule, at).contains(&3))
+            .count()
+    };
+    let now = Instant::now();
+    assert!(sampled(now) > 1, "it is due in every turn at first");
+    let still = now + Duration::from_secs(3);
+    assert_eq!(
+        sampled(still),
+        1,
+        "a still screen is not read in every turn"
+    );
+    assert_eq!(sampled(still + Duration::from_millis(50)), 0);
+    // The Worker's frames carry another revision from here on.
+    fixture.fault.store(SOURCE_UNCHANGED, Ordering::Release);
+    let changed = still + Duration::from_millis(400);
+    assert!(sampled(changed) > 1, "a change is seen soon, then followed");
 }
 #[test]
 fn periodic_turns_observe_lifecycle_and_content_before_process_refusal_and_release_before_next_attach()

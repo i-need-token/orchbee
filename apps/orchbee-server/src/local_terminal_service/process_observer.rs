@@ -23,6 +23,10 @@ const INTERVAL: Duration = Duration::from_millis(50);
 const DISCOVERY_INTERVAL: Duration = Duration::from_millis(250);
 /// The least time between two samples of a terminal that no Client shows.
 const UNSEEN_INTERVAL: Duration = Duration::from_secs(1);
+/// How long a terminal that a person sees stands still before it is sampled only every
+/// [`RESTING_INTERVAL`]: a person reads what stands there far longer than it took to write.
+const STILL_AFTER: Duration = Duration::from_secs(2);
+const RESTING_INTERVAL: Duration = Duration::from_millis(250);
 const TURN_BUDGET: Duration = Duration::from_millis(100);
 const TARGETS_PER_TURN: usize = 8;
 type Cursor = (String, String);
@@ -33,9 +37,10 @@ pub(super) struct Schedule {
     quota_resumes: QuotaResumes,
     /// The Agents whose last captured screen held a dialog told apart by style.
     styled: std::collections::BTreeSet<Cursor>,
-    /// When each terminal was last sampled, from which one that no Client shows waits
-    /// `UNSEEN_INTERVAL`, or as long as the `interface` streams that read it allow.
+    /// When each terminal was last sampled, from which one that is not due in every turn waits.
     sampled: std::collections::BTreeMap<Cursor, Instant>,
+    /// The version of the screen each terminal's last sample found, and since when it has stood.
+    stood: BTreeMap<Cursor, (Option<(u64, u64)>, Instant)>,
     /// The screen the last sample of each remote node's terminal read, which its next sample
     /// names as seen.
     screens: std::collections::BTreeMap<Cursor, SampledScreen>,
@@ -58,11 +63,17 @@ impl Schedule {
         ScreenNeeds {
             agent,
             styles: self.styled.contains(key),
+            version: None,
             last: self.screens.remove(key),
         }
     }
-    /// Keeps what a sample of the terminal `key` found for its next one.
-    fn found(&mut self, key: Cursor, needs: ScreenNeeds) {
+    /// Keeps what a sample of the terminal `key`, which ended at `now`, found for its next one.
+    fn found(&mut self, key: Cursor, needs: ScreenNeeds, now: Instant) {
+        let stood = self.stood.entry(key.clone());
+        let stood = stood.or_insert((needs.version, now));
+        if stood.0 != needs.version {
+            *stood = (needs.version, now);
+        }
         if let Some(screen) = needs.last {
             self.screens.insert(key.clone(), screen);
         }
@@ -96,6 +107,8 @@ struct Wake {
     explanations: explanation::Requests,
     interfaces: interface::Requests,
     resumes: agent_resume::Requests,
+    /// When a Client last typed into each terminal, for as long as that makes it due in every turn.
+    typed: Mutex<BTreeMap<[u8; 16], Instant>>,
     moves: conversation_titles::Moves,
     manifests: manifests::Registry,
 }
@@ -107,6 +120,12 @@ impl Wake {
             || self.directories.waiting()
             || self.explanations.waiting()
             || self.interfaces.waiting()
+    }
+    /// The terminals into which a Client has typed so lately that what it did may still come.
+    fn typed(&self, now: Instant) -> MutexGuard<'_, BTreeMap<[u8; 16], Instant>> {
+        let mut typed = self.typed.lock().unwrap_or_else(PoisonError::into_inner);
+        typed.retain(|_, at| now.saturating_duration_since(*at) < STILL_AFTER);
+        typed
     }
     fn pending(&self) -> MutexGuard<'_, Vec<PendingCleanup>> {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner)
@@ -316,6 +335,12 @@ impl LocalTerminalService {
         }
     }
 
+    /// A Client's typing, paste or send reached `terminal`, whose screen may change with it.
+    pub(super) fn note_typed(&self, terminal: [u8; 16]) {
+        let now = Instant::now();
+        self.process_observer.wake.typed(now).insert(terminal, now);
+    }
+
     /// One turn a second after the last, when every terminal is due again.
     #[cfg(test)]
     pub(super) fn process_observer_turn_for_test(&self, schedule: &mut Schedule) {
@@ -446,7 +471,7 @@ fn take_node_samples(
             detector,
             &mut schedule.quota_resumes,
         );
-        schedule.found(key, needs);
+        schedule.found(key, needs, Instant::now());
         wake.pending().extend(pending);
     }
 }
@@ -527,6 +552,7 @@ fn turn(
             .any(|target| target.key() == *key)
     };
     schedule.sampled.retain(|key, _| known(key));
+    schedule.stood.retain(|key, _| known(key));
     schedule.screens.retain(|key, _| known(key));
     schedule.nodes.retain(|worker, node| {
         node.due.clear();
@@ -540,25 +566,40 @@ fn turn(
     if discovery.is_empty() {
         schedule.discovery = None;
     }
-    // The cadence still follows every known Agent, shown or not, so a terminal that some Client
-    // shows is sampled as often as before, and so is one whose Agent's confirmation run is on
-    // while the Agent works or shows a prompt the run will press, so a prompt is read as it
-    // appears and pressed its settle time later. So is one a message has just come to, whose turn
-    // may be over in a second. One whose interface a conversation view reads is too while its
-    // screen changes, and less often once that stands still. Any other waits about a second.
+    // The cadence still follows every known Agent, shown or not. Due in every turn are a terminal
+    // whose Agent's confirmation run is on while the Agent works or shows a prompt the run will
+    // press, so a prompt is read as it appears and pressed its settle time later, and one a message
+    // has just come to, whose turn may be over in a second. So is one that a person sees, as a
+    // terminal or as a conversation, while its screen changes, somebody types there or a
+    // conversation view waits for a reading; once it stands still it waits a little. Any other waits
+    // about a second.
     let known_agents = !agents.is_empty();
     let watched = service.watched_agent_confirmations();
     let now = clock();
+    let typed = wake.typed(now).clone();
     let due = |target: &ProcessObservationTarget| {
-        let unseen = (service.agent_interface_pace(target.target, now)).unwrap_or(UNSEEN_INTERVAL);
+        let key = target.key();
+        let terminal = target.target;
+        let wait = if watched.contains(&terminal) || begins.contains(&key) {
+            Duration::ZERO
+        } else if service.shown_terminals.contains(terminal)
+            || service.reads_agent_interface(terminal)
+        {
+            let still = (schedule.stood.get(&key))
+                .is_some_and(|(_, since)| now.saturating_duration_since(*since) >= STILL_AFTER)
+                && !typed.contains_key(&terminal.terminal_id.as_bytes())
+                && !service.awaits_agent_interface(terminal);
+            if still {
+                RESTING_INTERVAL
+            } else {
+                Duration::ZERO
+            }
+        } else {
+            UNSEEN_INTERVAL
+        };
         !wake.owes(target)
-            && (service.shown_terminals.contains(target.target)
-                || watched.contains(&target.target)
-                || begins.contains(&target.key())
-                || schedule
-                    .sampled
-                    .get(&target.key())
-                    .is_none_or(|at| now.saturating_duration_since(*at) >= unseen))
+            && (schedule.sampled.get(&key))
+                .is_none_or(|at| now.saturating_duration_since(*at) >= wait)
     };
     // Those due on this computer, once a remote node's went to that node.
     let mut here = |targets: Vec<ProcessObservationTarget>, agent: bool| -> Vec<_> {
@@ -620,7 +661,7 @@ fn turn(
             Some(&mut schedule.quota_resumes),
             &mut needs,
         );
-        schedule.found(key, needs);
+        schedule.found(key, needs, clock());
         if let Some(pending) = pending {
             wake.pending().push(pending);
             break;

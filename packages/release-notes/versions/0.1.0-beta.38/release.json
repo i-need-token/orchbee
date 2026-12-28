@@ -35,6 +35,10 @@
 			"kind": "improved"
 		},
 		{
+			"id": "resting-terminals",
+			"kind": "improved"
+		},
+		{
 			"id": "rating-question",
 			"kind": "fixed"
 		},
