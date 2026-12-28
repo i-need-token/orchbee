@@ -286,6 +286,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.agentDraft': 'The agent’s own box holds text',
 	'agentConversationPreview.scenario.composer.agentDraftCut':
 		'The agent’s box shows only part of its text',
+	'agentConversationPreview.scenario.composer.manyModels': 'Many models',
 	'agentConversationPreview.scenario.composer.modelListOpen': 'The agent’s model list is open',
 	'agentConversationPreview.scenario.composer.modeInTurn': 'Busy: modes to change to',
 	'agentConversationPreview.scenario.composer.modeStopped': 'Mode change stops partway',

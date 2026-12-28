@@ -25,6 +25,7 @@ import {
 	scenarioSuggest,
 } from './composer-scenario-agent';
 import {
+	ANTIGRAVITY_MANY_MODELS,
 	ANTIGRAVITY_MODELS,
 	antigravityControls,
 	backgroundTasks,
@@ -397,6 +398,12 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			};
 		},
 	),
+	scenario('composer', 'composer-many-models', messages.scenarioComposerManyModels, (stage) => ({
+		activity: scenarioActivity('idle', null),
+		actions: scenarioModelList(stage, ANTIGRAVITY_MANY_MODELS),
+		conversation: cartConversation('composer-many-models', stage, { source: 'antigravity' }),
+		snapshot: { controls: antigravityControls('default', {}) },
+	})),
 	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
 		...idleAgent('composer-no-model-list', stage),
 		snapshot: {

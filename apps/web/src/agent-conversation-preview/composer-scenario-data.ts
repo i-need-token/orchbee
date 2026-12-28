@@ -169,6 +169,21 @@ export const ANTIGRAVITY_MODELS: ConversationControlList = {
 	writesAgentConfig: true,
 };
 
+/** Antigravity CLI's own list with the models of two providers the person added beside its own. */
+export const ANTIGRAVITY_MANY_MODELS: ConversationControlList = {
+	...ANTIGRAVITY_MODELS,
+	current: 'studio/coder-large',
+	options: [
+		...ANTIGRAVITY_MODELS.options,
+		...['studio/coder-small', 'studio/writer', 'studio/vision'].map((name) =>
+			option(name, name, { description: 'team/studio (images, toolCalls, thinking)' }),
+		),
+		...['falcon-2', 'falcon-2-mini', 'heron-7b', 'heron-70b', 'kestrel', 'osprey', 'wren'].map(
+			(name) => option(`workshop/${name}`, `workshop/${name}`, { description: 'home/workshop' }),
+		),
+	],
+};
+
 /** Antigravity CLI's model, from a list of its own, and its modes, `held` as given; neither told where `current` is null. */
 export function antigravityControls(
 	current: string | null,

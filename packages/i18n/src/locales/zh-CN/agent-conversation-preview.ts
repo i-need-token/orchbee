@@ -279,6 +279,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.newConversation': '新对话，和之前的那个',
 	'agentConversationPreview.scenario.composer.agentDraft': 'Agent 自己的输入框里有字',
 	'agentConversationPreview.scenario.composer.agentDraftCut': 'Agent 输入框里的字只看得到一部分',
+	'agentConversationPreview.scenario.composer.manyModels': '模型很多',
 	'agentConversationPreview.scenario.composer.modelListOpen': 'Agent 的模型列表开着',
 	'agentConversationPreview.scenario.composer.modeInTurn': '忙的时候能换的模式',
 	'agentConversationPreview.scenario.composer.modeStopped': '换模式停在半路',

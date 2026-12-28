@@ -962,6 +962,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.mentions',
 		'Scenario: the files to mention after @ arrive in two batches.',
 	),
+	scenarioComposerManyModels: message(
+		'agentConversationPreview.scenario.composer.manyModels',
+		"Scenario: the Agent's own list has many models, some of providers the person added.",
+	),
 	scenarioComposerModelChanged: message(
 		'agentConversationPreview.scenario.composer.modelChanged',
 		"Scenario: the person changes the Agent's model, and the Agent takes it.",
