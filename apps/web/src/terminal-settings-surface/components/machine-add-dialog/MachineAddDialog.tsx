@@ -132,6 +132,8 @@ function MachineAddForm({ add, form, machines, taken }: MachineAddFormProps): Re
 	};
 	const submit = (): void => {
 		if (running || blocked) return;
+		// A press on Add leaves the keys where Enter does, so a refused address is corrected at once.
+		addressField.current?.focus();
 		setSubmitted(address);
 		machines.request({ act: 'add', address, color });
 	};

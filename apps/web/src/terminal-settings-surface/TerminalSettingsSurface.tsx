@@ -101,11 +101,19 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 		<div
 			className={styles['backdrop']}
 			onKeyDown={page.onSurfaceKeyDown}
+			onMouseDown={(event) => {
+				// The keys stay in Settings where a press on the backdrop leaves it open.
+				if (event.target === event.currentTarget) event.preventDefault();
+			}}
 			onPointerDown={(event) => {
-				// A press on the backdrop itself, not one that started inside the dialog, closes it,
-				// unless a page there holds values not yet saved.
+				// A press on the backdrop itself, not one that started inside the dialog, closes it as
+				// the close button does, so the field in use commits first; values that wait to be
+				// saved keep it open.
 				if (event.target !== event.currentTarget || event.button !== 0) return;
-				if (!page.holdsDraft()) props.onRequestClose();
+				if (page.holdsDraft()) return;
+				const { activeElement } = event.currentTarget.ownerDocument;
+				if (activeElement instanceof HTMLElement) activeElement.blur();
+				props.onRequestClose();
 			}}
 		>
 			<div aria-hidden='true' className={styles['windowDragRegion']} />

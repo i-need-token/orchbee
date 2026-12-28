@@ -13,6 +13,7 @@ import {
 import * as React from 'react';
 
 import type { TerminalLaunchProfileControl } from '../../../terminal-launch-profile-control';
+import { useSettingsDraft } from '../../hooks/useSettingsDraft';
 import { answersConfirmation } from '../../utils/answersConfirmation';
 import { matchesSettingsQuery } from '../../utils/matchesSettingsQuery';
 import { SettingFailure } from '../setting-failure/SettingFailure';
@@ -185,6 +186,18 @@ function AddProfileRow({
 	view,
 }: AddProfileRowProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	useSettingsDraft(adding && view.addProfile.inputValue.trim() !== '');
+	// The action takes the keys back from the name box it was open in.
+	const returning = React.useRef(false);
+	const action = (element: HTMLButtonElement | null): void => {
+		if (element === null || !returning.current) return;
+		returning.current = false;
+		element.focus();
+	};
+	const leaveNameBox = (): void => {
+		returning.current = true;
+		onAddingChange(false);
+	};
 	if (!adding) {
 		const label = (
 			<>
@@ -195,6 +208,7 @@ function AddProfileRow({
 		if (view.addProfile.shells.length === 0) {
 			return (
 				<button
+					ref={action}
 					className={styles['addRow']}
 					data-settings-row
 					disabled={view.addProfile.buttonDisabled}
@@ -208,6 +222,7 @@ function AddProfileRow({
 		return (
 			<DropdownMenu>
 				<DropdownMenuTrigger
+					ref={action}
 					className={styles['addRow']}
 					data-settings-row
 					disabled={view.addProfile.buttonDisabled}
@@ -241,7 +256,7 @@ function AddProfileRow({
 			className={styles['addProfile']}
 			onSubmit={(event) => {
 				view.addProfile.onSubmit(event);
-				onAddingChange(false);
+				leaveNameBox();
 				onSubmitted();
 			}}
 		>
@@ -259,7 +274,7 @@ function AddProfileRow({
 				onKeyDown={(event) => {
 					if (event.key !== 'Escape') return;
 					event.preventDefault();
-					onAddingChange(false);
+					leaveNameBox();
 				}}
 			/>
 			<Button

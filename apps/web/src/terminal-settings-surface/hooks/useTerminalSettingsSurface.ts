@@ -112,9 +112,17 @@ export function useTerminalSettingsSurface({
 			setChildPage((current) => (current === opened ? null : current));
 		};
 	});
+	// How many places in Settings hold typed values not yet saved.
+	const drafts = React.useRef(0);
+	const holdDraft = useMemoizedFn((): (() => void) => {
+		drafts.current += 1;
+		return () => {
+			drafts.current -= 1;
+		};
+	});
 	const slots = React.useMemo<SettingsSurfaceSlots>(
-		() => ({ childPageHost, enterChildPage, noticeHost }),
-		[childPageHost, enterChildPage, noticeHost],
+		() => ({ childPageHost, enterChildPage, holdDraft, noticeHost }),
+		[childPageHost, enterChildPage, holdDraft, noticeHost],
 	);
 
 	// A child page opens at its top; going back puts back the list's scroll offset and focus. A page
@@ -223,7 +231,7 @@ export function useTerminalSettingsSurface({
 			setQuery(next);
 			setReleaseNotesShown(false);
 		},
-		holdsDraft: () => childPage?.entry.holdsDraft() ?? false,
+		holdsDraft: () => drafts.current > 0,
 		onSurfaceKeyDown: (event) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return;
 			event.preventDefault();

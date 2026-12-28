@@ -1,10 +1,8 @@
 import { createContext } from 'react';
 
-/** A child page open in place of its category: how Escape leaves it, and what a press beside loses. */
+/** A child page open in place of its category: how Escape leaves it. */
 export interface SettingsChildPageEntry {
 	readonly back: () => void;
-	/** Whether the page holds typed values not yet saved. */
-	readonly holdsDraft: () => boolean;
 }
 
 /**
@@ -16,6 +14,8 @@ export interface SettingsSurfaceSlots {
 	readonly childPageHost: HTMLElement | null;
 	/** Hides the category under the child page until the returned leave runs. */
 	readonly enterChildPage: (entry: SettingsChildPageEntry) => () => void;
+	/** Keeps a press beside Settings from closing it until the returned release runs. */
+	readonly holdDraft: () => () => void;
 	readonly noticeHost: HTMLElement | null;
 }
 

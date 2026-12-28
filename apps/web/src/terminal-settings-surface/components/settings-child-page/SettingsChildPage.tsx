@@ -4,6 +4,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 
 import { machineColorValue } from '../../../machine-color';
+import { useSettingsDraft } from '../../hooks/useSettingsDraft';
 import type { TerminalSettingsMachineColor } from '../../types/terminal-settings-surface';
 import { useSettingsChildPageEntry } from './hooks/useSettingsChildPageEntry';
 import styles from './SettingsChildPage.module.css';
@@ -34,7 +35,8 @@ export function SettingsChildPage({
 	const intl = useOrchbeeIntl();
 	// The title takes focus as the page opens, so a screen reader announces where Back leads from.
 	const titleReference = React.useRef<HTMLHeadingElement>(null);
-	const host = useSettingsChildPageEntry(onBack, titleReference, holdsDraft);
+	const host = useSettingsChildPageEntry(onBack, titleReference);
+	useSettingsDraft(holdsDraft);
 	const page = (
 		<section aria-label={title} className={styles['root']} data-slot='settings-child-page'>
 			<Button className={styles['back']} size='sm' type='button' variant='ghost' onClick={onBack}>
