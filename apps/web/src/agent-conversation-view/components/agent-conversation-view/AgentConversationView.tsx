@@ -89,7 +89,6 @@ import {
 } from './contexts/conversation-view-context';
 import { ConversationWaitsContext } from './contexts/conversation-waits-context';
 import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
-import { useChangesPane } from './hooks/useChangesPane';
 import { useConversationAnnouncement } from './hooks/useConversationAnnouncement';
 import { useConversationFind } from './hooks/useConversationFind';
 import { useConversationHeading } from './hooks/useConversationHeading';
@@ -104,6 +103,7 @@ import { useKeysToInput } from './hooks/useKeysToInput';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useMouseLeavesKeys } from './hooks/useMouseLeavesKeys';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
+import { useShownChanges } from './hooks/useShownChanges';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 import { useTabbedMark } from './hooks/useTabbedMark';
 import { useTitleTooltip } from './hooks/useTitleTooltip';
@@ -208,8 +208,9 @@ interface ViewState {
  * view off screen takes nothing from its feed and counts no time, and takes the feed as it stands
  * once back.
  *
- * What a turn changed shows in a pane beside the conversation, or over its list where the view is
- * narrow, with the input box in reach below it either way.
+ * What a turn changed shows in a card over the conversation, right by the file or the step it is asked
+ * for at, while the rows stay where they are; all of it together shows on request in a pane beside the
+ * conversation, or over its list where the view is narrow. The input box stays in reach below either.
  *
  * What names the conversation and the ways to another one, to the person's messages and find go to
  * the application, which shows them where it names the view, as a Panel's header does; jumps leave a
@@ -379,12 +380,20 @@ export function AgentConversationView({
 	});
 	const jumps = useConversationJumps(viewport, rows);
 	const frame = useRef<HTMLDivElement>(null);
-	const pane = useChangesPane({ changes: shownChanges, conversation, focusList, frame });
+	const changed = useShownChanges({
+		changes: shownChanges,
+		conversation,
+		focusList,
+		frame,
+		list: listReference,
+		rows,
+		viewport,
+	});
 	// A jump to a place opens what holds it, and the place stands out a moment once there. One in
 	// sight already stands out where it is, as the subagent whose conversation the person comes back
 	// from, since what they read there has not moved.
 	const revealPlace = useMemoizedFn((place: ConversationPlace) => {
-		pane.uncover();
+		changed.uncover();
 		if (viewport.shows(place.key)) jumps.mark(place.key);
 		else jumps.jump(place.key, () => reveal(place.scope, place.opens, place.key));
 	});
@@ -450,7 +459,7 @@ export function AgentConversationView({
 	// A message the person sends ends the way back, as does one they had the Agent go back to: what they
 	// read before matters no more.
 	const followEndAfterSending = useMemoizedFn(() => {
-		pane.uncover();
+		changed.uncover();
 		jumps.forgetBack();
 		followEnd();
 	});
@@ -505,8 +514,9 @@ export function AgentConversationView({
 						actions: rowActions,
 						changes: shownChanges,
 						clock,
-						closeChanges: pane.close,
+						closeChanges: changed.close,
 						contents,
+						enlargeChanges: changed.enlarge,
 						foldFromTop,
 						goToConversation,
 						hold,
@@ -519,7 +529,7 @@ export function AgentConversationView({
 						ports,
 						reveal,
 						revealItem,
-						showChanges: pane.show,
+						showChanges: changed.show,
 						source: conversation.source,
 						today,
 						toggle,
@@ -529,6 +539,9 @@ export function AgentConversationView({
 						workspace: conversation.workspace,
 					},
 		[
+			changed.close,
+			changed.enlarge,
+			changed.show,
 			clock,
 			contents,
 			conversation.source,
@@ -542,8 +555,6 @@ export function AgentConversationView({
 			messagePorts,
 			outbox,
 			pictures,
-			pane.close,
-			pane.show,
 			ports,
 			reveal,
 			revealItem,
@@ -585,12 +596,12 @@ export function AgentConversationView({
 	// the arrows a text box moves its caret with.
 	const showFind = useMemoizedFn(() => {
 		// The box takes the keys, which nothing takes under the pane.
-		flushSync(() => pane.uncover());
+		flushSync(() => changed.uncover());
 		find.show();
 	});
 	const goStep = useMemoizedFn((direction: 'next' | 'previous') => {
-		if (pane.toFile(direction)) return;
-		pane.uncover();
+		if (changed.toFile(direction)) return;
+		changed.uncover();
 		jumps.toMessage(direction);
 	});
 	const runShortcut = useMemoizedFn((event: KeyboardEvent, inText: boolean): boolean => {
@@ -610,7 +621,7 @@ export function AgentConversationView({
 	});
 	const keyDown = useMemoizedFn((event: ReactKeyboardEvent<HTMLElement>) => {
 		keysToInput(event);
-		pane.closeByKey(event);
+		changed.closeByKey(event);
 	});
 	// A button in the list's corner goes as it is pressed: the list takes the keys it had, from where
 	// they scroll on.
@@ -652,6 +663,7 @@ export function AgentConversationView({
 			data-more-below={view.moreBelow ? '' : undefined}
 			tabIndex={0}
 			onBlur={titleTooltip.close}
+			onClick={changed.closeByClick}
 			onContextMenu={fileMenu.ask}
 			onFocus={titleTooltip.focus}
 			onKeyDown={rowKeyDown}
@@ -709,7 +721,7 @@ export function AgentConversationView({
 		<div
 			ref={frame}
 			className={styles['frame']}
-			data-beside={pane.shown !== null && pane.beside ? '' : undefined}
+			data-beside={changed.pane !== null && changed.beside ? '' : undefined}
 			data-blank={blank ? '' : undefined}
 			data-touch={touch ? '' : undefined}
 			// A press beside everything in the view keeps the keys in it.
@@ -721,7 +733,7 @@ export function AgentConversationView({
 			onMouseDown={mouse.onMouseDown}
 			onPointerDown={mouse.onPointerDown}
 		>
-			<div className={styles['body']} inert={pane.shown !== null && !pane.beside}>
+			<div className={styles['body']} inert={changed.pane !== null && !changed.beside}>
 				{list}
 				{invites ? (
 					<EmptyConversation
@@ -746,17 +758,17 @@ export function AgentConversationView({
 					</div>
 				) : null}
 			</div>
-			{pane.shown === null || capabilities === null ? null : (
+			{changed.pane === null || capabilities === null ? null : (
 				<div className={styles['pane']}>
 					<ConversationViewContext value={capabilities}>
 						<ChangesPane
-							asked={pane.shown.asked}
-							beside={pane.beside}
+							asked={changed.pane.asked}
+							beside={changed.beside}
 							changes={shownChanges}
 							disclosure={disclosure}
-							room={pane.room}
-							told={pane.shown.told}
-							onClose={pane.close}
+							room={changed.room}
+							told={changed.pane.told}
+							onClose={changed.close}
 							onContextMenu={fileMenu.ask}
 						/>
 					</ConversationViewContext>

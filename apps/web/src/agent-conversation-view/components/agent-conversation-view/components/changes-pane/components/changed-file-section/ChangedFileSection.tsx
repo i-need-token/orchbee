@@ -12,10 +12,10 @@ import { memo, useRef, type ReactNode, type RefObject } from 'react';
 import type { ChangedFile } from '../../../../../../../agent-conversation-policy';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { changedPassages } from '../../../../utils/changedPassages';
+import { guessedLines, pathNow, shownChanges } from '../../../../utils/shown-changes';
 import { ChangeDiff } from '../../../change-diff/ChangeDiff';
 import { ChangedFileLine } from '../../../changed-file-line/ChangedFileLine';
 import { useNearSight } from '../../hooks/useNearSight';
-import { guessedLines, shownChanges } from '../../utils/shown-changes';
 import styles from './ChangedFileSection.module.css';
 
 interface ChangedFileSectionProps {
@@ -55,7 +55,6 @@ export const ChangedFileSection = memo(function ChangedFileSection({
 	const near = useNearSight(root, room, atOnce);
 	const changes = shownChanges(file);
 	const toggle = useMemoizedFn((next: boolean) => onOpenChange(name, next));
-	const now = file.changes.reduce((path, { movedTo }) => movedTo ?? path, file.path);
 	const openFile = intl.formatMessage(agentConversationMessages.changesOpenFile);
 	return (
 		<section ref={root} className={styles['root']} data-changed-file={file.path}>
@@ -78,7 +77,7 @@ export const ChangedFileSection = memo(function ChangedFileSection({
 									aria-label={openFile}
 									size='icon-xs'
 									variant='ghost'
-									onClick={() => ports.openFile(now, changedPassages(changes))}
+									onClick={() => ports.openFile(pathNow(file), changedPassages(changes))}
 								/>
 							}
 						>

@@ -15,6 +15,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.activity.thinkingHeading': 'Thinking: {heading}',
 	'agentConversation.activity.unknown': 'Status unknown',
 	'agentConversation.activity.writing': 'Writing',
+	'agentConversation.changes.all': 'View all changes',
 	'agentConversation.changes.back': 'Back to the conversation',
 	'agentConversation.changes.close': 'Close changes',
 	'agentConversation.changes.files': 'Changed files',

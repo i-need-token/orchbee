@@ -6,6 +6,7 @@ import { CONVERSATION_LIMITS } from '../../../../../agent-conversation-policy';
 import { useConversationText } from '../../hooks/useConversationText';
 import { codeLanguage } from '../../utils/codeLanguage';
 import { diffLines } from '../../utils/diffLines';
+import { guessedLines } from '../../utils/shown-changes';
 import { DiffLines } from '../diff-lines/DiffLines';
 import styles from './ChangeDiff.module.css';
 
@@ -33,8 +34,9 @@ function shownAtFirst({ change }: ConversationFileChange, flush: boolean): numbe
 /**
  * One change to a file, read once it shows: its lines as the product draws a diff, the first of a long
  * change until someone shows all of it, which then scrolls in a box of its own where it stands among
- * other things. A deleted file says only that, a change the record kept no lines of says so, and so
- * does one that has more lines than there are to show.
+ * other things. While it is read, a place of its own keeps about the room its lines will take. A
+ * deleted file says only that, a change the record kept no lines of says so, and so does one that has
+ * more lines than there are to show.
  */
 export function ChangeDiff({ all, change, flush = false, onShowAll }: ChangeDiffProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -64,13 +66,25 @@ export function ChangeDiff({ all, change, flush = false, onShowAll }: ChangeDiff
 	if (diff === null) {
 		return status(intl.formatMessage(agentConversationMessages.diffNoContent));
 	}
+	if (content?.kind === 'unreadable') {
+		return status(intl.formatMessage(agentConversationMessages.unreadable));
+	}
 	if (lines === null || shown === null) {
-		return status(
-			intl.formatMessage(
-				content?.kind === 'unreadable'
-					? agentConversationMessages.unreadable
-					: agentConversationMessages.reading,
-			),
+		const reading = intl.formatMessage(agentConversationMessages.reading);
+		if (!flush) return status(reading);
+		return (
+			<p
+				className={styles['status']}
+				data-flush=''
+				data-reading=''
+				style={
+					{
+						'--ob-comp-agent-conversation-change-height': `${String(guessedLines([change]))}lh`,
+					} satisfies React.CSSProperties
+				}
+			>
+				{reading}
+			</p>
 		);
 	}
 	const unshown = change.unshown ?? 0;

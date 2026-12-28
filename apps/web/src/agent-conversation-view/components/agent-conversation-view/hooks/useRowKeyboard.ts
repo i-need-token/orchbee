@@ -7,8 +7,8 @@ import { TEXT_FIELD } from '../utils/text-field';
 
 /** Where a row the keys move to shows when it was out of sight, below the list's top edge. */
 const KEYED_OFFSET = 48;
-/** Where the keys keep to themselves: a text field, and controls that take the arrows. */
-const OWN_KEYS = `${TEXT_FIELD}, [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="slider"]`;
+/** Where the keys keep to themselves: a text field, controls that take the arrows, and what they scroll. */
+const OWN_KEYS = `${TEXT_FIELD}, [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="slider"], [data-changes-card]`;
 
 function rowElement(list: HTMLElement | null, key: string): HTMLElement | null {
 	return list?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"]`) ?? null;

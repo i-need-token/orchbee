@@ -6,6 +6,7 @@ export {
 	type ConversationFormCount,
 } from './conversation-forms';
 export {
+	changedFiles,
 	COMPACT_COMMAND,
 	CONVERSATION_LIMITS,
 	filePlaces,

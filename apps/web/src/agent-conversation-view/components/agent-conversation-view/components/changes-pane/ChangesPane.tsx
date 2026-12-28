@@ -12,12 +12,12 @@ import { useLayoutEffect, useMemo, type MouseEvent, type ReactNode, type RefObje
 import type { TurnChanges } from '../../../../../agent-conversation-policy';
 import type { ConversationDisclosure } from '../../../../ConversationDisclosure';
 import type { AskedChanges, ShownChanges } from '../../../../ShownChanges';
+import { guessedLines, shownChanges } from '../../utils/shown-changes';
 import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangesPane.module.css';
 import { ChangedFileSection } from './components/changed-file-section/ChangedFileSection';
 import { ChangedFilesMenu } from './components/changed-files-menu/ChangedFilesMenu';
 import { useAskedPlace } from './hooks/useAskedPlace';
-import { guessedLines, shownChanges } from './utils/shown-changes';
 
 interface ChangesPaneProps {
 	/** The place in the changes the person asked for last. */
@@ -91,7 +91,7 @@ export function ChangesPane({
 	const { files } = told;
 	const first = useMemo(() => firstInSight(files, asked), [asked, files]);
 	const place = useAskedPlace(room, asked, told, changes);
-	const goTo = useMemoizedFn((path: string) => changes.show({ change: null, path, turn }));
+	const goTo = useMemoizedFn((path: string) => changes.showPane({ change: null, path, turn }));
 	const fold = useMemoizedFn((key: string, open: boolean) => disclosure.set(turn, key, open));
 	const showAll = useMemoizedFn((key: string, change: string, all: boolean) =>
 		disclosure.setPart(turn, key, change, all),

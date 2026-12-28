@@ -9,13 +9,13 @@ import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangedFileLine.module.css';
 
 /**
- * What a changed file's line opens: its changes under it, with whether they show; the pane of the
- * turn's changes at the file, with whether that is the file in sight there; or nothing, for a line
+ * What a changed file's line opens: its changes under it, with whether they show; its changes in a
+ * place of their own, a card or the pane, with whether that shows this file; or nothing, for a line
  * whose changes always show under it.
  */
 type ChangedFileOpens =
 	| { readonly kind: 'toggle'; readonly open: boolean; readonly toggle: (open: boolean) => void }
-	| { readonly kind: 'pane'; readonly shown: boolean; readonly press: () => void }
+	| { readonly kind: 'changes'; readonly shown: boolean; readonly press: () => void }
 	| null;
 
 interface ChangedFileLineProps {
@@ -81,9 +81,10 @@ export function ChangedFileLine({
 	} else {
 		line = (
 			<button
-				aria-current={opens.shown ? 'true' : undefined}
+				aria-expanded={opens.shown}
 				aria-label={label}
 				className={styles['root']}
+				data-shown={opens.shown ? '' : undefined}
 				type='button'
 				onClick={opens.press}
 			/>

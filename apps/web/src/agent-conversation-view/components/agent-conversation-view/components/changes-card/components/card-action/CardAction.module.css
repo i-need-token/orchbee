@@ -1,0 +1,8 @@
+/* Quiet beside the file's name, until the pointer or the keys are on it. */
+.root {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root:is(:hover, :focus-visible) {
+	color: var(--ob-sys-color-text-primary);
+}

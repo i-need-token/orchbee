@@ -4,7 +4,7 @@ import {
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 import type {
 	ConversationFailureReason,
@@ -28,6 +28,7 @@ import { ChangeBlock } from './components/change-block/ChangeBlock';
 import { CommandBlock } from './components/command-block/CommandBlock';
 import { SearchResults } from './components/search-results/SearchResults';
 import { SourceList } from './components/source-list/SourceList';
+import { StepChanges } from './components/step-changes/StepChanges';
 import { ToolDetails } from './components/tool-details/ToolDetails';
 import styles from './StepLine.module.css';
 
@@ -201,7 +202,7 @@ function StepDetails({ row }: Pick<StepLineProps, 'row'>): ReactNode {
 		case 'background':
 			return <CommandBlock row={row} />;
 		case 'change': {
-			// A change the turn made shows in the pane of its changes; this one never came to be.
+			// A change the turn made shows in a card; this one never came to be.
 			const words = failureWords(step, presentation);
 			return (
 				<>
@@ -256,13 +257,14 @@ function StepDetails({ row }: Pick<StepLineProps, 'row'>): ReactNode {
  * lines it changed, how it ended where that was out of the ordinary, and how long it took where that
  * was long. It opens in place to the details its kind has, under its words: the command, the matches,
  * the pages, the message it sent, or what the tool was given and gave back. A change the turn made
- * shows in the pane of the turn's changes instead, so that a diff never moves the conversation. A
- * step under way says what it is doing now, under the working hexagon.
+ * shows in a card by the line instead, so that a diff never moves the conversation. A step under way
+ * says what it is doing now, under the working hexagon.
  */
 export function StepLine({ elapsed = null, row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { showChanges, toggle } = useConversationView();
+	const { changes, closeChanges, showChanges, toggle } = useConversationView();
 	const { presentation, step } = row;
+	const card = useSyncExternalStore(changes.subscribe, () => changes.cardAt(row.key));
 	const expandable = hasDetails(step, presentation);
 	return (
 		<div className={styles['root']}>
@@ -274,11 +276,13 @@ export function StepLine({ elapsed = null, row }: StepLineProps): ReactNode {
 					</>
 				}
 				icon={<StepIcon presentation={presentation} />}
-				open={expandable ? row.open : null}
+				open={expandable ? row.open || card !== null : null}
 				words={<StepTitle presentation={presentation} />}
 				onOpenChange={(open) => {
-					if (open && presentation.kind === 'change' && showChanges(row.turn, step)) return;
-					toggle(row, open);
+					if (card !== null) closeChanges();
+					else if (!open || presentation.kind !== 'change' || !showChanges(row, null)) {
+						toggle(row, open);
+					}
 				}}
 			/>
 			{expandable && row.open ? (
@@ -286,6 +290,7 @@ export function StepLine({ elapsed = null, row }: StepLineProps): ReactNode {
 					<StepDetails row={row} />
 				</div>
 			) : null}
+			{card === null ? null : <StepChanges card={card} row={row} />}
 		</div>
 	);
 }

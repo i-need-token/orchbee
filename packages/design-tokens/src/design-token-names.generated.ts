@@ -2,6 +2,8 @@
 export const designTokenNames = [
 	'--ob-comp-agent-conversation-change-height',
 	'--ob-comp-agent-conversation-change-number-width',
+	'--ob-comp-agent-conversation-changes-edge',
+	'--ob-comp-agent-conversation-changes-room',
 	'--ob-comp-agent-conversation-content-height',
 	'--ob-comp-agent-conversation-content-offset',
 	'--ob-comp-agent-conversation-context-share',

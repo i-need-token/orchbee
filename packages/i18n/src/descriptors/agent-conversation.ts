@@ -75,13 +75,17 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.trigger.backgroundStoppedUnnamed',
 		'Line that starts a turn after a background task whose command the record does not give was stopped.',
 	),
+	changesAll: message(
+		'agentConversation.changes.all',
+		'Icon button in the card that shows what a turn, or one of its steps, changed in a file: shows all the files the turn changed together, in a large view.',
+	),
 	changesBack: message(
 		'agentConversation.changes.back',
 		'Icon button at the start of the pane of a turn’s changes where that lies over the conversation: goes back to the conversation.',
 	),
 	changesClose: message(
 		'agentConversation.changes.close',
-		'Icon button at the start of the pane of a turn’s changes where that stands beside the conversation: closes the pane.',
+		'Icon button that closes the card or the pane that shows what a turn changed, over or beside the conversation.',
 	),
 	changesFiles: message(
 		'agentConversation.changes.files',

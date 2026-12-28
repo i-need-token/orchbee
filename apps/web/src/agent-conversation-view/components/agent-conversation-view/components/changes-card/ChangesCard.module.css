@@ -1,0 +1,97 @@
+/* What a file or a step changed, on a surface of its own over the conversation: as wide as the column,
+   with its near edge by what was pressed, and as tall as its lines take within its room. Only its lines
+   scroll, under the file's name. It comes a little way out of what was pressed. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-inline: 0;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	max-block-size: min(var(--ob-comp-agent-conversation-changes-room), var(--ob-ref-container-xl));
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	transition:
+		opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter),
+		translate var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter);
+}
+
+.root[data-side='above'] {
+	inset-block-end: calc(100% - var(--ob-comp-agent-conversation-changes-edge));
+}
+
+.root[data-side='below'] {
+	inset-block-start: var(--ob-comp-agent-conversation-changes-edge);
+}
+
+@starting-style {
+	.root[data-comes] {
+		opacity: 0;
+		translate: 0 var(--ob-ref-space-1);
+	}
+
+	.root[data-comes][data-side='below'] {
+		translate: 0 calc(var(--ob-ref-space-1) * -1);
+	}
+}
+
+.header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	padding-inline: var(--ob-ref-space-2);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.reader {
+	flex: 1;
+	min-block-size: 0;
+	overflow: hidden auto;
+	outline: none;
+	overscroll-behavior: contain;
+}
+
+.reader[data-tabbed] {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+/* One file after another of a step that changed several, and one change after another to a file. */
+.file + .file,
+.change + .change {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+/* A file's name stays above its lines, over those that go under it. */
+.name {
+	position: sticky;
+	z-index: var(--ob-ref-layer-sticky);
+	inset-block-start: 0;
+	padding: var(--ob-ref-space-1);
+	background: var(--ob-sys-color-surface-overlay);
+}

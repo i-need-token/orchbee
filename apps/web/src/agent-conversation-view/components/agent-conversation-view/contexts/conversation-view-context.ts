@@ -1,9 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type {
-	AgentConversationSource,
-	ConversationToolStep,
-} from '../../../../agent-conversation-model';
+import type { AgentConversationSource } from '../../../../agent-conversation-model';
 import type { MarkdownMessagePorts } from '../../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
@@ -14,7 +11,12 @@ import type { ConversationContents } from '../../../ConversationContents';
 import type { ConversationLinks } from '../../../ConversationLinks';
 import type { ConversationOutbox } from '../../../ConversationOutbox';
 import type { ShownChanges } from '../../../ShownChanges';
-import type { ConversationRow, RewindLoss } from '../../../../agent-conversation-policy';
+import type {
+	ChangesRow,
+	ConversationRow,
+	RewindLoss,
+	StepRow,
+} from '../../../../agent-conversation-policy';
 import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
 /**
@@ -49,16 +51,15 @@ export interface ConversationViewCapabilities {
 	readonly togglePart: (row: ConversationRow, part: string, open: boolean) => void;
 	/** Folds the fold line kept at the top, which then shows where it was kept. */
 	readonly foldFromTop: (row: ConversationRow) => void;
-	/** Which turn's changes show in the pane for them, and which of their files is in sight there. */
+	/** Which changes show, in a card at one of the rows or in the pane for all of a turn's. */
 	readonly changes: ShownChanges;
 	/**
-	 * Shows what a turn changed in that pane, from a file by its path, from what a step changed, or
-	 * from the first file on; answers whether the turn's changes hold it, as they hold none that failed.
+	 * Shows what the turn of a list of files changed in one of them, by its path, or in the first, or
+	 * what a step changed; answers whether the turn's changes hold it, as they hold none that failed.
 	 */
-	readonly showChanges: (
-		turn: string | null,
-		from: ConversationToolStep | string | null,
-	) => boolean;
+	readonly showChanges: (row: ChangesRow | StepRow, path: string | null) => boolean;
+	/** Has all that the turn changed show in the pane, from what the card shows on. */
+	readonly enlargeChanges: () => void;
 	readonly closeChanges: () => void;
 	/** Opens the rows that hold a row, outermost first, and brings that row into sight. */
 	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;

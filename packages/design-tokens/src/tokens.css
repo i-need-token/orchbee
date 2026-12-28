@@ -1205,6 +1205,10 @@
 	   its lines are. */
 	--ob-comp-agent-conversation-change-height: 0px;
 	--ob-comp-agent-conversation-change-number-width: 0px;
+	/* The card that shows a change over the conversation: how far below the top of the row it was opened
+	   from its near edge is, and how tall it may be. */
+	--ob-comp-agent-conversation-changes-edge: 0px;
+	--ob-comp-agent-conversation-changes-room: 0px;
 	/* How much of the room a conversation has in its model's context is taken, on the bar that shows it. */
 	--ob-comp-agent-conversation-context-share: 0%;
 	/* A model's reasoning effort on its scale: which step it stands on, and how wide a step is. */

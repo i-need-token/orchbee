@@ -96,7 +96,7 @@ function sameView(one: ConversationRowsView, other: ConversationRowsView): boole
  * row's height is what it measured once drawn and an estimate from its text until then; the scrollbar
  * stands for all of them. Measuring never moves what shows: the row at the top keeps its place, or
  * the row a person just opened or folded keeps its, and the list starts at the end and keeps to it
- * until scrolled away.
+ * until scrolled away. A pinned row keeps its place before all others for as long as it is pinned.
  *
  * Where most of what comes into sight was not drawn, as after a scroll far away or as a long process
  * opens, the list draws only what shows, then the screen below and the screen above a frame apart,
@@ -168,6 +168,10 @@ export class ConversationViewport {
 	#reaching = false;
 	/** How far the person scrolled the list, whichever the way. */
 	#travelled = 0;
+	/** The row that keeps its place whatever comes before or after it; null for none. */
+	#pinned: string | null = null;
+	/** How far the person had scrolled as the pinned row took the list off its end; null for not. */
+	#pinnedOffEnd: number | null = null;
 	/** Whether the last draw is measured and in place, with no other to come of it. */
 	#settled = false;
 
@@ -193,9 +197,9 @@ export class ConversationViewport {
 		return this.#view;
 	};
 
-	/** Whether the list keeps to its end as it grows. */
+	/** Whether the list keeps to its end as rows come, which it does not while a row is pinned. */
 	get followsEnd(): boolean {
-		return this.#atEnd;
+		return this.#atEnd && this.#pinned === null;
 	}
 
 	/** How far the person scrolled the list since it showed, whichever the way, in CSS pixels. */
@@ -252,6 +256,11 @@ export class ConversationViewport {
 		const height = this.#heights.heightOf(index);
 		const inSight = Math.min(top + height, this.#height) - Math.max(top, 0);
 		return inSight * 2 >= Math.min(height, this.#height);
+	}
+
+	/** What a row is drawn in; null while it is not drawn. */
+	elementOf(key: string): HTMLElement | null {
+		return this.#drawn.get(key) ?? null;
 	}
 
 	/** The rows in sight, not those drawn beside them. */
@@ -355,6 +364,30 @@ export class ConversationViewport {
 	}
 
 	/**
+	 * Has a row keep its place until `unpin`, as the one a card about it stands at: rows that come or
+	 * change above it no longer move it, nor does a list that was at its end go on to the new end.
+	 */
+	pin(key: string): void {
+		if (this.#pinned === key) return;
+		this.#pinned = key;
+		if (!this.#atEnd && this.#settled) this.#reanchor();
+		this.#emit();
+	}
+
+	/**
+	 * Lets go of the pinned row. A list that it took off its end goes there again where it `follows`,
+	 * unless the person scrolled since.
+	 */
+	unpin(follows: boolean): void {
+		if (this.#pinned === null) return;
+		const returns = follows && this.#pinnedOffEnd === this.#travelled;
+		this.#pinned = null;
+		this.#pinnedOffEnd = null;
+		if (returns) this.followEnd();
+		else this.#emit();
+	}
+
+	/**
 	 * Scrolls a row into sight once it is among the rows: near the top, as a link to it asks, or at
 	 * `offset` below the top edge, as a fold line folded from the top keeps where it showed, with
 	 * `line` of it there where one is given.
@@ -450,6 +483,10 @@ export class ConversationViewport {
 	 */
 	#take(rows: readonly ConversationRow[]): void {
 		const previous = this.#rows;
+		if (this.#pinned !== null && this.#atEnd) {
+			this.hold(this.#pinned);
+			if (!this.#atEnd) this.#pinnedOffEnd = this.#travelled;
+		}
 		let same = 0;
 		const shorter = Math.min(previous.length, rows.length);
 		while (same < shorter && previous[same] === rows[same]) same += 1;
@@ -721,13 +758,21 @@ export class ConversationViewport {
 		this.#start = start;
 	}
 
+	/** The index of the pinned row while any of it is in sight; null else. */
+	#pinnedInSight(): number | null {
+		const index = this.#pinned === null ? undefined : this.#indexes.get(this.#pinned);
+		if (index === undefined) return null;
+		const top = this.#padding + this.#heights.positionOf(index) - this.#top;
+		return top < this.#height && top + this.#heights.heightOf(index) > 0 ? index : null;
+	}
+
 	/**
-	 * Takes the row at the top as the one that keeps its place, with its line at the top edge where
-	 * the edge cuts it. A row that keeps its place keeps its line, so that wrapping anew never walks
-	 * it.
+	 * Takes the pinned row, or else the row at the top, as the one that keeps its place, with its line
+	 * at the top edge where the edge cuts it. A row that keeps its place keeps its line, so that
+	 * wrapping anew never walks it.
 	 */
 	#reanchor(): void {
-		const index = this.#heights.indexAt(this.#top - this.#padding);
+		const index = this.#pinnedInSight() ?? this.#heights.indexAt(this.#top - this.#padding);
 		const row = index < 0 ? undefined : this.#rows[index];
 		if (row === undefined) {
 			this.#setAnchor(null);

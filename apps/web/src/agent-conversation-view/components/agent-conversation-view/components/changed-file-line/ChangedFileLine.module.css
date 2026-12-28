@@ -21,8 +21,8 @@ button.root:hover {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-/* The file in sight in the pane that shows the turn's changes. */
-button.root[aria-current] {
+/* The file whose changes show. */
+button.root[data-shown] {
 	background: var(--ob-sys-color-surface-selected);
 }
 
