@@ -18,7 +18,7 @@ import { MemoryFileSystem, type MemoryFileOptions, type MemoryNode } from './Mem
 import { MemoryGit } from './MemoryGit';
 import { MemoryMutations } from './MemoryMutations';
 import { MemoryTransfers } from './MemoryTransfers';
-import { memoryDigest, memoryVersion, readMemoryContent } from './memory-content';
+import { memoryDigest, memoryVersion, readMemoryContent, readMemoryHead } from './memory-content';
 import { searchMemoryText, type MemoryTextFound } from './searchMemoryText';
 import { filePathChild, filePathParent, isFilePathWithin } from '../file-paths';
 import type { MemoryRootStream, MemorySessionState } from './memory-session-state';
@@ -363,6 +363,14 @@ export class MemoryFileSessionPort implements FileSessionPort {
 						return readMemoryContent(node, request, memoryVersion(version));
 					});
 				},
+				readHead: (request, signal) =>
+					this.answering.answer(session, signal, () => {
+						if (!this.readable(session, request.path)) return failure('outside-scope');
+						const node = this.files.node(request.path);
+						if (node === null) return failure('not-found');
+						if (node.kind === 'directory') return failure('is-directory');
+						return ok(readMemoryHead(node, request.lines));
+					}),
 				write: (request, signal) =>
 					this.answering.answer(session, signal, () => {
 						if (!this.capabilities.has('files-edit')) return failure('invalid-request');

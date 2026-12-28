@@ -38,6 +38,8 @@ export type {
 	FileContent,
 	FileContentPort,
 	FileContentVersion,
+	FileHead,
+	FileHeadRequest,
 	FileReadOptions,
 	FileWriteRequest,
 	FileWritten,

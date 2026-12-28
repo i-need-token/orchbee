@@ -1,4 +1,4 @@
-import type { FileContent, FileReadOptions } from '../file-content-port';
+import type { FileContent, FileHead, FileReadOptions } from '../file-content-port';
 import type { FileResult } from '../file-error';
 
 /** Stored content and the facts a read reports about it. */
@@ -117,4 +117,20 @@ export function readMemoryContent(
 			version: { ...version, sha256: memoryDigest(content) },
 		},
 	};
+}
+
+/** The first `lines` lines of stored content, as a head read gives them. */
+export function readMemoryHead(content: MemoryContent, lines: number): FileHead {
+	const version = memoryVersion(content);
+	const { size } = version;
+	const read = readMemoryContent(content, { limit: size, mode: 'text' }, version);
+	if (read.kind === 'error' || read.value.kind !== 'text') return { kind: 'binary', size };
+	const { text } = read.value;
+	let end = 0;
+	for (let line = 0; line < lines; line += 1) {
+		const at = text.indexOf('\n', end);
+		if (at === -1) return { kind: 'text', size, text, whole: true };
+		end = at + 1;
+	}
+	return { kind: 'text', size, text: text.slice(0, end), whole: end === text.length };
 }

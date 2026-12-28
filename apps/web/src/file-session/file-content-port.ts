@@ -57,6 +57,28 @@ export type FileContent =
 			readonly version: FileContentVersion | (FileVersion & { readonly sha256: null });
 	  };
 
+/** How much of a file's beginning to read; the read ends at whichever comes first. */
+export interface FileHeadRequest {
+	/** The most bytes of text, to the next chunk. */
+	readonly bytes: number;
+	readonly lines: number;
+	readonly path: string;
+}
+
+/** The beginning of a file of any size, for a look into it. */
+export type FileHead =
+	/** Content that looks binary, of which none is sent. */
+	| { readonly kind: 'binary'; readonly size: number }
+	| {
+			readonly kind: 'text';
+			/** The whole file's size in bytes. */
+			readonly size: number;
+			/** The text from the file's start, which may run past the lines asked for. */
+			readonly text: string;
+			/** Whether the text reaches the file's end. */
+			readonly whole: boolean;
+	  };
+
 /** What a save writes over a file. */
 export interface FileWriteRequest {
 	/** Starts UTF-8 with a byte order mark; UTF-16 always starts with one, other encodings never. */
@@ -98,6 +120,8 @@ export interface FileContentPort {
 		request: FileReadOptions & { readonly history?: string | undefined; readonly path: string },
 		signal: AbortSignal,
 	): Promise<FileResult<FileContent>>;
+	/** Reads a text file's first lines in UTF-8 and leaves the rest of the file unread. */
+	readHead(request: FileHeadRequest, signal: AbortSignal): Promise<FileResult<FileHead>>;
 	/**
 	 * Saves text over a file in its encoding, which Local History records; a session without the
 	 * `files-edit` capability refuses.

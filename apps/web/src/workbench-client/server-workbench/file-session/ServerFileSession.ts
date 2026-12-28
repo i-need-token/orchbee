@@ -27,6 +27,7 @@ import { ServerFileTransfers } from './ServerFileTransfers';
 import { ServerGitPort } from './ServerGitPort';
 import { ServerLocalHistory } from './ServerLocalHistory';
 import { readServerFile } from './readServerFile';
+import { readServerFileHead } from './readServerFileHead';
 import { writeServerFile } from './writeServerFile';
 import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
 
@@ -163,6 +164,10 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			read: (request, signal) =>
 				this.#runPlaced(signal, (combined) =>
 					readServerFile(this.#channel, this.#scope, request, combined),
+				),
+			readHead: (request, signal) =>
+				this.#runPlaced(signal, (combined) =>
+					readServerFileHead(this.#channel, this.#scope, request, combined),
 				),
 			write: async (request, signal) => {
 				const result = await this.#run(signal, (combined) =>
