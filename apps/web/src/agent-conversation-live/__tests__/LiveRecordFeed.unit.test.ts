@@ -500,6 +500,23 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual(['interrupted', 'failed', 'failed']);
 	});
 
+	it('was stopped once the screen says so, though its record comes only after, and not the one before', async () => {
+		const { answer, feed, send } = opened(unended(['one']));
+		const endings = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry.ending] : []));
+		await vi.advanceTimersByTimeAsync(1_000);
+		void send('two');
+		await answer(reply(CONFIRMED));
+		feed.setInterface(inputBox({ busy: true }));
+		expect(endings()).toEqual(['unfinished', null]);
+		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
+		expect(endings()).toEqual(['unfinished', 'interrupted']);
+		feed.show(unended(['one', 'two']), 0);
+		expect(endings()).toEqual(['unfinished', 'interrupted']);
+	});
+
 	it('fails at the step after its last, though it failed before it was seen under way', async () => {
 		const { answer, feed, send } = opened();
 		const endings = () =>

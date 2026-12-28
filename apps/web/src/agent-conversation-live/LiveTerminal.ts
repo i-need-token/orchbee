@@ -151,8 +151,8 @@ export class LiveTerminal implements Pick<
 	/** What waits while one of the queue's messages is dealt with, as it shows meanwhile. */
 	#reworking: readonly QueuedMessage[] | null = null;
 	/**
-	 * The record's copy of a message sent here that started a turn before the Agent was seen working;
-	 * null otherwise. Until the Agent's state next changes, that turn is under way, not cut short.
+	 * The record's copy of a message sent here that started a turn, on which the Agent was not seen at
+	 * work before; null otherwise. Until its state next changes, that turn is under way, not cut short.
 	 */
 	#startedBy: string | null = null;
 	/** What waits to see the Agent start on something. */
@@ -356,8 +356,10 @@ export class LiveTerminal implements Pick<
 	}
 
 	setActivity(activity: LiveConversationActivity): void {
+		const begins = inTurn(activity) && !inTurn(this.#activity);
 		this.#activity = activity;
 		this.#startedBy = null;
+		if (begins) for (const sent of this.#messages) sent.worked = true;
 		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
 		if (!busy(activity)) this.#answerStops();
 		this.#starts.look();
@@ -377,8 +379,21 @@ export class LiveTerminal implements Pick<
 		);
 	}
 
-	/** `conversation` with the messages sent that are not queued, each where it goes. */
-	placed(conversation: AgentConversation): AgentConversation {
+	/**
+	 * Whether the Agent was at work last on a turn that a message sent here started and that the record
+	 * is still to take. It takes one a good moment later, by when that turn may be over.
+	 */
+	aheadOfRecord(): boolean {
+		return this.#left().some(
+			({ after, place, worked }) => worked && place === 'turn' && after === this.#recordedCount,
+		);
+	}
+
+	/**
+	 * `conversation` with the messages sent that are not queued, each where it goes. The Agent's screen
+	 * may say that the person `stopped` the turn it was at work on last.
+	 */
+	placed(conversation: AgentConversation, stopped = false): AgentConversation {
 		let { entries } = conversation;
 		/** The last of the answers that stand after one entry or item, which the next comes after. */
 		const last = new Map<string | null, string>();
@@ -387,7 +402,7 @@ export class LiveTerminal implements Pick<
 			if (sent.place === 'queue' || !sent.shows) continue;
 			const { anchor } = sent;
 			if (anchor?.kind === 'entry') {
-				const turn = shownTurn(sent, runs);
+				const turn = shownTurn(sent, runs, stopped && sent.worked);
 				entries = insertedAfter(entries, last.get(anchor.entry) ?? anchor.entry, turn);
 				last.set(anchor.entry, turn.id);
 				continue;
@@ -395,7 +410,9 @@ export class LiveTerminal implements Pick<
 			const message = shownMessage(sent, runs);
 			const into = anchor === null ? entries.at(-1) : entries.find(({ id }) => id === anchor.turn);
 			if (into?.kind !== 'turn' || (anchor === null && sent.place === 'turn')) {
-				if (anchor === null) entries = [...entries, shownTurn(sent, runs)];
+				if (anchor === null) {
+					entries = [...entries, shownTurn(sent, runs, stopped && sent.worked)];
+				}
 				continue;
 			}
 			const after = anchor === null ? (into.items.at(-1)?.id ?? null) : anchor.item;
@@ -828,6 +845,7 @@ export class LiveTerminal implements Pick<
 			shows: command === null || command.arguments !== null,
 			text,
 			typing: false,
+			worked: false,
 		};
 		this.#messages = [...this.#messages, sent];
 		return sent;
@@ -881,7 +899,7 @@ export class LiveTerminal implements Pick<
 		if (sent.queue === 'waits') this.#queue = rowsWithout(this.#queue, [sent]);
 		// What waited for a command starts a turn once that ended.
 		const starts = sent.place === 'turn' || this.#activity === 'awaiting-command';
-		if (starts && !inTurn(this.#activity)) this.#startedBy = copy;
+		if (starts && !sent.worked && !inTurn(this.#activity)) this.#startedBy = copy;
 		this.#starts.look();
 	}
 

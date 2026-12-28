@@ -440,6 +440,7 @@ describe('the commands run in a conversation, whose output no record holds', () 
 		shows: true,
 		text: '!ls',
 		typing: false,
+		worked: false,
 	};
 
 	it('show again with it, also where its first message started it, and in no other', async () => {

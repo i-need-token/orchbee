@@ -71,6 +71,8 @@ export interface Outgoing {
 	queue: 'waits' | { readonly leftAt: number } | null;
 	/** Whether the record's copy took its place. */
 	recorded: boolean;
+	/** Whether the Agent was seen to begin on something once it went: on it, where it starts a turn. */
+	worked: boolean;
 	/** How a command for the person's own shell runs or ran; null until it is known to. */
 	run: ShellRun | null;
 	/** Whether it shows; a command that may open a page of the Agent's waits a moment for that. */
@@ -170,11 +172,13 @@ function startsTurn({ answer, kind, text }: Shown): boolean {
 	return kind !== 'command' || commandIn(text)?.name !== 'exit';
 }
 
-export function shownTurn(sent: Shown, runs: boolean): ConversationTurn {
+/** The turn `sent` starts, whose Agent `runs`; the person may have `stopped` it already. */
+export function shownTurn(sent: Shown, runs: boolean, stopped = false): ConversationTurn {
+	const ending = runs && startsTurn(sent) ? null : 'completed';
 	return {
 		continued: false,
 		durationMs: null,
-		ending: runs && startsTurn(sent) ? null : 'completed',
+		ending: stopped ? 'interrupted' : ending,
 		id: `sent-turn-${sent.localId}`,
 		items: [],
 		kind: 'turn',

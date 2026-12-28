@@ -862,7 +862,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const last = entries.at(-1);
 		if (last?.kind !== 'turn') return;
 		const started = this.#terminal?.startedTurn(this.#conversation) === true;
-		this.#endings.place(last, lastStep, started, leftByEarlierRun(last, this.#agentStartedAt));
+		const other = started || this.#terminal?.aheadOfRecord() === true;
+		this.#endings.place(last, lastStep, other, leftByEarlierRun(last, this.#agentStartedAt));
 	}
 
 	/** The turn as it ended, as far as more than its record tells it. */
@@ -1078,7 +1079,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
 			: [];
 		const asked = withAwaitedStep(
-			terminal === null ? recorded : terminal.placed(recorded),
+			terminal === null ? recorded : terminal.placed(recorded, this.#endings.stopped),
 			requests,
 		);
 		const conversation = this.#held?.placed(asked) ?? asked;

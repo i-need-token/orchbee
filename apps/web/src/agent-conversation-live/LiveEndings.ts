@@ -73,6 +73,11 @@ export class LiveEndings {
 		this.#note = note;
 	}
 
+	/** Whether the screen says that the person stopped its last turn. */
+	get stopped(): boolean {
+		return this.#said?.kind === 'interrupted';
+	}
+
 	/** Takes what the screen says of its last turn's ending, which it leaves out while the Agent works. */
 	read(said: LiveInterfaceEnding | null, busy: boolean): void {
 		if (busy) this.#worked = true;
@@ -89,10 +94,11 @@ export class LiveEndings {
 	 * Takes `turn`, the last the record holds, for the one the screen speaks of, unless that is one
 	 * the record is still to take. An error tells by its step, which comes after `lastStep`, the last
 	 * that the record holds. Where the Agent numbers none, it is not `turn` that finished, that is known
-	 * to have ended before the Agent worked last, or otherwise, or that has only `started`. The record
-	 * takes the last of a turn after its screen says it ended. An earlier run may have `left` it.
+	 * to have ended before the Agent worked last, or otherwise, or of which `other` tells that the Agent
+	 * is only to begin on it, or was at work on a later one since. The record takes the last of a turn
+	 * after its screen says it ended. An earlier run may have `left` it.
 	 */
-	place(turn: ConversationTurn, lastStep: number | null, started: boolean, left: boolean): void {
+	place(turn: ConversationTurn, lastStep: number | null, other: boolean, left: boolean): void {
 		const said = this.#said;
 		if (said === null || (said.kind === 'interrupted' && left)) return;
 		const afterItem = turn.items.at(-1)?.id ?? null;
@@ -106,7 +112,7 @@ export class LiveEndings {
 		if (turn.ending === 'completed') return;
 		const step = stepOf(said);
 		const numbered = step !== null && lastStep !== null;
-		if (numbered ? step !== lastStep + 1 : started) return;
+		if (numbered ? step !== lastStep + 1 : other) return;
 		const known = this.#of(turn);
 		if (known !== undefined) {
 			const stopped = said.kind === 'interrupted';
