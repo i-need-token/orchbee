@@ -27,14 +27,10 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
-/* Inside the edge, which the content scrolls under. */
+/* What shows is the whole content of its Tab and takes the keys as an editor does, so no line round
+   it says that it has them. */
 .root:focus {
 	outline: none;
-}
-
-.root:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 /* Every File Bar and file overlay menu is this wide, so a two-chord shortcut keeps its row. */
