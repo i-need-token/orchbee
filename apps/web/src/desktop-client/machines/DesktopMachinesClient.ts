@@ -36,6 +36,7 @@ const MachineSchema = z.strictObject({
 	label: z.string(),
 	lines: z.array(z.string()),
 	machine: z.string(),
+	options: z.string().nullable(),
 	removeDescription: z.string(),
 	state: z.string(),
 	status: z.string(),
@@ -69,13 +70,21 @@ const LoginSchema = z.strictObject({
 });
 
 const AddSchema = z.strictObject({
+	address: z.string(),
 	blocked: z.boolean(),
 	color: MachineColorSchema,
 	hosts: z.array(z.strictObject({ host: z.string(), label: z.string() })),
 	lines: z.array(z.string()),
 	problem: z.strictObject({ field: z.literal('address').nullable(), text: z.string() }).nullable(),
+	progress: z
+		.strictObject({
+			done: z.number().int().nonnegative(),
+			total: z.number().int().nonnegative(),
+		})
+		.nullable(),
+	read: z.strictObject({ leftOut: z.string().nullable(), summary: z.string() }).nullable(),
 	running: z.boolean(),
-	saved: z.string().nullable(),
+	shown: z.boolean(),
 	status: z.strictObject({ text: z.string(), tone: z.enum(['error', 'pending']) }).nullable(),
 	submit: z.string(),
 });
@@ -113,11 +122,22 @@ const ViewSchema = z.strictObject({
 			add: z.string(),
 			addMachine: z.string(),
 			address: z.string(),
+			background: z.string(),
 			cancel: z.string(),
+			cancelAdd: z.string(),
+			example: z.string(),
 			follows: z.string(),
 			hosts: z.string(),
+			show: z.string(),
 			title: z.string(),
 		}),
+		report: z
+			.strictObject({
+				number: z.number().int().positive(),
+				text: z.string(),
+				tone: z.enum(['error', 'success']),
+			})
+			.nullable(),
 	}),
 	added: z.string().nullable(),
 	catalog: z.enum(['read', 'unreadable']),

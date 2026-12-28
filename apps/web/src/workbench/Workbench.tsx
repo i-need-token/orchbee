@@ -321,6 +321,8 @@ interface WorkbenchProps {
 	readonly onShowReleaseNotes?: (() => void) | undefined;
 	/** The version this device was just updated to, which the window says once. */
 	readonly updatedVersion?: WorkbenchUpdatedVersion | undefined;
+	/** The window's own notification cards, stacked with the Workbench's. */
+	readonly notices?: React.ReactNode;
 }
 
 export function Workbench({
@@ -368,6 +370,7 @@ export function Workbench({
 	onManageMachines,
 	onShowReleaseNotes,
 	updatedVersion,
+	notices,
 }: WorkbenchProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const tabStripMessages = useWorkbenchTabStripMessages();
@@ -2369,6 +2372,7 @@ export function Workbench({
 						<fileBarView.QuestionDialog questions={fileBarView.questions} />
 					</>
 				)}
+				{notices}
 				{statusNotice}
 			</div>
 			{/* Before the Sidebar in the focus order, wherever the Sidebar opens. */}

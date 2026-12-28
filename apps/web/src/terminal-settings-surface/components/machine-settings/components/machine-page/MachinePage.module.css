@@ -14,3 +14,10 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 }
+
+/* The 'ssh' options below the address; a long path breaks rather than stretching the row. */
+.options {
+	display: block;
+	overflow-wrap: anywhere;
+	color: var(--ob-sys-color-text-secondary);
+}

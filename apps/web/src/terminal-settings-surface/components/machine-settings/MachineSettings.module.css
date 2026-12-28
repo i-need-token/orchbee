@@ -33,3 +33,8 @@
 .addRow:focus-visible {
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
+
+.progress {
+	display: inline-block;
+	inline-size: calc(var(--ob-ref-space-8) * 4);
+}

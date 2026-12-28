@@ -180,6 +180,8 @@ export type TerminalSettingsMachineUpdates = 'managed' | 'manual';
 export interface TerminalSettingsMachine {
 	readonly action: { readonly act: TerminalSettingsMachineAct; readonly label: string } | null;
 	readonly address: string | null;
+	/** The `ssh` options it is reached with, as one line. */
+	readonly options?: string | null | undefined;
 	readonly capacity: TerminalSettingsMachineCapacity;
 	readonly color: TerminalSettingsMachineColor;
 	readonly label: string;
@@ -201,22 +203,28 @@ export interface TerminalSettingsMachine {
 	readonly word: string;
 }
 
-/** How the add in progress stands, as the TUI's Add Machine form shows it; the page keeps what is typed. */
+/** How the add stands, as the TUI's Add Machine form shows it; the process keeps it. */
 interface TerminalSettingsMachineAdd {
 	/** A failed check offers no way on until the address changes. */
 	readonly blocked: boolean;
-	/** The color the form offers first. */
+	/** The color of the add, at first the one the fewest saved machines use. */
 	readonly color: TerminalSettingsMachineColor;
 	/** The SSH config hosts the address can be chosen from: the alias and how it reads. */
 	readonly hosts: readonly { readonly host: string; readonly label: string }[];
+	/** The address as last submitted; empty before. */
+	readonly address: string;
 	/** The failed check's lines. */
 	readonly lines: readonly string[];
 	/** Why the add did not start: about the address, or null for a save that failed. */
 	readonly problem: { readonly field: 'address' | null; readonly text: string } | null;
-	/** The checks run: the fields wait, and Cancel gives the add up. */
+	/** How far a copy or download is, in bytes. */
+	readonly progress: { readonly done: number; readonly total: number } | null;
+	/** What was read of the typed text once it is more than a plain address, and what is not kept. */
+	readonly read: { readonly leftOut: string | null; readonly summary: string } | null;
+	/** The checks run: the fields wait, and the add can go on in the background. */
 	readonly running: boolean;
-	/** The machine the add saved; the form closes. */
-	readonly saved: string | null;
+	/** The page shows the form. */
+	readonly shown: boolean;
 	readonly status: { readonly text: string; readonly tone: 'error' | 'pending' } | null;
 	/** The primary button: Add, or the failed check's action. */
 	readonly submit: string;
@@ -257,19 +265,29 @@ export interface TerminalSettingsLent {
 
 /** The saved machines, this computer's capacity, and how the last request ended. */
 export interface TerminalSettingsMachinesView {
-	/** Add Machine's words, and its form while the page shows it. */
+	/** Add Machine's words, the add while there is one, and how one ended out of sight. */
 	readonly add: {
 		readonly form: TerminalSettingsMachineAdd | null;
 		readonly labels: {
 			readonly add: string;
 			readonly addMachine: string;
 			readonly address: string;
+			readonly background: string;
 			readonly cancel: string;
+			readonly cancelAdd: string;
+			/** The address field's example. */
+			readonly example: string;
 			/** The line under the address: the machine is kept on this computer's version. */
 			readonly follows: string;
 			readonly hosts: string;
+			readonly show: string;
 			readonly title: string;
 		};
+		readonly report: {
+			readonly number: number;
+			readonly text: string;
+			readonly tone: 'error' | 'success';
+		} | null;
 	};
 	readonly added: string | null;
 	readonly catalog: 'read' | 'unreadable';
@@ -405,7 +423,11 @@ export type TerminalSettingsMachineIntent =
 			readonly updates: TerminalSettingsMachineUpdates;
 	  }
 	| TerminalSettingsMachineLoginIntent
-	| { readonly act: 'add-close' | 'add-open' }
+	| { readonly act: 'add-close' | 'add-hide' | 'add-open' }
+	/** The address field's text, which the view reads back. */
+	| { readonly act: 'add-read'; readonly address: string }
+	/** The page has said report `number`. */
+	| { readonly act: 'add-seen'; readonly number: number }
 	/** Stops the terminals the Lent group's Session `node` runs here. */
 	| { readonly act: 'reclaim'; readonly node: string }
 	| { readonly act: 'offer-accept' | 'offer-decline'; readonly login: number }

@@ -23,6 +23,13 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
+.read {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	overflow-wrap: anywhere;
+}
+
 .label {
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-control-sm);

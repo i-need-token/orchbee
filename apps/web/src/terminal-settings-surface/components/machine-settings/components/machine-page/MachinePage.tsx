@@ -74,6 +74,9 @@ export function MachinePage({
 				>
 					<span className={styles['value']}>
 						{machine.address ?? intl.formatMessage(messages.pageMachinesUnknown)}
+						{machine.options === null || machine.options === undefined ? null : (
+							<span className={styles['options']}>{machine.options}</span>
+						)}
 					</span>
 				</SettingsRow>
 				<SettingsRow

@@ -27,3 +27,16 @@
 	min-height: 0;
 	min-width: 0;
 }
+
+/* Cards over Settings, at the window's bottom end as the Workbench's are. */
+.notices {
+	position: absolute;
+	inset-block-end: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-2);
+	z-index: var(--ob-ref-layer-toast);
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	max-inline-size: calc(100% - var(--ob-ref-space-4));
+	pointer-events: none;
+}

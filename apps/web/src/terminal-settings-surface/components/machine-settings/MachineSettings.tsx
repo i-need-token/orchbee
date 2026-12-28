@@ -1,4 +1,3 @@
-import { useMemoizedFn } from '@orchbee/foundation/react';
 import { terminalSettingsMessages as messages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
@@ -8,12 +7,12 @@ import type {
 	TerminalSettingsMachine,
 	TerminalSettingsMachines,
 } from '../../types/terminal-settings-surface';
+import { MachineAddProgress } from '../machine-add-progress/MachineAddProgress';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsChildPage } from '../settings-child-page/SettingsChildPage';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { LentRow } from './components/lent-row/LentRow';
-import { MachineAddDialog } from './components/machine-add-dialog/MachineAddDialog';
 import { MachinePage } from './components/machine-page/MachinePage';
 import { MachineStateWord } from './components/machine-state-word/MachineStateWord';
 import styles from './MachineSettings.module.css';
@@ -40,8 +39,6 @@ export function MachineSettings({
 	const intl = useOrchbeeIntl();
 	const view = useTerminalSettingsMachines(machines);
 	const [shown, setShown] = React.useState<string | null>(null);
-	const [adding, setAdding] = React.useState(false);
-	const closeAdd = useMemoizedFn(() => setAdding(false));
 	// The machines' free capacity is read only while the list or a machine's page shows it.
 	React.useEffect(() => machines.showCapacity(), [machines]);
 	if (view === null) return null;
@@ -50,6 +47,9 @@ export function MachineSettings({
 	const machine = searching ? undefined : view.machines.find((entry) => entry.machine === shown);
 	const unknown = intl.formatMessage(messages.pageMachinesUnknown);
 	const manage = intl.formatMessage(messages.pageMachinesManage);
+	// An add whose form is away stands as a row of its own until it is saved or given up.
+	const form = view.add.form;
+	const adding = form !== null && !form.shown && form.address !== '' ? form : null;
 	return (
 		<>
 			<SettingsGroup
@@ -90,13 +90,36 @@ export function MachineSettings({
 						</Button>
 					</SettingsRow>
 				))}
+				{adding === null || searching ? null : (
+					<SettingsRow
+						description={[adding.status?.text, ...adding.lines].filter(Boolean).join(' ')}
+						label={adding.address}
+						machineColor={adding.color}
+						query={query}
+						settingId='machines.adding'
+					>
+						{adding.progress === null || !adding.running ? null : (
+							<span className={styles['progress']}>
+								<MachineAddProgress label={adding.address} progress={adding.progress} />
+							</span>
+						)}
+						<Button
+							size='sm'
+							type='button'
+							variant='outline'
+							onClick={() => machines.request({ act: 'add-open' })}
+						>
+							{view.add.labels.show}
+						</Button>
+					</SettingsRow>
+				)}
 				{searching ? null : (
 					// The card's last line, as Add profile is on Profiles.
 					<button
 						className={styles['addRow']}
 						data-settings-row
 						type='button'
-						onClick={() => setAdding(true)}
+						onClick={() => machines.request({ act: 'add-open' })}
 					>
 						<ProductIcon name='add' />
 						{view.add.labels.addMachine}
@@ -127,14 +150,6 @@ export function MachineSettings({
 					/>
 				</SettingsChildPage>
 			)}
-			{adding ? (
-				<MachineAddDialog
-					add={view.add}
-					machines={machines}
-					taken={view.machines.map((entry) => entry.color)}
-					onClose={closeAdd}
-				/>
-			) : null}
 		</>
 	);
 }

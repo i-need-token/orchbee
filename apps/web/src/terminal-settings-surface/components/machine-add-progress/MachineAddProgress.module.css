@@ -1,0 +1,22 @@
+.bar {
+	display: block;
+	appearance: none;
+	inline-size: 100%;
+	block-size: var(--ob-ref-space-1);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.bar::-webkit-progress-bar {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.bar::-webkit-progress-value {
+	background: var(--ob-sys-color-action-primary);
+}
+
+.bar::-moz-progress-bar {
+	background: var(--ob-sys-color-action-primary);
+}

@@ -3,6 +3,7 @@ import {
 	Workbench,
 	WorkbenchTerminalsLeftChannel,
 	findActiveTerminalFocusTarget,
+	WorkbenchNotificationCards,
 	focusActiveWebPage,
 	invokeWorkbenchClientUpdate,
 	invokeWorkbenchRepositoryStar,
@@ -32,6 +33,7 @@ import {
 } from '../workbench';
 import type { WorkbenchLayoutStorage } from '../workbench-layout-storage';
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
@@ -53,6 +55,7 @@ import type { MacosTerminalInputSettingsController } from '../macos-terminal-inp
 import {
 	ColorThemeQuickPick,
 	listTerminalSettingsForSearch,
+	MachineAddDialog,
 	MachineLoginDialog,
 	MachineLoginOfferDialog,
 	TerminalSettingsSurface,
@@ -63,6 +66,7 @@ import { isSettingsFileReadOnly } from '../user-settings';
 import type { TerminalLaunchProfileControl } from '../terminal-launch-profile-control';
 import type { TerminalDefaultSettingsControl } from '../terminal-default-settings-control';
 
+import { useMachineAddReports } from './hooks/useMachineAddReports';
 import { useWebApplication } from './hooks/useWebApplication';
 import styles from './WebApplication.module.css';
 
@@ -276,6 +280,22 @@ export const WebApplication = React.memo(function WebApplication({
 		commands: authority.configuredCommands,
 		platform: shortcutPlatform,
 	});
+	const machineReports = useMachineAddReports(machines);
+	const focusTerminal = useMemoizedFn(() =>
+		findActiveTerminalFocusTarget(projectWorkspaceRuntime)?.focus(),
+	);
+	const coversNothing = useMemoizedFn(() => false);
+	// They stack with the Workbench's notices, or stand by themselves while Settings covers it.
+	const machineCards = React.useMemo(
+		() => (
+			<WorkbenchNotificationCards
+				isCovered={coversNothing}
+				queue={machineReports}
+				returnFocus={focusTerminal}
+			/>
+		),
+		[coversNothing, focusTerminal, machineReports],
+	);
 	// A shortcut whose keys the person gave another shortcut shows none.
 	const terminalActionShortcutLabels: WorkbenchTerminalActionShortcutLabels = Object.fromEntries(
 		LABELED_TERMINAL_ACTION_IDS.flatMap((actionId) => {
@@ -340,6 +360,7 @@ export const WebApplication = React.memo(function WebApplication({
 					onManageMachines={machines === undefined ? undefined : view.openMachineSettings}
 					onShowReleaseNotes={view.openReleaseNotes}
 					updatedVersion={updatedVersion}
+					notices={view.settingsOpen ? null : machineCards}
 				/>
 			</div>
 			<TerminalSettingsSurface
@@ -363,6 +384,9 @@ export const WebApplication = React.memo(function WebApplication({
 				webPagesOffered={webPagesOffered}
 			/>
 			<ColorThemeQuickPick controller={terminalSettingsController} />
+			{view.settingsOpen ? <div className={styles['notices']}>{machineCards}</div> : null}
+			{/* Before the login's dialog, which opens over it. */}
+			{machines === undefined ? null : <MachineAddDialog machines={machines} />}
 			{machines === undefined ? null : <MachineLoginDialog machines={machines} />}
 			{machines === undefined ? null : <MachineLoginOfferDialog machines={machines} />}
 		</div>

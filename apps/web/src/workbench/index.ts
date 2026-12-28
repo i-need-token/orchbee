@@ -1,4 +1,6 @@
 export { Workbench } from './Workbench';
+export { WorkbenchNotificationCards } from './components/workbench-notification-cards/WorkbenchNotificationCards';
+export { useWorkbenchNotificationQueue } from './components/workbench-notification-cards/hooks/useWorkbenchNotificationQueue';
 export { loadWorkbenchFileBarHost } from './file-bar-host/loadWorkbenchFileBarHost';
 export type { WorkbenchFileBarHost } from './file-bar-host/workbench-file-bar-host-contract';
 export { useWorkbenchConfiguredCommandKeys } from './hooks/useWorkbenchConfiguredCommandKeys';

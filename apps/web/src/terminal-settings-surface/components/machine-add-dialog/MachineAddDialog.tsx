@@ -10,28 +10,32 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import {
-	ColorPickerButton,
-	shownCssColor,
-	useColorPickerMessages,
-} from '../../../../../color-picker';
+import { ColorPickerButton, shownCssColor, useColorPickerMessages } from '../../../color-picker';
 import {
 	machineSwatchColor,
 	newMachineColor,
 	parseMachineCustomColor,
-} from '../../../../../machine-color';
+} from '../../../machine-color';
+import { useTerminalSettingsMachines } from '../../hooks/useTerminalSettingsMachines';
 import type {
 	TerminalSettingsMachineColor,
 	TerminalSettingsMachines,
 	TerminalSettingsMachinesView,
-} from '../../../../types/terminal-settings-surface';
+} from '../../types/terminal-settings-surface';
+import { MachineAddProgress } from '../machine-add-progress/MachineAddProgress';
 import styles from './MachineAddDialog.module.css';
 
+/** The longest address or command the field takes, as the machines process does. */
+const ADDRESS_LIMIT = 4096;
+
 interface MachineAddDialogProps {
-	readonly add: TerminalSettingsMachinesView['add'];
 	readonly machines: TerminalSettingsMachines;
-	/** The form closed: given up, or its machine saved. */
-	readonly onClose: () => void;
+}
+
+interface MachineAddFormProps {
+	readonly add: TerminalSettingsMachinesView['add'];
+	readonly form: NonNullable<TerminalSettingsMachinesView['add']['form']>;
+	readonly machines: TerminalSettingsMachines;
 	/** The colors of the machines there already are, which a new one's stands apart from. */
 	readonly taken: readonly TerminalSettingsMachineColor[];
 }
@@ -42,20 +46,34 @@ function reveal(element: HTMLDivElement | null): void {
 }
 
 /**
- * Add Machine, as the TUI's form adds: the color before the address on one line, a random one until
- * the person picks another, then the SSH
- * config hosts, one a line in a list that scrolls, any of which the address takes, and the line
- * that says the machine is kept on this computer's version. No name is asked: the machine takes
- * its host's, and its page renames it. Add runs the eight checks and names the one running; a login
- * question opens over the form. A failed check names itself and gives the add up; editing the
- * address asks again. Once every check passed the machine is saved and the form closes.
+ * Add Machine, over whatever the window shows, while the machines process says its form shows. The
+ * add is the process's: closing the form of one whose checks or install run leaves it going.
  */
-export function MachineAddDialog({
-	add,
-	machines,
-	onClose,
-	taken,
-}: MachineAddDialogProps): React.ReactNode {
+export function MachineAddDialog({ machines }: MachineAddDialogProps): React.ReactNode {
+	const view = useTerminalSettingsMachines(machines);
+	const form = view?.add.form;
+	if (view === null || form === undefined || form === null || !form.shown) return null;
+	return (
+		<MachineAddForm
+			add={view.add}
+			form={form}
+			machines={machines}
+			taken={view.machines.map((entry) => entry.color)}
+		/>
+	);
+}
+
+/**
+ * The form, as the TUI's adds: the color before the address on one line, a random one until the
+ * person picks another, then what was read of a command, the SSH config hosts, one a line in a list
+ * that scrolls, any of which the address takes, and the line that says the machine is kept on this
+ * computer's version. No name is asked: the machine takes its host's, and its page renames it. Add
+ * runs the eight checks and names the one running; a login question opens over the form. A failed
+ * check names itself and gives the add up; editing the address asks again. A press beside the form
+ * closes nothing. While the checks or the install run, one button ends the add and the other,
+ * which Escape and the close button do too, leaves it in the background.
+ */
+function MachineAddForm({ add, form, machines, taken }: MachineAddFormProps): React.ReactNode {
 	const colorMessages = useColorPickerMessages();
 	const formId = React.useId();
 	const addressId = React.useId();
@@ -64,28 +82,26 @@ export function MachineAddDialog({
 	const hostsLabelId = React.useId();
 	const statusId = React.useId();
 	const addressField = React.useRef<HTMLInputElement>(null);
-	const { form, labels } = add;
-	const [address, setAddress] = React.useState('');
+	const { labels } = add;
+	const [address, setAddress] = React.useState(form.address);
+	// An add already asked for keeps its color; a new one takes one apart from the others.
 	const [color, setColor] = React.useState<TerminalSettingsMachineColor>(() =>
-		newMachineColor(
-			taken
-				.map((other) => parseMachineCustomColor(other) ?? shownCssColor(machineSwatchColor(other)))
-				.filter((other) => other !== null),
-		),
+		form.address === ''
+			? newMachineColor(
+					taken
+						.map(
+							(other) => parseMachineCustomColor(other) ?? shownCssColor(machineSwatchColor(other)),
+						)
+						.filter((other) => other !== null),
+				)
+			: form.color,
 	);
 	// The host Down and Up move to while the address keeps the keyboard, as the TUI's form does.
 	const [highlight, setHighlight] = React.useState<number | null>(null);
-	const [submitted, setSubmitted] = React.useState<string | null>(null);
-	// The form lives in the machines process while the page shows it.
-	React.useEffect(() => {
-		machines.request({ act: 'add-open' });
-		return () => machines.request({ act: 'add-close' });
-	}, [machines]);
-	const saved = form?.saved ?? null;
-	React.useEffect(() => {
-		if (saved !== null) onClose();
-	}, [onClose, saved]);
-	const running = form?.running ?? false;
+	const [submitted, setSubmitted] = React.useState<string | null>(
+		form.address === '' ? null : form.address,
+	);
+	const running = form.running;
 	// The address gives up the keyboard while the checks run, as a disabled field does. Once they end
 	// it takes the keyboard back unless something else holds it, so Enter runs what the form offers
 	// then, such as Install.
@@ -95,17 +111,22 @@ export function MachineAddDialog({
 		const { activeElement, body } = field.ownerDocument;
 		if (activeElement === null || activeElement === body) field.focus();
 	}, [running]);
-	const hosts = form?.hosts ?? [];
+	const hosts = form.hosts;
 	// What the process reports describes the address last added, not one edited since.
-	const current = form !== null && submitted !== null && submitted === address;
+	const current = submitted !== null && submitted === address;
 	const status = current ? form.status : null;
 	const lines = current ? form.lines : [];
 	const problem = current ? form.problem : null;
 	const blocked = current && form.blocked;
 	const highlighted = highlight === null ? undefined : hosts[highlight];
 	const optionId = (index: number): string => `${hostsId}-${index}`;
+	// The process reads the text back: what of a command it took, and what it does not keep.
+	const type = (text: string): void => {
+		setAddress(text);
+		machines.request({ act: 'add-read', address: text });
+	};
 	const take = (host: string): void => {
-		setAddress(host);
+		type(host);
 		setHighlight(null);
 		addressField.current?.focus();
 	};
@@ -114,17 +135,20 @@ export function MachineAddDialog({
 		setSubmitted(address);
 		machines.request({ act: 'add', address, color });
 	};
+	const leave = (): void => machines.request({ act: running ? 'add-hide' : 'add-close' });
+	const read = address === '' ? null : form.read;
 	const addressProblem = problem?.field === 'address' ? problem.text : null;
 	const formProblem = problem !== null && problem.field === null ? problem.text : null;
 	return (
 		<Dialog
 			open
+			disablePointerDismissal
 			onOpenChange={(open) => {
-				if (!open) onClose();
+				if (!open) leave();
 			}}
 		>
 			<DialogContent
-				closeLabel={labels.cancel}
+				closeLabel={running ? labels.background : labels.cancel}
 				data-slot='machine-add-dialog'
 				initialFocus={addressField}
 			>
@@ -162,12 +186,26 @@ export function MachineAddDialog({
 								autoComplete='off'
 								disabled={running}
 								id={addressId}
-								placeholder='user@10.0.0.8'
+								maxLength={ADDRESS_LIMIT}
+								placeholder={labels.example}
 								role='combobox'
 								spellCheck={false}
 								value={address}
 								onChange={(event) => {
-									setAddress(event.currentTarget.value);
+									type(event.currentTarget.value);
+									setHighlight(null);
+								}}
+								onPaste={(event) => {
+									// A field drops line breaks, which would join the words of a command copied
+									// over several lines.
+									const pasted = event.clipboardData.getData('text').trim();
+									if (!/[\r\n]/u.test(pasted)) return;
+									event.preventDefault();
+									const { selectionEnd, selectionStart, value } = event.currentTarget;
+									const start = selectionStart ?? value.length;
+									const spaced = pasted.replaceAll(/\r?\n|\r/gu, ' ');
+									const next = value.slice(0, start) + spaced + value.slice(selectionEnd ?? start);
+									type(next.slice(0, ADDRESS_LIMIT));
 									setHighlight(null);
 								}}
 								onKeyDown={(event) => {
@@ -190,6 +228,12 @@ export function MachineAddDialog({
 							<p className={styles['error']} id={addressNoteId} role='alert'>
 								{addressProblem}
 							</p>
+						)}
+						{read === null ? null : (
+							<div aria-live='polite' className={styles['read']}>
+								<p className={styles['help']}>{read.summary}</p>
+								{read.leftOut === null ? null : <p className={styles['help']}>{read.leftOut}</p>}
+							</div>
 						)}
 					</div>
 					{hosts.length === 0 ? null : (
@@ -230,6 +274,9 @@ export function MachineAddDialog({
 						<div aria-live='polite' className={styles['status']} id={statusId}>
 							{formProblem === null ? null : <p className={styles['error']}>{formProblem}</p>}
 							{status === null ? null : <p className={styles[status.tone]}>{status.text}</p>}
+							{status === null || form.progress === null || !running ? null : (
+								<MachineAddProgress label={status.text} progress={form.progress} />
+							)}
 							{lines.map((line) => (
 								<p key={line} className={styles['help']}>
 									{line}
@@ -239,23 +286,34 @@ export function MachineAddDialog({
 					)}
 				</form>
 				<DialogFooter>
-					<Button className={styles['action']} type='button' variant='outline' onClick={onClose}>
-						{labels.cancel}
-						<Kbd aria-hidden='true' className={styles['shortcut']}>
-							Esc
-						</Kbd>
-					</Button>
 					<Button
 						className={styles['action']}
-						disabled={running || blocked}
-						form={formId}
-						type='submit'
+						type='button'
+						variant='outline'
+						onClick={() => machines.request({ act: 'add-close' })}
 					>
-						{current && form !== null ? form.submit : labels.add}
-						<Kbd aria-hidden='true' className={styles['shortcut']}>
-							Enter
-						</Kbd>
+						{running ? labels.cancelAdd : labels.cancel}
+						{running ? null : (
+							<Kbd aria-hidden='true' className={styles['shortcut']}>
+								Esc
+							</Kbd>
+						)}
 					</Button>
+					{running ? (
+						<Button className={styles['action']} type='button' onClick={leave}>
+							{labels.background}
+							<Kbd aria-hidden='true' className={styles['shortcut']}>
+								Esc
+							</Kbd>
+						</Button>
+					) : (
+						<Button className={styles['action']} disabled={blocked} form={formId} type='submit'>
+							{current ? form.submit : labels.add}
+							<Kbd aria-hidden='true' className={styles['shortcut']}>
+								Enter
+							</Kbd>
+						</Button>
+					)}
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
