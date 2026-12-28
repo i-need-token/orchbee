@@ -51,23 +51,31 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <img src="resources/readme/compare.webp" alt="左は重なり合ったターミナル ウィンドウで、質問しているものはほかのウィンドウの下に隠れている。右はOrchbeeのサイドバーに並ぶ同じエージェントで、質問しているものが黄色で示されている" width="838" />
 
+### ターミナルを会話形式に
+
+エージェントの回答を読み、変更されたファイルを確認し、コマンドを承認できます。ターミナルには、いつでもワンクリックで戻れます。
+
+現在対応しているのはAntigravity CLIのみです。ほかのエージェントでも使いたい場合は、[GitHubで教えてください](https://github.com/i-need-token/orchbee/issues/21)。
+
+<img src="resources/readme/conversation.webp" alt="Orchbeeアプリの画面。Antigravity CLIが会話として表示され、回答、変更されたファイル、行ごとの変更内容、承認待ちのコマンドが並んでいる" width="838" />
+
 ### プロンプトひとつで、48個のサブエージェントが動く
 
 大きな仕事は、エージェントが自分で分割し、サブエージェントを起動します。それぞれに専用のターミナルがあるので、いつでも様子を見たり、介入したりできます。
 
-<img src="resources/readme/crew.webp" alt="Orchbeeアプリに並ぶ3つのリード エージェント。それぞれの下に、起動したサブエージェントが状態とともに表示され、合計は48個" width="838" />
+<img src="resources/readme/crew.webp" alt="Orchbeeアプリの画面。1つのエージェントが48個のモジュールを割り振り、一覧ではその下に各サブエージェントの状態が並んでいる" width="838" />
 
 ### ウィンドウを閉じても、続きはどこからでも
 
 エージェントはウィンドウの中ではなく、コンピューターのバックグラウンドで動いています。アプリからでも、どのターミナルからでも、もう一度開けます。
 
-<img src="resources/readme/back.webp" alt="同じエージェントが、最初はOrchbeeアプリに、ウィンドウを閉じた後はターミナルに表示されている" width="838" />
+<img src="resources/readme/back.webp" alt="Orchbeeアプリとターミナルに表示された同じエージェント" width="838" />
 
 ### ほかの作業も全部、同じウィンドウで
 
 ブランチも、レビューも、サーバーも、ほかのコンピューターも、アプリを切り替えずに扱えます。
 
-<img src="resources/readme/worktrees.webp" alt="Orchbeeアプリのサイドバーに新しいワークツリーが追加されてCodexがその中で起動し、続いてマージ済みのワークツリーが削除される" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="Orchbeeアプリの画面。それぞれ専用のブランチを持つワークスペースの一覧の上に、新しいワークツリーの作成フォームが開いている" align="right" width="520" />
 
 #### 作業ごとに専用のブランチを
 
@@ -75,7 +83,7 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="Orchbeeアプリの2つのターミナル。CodexがコマンドでClaude Codeを起動し、その答えを読んで、さらに1行送っている" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Orchbeeアプリの2つのターミナル。CodexがClaude CodeとAntigravity CLIをそれぞれコマンドひとつで起動し、Claude Codeが担当分の作業を進めている" align="left" width="520" />
 
 #### エージェントがエージェントを動かす
 
@@ -83,7 +91,7 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/search.webp" alt="Orchbeeアプリの検索。入力した語に一致するエージェント、ワークスペース、ファイルが表示されている" align="right" width="520" />
+<img src="resources/readme/search.webp" alt="Orchbeeアプリの検索画面。単語を入力すると、一致するエージェント、ワークスペース、ファイルが表示されている" align="right" width="520" />
 
 #### 何でも見つかる
 
@@ -91,7 +99,7 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="WebページとファイルがOrchbeeアプリのタブ バーからドラッグされ、エージェントの横と下に並ぶ" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="Orchbeeアプリでファイルのタブをドラッグしている画面。エージェントの隣にあるWebページの下半分が、移動先として示されている" align="left" width="520" />
 
 #### 何でも並べて使える
 
@@ -99,7 +107,7 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Orchbeeアプリに表示された、変更されたファイルとすべての変更の一覧" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Orchbeeアプリの画面。変更されたすべてのファイルの一覧の横に、1つのファイルの変更内容が行ごとに表示されている" align="right" width="520" />
 
 #### リリース前に、すべての変更に目を通す
 
@@ -107,7 +115,7 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Orchbeeアプリに表示された、各ワークスペースで実行中のサーバーとそのポート" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Orchbeeアプリの画面。ワークスペースごとに実行中のサーバーがポートとともに並び、サーバーを停止するボタンがある" align="left" width="520" />
 
 #### どこで何が動いているかがわかる
 
@@ -115,7 +123,15 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Orchbeeアプリで、すべてのブランチのコミットが1つのグラフに表示されている" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="Orchbeeアプリのワークスペースのメニュー。選べる3台のコンピューターと、それぞれの空きCPU、メモリ、ディスクが表示されている" align="right" width="520" />
+
+#### ほかのコンピューターも一緒に使える
+
+SSHで接続できるマシンなら、どれでも追加できます。そのマシンのエージェントも同じ一覧に表示されます。
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Orchbeeアプリの画面。すべてのブランチのコミットが1つのグラフで表示され、あるブランチのメニューが開いている" align="left" width="520" />
 
 #### すべてのブランチを見渡せる
 
@@ -123,13 +139,11 @@ Orchbeeは30種類以上のエージェントCLIを認識し、それぞれの�
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Orchbeeアプリに表示された、このコンピューターとほかの2台のワークスペースとターミナル" align="left" width="520" />
+### 自分らしい見た目に
 
-#### ほかのコンピューターも一緒に使える
+ライトとダークのテーマが10種類ずつあり、テーマ カラーは自由に選べます。昼と夜で使い分けることもできます。
 
-SSHで接続できるマシンなら、どれでも追加できます。そのマシンのエージェントも同じ一覧に表示されます。
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="いくつかのライト テーマで表示されたOrchbeeアプリ" width="838" />
 
 ## プライバシー
 

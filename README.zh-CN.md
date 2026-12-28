@@ -51,23 +51,31 @@ Orchbee 可识别 30 多种 CLI Agent，直观呈现每个 Agent 的状态，并
 
 <img src="resources/readme/compare.webp" alt="左边是叠在一起的终端窗口，正在提问的那个被压在下面；右边是 Orchbee 边栏里同样的 Agent，提问的那个标成黄色" width="838" />
 
+### 把终端变成对话
+
+Agent 怎么回答、改了哪些文件、想运行什么命令，都清清楚楚。想看终端，随时一键切回。
+
+目前只支持 Antigravity CLI。想让别的 Agent 也能这样用？[到 GitHub 留言告诉我们](https://github.com/i-need-token/orchbee/issues/21)。
+
+<img src="resources/readme/conversation.webp" alt="Orchbee 应用：Antigravity CLI 以对话的形式显示，有它的回答、改过的文件、逐行的改动，还有一条等你批准的命令" width="838" />
+
 ### 一句话，48 个子 Agent 开工
 
 大活儿由你的 Agent 自己拆分，再启动子 Agent 去做。每个子 Agent 都有自己的终端，你随时可以进去看，也可以插手。
 
-<img src="resources/readme/crew.webp" alt="Orchbee 应用里的三个主 Agent，下面列出它们启动的 48 个子 Agent 和各自的状态" width="838" />
+<img src="resources/readme/crew.webp" alt="Orchbee 应用里，一个 Agent 把 48 个模块分了出去，列表中它的下面是每个子 Agent 的状态" width="838" />
 
 ### 关掉窗口也不停，在哪儿都能接上
 
 Agent 在你电脑的后台运行，不依赖窗口。从应用或任意终端都能重新打开。
 
-<img src="resources/readme/back.webp" alt="同一批 Agent 先在 Orchbee 应用里，关掉窗口以后又在终端里" width="838" />
+<img src="resources/readme/back.webp" alt="同一批 Agent 在 Orchbee 应用和终端里" width="838" />
 
 ### 其他的事，也都在这个窗口里
 
 看分支、审改动、管服务、用别的电脑，都不用切换应用。
 
-<img src="resources/readme/worktrees.webp" alt="Orchbee 应用的边栏里新建了一个工作树，Codex 在里面开工，随后移除了一个已合并的工作树" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="Orchbee 应用里新建工作树的表单，后面是工作区列表，每个工作区各在自己的分支上" align="right" width="520" />
 
 #### 一件活，一个分支
 
@@ -75,7 +83,7 @@ Agent 在你电脑的后台运行，不依赖窗口。从应用或任意终端�
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="Orchbee 应用的两个终端里，Codex 用一条命令启动 Claude Code，读到它的回答，又补了一句" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Orchbee 应用的两个终端：Codex 用两条命令分别启动了 Claude Code 和 Antigravity CLI，Claude Code 正在做分到的那部分" align="left" width="520" />
 
 #### Agent 也能指挥 Agent
 
@@ -91,7 +99,7 @@ Agent、工作区、文件和设置都能搜，等你处理的 Agent 排在最�
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="从 Orchbee 应用的标签栏拖出一个网页和一个文件，分别放到 Agent 的旁边和下方" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="在 Orchbee 应用里拖动一个文件的标签页：Agent 旁边网页的下半部分亮起，松手就放在那里" align="left" width="520" />
 
 #### 什么都能并排放
 
@@ -99,7 +107,7 @@ Agent、文件、网页和终端都是标签页。拖到边上就能分屏，也
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Orchbee 应用里一个改过的文件和全部改动的列表" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Orchbee 应用里一个文件的逐行改动，旁边是所有改过的文件" align="right" width="520" />
 
 #### 提交之前，先看清每处改动
 
@@ -107,7 +115,7 @@ Agent 改了什么，一个文件一个文件看，看完当场提交。
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Orchbee 应用里各个工作区正在运行的服务和它们的端口" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Orchbee 应用里各个工作区正在运行的服务、它们的端口，以及停止服务的按钮" align="left" width="520" />
 
 #### 什么在跑，一看就知道
 
@@ -115,7 +123,15 @@ Agent 启动的服务，按工作区全部列出。忘了关的，在这里停�
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Orchbee 应用里所有分支的提交连成的一张图" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="Orchbee 应用里一个工作区的菜单：可以在三台电脑里选一台，并看到各自空闲的 CPU、内存和磁盘" align="right" width="520" />
+
+#### 其他电脑也能一起用
+
+SSH 能连上的机器都可以加进来，上面的 Agent 也出现在同一个列表里。
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Orchbee 应用里所有分支的提交连成的一张图，和其中一个分支的菜单" align="left" width="520" />
 
 #### 所有分支，一眼看全
 
@@ -123,13 +139,11 @@ Agent 的分支，直接在图上比较、合并、变基。
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Orchbee 应用里这台电脑和另外两台电脑上的工作区和终端" align="left" width="520" />
+### 换成你喜欢的样子
 
-#### 其他电脑也能一起用
+十款浅色、十款深色主题，主题色随你定。白天和晚上可以各用一款。
 
-SSH 能连上的机器都可以加进来，上面的 Agent 也出现在同一个列表里。
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="Orchbee 应用的几种浅色主题" width="838" />
 
 ## 隐私
 

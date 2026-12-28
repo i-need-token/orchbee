@@ -51,23 +51,31 @@ One of your agents is waiting for an answer. In the sidebar, it’s the yellow o
 
 <img src="resources/readme/compare.webp" alt="Left, terminal windows piled on each other, the one that asks something under the others; right, the same agents in Orchbee’s sidebar, that one marked in yellow" width="838" />
 
+### Turn the terminal into a chat
+
+Read your agent’s answers, see the files it changed and approve its commands. The terminal is always one click away.
+
+For now, this works with Antigravity CLI only. Want it for another agent? [Tell us on GitHub](https://github.com/i-need-token/orchbee/issues/21).
+
+<img src="resources/readme/conversation.webp" alt="The Orchbee app: Antigravity CLI as a conversation, with its answer, the files it changed, each change line by line, and a command that waits for approval" width="838" />
+
 ### One prompt, 48 sub-agents at work
 
 Your agent splits a big job and starts the sub-agents itself. Each has a terminal of its own, so you can look in or step in at any time.
 
-<img src="resources/readme/crew.webp" alt="Three lead agents in the Orchbee app, and the 48 sub-agents they started listed under them with their states" width="838" />
+<img src="resources/readme/crew.webp" alt="An agent in the Orchbee app that handed out 48 modules, with the state of each sub-agent under it in the list" width="838" />
 
 ### Close the window. Pick up anywhere.
 
 The agents run in the background on your computer, not in the window. Open them again in the app or in any terminal.
 
-<img src="resources/readme/back.webp" alt="The same agents in the Orchbee app and, after its window is closed, in a terminal" width="838" />
+<img src="resources/readme/back.webp" alt="The same agents in the Orchbee app and in a terminal" width="838" />
 
 ### Everything else, in the same window
 
 Branches, reviews, servers and your other computers, without switching apps.
 
-<img src="resources/readme/worktrees.webp" alt="A new worktree is added to the sidebar of the Orchbee app and Codex starts in it, then a merged one is removed" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="The form for a new worktree in the Orchbee app, over the list of workspaces, each on a branch of its own" align="right" width="520" />
 
 #### Give every job its own branch
 
@@ -75,7 +83,7 @@ Open a Git worktree from the sidebar, and agents never touch each other’s file
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="Codex starts Claude Code with a command, reads its answer and sends it one more line, in two terminals of the Orchbee app" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Two terminals of the Orchbee app: Codex has started Claude Code and Antigravity CLI with one command each, and Claude Code works on its part" align="left" width="520" />
 
 #### Agents can run agents
 
@@ -83,7 +91,7 @@ With one command, an agent starts another, hands it work and reads its answer.
 
 <br clear="both" />
 
-<img src="resources/readme/search.webp" alt="Search in the Orchbee app: a word typed, and the agent, the workspace and the files that match it" align="right" width="520" />
+<img src="resources/readme/search.webp" alt="Search in the Orchbee app: a word typed, and the agents, the workspace and the files that match it" align="right" width="520" />
 
 #### Find anything
 
@@ -91,7 +99,7 @@ Agents, workspaces, files and settings. The agents waiting for you come first.
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="A web page and a file are dragged out of the tab row of the Orchbee app and stand beside and below the agent" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="The Orchbee app while a file’s tab is dragged: the lower half of the web page beside the agent is marked as its new place" align="left" width="520" />
 
 #### Put anything side by side
 
@@ -99,7 +107,7 @@ Agents, files, web pages and terminals are all tabs. Drag one to an edge to spli
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="A changed file and the list of all changes in the Orchbee app" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="The changes to a file, line by line, beside the list of all changed files in the Orchbee app" align="right" width="520" />
 
 #### Read every change before it ships
 
@@ -107,7 +115,7 @@ Go through what an agent changed, file by file, and commit it right there.
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="The servers that run in each workspace in the Orchbee app, with their ports" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="The servers that run in each workspace in the Orchbee app, with their ports and the button that stops one" align="left" width="520" />
 
 #### Know what runs where
 
@@ -115,7 +123,15 @@ Every server your agents started, by workspace. Stop the one you forgot.
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="The commits of all branches as one graph in the Orchbee app" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="The menu of a workspace in the Orchbee app: three computers to choose from, with the CPU, memory and disk each has free" align="right" width="520" />
+
+#### Use your other computers too
+
+Add any machine you reach over SSH. Its agents show up in the same list.
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="The commits of all branches as one graph in the Orchbee app, and the menu of one branch" align="left" width="520" />
 
 #### See every branch
 
@@ -123,13 +139,11 @@ Compare, merge and rebase your agents’ branches right in the graph.
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Workspaces and terminals on this computer and two others in the Orchbee app" align="left" width="520" />
+### Make it look like yours
 
-#### Use your other computers too
+Ten light themes, ten dark ones, and any theme color you like. Use one by day and another by night.
 
-Add any machine you reach over SSH. Its agents show up in the same list.
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="The Orchbee app in several light color themes" width="838" />
 
 ## Privacy
 

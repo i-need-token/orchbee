@@ -51,23 +51,31 @@ Einer Ihrer Agenten wartet auf eine Antwort. In der Seitenleiste ist es der gelb
 
 <img src="resources/readme/compare.webp" alt="Links übereinanderliegende Terminalfenster, das fragende unter den anderen; rechts dieselben Agenten in der Seitenleiste von Orchbee, der fragende gelb markiert" width="838" />
 
+### Aus dem Terminal wird ein Chat
+
+Lesen Sie die Antworten Ihres Agenten, sehen Sie die geänderten Dateien und genehmigen Sie seine Befehle. Das Terminal ist immer nur einen Klick entfernt.
+
+Derzeit funktioniert das nur mit Antigravity CLI. Sie möchten es für einen anderen Agenten? [Sagen Sie es uns auf GitHub](https://github.com/i-need-token/orchbee/issues/21).
+
+<img src="resources/readme/conversation.webp" alt="Die Orchbee-App: Antigravity CLI als Unterhaltung, mit seiner Antwort, den geänderten Dateien, jeder Änderung Zeile für Zeile und einem Befehl, der auf Genehmigung wartet" width="838" />
+
 ### Ein Prompt, 48 Sub-Agenten bei der Arbeit
 
 Ihr Agent teilt eine große Aufgabe auf und startet die Sub-Agenten selbst. Jeder hat sein eigenes Terminal, sodass Sie jederzeit hineinsehen oder eingreifen können.
 
-<img src="resources/readme/crew.webp" alt="Drei leitende Agenten in der Orchbee-App, darunter aufgelistet die 48 Sub-Agenten, die sie gestartet haben, mit ihrem Status" width="838" />
+<img src="resources/readme/crew.webp" alt="Ein Agent in der Orchbee-App, der 48 Module verteilt hat; darunter in der Liste der Status jedes Sub-Agenten" width="838" />
 
 ### Fenster schließen. Überall weitermachen.
 
 Die Agenten laufen im Hintergrund auf Ihrem Computer, nicht im Fenster. Öffnen Sie sie wieder in der App oder in einem beliebigen Terminal.
 
-<img src="resources/readme/back.webp" alt="Dieselben Agenten in der Orchbee-App und, nachdem ihr Fenster geschlossen ist, in einem Terminal" width="838" />
+<img src="resources/readme/back.webp" alt="Dieselben Agenten in der Orchbee-App und in einem Terminal" width="838" />
 
 ### Alles andere im selben Fenster
 
 Branches, Reviews, Server und Ihre anderen Computer, ohne die App zu wechseln.
 
-<img src="resources/readme/worktrees.webp" alt="In der Seitenleiste der Orchbee-App kommt ein neuer Worktree hinzu, und Codex startet darin; danach wird ein bereits gemergter Worktree entfernt" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="Das Formular für einen neuen Worktree in der Orchbee-App, über der Liste der Arbeitsbereiche, jeder auf einem eigenen Branch" align="right" width="520" />
 
 #### Ein eigener Branch für jede Aufgabe
 
@@ -75,7 +83,7 @@ Branches, Reviews, Server und Ihre anderen Computer, ohne die App zu wechseln.
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="In zwei Terminals der Orchbee-App startet Codex mit einem Befehl Claude Code, liest die Antwort und schickt noch eine Zeile hinterher" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Zwei Terminals der Orchbee-App: Codex hat Claude Code und Antigravity CLI mit je einem Befehl gestartet, und Claude Code arbeitet an seinem Teil" align="left" width="520" />
 
 #### Agenten können Agenten steuern
 
@@ -83,7 +91,7 @@ Mit einem Befehl startet ein Agent einen anderen, übergibt ihm Arbeit und liest
 
 <br clear="both" />
 
-<img src="resources/readme/search.webp" alt="Suche in der Orchbee-App: ein eingegebenes Wort und der Agent, der Arbeitsbereich und die Dateien, die dazu passen" align="right" width="520" />
+<img src="resources/readme/search.webp" alt="Die Suche in der Orchbee-App: ein eingetipptes Wort und die dazu passenden Agenten, der Arbeitsbereich und die Dateien" align="right" width="520" />
 
 #### Alles finden
 
@@ -91,7 +99,7 @@ Agenten, Arbeitsbereiche, Dateien und Einstellungen. Agenten, die auf Sie warten
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="Eine Webseite und eine Datei werden aus der Tableiste der Orchbee-App gezogen und stehen dann neben und unter dem Agenten" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="Die Orchbee-App, während der Tab einer Datei gezogen wird: Die untere Hälfte der Webseite neben dem Agenten ist als sein neuer Platz markiert" align="left" width="520" />
 
 #### Alles nebeneinander anordnen
 
@@ -99,7 +107,7 @@ Agenten, Dateien, Webseiten und Terminals: alles Tabs. Ziehen Sie einen an den R
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Eine geänderte Datei und die Liste aller Änderungen in der Orchbee-App" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Die Änderungen an einer Datei, Zeile für Zeile, neben der Liste aller geänderten Dateien in der Orchbee-App" align="right" width="520" />
 
 #### Jede Änderung lesen, bevor sie rausgeht
 
@@ -107,7 +115,7 @@ Gehen Sie Datei für Datei durch, was ein Agent geändert hat, und committen Sie
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Die Server, die in den einzelnen Arbeitsbereichen der Orchbee-App laufen, mit ihren Ports" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Die Server, die in jedem Arbeitsbereich laufen, in der Orchbee-App, mit ihren Ports und der Schaltfläche, die einen stoppt" align="left" width="520" />
 
 #### Wissen, was wo läuft
 
@@ -115,7 +123,15 @@ Alle Server, die Ihre Agenten gestartet haben, nach Arbeitsbereich. Stoppen Sie 
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Die Commits aller Branches in einem Diagramm in der Orchbee-App" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="Das Menü eines Arbeitsbereichs in der Orchbee-App: drei Computer zur Auswahl, jeweils mit freier CPU, freiem Arbeitsspeicher und freiem Datenträgerplatz" align="right" width="520" />
+
+#### Auch Ihre anderen Computer nutzen
+
+Fügen Sie jede Maschine hinzu, die Sie über SSH erreichen. Die Agenten dort erscheinen in derselben Liste.
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Die Commits aller Branches als ein Diagramm in der Orchbee-App und das Menü eines Branches" align="left" width="520" />
 
 #### Alle Branches im Blick
 
@@ -123,13 +139,11 @@ Vergleichen, mergen und rebasen Sie die Branches Ihrer Agenten direkt im Git-Dia
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Arbeitsbereiche und Terminals auf diesem und zwei weiteren Computern in der Orchbee-App" align="left" width="520" />
+### Ganz in Ihrem Stil
 
-#### Auch Ihre anderen Computer nutzen
+Zehn helle Designs, zehn dunkle und jede Designfarbe, die Ihnen gefällt. Nutzen Sie tagsüber eines und nachts ein anderes.
 
-Fügen Sie jede Maschine hinzu, die Sie über SSH erreichen. Die Agenten dort erscheinen in derselben Liste.
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="Die Orchbee-App in mehreren hellen Designs" width="838" />
 
 ## Datenschutz
 

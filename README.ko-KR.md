@@ -51,23 +51,31 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <img src="resources/readme/compare.webp" alt="왼쪽은 겹겹이 쌓인 터미널 창들로, 질문하는 창이 다른 창 아래에 가려져 있음. 오른쪽은 Orchbee의 사이드바에 있는 같은 에이전트들로, 질문하는 에이전트가 노란색으로 표시됨" width="838" />
 
+### 터미널을 대화로 바꾸세요
+
+에이전트의 답변을 읽고, 바뀐 파일을 확인하고, 명령을 승인하세요. 클릭 한 번이면 언제든 터미널로 돌아갑니다.
+
+지금은 Antigravity CLI에서만 사용할 수 있습니다. 다른 에이전트에서도 원하시나요? [GitHub에서 알려 주세요](https://github.com/i-need-token/orchbee/issues/21).
+
+<img src="resources/readme/conversation.webp" alt="Orchbee 앱에서 Antigravity CLI가 대화로 표시되고, 답변, 바뀐 파일, 줄 단위 변경 내용, 승인을 기다리는 명령이 보이는 모습" width="838" />
+
 ### 프롬프트 하나면 하위 에이전트 48개가 일합니다
 
 큰 작업은 에이전트가 직접 나누고 하위 에이전트를 시작합니다. 하위 에이전트마다 자기 터미널이 있어 언제든 들여다보거나 개입할 수 있습니다.
 
-<img src="resources/readme/crew.webp" alt="Orchbee 앱의 리드 에이전트 세 개와, 이들이 시작한 하위 에이전트 48개가 그 아래에 상태와 함께 나열된 모습" width="838" />
+<img src="resources/readme/crew.webp" alt="Orchbee 앱에서 한 에이전트가 모듈 48개를 나눠 주고, 목록의 그 아래에 하위 에이전트의 상태가 하나씩 표시된 모습" width="838" />
 
 ### 창을 닫아도 어디서든 이어집니다
 
 에이전트는 창이 아니라 컴퓨터의 백그라운드에서 실행됩니다. 앱에서든 어느 터미널에서든 다시 열 수 있습니다.
 
-<img src="resources/readme/back.webp" alt="같은 에이전트들이 처음에는 Orchbee 앱에, 창을 닫은 뒤에는 터미널에 표시된 모습" width="838" />
+<img src="resources/readme/back.webp" alt="Orchbee 앱과 터미널에 표시된 같은 에이전트들" width="838" />
 
 ### 나머지 일도 모두 같은 창에서
 
 분기도, 검토도, 서버도, 다른 컴퓨터도 앱을 전환하지 않고 다룰 수 있습니다.
 
-<img src="resources/readme/worktrees.webp" alt="Orchbee 앱의 사이드바에 새 작업 트리가 추가되고 그 안에서 Codex가 시작된 다음, 병합된 작업 트리가 제거되는 모습" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="Orchbee 앱의 작업 영역 목록 위에 새 작업 트리 양식이 열려 있고, 작업 영역마다 자체 분기가 있는 모습" align="right" width="520" />
 
 #### 작업마다 분기 하나씩
 
@@ -75,7 +83,7 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="Orchbee 앱의 두 터미널에서 Codex가 명령으로 Claude Code를 시작하고, 답을 읽은 뒤 한 줄을 더 보내는 모습" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Orchbee 앱의 터미널 두 개. Codex가 명령 하나씩으로 Claude Code와 Antigravity CLI를 시작했고, Claude Code가 맡은 부분을 작업하는 모습" align="left" width="520" />
 
 #### 에이전트가 에이전트를 지휘합니다
 
@@ -83,7 +91,7 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/search.webp" alt="Orchbee 앱의 검색에 단어가 입력되어 있고, 일치하는 에이전트와 작업 영역, 파일이 표시된 모습" align="right" width="520" />
+<img src="resources/readme/search.webp" alt="Orchbee 앱의 검색에 단어를 입력하자 일치하는 에이전트, 작업 영역, 파일이 나온 모습" align="right" width="520" />
 
 #### 무엇이든 찾으세요
 
@@ -91,7 +99,7 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="Orchbee 앱의 탭 표시줄에서 웹 페이지와 파일을 끌어내 에이전트의 옆과 아래에 놓은 모습" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="Orchbee 앱에서 파일 탭을 끄는 중이며, 에이전트 옆 웹 페이지의 아래쪽 절반이 놓일 자리로 표시된 모습" align="left" width="520" />
 
 #### 무엇이든 나란히 놓으세요
 
@@ -99,7 +107,7 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Orchbee 앱에 변경된 파일과 전체 변경 내용 목록이 표시된 모습" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Orchbee 앱에서 바뀐 파일 전체 목록 옆에 한 파일의 변경 내용이 줄 단위로 표시된 모습" align="right" width="520" />
 
 #### 배포하기 전에 모든 변경 내용을 확인하세요
 
@@ -107,7 +115,7 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Orchbee 앱에 각 작업 영역에서 실행 중인 서버와 그 포트가 표시된 모습" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Orchbee 앱에 작업 영역별로 실행 중인 서버와 포트, 서버를 중지하는 버튼이 표시된 모습" align="left" width="520" />
 
 #### 무엇이 어디서 실행되는지 바로 확인하세요
 
@@ -115,7 +123,15 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Orchbee 앱에 모든 분기의 커밋이 하나의 그래프로 표시된 모습" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="Orchbee 앱의 작업 영역 메뉴에서 컴퓨터 세 대 중 하나를 고를 수 있고, 컴퓨터마다 여유 CPU, 메모리, 디스크가 표시된 모습" align="right" width="520" />
+
+#### 다른 컴퓨터도 함께 쓰세요
+
+SSH로 연결할 수 있는 머신은 무엇이든 추가할 수 있습니다. 그 머신의 에이전트도 같은 목록에 나타납니다.
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Orchbee 앱에서 모든 분기의 커밋이 하나의 그래프로 표시되고, 한 분기의 메뉴가 열린 모습" align="left" width="520" />
 
 #### 모든 분기를 한눈에 보세요
 
@@ -123,13 +139,11 @@ Orchbee는 30개가 넘는 에이전트 CLI를 인식하고, 각각의 상태를
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Orchbee 앱에 이 컴퓨터와 다른 컴퓨터 두 대의 작업 영역과 터미널이 표시된 모습" align="left" width="520" />
+### 내 취향대로 꾸미세요
 
-#### 다른 컴퓨터도 함께 쓰세요
+밝은 테마 10개, 어두운 테마 10개, 그리고 원하는 테마 색. 낮과 밤에 서로 다른 테마를 쓸 수도 있습니다.
 
-SSH로 연결할 수 있는 머신은 무엇이든 추가할 수 있습니다. 그 머신의 에이전트도 같은 목록에 나타납니다.
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="여러 밝은 색 테마를 적용한 Orchbee 앱의 모습" width="838" />
 
 ## 개인 정보 보호
 

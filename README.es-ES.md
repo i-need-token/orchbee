@@ -51,23 +51,31 @@ Uno de tus agentes está esperando una respuesta. En la barra lateral, es el ama
 
 <img src="resources/readme/compare.webp" alt="A la izquierda, ventanas de terminal amontonadas, con la que hace una pregunta tapada por las demás; a la derecha, los mismos agentes en la barra lateral de Orchbee, con el que pregunta marcado en amarillo" width="838" />
 
+### Convierte el terminal en un chat
+
+Lee las respuestas de tu agente, mira qué archivos ha cambiado y aprueba sus comandos. El terminal siempre está a un clic.
+
+De momento, solo funciona con Antigravity CLI. ¿Lo quieres para otro agente? [Dínoslo en GitHub](https://github.com/i-need-token/orchbee/issues/21).
+
+<img src="resources/readme/conversation.webp" alt="La aplicación Orchbee: Antigravity CLI en forma de conversación, con su respuesta, los archivos que ha cambiado, cada cambio línea por línea y un comando que espera aprobación" width="838" />
+
 ### Un prompt, 48 subagentes trabajando
 
 Tu agente divide los trabajos grandes e inicia él mismo los subagentes. Cada uno tiene su propio terminal, así que puedes echar un vistazo o intervenir cuando quieras.
 
-<img src="resources/readme/crew.webp" alt="Tres agentes principales en la aplicación Orchbee y, en una lista debajo de ellos, los 48 subagentes que han iniciado, con sus estados" width="838" />
+<img src="resources/readme/crew.webp" alt="Un agente en la aplicación Orchbee que ha repartido 48 módulos, con el estado de cada subagente debajo de él en la lista" width="838" />
 
 ### Cierra la ventana. Continúa donde quieras.
 
 Los agentes se ejecutan en segundo plano en tu ordenador, no en la ventana. Vuelve a abrirlos en la aplicación o en cualquier terminal.
 
-<img src="resources/readme/back.webp" alt="Los mismos agentes en la aplicación Orchbee y, tras cerrar su ventana, en un terminal" width="838" />
+<img src="resources/readme/back.webp" alt="Los mismos agentes en la aplicación Orchbee y en un terminal" width="838" />
 
 ### Todo lo demás, en la misma ventana
 
 Ramas, revisiones, servidores y tus otros ordenadores, sin cambiar de aplicación.
 
-<img src="resources/readme/worktrees.webp" alt="Se añade un árbol de trabajo nuevo a la barra lateral de la aplicación Orchbee y Codex se inicia en él; después se quita otro ya combinado" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="El formulario de un árbol de trabajo nuevo en la aplicación Orchbee, sobre la lista de espacios de trabajo, cada uno en su propia rama" align="right" width="520" />
 
 #### Dale a cada tarea su propia rama
 
@@ -75,7 +83,7 @@ Abre un árbol de trabajo de Git desde la barra lateral y ningún agente tocará
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="Codex inicia Claude Code con un comando, lee su respuesta y le envía una línea más, en dos terminales de la aplicación Orchbee" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Dos terminales de la aplicación Orchbee: Codex ha iniciado Claude Code y Antigravity CLI con un comando para cada uno, y Claude Code trabaja en su parte" align="left" width="520" />
 
 #### Un agente puede dirigir a otros
 
@@ -83,7 +91,7 @@ Con un solo comando, un agente inicia otro, le pasa trabajo y lee su respuesta.
 
 <br clear="both" />
 
-<img src="resources/readme/search.webp" alt="La búsqueda en la aplicación Orchbee: una palabra escrita y el agente, el espacio de trabajo y los archivos que coinciden con ella" align="right" width="520" />
+<img src="resources/readme/search.webp" alt="La búsqueda en la aplicación Orchbee: una palabra escrita y los agentes, el espacio de trabajo y los archivos que coinciden con ella" align="right" width="520" />
 
 #### Encuentra lo que sea
 
@@ -91,7 +99,7 @@ Agentes, espacios de trabajo, archivos y configuración. Los agentes que te espe
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="Una página web y un archivo se arrastran fuera de la barra de pestañas de la aplicación Orchbee y quedan al lado y debajo del agente" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="La aplicación Orchbee mientras se arrastra la pestaña de un archivo: la mitad inferior de la página web situada junto al agente aparece marcada como su nuevo sitio" align="left" width="520" />
 
 #### Pon lo que quieras lado a lado
 
@@ -99,7 +107,7 @@ Agentes, archivos, páginas web y terminales: todo son pestañas. Arrastra una a
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Un archivo modificado y la lista de todos los cambios en la aplicación Orchbee" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Los cambios de un archivo, línea por línea, junto a la lista de todos los archivos cambiados en la aplicación Orchbee" align="right" width="520" />
 
 #### Revisa cada cambio antes de publicarlo
 
@@ -107,7 +115,7 @@ Repasa archivo por archivo lo que ha cambiado un agente y confirma los cambios a
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Los servidores en ejecución de cada espacio de trabajo en la aplicación Orchbee, con sus puertos" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Los servidores en ejecución en cada espacio de trabajo en la aplicación Orchbee, con sus puertos y el botón para detener uno" align="left" width="520" />
 
 #### Controla qué se ejecuta y dónde
 
@@ -115,7 +123,15 @@ Todos los servidores que han iniciado tus agentes, por espacio de trabajo. Deté
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Las confirmaciones de todas las ramas en un solo gráfico en la aplicación Orchbee" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="El menú de un espacio de trabajo en la aplicación Orchbee: tres ordenadores para elegir, con la CPU, la memoria y el disco que tiene libres cada uno" align="right" width="520" />
+
+#### Usa también tus otros ordenadores
+
+Añade cualquier máquina a la que accedas por SSH. Sus agentes aparecen en la misma lista.
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Las confirmaciones de todas las ramas en un solo gráfico en la aplicación Orchbee y el menú de una rama" align="left" width="520" />
 
 #### Todas las ramas, a la vista
 
@@ -123,13 +139,11 @@ Compara, combina y cambia de base las ramas de tus agentes en el propio gráfico
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Espacios de trabajo y terminales de este ordenador y de otros dos en la aplicación Orchbee" align="left" width="520" />
+### Dale tu propio estilo
 
-#### Usa también tus otros ordenadores
+Diez temas claros, diez oscuros y el color del tema que quieras. Usa uno de día y otro de noche.
 
-Añade cualquier máquina a la que accedas por SSH. Sus agentes aparecen en la misma lista.
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="La aplicación Orchbee con varios temas claros" width="838" />
 
 ## Privacidad
 

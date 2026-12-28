@@ -51,23 +51,31 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <img src="resources/readme/compare.webp" alt="左邊是層層疊疊的終端機視窗，正在提問的那個被壓在下面；右邊是 Orchbee 側邊欄中同樣的代理程式，提問的那個以黃色標示" width="838" />
 
+### 把終端機變成對話
+
+代理程式的回答、改過的檔案一目了然，要執行的命令直接核准。終端機隨時按一下就能切回。
+
+目前只支援 Antigravity CLI。希望其他代理程式也能這樣用？[到 GitHub 告訴我們](https://github.com/i-need-token/orchbee/issues/21)。
+
+<img src="resources/readme/conversation.webp" alt="Orchbee 應用程式：以對話呈現的 Antigravity CLI，有它的回答、改過的檔案、逐行的變更，以及一個等待核准的命令" width="838" />
+
 ### 一個提示，48 個子代理程式開工
 
 碰到大工程，你的代理程式會自行拆分，再啟動子代理程式分頭進行。每個子代理程式都有自己的終端機，你隨時可以進去查看或介入。
 
-<img src="resources/readme/crew.webp" alt="Orchbee 應用程式中有三個領頭的代理程式，下方列出它們啟動的 48 個子代理程式及各自的狀態" width="838" />
+<img src="resources/readme/crew.webp" alt="Orchbee 應用程式中，一個代理程式分派出 48 個模組，清單中它的下方是每個子代理程式的狀態" width="838" />
 
 ### 關掉視窗，到哪都能接著做
 
 代理程式是在你電腦的背景執行，而不是在視窗裡。從應用程式或任何終端機都能重新開啟。
 
-<img src="resources/readme/back.webp" alt="同一批代理程式先顯示在 Orchbee 應用程式中，關閉視窗後又顯示在終端機中" width="838" />
+<img src="resources/readme/back.webp" alt="同一批代理程式，分別顯示在 Orchbee 應用程式和終端機中" width="838" />
 
 ### 其他大小事，也都在同一個視窗
 
 看分支、審閱變更、管理伺服器、使用其他電腦，都不必切換應用程式。
 
-<img src="resources/readme/worktrees.webp" alt="Orchbee 應用程式的側邊欄中新增了一個工作樹，Codex 在其中啟動，接著移除了一個已合併的工作樹" align="right" width="520" />
+<img src="resources/readme/worktrees.webp" alt="Orchbee 應用程式中建立工作樹的表單，後方是工作區清單，每個工作區各在自己的分支上" align="right" width="520" />
 
 #### 每件工作都有自己的分支
 
@@ -75,7 +83,7 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/commands.webp" alt="在 Orchbee 應用程式的兩個終端機中，Codex 用一個命令啟動 Claude Code，讀取它的回答，再補上一句" align="left" width="520" />
+<img src="resources/readme/commands.webp" alt="Orchbee 應用程式的兩個終端機：Codex 各用一個命令啟動了 Claude Code 和 Antigravity CLI，Claude Code 正在處理分到的部分" align="left" width="520" />
 
 #### 代理程式也能指揮代理程式
 
@@ -91,7 +99,7 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/tabs.webp" alt="從 Orchbee 應用程式的分頁列拖出一個網頁和一個檔案，分別放在代理程式的旁邊和下方" align="left" width="520" />
+<img src="resources/readme/tabs.webp" alt="在 Orchbee 應用程式中拖曳一個檔案分頁：代理程式旁那個網頁的下半部已標示為它的新位置" align="left" width="520" />
 
 #### 什麼都能並排
 
@@ -99,7 +107,7 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/review.webp" alt="Orchbee 應用程式中一個已變更的檔案，以及所有變更的清單" align="right" width="520" />
+<img src="resources/readme/review.webp" alt="Orchbee 應用程式中一個檔案的逐行變更，旁邊是所有已變更檔案的清單" align="right" width="520" />
 
 #### 上線之前，看過每一處變更
 
@@ -107,7 +115,7 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/ports.webp" alt="Orchbee 應用程式中，各工作區正在執行的伺服器及其連接埠" align="left" width="520" />
+<img src="resources/readme/ports.webp" alt="Orchbee 應用程式中各工作區正在執行的伺服器及其連接埠，以及停止伺服器的按鈕" align="left" width="520" />
 
 #### 什麼在哪裡執行，一清二楚
 
@@ -115,7 +123,15 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/graph.webp" alt="Orchbee 應用程式中，所有分支的提交畫成一張圖形" align="right" width="520" />
+<img src="resources/readme/machines.webp" alt="Orchbee 應用程式中一個工作區的選單：有三台電腦可選，並顯示各自可用的 CPU、記憶體和磁碟" align="right" width="520" />
+
+#### 其他電腦也能一起用
+
+能用 SSH 連上的機器都可以新增，上面的代理程式會列在同一份清單裡。
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Orchbee 應用程式中，所有分支的提交畫成一張圖形，並開著一個分支的選單" align="left" width="520" />
 
 #### 所有分支，一覽無遺
 
@@ -123,13 +139,11 @@ Orchbee 可辨識 30 多種代理程式 CLI，讓你一眼看出每個代理程�
 
 <br clear="both" />
 
-<img src="resources/readme/machines.webp" alt="Orchbee 應用程式中，這台電腦和另外兩台電腦上的工作區與終端機" align="left" width="520" />
+### 換成你的風格
 
-#### 其他電腦也能一起用
+淺色和深色佈景主題各十款，主題色彩隨你選。白天用一款，晚上換一款。
 
-能用 SSH 連上的機器都可以新增，上面的代理程式會列在同一份清單裡。
-
-<br clear="both" />
+<img src="resources/readme/themes.webp" alt="Orchbee 應用程式的幾款淺色佈景主題" width="838" />
 
 ## 隱私權
 
