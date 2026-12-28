@@ -7,6 +7,14 @@
 		"title": "A file's changes without leaving the conversation",
 		"text": "Press a changed file, or a step that changed one, and its changes open in a card right there. The conversation stays where it is, and you can go on writing."
 	},
+	"conversation-links": {
+		"title": "Links and files in a conversation",
+		"text": "Click a link or a file name, and a small bar lets you open it in Orchbee, open it in your system’s browser, or copy it. The same bar in the terminal copies now too."
+	},
+	"conversation-exit": {
+		"title": "Ctrl+C in a conversation",
+		"text": "Press it twice to exit the Agent, as in its terminal. The first press stops what the Agent is doing or, when it is doing nothing, says that the next one exits. Enter opens it again."
+	},
 	"view-change": {
 		"title": "The terminal turns into the conversation, and back",
 		"text": "Press **Conversation** or **Terminal** at the top of the Panel: the letters break into fine grains in your theme color and settle as the other view. Where your system asks for less motion, the views change plainly."
@@ -39,6 +47,12 @@
 	},
 	"waiting-message": {
 		"text": "A message that waits for the turn to end always comes back into the input box when you stop the turn. Before, it was sometimes lost."
+	},
+	"early-stop": {
+		"text": "A message you stop right after sending it no longer shows as still being worked on."
+	},
+	"message-while-opening": {
+		"text": "A message you send while a new or an earlier conversation opens goes to that conversation. Before, Enter did nothing then."
 	},
 	"child-terminal-files": {
 		"text": "Files open from a child terminal that runs on another machine than its main terminal. Before, their Tab said that the terminal had closed."

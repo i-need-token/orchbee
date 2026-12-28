@@ -11,6 +11,14 @@
 			"kind": "new"
 		},
 		{
+			"id": "conversation-links",
+			"kind": "new"
+		},
+		{
+			"id": "conversation-exit",
+			"kind": "new"
+		},
+		{
 			"id": "view-change",
 			"kind": "new"
 		},
@@ -48,6 +56,14 @@
 		},
 		{
 			"id": "waiting-message",
+			"kind": "fixed"
+		},
+		{
+			"id": "early-stop",
+			"kind": "fixed"
+		},
+		{
+			"id": "message-while-opening",
 			"kind": "fixed"
 		},
 		{
