@@ -10,9 +10,11 @@ const MAXIMUM_PROCESS_TEXT_UTF16_UNITS = 4096;
 const pid = z.number().int().min(1).max(0xffff_ffff);
 const text = z
 	.string()
-	.max(MAXIMUM_PROCESS_TEXT_UTF16_UNITS)
 	.refine(
-		(value) => !containsUnpairedSurrogate(value) && !value.includes('\0'),
+		(value) =>
+			value.length <= MAXIMUM_PROCESS_TEXT_UTF16_UNITS &&
+			!containsUnpairedSurrogate(value) &&
+			!value.includes('\0'),
 		'Invalid process text',
 	);
 
