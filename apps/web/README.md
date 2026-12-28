@@ -379,7 +379,8 @@ keeps URL activation within the `http`/`https`/`mailto` policy. Where the window
 `http` or `https` address opens where `terminal.open_links` sends it, in the window's Peek or the
 system browser, on the terminal's machine; an address only that machine reaches opens in the Peek.
 A detected file target opens in the file overlay where the window offers the File Bar, and stays
-inert elsewhere.
+inert elsewhere. A click without the modifier shows [what can be done with the
+link](docs/workbench.md#links), a copy of it among that, and leaves the keys with the terminal.
 The prepared Workbench Action revalidates the complete context immediately before selecting its
 environment-owned effect. A changed context settles as a localized blocked result without opening
 the stale target. Command-click on Apple platforms or Control-click elsewhere uses the same typed

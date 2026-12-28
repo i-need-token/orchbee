@@ -202,6 +202,11 @@ export class ConversationViewport {
 		return this.#atEnd && this.#pinned === null;
 	}
 
+	/** The row that keeps its place until `unpin`, by its key; null for none. */
+	get pinned(): string | null {
+		return this.#pinned;
+	}
+
 	/** How far the person scrolled the list since it showed, whichever the way, in CSS pixels. */
 	get travelled(): number {
 		return this.#travelled;

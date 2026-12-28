@@ -1,12 +1,13 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import type { ConversationSource } from '../../../../../../../agent-conversation-model';
 import {
 	type StepRow,
 	withoutDirectionControls,
 } from '../../../../../../../agent-conversation-policy';
+import { linkEvents } from '../../../../../../../link-bar';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { OutputCutNote } from '../../../output-cut-note/OutputCutNote';
 import { OutputLines } from '../../../output-lines/OutputLines';
@@ -27,13 +28,10 @@ function domainOf(url: string): string | null {
 }
 
 function Source({ source }: { readonly source: ConversationSource }): ReactNode {
-	const { ports } = useConversationView();
+	const { followLink } = useConversationView();
 	const domain = domainOf(source.url);
 	const title = source.title === null || source.title.trim() === '' ? null : source.title;
-	const follow = (event: KeyboardEvent | MouseEvent): void => {
-		event.preventDefault();
-		ports.openLink(source.url);
-	};
+	const events = linkEvents((choice) => followLink(source.url, choice));
 	return (
 		<li className={styles['source']}>
 			<ProductIcon name='globe' size='menu-leading' />
@@ -42,14 +40,10 @@ function Source({ source }: { readonly source: ConversationSource }): ReactNode 
 					className={styles['link']}
 					draggable={false}
 					href={source.url}
-					onAuxClick={(event) => {
-						if (event.button === 1) follow(event);
-					}}
-					onClick={follow}
-					// Chromium starts scrolling on a middle press before the click that follows the link.
-					onMouseDown={(event) => {
-						if (event.button === 1) event.preventDefault();
-					}}
+					onAuxClick={events.onAuxClick}
+					onClick={events.onClick}
+					onKeyDown={events.onKeyDown}
+					onMouseDown={events.onMouseDown}
 				>
 					{withoutDirectionControls(title ?? domain ?? source.url)}
 				</a>
@@ -58,10 +52,10 @@ function Source({ source }: { readonly source: ConversationSource }): ReactNode 
 					className={styles['link']}
 					role='link'
 					tabIndex={0}
-					onClick={follow}
-					onKeyDown={(event) => {
-						if (event.key === 'Enter') follow(event);
-					}}
+					onAuxClick={events.onAuxClick}
+					onClick={events.onClick}
+					onKeyDown={events.onKeyDown}
+					onMouseDown={events.onMouseDown}
 				>
 					{withoutDirectionControls(title ?? domain ?? source.url)}
 				</a>
@@ -74,8 +68,8 @@ function Source({ source }: { readonly source: ConversationSource }): ReactNode 
 }
 
 /**
- * The pages a web step found or opened, a line each with its title and whose page it is, each of
- * which opens; what the step fetched from them stays folded until someone shows it.
+ * The pages a web step found or opened, a line each with a link of its title and whose page it is;
+ * what the step fetched from them stays folded until someone shows it.
  */
 export function SourceList({ row }: SourceListProps): ReactNode {
 	const intl = useOrchbeeIntl();

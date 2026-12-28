@@ -11,6 +11,7 @@ import type { ConversationContents } from '../../../ConversationContents';
 import type { ConversationLinks } from '../../../ConversationLinks';
 import type { ConversationOutbox } from '../../../ConversationOutbox';
 import type { ShownChanges } from '../../../ShownChanges';
+import type { LinkChoice } from '../../../../link-bar';
 import type {
 	ChangesRow,
 	ConversationRow,
@@ -35,6 +36,10 @@ export interface ConversationViewCapabilities {
 	readonly markdown: MarkdownMessageComponent | null;
 	readonly messagePorts: MarkdownMessagePorts;
 	readonly ports: AgentConversationViewPorts;
+	/** Shows what the name of a file or a folder offers, or opens the file at once, as it was chosen. */
+	readonly followFile: (path: string, choice: LinkChoice) => void;
+	/** Shows what a link offers, or opens what it names at once, as it was chosen. */
+	readonly followLink: (href: string, choice: LinkChoice) => void;
 	/** What the Agent takes from the person now, as the feed gives it. */
 	readonly actions: Partial<ConversationActions>;
 	/** The Agent the conversation is with, whose setting values the view writes in Orchbee's words. */

@@ -49,25 +49,40 @@ export interface TerminalFileLinkPlace {
 	readonly workspaceId: string;
 }
 
+/** What following a link comes to. */
+interface LinkEnd {
+	/** True for a file, which opens, false for a folder or nothing; null where it cannot be told. */
+	readonly file: boolean | null;
+	/**
+	 * The whole path, as the machine writes it, of the file or the folder, or of what a path written
+	 * whole names where neither is there; null where it cannot be told.
+	 */
+	readonly path: string | null;
+}
+
+const UNKNOWN: LinkEnd = { file: null, path: null };
+const NOTHING: LinkEnd = { file: false, path: null };
+
 /**
- * Whether following a link would open a file, from what its places were stated as in the order
- * following it tries them, as `openTerminalFileLink` decides: the first file opens, and a folder
- * ends the lookup with nothing opened. A failure that leaves a place unknown leaves the answer
- * unknown, unless a later place is a file.
+ * What following a link comes to, from what its places were stated as in the order following it
+ * tries them, as `openTerminalFileLink` decides: the first file opens, and a folder ends the lookup
+ * with nothing opened. A failure that leaves a place unknown leaves the answer unknown, unless a
+ * later place is a file.
  */
-function opensFile(items: readonly FileStatItem[]): boolean | null {
-	let unknown = false;
+function linkEnd(items: readonly FileStatItem[]): LinkEnd {
+	let end = NOTHING;
 	for (const item of items) {
+		const { path } = item;
 		if (item.kind === 'entry') {
-			if (item.entry.type === 'file') return true;
-			if (item.entry.type === 'directory') return false;
+			if (item.entry.type === 'file') return { file: true, path };
+			if (item.entry.type === 'directory') return { file: false, path };
 		} else if (item.error.code === 'is-directory') {
-			return false;
+			return { file: false, path };
 		} else if (!NO_FILE_CODES.has(item.error.code)) {
-			unknown = true;
+			end = UNKNOWN;
 		}
 	}
-	return unknown ? null : false;
+	return end;
 }
 
 /** A session the probe holds, with the root and path rules its root stream last sent. */
@@ -112,14 +127,14 @@ class ProbeSession {
 
 /**
  * Whether the file a terminal file link names exists, asked while the pointer rests on the link so
- * that a terminal shows a link only where following it opens a file. It states the places following
- * the link would try, in one request on the machine of the link's files, wherever they lie, and
- * grants none of them. An answer holds a little while, a file found longer than a path where none
- * is yet; a session it opened stays open a little after its last question. `clear` lets everything
- * go, and the probe asks again after it.
+ * that a terminal shows a link only where following it opens a file, and where that file is, for a
+ * copy of its path. It states the places following the link would try, in one request on the machine
+ * of the link's files, wherever they lie, and grants none of them. An answer holds a little while, a
+ * file found longer than a path where none is yet; a session it opened stays open a little after its
+ * last question. `clear` lets everything go, and the probe asks again after it.
  */
 export class TerminalFileLinkProbe {
-	readonly #answers = new Map<string, { readonly file: boolean; readonly until: number }>();
+	readonly #answers = new Map<string, { readonly end: LinkEnd; readonly until: number }>();
 	#registry: FileSessionRegistry | null = null;
 	readonly #sessions = new Map<string, ProbeSession>();
 
@@ -130,11 +145,30 @@ export class TerminalFileLinkProbe {
 		target: WorkbenchTerminalFileTarget,
 		signal: AbortSignal,
 	): Promise<boolean | null> {
+		return (await this.#endOf(registry, place, target, signal)).file;
+	}
+
+	/** The whole path of what following the link comes to, as `LinkEnd` tells it. */
+	async wholePath(
+		registry: FileSessionRegistry,
+		place: TerminalFileLinkPlace,
+		target: WorkbenchTerminalFileTarget,
+		signal: AbortSignal,
+	): Promise<string | null> {
+		return (await this.#endOf(registry, place, target, signal)).path;
+	}
+
+	async #endOf(
+		registry: FileSessionRegistry,
+		place: TerminalFileLinkPlace,
+		target: WorkbenchTerminalFileTarget,
+		signal: AbortSignal,
+	): Promise<LinkEnd> {
 		if (registry !== this.#registry) this.clear();
 		this.#registry = registry;
 		const answer = `${place.presentationId}\u0000${target.path}`;
 		const known = this.#answers.get(answer);
-		if (known !== undefined && known.until > Date.now()) return known.file;
+		if (known !== undefined && known.until > Date.now()) return known.end;
 		this.#answers.delete(answer);
 		const key = place.terminal ?? place.workspaceId;
 		let session = this.#sessions.get(key);
@@ -144,17 +178,18 @@ export class TerminalFileLinkProbe {
 		}
 		clearTimeout(session.linger);
 		try {
-			const file = await this.#look(session, place, target.path, signal);
-			if (file === null || signal.aborted || this.#sessions.get(key) !== session) return null;
+			const end = await this.#look(session, place, target.path, signal);
+			if (signal.aborted || this.#sessions.get(key) !== session) return UNKNOWN;
+			if (end.file === null) return end;
 			this.#answers.set(answer, {
-				file,
-				until: Date.now() + (file ? FILE_FOUND_MS : NO_FILE_FOUND_MS),
+				end,
+				until: Date.now() + (end.file ? FILE_FOUND_MS : NO_FILE_FOUND_MS),
 			});
 			for (const oldest of this.#answers.keys()) {
 				if (this.#answers.size <= MOST_ANSWERS) break;
 				this.#answers.delete(oldest);
 			}
-			return file;
+			return end;
 		} finally {
 			if (this.#sessions.get(key) === session) {
 				clearTimeout(session.linger);
@@ -180,24 +215,25 @@ export class TerminalFileLinkProbe {
 		place: TerminalFileLinkPlace,
 		path: string,
 		signal: AbortSignal,
-	): Promise<boolean | null> {
+	): Promise<LinkEnd> {
+		const relative = isRelativeLinkPath(path);
 		// The Server reads where the terminal stands while the session sends its root.
-		const standing = isRelativeLinkPath(path)
-			? place.terminalDirectory().catch(() => null)
-			: Promise.resolve(null);
+		const standing = relative ? place.terminalDirectory().catch(() => null) : Promise.resolve(null);
 		const facts = session.facts ?? (await readFileSnapshot(session.session, signal));
-		if (facts === null || signal.aborted) return null;
+		if (facts === null || signal.aborted) return UNKNOWN;
 		const paths = await terminalLinkPaths(path, {
 			home: () => session.home(),
 			root: facts.root.state === 'present' ? facts.root.path : null,
 			rules: facts.rules,
 			standing,
 		});
-		if (signal.aborted) return null;
+		if (signal.aborted) return UNKNOWN;
 		// Following a link into a home folder nobody may ask for opens nothing.
-		if (paths === null) return mayTellHome(session.session) ? null : false;
-		if (paths.length === 0) return false;
+		if (paths === null) return mayTellHome(session.session) ? UNKNOWN : NOTHING;
+		if (paths.length === 0) return NOTHING;
 		const stated = await session.session.tree.statTerminalLink(paths, signal);
-		return stated.kind === 'error' ? null : opensFile(stated.value);
+		const end = stated.kind === 'error' ? UNKNOWN : linkEnd(stated.value);
+		// A path written whole names one place, whether or not something is there.
+		return end.path !== null || relative ? end : { file: end.file, path: paths[0] ?? null };
 	}
 }

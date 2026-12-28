@@ -1,6 +1,9 @@
 import { defineMessages } from 'react-intl';
 
 import { enUSProjectedTerminalMessages } from '../locales';
+import { createMessageDescriptorFactory } from './createMessageDescriptorFactory';
+
+const message = createMessageDescriptorFactory(enUSProjectedTerminalMessages);
 
 export const projectedTerminalMessages = defineMessages({
 	actionCategory: message('terminal.projected.action.category'),
@@ -62,9 +65,19 @@ export const projectedTerminalMessages = defineMessages({
 	progressLabel: message('terminal.projected.progress.label'),
 	commandCompletedTitle: message('terminal.projected.commandCompleted.title'),
 	commandCompletedBody: message('terminal.projected.commandCompleted.body'),
+	linkActions: message(
+		'terminal.projected.link.actions',
+		'Accessible name of the small bar of buttons a chosen link shows, which opens the link or copies it.',
+	),
 	linkBlocked: message('terminal.projected.link.blocked'),
+	linkCopied: message(
+		'terminal.projected.link.copied',
+		'Takes the place of Copy link, Copy path or Copy email address for a moment once it has copied.',
+	),
 	linkCopy: message('terminal.projected.link.copy'),
+	linkCopyEmail: message('terminal.projected.link.copyEmail'),
 	linkCopyFailed: message('terminal.projected.link.copyFailed'),
+	linkCopyPath: message('terminal.projected.link.copyPath'),
 	linkFailed: message('terminal.projected.link.failed'),
 	linkFileMissing: message('terminal.projected.link.fileMissing'),
 	linkFileOutside: message('terminal.projected.link.fileOutside'),
@@ -173,10 +186,3 @@ export const projectedTerminalMessages = defineMessages({
 	useRegex: message('terminal.projected.find.useRegex'),
 	wholeWord: message('terminal.projected.find.wholeWord'),
 });
-
-function message(id: keyof typeof enUSProjectedTerminalMessages): {
-	defaultMessage: string;
-	id: string;
-} {
-	return { defaultMessage: enUSProjectedTerminalMessages[id], id };
-}

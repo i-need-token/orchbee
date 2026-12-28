@@ -338,7 +338,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'Zwischenablage, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Kopiert Text, sobald Sie die Auswahl abgeschlossen haben.',
-	'terminal.settings.page.openLinks.label': 'Terminallinks öffnen',
 	'terminal.settings.page.openLinks.orchbee': 'In Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Lokale Adressen in Orchbee, andere im Systembrowser',

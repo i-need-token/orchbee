@@ -30,6 +30,9 @@ interface UseWorkbenchTerminalFileLinksOptions {
 	readonly workspaceId: string | null;
 }
 
+/** How long the whole path of what a link names is looked for, well past who waits for it, in ms. */
+const WHOLE_PATH_MS = 5_000;
+
 const CANCELLED: WorkbenchTerminalFileOpenResult = { kind: 'cancelled' };
 
 function failed(code: string): WorkbenchTerminalFileOpenResult {
@@ -41,9 +44,10 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  * overlay, as `openTerminalFileLink` does it, from the files of the machine that runs the terminal.
  * That code loads as its own chunk the first time a link is followed, and a chunk that fails to load
  * fails the link as a file that cannot open does. While the pointer rests on a link,
- * `TerminalFileLinkProbe` asks whether following it would open a file. `TerminalFileFinder` lists the
- * files under where a terminal stands for the conversation of the Agent it runs, and
- * `readTerminalPicture`, in a chunk of its own too, reads the pictures that conversation names.
+ * `TerminalFileLinkProbe` asks whether following it would open a file, and tells where that file is
+ * once its path may be copied. `TerminalFileFinder` lists the files under where a terminal stands for
+ * the conversation of the Agent it runs, and `readTerminalPicture`, in a chunk of its own too, reads
+ * the pictures that conversation names.
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
@@ -97,6 +101,16 @@ export function useWorkbenchTerminalFileLinks({
 			return probes.probe(sessions, placeOf(terminal, workspaceId), target, signal);
 		},
 	);
+	const wholePath = useMemoizedFn(
+		async (
+			terminal: WorkbenchPanelTerminal,
+			target: WorkbenchTerminalFileTarget,
+		): Promise<string | null> => {
+			if (sessions === null || workspaceId === null) return null;
+			const signal = AbortSignal.timeout(WHOLE_PATH_MS);
+			return probes.wholePath(sessions, placeOf(terminal, workspaceId), target, signal);
+		},
+	);
 	const find = useMemoizedFn(
 		async (
 			terminal: WorkbenchPanelTerminal,
@@ -126,8 +140,8 @@ export function useWorkbenchTerminalFileLinks({
 		},
 	);
 	const links = React.useMemo(
-		() => ({ find, open, probe, readImage }),
-		[find, open, probe, readImage],
+		() => ({ find, open, probe, readImage, wholePath }),
+		[find, open, probe, readImage, wholePath],
 	);
 	return sessions === null ? undefined : links;
 }

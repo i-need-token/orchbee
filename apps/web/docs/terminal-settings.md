@@ -452,7 +452,7 @@ snapshot arrives.
 Navigation and search expose only categories and rows whose required capabilities are present: the
 Terminal category needs at least one of its controls, Notifications needs the feedback
 controller, File Bar needs a window that offers the File Bar, and the Agents' Web pages switch and
-Selection and keys' Open terminal links need a Session whose handshake lists `workbench-web-pages`. Roadmap-only controls remain
+Selection and keys' Open links need a Session whose handshake lists `workbench-web-pages`. Roadmap-only controls remain
 absent: a File Bar row shows only once the settings registry marks its key for the page, which the
 key's feature does when it ships.
 About holds the version, the update control and the ways to what each version changed and to

@@ -106,6 +106,14 @@ export interface WorkbenchPanelTerminalFileLinks {
 		signal: AbortSignal,
 	) => Promise<boolean | null>;
 	/**
+	 * The whole path, as its machine writes it, of what a link names: of the file following it opens or
+	 * the folder it comes to; null where that cannot be told.
+	 */
+	readonly wholePath: (
+		terminal: WorkbenchPanelTerminal,
+		target: WorkbenchTerminalFileTarget,
+	) => Promise<string | null>;
+	/**
 	 * The files and folders under where the terminal stands whose paths match `query`, the best first,
 	 * for the conversation of the Agent it runs to name after `@`; for an empty query, those of `named`
 	 * that are there, by paths from there or whole ones, and then what the folder itself holds. Null
@@ -230,6 +238,13 @@ export interface WorkbenchTerminalSurfaceProps {
 	 * terminal's own links do; its presence as the terminal starts decides.
 	 */
 	readonly webLinks?: WorkbenchTerminalWebLinks | undefined;
+	/**
+	 * The whole path of what a file link names, as its machine writes it, which copying it from the
+	 * link's bar gives; null where it cannot be told. Absent where nothing can tell.
+	 */
+	readonly wholePath?:
+		| ((target: WorkbenchTerminalFileTarget) => Promise<string | null>)
+		| undefined;
 	/**
 	 * Whether this window's last start of this held terminal in its saved folder found that folder
 	 * gone, so a terminal that had ended before the restart offers the home folder too.

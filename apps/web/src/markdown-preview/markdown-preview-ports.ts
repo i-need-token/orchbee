@@ -1,4 +1,5 @@
 import type { CodeEditorCodeLines } from '../code-editor';
+import type { LinkChoice } from '../link-bar';
 
 /** The text a preview shows, which it follows. */
 export interface MarkdownPreviewText {
@@ -33,7 +34,9 @@ export interface MarkdownPreviewPorts {
 }
 
 /** What a message asks of the application around it. */
-export interface MarkdownMessagePorts extends Pick<MarkdownPreviewPorts, 'highlight' | 'openLink'> {
+export interface MarkdownMessagePorts extends Pick<MarkdownPreviewPorts, 'highlight'> {
+	/** Does what the person chose a link for, as `choice` tells: shows what it offers, or opens it. */
+	readonly followLink: (href: string, choice: LinkChoice) => void;
 	/**
 	 * What is known already of whether a name names a file, which shows until `probeFile` says;
 	 * undefined for a name nothing is known of.

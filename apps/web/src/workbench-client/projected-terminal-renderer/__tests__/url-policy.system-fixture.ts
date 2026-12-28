@@ -393,7 +393,8 @@ async function runLocalFileEffectsWitness(): Promise<void> {
 		labels: { input: 'Terminal input', screen: 'Terminal screen' },
 		localFileEffects: true,
 		port: localPort,
-		showLinkAction: (action) => showProjectedTerminalLinkAction(action, intl),
+		showLinkAction: (action) =>
+			showProjectedTerminalLinkAction(action, intl, { copy: () => Promise.resolve(false) }),
 		projectionBufferTrust: 'local-host',
 		terminalId: localTerminalId,
 	});

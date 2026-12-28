@@ -135,9 +135,13 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.mobile.keyboard.show': 'Show keyboard',
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': 'Terminal task progress',
+	'terminal.projected.link.actions': 'Link actions',
 	'terminal.projected.link.blocked': "Couldn't open the link: links of this kind are blocked.",
+	'terminal.projected.link.copied': 'Copied',
 	'terminal.projected.link.copy': 'Copy link',
+	'terminal.projected.link.copyEmail': 'Copy email address',
 	'terminal.projected.link.copyFailed': "Couldn't copy the link.",
+	'terminal.projected.link.copyPath': 'Copy path',
 	'terminal.projected.link.failed': "Couldn't open the link or file.",
 	'terminal.projected.link.fileMissing': "Couldn't open the file: it doesn't exist.",
 	'terminal.projected.link.fileOutside':

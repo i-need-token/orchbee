@@ -31,6 +31,7 @@ import type {
 	RewoundFiles,
 	SubagentSibling,
 } from '../agent-conversation-policy';
+import type { LinkBarOtherWay } from '../link-bar';
 import type { MarkdownMessagePorts } from '../markdown-preview';
 
 /** Where a subagent's conversation was opened from, which the way back to it names. */
@@ -495,8 +496,12 @@ export interface AgentConversationViewPorts {
 		read: (conversation: AgentConversation | null) => void,
 	) => () => void;
 	readonly highlight: MarkdownMessagePorts['highlight'];
-	/** Opens what a link in a message names. */
-	readonly openLink: MarkdownMessagePorts['openLink'];
+	/** Opens what a link in a message names: a file, at the lines it names, or an address the main way. */
+	readonly openLink: (href: string) => void;
+	/** The other way a web address opens; absent where the application has one way for every address. */
+	readonly otherLinkWay?: ((url: string) => LinkBarOtherWay) | undefined;
+	/** Copies the address a link names; false where it could not, which the application says. */
+	readonly copyAddress: (address: string) => Promise<boolean>;
 	/**
 	 * Opens a file the conversation names, as the product opens one from its other lists, at the first
 	 * of the passages that stands in it once.
@@ -504,13 +509,18 @@ export interface AgentConversationViewPorts {
 	readonly openFile: (path: string, passages?: readonly ConversationFilePassage[]) => void;
 	/**
 	 * Whether a name a message writes names a file, from the folder the Agent works in where it is not
-	 * a whole path, so that the name opens the file; absent where nothing can tell.
+	 * a whole path, so that the name links to the file; absent where nothing can tell.
 	 */
 	readonly probeFile?: MarkdownMessagePorts['probeFile'];
 	/** Shows a file the conversation names in the File Bar; absent where no File Bar can. */
 	readonly revealFile?: ((path: string) => void) | undefined;
-	/** Copies the path of a file the conversation names, as the product's Copy Path does. */
-	readonly copyPath: (path: string) => void;
+	/**
+	 * Offers a copy of the whole path of a file or folder the conversation names, as the Agent's
+	 * computer writes it: looks for it at once, and copies it once what this returns is called, or the
+	 * path as it is named where it is not found by then or soon after; false where it could not, which
+	 * the application says.
+	 */
+	readonly copyPath: (path: string) => () => Promise<boolean>;
 	/** The platform whose keys the view's shortcuts take and show. */
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
 	/**

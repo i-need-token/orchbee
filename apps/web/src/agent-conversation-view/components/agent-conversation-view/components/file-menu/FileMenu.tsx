@@ -15,13 +15,13 @@ import type { FileMenuRequest } from '../../hooks/useFileMenu';
 interface FileMenuProps {
 	/** The menu asked for last; null while none is. */
 	readonly request: FileMenuRequest | null;
-	readonly ports: Pick<AgentConversationViewPorts, 'copyPath' | 'openFile' | 'revealFile'>;
+	readonly ports: Pick<AgentConversationViewPorts, 'openFile' | 'revealFile'>;
 	readonly onClose: () => void;
 }
 
 /**
  * The menu a conversation's list opens on a file's name, with the product's file actions: open the
- * file, show it in the File Bar where one can, copy its path. It keeps the file asked for while it
+ * file, show it in the File Bar where one can, copy its whole path. It keeps the file asked for while it
  * closes. As the product's tree menus do, it gives the keys back to what had them before a chosen
  * action runs, so an action that moves them, as opening the file does, keeps them where it moved
  * them.
@@ -56,7 +56,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 		return false;
 	});
 	if (shown === null || anchor === null) return null;
-	const { path } = shown;
+	const { copyPath, path } = shown;
 	const { revealFile } = ports;
 	const messages = agentConversationNavigationMessages;
 	return (
@@ -88,7 +88,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					onClick={() => {
-						chosen.current = () => ports.copyPath(path);
+						chosen.current = () => void copyPath();
 					}}
 				>
 					<ProductIcon name='copy' size='menu-leading' />

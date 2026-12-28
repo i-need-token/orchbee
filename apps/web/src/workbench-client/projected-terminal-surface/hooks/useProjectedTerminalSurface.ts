@@ -95,12 +95,14 @@ type ProjectedTerminalSurfaceWorkbenchHost = Pick<
 			| 'probeFile'
 			| 'viewportRef'
 			| 'webLinks'
+			| 'wholePath'
 		>
 	>;
 
 type WorkbenchTerminalFileOpener = NonNullable<WorkbenchTerminalSurfaceProps['openFile']>;
 type WorkbenchTerminalFileProbe = NonNullable<WorkbenchTerminalSurfaceProps['probeFile']>;
 type WorkbenchTerminalWebLinks = NonNullable<WorkbenchTerminalSurfaceProps['webLinks']>;
+type WorkbenchTerminalWholePath = NonNullable<WorkbenchTerminalSurfaceProps['wholePath']>;
 
 /** What a link answers once the host stops opening files, until the terminal starts again without. */
 const NO_FILE_OPENER = { code: 'unsupported', kind: 'failed', retryable: false } as const;
@@ -134,6 +136,7 @@ export function useProjectedTerminalSurface(
 	const webLinks = workbenchHost?.webLinks;
 	// Whether the host opens web addresses decides, as the terminal starts, what a link's bar offers.
 	const opensWebLinks = webLinks !== undefined;
+	const wholePath = workbenchHost?.wholePath;
 	const presentationMode = workbenchHost?.presentationMode ?? 'active';
 	const viewportRef = workbenchHost?.viewportRef;
 	const capability = React.useContext(ProjectedTerminalSurfaceCapabilityContext);
@@ -234,6 +237,10 @@ export function useProjectedTerminalSurface(
 	);
 	const otherWebLinkWay = useMemoizedFn(
 		(url: string) => webLinks?.otherWay(url) ?? SYSTEM_BROWSER_WAY,
+	);
+	const wholeLinkedPath = useMemoizedFn(
+		(target: Parameters<WorkbenchTerminalWholePath>[0]) =>
+			wholePath?.(target) ?? Promise.resolve(null),
 	);
 
 	const settlePasteReview = useMemoizedFn((approved: boolean): void => {
@@ -375,6 +382,7 @@ export function useProjectedTerminalSurface(
 								webLinks: opensWebLinks
 									? { open: openWebLink, otherWay: otherWebLinkWay }
 									: undefined,
+								wholePath: wholeLinkedPath,
 							},
 					capability.interactionConfigurationSource,
 					capability.presentationSnapshots?.get(presentation.presentationId),
@@ -453,6 +461,7 @@ export function useProjectedTerminalSurface(
 		reportTerminalEdit,
 		settlePasteReview,
 		viewportRef,
+		wholeLinkedPath,
 	]);
 	React.useLayoutEffect(() => {
 		const recovery = recoveryController.current;

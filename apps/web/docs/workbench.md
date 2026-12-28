@@ -279,6 +279,26 @@ The `workbench.tab.title.set` Action, titled Rename Tab, exposes that title poli
 
 A Tab's menu offers no group for now, neither Add to group ▸ nor New group…; the groups a Workspace already holds still show, and their Tabs keep Remove from group. A group's Rename row opens the shared Name Dialog as Rename Tab Group, where a blank name leaves the group unnamed, and the dialog closes with its group.
 
+### Links
+
+A link in a terminal, and in a conversation a link or the name of a file, in a message, on a page of
+the Agent's or among a step's sources, answer a click alike: a bar by the link (`src/link-bar/`)
+offers the main way to open it, for a web address the other way too where the window shows pages, and
+a copy. With `Ctrl`/`Cmd` held, or by the middle button in a conversation, the link opens the main
+way at once. Three decisions hold for both:
+
+- `terminal.open_links` sends a conversation's web address where it sends a terminal's, on the machine
+  of the terminal the Agent runs in: `localhost` in what an Agent writes is that machine's.
+- Copying a file copies its whole path as its machine writes it, found as opening the link finds the
+  file, since a path from the Agent's folder names nothing elsewhere. A copy never waits long for it:
+  what is written there goes in its stead.
+- A terminal keeps the keys while its bar stands, which are its program's. Enter on a conversation's
+  link gives them to the bar; a press leaves them where they were.
+
+What is there to open or show something does so at once, without the bar: a button that opens a file,
+a line of changes or a step that unfolds, a picture, and the header's pull request; so does each link
+in the preview of a Markdown file, as in VS Code.
+
 ### Visual Panel selection modeling record
 
 - **Problem and inputs:** A person with several Panels needs to focus or exchange one exact target without repeatedly traversing spatial or cyclic focus. Trusted inputs are the active Tab ID, its canonical depth-first Panel-leaf order, the exact focused source Panel ID, maximization state, the requested `focus` or `swap` mode, normalized physical digit/letter, Backspace, or Escape keys, and exact primary-pointer target identities. DOM events are untrusted presentation input and become semantic keys or Panel IDs before entering the deterministic model. A missing active Tab, stale source, maximized layout, fewer than two Panels, or another owned Panel interaction makes start unavailable.

@@ -277,8 +277,8 @@ is 4 ms.
   or following a terminal link, which grants the one file it opens wherever it lies
   ([why](../../orchbee-files/README.md#scope-and-grants)). An open Markdown text brings along the
   images it shows from its own folder, as VS Code's preview does. Resting the pointer on a terminal
-  link states its places and grants none. Grants are those of one session, so the one that reads a
-  tab's file asks for it.
+  link, or offering a copy of its whole path, states its places and grants none. Grants are those of
+  one session, so the one that reads a tab's file asks for it.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.

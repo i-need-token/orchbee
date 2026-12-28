@@ -22,8 +22,8 @@ function addressOf({ lines, name }: MarkdownFileMention): string {
 }
 
 /**
- * A name of a file a message writes: a link that opens the file at the lines named with it once the
- * application found that the name names one, as the message's other links to files open; as the
+ * A name of a file a message writes: a link to the file, at the lines named with it, once the
+ * application found that the name names one, as the message's other links to files are; as the
  * message writes it otherwise.
  */
 export function MarkdownFileName({ children, file }: MarkdownFileNameProps): ReactNode {

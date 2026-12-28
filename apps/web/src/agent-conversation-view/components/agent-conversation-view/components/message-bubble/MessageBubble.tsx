@@ -54,7 +54,6 @@ interface MessageWords {
 	readonly attached: readonly string[];
 	/** What names each file the message names. */
 	readonly names: ReadonlyMap<string, string>;
-	readonly openLink: (href: string) => void;
 }
 
 /** A message's words with its web addresses as links and each file it names as a chip among them. */
@@ -68,7 +67,7 @@ function messageText(text: string, words: MessageWords): ReactNode[] {
 				path={piece.path}
 			/>
 		) : (
-			<LinkedText key={index} openLink={words.openLink} text={piece.text} />
+			<LinkedText key={index} text={piece.text} />
 		),
 	);
 }
@@ -183,7 +182,7 @@ function linesUp(text: string): boolean {
  * folds to its first lines, a pasted block to a line, a shell command shows as one with what it
  * printed, a command of the Agent's as one with what the Agent answered it with under the bubble, on
  * the left, and a message read partway through a turn, or a question asked on the side, says so. The files it
- * attached show above it, pictures as thumbnails and others as chips that open them: those its record
+ * attached show above it, pictures as thumbnails and others as chips that link to them: those its record
  * names and those its last paragraph names alone, which the bubble then leaves out, as the input box
  * adds the files of a message. A file named among its words is a chip there, and no message shows a file's `@` and
  * path. Its time, a copy button, which copies the message as sent, and the way back to before it show
@@ -192,7 +191,7 @@ function linesUp(text: string): boolean {
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { actions, clock, outbox, ports, today, togglePart } = useConversationView();
+	const { actions, clock, outbox, today, togglePart } = useConversationView();
 	const { message } = row;
 	const { sending } = message;
 	const content = useConversationText(message.text);
@@ -216,11 +215,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 		...message.images,
 		...files.filter(isPicture).map((path) => ({ kind: 'file' as const, path })),
 	];
-	const words: MessageWords = {
-		attached,
-		names: fileNames([...named, ...files]),
-		openLink: ports.openLink,
-	};
+	const words: MessageWords = { attached, names: fileNames([...named, ...files]) };
 	const lines = lineCount(body);
 	const foldable = plain && lines > CONVERSATION_LIMITS.messageLines;
 	const folded = foldable && !row.parts.has('all');

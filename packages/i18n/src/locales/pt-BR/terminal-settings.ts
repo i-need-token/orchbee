@@ -336,7 +336,6 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'área de transferência, copiar, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia o texto assim que você termina de selecioná-lo.',
-	'terminal.settings.page.openLinks.label': 'Abrir links do terminal',
 	'terminal.settings.page.openLinks.orchbee': 'No Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Endereços locais no Orchbee, os demais no navegador do sistema',

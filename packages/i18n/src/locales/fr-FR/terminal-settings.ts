@@ -340,7 +340,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'presse-papiers, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copie le texte dès que vous avez fini de le sélectionner.',
-	'terminal.settings.page.openLinks.label': 'Ouverture des liens du terminal',
 	'terminal.settings.page.openLinks.orchbee': 'Dans Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Adresses locales dans Orchbee, les autres dans le navigateur système',

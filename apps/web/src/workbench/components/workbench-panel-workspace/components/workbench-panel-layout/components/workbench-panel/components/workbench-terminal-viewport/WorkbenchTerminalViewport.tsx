@@ -207,6 +207,15 @@ export function WorkbenchTerminalViewport({
 											),
 									}
 						}
+						wholePath={
+							terminalFileLinks === undefined
+								? undefined
+								: (target) =>
+										terminalFileLinks.wholePath(
+											{ panelId, presentationId: terminal.presentationId },
+											target,
+										)
+						}
 						onTerminalEdit={() => view.onTerminalEdit?.(terminal.presentationId)}
 						onPresentationReady={(readiness) => {
 							setDisplayReady((current) =>

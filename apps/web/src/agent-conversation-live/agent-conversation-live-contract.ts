@@ -427,12 +427,14 @@ export interface LiveFirstCommand {
  */
 export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
+	| 'copyAddress'
 	| 'copyPath'
 	| 'highlight'
 	| 'keepClear'
 	| 'offerInput'
 	| 'openFile'
 	| 'openLink'
+	| 'otherLinkWay'
 	| 'pickFiles'
 	| 'placesOf'
 	| 'probeFile'

@@ -73,7 +73,7 @@ interface UseWorkbenchWebPeekOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the Peek's commands are registered and run. */
 	readonly scope: ActionScope;
-	/** The person's settings, where Terminal Links says how a terminal's web links open. */
+	/** The person's settings, where Open links says how a terminal's web links open. */
 	readonly userSettings: UserSettingsControl | undefined;
 	/** The Session's commands on pages, which move the Peek's page into the layout. */
 	readonly webContents: WorkbenchWebContents | undefined;
@@ -116,7 +116,7 @@ export interface WorkbenchWebPeekView {
 	readonly movable: boolean;
 	/**
 	 * Opens a page in the Peek for the person, on a terminal's machine and as opened by that terminal,
-	 * whatever Terminal Links says; null where there is no Peek.
+	 * whatever Open links says; null where there is no Peek.
 	 */
 	readonly openPage: ((page: WorkbenchTerminalPage) => Promise<WorkbenchWebPeekOpening>) | null;
 	/** The window's Peek; null where the window shows no pages. */
@@ -124,7 +124,10 @@ export interface WorkbenchWebPeekView {
 	/** Keeps where the keyboard is, unless the Peek keeps a place already, to give it back on closing. */
 	readonly rememberFocus: () => void;
 	readonly shown: WebPeekShown | null;
-	/** Opens the web addresses terminals show, as Terminal Links says; absent where there is no Peek. */
+	/**
+	 * Opens the web addresses that terminals, and the conversations of the Agents in them, show, as Open
+	 * links says; absent where there is no Peek.
+	 */
 	readonly terminalWebLinks: WorkbenchPanelTerminalWebLinks | undefined;
 }
 
@@ -186,7 +189,7 @@ function pagePlace(place: WorkbenchContentDestination): WorkbenchWebContentDesti
 /**
  * The window's Peek, as Arc's: a page over the layout that belongs to no Area. A person's
  * `Ctrl`/`Cmd`+click on a terminal's web address opens it there with the Default profile, on the
- * terminal's machine, as Terminal Links says, which may send it, or every address but a local one, to
+ * terminal's machine, as Open links says, which may send it, or every address but a local one, to
  * the system browser instead; a remote terminal's local address only its machine reaches, so it opens
  * in the Peek whatever the setting. An Agent's Peek the Server delivers to this window opens over
  * whatever the window shows, and leaves the keyboard where it is. Its page moves into the shown

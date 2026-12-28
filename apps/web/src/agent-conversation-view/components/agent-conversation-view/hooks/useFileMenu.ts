@@ -1,17 +1,21 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useState, type MouseEvent } from 'react';
 
+import type { AgentConversationViewPorts } from '../../../agent-conversation-view-ports';
+
 /** A file whose menu a person asked for, the point the menu opens at, and where the keys go back. */
 export interface FileMenuRequest {
-	/** The file's whole path, as the conversation names it. */
+	/** The file's path, as the conversation names it. */
 	readonly path: string;
+	/** Copies the file's whole path, which is looked for from when the menu opens. */
+	readonly copyPath: () => Promise<boolean>;
 	readonly x: number;
 	readonly y: number;
 	/** What had the keys when the menu was asked for, which takes them back once it closes. */
 	readonly focus: HTMLElement | null;
 }
 
-/** The attribute a file's name, or a line that is a file's, carries in the list: the file's whole path. */
+/** The attribute a file's name, or a line that is a file's, carries in the list: the file's path. */
 const FILE_NAME = '[data-file-path]';
 
 /** The view's file menu, and how a person asks for it. */
@@ -29,7 +33,10 @@ interface FileMenu {
  * step's, opens it below the first name the line has. Elsewhere the list keeps the system's own menu,
  * as for a selection, and on a touch screen a long press stays the system's.
  */
-export function useFileMenu(touch: boolean): FileMenu {
+export function useFileMenu(
+	touch: boolean,
+	offerPath: AgentConversationViewPorts['copyPath'],
+): FileMenu {
 	const [request, setRequest] = useState<FileMenuRequest | null>(null);
 	const ask = useMemoizedFn((event: MouseEvent<HTMLElement>) => {
 		const { currentTarget, target } = event;
@@ -49,6 +56,7 @@ export function useFileMenu(touch: boolean): FileMenu {
 		const box = name.getBoundingClientRect();
 		const focus = target.ownerDocument.activeElement;
 		setRequest({
+			copyPath: offerPath(path),
 			focus: focus instanceof HTMLElement ? focus : null,
 			path,
 			x: keyed ? box.left : event.clientX,

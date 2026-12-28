@@ -92,9 +92,9 @@ export function MarkdownPreview({
 	const { show: showFind } = find;
 	const elementPorts = useMemo(
 		(): MarkdownElementPorts => ({
+			followLink: (href) => ports.openLink(href),
 			highlight: ports.highlight,
 			linksShowTarget: false,
-			openLink: ports.openLink,
 			scrollToFragment: (fragment) => scrollTo({ fragment, kind: 'fragment' }),
 		}),
 		[ports, scrollTo],

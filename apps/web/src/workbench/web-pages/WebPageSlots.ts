@@ -21,12 +21,14 @@ const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 const MOVING_WINDOW = '[data-slot="floating-frame"][data-motion]';
 
 /**
- * The window's own layers that show over Panels: the floating window, the Peek and the layout it
- * dims, Settings, and what covers a Session that ended.
+ * The window's own layers that show over Panels: the floating window, the bar of a chosen link, which
+ * stands past the edge of its Panel where that is narrow, the Peek and the layout it dims, Settings,
+ * and what covers a Session that ended.
  */
 const WINDOW_LAYERS = [
 	'[data-slot="floating-frame"]',
 	'[data-slot="floating-frame-edge"]',
+	'[data-slot="link-bar"]',
 	PEEK,
 	'[data-slot="workbench-web-peek-scrim"]',
 	'[data-slot="terminal-settings-surface"]',

@@ -341,7 +341,6 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'portapapeles, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia el texto en cuanto terminas de seleccionarlo.',
-	'terminal.settings.page.openLinks.label': 'Abrir vínculos del terminal',
 	'terminal.settings.page.openLinks.orchbee': 'En Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Direcciones locales en Orchbee, las demás en el navegador del sistema',

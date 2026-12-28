@@ -336,7 +336,6 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選択時にコピー',
 	'terminal.settings.page.copyOnSelect.aliases': 'クリップボード, clipboard',
 	'terminal.settings.page.copyOnSelect.description': 'テキストの選択を終えるとすぐにコピーします。',
-	'terminal.settings.page.openLinks.label': 'ターミナルのリンクの開き方',
 	'terminal.settings.page.openLinks.orchbee': 'Orchbeeで開く',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'ローカル アドレスはOrchbee、その他はシステム ブラウザーで開く',

@@ -147,10 +147,9 @@ function messageElements(
 
 /**
  * One message an Agent wrote, in Markdown as the preview sets it, with headings no larger than the
- * conversation's: links ask the application to open them, code blocks color as the editor does and
- * fold with long tables to their first lines and rows, and nothing the message names loads by itself.
- * Once it is written, the names of files it writes that the application finds become links that
- * open the files.
+ * conversation's: the application takes a chosen link, code blocks color as the editor does and fold
+ * with long tables to their first lines and rows, and nothing the message names loads by itself. Once
+ * it is written, the names of files it writes that the application finds become links to the files.
  *
  * A message that shows while it is written renders block by block as it grows, and keeps those
  * blocks once it is written.
@@ -165,13 +164,13 @@ export function MarkdownMessage({
 }: MarkdownMessageProps): ReactNode {
 	const elementPorts = useMemo(
 		(): MarkdownElementPorts => ({
+			followLink: ports.followLink,
 			highlight: ports.highlight,
 			linksShowTarget: true,
-			openLink: ports.openLink,
 			// A message has no headings to link to that its view could scroll to.
 			scrollToFragment: () => undefined,
 		}),
-		[ports.highlight, ports.openLink],
+		[ports.followLink, ports.highlight],
 	);
 	// Whether the message showed while it was written stays as it first rendered.
 	const [written] = useState(() => (writing ? new WrittenMarkdown(messageElements) : null));

@@ -377,6 +377,10 @@ export const terminalSettingsMessages = defineMessages({
 	),
 	pageCopyOnSelectDescription: message('terminal.settings.page.copyOnSelect.description'),
 	pageOpenLinksLabel: message('terminal.settings.page.openLinks.label'),
+	pageOpenLinksDescription: message(
+		'terminal.settings.page.openLinks.description',
+		'Describes the Open links setting: a link opens in Orchbee or in the system browser. A conversation is what an Agent and the person wrote to each other, shown as a chat.',
+	),
 	pageOpenLinksOrchbee: message('terminal.settings.page.openLinks.orchbee'),
 	pageOpenLinksLocalInOrchbee: message('terminal.settings.page.openLinks.localInOrchbee'),
 	pageOpenLinksSystemBrowser: message('terminal.settings.page.openLinks.systemBrowser'),

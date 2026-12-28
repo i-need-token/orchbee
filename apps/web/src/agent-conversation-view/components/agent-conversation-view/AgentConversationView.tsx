@@ -101,6 +101,7 @@ import { useFileMenu } from './hooks/useFileMenu';
 import { useHoverless } from './hooks/useHoverless';
 import { useKeysAcrossExit } from './hooks/useKeysAcrossExit';
 import { useKeysToInput } from './hooks/useKeysToInput';
+import { useLinkBar } from './hooks/useLinkBar';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useMouseLeavesKeys } from './hooks/useMouseLeavesKeys';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
@@ -421,7 +422,8 @@ export function AgentConversationView({
 		viewport,
 	});
 	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
-	const fileMenu = useFileMenu(touch);
+	const fileMenu = useFileMenu(touch, ports.copyPath);
+	const { followFile, followLink } = useLinkBar({ focusList, frame, ports, touch, viewport });
 	const titleTooltip = useTitleTooltip();
 	const agentState = snapshot.activity?.state ?? null;
 	const away = agentAway(agentState);
@@ -455,12 +457,12 @@ export function AgentConversationView({
 	const waits = useMemo(() => conversationWaits(shown.pending), [shown.pending]);
 	const messagePorts = useMemo(
 		(): MarkdownMessagePorts => ({
+			followLink,
 			highlight: cachedHighlight(ports.highlight, HIGHLIGHTS_KEPT),
 			knownFile: files?.known,
-			openLink: ports.openLink,
 			probeFile: files?.probe,
 		}),
-		[files, ports.highlight, ports.openLink],
+		[files, followLink, ports.highlight],
 	);
 	const mouse = useMouseLeavesKeys(frame);
 	const tabbed = useTabbedMark();
@@ -531,6 +533,8 @@ export function AgentConversationView({
 						contents,
 						enlargeChanges: changed.enlarge,
 						foldFromTop,
+						followFile,
+						followLink,
 						goToConversation,
 						hold,
 						links,
@@ -560,6 +564,8 @@ export function AgentConversationView({
 			conversation.source,
 			conversation.workspace,
 			foldFromTop,
+			followFile,
+			followLink,
 			goToConversation,
 			hold,
 			links,

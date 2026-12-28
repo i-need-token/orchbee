@@ -427,8 +427,9 @@ impl Row {
                 E::AgentQuotaResume,
                 flag!(quota_resume_enabled),
             ),
-            Self::OpenLinks => row("Open terminal links", "终端链接打开方式")
-                .key(crate::link_opening::KEY, KeyControl::Choice),
+            Self::OpenLinks => {
+                row("Open links", "链接打开方式").key(crate::link_opening::KEY, KeyControl::Choice)
+            }
             Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")
                 .described(
                     "When off, command-line page commands and debug connections stop.",

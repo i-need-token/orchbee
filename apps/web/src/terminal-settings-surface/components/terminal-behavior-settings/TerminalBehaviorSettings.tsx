@@ -85,6 +85,7 @@ export function TerminalBehaviorSettings({
 					)}
 					{openLinksShown ? (
 						<SettingsRow
+							description={intl.formatMessage(terminalSettingsMessages.pageOpenLinksDescription)}
 							modified={openLinks.modified}
 							query={query}
 							setting={TERMINAL_SETTING_ENTRIES.openLinks}

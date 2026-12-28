@@ -24,7 +24,7 @@ interface FoldedTextProps {
  */
 export function FoldedText({ lines: limit, part, row, text }: FoldedTextProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { ports, togglePart } = useConversationView();
+	const { togglePart } = useConversationView();
 	const content = useConversationText(text);
 	// Blank lines it ends with would show as space under it, as text is shown as written.
 	const whole = content?.kind === 'read' ? content.text.trimEnd() : null;
@@ -45,10 +45,7 @@ export function FoldedText({ lines: limit, part, row, text }: FoldedTextProps): 
 	return (
 		<div className={styles['root']}>
 			<p className={styles['text']} dir='auto'>
-				<LinkedText
-					openLink={ports.openLink}
-					text={foldable && !all ? firstLines(whole, limit) : whole}
-				/>
+				<LinkedText text={foldable && !all ? firstLines(whole, limit) : whole} />
 			</p>
 			{foldable ? (
 				<button

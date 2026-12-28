@@ -30,7 +30,7 @@ described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
 GitHub issue. Agents' Web pages group holds the Allow Agents to use web pages switch
-(`agents.web_pages`), and Terminal's Selection and keys group holds Open terminal links
+(`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
 `workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
 its path; a path too long for the line drops its leading folders first, so the file name stays.

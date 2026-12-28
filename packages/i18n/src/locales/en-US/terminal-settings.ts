@@ -325,7 +325,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copies text as soon as you finish selecting it.',
-	'terminal.settings.page.openLinks.label': 'Open terminal links',
+	'terminal.settings.page.openLinks.label': 'Open links',
+	'terminal.settings.page.openLinks.description':
+		'Where web links in terminals and conversations open.',
 	'terminal.settings.page.openLinks.orchbee': 'In Orchbee',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'Local addresses in Orchbee, others in the system browser',

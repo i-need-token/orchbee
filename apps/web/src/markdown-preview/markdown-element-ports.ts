@@ -1,11 +1,12 @@
 import { createContext } from 'react';
 
-import type { MarkdownPreviewPorts } from './markdown-preview-ports';
+import type { MarkdownMessagePorts, MarkdownPreviewPorts } from './markdown-preview-ports';
 
 /** What the elements of rendered Markdown ask of the view that shows them: a preview or a message. */
 export interface MarkdownElementPorts {
+	/** Follows a chosen link to anything but a place in the document itself. */
+	readonly followLink: MarkdownMessagePorts['followLink'];
 	readonly highlight: MarkdownPreviewPorts['highlight'];
-	readonly openLink: MarkdownPreviewPorts['openLink'];
 	/** Scrolls to a place in the document itself, empty for its start. */
 	readonly scrollToFragment: (fragment: string) => void;
 	/**

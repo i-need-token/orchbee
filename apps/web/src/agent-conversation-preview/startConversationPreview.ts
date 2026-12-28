@@ -1,4 +1,9 @@
-import { agentConversationPreviewMessages, resolveOrchbeeLocale } from '@orchbee/i18n';
+import {
+	agentConversationPreviewMessages,
+	projectedTerminalMessages,
+	resolveOrchbeeLocale,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -45,12 +50,19 @@ export function startConversationPreview(view: Window): void {
 	const stopReadings = readings.start();
 	const library = new TranscriptLibrary(client);
 	const notice = new PreviewNotice(view);
+	const copy = async (text: string, failed: MessageDescriptor): Promise<boolean> => {
+		try {
+			await view.navigator.clipboard.writeText(text);
+			return true;
+		} catch {
+			notice.say(failed);
+			return false;
+		}
+	};
 	const messagePorts: PreviewMessagePorts = {
-		copyPath: (path) => {
-			view.navigator.clipboard
-				.writeText(path)
-				.catch(() => notice.say(agentConversationPreviewMessages.pathCopyFailed));
-		},
+		copyAddress: (address) => copy(address, projectedTerminalMessages.linkCopyFailed),
+		// A record names files of the computer it was written on, so a path is copied as it stands.
+		copyPath: (path) => () => copy(path, agentConversationPreviewMessages.pathCopyFailed),
 		// The code editor keeps the language the page first loaded it in.
 		highlight: (code, language) =>
 			loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),

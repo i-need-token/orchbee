@@ -326,7 +326,6 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '선택 시 복사',
 	'terminal.settings.page.copyOnSelect.aliases': 'clipboard, 클립보드',
 	'terminal.settings.page.copyOnSelect.description': '텍스트 선택을 마치는 즉시 복사합니다.',
-	'terminal.settings.page.openLinks.label': '터미널 링크 열기 방식',
 	'terminal.settings.page.openLinks.orchbee': 'Orchbee에서 열기',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'로컬 주소는 Orchbee, 그 외는 시스템 브라우저에서 열기',

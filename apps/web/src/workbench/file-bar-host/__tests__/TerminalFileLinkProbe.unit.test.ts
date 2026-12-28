@@ -44,6 +44,36 @@ describe('TerminalFileLinkProbe', () => {
 		probes.clear();
 	});
 
+	// Copying a file's path gives what following its link opens, wherever the terminal stands.
+	it('tells the whole path of what following a link comes to, as its machine writes it', async () => {
+		const port = new MemoryFileSessionPort({
+			rules: { caseSensitive: false, os: 'windows', separator: '\\' },
+		});
+		port.writeFile('C:\\w\\app\\README.md', 'app');
+		port.writeFile('C:\\w\\docs\\guide.md', 'guide');
+		port.writeFile('C:\\w\\app\\logs\\today.txt', 'today');
+		port.setRoot(WORKSPACE, 'C:\\w');
+		const sessions = new FileSessionRegistry(port);
+		const probes = new TerminalFileLinkProbe();
+		const place = {
+			presentationId: 'presentation-1',
+			terminal: null,
+			terminalDirectory: () => Promise.resolve('C:\\w\\app'),
+			workspaceId: WORKSPACE,
+		};
+		const wholePath = (path: string) =>
+			probes.wholePath(sessions, place, { line: 3, path }, new AbortController().signal);
+
+		await expect(wholePath('README.md')).resolves.toBe('C:\\w\\app\\README.md');
+		await expect(wholePath('../../docs/guide.md')).resolves.toBe('C:\\w\\docs\\guide.md');
+		await expect(wholePath('C:/w/docs/guide.md')).resolves.toBe('C:\\w\\docs\\guide.md');
+		await expect(wholePath('logs/')).resolves.toBe('C:\\w\\app\\logs');
+		// Written whole, it says where the file would be; of a relative one nothing tells.
+		await expect(wholePath('C:/w/gone.md')).resolves.toBe('C:\\w\\gone.md');
+		await expect(wholePath('gone.md')).resolves.toBeNull();
+		probes.clear();
+	});
+
 	it('answers no for a home folder the session may not ask for', async () => {
 		const port = new MemoryFileSessionPort({
 			rules: { caseSensitive: true, os: 'linux', separator: '/' },

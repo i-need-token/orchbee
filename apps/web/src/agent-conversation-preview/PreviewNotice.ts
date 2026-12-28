@@ -1,10 +1,7 @@
-import type { agentConversationPreviewMessages } from '@orchbee/i18n';
+import type { MessageDescriptor } from '@orchbee/i18n';
 
 /** How long a word on a press stays, as long as the Workbench keeps its own. */
 const SHOWN_MILLISECONDS = 4_000;
-
-type PreviewNoticeMessage =
-	(typeof agentConversationPreviewMessages)[keyof typeof agentConversationPreviewMessages];
 
 /**
  * What the page says for a few seconds about a press it cannot carry out, such as choosing a link to
@@ -14,14 +11,14 @@ type PreviewNoticeMessage =
 export class PreviewNotice {
 	readonly #view: Window;
 	readonly #listeners = new Set<() => void>();
-	#message: PreviewNoticeMessage | null = null;
+	#message: MessageDescriptor | null = null;
 	#timer: number | null = null;
 
 	constructor(view: Window) {
 		this.#view = view;
 	}
 
-	readonly message = (): PreviewNoticeMessage | null => this.#message;
+	readonly message = (): MessageDescriptor | null => this.#message;
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -30,7 +27,7 @@ export class PreviewNotice {
 		};
 	};
 
-	say(message: PreviewNoticeMessage): void {
+	say(message: MessageDescriptor): void {
 		this.stop();
 		this.#timer = this.#view.setTimeout(() => {
 			this.#timer = null;
@@ -45,7 +42,7 @@ export class PreviewNotice {
 		this.#timer = null;
 	}
 
-	#show(message: PreviewNoticeMessage | null): void {
+	#show(message: MessageDescriptor | null): void {
 		if (message === this.#message) return;
 		this.#message = message;
 		for (const listener of this.#listeners) listener();

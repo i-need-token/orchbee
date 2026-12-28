@@ -11,6 +11,7 @@ import {
 	type ProjectedTerminalCommand,
 	type ProjectedTerminalActionContextRequest,
 	type ProjectedTerminalFileLinkProbe,
+	type ProjectedTerminalFileLinkTarget,
 	type ProjectedTerminalThemePreparationResult,
 	type ProjectedTerminalThemeReadinessResult,
 	type ProjectedPasteReview,
@@ -36,6 +37,7 @@ import type {
 
 import type { TerminalCompletionReminderObserver } from '../../terminal-feedback-settings';
 import type { ApplicationLocaleSource } from '../../application-locale';
+import type { LinkBarKind } from '../../link-bar';
 import { isTerminalThemePresentationSource } from '../../terminal-settings';
 import {
 	DEFAULT_TERMINAL_INPUT_CONFIGURATION_SOURCE,
@@ -187,9 +189,16 @@ export interface ProjectedTerminalWorkbenchHost {
 	readonly viewport?: HTMLElement | null | undefined;
 	/**
 	 * Opens the web addresses links and hints name in the window. Its presence as the terminal starts
-	 * gives a web link's bar the other way to open it and Copy link.
+	 * gives a web link's bar the other way to open it.
 	 */
 	readonly webLinks?: ProjectedTerminalWebLinks | undefined;
+	/**
+	 * Tells the whole path of the file a link names, as its machine writes it, which the link's bar
+	 * copies; null where it cannot be told.
+	 */
+	readonly wholePath?:
+		| ((target: ProjectedTerminalFileLinkTarget) => Promise<string | null>)
+		| undefined;
 }
 
 /** Typed input admission, not DOM keydown: selection, focus and cursor movement keep completion. */
@@ -580,25 +589,30 @@ export async function startProjectedTerminalRenderer(
 	const webLinks = workbenchHost?.webLinks;
 	/** Whether the link followed now opens the other way, as its bar's second item asked. */
 	let linkOpensOtherWay = false;
-	/** Copies a link's address, as its bar's Copy link does, and says so where it could not. */
-	const copyLink = (url: string): void => {
-		void (async () => {
-			let copied: boolean;
-			try {
-				const write = platformEffects.writeClipboardText;
-				if (write === undefined) {
-					await navigator.clipboard.writeText(url);
-					copied = true;
-				} else {
-					copied = (await write(url)).kind === 'completed';
-				}
-			} catch {
-				copied = false;
+	/** Copies what a link names, as its bar does, and says so where it could not; whether it did. */
+	const copyLink = async (text: string, kind: LinkBarKind): Promise<boolean> => {
+		let copied: boolean;
+		try {
+			const write = platformEffects.writeClipboardText;
+			if (write === undefined) {
+				await navigator.clipboard.writeText(text);
+				copied = true;
+			} else {
+				copied = (await write(text)).kind === 'completed';
 			}
-			if (!copied) {
-				showActionStatus({ message: projectedTerminalMessages.linkCopyFailed, role: 'alert' });
-			}
-		})();
+		} catch {
+			copied = false;
+		}
+		if (!copied) {
+			showActionStatus({
+				message:
+					kind === 'web'
+						? projectedTerminalMessages.linkCopyFailed
+						: projectedTerminalMessages.clipboardWriteFailed,
+				role: 'alert',
+			});
+		}
+		return copied;
 	};
 	const reportActionResult = (event: ProjectedTerminalActionResultEvent): void => {
 		rootElement.dataset['projectedTerminalActionId'] = event.actionId;
@@ -894,25 +908,25 @@ export async function startProjectedTerminalRenderer(
 					}),
 			labels: terminalLabels,
 			showLinkAction: (action) =>
-				showProjectedTerminalLinkAction(
-					action,
-					intl,
-					webLinks === undefined
-						? undefined
-						: {
-								copy: copyLink,
-								// The bar's second item follows the link as its first does, the other way.
-								openOtherWay: () => {
-									linkOpensOtherWay = true;
-									try {
-										action.open();
-									} finally {
-										linkOpensOtherWay = false;
-									}
+				showProjectedTerminalLinkAction(action, intl, {
+					copy: copyLink,
+					web:
+						webLinks === undefined
+							? undefined
+							: {
+									// The bar's second item follows the link as its first does, the other way.
+									openOtherWay: () => {
+										linkOpensOtherWay = true;
+										try {
+											action.open();
+										} finally {
+											linkOpensOtherWay = false;
+										}
+									},
+									otherWay: webLinks.otherWay,
 								},
-								webLinks,
-							},
-				),
+					wholePath: workbenchHost?.wholePath,
+				}),
 			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
 			localFileEffects:
 				bootstrap.localFileEffects === true || workbenchHost?.openFile !== undefined,

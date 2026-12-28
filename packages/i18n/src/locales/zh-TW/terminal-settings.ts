@@ -312,7 +312,6 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選取時複製',
 	'terminal.settings.page.copyOnSelect.aliases': '剪貼簿, clipboard',
 	'terminal.settings.page.copyOnSelect.description': '選取完成後立即複製文字。',
-	'terminal.settings.page.openLinks.label': '終端機連結的開啟方式',
 	'terminal.settings.page.openLinks.orchbee': '在 Orchbee 中開啟',
 	'terminal.settings.page.openLinks.localInOrchbee':
 		'本機位址在 Orchbee 中開啟，其他使用系統瀏覽器',

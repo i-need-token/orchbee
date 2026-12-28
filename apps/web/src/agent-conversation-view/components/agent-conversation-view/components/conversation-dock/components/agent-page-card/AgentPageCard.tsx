@@ -118,7 +118,6 @@ export const AgentPageCard = memo(function AgentPageCard({
 			<OpenPage
 				act={act}
 				agent={agent}
-				openLink={capabilities.messagePorts.openLink}
 				page={page}
 				platform={platform}
 				points={points}

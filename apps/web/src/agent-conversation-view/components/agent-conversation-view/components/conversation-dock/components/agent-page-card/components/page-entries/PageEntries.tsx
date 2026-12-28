@@ -32,7 +32,6 @@ interface PageEntriesProps {
 	/** The step under way; null for none. */
 	readonly running: AgentPageStep | null;
 	readonly run: (step: AgentPageStep) => void;
-	readonly openLink: (href: string) => void;
 }
 
 /** The changes of one file, all of its lines or the first of them. */
@@ -85,7 +84,6 @@ function PageFacts({ facts }: { readonly facts: readonly PageFact[] }): ReactNod
 export function PageEntries({
 	described,
 	entries,
-	openLink,
 	page,
 	run,
 	running,
@@ -181,7 +179,7 @@ export function PageEntries({
 					nodes.push(
 						<div key={part.key} className={styles['links']}>
 							{part.links.map((link) => (
-								<PageWebLink key={link.href} link={link} openLink={openLink} />
+								<PageWebLink key={link.href} link={link} />
 							))}
 						</div>,
 					);
@@ -209,7 +207,7 @@ export function PageEntries({
 					const said = alone ? lineText(intl, line) : null;
 					nodes.push(
 						<p key={part.key} className={styles['text']}>
-							{said ?? <LinkedText openLink={openLink} text={part.lines.join('\n')} />}
+							{said ?? <LinkedText text={part.lines.join('\n')} />}
 						</p>,
 					);
 				}

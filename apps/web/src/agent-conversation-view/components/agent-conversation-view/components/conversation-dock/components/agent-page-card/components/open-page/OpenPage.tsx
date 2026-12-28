@@ -51,7 +51,6 @@ interface OpenPageProps {
 	readonly agent: string;
 	readonly act: ConversationActions['actOnPage'];
 	readonly rewindLoss: RewindLossOf;
-	readonly openLink: (href: string) => void;
 	/** Whose keys the person types with. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Hands the keys back to the input box. */
@@ -123,7 +122,6 @@ export function OpenPage({
 	act,
 	agent,
 	onLeave,
-	openLink,
 	page,
 	platform,
 	points,
@@ -300,7 +298,6 @@ export function OpenPage({
 				<PageEntries
 					described={layout.described}
 					entries={entries}
-					openLink={openLink}
 					page={page}
 					run={rewind.take}
 					running={running}

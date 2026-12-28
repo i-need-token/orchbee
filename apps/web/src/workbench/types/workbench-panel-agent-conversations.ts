@@ -33,7 +33,10 @@ export interface WorkbenchPanelAgentConversations {
 	readonly keepClear: (controls: HTMLElement) => () => void;
 	/** Asks the Session what an Agent offers, as its commands; absent where it answers nothing of it. */
 	readonly lookups: WorkbenchAgentLookups | undefined;
-	/** Opens a web address a message gives in the person's browser; absent where nothing does. */
+	/**
+	 * Opens an address in the person's browser or mail program, as a link of a message to mail, or to
+	 * the web in a window that shows no pages itself; absent where nothing does.
+	 */
 	readonly openExternal: ((target: string) => void) | undefined;
 	/** The commands the person ran lately from each Agent's conversations. */
 	readonly recentCommands: WorkbenchRecentCommands;

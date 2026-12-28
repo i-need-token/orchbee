@@ -47,9 +47,11 @@ one of 900 KB and 50,000 elements takes more than 45 s, in tasks of about 60 ms.
 
 ## Links and images
 
-A link carries no `href`, whatever it names. The page would follow one by ways that no handler sees,
-such as a drag onto the window, so choosing a link asks the owner, which opens web and mail addresses
-outside and files in tabs.
+A preview's link carries no `href`, whatever it names: the page would follow one by ways that no
+handler sees, such as a drag onto the window. A message's link to the web carries its address, which
+the system's menu for links needs, and cannot be dragged. Choosing a link asks the owner: a preview's
+opens web and mail addresses outside and files in tabs, and a conversation's shows
+[what can be done with it](workbench.md#links).
 
 Image files show from `data:` URLs, as the [image preview's](code-editor.md#image-video-and-pdf-previews) do. Images
 on the web load as VS Code's preview loads them by default: over https, which tells their server who

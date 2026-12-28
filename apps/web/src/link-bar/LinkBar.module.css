@@ -1,6 +1,8 @@
+/* What can be done with a chosen link, side by side above it, or one under another in a window that
+   is narrower than that. */
 .bar:popover-open {
 	position: fixed;
-	inset: auto;
+	inset: 0 auto auto 0;
 	display: inline-flex;
 	align-items: stretch;
 	max-width: 100%;
@@ -13,16 +15,21 @@
 	overflow: hidden;
 }
 
+.bar[aria-orientation='vertical'] {
+	flex-direction: column;
+}
+
 .action {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
-	min-width: 0;
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	border: none;
 	background: transparent;
 	color: var(--ob-sys-color-text-link);
 	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
 	white-space: nowrap;
 	cursor: pointer;
 }
@@ -31,9 +38,23 @@
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 
+.bar[aria-orientation='vertical'] .action {
+	white-space: normal;
+}
+
+.bar[aria-orientation='vertical'] .action + .action {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-inline-start: none;
+}
+
 .action:hover {
 	color: var(--ob-sys-color-text-link-hover);
 	background: var(--ob-sys-color-surface-hovered);
+}
+
+.action:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .action[aria-disabled='true'] {
@@ -45,4 +66,28 @@
 .detail {
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The words of the item that copies, and what it says once it did, one over the other. */
+.words {
+	display: inline-grid;
+}
+
+.words > * {
+	grid-area: 1 / 1;
+}
+
+.room {
+	visibility: hidden;
+}
+
+/* What a screen reader hears once it copied, which shows nothing. */
+.status {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
