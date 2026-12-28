@@ -2,7 +2,12 @@
  * Source-neutral client surface for terminals whose authoritative VT state lives in Terminal Host.
  */
 
-export { ProjectedHistoryPhase, ProjectedTerminal, ProjectedTerminalPhase } from './projected';
+export {
+	drawTerminalPicture,
+	ProjectedHistoryPhase,
+	ProjectedTerminal,
+	ProjectedTerminalPhase,
+} from './projected';
 export type {
 	ProjectedBrokerFailure,
 	ProjectedFrameResult,
@@ -41,6 +46,7 @@ export type {
 	ProjectedTerminalSideEffectResult,
 	ProjectedTerminalThemePreparationResult,
 	ProjectedTerminalThemeReadinessResult,
+	TerminalPicture,
 } from './projected';
 
 export { TerminalBufferRowDetail } from './buffer-rows';

@@ -7,6 +7,10 @@
 		"title": "A file's changes without leaving the conversation",
 		"text": "Press a changed file, or a step that changed one, and its changes open in a card right there. The conversation stays where it is, and you can go on writing."
 	},
+	"view-change": {
+		"title": "The terminal turns into the conversation, and back",
+		"text": "Press **Conversation** or **Terminal** at the top of the Panel: the letters break into fine grains in your theme color and settle as the other view. Where your system asks for less motion, the views change plainly."
+	},
 	"status-line": {
 		"title": "Your status line in the conversation",
 		"text": "If you gave Antigravity CLI a status line of your own, it shows under the input box too, with its colors. Fold it to one row, or hide it from its menu."

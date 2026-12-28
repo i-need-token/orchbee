@@ -9,6 +9,7 @@ import {
 } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
+import { AgentViewTransition } from '../../../../../../../agent-view-transition';
 import type { WorkbenchAgentPanelView } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
@@ -42,6 +43,9 @@ const noViews = (): number => 0;
 /** Where the file views draw into a Panel: its body, and the file's own place in its title bar. */
 const FILE_VIEW_SLOTS =
 	'[data-slot="workbench-panel-file"], [data-slot="workbench-panel-header-content-actions"]';
+
+/** The header's switch between the conversation and the terminal. */
+const AGENT_VIEW_SWITCH = '[data-slot="workbench-panel-agent-view"]';
 
 interface WorkbenchPanelProps {
 	readonly layer: TerminalTabPresentationLayer;
@@ -378,6 +382,13 @@ export function WorkbenchPanel({
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
 						{primary}
+						{conversations === undefined || headerAgentView === undefined ? null : (
+							<AgentViewTransition
+								control={() => element?.querySelector(AGENT_VIEW_SWITCH) ?? null}
+								presentationId={content.primaryPresentation.presentationId}
+								subscribeSwitches={conversations.views.subscribeSwitches}
+							/>
+						)}
 						{warmChildren.length === 0 ? null : (
 							<WorkbenchChildTerminalDrawer
 								content={content}

@@ -11,6 +11,10 @@
 			"kind": "new"
 		},
 		{
+			"id": "view-change",
+			"kind": "new"
+		},
+		{
 			"id": "status-line",
 			"kind": "new"
 		},
