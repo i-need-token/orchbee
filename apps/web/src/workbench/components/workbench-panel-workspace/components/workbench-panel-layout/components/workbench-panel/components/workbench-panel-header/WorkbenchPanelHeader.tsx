@@ -176,15 +176,16 @@ export function WorkbenchPanelHeader({
 		if (menuButton.current !== null) conversation?.current()?.earlier?.open(menuButton.current);
 	};
 	// Unless the person named the Panel, the title of the conversation its Agent holds names it in both
-	// modes, as it names its Tab; while the conversation shows, the title this window reads from it
-	// stands in where the Session sends none, and stays in this window. Before either, the Panel keeps
-	// its own name, as a draft's. A subagent's conversation shows the way back to the main one instead.
+	// modes, as it names its Tab; while the conversation shows, the one the Session sent last of it, or
+	// that this window reads from it, stands in where the Session sends none, and stays in this window.
+	// Before any, the Panel keeps its own name, as a draft's. A subagent's conversation shows the way
+	// back to the main one instead.
 	const trail = heading?.trail ?? null;
 	const terminal = shown.kind === 'terminal' ? shown.primaryPresentation : null;
 	const conversationTitle =
 		terminal === null || terminal.customTitle !== undefined
 			? null
-			: (terminal.conversationTitle ?? heading?.title ?? null);
+			: (terminal.conversationTitle ?? terminal.shownConversation?.title ?? heading?.title ?? null);
 	const title = conversationTitle ?? panelContentTitle(shown);
 	// A conversation's title is in the person's own words, which may run either way.
 	const titleDirection = conversationTitle === null ? undefined : 'auto';

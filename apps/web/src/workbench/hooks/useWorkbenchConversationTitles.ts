@@ -17,10 +17,10 @@ const NO_AGENTS: ReadonlyMap<string, WorkbenchConversationAgent> = new Map();
 
 /**
  * Names a terminal by its Agent's conversation while its Panel shows that, also while the Agent starts
- * and once it exited there: by the title this window reads of it until the Session sends one, and
- * before there is a title as a new conversation, as its draft does, or by its Agent alone where that
- * left one this window has yet to read. A Tab that shows a conversation never goes by the shell its
- * Agent runs in.
+ * and once it exited there: by the title this window reads of it until the Session sends one, which it
+ * keeps after its Agent exited, and before there is a title as a new conversation, as its draft does,
+ * or by its Agent alone where that left one this window has yet to read. A Tab that shows a
+ * conversation never goes by the shell its Agent runs in.
  */
 export function useWorkbenchConversationTitles(
 	runtime: WorkbenchProjectWorkspaceRuntime,

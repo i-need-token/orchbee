@@ -180,7 +180,14 @@ export function PanelConversation({
 		takeKeys();
 	}, [autoFocus, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
-	const showTitled = useTitledHeading(conversations.views, presentationId, showHeading);
+	const { views } = conversations;
+	const showTitled = useTitledHeading(views, presentationId, showHeading);
+	// The Session sends the title only while the Agent runs, and the conversation keeps it after that.
+	const { conversationTitle } = presentation;
+	React.useLayoutEffect(() => {
+		if (conversation === null || conversationTitle === undefined) return;
+		views.setSentTitle(presentationId, conversationTitle);
+	}, [conversation, conversationTitle, presentationId, views]);
 	const ports = useConversationMessagePorts(
 		conversations,
 		panelId,
@@ -211,7 +218,7 @@ export function PanelConversation({
 	const long = useLongWait(comes && !waited);
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {
-		conversations.views.set(presentationId, 'terminal');
+		views.set(presentationId, 'terminal');
 		view.requestTerminalFocus();
 	});
 	const { earlier, input, openInTab } = useConversationSources(

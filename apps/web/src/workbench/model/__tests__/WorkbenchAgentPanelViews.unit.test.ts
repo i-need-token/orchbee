@@ -93,3 +93,27 @@ describe('what a Panel that shows an Agent shows in a window that opens anew', (
 		expect([views.of(CHAT), views.of(SHELL)]).toEqual(['conversation', 'terminal']);
 	});
 });
+
+describe('the title of the conversation a Panel shows', () => {
+	it('stays the one the Session sent once the Agent exited, and never names another conversation', () => {
+		const views = device().open();
+		const running = new Map([[CHAT, runs('antigravity')]]);
+		const shows = (conversationId: string, firstMessage: string) => {
+			views.records.keepConversation(CHAT, 'antigravity', conversationId);
+			views.setTitle(CHAT, firstMessage);
+		};
+		views.retain(running, true, outlives, () => true);
+		shows('one', 'please fix the login');
+		expect(views.titleOf(CHAT)).toBe('please fix the login');
+		views.setSentTitle(CHAT, 'Login fix');
+		views.retain(NONE, true, outlives, () => true);
+		expect(views.titleOf(CHAT)).toBe('Login fix');
+
+		views.retain(running, true, outlives, () => true);
+		shows('two', 'now the logout');
+		views.setSentTitle(CHAT, 'Login fix');
+		expect(views.titleOf(CHAT)).toBe('now the logout');
+		views.setSentTitle(CHAT, 'Logout fix');
+		expect(views.titleOf(CHAT)).toBe('Logout fix');
+	});
+});

@@ -37,6 +37,14 @@ export class WorkbenchAgentPanelViews {
 	readonly #outlived = new Map<string, WorkbenchConversationAgent>();
 	/** What this device keeps of the Panels for the windows after this one. */
 	readonly records: WorkbenchAgentPanelRecords;
+	/**
+	 * The title the Session sent last for each Panel's Agent, with the conversation that one was in as
+	 * the title came.
+	 */
+	readonly #sentTitles = new Map<
+		string,
+		{ readonly conversationId: string; readonly title: string }
+	>();
 	/** The Agents that are starting, whose Panels keep what they show until the Agents run. */
 	readonly #starting = new Map<string, WorkbenchConversationAgent>();
 	readonly #storage: WorkbenchLayoutStorage | undefined;
@@ -130,9 +138,27 @@ export class WorkbenchAgentPanelViews {
 		this.#changed();
 	}
 
-	/** The title this window read of the conversation the Panel shows, or showed last; null for none. */
+	/**
+	 * The title of the conversation the Panel shows, or showed last: the one the Session sent of it,
+	 * which it keeps once its Agent exited and the Session sends none, else the one this window read;
+	 * null for none.
+	 */
 	titleOf(presentationId: string): string | null {
-		return this.#titles.get(presentationId) ?? null;
+		const sent = this.#sentTitles.get(presentationId);
+		return sent !== undefined && sent.conversationId === this.#conversationOf(presentationId)
+			? sent.title
+			: (this.#titles.get(presentationId) ?? null);
+	}
+
+	/**
+	 * Takes the title the Session sends of the conversation the Panel's Agent is in. The Session goes on
+	 * sending the last one's for a moment after the Agent went to another, which that title never names.
+	 */
+	setSentTitle(presentationId: string, title: string): void {
+		const conversationId = this.#conversationOf(presentationId);
+		if (conversationId === null || this.#sentTitles.get(presentationId)?.title === title) return;
+		this.#sentTitles.set(presentationId, { conversationId, title });
+		this.#changed();
 	}
 
 	/** An earlier conversation of this title opens in a new Tab, which goes by it from the start. */
@@ -142,7 +168,7 @@ export class WorkbenchAgentPanelViews {
 
 	/** Takes the title of the conversation the Panel shows as its view reads it; null for one without. */
 	setTitle(presentationId: string, title: string | null): void {
-		if (this.titleOf(presentationId) === title) return;
+		if ((this.#titles.get(presentationId) ?? null) === title) return;
 		if (title === null) this.#titles.delete(presentationId);
 		else this.#titles.set(presentationId, title);
 		this.#changed();
@@ -246,8 +272,10 @@ export class WorkbenchAgentPanelViews {
 			this.#unseen.delete(presentationId);
 			this.records.forget(presentationId);
 		}
-		for (const presentationId of this.#titles.keys()) {
-			if (!kept(presentationId)) this.#titles.delete(presentationId);
+		for (const titles of [this.#sentTitles, this.#titles]) {
+			for (const presentationId of titles.keys()) {
+				if (!kept(presentationId)) titles.delete(presentationId);
+			}
 		}
 		this.#keepViews();
 		// Only such a Panel changes what it shows without the Agents that run having changed.
@@ -259,6 +287,11 @@ export class WorkbenchAgentPanelViews {
 			presentationId,
 			this.of(presentationId) === 'conversation' ? 'terminal' : 'conversation',
 		);
+	}
+
+	/** The conversation the Panel's Agent is in, or was in last; null before one is known. */
+	#conversationOf(presentationId: string): string | null {
+		return this.records.panels.get(presentationId)?.conversationId ?? null;
 	}
 
 	#first(presentationId: string): WorkbenchAgentPanelView {
