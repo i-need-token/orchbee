@@ -28,6 +28,8 @@ const TEND_WINDOW_STORE: CrossBuildName = CrossBuildName {
     current: "--tend-window-store",
     earlier: "--tend-window-store-v1",
 };
+/// The opening helper, which Desktop Main runs through its own bundled Client.
+const INSTALL_ON_OPENING: &str = "--install-on-opening";
 /// The window-folder helper, which Desktop Main runs through its own bundled Client.
 const CREATE_WINDOW_FOLDER: CrossBuildName = CrossBuildName {
     current: "--create-window-folder",
@@ -113,7 +115,7 @@ pub(crate) fn parse_selected_request(
             session: None,
         });
     }
-    if let Some(request) = create_window_folder(&tokens) {
+    if let Some(request) = install_on_opening(&tokens).or_else(|| create_window_folder(&tokens)) {
         // Desktop Main reads its answer, so a refusal is a JSON document.
         return Ok(SelectedRequest {
             availability: super::grammar::Availability::Portable,
@@ -168,6 +170,15 @@ fn tend_window_store(tokens: &[String]) -> Option<super::Request> {
     (orchbee_local_runtime::window_updates_live()
         && matches!(tokens, [only] if TEND_WINDOW_STORE.is(only.as_str())))
     .then_some(super::Request::TendWindowStore)
+}
+
+/// The opening helper `--install-on-opening`, alone, run by Desktop Main through its own bundled
+/// Client before its first window. This helper grammar is permanent; a change adds a new helper
+/// name.
+fn install_on_opening(tokens: &[String]) -> Option<super::Request> {
+    (orchbee_local_runtime::window_updates_live()
+        && matches!(tokens, [only] if only == INSTALL_ON_OPENING))
+    .then_some(super::Request::InstallOnOpening)
 }
 
 /// The automatic helper `--automatic-update`, or `--automatic-update-check`, which stops after the

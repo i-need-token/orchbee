@@ -85,6 +85,47 @@
 			"held": ["0.3.0", "0.4.0-beta.1"]
 		},
 		{
+			"name": "an opening of Orchbee records the version it installed",
+			"pointer": {
+				"version": 1,
+				"active": {
+					"product": "0.3.0",
+					"manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+				},
+				"extensions": {
+					"opening": {
+						"version": "0.3.0",
+						"installed": true
+					}
+				}
+			},
+			"active": "0.3.0",
+			"held": [],
+			"opening": {
+				"version": "0.3.0",
+				"installed": true
+			}
+		},
+		{
+			"name": "an opening's record with another member reads as absent",
+			"pointer": {
+				"version": 1,
+				"active": {
+					"product": "0.3.0",
+					"manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+				},
+				"extensions": {
+					"opening": {
+						"version": "0.3.0",
+						"installed": true,
+						"extra": true
+					}
+				}
+			},
+			"active": "0.3.0",
+			"held": []
+		},
+		{
 			"name": "a fallback move needs only its entry and back",
 			"pointer": {
 				"version": 1,

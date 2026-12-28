@@ -13,18 +13,21 @@ use orchbee_local_runtime::{
     Cohort, CohortArtifact, CommandFailure, PrivateCache, RELEASE_POINTER_LIMIT, RELEASE_READY,
     ReadyRecord, automatic_updates_live, compare_product_versions, held_versions,
 };
-use orchbee_release_records::{CrossBuildName, Entry, Pointer};
+use orchbee_release_records::{CrossBuildName, Entry, Opening, Pointer};
 use sha2::{Digest, Sha256};
 use std::{
     cmp::Ordering,
     io::{Read, Write},
     path::{Path, PathBuf},
     process::Command,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// How often a writer that waits for `install.lock` tries it again.
 pub(super) const LOCK_PAUSE: Duration = Duration::from_millis(200);
+/// How long an opening waits for another writer before it opens the version there is: a process
+/// that records its own start holds the lock for a moment, and an update that runs holds it longer.
+const OPENING_LOCK_WAIT: Duration = Duration::from_secs(1);
 
 /// The helper a published copy runs to complete its own install, in the spelling of that copy's
 /// version. Its grammar never changes; a change adds a new helper name.
@@ -532,6 +535,41 @@ pub(super) fn record_no_path(root: &Path, no_path: bool) -> Result<(), Error> {
     store
         .replace_pointer(&pointer.encode())
         .map_err(|_| Error::ActivationUnknown)
+}
+
+/// What an opening of Orchbee last installed by itself, or tried to, read without the writer lock.
+pub(super) fn last_opening(root: &Path) -> Option<Opening> {
+    current_pointer(root)?.opening()
+}
+
+/// Records that an opening sets out to install a version, or has installed it, under
+/// `install.lock`. The store is `busy` for an opening while another writer keeps the lock, and
+/// when another opening set out to install the same version first.
+pub(super) fn record_opening(
+    root: &Path,
+    opening: &Opening,
+    context: &mut Context,
+) -> Result<(), Error> {
+    let deadline = context.deadline;
+    context.deadline = deadline.min(Instant::now() + OPENING_LOCK_WAIT);
+    let store = acquire_waiting(root, context);
+    context.deadline = deadline;
+    let mut store = store?;
+    let mut pointer = store
+        .pointer()
+        .map_err(|error| context.storage(root, &error))?
+        .and_then(|bytes| Pointer::parse(&bytes))
+        .ok_or(Error::NotStaged)?;
+    let begun = pointer
+        .opening()
+        .is_some_and(|last| last.version == opening.version);
+    if begun && !opening.installed {
+        return Err(Error::Busy);
+    }
+    pointer.set_opening(opening);
+    store
+        .replace_pointer(&pointer.encode())
+        .map_err(|error| context.storage(root, &error))
 }
 
 /// Runs `activation` for a published version, then reads the pointer to confirm that it names

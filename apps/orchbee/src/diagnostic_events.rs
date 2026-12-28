@@ -1,6 +1,7 @@
-//! The Client's diagnostic log records (ORC-397): the TUI's start and end, the outcomes of the
-//! verbs that start or relay to the local Session, and the link helper's token rights, Session
-//! starts and remote node starts. Every other command writes none, so reads and the offline commands create no directory.
+//! The Client's diagnostic log records (ORC-397): the TUI's start and end, what an opening of
+//! Orchbee came to that found a version to go on with, the outcomes of the verbs that start or
+//! relay to the local Session, and the link helper's token rights, Session starts and remote node
+//! starts. Every other command writes none, so reads and the offline commands create no directory.
 //! Records carry only tokens, counts and exit statuses.
 
 // module-layer: workflow
@@ -25,6 +26,21 @@ pub(crate) fn tui_exited(outcome: &crate::relaunch::TuiOutcome) {
         level,
         "tui-exited",
         &[("outcome", LogValue::Token(outcome))],
+    );
+}
+
+/// Records what an opening came to for which the release store named another version: `client` is
+/// what the person opened, `desktop` or `tui`, and `outcome` is `installed`, or why the opening
+/// installed nothing.
+pub(crate) fn opening_settled(client: &'static str, outcome: &'static str) {
+    install_diagnostic_log(LogRole::Client);
+    log_event(
+        LogLevel::Info,
+        "opening",
+        &[
+            ("client", LogValue::Token(client)),
+            ("outcome", LogValue::Token(outcome)),
+        ],
     );
 }
 

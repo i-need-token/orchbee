@@ -7,6 +7,7 @@ use super::destructive_request::{DestructiveCommand, admit};
 use super::{Failure, FailureKind, Output, failure_output, output};
 use crate::cli_outcome::SessionState;
 use crate::cli_text::CliText;
+use crate::local_startup::TuiStart;
 use crate::session_control::{
     self,
     switcher::{change_reason, delete_reason},
@@ -34,7 +35,9 @@ pub(crate) fn run(command: &NamedSessionCommand, format: OutputFormat, locale: L
     }
     match command {
         NamedSessionCommand::Attach { mouse, .. } => {
-            let outcome = crate::relaunch::run_tui(|| crate::local_startup::run(locale, *mouse));
+            let outcome = crate::relaunch::run_tui(|| {
+                crate::local_startup::run(TuiStart::Attach, locale, *mouse)
+            });
             crate::relaunch::tui_output(&outcome, locale)
         }
         NamedSessionCommand::Stop { name, command } => {

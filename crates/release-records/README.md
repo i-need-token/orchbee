@@ -16,6 +16,10 @@ has one parser.
 - `Pointer` is the store's `active.json`: format `1`, the `active` entry, the optional `previous`
   rollback target, and `extensions`, which every rewrite keeps. Its `noPath` member is `true` after an install with `--no-path`, and `Pointer::no_path` reads only that value; its `stem` member names the environment stem of the builds whose store it is, which every completion records and `Pointer::stem` reads as text only. Bytes that are not such a record
   parse to `None`, which means no active version.
+- `Opening` is the pointer's `extensions.opening` member, `{ "version", "installed" }`: the version
+  an [opening of
+  Orchbee](../../apps/orchbee/docs/windows-cli-configuration.md#opening-orchbee-with-a-ready-version)
+  last set out to install by itself, and whether it did. A member of any other shape reads as absent.
 - `Fallback` is the pointer's `extensions.fallback` member: the held versions, at most eight, and
   the `Move` that made an entry active, with `back`, `restore` and the bounded Client and Session
   windows. Every object is closed and every value bounded; a member of any other shape reads as
@@ -43,9 +47,9 @@ The record layouts are owned by
 reads no file, takes no lock and starts no process.
 
 `fixtures/pointers.json` holds store pointer samples, each with the active version it names, or
-`null`, and the versions a well-formed fallback record holds. The format has readers in JavaScript
-too: the npm launcher and Desktop's window pointer check the same samples, so a rule change edits
-the samples and every reader with them.
+`null`, the versions a well-formed fallback record holds, and what an opening installed, where the
+sample records it. The format has readers in JavaScript too: the npm launcher and Desktop's window
+pointer check the same samples, so a rule change edits the samples and every reader with them.
 
 ## Verification
 

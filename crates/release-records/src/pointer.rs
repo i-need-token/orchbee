@@ -2,7 +2,8 @@
 //! optionally, the rollback target, each bound to the lowercase SHA-256 of its `release.json`.
 //! `version` is the record's format and `extensions` the only open slot, which every rewrite keeps;
 //! its `fallback` member is the [fallback record](crate::Fallback), `noPath` records an install
-//! made with `--no-path`, and `stem` names the environment stem of the builds whose store it is.
+//! made with `--no-path`, `opening` says what an [opening of Orchbee](Opening) last installed by
+//! itself, and `stem` names the environment stem of the builds whose store it is.
 //! Bytes that are not such a record mean no active version. The window pointer
 //! `desktop\active.json` has the same grammar: there `product` names a window version directory and
 //! `manifest` binds the SHA-256 of its `desktop-files.json`.
@@ -10,10 +11,12 @@ use crate::{
     strict_json::{check_extensions, closed_object, parse_object},
     tokens::{lowercase_sha256, valid_version},
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 /// The `extensions` member that records an install made with `--no-path`.
 const NO_PATH: &str = "noPath";
+/// The `extensions` member that holds the [`Opening`].
+const OPENING: &str = "opening";
 /// The `extensions` member that names the environment stem of the builds whose store it is.
 const STEM: &str = "stem";
 
@@ -49,6 +52,15 @@ impl Entry {
             self.product, self.manifest
         )
     }
+}
+
+/// The version an opening of Orchbee last set out to install by itself, and whether it did. No
+/// opening tries that version again, whatever became of the try, and a Client that runs a version
+/// an opening installed knows that nobody pressed Update for it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Opening {
+    pub version: String,
+    pub installed: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -130,6 +142,27 @@ impl Pointer {
         if self.extensions.as_ref().is_some_and(Map::is_empty) {
             self.extensions = None;
         }
+    }
+
+    /// What an opening of Orchbee last installed by itself, or tried to. A member of any other
+    /// shape reads as absent.
+    pub fn opening(&self) -> Option<Opening> {
+        let object = closed_object(self.extension(OPENING)?, &["version", "installed"], &[])?;
+        let version = object.get("version")?.as_str()?;
+        let installed = object.get("installed")?.as_bool()?;
+        valid_version(version).then(|| Opening {
+            version: version.to_owned(),
+            installed,
+        })
+    }
+
+    /// Records what an opening of Orchbee sets out to install, or has installed.
+    pub fn set_opening(&mut self, opening: &Opening) {
+        let Opening { version, installed } = opening;
+        self.set_extension(
+            OPENING,
+            json!({ "version": version, "installed": installed }),
+        );
     }
 
     /// The environment stem of the builds whose store this is, when a completion recorded it: a

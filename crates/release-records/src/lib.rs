@@ -14,6 +14,6 @@ pub use fallback::{
     Move, SessionWindow, client_failure_counts, client_failure_helper, fallback_window_open,
     valid_activation_id,
 };
-pub use pointer::{Entry, Pointer};
+pub use pointer::{Entry, Opening, Pointer};
 pub use strict_json::{check_extensions, closed_object, parse_object};
 pub use tokens::{lowercase_sha256, valid_version};

@@ -38,6 +38,12 @@ pub(crate) fn run_tui(run: impl FnOnce() -> TuiOutcome) -> TuiOutcome {
     run()
 }
 
+/// Whether a TUI can leave for another version that then opens in its place: an announcing launcher
+/// starts it, and a macOS or Linux TUI without one replaces itself.
+pub(crate) fn can_leave() -> bool {
+    cfg!(unix) || launcher() == Launcher::Announcing
+}
+
 /// The process result of a TUI invocation, for `orchbee` and `orchbee session attach` alike.
 pub(crate) fn tui_output(outcome: &TuiOutcome, locale: Locale) -> cli::Output {
     match outcome {

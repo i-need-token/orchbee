@@ -312,12 +312,13 @@ confirmation policy remain unchanged.
 The global Update row, identity `workbench.client.update` as in the window, has no default key and
 appears only while Update is offered, on Windows, macOS or Linux in a test or release build that
 the automatic-update switch admits. Automatic runs only download and stage a version, which the
-release store, read every ten seconds, records as ready; only a person's action, or a fallback,
-makes a version active. The row offers the ready version while it is newer than both the store's
-active version and this Client and the store does not hold it back, with the control's sentence,
-Update · Update to Orchbee {version}. Terminals keep running. Choosing it runs the store's active
-Client as `<stem> install <version> --format json`, which makes the staged version active without a
-download, while the status line says Installing the update… (`正在安装更新…`). An install that
+release store, read every ten seconds, records as ready; only a person's action, which
+[opening Orchbee](windows-cli-configuration.md#opening-orchbee-with-a-ready-version) is too, or a
+fallback, makes a version active. The row offers the ready version while it is newer than both the
+store's active version and this Client and the store does not hold it back, with the control's
+sentence, Update · Update to Orchbee {version}. Terminals keep running. Choosing it runs the store's
+active Client as `<stem> install <version> --format json`, which makes the staged version active
+without a download, while the status line says Installing the update… (`正在安装更新…`). An install that
 fails changes nothing and says Couldn't install the update. Try again, or run orchbee update.; a row
 chosen once nothing is offered says There's nothing to update right now.
 

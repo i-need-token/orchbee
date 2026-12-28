@@ -760,6 +760,8 @@ arguments, environment values, credentials and unrecognized settings values beco
 and home paths, data-root variables, URL credentials and URL queries are scrubbed from every string.
 The bundle never reads checkpoints, layouts, terminal output, plugin data, saved machines or the
 destructive request log. The Client writes `tui-started` and `tui-exited` with a closed outcome,
+`opening` for [an opening that a version waited
+for](docs/windows-cli-configuration.md#opening-orchbee-with-a-ready-version),
 `server-start` and `server-start-finished`, `server-restart`, with `elevated` on Windows (the
 requesting token's `TokenIsElevated`, 0 or 1), and `server-restart-finished` with the
 exit status, and `relay-started` and

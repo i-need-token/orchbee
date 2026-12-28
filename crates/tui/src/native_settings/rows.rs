@@ -373,8 +373,8 @@ impl Row {
                 .applies(NEW_TERMINALS),
             Self::AutomaticUpdates => row("Download updates automatically", "自动下载更新")
                 .described(
-                    "When off, Orchbee only checks; Check for updates downloads.",
-                    "关闭后只检查新版本，点击“检查更新”才会下载。",
+                    "A downloaded version installs when Orchbee next starts, or on Update.",
+                    "下载好的新版本会在 Orchbee 下次启动时安装，也可点击“更新”。",
                 )
                 .flag(
                     F::AutomaticUpdates,

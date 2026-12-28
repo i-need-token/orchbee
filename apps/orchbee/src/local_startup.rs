@@ -5,7 +5,10 @@
 // module-layer: composition
 
 use crate::{
-    cli::StartRestart,
+    cli::{
+        StartRestart,
+        update::{TerminalOpened, TerminalOpening},
+    },
     client_view::{Bindings, ClientView},
     local_activation,
     localization::Locale,
@@ -37,21 +40,42 @@ mod older_session;
 /// How long the start may take before the TUI shows, counted again once a Session too old to join
 /// was restarted or stopped.
 const STARTUP: Duration = Duration::from_secs(20);
+/// How long the start stays silent before it says that it goes on, and before it says that it
+/// installs a version.
+const SILENT_START: Duration = Duration::from_millis(500);
+const SILENT_UPDATE: Duration = Duration::from_secs(1);
 
-/// Runs the TUI until it closes, answering the version a click on Update left for. Its start is
-/// recorded for the fallback after a failed move beside it.
-pub(crate) fn run(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
-    fallback::with_start_recorded(fallback::record_start, || run_tui(locale, mouse))
+/// What a person started the TUI with.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum TuiStart {
+    /// `orchbee` itself, which opens Orchbee and so installs a version that waits first.
+    Opening,
+    /// `orchbee session attach`, which opens the Session it names and installs nothing.
+    Attach,
 }
 
-fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
+/// Runs the TUI until it closes, answering the version a click on Update left for, or the one this
+/// start installed in place of opening a TUI. Its start is recorded for the fallback after a failed
+/// move beside it.
+pub(crate) fn run(start: TuiStart, locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
+    fallback::with_start_recorded(fallback::record_start, || run_tui(start, locale, mouse))
+}
+
+fn run_tui(start: TuiStart, locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
     // A TUI inside a terminal of the Session it selects could select its own hosting terminal.
     if local_activation::inside_selected_session().map_err(|_| StartupFailure::Runtime)? {
         return Err(StartupFailure::AlreadyInSession);
     }
+    let inherited = InheritedTerminal::admit().map_err(|_| StartupFailure::Terminal)?;
+    if start == TuiStart::Opening {
+        match install_waiting_version(locale) {
+            TerminalOpened::Own => {}
+            TerminalOpened::Installed(version) => return Ok(Some(version)),
+            TerminalOpened::Interrupted => return Ok(None),
+        }
+    }
     let mut deadline = Instant::now() + STARTUP;
     let startup_cwd = std::env::current_dir().ok();
-    let inherited = InheritedTerminal::admit().map_err(|_| StartupFailure::Terminal)?;
     // A temporary zero-cell report is not drawable yet but is not a fault
     // either; the bounded wait keeps polling instead of failing admission.
     let reported = match inherited.window_dimensions() {
@@ -72,7 +96,7 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
         .ok()
         .flatten()
         .ok_or(StartupFailure::Terminal)?;
-    let mut progress = DelayedProgress::start(locale).map_err(|_| StartupFailure::Runtime)?;
+    let mut progress = DelayedProgress::startup(locale).map_err(|_| StartupFailure::Runtime)?;
     // The shared activation core owns cohort validation, rendezvous, the
     // socket-path budget, and the connect-or-activate loop; the TUI verdict
     // is exactly the `StartupFailure` it always derived.
@@ -157,6 +181,24 @@ fn run_tui(locale: Locale, mouse: bool) -> crate::relaunch::TuiOutcome {
     Ok(departure.take())
 }
 
+/// Installs the version that waits in the release store, if this opening may, and says so once that
+/// takes long. Nothing of the TUI is up yet.
+fn install_waiting_version(locale: Locale) -> TerminalOpened {
+    if !crate::relaunch::can_leave() {
+        return TerminalOpened::Own;
+    }
+    let Some(opening) = TerminalOpening::offered() else {
+        return TerminalOpened::Own;
+    };
+    let mut progress = None;
+    opening.install(
+        &mut |version| {
+            progress = DelayedProgress::start(SILENT_UPDATE, locale.startup_update(version)).ok();
+        },
+        locale,
+    )
+}
+
 /// Moves a Session too old to join onto this version, unless the store holds this version back:
 /// by itself where a restart keeps every terminal, as Desktop does, and where its terminals cannot
 /// move at all, through the stop the Orchbee that started it makes once the person agrees. True
@@ -186,7 +228,7 @@ fn move_older_session(
     // The question must not share its lines with a progress line still to come.
     progress.settle();
     let stopped = older_session::stop(session, &versions.client, locale);
-    if stopped && let Ok(restarting) = DelayedProgress::start(locale) {
+    if stopped && let Ok(restarting) = DelayedProgress::startup(locale) {
         *progress = restarting;
     }
     stopped
@@ -240,18 +282,22 @@ struct DelayedProgress {
     task: Option<JoinHandle<()>>,
 }
 impl DelayedProgress {
-    fn start(locale: Locale) -> io::Result<Self> {
+    /// The line of a start that goes on.
+    fn startup(locale: Locale) -> io::Result<Self> {
+        Self::start(SILENT_START, locale.startup_progress().to_owned())
+    }
+
+    /// Writes `line` on standard error after `delay`, unless this ends sooner.
+    fn start(delay: Duration, line: String) -> io::Result<Self> {
         let (cancel, receiver) = mpsc::channel();
         let task = thread::Builder::new()
             .name("orchbee-startup-progress".into())
             .spawn(move || {
                 if matches!(
-                    receiver.recv_timeout(Duration::from_millis(500)),
+                    receiver.recv_timeout(delay),
                     Err(mpsc::RecvTimeoutError::Timeout)
                 ) {
-                    let _written = io::stderr()
-                        .lock()
-                        .write_all(locale.startup_progress().as_bytes());
+                    let _written = io::stderr().lock().write_all(line.as_bytes());
                 }
             })?;
         Ok(Self {

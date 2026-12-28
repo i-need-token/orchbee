@@ -23,6 +23,14 @@ impl Locale {
         }
     }
 
+    /// What a start says while it installs the version that waited for it.
+    pub fn startup_update(self, version: &str) -> String {
+        match self {
+            Self::EnUs => format!("Updating to Orchbee {version}…\n"),
+            Self::ZhCn => format!("正在更新到 Orchbee {version}…\n"),
+        }
+    }
+
     pub const fn startup_wait_notice(self) -> &'static str {
         match self {
             Self::EnUs => "The terminal window is too small. Resize it to continue.\n",

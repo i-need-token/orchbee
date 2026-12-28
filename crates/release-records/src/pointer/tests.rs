@@ -1,5 +1,5 @@
 use super::{Entry, Pointer};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -56,7 +56,8 @@ fn clearing_the_member_leaves_no_extensions_object_behind() {
 }
 
 // The shared samples, which the npm launcher and Desktop's window pointer read as well: each names
-// the active version this reader finds, or none, and the versions a well-formed fallback holds.
+// the active version this reader finds, or none, the versions a well-formed fallback holds, and,
+// where it has one, what an opening installed.
 #[test]
 fn the_shared_samples_read_as_their_expectations_say() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/pointers.json");
@@ -84,5 +85,10 @@ fn the_shared_samples_read_as_their_expectations_say() {
             .filter_map(Value::as_str)
             .collect();
         assert_eq!(held, expected, "{}", case["name"]);
+        let opening = pointer
+            .as_ref()
+            .and_then(Pointer::opening)
+            .map(|opening| json!({"version": opening.version, "installed": opening.installed}));
+        assert_eq!(opening.as_ref(), case.get("opening"), "{}", case["name"]);
     }
 }

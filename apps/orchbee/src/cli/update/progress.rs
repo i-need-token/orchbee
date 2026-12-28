@@ -1,6 +1,7 @@
 //! The automatic helper's progress, which the Session Server follows while the helper runs so that
-//! a Client's Check for updates shows the download and the install. Only the helper reports; every
-//! other run keeps its standard error as it was. Each record is one line of JSON on standard error:
+//! a Client's Check for updates shows the download and the install, and the opening helper's, by
+//! which Desktop Main learns that an install began. Only these helpers report; every other run
+//! keeps its standard error as it was. Each record is one line of JSON on standard error:
 //! `{"schema":"orchbee.update.progress","version":1,"phase":"download","releaseVersion":…,`
 //! `"receivedBytes":…,"totalBytes":…}` while an archive transfers, which counts every archive of
 //! the run as one download, the window archive the runtime part expects after it included, and
@@ -24,7 +25,7 @@ const INTERVAL: Duration = Duration::from_millis(250);
 /// What the run reports, and where its download stands.
 #[derive(Default)]
 pub(super) struct Progress {
-    /// Where the records go: the automatic helper's standard error; none for every other run.
+    /// Where the records go: a helper's standard error; none for every other run.
     sink: Option<Box<dyn Write>>,
     /// Hears the current transfer's received bytes and its signed size, as a machine hub follows a
     /// release it downloads for a remote; it hears nothing of the install.
@@ -49,7 +50,7 @@ struct Download {
 }
 
 impl Progress {
-    /// The run reports its progress to `sink`, as the automatic helper does to standard error.
+    /// The run reports its progress to `sink`, as the helpers do to standard error.
     pub(super) fn report_to(&mut self, sink: Box<dyn Write>) {
         self.sink = Some(sink);
     }

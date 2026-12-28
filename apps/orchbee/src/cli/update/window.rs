@@ -211,6 +211,11 @@ pub(super) fn expects_part(root: &Path, offer: &WindowOffer, version: &str) -> b
         && matches!(offer, WindowOffer::Offered(window) if window.version == version)
 }
 
+/// The active window version of the window store below `root`.
+pub(super) fn active_version(root: &Path) -> Option<String> {
+    current_pointer(&root.join(FOLDER)).map(|pointer| pointer.active.product)
+}
+
 /// The staged window version `version` of the window store below `root`, bound to the SHA-256 of
 /// its list, when the store holds it.
 pub(super) fn staged_entry(root: &Path, version: &str) -> Option<Entry> {
@@ -314,7 +319,8 @@ fn offered(
         };
         // The window part is the run's last, so nothing downloads after it.
         context.progress.install(&window.version, 0);
-        install(root, &from, &list, Lower::Leave, activate, context, report)
+        let goal = if activate { Goal::Active } else { Goal::Stored };
+        install(root, &from, &list, Lower::Leave, goal, context, report)
     })();
     download.finish(&mut report.cleanup_pending);
     result
@@ -387,8 +393,20 @@ enum Lower {
     Allow,
 }
 
+/// How far an install takes a window version.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Goal {
+    /// The version is stored, verified, and nothing becomes active.
+    Stored,
+    /// The version is stored, verified, and active.
+    Active,
+    /// The stored version is active: this run verified its files a moment ago
+    /// ([`verify_staged`]), so they are not read again.
+    VerifiedActive,
+}
+
 /// Installs the window version `list` names from `from`, the folder that holds its files, into the
-/// window store under both writer locks, and, when `activate` says so, makes it the active window
+/// window store under both writer locks, and, when `goal` says so, makes it the active window
 /// version. The decision is taken again under the locks: a version a fallback holds is refused as
 /// `version-held`, a higher active version is refused or left as `lower` says, a stored copy with
 /// the same list is verified and reused, and one with another list is a conflict.
@@ -397,7 +415,7 @@ fn install(
     from: &Path,
     list: &WindowFiles,
     lower: Lower,
-    activate: bool,
+    goal: Goal,
     context: &mut Context,
     report: &mut WindowReport,
 ) -> Result<(), Error> {
@@ -465,13 +483,15 @@ fn install(
             return Err(Error::VersionConflict);
         }
         report.phase = "verify";
-        verify(&destination, list, context)?;
+        if goal != Goal::VerifiedActive {
+            verify(&destination, list, context)?;
+        }
         report.reused = true;
     } else {
         publish(&store, &desktop, from, list, context, report)?;
     }
     report.published = Some(destination);
-    if !activate {
+    if goal == Goal::Stored {
         // Kept from the arrangement's removals until the ready record names it.
         store.mark_pending(&list.version);
         report.phase = "complete";
@@ -739,7 +759,7 @@ pub(super) fn install_package(root: &Path, context: &mut Context) -> Option<Wind
                 &window,
                 &list,
                 Lower::Leave,
-                true,
+                Goal::Active,
                 context,
                 &mut report,
             )
@@ -760,15 +780,35 @@ pub(super) fn make_store(root: &Path, context: &mut Context) -> Result<(), Error
     acquire(&root.join(FOLDER), context).map(drop)
 }
 
+/// Verifies every file of the staged window version `version` in place, for a run that must know
+/// that the window version can follow before its runtime version becomes active. Nothing is written.
+///
+/// # Errors
+/// `not-staged` when the window store holds no such version; otherwise the first refusal.
+pub(super) fn verify_staged(
+    root: &Path,
+    version: &str,
+    context: &mut Context,
+) -> Result<(), Error> {
+    let desktop = root.join(FOLDER);
+    let list = stored_list(&desktop, version, context)?.ok_or(Error::NotStaged)?;
+    let directory = desktop.join("versions").join(version);
+    if !executables_fit(&directory, &list) {
+        return Err(Error::InstallLocation);
+    }
+    verify(&directory, &list, context)
+}
+
 /// The window part of `install <version>`: makes the window version `version`, which an automatic
-/// run staged in the window store below `root`, the active window version, verified again in place;
-/// a higher active window version moves down only when `allow_downgrade` says so. None when the run
-/// has no window part: no window store, or no staged window of that version. The arrangement
-/// follows unless the run was interrupted.
+/// run staged in the window store below `root`, the active window version, verified again in place
+/// unless `goal` says that this run did so already; a higher active window version moves down only
+/// when `allow_downgrade` says so. None when the run has no window part: no window store, or no
+/// staged window of that version. The arrangement follows unless the run was interrupted.
 pub(super) fn install_staged(
     root: &Path,
     version: &str,
     allow_downgrade: bool,
+    goal: Goal,
     context: &mut Context,
 ) -> Option<WindowReport> {
     if !window_updates_live() {
@@ -788,7 +828,7 @@ pub(super) fn install_staged(
     };
     report.error = stored_list(&desktop, version, context)
         .and_then(|list| list.ok_or(Error::CohortInvalid))
-        .and_then(|list| install(root, &from, &list, lower, true, context, &mut report))
+        .and_then(|list| install(root, &from, &list, lower, goal, context, &mut report))
         .err();
     if context.check().is_ok() {
         layout::tend(root);
@@ -851,7 +891,7 @@ pub(crate) fn installer(locale: Locale) -> Output {
             &window,
             &list,
             Lower::Refuse,
-            true,
+            Goal::Active,
             &mut context,
             &mut report,
         )

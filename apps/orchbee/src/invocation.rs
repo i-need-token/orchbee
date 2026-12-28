@@ -1076,6 +1076,10 @@ pub(crate) enum Request {
     /// arranges the window store and prints nothing; hidden from help, completion and the Agent
     /// guide.
     TendWindowStore,
+    /// The opening helper Desktop Main runs through its bundled Client before its first window:
+    /// installs the ready version where an opening may, and prints only its JSON document; hidden
+    /// from help, completion and the Agent guide.
+    InstallOnOpening,
     /// The window-folder helper Desktop Main runs through its bundled Client before its window
     /// opens: creates the data root and Desktop's folder under the rule every Orchbee folder
     /// follows, printing nothing, or a JSON failure document that names a refusal; hidden from

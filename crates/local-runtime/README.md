@@ -1639,6 +1639,7 @@ file on it.
 | Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | The Session the window last showed               | Computer   | `internal/state/desktop-session.json`                                                                                       |
+| The version whose window did not open            | Computer   | `internal/state/desktop-update.json`                                                                                        |
 | Days of use and [hints shown](#one-time-hints)   | Computer   | `internal/state/one-time-hints.json`                                                                                        |
 | Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
 | OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
@@ -1776,7 +1777,9 @@ every key's purpose, allowed values and default.
 [automatic updates](../../proposals/platform/automatic-updates.md#phases) slice 1, the release
 whose builds run automatic updates. While the key is off, the
 [Server's schedule](../../apps/orchbee-server/README.md#automatic-update-schedule) only checks for a
-newer version and downloads none.
+newer version and downloads none, and [opening
+Orchbee](../../apps/orchbee/docs/windows-cli-configuration.md#opening-orchbee-with-a-ready-version)
+installs none by itself.
 
 A row marked (web pages) shows only where the Session serves `workbench-web-pages`; elsewhere links
 open as they did and no request uses web pages, so neither key has a row.

@@ -116,6 +116,7 @@ fn answers_another_program(request: &invocation::Request) -> bool {
             | invocation::Request::DesktopMachines
             | invocation::Request::DesktopSessions
             | invocation::Request::DesktopPages
+            | invocation::Request::InstallOnOpening
             | invocation::Request::CreateWindowFolder
             | invocation::Request::StarHint { .. }
             | invocation::Request::AutomaticUpdate
@@ -172,7 +173,8 @@ fn main() -> ExitCode {
     #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     if let Ok(invocation::Request::Tui { mouse }) = &parsed {
         diagnostic_events::tui_started();
-        let outcome = relaunch::run_tui(|| local_startup::run(locale, *mouse));
+        let start = local_startup::TuiStart::Opening;
+        let outcome = relaunch::run_tui(|| local_startup::run(start, locale, *mouse));
         diagnostic_events::tui_exited(&outcome);
         return emit(relaunch::tui_output(&outcome, locale), locale);
     }
@@ -333,6 +335,7 @@ fn main() -> ExitCode {
             Ok(invocation::Request::AutomaticCheck) => cli::update::automatic_check(locale),
             Ok(invocation::Request::InstallerWindow) => cli::update::installer_window(locale),
             Ok(invocation::Request::TendWindowStore) => cli::update::tend_window_store(),
+            Ok(invocation::Request::InstallOnOpening) => cli::update::install_on_opening(locale),
             Ok(invocation::Request::CreateWindowFolder) => cli::window_folder::create(locale),
             Ok(invocation::Request::StarHint { claim }) => cli::star_hint::run(claim),
             Ok(invocation::Request::RecordClientFailure { version }) => {

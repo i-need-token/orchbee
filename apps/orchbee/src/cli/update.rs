@@ -1,9 +1,9 @@
 //! Native release installation: `install` from the signed release directory the running Client
 //! sits in, cohort updates with their window part, save-then-update channel
-//! changes on Windows, the automatic helper the Session Server runs, the completion helper a
-//! published copy runs, the Client-failure helper a launcher runs, the window installer helper
-//! Setup and install.sh run, and the release a machine hub downloads for a remote; none starts a
-//! Session. This entry layer owns the build checks and
+//! changes on Windows, the automatic helper the Session Server runs, what an opening of Orchbee
+//! installs by itself, the completion helper a published copy runs, the Client-failure helper a
+//! launcher runs, the window installer helper Setup and install.sh run, and the release a machine
+//! hub downloads for a remote; none starts a Session. This entry layer owns the build checks and
 //! reads the release environment; the engine below it receives every location, key and command as
 //! a value.
 use crate::cli_text::CliText;
@@ -21,6 +21,7 @@ mod manifest;
 #[cfg(target_os = "linux")]
 mod menu_entry;
 mod notes;
+mod opening;
 mod path_limit;
 mod path_step;
 #[cfg(windows)]
@@ -56,6 +57,7 @@ pub(in crate::cli) use machine_release::{
     DownloadFailure as MachineDownloadFailure, MachineRelease,
     download as download_machine_release, unpacks as unpacks_machine_release,
 };
+pub(crate) use opening::{TerminalOpened, TerminalOpening, run as install_on_opening};
 pub(in crate::cli) use received::{
     Admission as ReceivedAdmission, Declared as ReceivedDeclaration, Expected as ReceivedFile,
     Readiness as ReceptionReadiness, Reception, Refusal as ReceivedRefusal,

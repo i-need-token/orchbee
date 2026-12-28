@@ -34,8 +34,8 @@ pub(super) enum Capability {
     Plugins,
     ConfiguredCommands,
     NamedSessions,
-    /// `install`, `uninstall` and the completion helper: the release store, the PATH step and
-    /// their inverse, without a download.
+    /// `install`, an opening's install, `uninstall` and the completion helper: the release store,
+    /// the PATH step and their inverse, without a download.
     ReleaseInstall,
     /// `update`, the automatic helper and channel changes, which download.
     ReleaseUpdate,

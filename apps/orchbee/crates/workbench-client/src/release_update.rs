@@ -2,7 +2,8 @@
 //! makes active. A background thread reads the store's pointer. Automatic runs only download and
 //! stage a version, which the store records as ready; Update offers that version while it is newer
 //! than the active one and this Client's own, and a click installs it through the store's active
-//! Client, with no download. Only a person's action, or a fallback, makes a version active.
+//! Client, with no download. Only a person's action, opening Orchbee included, or a fallback makes
+//! a version active.
 //!
 //! Once the store's active version is newer than this Client, or the store moved off this Client's
 //! version, as a downgrade or a fallback does, the TUI switches to it by itself. The switch is the

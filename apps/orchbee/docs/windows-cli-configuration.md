@@ -504,21 +504,23 @@ as one not confirmed to have ended and one that fails after the pointer names it
 pointer is closed JSON, `{"version": 1, "active": {"product", "manifest"}, "previous"?,
 "extensions"?}`: each entry names a version directory and the lowercase SHA-256 of its
 `release.json`, the version it replaces becomes `previous`, and every rewrite keeps `extensions`,
-which holds the fallback record and the `noPath` member: `true` after an install made with
-`--no-path`, and any other value reads as absent. The pointer alone names the active version; a
-missing or unreadable pointer means none, which an install repairs. The store opens only these names,
-the ready record `ready.json` of the automatic helper below, the release notes `notes.json` of the
-newest version a run found, the empty marks `versions\.pending-<version>` and the `.stage-*` and
-`.remove-*` folders its writers leave, so a `desktop\` folder beside them is never read; `install` creates a missing root below its existing parent with a private access rule in
-place of the one it would inherit, which a `desktop\` written later inherits, and admits an existing
-root when it is already private. The Desktop installer creates the root for `desktop\` before it
-runs the bundled `orchbee install`, so that root inherits the access list of
-`%LOCALAPPDATA%\Programs`: when admission refuses a root only for its access list, its owner is one
-the rule admits, it is no link, and it holds nothing but `desktop`, `desktop.previous`,
-`unins000.exe` and `unins000.dat`, `install` replaces that list with the private rule, which Windows
-carries down to those entries, and admits it. The folders above the root are never judged or
-changed, except that a missing parent is created as a private folder below its nearest existing
-folder, which must already be private. Private is the shared rule of the [local runtime's private
+which holds the fallback record, what [an opening](#opening-orchbee-with-a-ready-version) last
+installed by itself, and the `noPath` member: `true` after an install made with `--no-path`, and any
+other value reads as absent. The pointer alone names the active version; a missing or unreadable
+pointer means none, which an install repairs. The store opens only these names, the ready record
+`ready.json` of the automatic helper below, the release notes `notes.json` of the newest version a
+run found, the empty marks `versions\.pending-<version>` and the `.stage-*` and `.remove-*` folders
+its writers leave, so a `desktop\` folder beside them is never read; `install` creates a missing
+root below its existing parent with a private access rule in place of the one it would inherit,
+which a `desktop\` written later inherits, and admits an existing root when it is already private.
+The Desktop installer creates the root for `desktop\` before it runs the bundled `orchbee install`,
+so that root inherits the access list of `%LOCALAPPDATA%\Programs`: when admission refuses a root
+only for its access list, its owner is one the rule admits, it is no link, and it holds nothing but
+`desktop`, `desktop.previous`, `unins000.exe` and `unins000.dat`, `install` replaces that list with
+the private rule, which Windows carries down to those entries, and admits it. The folders above the
+root are never judged or changed, except that a missing parent is created as a private folder below
+its nearest existing folder, which must already be private. Private is the shared rule of the [local
+runtime's private
 storage](../../../crates/local-runtime/README.md#private-storage-on-macos-and-linux): the person's
 account, SYSTEM or Administrators owns the folder, and every allow entry of its access list names
 one of the three. An ordinary session meets it with the person as owner; an elevated session of the
@@ -557,7 +559,7 @@ version. A feed offering a version the store holds after a fallback finishes the
 completion that meets `version-held` because a fallback held the version during the update. A
 published path can be used directly even when activation needs retry.
 
-The automatic helper `orchbee --automatic-update` is the entry by which a Session Server runs an [automatic update](../../../proposals/platform/automatic-updates.md#who-checks-and-installs): the store's active Client with that one argument and nothing more, since any other argument list is not the helper. It works on the store whose version folder holds it, as the Server that starts it finds that store, whatever `ORCHBEE_INSTALL_DIR` its environment names; a helper outside every store uses the store root rule above. Help, completion and the `--skill` guide leave it out, and its grammar never changes; a changed helper takes a new name. A build answers it only while [automatic updates run in it](../../../crates/local-runtime/README.md#automatic-update-switch): every test build, and a release build only once that switch is on, so until then a release build refuses the word as an unknown option. The helper is `update` of the selected channel with three differences. It saves no channel and only stages: it downloads, verifies and publishes the offered version and the window version of that same version, and never runs a completion, moves the store's pointer, or reads or writes the user `Path` or `bin\<stem>.exe`, so only a person's `install <version>` makes the version active. A window that stayed behind the active runtime is the one exception, which its window part below tells. Once both parts are staged, or the runtime alone when the store or the feed has no window part, it names them under `install.lock` in the ready record `<store root>\ready.json`, closed JSON `{"version":1,"ready":{"product":…,"manifest":…},"window":{"product":…,"manifest":…}}`, `manifest` being the SHA-256 of the version's `release.json` or `desktop-files.json`, and `window` absent when no window version is staged; its document's `ready` names that version, otherwise `null`. A later run offered the same version and manifest that the record names reuses the stored copy without verifying it again. A reader takes the record only while the version it names is above the active one, not held, and still in `versions\`; a completion removes the record once it names no version above the new active one, and [`ready_release`](../../../crates/local-runtime/README.md#release-store-reading) is the shared reader. On standard error it writes only its progress, never the download line: one JSON record per line, `{"schema":"orchbee.update.progress","version":1,"phase":"download","releaseVersion":…,"receivedBytes":…,"totalBytes":…}` while an archive transfers and `{"schema":"orchbee.update.progress","version":1,"phase":"install","releaseVersion":…}` once nothing more downloads and the run verifies and installs. A run's download counts against one total, the runtime archive and the window archive the run expects to download after it, which the received bytes never pass; every record names the version of the run's first part that names one, which is the release it brings. Download records come at most every 250 ms apart from a transfer's start and end, and a failed write changes nothing about the run, whose only result stays its document. The Session Server follows these records to show the run's download and install in Check for updates. And it answers only the `orchbee.update` document, with the members and exit status of `update`; a refusal before any update, by platform admission or the data root's layout, is the shared JSON failure document. A run that meets a held `download.lock`, or meets `install.lock` while it publishes, ends as `busy` and stages nothing; recording the ready version waits for `install.lock` within the run's deadline. The next run stages a version published before the stop from the store without downloading it again. A development build refuses with `non-release-build`, as `update` does.
+The automatic helper `orchbee --automatic-update` is the entry by which a Session Server runs an [automatic update](../../../proposals/platform/automatic-updates.md#who-checks-and-installs): the store's active Client with that one argument and nothing more, since any other argument list is not the helper. It works on the store whose version folder holds it, as the Server that starts it finds that store, whatever `ORCHBEE_INSTALL_DIR` its environment names; a helper outside every store uses the store root rule above. Help, completion and the `--skill` guide leave it out, and its grammar never changes; a changed helper takes a new name. A build answers it only while [automatic updates run in it](../../../crates/local-runtime/README.md#automatic-update-switch): every test build, and a release build only once that switch is on, so until then a release build refuses the word as an unknown option. The helper is `update` of the selected channel with three differences. It saves no channel and only stages: it downloads, verifies and publishes the offered version and the window version of that same version, and never runs a completion, moves the store's pointer, or reads or writes the user `Path` or `bin\<stem>.exe`, so only a person makes the version active, by `install <version>`, which a press on Update runs, or by [opening Orchbee](#opening-orchbee-with-a-ready-version). A window that stayed behind the active runtime is the one exception, which its window part below tells. Once both parts are staged, or the runtime alone when the store or the feed has no window part, it names them under `install.lock` in the ready record `<store root>\ready.json`, closed JSON `{"version":1,"ready":{"product":…,"manifest":…},"window":{"product":…,"manifest":…}}`, `manifest` being the SHA-256 of the version's `release.json` or `desktop-files.json`, and `window` absent when no window version is staged; its document's `ready` names that version, otherwise `null`. A later run offered the same version and manifest that the record names reuses the stored copy without verifying it again. A reader takes the record only while the version it names is above the active one, not held, and still in `versions\`; a completion removes the record once it names no version above the new active one, and [`ready_release`](../../../crates/local-runtime/README.md#release-store-reading) is the shared reader. On standard error it writes only its progress, never the download line: one JSON record per line, `{"schema":"orchbee.update.progress","version":1,"phase":"download","releaseVersion":…,"receivedBytes":…,"totalBytes":…}` while an archive transfers and `{"schema":"orchbee.update.progress","version":1,"phase":"install","releaseVersion":…}` once nothing more downloads and the run verifies and installs. A run's download counts against one total, the runtime archive and the window archive the run expects to download after it, which the received bytes never pass; every record names the version of the run's first part that names one, which is the release it brings. Download records come at most every 250 ms apart from a transfer's start and end, and a failed write changes nothing about the run, whose only result stays its document. The Session Server follows these records to show the run's download and install in Check for updates. And it answers only the `orchbee.update` document, with the members and exit status of `update`; a refusal before any update, by platform admission or the data root's layout, is the shared JSON failure document. A run that meets a held `download.lock`, or meets `install.lock` while it publishes, ends as `busy` and stages nothing; recording the ready version waits for `install.lock` within the run's deadline. The next run stages a version published before the stop from the store without downloading it again. A development build refuses with `non-release-build`, as `update` does.
 
 The check helper `orchbee --automatic-update-check` is the entry by which a Session Server runs that automatic update while `update.automatic` is off: the same Client with that one argument and nothing more, admitted, placed and answered as the automatic helper is. It reads and verifies the selected channel's feed, decides from it and the store as the automatic helper would, held versions included, and ends there: of the version it found it fetches only the release notes below, and it writes no progress. Its document's `available` names the version the automatic helper would bring, the window's alone where only the window stayed behind the active runtime, and its `ready` the offered version when an earlier run staged it; `available` is `null` when there is none, and for every other run.
 
@@ -756,6 +758,54 @@ Uninstall's third step removes the command link while it names a version of this
 After each release, the [update check workflow](../../../.github/workflows/update-check.yml) updates
 the version people have now to it through `update` on a fresh runner of each macOS row, as on
 Windows.
+
+## Opening Orchbee with a ready version
+
+Opening Orchbee installs the version that the automatic helper left ready, as `install <version>`
+does, with no network, no copy and no question. Two starts open it, on every system: Desktop's,
+whose Main runs the opening helper `<stem> --install-on-opening` as its own bundled Client before
+[its first window](../../desktop/README.md#opening-with-a-version-that-waits), and `orchbee` alone
+on a terminal, before its TUI draws. No other command installs a version this way, `session attach`
+included, and a development build never does.
+
+It installs the ready version only while all of this holds, and otherwise opens the version there
+is, where Update offers what waits:
+
+- The version is newer than the program that opens, and for Desktop its window version is staged.
+- `update.automatic` is on, and the settings file can be read.
+- No person's `install` of a lower version made the active one active, which holds until they press
+  Update.
+- No opening tried the version before. An opening records it as it begins, as `extensions.opening`
+  in the store's [pointer](../../../crates/release-records/README.md#contract), and there too that it
+  installed it. `install <version>` does not read the record.
+- Every running Session of the computer goes on under the version as after a press that asks
+  nothing: its restart tier is not `required`, and no Terminal Host would have to be replaced. A
+  Session whose Server does not answer in time, or whose terminals outlived it, does not count as
+  one that goes on.
+- For the TUI, no Client is connected to any Session, since `orchbee` beside one opens a further
+  window, and on Windows an announcing [launcher](../../orchbee-launcher/README.md#relaunch-protocol)
+  started it, which opens the new version in its place.
+
+Every staged file of both parts is verified before the pointer moves, within thirty seconds, so an
+opening that gives up leaves only its record. That reads several hundred megabytes with the window,
+a few seconds from an SSD; a version whose files take longer waits for Update, which has no such
+bound. Activating it then has sixty seconds of its own, so that nothing is cut in half.
+
+The helper answers one document, `{"schema":"orchbee.opening","version":1,"result":{"opens":…}}`.
+`opens` names the version the opening goes on with: the one it installed, or the active window
+version where that is newer than the helper's own and every Session goes on under it, as a macOS
+application or an AppImage finds after another Client's update; else it is `null`. As an install
+begins, it writes the automatic helper's `install` progress record on standard error. Help,
+completion and the `--skill` guide leave it out, its grammar never changes, and a build answers it
+only while window updates run in it.
+
+The TUI says Updating to Orchbee {version}… (`正在更新到 Orchbee {version}…`) on standard error once
+the install has taken a second, and then leaves for the new version as after
+[a press on Update](native-action-menus.md#interaction). Ctrl+C ends the command.
+
+Where the helper ran, or a TUI set out to install, the diagnostic log records one `opening` with its
+`client`, `desktop` or `tui`, and its `outcome`: `installed`, `nothing`, `automatic-off`,
+`downgraded`, `tried`, `session`, or the error `install <version>` would answer.
 
 ## Windows Agent sidebar rows
 

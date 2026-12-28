@@ -1,9 +1,9 @@
 //! The ready record `ready.json` beside the pointer: the version an automatic run downloaded and
 //! staged in the store, which nothing has activated yet, and its window part when that is staged
-//! too. Only a person's action activates it, through `install <version>`; until then the Clients
-//! offer it as Update. It is a record of its own, so no Client that reads only `active.json` ever
-//! meets it. Writers replace it whole under `install.lock`, as they replace the pointer; readers
-//! take no lock.
+//! too. Only a person's action activates it, `install <version>` or opening Orchbee; until then the
+//! Clients offer it as Update. It is a record of its own, so no Client that reads only
+//! `active.json` ever meets it. Writers replace it whole under `install.lock`, as they replace the
+//! pointer; readers take no lock.
 //!
 //! The record is closed JSON:
 //! `{ "version": 1, "ready": <entry>, "window": <entry> }`, where each entry is
