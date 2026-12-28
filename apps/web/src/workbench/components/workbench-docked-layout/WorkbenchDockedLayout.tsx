@@ -76,17 +76,17 @@ interface WorkbenchDockedLayoutProps {
 	 */
 	readonly hiddenAreas: ReadonlySet<string>;
 	/**
-	 * Whether the keys act on nothing of the docked Areas: on the open floating window over them, whose
-	 * row then has the one raised Tab, or in the File Bar, whose current view's toggle is then the one
-	 * raised place. Every docked row's active Tab lies flat meanwhile.
-	 */
-	readonly keysElsewhere: boolean;
-	/**
 	 * What lies over the docked Areas below their top row, as the floating window does, and stays as the
 	 * Areas change; it covers a File Bar between Areas, never one at the layout's end.
 	 */
 	readonly layer: React.ReactNode;
 	readonly layout: WorkbenchDockedArea;
+	/**
+	 * Whether one place alone is raised among several: the active Tab of the row that is marked, or,
+	 * while the keys act on nothing of the docked Areas, that of the open floating window over them or
+	 * the toggle of the File Bar's current view. Every other docked row's active Tab lies flat.
+	 */
+	readonly raisesOne: boolean;
 	readonly renderArea: (
 		terminalContextId: string,
 		place: WorkbenchDockedAreaPlace,
@@ -112,9 +112,9 @@ export function WorkbenchDockedLayout({
 	besideRail,
 	fileBar,
 	hiddenAreas,
-	keysElsewhere,
 	layer,
 	layout,
+	raisesOne,
 	renderArea,
 	resizeSplit,
 }: WorkbenchDockedLayoutProps): React.ReactNode {
@@ -138,7 +138,7 @@ export function WorkbenchDockedLayout({
 			className={styles['region']}
 			data-beside-file-bar={fileBarEnd ?? undefined}
 			data-beside-rail={areasBesideRail || undefined}
-			data-keys-elsewhere={keysElsewhere || undefined}
+			data-raises-one={raisesOne || undefined}
 			data-slot='workbench-docked-region'
 		>
 			{content}

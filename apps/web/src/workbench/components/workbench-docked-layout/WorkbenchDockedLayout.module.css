@@ -58,8 +58,10 @@
    the raised surface, and its title in the second ink, so one Tab alone is raised in the window. The
    open floating window's row is one of them: while the keys act on it, every docked row's lies flat.
    The File Bar's row of toggles is another: while the keys are in the File Bar the toggle of its
-   current view is the raised place, and every docked row's active Tab lies flat, a lone row's too. */
-.region:is([data-keys-elsewhere], :has([role='tablist'][data-marked]))
+   current view is the raised place, and every docked row's active Tab lies flat, a lone row's too.
+   The region is told of a marked row instead of looking for one: with a `:has()` here every frame a
+   terminal draws would have the styles of the whole region worked out anew. */
+.region[data-raises-one]
 	[role='tablist']:not([data-marked])
 	[data-active]
 	> :is([data-tab-surface], [data-group-surface]) {
@@ -67,9 +69,7 @@
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
 }
 
-.region:is([data-keys-elsewhere], :has([role='tablist'][data-marked]))
-	[role='tablist']:not([data-marked])
-	[role='tab'][data-active] {
+.region[data-raises-one] [role='tablist']:not([data-marked]) [role='tab'][data-active] {
 	color: var(--ob-sys-color-text-secondary);
 }
 

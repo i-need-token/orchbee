@@ -1593,7 +1593,13 @@ export function Workbench({
 	// its active Tab lies flat with every other row's, a lone row's too.
 	const windowQuiet = view.floatingFrame !== null && floatingFrame.layout.inactive;
 	const keysInWindow = view.floatingFrame !== null && windowLarge;
-	const markedArea = !fileBarHoldsKeys && (dockedAreas.length > 1 || windowQuiet) ? keysArea : null;
+	const markedArea =
+		!fileBarHoldsKeys &&
+		(dockedAreas.length > 1 || windowQuiet) &&
+		keysArea !== null &&
+		dockedAreas.includes(keysArea)
+			? keysArea
+			: null;
 	// A request to focus the Tab row reaches the docked Area the keys acted on as it was made, else the
 	// first.
 	const tabRowFocusArea =
@@ -2473,9 +2479,9 @@ export function Workbench({
 								besideRail={railShown}
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}
-								keysElsewhere={keysInWindow || fileBarHoldsKeys}
 								layer={dockedLayer}
 								layout={dockedLayout}
+								raisesOne={keysInWindow || fileBarHoldsKeys || markedArea !== null}
 								renderArea={renderDockedArea}
 								resizeSplit={view.areaLayout.resizeSplit}
 							/>
