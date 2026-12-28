@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "Arquivos agora abrem a partir de um terminal filho executado em uma máquina diferente da do terminal principal. Antes, a aba deles dizia que o terminal tinha sido fechado."
 	},
+	"linux-machine-terminal": {
+		"text": "Ao se conectar de novo a uma máquina Linux, o primeiro terminal abre na hora. Antes, ele podia esperar cinco segundos e depois falhar."
+	},
 	"focus-frames": {
 		"text": "Nenhuma linha colorida aparece em volta de uma imagem, de uma visualização de Markdown ou de uma conversa quando você usa o teclado nela."
 	},

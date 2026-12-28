@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "Files open from a child terminal that runs on another machine than its main terminal. Before, their Tab said that the terminal had closed."
 	},
+	"linux-machine-terminal": {
+		"text": "On a Linux machine you connect to again, the first terminal opens right away. Before, it could wait five seconds and then fail."
+	},
 	"focus-frames": {
 		"text": "No colored line shows around a picture, a Markdown preview or a conversation when you use the keyboard in it."
 	},

@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "子終端機和主終端機在不同機器上執行時，現在也能從子終端機開啟檔案。以前檔案的分頁會說終端機已關閉。"
 	},
+	"linux-machine-terminal": {
+		"text": "再次連線到 Linux 機器時，第一個終端機能直接開啟了。以前有時要等五秒，最後還是打不開。"
+	},
 	"focus-frames": {
 		"text": "在圖片、Markdown 預覽或對話中使用鍵盤時，周圍不再出現彩色框線。"
 	},

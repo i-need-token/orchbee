@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "子终端跑在另一台机器上时，也能打开那边的文件了。之前会误报终端已经关闭。"
 	},
+	"linux-machine-terminal": {
+		"text": "再次连接一台 Linux 机器时，第一个终端能直接打开了。之前有时要等五秒，最后还是打不开。"
+	},
 	"focus-frames": {
 		"text": "在图片、Markdown 预览和对话里按键盘时，外面不再出现一圈彩色边框。"
 	},

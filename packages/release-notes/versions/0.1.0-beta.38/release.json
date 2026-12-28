@@ -115,6 +115,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "linux-machine-terminal",
+			"kind": "fixed"
+		},
+		{
 			"id": "focus-frames",
 			"kind": "fixed"
 		},

@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "Dateien lassen sich aus einem Unterterminal öffnen, das auf einer anderen Maschine läuft als sein Hauptterminal. Vorher stand in ihrem Tab, das Terminal sei geschlossen."
 	},
+	"linux-machine-terminal": {
+		"text": "Auf einer Linux-Maschine, mit der Sie sich erneut verbinden, öffnet sich das erste Terminal sofort. Vorher konnte es fünf Sekunden warten und dann fehlschlagen."
+	},
 	"focus-frames": {
 		"text": "Um ein Bild, eine Markdown-Vorschau oder eine Unterhaltung erscheint keine farbige Linie mehr, wenn Sie darin die Tastatur benutzen."
 	},

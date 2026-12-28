@@ -95,6 +95,9 @@
 	"child-terminal-files": {
 		"text": "Les fichiers s’ouvrent depuis un terminal enfant qui s’exécute sur une autre machine que son terminal principal. Auparavant, leur onglet indiquait que le terminal avait été fermé."
 	},
+	"linux-machine-terminal": {
+		"text": "Quand vous vous reconnectez à une machine Linux, le premier terminal s’ouvre tout de suite. Auparavant, il pouvait attendre cinq secondes, puis échouer."
+	},
 	"focus-frames": {
 		"text": "Plus aucun liseré de couleur n’entoure une image, un aperçu Markdown ou une conversation quand vous y utilisez le clavier."
 	},
