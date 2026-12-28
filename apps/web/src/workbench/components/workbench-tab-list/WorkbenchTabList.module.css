@@ -1,4 +1,5 @@
-/* Fills the window over the bar and the terminal, on the window's ground, which its strip shares. */
+/* Fills the window over the bar and the terminal, on the window's ground; the strip in it brings the
+   color of the panels. */
 .root {
 	position: absolute;
 	inset: 0;

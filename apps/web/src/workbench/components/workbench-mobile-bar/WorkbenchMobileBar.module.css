@@ -1,7 +1,7 @@
 /* The current Tab stays centered on the whole bar while it fits and then keeps 16 px from each
    button, its name ending in … (D20) or, too narrow for a whole character and ellipsis, dropped.
-   The bar's own click opens the Tab list, so a tap anywhere between the buttons does. It paints the
-   Tab strip's track, on which the current Tab stands raised. */
+   The bar's own click opens the Tab list, so a tap anywhere between the buttons does. It lies on the
+   window's ground, as a row of Tabs does, and the current Tab stands raised on it. */
 .root {
 	display: flex;
 	box-sizing: border-box;
@@ -9,11 +9,7 @@
 	column-gap: var(--ob-ref-space-3);
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	padding-inline: var(--ob-ref-space-1);
-	background-color: var(--ob-sys-color-surface-canvas);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
+	background: var(--ob-sys-color-surface-ground);
 	cursor: default;
 	user-select: none;
 }
@@ -169,7 +165,7 @@
 	overflow: clip;
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-md);
