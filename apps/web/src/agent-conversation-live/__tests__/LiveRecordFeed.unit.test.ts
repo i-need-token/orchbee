@@ -343,7 +343,7 @@ describe('what a live conversation says the Agent does', () => {
 		feed.setActivity('waiting');
 		expect(feed.current().activity?.state).toBe('waiting');
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(feed.current().agentScreenUnread).toBe('screen');
+		expect(feed.current().agentScreenUnread?.kind).toBe('screen');
 		expect(feed.current().activity?.state).toBe('idle');
 	});
 });
@@ -705,7 +705,7 @@ describe('what the Agent shows in the place of its input box', () => {
 
 		feed.setInterface({ kind: 'unknown', request: false });
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(unread()).toBe('screen');
+		expect(unread()?.kind).toBe('screen');
 		feed.setInterface(inputBox());
 		expect(unread()).toBeNull();
 	});

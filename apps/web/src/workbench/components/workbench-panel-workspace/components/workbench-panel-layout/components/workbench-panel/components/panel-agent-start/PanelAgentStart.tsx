@@ -479,11 +479,6 @@ export function PanelAgentStart({
 		if (switching) startInTerminal();
 	}, [startInTerminal, switching]);
 
-	// The terminal takes the keys as a press on the Panel header's switch gives them.
-	const showTerminal = useMemoizedFn(() => {
-		conversations.views.set(presentationId, 'terminal');
-		view.requestTerminalFocus();
-	});
 	const messagePorts = useConversationMessagePorts(
 		conversations,
 		panelId,
@@ -504,9 +499,8 @@ export function PanelAgentStart({
 			},
 			openConversation: () => undefined,
 			readContent: () => Promise.reject(new Error('A new conversation names no content.')),
-			showTerminal,
 		}),
-		[messagePorts, showTerminal],
+		[messagePorts],
 	);
 
 	let said: string | null = null;

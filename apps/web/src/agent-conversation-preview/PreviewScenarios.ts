@@ -1,3 +1,6 @@
+import { agentConversationPreviewMessages } from '@orchbee/i18n';
+
+import { screenText } from '../agent-conversation-model';
 import type { AgentConversationViewPorts } from '../agent-conversation-view';
 import type {
 	OpenedTranscript,
@@ -58,6 +61,13 @@ export class PreviewScenarios {
 				const text = drawnPicture(view, path);
 				return Promise.resolve(text === null ? { kind: 'unreadable' } : { kind: 'read', text });
 			},
+			// No issue opens for a screen that is made up.
+			reportScreen: (_agent, { rows }) =>
+				view.navigator.clipboard.writeText(screenText(rows)).then(
+					() => true,
+					() => false,
+				),
+			showTerminal: () => notice.say(agentConversationPreviewMessages.terminalUnopenable),
 		};
 	}
 

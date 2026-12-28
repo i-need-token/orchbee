@@ -258,15 +258,25 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '服务条款和数据使用',
 	'agentConversationPage.turnedDown': '没批准',
 	'agentConversationPage.unconfirmed': '不确定有没有生效',
-	'agentConversationPage.unread': '{agent} 开了一个这里显示不了的画面',
-	'agentConversationPage.unread.body': '关掉它之前，{agent} 收不了消息。',
+	'agentConversationPage.unread': '{agent} 打开了一个这里还不支持的画面',
+	'agentConversationPage.unread.body':
+		'它显示的内容如下。可以到终端里处理，也可以关掉它，接着在这里用。',
+	'agentConversationPage.unread.bodyUntold': '可以到终端里处理，也可以关掉它，接着在这里用。',
 	'agentConversationPage.unread.close': '关掉它',
+	'agentConversationPage.unread.report': '到 GitHub 反馈',
+	'agentConversationPage.unread.reported':
+		'已复制。粘贴到打开的 issue 里，提交前先删掉不想公开的内容。',
 	'agentConversationPage.unread.request': '有个子 Agent 在等你允许',
 	'agentConversationPage.unread.requestBody':
 		'这个请求太长，这里显示不全，所以没法允许，也没法拒绝。你不用管它：大约一分钟后会自动算作不允许，子 Agent 会接着往下做。',
+	'agentConversationPage.unread.shown': '它显示的内容如下。',
+	'agentConversationPage.unread.stands': '没能关掉，请到终端里处理。',
 	'agentConversationPage.unread.stop': '停止这一轮',
+	'agentConversationPage.unread.terminal': '到终端处理',
 	'agentConversationPage.unread.working':
-		'{agent} 可能在等你回答，但这里回答不了。停止这一轮，才能接着用。',
+		'它显示的内容如下，可能在等你回答。可以到终端里处理，也可以停止这一轮，接着在这里用。',
+	'agentConversationPage.unread.workingUntold':
+		'它可能在等你回答。可以到终端里处理，也可以停止这一轮，接着在这里用。',
 	'agentConversationPage.update': '更新',
 	'agentConversationPage.usage.answers': 'Agent 的回答',
 	'agentConversationPage.usage.compact': '到 {amount} tokens 时自动压缩',

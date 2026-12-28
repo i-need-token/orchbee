@@ -26,10 +26,12 @@ import type {
 	ConversationSnapshot,
 	UnreadAgentScreen,
 } from '../agent-conversation-view';
+import { scenarioStop } from './composer-scenario-agent';
 import { CAPABLE, antigravityControls, cartConversation } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { commandStep, scenarioStep } from './request-scenario-kit';
 import { DONE, scenarioActivity, scenarioSnapshot } from './scenario-builders';
+import { LONG_UNREAD_SCREEN, SHORT_UNREAD_SCREEN } from './unread-screen-scenario-data';
 
 /** How long the made-up Agent takes to do what the person does on a page. */
 const STEP_MS = 350;
@@ -500,35 +502,65 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 						? listedPoint(conversation, page, chosen)
 						: null;
 				if (point !== null) return wentBack(snapshot, point, stage);
-				return {
-					...snapshot,
-					agentPage: page ? stepped(page, step) : null,
-					agentScreenUnread: null,
-				};
+				return { ...snapshot, agentPage: page ? stepped(page, step) : null };
 			});
 			return result;
 		});
 }
 
-function pageScenario(
-	id: string,
-	title: MessageDescriptor,
-	shown: AgentPage | UnreadAgentScreen,
-): PreviewScenario {
-	const unread = typeof shown === 'string' ? shown : null;
+function pageScenario(id: string, title: MessageDescriptor, shown: AgentPage): PreviewScenario {
 	return {
 		area: 'agent-page',
 		id,
 		start: (stage) => ({
 			actions: { actOnPage: onPage(stage), goBackTo: goBackTo(stage) },
 			snapshot: scenarioSnapshot(pageConversation(id, stage), scenarioActivity('idle', null), {
-				agentPage: typeof shown === 'string' ? null : shown,
-				agentScreenUnread: unread,
+				agentPage: shown,
 				autoAllow: 'off',
 				capabilities: CAPABLE,
 				controls: antigravityControls('default', {}),
 			}),
 		}),
+		title,
+	};
+}
+
+/** A screen that stands until the turn it holds up is stopped; closing it has no effect. */
+function unreadScenario(
+	id: string,
+	title: MessageDescriptor,
+	shown: UnreadAgentScreen,
+	busy: boolean,
+): PreviewScenario {
+	return {
+		area: 'agent-page',
+		id,
+		start: (stage) => {
+			const stop = scenarioStop(stage, true);
+			const activity = busy
+				? scenarioActivity('working', stage.now() - 90_000)
+				: scenarioActivity('idle', null);
+			return {
+				actions: {
+					actOnPage: () => stage.reply(STEP_MS, { kind: 'unconfirmed' }),
+					stop: () =>
+						stop().then((result) => {
+							stage.update((snapshot) => ({ ...snapshot, agentScreenUnread: null }));
+							return result;
+						}),
+				},
+				snapshot: scenarioSnapshot(
+					cartConversation(id, stage, { busy, source: 'antigravity' }),
+					activity,
+					{
+						agentScreenUnread: shown,
+						autoAllow: 'off',
+						capabilities: CAPABLE,
+						controls: antigravityControls('default', {}),
+					},
+				),
+			};
+		},
 		title,
 	};
 }
@@ -555,6 +587,22 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-sign-in-failed', messages.scenarioPageSignInFailed, SIGN_IN_FAILED),
 	pageScenario('page-first-run', messages.scenarioPageFirstRun, FIRST_RUN),
 	pageScenario('page-terms', messages.scenarioPageTerms, TERMS),
-	pageScenario('page-unread', messages.scenarioPageUnread, 'screen'),
-	pageScenario('page-unread-request', messages.scenarioPageUnreadRequest, 'request'),
+	unreadScenario(
+		'page-unread',
+		messages.scenarioPageUnread,
+		{ kind: 'screen', shown: LONG_UNREAD_SCREEN },
+		false,
+	),
+	unreadScenario(
+		'page-unread-working',
+		messages.scenarioPageUnreadWorking,
+		{ kind: 'screen', shown: SHORT_UNREAD_SCREEN },
+		true,
+	),
+	unreadScenario(
+		'page-unread-request',
+		messages.scenarioPageUnreadRequest,
+		{ kind: 'request' },
+		false,
+	),
 ];

@@ -16,6 +16,17 @@ interface Passage {
 	readonly quiet: boolean;
 }
 
+/** What a screen nothing here can read shows, the same object as `last` while that is the same. */
+function unreadOn(
+	{ request, screen }: Extract<LiveInterfaceReading, { readonly kind: 'unknown' }>,
+	last: UnreadAgentScreen | null,
+): UnreadAgentScreen {
+	const unread: UnreadAgentScreen = request
+		? { kind: 'request' }
+		: { kind: 'screen', shown: screen ?? null };
+	return last !== null && JSON.stringify(last) === JSON.stringify(unread) ? last : unread;
+}
+
 /** The page the screen shows in the input box's place; null for a screen that shows none. */
 function pageOn(reading: LiveInterfaceReading): AgentPage | null {
 	if (reading.kind !== 'read') return null;
@@ -57,8 +68,8 @@ export class LivePageWatch implements CommandWatch {
 	#settling: ReturnType<typeof setTimeout> | null = null;
 	/** What the screen shows that cannot be read, once that counts. */
 	#unread: UnreadAgentScreen | null = null;
-	/** What the screen shows that cannot be read, and since when; null while it reads. */
-	#unreadNow: { readonly as: UnreadAgentScreen; readonly since: number } | null = null;
+	/** Which kind of screen shows that cannot be read, and since when; null while it reads. */
+	#unreadNow: { readonly kind: UnreadAgentScreen['kind']; readonly since: number } | null = null;
 
 	constructor(driver: Passage, changed: () => void) {
 		this.#changed = changed;
@@ -94,7 +105,7 @@ export class LivePageWatch implements CommandWatch {
 	look(): void {
 		const reading = this.#reading;
 		if (reading.kind === 'unknown') {
-			this.#awaitUnread(reading.request ? 'request' : 'screen');
+			this.#awaitUnread(unreadOn(reading, this.#unread));
 			return;
 		}
 		this.#endSettling();
@@ -119,11 +130,17 @@ export class LivePageWatch implements CommandWatch {
 	}
 
 	#awaitUnread(unread: UnreadAgentScreen): void {
-		if (this.#unreadNow?.as !== unread) {
+		if (this.#unreadNow?.kind !== unread.kind) {
 			this.#endSettling();
-			this.#unreadNow = { as: unread, since: Date.now() };
+			this.#unreadNow = { kind: unread.kind, since: Date.now() };
 		}
 		if (this.#unread === unread || this.#settling !== null) return;
+		// One that counts already shows as it draws on.
+		if (this.#unread?.kind === unread.kind) {
+			this.#unread = unread;
+			this.#changed();
+			return;
+		}
 		const left = this.#unreadNow.since + UNREAD_MS - Date.now();
 		if (left > 0) {
 			this.#settling = setTimeout(() => {

@@ -278,15 +278,11 @@ export const esESAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Condiciones del servicio y uso de datos',
 	'agentConversationPage.turnedDown': 'Rechazado',
 	'agentConversationPage.unconfirmed': 'No se sabe si se ha aplicado',
-	'agentConversationPage.unread': '{agent} está mostrando algo que no se puede mostrar aquí',
-	'agentConversationPage.unread.body': '{agent} no admite mensajes hasta que se cierre.',
 	'agentConversationPage.unread.close': 'Cerrarlo',
 	'agentConversationPage.unread.request': 'Un subagente espera tu permiso',
 	'agentConversationPage.unread.requestBody':
 		'La solicitud es demasiado larga para mostrarla entera aquí, así que no se puede permitir ni rechazar. No tienes que hacer nada: pasado un minuto aproximadamente, cuenta como no permitida y el subagente continúa.',
 	'agentConversationPage.unread.stop': 'Detener este turno',
-	'agentConversationPage.unread.working':
-		'Puede que {agent} esté esperando una respuesta que aquí no se puede dar. Detén este turno para continuar.',
 	'agentConversationPage.update': 'Actualizar',
 	'agentConversationPage.usage.answers': 'Respuestas del agente',
 	'agentConversationPage.usage.compact': 'Compacta automáticamente al llegar a {amount} tokens',

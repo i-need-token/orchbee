@@ -1,5 +1,6 @@
 import type { AgentConversationLiveModule } from './agent-conversation-live-contract';
 import { answerResult } from './answerResult';
+import { closeUnreadResult } from './closeUnreadResult';
 import { LiveDriver } from './LiveDriver';
 import { LivePageWatch } from './LivePageWatch';
 import { LiveRequests } from './LiveRequests';
@@ -23,10 +24,12 @@ export const openRequestCards: AgentConversationLiveModule['openRequestCards'] =
 	const pages = new LivePageWatch(driver, changed);
 	const requests = new LiveRequests(driver, pages, changed, () => undefined, trust);
 	return {
-		actOnPage: async (step) =>
-			step.kind === 'go-back'
-				? { kind: 'refused', reason: 'state-changed' }
-				: answerResult(await driver.act(pageIntent(step))),
+		actOnPage: async (step) => {
+			if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
+			const closesUnread = step.kind === 'close' && pages.unread() !== null;
+			const outcome = await driver.act(pageIntent(step));
+			return closesUnread ? closeUnreadResult(outcome) : answerResult(outcome);
+		},
 		answer: (answer) => requests.answer(answer),
 		dismiss: (requestId) => requests.dismiss(requestId),
 		dispose: () => {
@@ -40,6 +43,6 @@ export const openRequestCards: AgentConversationLiveModule['openRequestCards'] =
 			pages.read(reading);
 			requests.read(reading);
 		},
-		unread: () => pages.unread() !== null,
+		unread: () => pages.unread(),
 	};
 };

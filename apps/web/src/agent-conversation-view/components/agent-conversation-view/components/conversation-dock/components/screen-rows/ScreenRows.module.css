@@ -12,10 +12,14 @@
 	min-block-size: 1lh;
 }
 
+.row[data-line],
 .root[data-cut] > .row {
 	overflow: hidden;
-	text-overflow: ellipsis;
 	white-space: pre;
+}
+
+.root[data-cut] > .row {
+	text-overflow: ellipsis;
 }
 
 .stretch {

@@ -262,15 +262,11 @@ export const zhTWAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '服務條款和資料使用',
 	'agentConversationPage.turnedDown': '已拒絕',
 	'agentConversationPage.unconfirmed': '不確定是否生效',
-	'agentConversationPage.unread': '{agent} 正在顯示無法在這裡呈現的畫面',
-	'agentConversationPage.unread.body': '關掉它之前，{agent} 不接收訊息。',
 	'agentConversationPage.unread.close': '關閉它',
 	'agentConversationPage.unread.request': '有個子代理程式在等你允許',
 	'agentConversationPage.unread.requestBody':
 		'這項要求太長，這裡無法完整顯示，所以不能允許，也不能拒絕。你不需要做任何事：約一分鐘後會視為不允許，子代理程式繼續進行。',
 	'agentConversationPage.unread.stop': '停止這一輪',
-	'agentConversationPage.unread.working':
-		'{agent} 可能在等一個無法在這裡回答的問題。停止這一輪才能繼續。',
 	'agentConversationPage.update': '更新',
 	'agentConversationPage.usage.answers': '代理程式的回答',
 	'agentConversationPage.usage.compact': '達到 {amount} token 時自動壓縮',

@@ -273,16 +273,11 @@ export const koKRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '서비스 약관 및 데이터 사용',
 	'agentConversationPage.turnedDown': '거부됨',
 	'agentConversationPage.unconfirmed': '적용되었는지 확실하지 않음',
-	'agentConversationPage.unread': '{agent}에서 여기에 표시할 수 없는 화면을 띄웠음',
-	'agentConversationPage.unread.body':
-		'이 화면을 닫기 전까지 {agent}은(는) 메시지를 받지 않습니다.',
 	'agentConversationPage.unread.close': '닫기',
 	'agentConversationPage.unread.request': '하위 에이전트가 허용을 기다리는 중',
 	'agentConversationPage.unread.requestBody':
 		'요청이 너무 길어 여기에 전부 표시할 수 없으므로 허용하거나 거부할 수 없습니다. 따로 할 일은 없습니다. 약 1분 후 허용하지 않은 것으로 처리되고 하위 에이전트는 계속 진행합니다.',
 	'agentConversationPage.unread.stop': '이번 턴 중지',
-	'agentConversationPage.unread.working':
-		'{agent}이(가) 여기서는 할 수 없는 답변을 기다리고 있을 수 있습니다. 계속하려면 이번 턴을 중지하세요.',
 	'agentConversationPage.update': '업데이트',
 	'agentConversationPage.usage.answers': '에이전트의 답변',
 	'agentConversationPage.usage.compact': '{amount} 토큰에서 자동 압축',

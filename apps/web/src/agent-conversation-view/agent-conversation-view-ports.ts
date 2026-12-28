@@ -6,6 +6,7 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	AgentPageStep,
+	AgentScreen,
 	AgentScreenRow,
 	BackgroundTask,
 	ConversationActivity,
@@ -127,8 +128,13 @@ export interface ConversationHandedBack {
  */
 export type ConversationHindrance = 'agent-draft' | 'agent-gone' | 'agent-screen' | 'turn';
 
-/** What the Agent shows that nothing here can read: a request of a subagent's, or any other screen. */
-export type UnreadAgentScreen = 'request' | 'screen';
+/**
+ * What the Agent shows that nothing here can read: a request of a subagent's, or any other screen,
+ * with what it shows; null where the Session does not tell.
+ */
+export type UnreadAgentScreen =
+	| { readonly kind: 'request' }
+	| { readonly kind: 'screen'; readonly shown: AgentScreen | null };
 
 /**
  * When the Agent takes one of its commands from the input box: at any time, only between its turns,
@@ -515,6 +521,13 @@ export interface AgentConversationViewPorts {
 	 * the person reads, for this window alone. Absent where nothing shows it.
 	 */
 	readonly showHeading?: ((heading: ConversationHeading | null) => void) | undefined;
+	/**
+	 * Copies a report on `screen`, one of `agent`'s that nothing here can read, and opens the page of
+	 * a new issue in the person's browser, for them to paste it there: what the screen shows goes
+	 * nowhere by itself. False where it could not be copied, and then opens nothing. Absent where
+	 * nothing opens a page there.
+	 */
+	readonly reportScreen?: ((agent: string, screen: AgentScreen) => Promise<boolean>) | undefined;
 	/**
 	 * How the person has the Agent's status line under the input box shown; absent where the view
 	 * keeps that itself while it shows.

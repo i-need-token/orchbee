@@ -25,6 +25,7 @@ export type {
 	WorkbenchAgentDraftStart,
 	WorkbenchAgentDraftUpdate,
 } from './types/workbench-agent-start';
+export type { WorkbenchClientBuild } from './types/workbench-client-build';
 export type {
 	WorkbenchClientUpdate,
 	WorkbenchUpdateOffer,

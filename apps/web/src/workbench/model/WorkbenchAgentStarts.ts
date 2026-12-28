@@ -24,6 +24,7 @@ import type {
 	ConversationViewKeep,
 	ConversationViewMemory,
 	PendingAnswer,
+	UnreadAgentScreen,
 } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentInterfaces,
@@ -135,8 +136,8 @@ export interface WorkbenchAgentStartView {
 	readonly pending: readonly PendingRequest[];
 	/** The page of its own the Agent shows while it starts, as where it is set up first; null for none. */
 	readonly agentPage: AgentPage | null;
-	/** Whether it shows a screen while it starts that nothing here can read. */
-	readonly unread: boolean;
+	/** What it shows while it starts that nothing here can read; null for nothing. */
+	readonly unread: UnreadAgentScreen | null;
 	/**
 	 * What the terminal shows while the command that starts the Agent runs there without it, or showed
 	 * last before the start went back, until the next start; null for none.
@@ -247,7 +248,7 @@ const EMPTY: WorkbenchAgentStartView = {
 	next: NOTHING_NEXT,
 	pending: NO_REQUESTS,
 	starting: false,
-	unread: false,
+	unread: null,
 };
 const DONE: LiveAnswerResult = { kind: 'done' };
 const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
@@ -1135,7 +1136,7 @@ export class WorkbenchAgentStarts {
 			next: run?.next ?? NOTHING_NEXT,
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
 			starting: run !== null,
-			unread: waits && (run.cards?.unread() ?? false),
+			unread: waits ? (run.cards?.unread() ?? null) : null,
 		};
 		if (
 			view.agentPage === last.agentPage &&

@@ -968,15 +968,27 @@ export const agentConversationPageMessages = defineMessages({
 	),
 	unread: message(
 		'agentConversationPage.unread',
-		'Card above the input box: the Agent shows a screen of its own the conversation cannot read.',
+		"Title of a card in the input box: the Agent shows a screen of its own that the conversation cannot read yet; agent is the Agent's name.",
 	),
 	unreadBody: message(
 		'agentConversationPage.unread.body',
-		"Under unread: why it matters; agent is the Agent's name.",
+		'Under unread, over the rows of that screen, while the Agent rests: what to do about it, by the buttons below.',
+	),
+	unreadBodyUntold: message(
+		'agentConversationPage.unread.bodyUntold',
+		'As unread.body, where an older Orchbee in the background does not tell what the screen shows.',
 	),
 	unreadClose: message(
 		'agentConversationPage.unread.close',
 		'Button under unread: closes that screen.',
+	),
+	unreadReport: message(
+		'agentConversationPage.unread.report',
+		'Button under unread: copies a report with what the screen shows and opens the page of a new issue on GitHub in the browser, for the person to paste it there.',
+	),
+	unreadReported: message(
+		'agentConversationPage.unread.reported',
+		'Under unread, once unread.report was pressed: the report waits in the clipboard, and nothing of it was sent.',
 	),
 	unreadRequest: message(
 		'agentConversationPage.unread.request',
@@ -986,13 +998,29 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.unread.requestBody',
 		'Under unreadRequest: why it cannot be answered here, and that it passes by itself.',
 	),
+	unreadShown: message(
+		'agentConversationPage.unread.shown',
+		'In place of unread.body once closing the screen had no effect, over its rows; unread.stands below says what is left to do.',
+	),
+	unreadStands: message(
+		'agentConversationPage.unread.stands',
+		'Under unread, after unread.close was pressed and the screen stayed as it was.',
+	),
 	unreadStop: message(
 		'agentConversationPage.unread.stop',
 		'Button under unreadWorking: stops the turn that screen holds up.',
 	),
+	unreadTerminal: message(
+		'agentConversationPage.unread.terminal',
+		"Button under unread: shows the Agent's terminal in place of the conversation, where the person can deal with that screen.",
+	),
 	unreadWorking: message(
 		'agentConversationPage.unread.working',
-		"Under unread, while the Agent works: what to do about it; agent is the Agent's name.",
+		'As unread.body, while the Agent is at work on a turn that the screen may hold up.',
+	),
+	unreadWorkingUntold: message(
+		'agentConversationPage.unread.workingUntold',
+		'As unread.working, where an older Orchbee in the background does not tell what the screen shows.',
 	),
 	update: message(
 		'agentConversationPage.update',

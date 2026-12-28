@@ -26,6 +26,7 @@ import type {
 	ConversationUnsentDraft,
 	ConversationViewKeep,
 	PendingAnswer,
+	UnreadAgentScreen,
 } from '../agent-conversation-view';
 import type { LiveRecordFile, TranscriptEnd } from '../agent-transcripts';
 import type {
@@ -358,8 +359,8 @@ export interface LiveFirstCommand {
 }
 
 /**
- * What the window does with a message's files, links and code, whichever conversation shows, and
- * the files it picks for the next message.
+ * What the window does with a message's files, links and code, whichever conversation shows, the
+ * files it picks for the next message, and what it does about a screen only the terminal shows.
  */
 export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
@@ -374,9 +375,11 @@ export type LiveConversationPorts = Pick<
 	| 'probeFile'
 	| 'readImage'
 	| 'recentCommands'
+	| 'reportScreen'
 	| 'revealFile'
 	| 'shortcutPlatform'
 	| 'showHeading'
+	| 'showTerminal'
 	| 'statusLineLook'
 >;
 
@@ -501,8 +504,8 @@ export interface LiveRequestCards {
 	pending(): readonly PendingRequest[];
 	/** The page of its own the Agent shows, as where it is set up first; null for none. */
 	page(): AgentPage | null;
-	/** Whether the Agent shows a screen nothing here can read, once it lasts. */
-	unread(): boolean;
+	/** What the Agent shows that nothing here can read, once it lasts; null for nothing. */
+	unread(): UnreadAgentScreen | null;
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
 	dismiss(requestId: string): Promise<LiveAnswerResult>;
 	actOnPage(step: AgentPageStep): Promise<LiveAnswerResult>;

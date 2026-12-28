@@ -11,6 +11,7 @@ import { KeyboardShortcutSettingsController } from '../../keyboard-shortcuts';
 import { ApplicationLocaleController } from '../../application-locale';
 import {
 	WorkbenchUpdateCheckModel,
+	type WorkbenchClientBuild,
 	type WorkbenchClientUpdate,
 	type WorkbenchUpdateOffer,
 	type WorkbenchUpdateCheckAction,
@@ -268,7 +269,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 							actionRuntime={actionRuntime}
 							applicationLocaleController={applicationLocaleController}
 							authority={inertAuthority}
-							clientBuild={{ distribution: 'release', version: '0.1.0-beta.16' }}
+							clientBuild={{ distribution: 'release', system: 'windows', version: '0.1.0-beta.16' }}
 							clientUpdate={clientUpdate}
 							keyboardShortcutSettingsController={keyboardShortcutSettingsController}
 							openExternal={openExternal}
@@ -403,10 +404,7 @@ async function mountWebApplication({
 	clientUpdate,
 	locale,
 }: {
-	readonly clientBuild?: {
-		readonly distribution: 'development' | 'release' | 'test';
-		readonly version: string | null;
-	};
+	readonly clientBuild?: WorkbenchClientBuild;
 	readonly clientUpdate: WorkbenchClientUpdate;
 	readonly locale: 'en-US' | 'zh-CN';
 }) {
@@ -472,7 +470,7 @@ describe('WebApplication update wiring and refusals', () => {
 		async (locale) => {
 			const updatePort = createFakeClientUpdate('0.3.0');
 			const { container } = await mountWebApplication({
-				clientBuild: { distribution: 'release', version: '0.2.0' },
+				clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 				clientUpdate: updatePort.clientUpdate,
 				locale,
 			});
@@ -526,7 +524,7 @@ describe('WebApplication update wiring and refusals', () => {
 		async (locale) => {
 			const updatePort = createFakeClientUpdate('0.3.0');
 			const { container } = await mountWebApplication({
-				clientBuild: { distribution: 'release', version: '0.2.0' },
+				clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 				clientUpdate: updatePort.clientUpdate,
 				locale,
 			});
@@ -566,7 +564,7 @@ describe('WebApplication update wiring and refusals', () => {
 	it('keeps Update in the rail and About from a press until the window switched, taking no second press unless it stopped', async () => {
 		const updatePort = createFakeClientUpdate(null);
 		const { container } = await mountWebApplication({
-			clientBuild: { distribution: 'release', version: '0.2.0' },
+			clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 			clientUpdate: updatePort.clientUpdate,
 			locale: 'en-US',
 		});
@@ -607,7 +605,7 @@ describe('WebApplication update wiring and refusals', () => {
 	it('leads to a version nothing has downloaded only by Settings and About, whose Update asks for it', async () => {
 		const updatePort = createFakeClientUpdate(null);
 		const { container } = await mountWebApplication({
-			clientBuild: { distribution: 'release', version: '0.2.0' },
+			clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 			clientUpdate: updatePort.clientUpdate,
 			locale: 'en-US',
 		});

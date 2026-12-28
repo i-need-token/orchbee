@@ -111,13 +111,20 @@ export class WorkbenchAgentPanelViews {
 
 	/** A person switched a Panel, which the next Panels on this device show first too. */
 	set(presentationId: string, view: WorkbenchAgentPanelView): void {
-		const changed = this.#views.get(presentationId) !== view;
-		this.#views.set(presentationId, view);
 		if (this.#chosen !== view) {
 			this.#chosen = view;
 			writeWorkbenchAgentPanelView(this.#storage, view);
 		}
-		if (!changed) return;
+		this.show(presentationId, view);
+	}
+
+	/**
+	 * A person went to what only `view` can show of a Panel's Agent, which says nothing of what the
+	 * next Panels on this device show first.
+	 */
+	show(presentationId: string, view: WorkbenchAgentPanelView): void {
+		if (this.#views.get(presentationId) === view) return;
+		this.#views.set(presentationId, view);
 		this.#keepViews();
 		for (const listener of this.#switched) listener(presentationId, view);
 		this.#changed();

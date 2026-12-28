@@ -284,16 +284,11 @@ export const deDEAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Nutzungsbedingungen und Datennutzung',
 	'agentConversationPage.turnedDown': 'Abgelehnt',
 	'agentConversationPage.unconfirmed': 'Nicht sicher, ob das wirksam wurde',
-	'agentConversationPage.unread': '{agent} zeigt etwas an, das hier nicht dargestellt werden kann',
-	'agentConversationPage.unread.body':
-		'Bis diese Anzeige geschlossen ist, nimmt {agent} keine Nachrichten an.',
 	'agentConversationPage.unread.close': 'Schließen',
 	'agentConversationPage.unread.request': 'Ein Subagent wartet auf Ihr OK',
 	'agentConversationPage.unread.requestBody':
 		'Die Anfrage ist zu lang, um sie hier vollständig anzuzeigen, daher kann sie weder erlaubt noch abgelehnt werden. Sie müssen nichts tun: Nach etwa einer Minute gilt sie als nicht erlaubt, und der Subagent macht weiter.',
 	'agentConversationPage.unread.stop': 'Diesen Durchlauf stoppen',
-	'agentConversationPage.unread.working':
-		'{agent} wartet möglicherweise auf eine Antwort, die hier nicht gegeben werden kann. Stoppen Sie diesen Durchlauf, um fortzufahren.',
 	'agentConversationPage.update': 'Aktualisieren',
 	'agentConversationPage.usage.answers': 'Antworten des Agenten',
 	'agentConversationPage.usage.compact': 'Komprimiert selbst bei {amount} Tokens',

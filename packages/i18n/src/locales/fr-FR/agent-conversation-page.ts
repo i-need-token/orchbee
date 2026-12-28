@@ -281,16 +281,11 @@ export const frFRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Conditions d’utilisation et données',
 	'agentConversationPage.turnedDown': 'Rejeté',
 	'agentConversationPage.unconfirmed': 'Effet non confirmé',
-	'agentConversationPage.unread': '{agent} affiche quelque chose qui ne peut pas être montré ici',
-	'agentConversationPage.unread.body':
-		'{agent} ne prend aucun message tant que cet écran n’est pas fermé.',
 	'agentConversationPage.unread.close': 'Fermer',
 	'agentConversationPage.unread.request': 'Un sous-agent attend votre accord',
 	'agentConversationPage.unread.requestBody':
 		'La demande est trop longue pour être affichée en entier ici, vous ne pouvez donc ni l’autoriser ni la refuser. Vous n’avez rien à faire : au bout d’une minute environ, elle est considérée comme non autorisée et le sous-agent continue.',
 	'agentConversationPage.unread.stop': 'Arrêter ce tour',
-	'agentConversationPage.unread.working':
-		'{agent} attend peut-être une réponse impossible à donner ici. Arrêtez ce tour pour continuer.',
 	'agentConversationPage.update': 'Mettre à jour',
 	'agentConversationPage.usage.answers': 'Les réponses de l’agent',
 	'agentConversationPage.usage.compact': 'Compaction automatique à {amount} tokens',

@@ -275,15 +275,11 @@ export const ptBRAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Termos de serviço e uso de dados',
 	'agentConversationPage.turnedDown': 'Rejeitado',
 	'agentConversationPage.unconfirmed': 'Não há certeza de que funcionou',
-	'agentConversationPage.unread': '{agent} está mostrando algo que não pode ser mostrado aqui',
-	'agentConversationPage.unread.body': '{agent} não aceita mensagens até isso ser fechado.',
 	'agentConversationPage.unread.close': 'Fechar',
 	'agentConversationPage.unread.request': 'Um subagente está esperando seu OK',
 	'agentConversationPage.unread.requestBody':
 		'O pedido é longo demais para aparecer inteiro aqui, então não pode ser permitido nem recusado. Você não precisa fazer nada: depois de cerca de um minuto, ele conta como não permitido, e o subagente continua.',
 	'agentConversationPage.unread.stop': 'Parar este turno',
-	'agentConversationPage.unread.working':
-		'{agent} pode estar esperando uma resposta que não pode ser dada aqui. Pare este turno para continuar.',
 	'agentConversationPage.update': 'Atualizar',
 	'agentConversationPage.usage.answers': 'Respostas do agente',
 	'agentConversationPage.usage.compact': 'Compacta sozinho ao chegar a {amount} tokens',

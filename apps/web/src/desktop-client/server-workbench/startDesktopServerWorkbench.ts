@@ -686,7 +686,11 @@ async function run(
 		: machines;
 	const sharedRouting = {
 		applicationLocaleController,
-		clientBuild: { distribution: bootstrap.distribution, version: bootstrap.applicationVersion },
+		clientBuild: {
+			distribution: bootstrap.distribution,
+			system,
+			version: bootstrap.applicationVersion,
+		},
 		clientUpdate,
 		environmentMarker,
 		fileBarHost,

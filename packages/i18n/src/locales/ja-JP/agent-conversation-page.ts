@@ -275,15 +275,11 @@ export const jaJPAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': '利用規約とデータの使用',
 	'agentConversationPage.turnedDown': '却下',
 	'agentConversationPage.unconfirmed': '反映されたか不明です',
-	'agentConversationPage.unread': '{agent}が、ここに表示できない画面を表示しています',
-	'agentConversationPage.unread.body': '閉じるまで、{agent}はメッセージを受け付けません。',
 	'agentConversationPage.unread.close': '閉じる',
 	'agentConversationPage.unread.request': 'サブエージェントが許可を待っています',
 	'agentConversationPage.unread.requestBody':
 		'リクエストが長すぎて全体を表示できないため、許可も拒否もできません。操作は不要です。約1分後に不許可とみなされ、サブエージェントは作業を続けます。',
 	'agentConversationPage.unread.stop': 'このターンを停止',
-	'agentConversationPage.unread.working':
-		'{agent}は回答を待っている可能性がありますが、ここでは回答できません。続けるには、このターンを停止してください。',
 	'agentConversationPage.update': '更新',
 	'agentConversationPage.usage.answers': 'エージェントの回答',
 	'agentConversationPage.usage.compact': '{amount}トークンで自動圧縮',

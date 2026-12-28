@@ -1078,6 +1078,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.unread',
 		"Scenario: the Agent shows a screen in its input box's place that the conversation cannot read.",
 	),
+	scenarioPageUnreadWorking: message(
+		'agentConversationPreview.scenario.page.unreadWorking',
+		'Scenario: as scenario.page.unread, while the Agent is at work on a turn, which that screen holds up.',
+	),
 	scenarioComposerEarlierList: message(
 		'agentConversationPreview.scenario.composer.earlierList',
 		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it, and goes to one.",
@@ -1289,6 +1293,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	subagent: message(
 		'agentConversationPreview.subagent',
 		'Tag in the list on a conversation a subagent wrote.',
+	),
+	terminalUnopenable: message(
+		'agentConversationPreview.terminal.unopenable',
+		'Said for a few seconds when a press on this page asked for the terminal of the Agent, which it has none of.',
 	),
 	theme: message('agentConversationPreview.theme', 'Label of the switch between light and dark.'),
 	themeDark: message('agentConversationPreview.themeDark', 'Dark theme.'),

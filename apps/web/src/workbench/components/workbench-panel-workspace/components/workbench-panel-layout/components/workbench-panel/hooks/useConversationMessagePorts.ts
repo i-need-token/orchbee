@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	projectedTerminalMessages,
 	resolveOrchbeeLocale,
@@ -17,6 +18,10 @@ import { registerConversationInputActions } from '../../../../../../../actions/r
 import { terminalActionScopeId } from '../../../../../../../actions/terminal-action-contracts';
 import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchTerminalFileTarget } from '../../../../../../../types/workbench-terminal-surface';
+import {
+	agentScreenIssueUrl,
+	agentScreenReport,
+} from '../../../../../../../utils/agent-screen-report';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 /** What a file that would not open says, by the File Bar's code for why, as a terminal link does. */
@@ -35,7 +40,8 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
  * conversation goes to the Panel's header through `showHeading`. Files on the computer the Agent runs
  * on already, which it reads where they are, are picked there from `folder` on, the Agent's. What the
  * person drops on `root`, the Panel's place for the conversation, from the File Bar goes into its
- * input box, as what the terminal takes from elsewhere in the window does.
+ * input box, as what the terminal takes from elsewhere in the window does. A screen of the Agent's
+ * that only its terminal shows is dealt with there, which the next Panels do not follow.
  */
 export function useConversationMessagePorts(
 	conversations: WorkbenchPanelAgentConversations,
@@ -49,10 +55,16 @@ export function useConversationMessagePorts(
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
-	const { filePicker, keepClear, openExternal, shortcutPlatform, statusLineLook } = conversations;
+	const { clientBuild, filePicker, keepClear, openExternal, shortcutPlatform, statusLineLook } =
+		conversations;
 	const { actionRuntime, actionScope, terminalPathDrops } = view;
 	const fileLinks = view.terminalFileLinks;
 	const notifications = view.terminalNotifications;
+	// The terminal takes the keys as a press on the Panel header's switch gives them.
+	const showTerminal = useMemoizedFn(() => {
+		conversations.views.show(presentationId, 'terminal');
+		view.requestTerminalFocus();
+	});
 	return React.useMemo((): LiveConversationPorts => {
 		const warn = (message: string): void => {
 			notifications?.notify({ message, severity: 'warning' }).catch(() => undefined);
@@ -127,13 +139,27 @@ export function useConversationMessagePorts(
 							return text === null ? { kind: 'unreadable' } : { kind: 'read', text };
 						},
 			recentCommands,
+			reportScreen:
+				openExternal === undefined
+					? undefined
+					: async (agent, screen) => {
+							try {
+								await navigator.clipboard.writeText(agentScreenReport(agent, screen, clientBuild));
+							} catch {
+								return false;
+							}
+							openExternal(agentScreenIssueUrl(agent));
+							return true;
+						},
 			shortcutPlatform,
 			showHeading,
+			showTerminal,
 			statusLineLook,
 		};
 	}, [
 		actionRuntime,
 		actionScope,
+		clientBuild,
 		fileLinks,
 		filePicker,
 		folder,
@@ -148,6 +174,7 @@ export function useConversationMessagePorts(
 		root,
 		shortcutPlatform,
 		showHeading,
+		showTerminal,
 		statusLineLook,
 		terminalPathDrops,
 	]);

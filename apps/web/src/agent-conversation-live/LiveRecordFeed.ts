@@ -39,6 +39,7 @@ import { actResult } from './actResult';
 import { answerResult } from './answerResult';
 import { withAskers } from './asking-subagents';
 import { calledSubject, stepsAskedAbout, withAwaitedStep, withCalls } from './awaited-step';
+import { closeUnreadResult } from './closeUnreadResult';
 import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type {
@@ -559,7 +560,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 						return goingBack.to(point, this.#conversation, 'stay');
 					}
 					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
+					const closesUnread = step.kind === 'close' && pages.unread() !== null;
 					const outcome = await driver.act(pageIntent(step));
+					if (closesUnread) return closeUnreadResult(outcome);
 					if (outcome.kind === 'confirmed') {
 						if (point !== null) {
 							this.#wentBackTo(point);

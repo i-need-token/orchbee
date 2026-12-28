@@ -72,7 +72,7 @@ const LANDINGS = [
 
 /**
  * What the Agent shows in its input box's place, in the conversation's own: a page of its own to work
- * in, or that something stands there which cannot show. Focus moves into a page that opens from
+ * in, or a screen it has no such page for, as text. Focus moves into a page that opens from
  * an empty input box, stays in the card while it shows, and then goes back to the box.
  */
 export const AgentPageCard = memo(function AgentPageCard({
@@ -124,7 +124,17 @@ export const AgentPageCard = memo(function AgentPageCard({
 			/>
 		);
 	} else if (capabilities !== null && unread !== null) {
-		card = <UnreadPage act={act} agent={agent} shown={unread} stop={stop} />;
+		const { reportScreen, showTerminal } = capabilities.ports;
+		card = (
+			<UnreadPage
+				act={act}
+				agent={agent}
+				report={reportScreen}
+				showTerminal={showTerminal}
+				shown={unread}
+				stop={stop}
+			/>
+		);
 	}
 	return <div ref={root}>{card}</div>;
 });

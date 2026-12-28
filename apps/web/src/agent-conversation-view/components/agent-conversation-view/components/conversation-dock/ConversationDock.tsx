@@ -90,8 +90,9 @@ function composerWait({
 	) {
 		return 'step-above';
 	}
-	if (agentScreenUnread === 'request') return 'unread-request';
-	if (agentScreenUnread === 'screen') return 'screen';
+	if (agentScreenUnread !== null && agentScreenUnread !== undefined) {
+		return agentScreenUnread.kind === 'request' ? 'unread-request' : 'screen';
+	}
 	return start?.progress === 'starting' && conversation.entries.length === 0 ? 'start' : null;
 }
 
@@ -227,16 +228,18 @@ export const ConversationDock = memo(function ConversationDock({
 	const working = agentState === 'working' || agentState === 'waiting';
 	// Stopping a start ends no screen the Agent shows, as stopping its turn does.
 	const stopsTurn = working && (starting === null || start?.progress === 'taken');
+	// What such a screen shows goes on changing, and only its card follows that.
+	const screenUnread = agentScreenUnread !== null;
 	// The words of a draft that shows only in part cannot come over, so they stay in the way.
 	const draftUnread = snapshot.agentDraft?.text === null;
 	const hindrances = useMemo((): ReadonlySet<ConversationHindrance> => {
 		const standing = new Set<ConversationHindrance>();
 		if (draftUnread) standing.add('agent-draft');
 		if (agentState === 'ended') standing.add('agent-gone');
-		if (agentScreenUnread !== null) standing.add('agent-screen');
+		if (screenUnread) standing.add('agent-screen');
 		if (working || awaitsCommand) standing.add('turn');
 		return standing;
-	}, [agentScreenUnread, agentState, awaitsCommand, draftUnread, working]);
+	}, [agentState, awaitsCommand, draftUnread, screenUnread, working]);
 	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
 		rewindLoss(snapshot.conversation, shown, row),
 	);
@@ -303,10 +306,7 @@ export const ConversationDock = memo(function ConversationDock({
 	// Nothing goes to the Agent before these are dealt with, and what is sent from a page of its own
 	// closes that first, so they stand in the text's place.
 	const held =
-		agentPage !== null ||
-		agentScreenUnread !== null ||
-		waitsOn === 'question' ||
-		waitsOn === 'step-above';
+		agentPage !== null || screenUnread || waitsOn === 'question' || waitsOn === 'step-above';
 	const { source } = conversation;
 	const { pending: requests, plan } = snapshot;
 	const stopsAsked = stopsTurn && stop !== null;
@@ -362,8 +362,7 @@ export const ConversationDock = memo(function ConversationDock({
 			touch,
 		],
 	);
-	const showsReviews =
-		reviews > 0 && send !== undefined && agentPage === null && agentScreenUnread === null;
+	const showsReviews = reviews > 0 && send !== undefined && agentPage === null && !screenUnread;
 	const lines = useMemo(
 		() => (
 			<>

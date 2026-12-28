@@ -10,6 +10,7 @@ import {
 	type WorkbenchAgentNavigationSubscription,
 	type WorkbenchAgentSource,
 	type WorkbenchAuthority,
+	type WorkbenchClientBuild,
 	type WorkbenchClientUpdate,
 	type WorkbenchEnvironmentMarker,
 	type WorkbenchFileBarHost,
@@ -86,10 +87,10 @@ export interface WebApplicationProps {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	readonly authority: WorkbenchAuthority;
 	/**
-	 * Which build this window is and the version it runs, which Settings' About shows; a served Web
-	 * Client has none.
+	 * What this window is, which Settings' About shows and a person's report names; a served Web Client
+	 * has none.
 	 */
-	readonly clientBuild?: WebApplicationClientBuild | undefined;
+	readonly clientBuild?: WorkbenchClientBuild | undefined;
 	/** A newer version the Desktop window can switch to; a served Web Client has none. */
 	readonly clientUpdate?: WorkbenchClientUpdate | undefined;
 	/** The build the sidebar marks; a release window and a served Web Client have none. */
@@ -137,12 +138,6 @@ export interface WebApplicationProps {
 	/** Desktop's web pages, which show in their Panels; without them a page shows as its card. */
 	readonly webPages?: WorkbenchWebPages | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
-}
-
-/** The build a window is and the version it runs; null when it is not known. */
-interface WebApplicationClientBuild {
-	readonly distribution: 'development' | 'release' | 'test';
-	readonly version: string | null;
 }
 
 // Every route change renders the router's matches again while the application's inputs keep
@@ -306,6 +301,7 @@ export const WebApplication = React.memo(function WebApplication({
 					agentNotificationObserver={terminalFeedbackSettingsController}
 					agentObservationSource={agentObservationSource}
 					authority={authority}
+					clientBuild={clientBuild}
 					clientUpdate={clientUpdate}
 					configuredCommandKeys={configuredCommandKeys}
 					desktopFileHost={desktopFileHost}

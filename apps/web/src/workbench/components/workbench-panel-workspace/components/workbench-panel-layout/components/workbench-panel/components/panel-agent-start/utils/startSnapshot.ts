@@ -99,7 +99,7 @@ export function startSnapshot({
 	return {
 		activity,
 		agentPage: start.agentPage,
-		agentScreenUnread: start.unread ? 'screen' : null,
+		agentScreenUnread: start.unread,
 		autoAllow: null,
 		background: NONE,
 		capabilities,

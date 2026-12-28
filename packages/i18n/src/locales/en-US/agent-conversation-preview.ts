@@ -277,6 +277,8 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.signIn': 'Not signed in yet',
 	'agentConversationPreview.scenario.page.rewind': 'Going back to an earlier message',
 	'agentConversationPreview.scenario.page.unread': 'A screen the conversation can’t read',
+	'agentConversationPreview.scenario.page.unreadWorking':
+		'A screen the conversation can’t read, during a turn',
 	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':
 		'A new conversation, and the one before it',
@@ -337,6 +339,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.request.trust': 'Trust a folder',
 	'agentConversationPreview.scenario.running.stopNoResponse': 'Stop gets no response',
 	'agentConversationPreview.subagent': 'Subagent',
+	'agentConversationPreview.terminal.unopenable': 'The terminal can’t be opened in the preview',
 	'agentConversationPreview.theme': 'Theme',
 	'agentConversationPreview.themeDark': 'Dark',
 	'agentConversationPreview.themeLight': 'Light',

@@ -16,6 +16,7 @@ import type {
 	WorkbenchAgentConversationStart,
 } from './workbench-agent-start';
 import type { WorkbenchAuthority } from './workbench-authority';
+import type { WorkbenchClientBuild } from './workbench-client-build';
 
 /**
  * What a Panel running an Agent needs to show the Agent's conversation in place of its terminal;
@@ -24,6 +25,8 @@ import type { WorkbenchAuthority } from './workbench-authority';
 export interface WorkbenchPanelAgentConversations {
 	/** The Agents whose conversations their Panels can show, by the Panel's main Presentation ID. */
 	readonly agents: ReadonlyMap<string, WorkbenchConversationAgent>;
+	/** What a report on a screen of an Agent's says of this window; absent where nothing tells. */
+	readonly clientBuild: WorkbenchClientBuild | undefined;
 	/** This computer's dialog for picking files; absent where none shows, as in a browser. */
 	readonly filePicker: WorkbenchConversationFilePicker | undefined;
 	/** Keeps the window's notices clear of a conversation's controls until what it returns is called. */

@@ -125,6 +125,7 @@ import type {
 import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchConfiguredCommandKeys';
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
 import type { WorkbenchAuthority } from './types/workbench-authority';
+import type { WorkbenchClientBuild } from './types/workbench-client-build';
 import type { WorkbenchClientUpdate } from './types/workbench-client-update';
 import type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
 import type {
@@ -237,6 +238,8 @@ interface WorkbenchProps {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	/** Decides the shared Workbench structure. */
 	readonly authority: WorkbenchAuthority;
+	/** What this window is and runs on, which a person's report names; absent where nothing tells. */
+	readonly clientBuild?: WorkbenchClientBuild | undefined;
 	/** A newer version of this window its host can switch to; absent where the host offers none. */
 	readonly clientUpdate?: WorkbenchClientUpdate | undefined;
 	/**
@@ -326,6 +329,7 @@ export function Workbench({
 	agentNotificationObserver,
 	agentObservationSource,
 	authority,
+	clientBuild,
 	clientUpdate,
 	configuredCommandKeys = NO_CONFIGURED_COMMAND_KEYS,
 	desktopFileHost,
@@ -912,6 +916,7 @@ export function Workbench({
 				? undefined
 				: {
 						agents: conversationAgents,
+						clientBuild,
 						filePicker: conversationFilePicker,
 						keepClear: noticePlace.keepClear,
 						openExternal,
@@ -930,6 +935,7 @@ export function Workbench({
 		[
 			agentLookups,
 			agentPanelViews,
+			clientBuild,
 			conversationAgents,
 			conversationFilePicker,
 			conversationSessions,

@@ -21,7 +21,6 @@ export type {
 	ConversationSnapshot,
 	ConversationStart,
 	ConversationStatusLineLook,
-	ConversationStatusLineShown,
 	ConversationTrail,
 	ConversationUnsentDraft,
 	ConversationWay,

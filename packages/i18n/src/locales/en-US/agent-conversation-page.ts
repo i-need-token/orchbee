@@ -272,15 +272,26 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.title.terms': 'Terms of service and data use',
 	'agentConversationPage.turnedDown': 'Rejected',
 	'agentConversationPage.unconfirmed': 'Not sure that took effect',
-	'agentConversationPage.unread': '{agent} is showing something that can’t be shown here',
-	'agentConversationPage.unread.body': '{agent} takes no messages until it closes.',
+	'agentConversationPage.unread': '{agent} opened a screen that doesn’t work here yet',
+	'agentConversationPage.unread.body':
+		'This is what it shows. Handle it in the terminal, or close it to go on here.',
+	'agentConversationPage.unread.bodyUntold':
+		'Handle it in the terminal, or close it to go on here.',
 	'agentConversationPage.unread.close': 'Close it',
+	'agentConversationPage.unread.report': 'Report on GitHub',
+	'agentConversationPage.unread.reported':
+		'Copied. Paste it into the issue, and take out anything private first.',
 	'agentConversationPage.unread.request': 'A subagent is waiting for your OK',
 	'agentConversationPage.unread.requestBody':
 		'The request is too long to show here in full, so it can be neither allowed nor refused. You don’t need to do anything: after about a minute it counts as not allowed, and the subagent goes on.',
+	'agentConversationPage.unread.shown': 'This is what it shows.',
+	'agentConversationPage.unread.stands': 'It’s still open. Handle it in the terminal.',
 	'agentConversationPage.unread.stop': 'Stop this turn',
+	'agentConversationPage.unread.terminal': 'Open terminal',
 	'agentConversationPage.unread.working':
-		'{agent} may be waiting for an answer that can’t be given here. Stop this turn to go on.',
+		'This is what it shows, and it may be waiting for your answer. Handle it in the terminal, or stop this turn to go on here.',
+	'agentConversationPage.unread.workingUntold':
+		'It may be waiting for your answer. Handle it in the terminal, or stop this turn to go on here.',
 	'agentConversationPage.update': 'Update',
 	'agentConversationPage.usage.answers': "The Agent's answers",
 	'agentConversationPage.usage.compact': 'Compacts by itself at {amount} tokens',
