@@ -18,7 +18,7 @@ interface RailDoorProps {
 	/** A small dot at the icon's corner says that something new waits behind the door, as `label` does. */
 	readonly marked?: boolean | undefined;
 	/** Absent while the Action is unavailable, which the button then says. */
-	readonly onPress: ((event: React.MouseEvent) => void) | undefined;
+	readonly onPress: ((event: React.MouseEvent<HTMLButtonElement>) => void) | undefined;
 	readonly ref?: React.Ref<HTMLButtonElement> | undefined;
 	/** Absent for a door that no Action opens. */
 	readonly shortcutId?: string | undefined;
@@ -26,7 +26,7 @@ interface RailDoorProps {
 	readonly slot: string;
 }
 
-/** A page or surface that belongs to no Workspace, as an icon at the rail's foot. */
+/** What the rail does or opens for the whole window, as an icon. */
 export function RailDoor({
 	hasCard = false,
 	icon,

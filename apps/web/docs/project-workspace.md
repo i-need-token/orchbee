@@ -25,7 +25,7 @@ A person can create a Workspace immediately, then organize it later. A Project i
 ProjectWorkspaceState
 ├── activeLocation: no-workspace | workspace(WorkspaceId)
 ├── expandedProjectIds, recentsExpanded
-├── scopedProjectId: nullable (the Project the sidebar lists)
+├── sidebarScope: all | project(ProjectId) | recents (what the sidebar lists)
 ├── projects[]: { id, name } (ordered optional groups)
 └── workspaces[] (ordered)
     └── { id, name, projectId: nullable, directory: { id, path } | null, terminalContextId }
@@ -73,12 +73,12 @@ suppress title or CWD updates on that basis.
 
 ## Decisions and transitions
 
-| Event                       | Guard                            | Result                                        |
-| --------------------------- | -------------------------------- | --------------------------------------------- |
-| `workspace-activated`       | Workspace exists                 | Select it and disclose its Project or Recents |
-| `project-expansion-toggled` | Project exists                   | Fold or unfold that Project                   |
-| `recents-expansion-toggled` | None                             | Fold or unfold Recents                        |
-| `scope-chosen`              | Project exists, or none is named | List that Project alone, or every Workspace   |
+| Event                       | Guard                  | Result                                                              |
+| --------------------------- | ---------------------- | ------------------------------------------------------------------- |
+| `workspace-activated`       | Workspace exists       | Select it and disclose its Project or Recents                       |
+| `project-expansion-toggled` | Project exists         | Fold or unfold that Project                                         |
+| `recents-expansion-toggled` | None                   | Fold or unfold Recents                                              |
+| `scope-chosen`              | A named Project exists | List every Workspace, that Project alone, or the Workspaces in none |
 
 New Workspace, move, ungroup, new Project and move, dissolve, rename, reorder, close, and Worktree commands go to the authority in Workbench's own event vocabulary, as [Workbench](workbench.md#scope) describes, and settle once a publication carries them.
 
@@ -86,7 +86,7 @@ Close Workspace is a destructive Action with the shared confirmation dialog. Ung
 
 ## Project Folder acquisition
 
-The sidebar's New Workspace control is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project (`workbench.project.new`) in Search and in [the list's own menu](#project-navigation-action-menus) offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
+New Workspace on the [rail](workbench.md#rail) is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project (`workbench.project.new`) in Search and in [the list's own menu](#project-navigation-action-menus) offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
 
 Rename asks for a Project's or Workspace's name in one field that the Dialog's title labels, prefilled with the current name. The name is kept exactly as typed, as the protocol and the TUI keep it: a name that is blank by Unicode White_Space or longer than 512 characters is refused on submit or blur with a localized reason. Renaming a Workspace keeps the directory it records. New Project… in a Workspace's Move to Project submenu asks the same way for the new Project's name, prefilled with the Workspace's, and commits the Project and that Workspace's membership together. A Dialog whose Project or Workspace leaves closes with it. A Project gains a folder only through a Workspace that records it.
 
@@ -201,28 +201,31 @@ they do not; all three start closed. A press on one changes every Agent row at o
 open. The choice is one for the whole list and the device, and touch and the keyboard, which have no
 card, make it under Show at Row End in [the list's own menu](#project-navigation-action-menus).
 
-A Project's tile on the [rail](workbench.md#rail) shows the same card with the same timing: the
-Project's name, how many Workspaces it has, and its Agents' states in words, most urgent first.
+A tile on the [rail](workbench.md#rail) shows the same card with the same timing: the Project's name,
+or that the tile is the Workspaces' in none, how many Workspaces it has, and their Agents' states in
+words, most urgent first.
 
 ## The listed Project
 
-The sidebar lists every Workspace, or one Project alone when the person chose its tile on the rail.
+The sidebar lists every Workspace, or one group alone when the person chose its tile on the rail: a
+Project, or the Workspaces in none, which have a tile while there are both a Project and one of them.
 The list then keeps everything else it has. Its one heading has no fold control, as folding the only
-Project would leave nothing: the Project shows unfolded whatever its fold state, is not dragged, and
-its heading shows `+` and `⋯` at all times, both Tab stops, since no arrow key reaches the heading.
-Menus still name every Project.
+group would leave nothing: the group shows unfolded whatever its fold state, and a Project is not
+dragged and its heading shows `+` and `⋯` at all times, both Tab stops, since no arrow key reaches the
+heading. Menus still name every Project.
 
-The choice is this window's view, kept in `scopedProjectId` beside `expandedProjectIds` and lost with
+The choice is this window's view, kept in `sidebarScope` beside `expandedProjectIds` and lost with
 the window's page. The list always holds where the person is: when the window comes to another
 Workspace, or its Workspace to another Project, a list that does not hold that Workspace becomes its
-Project's, or every Workspace's for one in no Project. A Project that goes away leads back to every
-Workspace too. A person who lists another Project than the shown Workspace's keeps that list until the
-window goes somewhere else.
+Project's, or that of the Workspaces in none. A Project that goes away leads back to every Workspace,
+and so does the last Workspace outside one, or the last Project, while those in none are listed. A
+person who lists another group than the shown Workspace's keeps that list until the window goes
+somewhere else.
 
 New Workspace creates in the listed Project, as the first row of that Project's `+` menu does, so the
-list stays on it; with every Workspace listed it creates outside any Project. The sidebar's row, its
-key and the Action from Search are one command, `workbench.workspace.create` without input, and follow
-the choice while the sidebar hides as well, when the rail still shows it.
+list stays on it; with any other list it creates outside any Project. The rail's button, its key and
+the Action from Search are one command, `workbench.workspace.create` without input, and follow the
+choice while the sidebar hides as well, when the rail still shows it.
 
 ## Project and Workspace icons
 

@@ -1,0 +1,11 @@
+/* As large as a Project's letters, with their corner. */
+.root {
+	display: flex;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-secondary);
+}

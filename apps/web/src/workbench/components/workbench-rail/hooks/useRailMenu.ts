@@ -33,7 +33,7 @@ export interface RailMenuOptions {
 		workspaceId: string,
 		origin: WorkbenchTerminalLocationActivationOrigin,
 	) => void;
-	readonly createWorkspace: (input: WorkbenchSidebarWorkspaceCreation) => void;
+	readonly createWorkspace: (input?: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly iconChoices: WorkbenchNavigationIconChoices | null;
 	/** Each Workspace's machine, which a Project's folder on another machine names. */
 	readonly machineMarks: WorkbenchMachineMarks | null;

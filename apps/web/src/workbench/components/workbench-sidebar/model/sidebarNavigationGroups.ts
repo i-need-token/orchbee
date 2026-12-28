@@ -6,6 +6,7 @@ import {
 	workspaceHoldsArea,
 } from '../../../../project-workspace';
 import type { WorkbenchProgress } from '../../../hooks/useWorkbenchProgress';
+import { RECENTS_GROUP_KEY } from './sidebar-listed-group';
 
 export interface SidebarNavigationGroup {
 	readonly key: string;
@@ -108,7 +109,7 @@ export function sidebarNavigationGroups(
 		}),
 	);
 	const pending = new Map<string, SidebarNavigationGroup>();
-	const recents = group('ungrouped', null);
+	const recents = group(RECENTS_GROUP_KEY, null);
 	const destination = (id: string | null) => (id === null ? recents : projects.get(id));
 	for (const workspace of workspaces) {
 		destination(workspace.projectId)?.workspaces.push(workspace);

@@ -45,9 +45,11 @@ import {
 } from '../../workbench-layout-storage';
 import {
 	findWorkbenchWorkspace,
+	sameSidebarScope,
 	workspaceHoldsArea,
 	type ProjectWorkspaceState,
 	type WorkbenchActiveLocation,
+	type WorkbenchSidebarScope,
 } from '../../project-workspace';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchWorktreeSettingId } from '../types/workbench-worktree-form';
@@ -633,7 +635,7 @@ export interface WorkbenchView {
 	 * it, and shows the Sidebar where it hides. The tile of what the Sidebar shows already hides it,
 	 * except where the Sidebar fills the window.
 	 */
-	readonly pressSidebarScope: (projectId: string | null) => void;
+	readonly pressSidebarScope: (scope: WorkbenchSidebarScope) => void;
 	readonly toggleRecentsExpansion: () => void;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -1026,7 +1028,7 @@ export function useWorkbench({
 		const returnFocus =
 			searchReturnFocus.current?.isConnected === true
 				? searchReturnFocus.current
-				: (document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]') ??
+				: (document.querySelector<HTMLElement>('[data-slot="workbench-rail-search"]') ??
 					document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]') ??
 					document.querySelector<HTMLElement>('[data-slot="workbench-rail-all"]'));
 		searchReturnFocus.current = null;
@@ -2131,14 +2133,13 @@ export function useWorkbench({
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleSidebar, undefined, 'button');
 		if (takesKeysAway) focusRouting.returnKeyboard();
 	});
-	const pressSidebarScope = useMemoizedFn((projectId: string | null) => {
-		if (isSidebarVisible && projectWorkspaceState.scopedProjectId === projectId) {
+	const pressSidebarScope = useMemoizedFn((scope: WorkbenchSidebarScope) => {
+		const listed = sameSidebarScope(projectWorkspaceState.sidebarScope, scope);
+		if (isSidebarVisible && listed) {
 			if (!sidebar.mobile) invokeToggleSidebar();
 			return;
 		}
-		if (projectWorkspaceState.scopedProjectId !== projectId) {
-			actions.invoke(WORKBENCH_ACTION_IDS.chooseSidebarScope, { projectId }, 'button');
-		}
+		if (!listed) actions.invoke(WORKBENCH_ACTION_IDS.chooseSidebarScope, scope, 'button');
 		if (!isSidebarVisible) invokeToggleSidebar();
 	});
 	const toggleProjectExpansion = useMemoizedFn((projectId: string) => {

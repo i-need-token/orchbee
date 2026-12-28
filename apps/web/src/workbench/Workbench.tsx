@@ -1453,9 +1453,13 @@ export function Workbench({
 			machineMarks={machineMarks}
 			messages={view.projectNavigationMessages}
 			navigationIcons={view.authority.navigationIcons}
+			newWorkspaceLabel={view.newWorkspaceLabel}
+			newWorkspaceShortcutId={view.newWorkspaceShortcutId}
+			newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
 			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
+			onSearch={view.search}
 			onSettings={view.settings}
 			onShowReleaseNotes={onShowReleaseNotes}
 			onVersionTold={settleVersionTold}
@@ -1465,6 +1469,9 @@ export function Workbench({
 			projectWorkspaceState={view.projectWorkspaceState}
 			removeProject={view.removeProject}
 			renameProject={view.renameProject}
+			searchLabel={view.searchLabel}
+			searchShortcutId={view.searchShortcutId}
+			searchShortcutLabel={view.searchShortcutLabel}
 			settingsLabel={view.settingsLabel}
 			settingsShortcutId={view.settingsShortcutId}
 			settingsShortcutLabel={view.settingsShortcutLabel}
@@ -1533,9 +1540,6 @@ export function Workbench({
 					reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
 					returnToTerminal={view.returnToTerminal}
 					projectLabel={view.projectLabel}
-					newWorkspaceLabel={view.newWorkspaceLabel}
-					newWorkspaceShortcutId={view.newWorkspaceShortcutId}
-					newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
 					projectNavigationMessages={view.projectNavigationMessages}
 					projectWorkspaceState={view.projectWorkspaceState}
 					workspaceAgentOverviews={agentPresentation.workspaceAgentOverviews}
@@ -1544,9 +1548,6 @@ export function Workbench({
 					reorderProject={view.reorderProject}
 					moveWorkspace={view.moveWorkspace}
 					renameProject={view.renameProject}
-					searchLabel={view.searchLabel}
-					searchShortcutId={view.searchShortcutId}
-					searchShortcutLabel={view.searchShortcutLabel}
 					focusRequest={view.sidebarFocusRequest}
 					sidebarMenu={sidebarMenu}
 					starHint={starHintShown ? starHintCard : undefined}

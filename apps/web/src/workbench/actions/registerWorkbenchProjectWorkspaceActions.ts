@@ -9,7 +9,11 @@ import {
 } from '@orchbee/actions';
 import { workbenchMessages } from '@orchbee/i18n';
 
-import { deriveProjectNameFromPath, type ProjectWorkspaceEvent } from '../../project-workspace';
+import {
+	deriveProjectNameFromPath,
+	sameSidebarScope,
+	type ProjectWorkspaceEvent,
+} from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { matchesWorkbenchProjectCreation } from '../model/matchesWorkbenchProjectCreation';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
@@ -335,18 +339,21 @@ export function registerWorkbenchProjectWorkspaceActions({
 					concurrencyKey: () => 'sidebar-scope',
 					mode: 'foreground',
 				},
-				getAvailability: (_context, input) =>
-					input.projectId !== null && projectFor(input.projectId) === undefined
+				getAvailability: (_context, chosen) =>
+					chosen.kind === 'project' && projectFor(chosen.projectId) === undefined
 						? PROJECT_MISSING
 						: {
-								checked: projectWorkspaceRuntime.getSnapshot().scopedProjectId === input.projectId,
+								checked: sameSidebarScope(
+									projectWorkspaceRuntime.getSnapshot().sidebarScope,
+									chosen,
+								),
 								kind: 'enabled',
 							},
 				handler: {
-					execute: (context, input) =>
+					execute: (context, chosen) =>
 						resultFor(
 							transitionWithCommit(context, projectWorkspaceRuntime, {
-								projectId: input.projectId,
+								scope: chosen,
 								type: 'scope-chosen',
 							}),
 						),
@@ -436,10 +443,10 @@ export function registerWorkbenchProjectWorkspaceActions({
 					execute: (context, asked) => {
 						// A command that names no Project acts where the list stands: in the one Project it
 						// shows, as that Project's own New Workspace does.
-						const { scopedProjectId } = projectWorkspaceRuntime.getSnapshot();
+						const { sidebarScope } = projectWorkspaceRuntime.getSnapshot();
 						const input =
-							asked === undefined && scopedProjectId !== null
-								? { projectId: scopedProjectId }
+							asked === undefined && sidebarScope.kind === 'project'
+								? { projectId: sidebarScope.projectId }
 								: asked;
 						let creation: WorkbenchAuthorityCreation;
 						if (input !== undefined && 'path' in input) {

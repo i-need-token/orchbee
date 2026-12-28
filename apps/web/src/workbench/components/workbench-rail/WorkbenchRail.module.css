@@ -43,7 +43,17 @@
 	flex: none;
 }
 
-/* The Projects between the mark and the doors, which scroll by themselves without a scrollbar. The
+/* New Workspace and Search, one slot each, in the same place whatever stands below them. */
+.actions {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+/* The tiles between the actions and the doors, which scroll by themselves without a scrollbar. The
    2 px around them keep a raised tile's edge whole where they are cut. */
 .projects {
 	position: relative;

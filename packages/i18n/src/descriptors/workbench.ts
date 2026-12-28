@@ -2016,11 +2016,17 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Name and tooltip of the tile with the Orchbee mark, which has the sidebar list every Workspace.',
 	},
+	railRecents: {
+		id: 'workbench.rail.recents',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.recents'],
+		description:
+			'Name of the tile that has the sidebar list only the Workspaces that are in no Project, and the title of its card.',
+	},
 	railScopeState: {
 		id: 'workbench.rail.scopeState',
 		defaultMessage: enUSWorkbenchMessages['workbench.rail.scopeState'],
 		description:
-			"Accessible name of a tile that marks its most urgent Agent's state. scope is the Project's name or All Workspaces, state the state in words, such as Needs attention.",
+			"Accessible name of a tile that marks its most urgent Agent's state. scope is the Project's name, All Workspaces or Workspaces outside Projects, state the state in words, such as Needs attention.",
 	},
 	productName: {
 		id: 'workbench.sidebar.productName',

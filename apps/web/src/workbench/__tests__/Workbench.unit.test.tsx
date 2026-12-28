@@ -143,11 +143,11 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="workbench-window-drag-region"');
 		expect(markup).toContain('aria-label="Hide Sidebar"');
 		expect(markup).toContain('aria-label="Workbench navigation"');
-		expect(markup).toContain('data-slot="workbench-sidebar-new-workspace"');
+		expect(markup).toContain('data-slot="workbench-rail-new-workspace"');
 		expect(markup).toContain('New workspace');
 		expect(markup).toContain('data-slot="workbench-tab-bar"');
 		expect(markup).toContain('data-orientation="horizontal"');
-		expect(markup).toContain('data-slot="workbench-sidebar-search"');
+		expect(markup).toContain('data-slot="workbench-rail-search"');
 		expect(markup).toContain('data-icon="search"');
 		expect(markup).toContain('Search');
 		expect(markup).toContain('data-shortcut-action="workbench.search.open"');

@@ -156,7 +156,7 @@ function state(): ProjectWorkspaceState {
 		expandedProjectIds: [],
 		projects: [{ folders: [], id: 'orchbee', name: 'orchbee' }],
 		recentsExpanded: true,
-		scopedProjectId: null,
+		sidebarScope: { kind: 'all' },
 		// Recents' Workspace comes first here, yet lists after the Project's, as the sidebar lists them.
 		workspaces: [
 			workspace('scratch', null),

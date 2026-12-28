@@ -4,6 +4,7 @@ import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { NavigationIcon } from '../../../navigation-icon';
+import { offersRecentsScope, type WorkbenchSidebarScope } from '../../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
@@ -17,6 +18,7 @@ import { RailDoor } from './components/rail-door/RailDoor';
 import { RailMark } from './components/rail-mark/RailMark';
 import { RailProjectCard } from './components/rail-project-card/RailProjectCard';
 import { RailProjectIconChooser } from './components/rail-project-icon-chooser/RailProjectIconChooser';
+import { RailRecentsTile } from './components/rail-recents-tile/RailRecentsTile';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
 import { RailUpdateSign } from './components/rail-update-sign/RailUpdateSign';
 import { RailUpdatedSign } from './components/rail-updated-sign/RailUpdatedSign';
@@ -26,13 +28,17 @@ import styles from './WorkbenchRail.module.css';
 interface WorkbenchRailProps extends RailMenuOptions {
 	/** Whether the Sidebar's list shows; absent where it fills the window and no tile hides it. */
 	readonly listOpen: boolean | undefined;
+	readonly newWorkspaceLabel: string;
+	readonly newWorkspaceShortcutId: string;
+	readonly newWorkspaceShortcutLabel: string | undefined;
 	/** Opens Ports & Processes; absent where the Session lists none. */
 	readonly onProcessesPage: ((source: 'button' | 'keyboard') => void) | undefined;
 	/**
-	 * A press on a Project's tile, or on the mark for null: shows the Sidebar's list of it, or hides the
-	 * list that shows it already.
+	 * A press on the mark or a tile: shows the Sidebar's list of what it stands for, or hides the list
+	 * that shows it already.
 	 */
-	readonly onScope: (projectId: string | null) => void;
+	readonly onScope: (scope: WorkbenchSidebarScope) => void;
+	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onSettings: (() => void) | undefined;
 	/** Opens the page of what each version changed; absent where the host has none. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
@@ -44,6 +50,9 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	/** The Agents of each Project, and under null of the Workspaces in none. */
 	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	readonly renameProject: (projectId: string, name: string) => void;
+	readonly searchLabel: string;
+	readonly searchShortcutId: string;
+	readonly searchShortcutLabel: string | undefined;
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
@@ -87,11 +96,12 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
 
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
- * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
- * that one, and at the foot what belongs to no Workspace, Update's sign above the doors while a newer
+ * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for the
+ * Workspaces in no Project where there are others, one for each Project, which has the list show that
+ * one, and at the foot what belongs to no Workspace, Update's sign above the doors while a newer
  * version waits for the person, or in its place the one that says a version installed itself. The
- * raised tile, whose list shows, hides it, so each tile is its own way back. It switches what the
- * list shows, never what the window does. A tile has the menu of its Project's heading in the list,
+ * raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
+ * the list shows, never what the window does. A Project's has the menu of its heading in the list,
  * and everything else the list's own.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
@@ -102,8 +112,12 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	machineMarks,
 	messages,
 	navigationIcons,
+	newWorkspaceLabel,
+	newWorkspaceShortcutId,
+	newWorkspaceShortcutLabel,
 	onProcessesPage,
 	onScope,
+	onSearch,
 	onSettings,
 	onShowReleaseNotes,
 	onVersionTold,
@@ -113,6 +127,9 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	projectWorkspaceState,
 	removeProject,
 	renameProject,
+	searchLabel,
+	searchShortcutId,
+	searchShortcutLabel,
 	settingsLabel,
 	settingsShortcutId,
 	settingsShortcutLabel,
@@ -124,7 +141,8 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { projects, scopedProjectId, workspaces } = projectWorkspaceState;
+	const { projects, sidebarScope, workspaces } = projectWorkspaceState;
+	const recentsOffered = offersRecentsScope(projectWorkspaceState);
 	const menu = useRailMenu({
 		activateWorkspace,
 		createWorkspace,
@@ -141,18 +159,21 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	});
 	const allWorkspaces = intl.formatMessage(workbenchMessages.railAllWorkspaces);
 	const askingOf = (projectId: string | null) => projectAgents.get(projectId)?.asking ?? null;
+	// The mark says what the Workspaces in no Project ask for where no tile of theirs does.
+	const markAsks = recentsOffered ? null : askingOf(null);
+	const recentsAsk = askingOf(null);
 	const labelOf = (scope: string, asking: WorkbenchProjectAgentsView['asking']) =>
 		asking === null
 			? scope
 			: intl.formatMessage(workbenchMessages.railScopeState, { scope, state: asking.status });
 	const projectsReference = React.useRef<HTMLDivElement>(null);
-	// The scope also follows the window, so its tile comes into view where the Projects scroll.
+	// The scope also follows the window, so its tile comes into view where the tiles scroll.
 	React.useEffect(() => {
-		if (scopedProjectId === null) return;
+		if (sidebarScope.kind === 'all') return;
 		projectsReference.current
 			?.querySelector('[aria-pressed="true"]')
 			?.scrollIntoView({ block: 'nearest' });
-	}, [scopedProjectId]);
+	}, [sidebarScope]);
 	const pressProcessesPage = useMemoizedFn((event: React.MouseEvent) =>
 		onProcessesPage?.(event.detail === 0 ? 'keyboard' : 'button'),
 	);
@@ -182,40 +203,75 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 					/>
 					<div className={styles['head']} data-slot='workbench-rail-head'>
 						<RailScopeButton
-							expanded={scopedProjectId === null ? listOpen : undefined}
-							label={labelOf(allWorkspaces, askingOf(null))}
+							expanded={sidebarScope.kind === 'all' ? listOpen : undefined}
+							label={labelOf(allWorkspaces, markAsks)}
 							menuOpen={menu.openOf(null)}
-							pressed={scopedProjectId === null}
+							pressed={sidebarScope.kind === 'all'}
 							slot='workbench-rail-all'
-							state={askingOf(null)}
+							state={markAsks}
 							tooltip={allWorkspaces}
-							onPress={() => onScope(null)}
+							onPress={() => onScope({ kind: 'all' })}
 						>
 							<RailMark />
 						</RailScopeButton>
+					</div>
+					<div className={styles['actions']} data-slot='workbench-rail-actions'>
+						<RailDoor
+							icon='add'
+							label={newWorkspaceLabel}
+							onPress={() => createWorkspace()}
+							shortcutId={newWorkspaceShortcutId}
+							shortcutLabel={newWorkspaceShortcutLabel}
+							slot='workbench-rail-new-workspace'
+						/>
+						<RailDoor
+							icon='search'
+							label={searchLabel}
+							onPress={(event) => onSearch(event.currentTarget)}
+							shortcutId={searchShortcutId}
+							shortcutLabel={searchShortcutLabel}
+							slot='workbench-rail-search'
+						/>
 					</div>
 					<div
 						className={styles['projects']}
 						data-slot='workbench-rail-projects'
 						ref={projectsReference}
 					>
-						{projects.map((project) => (
+						{recentsOffered ? (
 							<RailScopeButton
-								key={project.id}
-								choosingIcon={menu.choosingIcon?.id === project.id}
-								expanded={scopedProjectId === project.id ? listOpen : undefined}
-								label={labelOf(project.name, askingOf(project.id))}
-								menuOpen={menu.openOf(project.id)}
-								pressed={scopedProjectId === project.id}
-								slot='workbench-rail-project'
-								state={askingOf(project.id)}
-								projectId={project.id}
-								onPress={() => onScope(project.id)}
-								onReach={() => menu.prefetch(project.id)}
+								expanded={sidebarScope.kind === 'recents' ? listOpen : undefined}
+								label={labelOf(intl.formatMessage(workbenchMessages.railRecents), recentsAsk)}
+								menuOpen={false}
+								pressed={sidebarScope.kind === 'recents'}
+								slot='workbench-rail-recents'
+								state={recentsAsk}
+								onPress={() => onScope({ kind: 'recents' })}
 							>
-								<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
+								<RailRecentsTile />
 							</RailScopeButton>
-						))}
+						) : null}
+						{projects.map((project) => {
+							const listed =
+								sidebarScope.kind === 'project' && sidebarScope.projectId === project.id;
+							return (
+								<RailScopeButton
+									key={project.id}
+									choosingIcon={menu.choosingIcon?.id === project.id}
+									expanded={listed ? listOpen : undefined}
+									label={labelOf(project.name, askingOf(project.id))}
+									menuOpen={menu.openOf(project.id)}
+									pressed={listed}
+									slot='workbench-rail-project'
+									state={askingOf(project.id)}
+									projectId={project.id}
+									onPress={() => onScope({ kind: 'project', projectId: project.id })}
+									onReach={() => menu.prefetch(project.id)}
+								>
+									<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
+								</RailScopeButton>
+							);
+						})}
 					</div>
 					<div className={styles['foot']}>
 						{update?.shows === 'sign' ? (

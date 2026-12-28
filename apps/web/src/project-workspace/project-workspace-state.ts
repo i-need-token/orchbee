@@ -102,6 +102,12 @@ export type WorkbenchActiveLocation =
 			readonly workspaceId: string;
 	  };
 
+/** What the Sidebar lists: every Workspace, those in no Project, or one Project's. */
+export type WorkbenchSidebarScope =
+	| { readonly kind: 'all' }
+	| { readonly kind: 'project'; readonly projectId: string }
+	| { readonly kind: 'recents' };
+
 export interface ProjectWorkspaceState {
 	readonly activeLocation: WorkbenchActiveLocation;
 	readonly expandedProjectIds: readonly string[];
@@ -111,11 +117,8 @@ export interface ProjectWorkspaceState {
 	 * opens when one of its Workspaces is activated or created here.
 	 */
 	readonly recentsExpanded: boolean;
-	/**
-	 * The one Project the Sidebar lists; null while it lists every Workspace. It follows this Client to
-	 * a Workspace it does not hold.
-	 */
-	readonly scopedProjectId: string | null;
+	/** Where it lists only some Workspaces, it follows this Client to one it does not hold. */
+	readonly sidebarScope: WorkbenchSidebarScope;
 	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
@@ -123,7 +126,7 @@ export interface ProjectWorkspaceState {
 export type ProjectWorkspaceEvent =
 	| { readonly type: 'project-expansion-toggled'; readonly projectId: string }
 	| { readonly type: 'recents-expansion-toggled' }
-	| { readonly type: 'scope-chosen'; readonly projectId: string | null }
+	| { readonly type: 'scope-chosen'; readonly scope: WorkbenchSidebarScope }
 	| { readonly type: 'workspace-activated'; readonly workspaceId: string };
 
 type ProjectWorkspaceRejection = 'project-not-found' | 'workspace-not-found';
@@ -134,13 +137,15 @@ export interface ProjectWorkspaceTransition {
 	readonly state: ProjectWorkspaceState;
 }
 
+const EVERY_WORKSPACE: WorkbenchSidebarScope = { kind: 'all' };
+
 export function createProjectWorkspaceState(): ProjectWorkspaceState {
 	return {
 		activeLocation: { kind: 'no-workspace' },
 		expandedProjectIds: [],
 		projects: [],
 		recentsExpanded: true,
-		scopedProjectId: null,
+		sidebarScope: EVERY_WORKSPACE,
 		workspaces: [],
 	};
 }
@@ -177,17 +182,54 @@ function transition(
 		case 'recents-expansion-toggled':
 			return applied({ ...state, recentsExpanded: !state.recentsExpanded });
 		case 'scope-chosen':
-			if (!hasProject(state, event.projectId)) return rejected(state, 'project-not-found');
-			return event.projectId === state.scopedProjectId
-				? unchanged(state)
-				: applied({ ...state, scopedProjectId: event.projectId });
+			if (event.scope.kind === 'project' && !hasProject(state, event.scope.projectId))
+				return rejected(state, 'project-not-found');
+			return chooseScope(state, heldSidebarScope(event.scope, state));
 		case 'workspace-activated':
 			return activateWorkspace(state, event.workspaceId);
 	}
 }
 
-function hasProject(state: ProjectWorkspaceState, projectId: string | null): boolean {
-	return projectId === null || state.projects.some((project) => project.id === projectId);
+function hasProject(state: ProjectWorkspaceState, projectId: string): boolean {
+	return state.projects.some((project) => project.id === projectId);
+}
+
+function chooseScope(
+	state: ProjectWorkspaceState,
+	scope: WorkbenchSidebarScope,
+): ProjectWorkspaceTransition {
+	return sameSidebarScope(scope, state.sidebarScope)
+		? unchanged(state)
+		: applied({ ...state, sidebarScope: scope });
+}
+
+export function sameSidebarScope(a: WorkbenchSidebarScope, b: WorkbenchSidebarScope): boolean {
+	return a.kind === 'project'
+		? b.kind === 'project' && a.projectId === b.projectId
+		: a.kind === b.kind;
+}
+
+/** Whether the Workspaces in no Project are some of them all, so that listing them alone is a choice. */
+export function offersRecentsScope({
+	projects,
+	workspaces,
+}: Pick<ProjectWorkspaceState, 'projects' | 'workspaces'>): boolean {
+	return projects.length > 0 && workspaces.some(({ projectId }) => projectId === null);
+}
+
+/** `scope` while there is something of its own to list, else every Workspace. */
+export function heldSidebarScope(
+	scope: WorkbenchSidebarScope,
+	listed: Pick<ProjectWorkspaceState, 'projects' | 'workspaces'>,
+): WorkbenchSidebarScope {
+	switch (scope.kind) {
+		case 'all':
+			return scope;
+		case 'project':
+			return listed.projects.some(({ id }) => id === scope.projectId) ? scope : EVERY_WORKSPACE;
+		case 'recents':
+			return offersRecentsScope(listed) ? scope : EVERY_WORKSPACE;
+	}
 }
 
 function activateWorkspace(
@@ -213,7 +255,7 @@ function activateWorkspace(
 		activeLocation: { kind: 'workspace', workspaceId },
 		expandedProjectIds,
 		recentsExpanded,
-		scopedProjectId: scopeHoldingActiveWorkspace(state, {
+		sidebarScope: scopeHoldingActiveWorkspace(state, {
 			activeLocation: { kind: 'workspace', workspaceId },
 			workspaces: state.workspaces,
 		}),
@@ -222,16 +264,16 @@ function activateWorkspace(
 
 /**
  * The scope once this Client stands at `next`. Where it comes to another Workspace, or its Workspace
- * to another Project, a scope that does not hold that Workspace becomes its Project, or every
- * Workspace for one in none. A scope chosen away from where this Client stands stays until then.
+ * to another Project, a scope that does not hold that Workspace becomes its Project, or the
+ * Workspaces in none. A scope chosen away from where this Client stands stays until then.
  */
 export function scopeHoldingActiveWorkspace(
 	previous: ProjectWorkspaceState,
 	next: Pick<ProjectWorkspaceState, 'activeLocation' | 'workspaces'>,
-): string | null {
-	const { scopedProjectId } = previous;
+): WorkbenchSidebarScope {
+	const { sidebarScope } = previous;
 	const { activeLocation } = next;
-	if (scopedProjectId === null || activeLocation.kind === 'no-workspace') return scopedProjectId;
+	if (sidebarScope.kind === 'all' || activeLocation.kind === 'no-workspace') return sidebarScope;
 	const { workspaceId } = activeLocation;
 	const projectId = next.workspaces.find(({ id }) => id === workspaceId)?.projectId ?? null;
 	const before =
@@ -239,7 +281,8 @@ export function scopeHoldingActiveWorkspace(
 		previous.activeLocation.workspaceId === workspaceId
 			? findWorkbenchWorkspace(previous, workspaceId)
 			: undefined;
-	return before?.projectId === projectId ? scopedProjectId : projectId;
+	if (before?.projectId === projectId) return sidebarScope;
+	return projectId === null ? { kind: 'recents' } : { kind: 'project', projectId };
 }
 
 function includeExpandedProject(
@@ -269,8 +312,8 @@ function rejected(
 function assertProjectWorkspaceInvariants(state: ProjectWorkspaceState): void {
 	const projectIds = new Set(state.projects.map((project) => project.id));
 	const workspaceIds = new Set(state.workspaces.map((workspace) => workspace.id));
-	if (state.scopedProjectId !== null && !projectIds.has(state.scopedProjectId))
-		throw new Error('The Project the Sidebar lists does not exist.');
+	if (heldSidebarScope(state.sidebarScope, state) !== state.sidebarScope)
+		throw new Error('What the Sidebar lists does not exist.');
 	const expanded = new Set<string>();
 	for (const id of state.expandedProjectIds) {
 		if (!projectIds.has(id) || expanded.has(id))

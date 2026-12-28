@@ -8,89 +8,14 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.primaryList {
-	display: grid;
-	flex: none;
-	gap: var(--ob-ref-space-0-5);
-	margin: var(--ob-ref-space-0);
-	padding: var(--ob-ref-space-0) var(--ob-ref-space-2);
-	list-style: none;
-}
-
-/* The fixed rows start where the list's lead icons and names do, with the list's corners. */
-.primaryItem {
-	height: var(--ob-ref-size-control-navigation);
-	width: 100%;
-	justify-content: flex-start;
-	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-2);
-	border: none;
-	border-radius: var(--ob-ref-radius-ui-md);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-	white-space: normal;
-}
-
-.primaryItem:hover,
-.primaryItem:focus-visible,
-.primaryItem[data-active] {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.primaryItem:hover .icon,
-.primaryItem:focus-visible .icon,
-.primaryItem[data-active] .icon {
-	color: var(--ob-sys-color-icon-primary);
-}
-
-.icon {
-	display: flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: var(--ob-ref-size-icon-sm);
-	color: var(--ob-sys-color-icon-secondary);
-}
-
-/* The fixed rows' labels sit on their icons' center line as the list's text does (G19). */
-.label {
-	min-width: var(--ob-ref-space-0);
-	padding-block: var(--ob-ref-space-1);
-	text-align: start;
-	overflow: hidden;
-	text-box: trim-both cap alphabetic;
-	text-overflow: ellipsis;
-	translate: 0 var(--ob-ref-text-icon-center-shift);
-	white-space: nowrap;
-}
-
-.shortcut {
-	flex: none;
-	height: auto;
-	min-width: var(--ob-ref-space-0);
-	margin-inline-start: auto;
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-none);
-	background: transparent;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-	opacity: 0;
-	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
-}
-
-.primaryItem:hover .shortcut,
-.primaryItem:focus-visible .shortcut {
-	opacity: var(--ob-sys-opacity-muted);
-}
-
+/* The first heading stands level with the rail's first action. */
 .projectSection {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	flex: 1;
 	min-height: var(--ob-ref-space-0);
-	margin-block-start: var(--ob-ref-space-3);
+	margin-block-start: var(--ob-ref-space-1-5);
 }
 
 /* Rows keep the sidebar's full width at every scroll position, so the native scrollbar gives way

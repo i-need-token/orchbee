@@ -324,6 +324,7 @@ describe('useWorkbenchActions', () => {
 								position: 1,
 							},
 							[WORKBENCH_ACTION_IDS.chooseSidebarScope]: {
+								kind: 'project',
 								projectId: 'missing-project',
 							},
 							[WORKBENCH_ACTION_IDS.toggleProjectExpansion]: {

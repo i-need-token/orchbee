@@ -14,6 +14,7 @@ import type { ExplorerCreateActionCatalog } from '../../file-explorer-actions';
 import type { FileOverlayActionCatalog, FileTabSelection } from '../../file-overlay';
 import type { SearchEditorOpenActionCatalog } from '../../file-search-actions';
 import type { GitGraphActionCatalog } from '../../git-graph-actions';
+import type { WorkbenchSidebarScope } from '../../project-workspace';
 import type { PanelFocusPosition } from '../components/workbench-panel-workspace/model/resolvePanelFocusByPosition';
 import { isWorkbenchWorktreeFailureCause } from '../model/workbench-worktree-failure';
 import {
@@ -276,11 +277,6 @@ export interface WorkbenchSettingOpenInput {
 
 export interface WorkbenchProjectInput {
 	readonly projectId: string;
-}
-
-/** What the Sidebar lists: one Project, or every Workspace for null. */
-interface WorkbenchSidebarScopeInput {
-	readonly projectId: string | null;
 }
 
 interface WorkbenchProjectCreateInput {
@@ -974,7 +970,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.showAllFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.unpinFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
-	readonly [WORKBENCH_ACTION_IDS.chooseSidebarScope]: ActionSignature<WorkbenchSidebarScopeInput>;
+	readonly [WORKBENCH_ACTION_IDS.chooseSidebarScope]: ActionSignature<WorkbenchSidebarScope>;
 	readonly [WORKBENCH_ACTION_IDS.toggleProjectExpansion]: ActionSignature<WorkbenchProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleRecentsExpansion]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleSidebar]: ActionSignature<void>;
@@ -2023,9 +2019,13 @@ export const workbenchProjectInput: ActionInputValidation<WorkbenchProjectInput>
 			: { success: false, code: 'expected-workbench-project-input' },
 };
 
-const sidebarScopeSchema = z.strictObject({ projectId: z.string().nullable() });
+const sidebarScopeSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('all') }),
+	z.strictObject({ kind: z.literal('project'), projectId: z.string() }),
+	z.strictObject({ kind: z.literal('recents') }),
+]);
 
-export const workbenchSidebarScopeInput: ActionInputValidation<WorkbenchSidebarScopeInput> = {
+export const workbenchSidebarScopeInput: ActionInputValidation<WorkbenchSidebarScope> = {
 	name: 'WorkbenchSidebarScopeInput',
 	parse: (input) => {
 		const parsed = sidebarScopeSchema.safeParse(input);

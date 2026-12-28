@@ -9,7 +9,7 @@ import { SidebarCardLine } from '../../../sidebar-card-line/SidebarCardLine';
 import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
 
 interface RailProjectTarget extends ListHoverTarget {
-	/** The Project's ID. */
+	/** The Project's ID, or `RECENTS`. */
 	readonly key: string;
 }
 
@@ -20,16 +20,18 @@ interface RailProjectCardProps {
 	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
+/** The tile of the Workspaces in no Project, whose IDs never look so. */
+const RECENTS = 'recents';
+
 function projectTargetAt(list: HTMLElement, node: EventTarget | null): RailProjectTarget | null {
 	if (!(node instanceof Element)) return null;
-	const element = node.closest('[data-rail-project]');
-	const projectId = element?.getAttribute('data-rail-project') ?? null;
-	return element === null || projectId === null || !list.contains(element)
+	const element = node.closest('[data-rail-project], [data-slot="workbench-rail-recents"]');
+	return element === null || !list.contains(element)
 		? null
-		: { element, key: projectId, kind: 'card' };
+		: { element, key: element.getAttribute('data-rail-project') ?? RECENTS, kind: 'card' };
 }
 
-/** The card beside a Project's tile, which shows only an icon: its name, and what is in it. */
+/** The card beside a tile, which shows only an icon: the Project's name, and what is in it. */
 export function RailProjectCard({
 	listReference,
 	projectAgents,
@@ -37,13 +39,17 @@ export function RailProjectCard({
 	workspaces,
 }: RailProjectCardProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const cardOf = ({ key: projectId }: RailProjectTarget): React.ReactNode => {
-		const project = projects.find(({ id }) => id === projectId);
-		if (project === undefined) return null;
+	const cardOf = ({ key }: RailProjectTarget): React.ReactNode => {
+		const projectId = key === RECENTS ? null : key;
+		const title =
+			projectId === null
+				? intl.formatMessage(workbenchMessages.railRecents)
+				: projects.find(({ id }) => id === projectId)?.name;
+		if (title === undefined) return null;
 		const agents = projectAgents.get(projectId);
 		return (
 			<SidebarCardFrame
-				title={project.name}
+				title={title}
 				lines={
 					<>
 						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardWorkspaces)}>

@@ -1,9 +1,6 @@
 import {
-	Button,
 	ContextMenu,
 	ContextMenuTrigger,
-	Kbd,
-	ProductIcon,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
@@ -13,6 +10,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 
 import type { ProjectWorkspaceState } from '../../../project-workspace';
 import type { WorkbenchProgress } from '../../hooks/useWorkbenchProgress';
+import { listedNavigation, sidebarGroupKey } from './model/sidebar-listed-group';
 import { sidebarNavigationGroups } from './model/sidebarNavigationGroups';
 import type { WorkbenchAgentNavigationInput } from '../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
@@ -91,9 +89,6 @@ interface WorkbenchSidebarProps {
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly focusRequest: number;
 	readonly label: string;
-	readonly newWorkspaceLabel: string;
-	readonly newWorkspaceShortcutId: string;
-	readonly newWorkspaceShortcutLabel: string | undefined;
 	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onShortcuts?: (() => void) | undefined;
 	/** Each level's machine where remote nodes run and the Session has saved a machine. */
@@ -118,9 +113,6 @@ interface WorkbenchSidebarProps {
 	) => Promise<unknown>;
 	readonly renameProject: (projectId: string, name: string) => void;
 	readonly returnToTerminal?: (() => void) | undefined;
-	readonly searchLabel: string;
-	readonly searchShortcutId: string;
-	readonly searchShortcutLabel: string | undefined;
 	/** The menu of the list as a whole, which every part of it without a menu of its own opens. */
 	readonly sidebarMenu: readonly WorkbenchActionContextMenuEntry[];
 	/** The one-time hint that asks for a star, above the footer, present only while it shows. */
@@ -155,9 +147,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	navigateAgent,
 	focusRequest,
 	label,
-	newWorkspaceLabel,
-	newWorkspaceShortcutId,
-	newWorkspaceShortcutLabel,
 	onSearch,
 	onShortcuts,
 	machineMarks = null,
@@ -173,9 +162,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	moveWorkspace,
 	renameProject,
 	returnToTerminal,
-	searchLabel,
-	searchShortcutId,
-	searchShortcutLabel,
 	sidebarMenu,
 	starHint,
 	toggleProjectExpansion,
@@ -208,21 +194,12 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'other'),
 		projectWorkspaceState,
 	});
-	// Where the rail has the list show one Project, only that Project and its Workspaces are listed and
-	// take part in a drag; menus and dialogs still reach every Project.
-	const { scopedProjectId } = projectWorkspaceState;
+	// Where the rail has the list show one group, only it and its Workspaces are listed and take part
+	// in a drag; menus and dialogs still reach every Project.
+	const listedGroup = sidebarGroupKey(projectWorkspaceState.sidebarScope);
 	const listedState = React.useMemo(
-		() =>
-			scopedProjectId === null
-				? projectWorkspaceState
-				: {
-						...projectWorkspaceState,
-						projects: projectWorkspaceState.projects.filter(({ id }) => id === scopedProjectId),
-						workspaces: projectWorkspaceState.workspaces.filter(
-							({ projectId }) => projectId === scopedProjectId,
-						),
-					},
-		[projectWorkspaceState, scopedProjectId],
+		() => listedNavigation(projectWorkspaceState),
+		[projectWorkspaceState],
 	);
 	const drag = useSidebarDrag({
 		holdWorkspace: (workspaceId) => {
@@ -244,8 +221,8 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	const navigationGroups = React.useMemo(() => {
 		const groups = sidebarNavigationGroups(shownState, progress);
 		// A Project that is closing keeps its place among all of them, and none in another's list.
-		return scopedProjectId === null ? groups : groups.filter(({ key }) => key === scopedProjectId);
-	}, [progress, scopedProjectId, shownState]);
+		return listedGroup === null ? groups : groups.filter(({ key }) => key === listedGroup);
+	}, [listedGroup, progress, shownState]);
 	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
 	// says itself when it opens.
 	const workspaceMachineMenu = React.useMemo<WorkspaceMachineMenu | undefined>(
@@ -292,47 +269,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				data-slot='workbench-sidebar'
 				ref={rootReference}
 			>
-				<ul className={styles['primaryList']} data-slot='workbench-sidebar-actions'>
-					<li>
-						<Button
-							className={styles['primaryItem']}
-							data-shortcut-action={newWorkspaceShortcutId}
-							data-slot='workbench-sidebar-new-workspace'
-							size='sm'
-							variant='ghost'
-							onClick={() => {
-								workspaceActivation.cancel();
-								createWorkspace();
-							}}
-						>
-							<span className={styles['icon']}>
-								<ProductIcon name='add' />
-							</span>
-							<span className={styles['label']}>{newWorkspaceLabel}</span>
-							{newWorkspaceShortcutLabel === undefined ? null : (
-								<Kbd className={styles['shortcut']}>{newWorkspaceShortcutLabel}</Kbd>
-							)}
-						</Button>
-					</li>
-					<li>
-						<Button
-							className={styles['primaryItem']}
-							data-shortcut-action={searchShortcutId}
-							data-slot='workbench-sidebar-search'
-							size='sm'
-							variant='ghost'
-							onClick={(event) => onSearch(event.currentTarget)}
-						>
-							<span className={styles['icon']}>
-								<ProductIcon name='search' />
-							</span>
-							<span className={styles['label']}>{searchLabel}</span>
-							{searchShortcutLabel === undefined ? null : (
-								<Kbd className={styles['shortcut']}>{searchShortcutLabel}</Kbd>
-							)}
-						</Button>
-					</li>
-				</ul>
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
 					<ContextMenu>
 						<ContextMenuTrigger
@@ -359,7 +295,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 								{navigationGroups.map((group) => (
 									<ProjectNavigationItem
 										key={group.key}
-										alone={scopedProjectId !== null}
+										alone={listedGroup !== null}
 										machineMarks={machineMarks}
 										activateWorkspace={(workspaceId, origin) => {
 											workspaceActivation.cancel();
@@ -369,7 +305,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										createWorkspace={createWorkspace}
 										deleteWorkspace={deleteWorkspace}
 										expanded={
-											scopedProjectId !== null ||
+											listedGroup !== null ||
 											(group.project === null
 												? group.pendingTitle !== null || projectWorkspaceState.recentsExpanded
 												: projectWorkspaceState.expandedProjectIds.includes(group.project.id))
@@ -407,7 +343,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										fileBarMenu={fileBarMenu}
 										workspaceLocations={workspaceLocations}
 										worktreeMenu={workspaceWorktrees.menu}
-										state={scopedProjectId === null ? shownState : projectWorkspaceState}
+										state={listedGroup === null ? shownState : projectWorkspaceState}
 										setWorkspaceProject={setWorkspaceProject}
 										showWorkspaceProjectCreation={view.showWorkspaceProjectCreation}
 									/>

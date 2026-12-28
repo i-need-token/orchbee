@@ -221,8 +221,8 @@ afterEach(() => {
 
 /** Starts a Project as Search offers it: New Project…, then where its folder comes from. */
 async function startNewProject(action: string, folder: string): Promise<void> {
-	const search = document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]');
-	if (search === null) throw new Error('Expected the sidebar Search row.');
+	const search = document.querySelector<HTMLElement>('[data-slot="workbench-rail-search"]');
+	if (search === null) throw new Error('Expected Search on the rail.');
 	fireEvent.click(search);
 	fireEvent.change(await screen.findByRole('combobox'), { target: { value: action } });
 	fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${action}`, 'u') }));
@@ -443,14 +443,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			shortcutPlatform: 'standard',
 		});
 		const newWorkspace = screen.getByRole('button', { name: /^New workspace/ });
-		const fixedActions = newWorkspace.closest('[data-slot="workbench-sidebar-actions"]');
-		if (!(fixedActions instanceof HTMLElement)) throw new Error('Expected fixed sidebar actions.');
-		expect(
-			within(fixedActions)
-				.getAllByRole('button')
-				.map((button) => button.textContent),
-		).toEqual([expect.stringContaining('New workspace'), expect.stringContaining('Search')]);
-		expect(fixedActions.closest('[data-navigation-reorder-scroll]')).toBeNull();
 		// The list has no heading; only a group with Workspaces shows its own.
 		expect(screen.getByRole('list', { name: 'Workspaces' })).toBeTruthy();
 		expect(screen.queryByRole('heading', { name: /Workspaces/u })).toBeNull();
@@ -716,8 +708,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Secondary' })),
 		);
 
-		const search = document.querySelector('[data-slot="workbench-sidebar-search"]');
-		if (search === null) throw new Error('Expected the Search row.');
+		const search = document.querySelector('[data-slot="workbench-rail-search"]');
+		if (search === null) throw new Error('Expected Search on the rail.');
 		fireEvent.keyDown(search, { key: 'Escape' });
 		await waitFor(() => expect(overlay()).toBeNull());
 
@@ -1183,8 +1175,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			});
 
 			// Without the host's new-folder capability, New Project offers only an existing Folder.
-			const search = document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]');
-			if (search === null) throw new Error('Expected the sidebar Search row.');
+			const search = document.querySelector<HTMLElement>('[data-slot="workbench-rail-search"]');
+			if (search === null) throw new Error('Expected Search on the rail.');
 			fireEvent.click(search);
 			fireEvent.change(await screen.findByRole('combobox'), { target: { value: newProject } });
 			fireEvent.click(

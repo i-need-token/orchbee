@@ -79,7 +79,7 @@ Raw exceptions never enter product presentation.
 
 ## Interaction
 
-The sidebar Search row and the All-search binding, `Mod+Shift+K`, open Search at `All`;
+Search on the [rail](workbench.md#rail) and the All-search binding, `Mod+Shift+K`, open Search at `All`;
 `Mod+Shift+P` opens it at `Actions`, and Go to File, by its keys or as an Action, at `Files`. Each
 opening starts afresh, with no text, at its entry filter and the first row, and closing keeps
 nothing. Search answers those entry keys itself while it is open, Go to File's included wherever
