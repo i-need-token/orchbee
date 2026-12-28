@@ -58,7 +58,7 @@ export function RailDoor({
 					/>
 				}
 			>
-				<ProductIcon name={icon} />
+				<ProductIcon name={icon} size='navigation' />
 				{marked ? <span aria-hidden='true' className={styles['mark']} /> : null}
 			</TooltipTrigger>
 			<TooltipContent side='right'>

@@ -226,6 +226,7 @@ width or height locally.
 | `--ob-ref-size-icon-xs`            | `12px`  | Status glyph, badge icon, compact metadata, or subordinate indicator           |
 | `--ob-ref-size-icon-sm`            | `14px`  | Default product, navigation, menu, field, toolbar, and button icon             |
 | `--ob-ref-size-icon-md`            | `16px`  | Deliberately emphasized icon with an explicit component requirement            |
+| `--ob-ref-size-icon-navigation`    | `18px`  | Icon that stands alone in a slot of the window's narrow bar                    |
 | `--ob-ref-size-icon-lg`            | `20px`  | Prominent standalone action or empty-state support icon                        |
 | `--ob-ref-size-dialog`             | `480px` | Default form and confirmation dialogs; constrained by viewport size            |
 | `--ob-ref-size-menu`               | `250px` | Dropdown, context, menubar, and submenu surfaces; constrained by viewport size |

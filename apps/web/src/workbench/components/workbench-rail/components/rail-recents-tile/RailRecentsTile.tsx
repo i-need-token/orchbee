@@ -10,7 +10,7 @@ import styles from './RailRecentsTile.module.css';
 export function RailRecentsTile(): React.ReactNode {
 	return (
 		<span className={styles['root']}>
-			<ProductIcon name='folder' />
+			<ProductIcon name='folder' size='menu-leading' />
 		</span>
 	);
 }

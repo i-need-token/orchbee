@@ -1,13 +1,13 @@
-/* A 28 px button in the middle of a 36 px slot. */
+/* A 32 px button in the middle of a 36 px slot. */
 .root {
 	position: relative;
 	display: flex;
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	width: var(--ob-ref-size-control-sm);
-	height: var(--ob-ref-size-control-sm);
-	margin: var(--ob-ref-space-1);
+	width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	margin: var(--ob-ref-space-0-5);
 	padding: var(--ob-ref-space-0);
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-md);
@@ -34,11 +34,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
-/* Over the icon's upper end corner, which the pictures leave free: 7 px from the button's middle. */
+/* Over the icon's upper end corner, which the pictures leave free: 9 px from the button's middle. */
 .mark {
 	position: absolute;
-	inset-block-start: calc(50% - var(--ob-ref-space-2-5));
-	inset-inline-start: calc(50% + var(--ob-ref-space-1));
+	inset-block-start: calc(50% - var(--ob-ref-space-3));
+	inset-inline-start: calc(50% + var(--ob-ref-space-1-5));
 	inline-size: var(--ob-ref-space-1-5);
 	block-size: var(--ob-ref-space-1-5);
 	border-radius: var(--ob-ref-radius-full);

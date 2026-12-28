@@ -22,6 +22,10 @@
 	font-size: var(--ob-ref-size-icon-md);
 }
 
+.ob-product-icon[data-icon][data-icon-size='navigation'] {
+	font-size: var(--ob-ref-size-icon-navigation);
+}
+
 .ob-product-icon[data-icon]::before {
 	display: block;
 	width: 1em;

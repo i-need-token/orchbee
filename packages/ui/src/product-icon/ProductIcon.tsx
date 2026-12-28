@@ -150,7 +150,7 @@ export type ProductIconName =
 
 interface ProductIconProps {
 	readonly name: ProductIconName;
-	readonly size?: 'disclosure' | 'menu-leading';
+	readonly size?: 'disclosure' | 'menu-leading' | 'navigation';
 }
 
 export function ProductIcon({ name, size }: ProductIconProps): React.ReactNode {

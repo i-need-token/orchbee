@@ -1025,6 +1025,7 @@ export const designTokenNames = [
 	'--ob-ref-size-dialog',
 	'--ob-ref-size-icon-lg',
 	'--ob-ref-size-icon-md',
+	'--ob-ref-size-icon-navigation',
 	'--ob-ref-size-icon-sm',
 	'--ob-ref-size-icon-xs',
 	'--ob-ref-size-menu',

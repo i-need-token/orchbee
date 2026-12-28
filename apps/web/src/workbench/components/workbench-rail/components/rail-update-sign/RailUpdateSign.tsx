@@ -59,12 +59,12 @@ export function RailUpdateSign({
 		running !== null || reason !== null
 			? name
 			: intl.formatMessage(workbenchMessages.updateTooltip, { version });
-	let picture = <ProductIcon name='arrow-up' />;
+	let picture = <ProductIcon name='arrow-up' size='menu-leading' />;
 	if (running !== null) {
 		picture =
 			running.percent === null ? (
 				<span className={styles['spinner']}>
-					<ProductIcon name='loading' />
+					<ProductIcon name='loading' size='menu-leading' />
 				</span>
 			) : (
 				// The loading sign's own circle, filled from the top by what has arrived.
