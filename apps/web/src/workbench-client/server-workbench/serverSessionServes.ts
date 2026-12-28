@@ -66,6 +66,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Only the CLI tells the Session which Agent started which, and asks for the last answer of one
 	// and for messages that came during a wait.
 	['agent-orchestration', []],
+	// A conversation shows the person's own status line, and what a screen it cannot read shows, only
+	// where it is listed; elsewhere the Session sends no rows, and it shows neither.
+	['agent-screen-rows', []],
 	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
 	// elsewhere the Agent starts as its launch settings say.
 	['agent-start-choices', ['choose-agent-start']],

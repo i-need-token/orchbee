@@ -962,13 +962,66 @@ const AgentInterfaceSizeSchema = z
 		rows: z.number().int().min(1).max(65_535),
 	})
 	.readonly();
+/** One of the sixteen colors of the terminal's own theme by its index, or a color of its own. */
+const AgentScreenColorSchema = z.union([
+	z.number().int().min(0).max(15),
+	z.string().regex(/^#[0-9a-f]{6}$/u),
+]);
+/** Characters of a row that are drawn alike; a color that is absent is the terminal's own. */
+const AgentScreenStretchSchema = z
+	.strictObject({
+		text: z.string().refine((text) => text !== '' && !/[\p{Cc}\uD800-\uDFFF]/u.test(text)),
+		foreground: AgentScreenColorSchema.optional(),
+		background: AgentScreenColorSchema.optional(),
+		bold: z.boolean().optional(),
+		dim: z.boolean().optional(),
+		italic: z.boolean().optional(),
+		underline: z.boolean().optional(),
+		/** The text has the color of the ground, and the ground that of the text. */
+		inverse: z.boolean().optional(),
+	})
+	.readonly();
+/** Rows as the terminal draws them, each of its stretches, none where it is blank. */
+const agentScreenRows = (least: number, most: number) =>
+	z
+		.array(z.array(AgentScreenStretchSchema).readonly())
+		.min(least)
+		.max(most)
+		.refine((rows) => {
+			const stretches = rows.flat();
+			return (
+				stretches.length <= 1024 &&
+				stretches.reduce((sum, { text }) => sum + encodedBytes(text), 0) <= 64 * 1024
+			);
+		})
+		.readonly();
 /**
  * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
- * takes over; `pending` while no fresh reading is at hand; or why there is none.
+ * takes over; `pending` while no fresh reading is at hand; or why there is none. The rows of a
+ * screen come only where the handshake lists `agent-screen-rows`.
  */
 const AgentInterfaceSchema = z.discriminatedUnion('kind', [
-	z.strictObject({ kind: z.literal('read'), surface: AgentInterfaceSurfaceSchema }).readonly(),
-	z.strictObject({ kind: z.literal('unknown'), request: z.boolean() }).readonly(),
+	z
+		.strictObject({
+			kind: z.literal('read'),
+			surface: AgentInterfaceSurfaceSchema,
+			/** The status line the person has the Agent draw at the foot of its screen, if any. */
+			statusLine: agentScreenRows(1, 24).optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('unknown'),
+			request: z.boolean(),
+			/** The rows the terminal shows, the last ones where it has more. */
+			screen: agentScreenRows(0, 200).optional(),
+			/** The Agent's release, where the Server knows it. */
+			version: z
+				.string()
+				.regex(/^[0-9A-Za-z.+-]{1,64}$/u)
+				.optional(),
+		})
+		.readonly(),
 	z.strictObject({ kind: z.literal('pending') }).readonly(),
 	z
 		.strictObject({ kind: z.literal('absent'), reason: z.enum(['no-agent', 'unsupported-agent']) })

@@ -89,7 +89,7 @@ impl NavigationIconChoice {
     /// Why a Server keeps no such choice: `InvalidChoice` or `ImageTooLarge`. `None` for a choice
     /// it keeps.
     pub fn refusal(&self) -> Option<NavigationIconsFailure> {
-        if self.color.as_deref().is_some_and(|text| !color(text)) {
+        if self.color.as_deref().is_some_and(|text| !rgb_color(text)) {
             return Some(NavigationIconsFailure::InvalidChoice);
         }
         let kept = match &self.picture {
@@ -121,7 +121,8 @@ impl NavigationIconChoice {
     }
 }
 
-fn color(text: &str) -> bool {
+/// `#` and six lowercase hexadecimal digits.
+pub(super) fn rgb_color(text: &str) -> bool {
     text.strip_prefix('#').is_some_and(|digits| {
         digits.len() == 6
             && digits

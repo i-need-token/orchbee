@@ -4,10 +4,14 @@
 //! `interface` action only a Server whose handshake answer lists `agent-interface`, and
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
+use super::super::json_fields::deserialize_present;
 use super::interface::{
     AgentInterfaceDialog, AgentInterfaceMode, answer, call_text, field, key_name, rows, text, words,
 };
 use super::nullable;
+use super::screen_rows::{
+    AgentScreenRow, MAXIMUM_AGENT_SCREEN_ROWS, MAXIMUM_AGENT_STATUS_LINE_ROWS, release, screen_rows,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::num::{NonZeroU16, NonZeroU32};
@@ -614,13 +618,38 @@ pub struct AgentInterfaceSize {
 )]
 pub enum AgentInterface {
     /// The screen reads whole as `surface`.
-    Read { surface: AgentInterfaceSurface },
+    Read {
+        surface: AgentInterfaceSurface,
+        /// The rows of the status line the person has the Agent draw at the foot of its screen; only
+        /// where the handshake answer lists `agent-screen-rows`, and absent where it draws none.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        status_line: Option<Vec<AgentScreenRow>>,
+    },
     /// The Agent is one the Server acts on, and its screen is not one it reads whole, or holds
     /// words longer than an intent names.
     Unknown {
         /// The screen shows a part of a sub-agent's request, which no intent answers or closes: it
         /// is higher than the terminal, or longer than a surface holds.
         request: bool,
+        /// The rows the terminal shows, the last ones where it has more than a reading carries; only
+        /// where the handshake answer lists `agent-screen-rows`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        screen: Option<Vec<AgentScreenRow>>,
+        /// The Agent's release, likewise, where the Server knows it.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        version: Option<String>,
     },
     /// No fresh reading is at hand: the stream has just opened, the Presentation's terminal
     /// changed, or its screen could not be read lately. A reading follows.
@@ -766,8 +795,22 @@ impl AgentInterface {
     /// options numbered as a digit chooses them.
     pub fn valid(&self) -> bool {
         match self {
-            Self::Read { surface } => surface.valid(),
-            Self::Unknown { .. } | Self::Pending {} | Self::Absent { .. } => true,
+            Self::Read {
+                surface,
+                status_line,
+            } => {
+                surface.valid()
+                    && status_line.as_ref().is_none_or(|rows| {
+                        !rows.is_empty() && screen_rows(rows, MAXIMUM_AGENT_STATUS_LINE_ROWS)
+                    })
+            }
+            Self::Unknown {
+                screen, version, ..
+            } => {
+                (screen.as_ref()).is_none_or(|rows| screen_rows(rows, MAXIMUM_AGENT_SCREEN_ROWS))
+                    && version.as_deref().is_none_or(release)
+            }
+            Self::Pending {} | Self::Absent { .. } => true,
         }
     }
 

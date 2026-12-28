@@ -1744,6 +1744,20 @@ binding rule in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-interface-surface-conformance-v1.json` cover the action, each surface and
 reading, the bounds and the rejected shapes.
 
+With the `client-server` capability `agent-screen-rows`, an `interface` also carries rows of the
+Agent's screen, for a Client that shows them as text. A `read` one has `statusLine`, the 1 to 24 rows
+of the status line the person has the Agent draw at the foot of its screen, absent where it draws
+none. An `unknown` one has `screen`, the rows the terminal shows, the last 200 where it has more, and
+`version`, the Agent's release such as `1.6.4`, absent where the Server does not know it. A row is
+its stretches from left to right, none where it is blank, each the `text` of one or more characters
+drawn alike, its `foreground` and `background`, each an index from 0 to 15 into the colors of the
+terminal's own theme or a `#rrggbb` color and absent where it is the terminal's own, and `bold`,
+`dim`, `italic`, `underline` and `inverse`, absent where it is not. What the terminal hides reads as
+blanks, and nothing else it draws is told. The rows of one `interface` hold at most 64 KiB of text,
+which is 200 rows of 320 ASCII characters, and 1,024 stretches, with which they take at most half of
+what a result may; a screen that has more is given its upper rows without their colors, then without
+those rows. Cases in `workbench-panel-agent-screen-rows-conformance-v1.json` cover them.
+
 With the `client-server` capability `agent-start-message`, an `interface` outcome also carries
 `start`: the first message of the Agent's [start](#agent-start-choices-and-first-message) in that
 terminal, or null while the terminal holds none, as after the Server started again. It has the

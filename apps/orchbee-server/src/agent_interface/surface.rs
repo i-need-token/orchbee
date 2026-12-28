@@ -294,13 +294,18 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
 }
 
 /// What the `reading` of a screen of `rows` is for a conversation view: a surface the contract carries
-/// whole, else `unknown`, as where no recognizer read the screen.
+/// whole, else `unknown`, as where no recognizer read the screen. Both without rows of the screen.
 pub(crate) fn interface(reading: Option<&Reading>, rows: &[String]) -> AgentInterface {
     reading
         .and_then(surface)
-        .map(|surface| AgentInterface::Read { surface })
+        .map(|surface| AgentInterface::Read {
+            surface,
+            status_line: None,
+        })
         .filter(AgentInterface::valid)
         .unwrap_or_else(|| AgentInterface::Unknown {
             request: requests_in_part(rows),
+            screen: None,
+            version: None,
         })
 }

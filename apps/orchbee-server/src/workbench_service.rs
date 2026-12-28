@@ -1571,6 +1571,12 @@ impl WorkbenchClientConnection<'_> {
                 || self.conversations.shown(presentation),
             )
         };
+        let answer = answer.map(|(binding, mut interface, size)| {
+            if !self.named.agent_screen_rows {
+                leave_screen_rows_out(&mut interface);
+            }
+            (binding, interface, size)
+        });
         PanelAgentResult {
             protocol_version: request.protocol_version,
             request_id: request.request_id.clone(),
@@ -2200,6 +2206,8 @@ pub(crate) struct Naming {
     pub(crate) workspace_git_changes: bool,
     /// `agent-provider-doubao`: Doubao CLI as an Agent provider.
     pub(crate) agent_provider_doubao: bool,
+    /// `agent-screen-rows`: the rows of an Agent's screen in the `interface` stream.
+    pub(crate) agent_screen_rows: bool,
     /// `worktrees-path`: the configuration snapshot's Worktree location rule.
     pub(crate) worktrees_path: bool,
     /// `worktree-branch-removal`: what became of the branch a Worktree removal deleted.
@@ -2271,6 +2279,21 @@ fn names_provider(named: Naming, id: &str) -> bool {
     match id {
         "doubao" => named.agent_provider_doubao,
         _ => true,
+    }
+}
+
+/// Leaves `interface` what a Client without `agent-screen-rows` decodes.
+fn leave_screen_rows_out(interface: &mut orchbee_workbench_protocol::AgentInterface) {
+    use orchbee_workbench_protocol::AgentInterface;
+    match interface {
+        AgentInterface::Read { status_line, .. } => *status_line = None,
+        AgentInterface::Unknown {
+            screen, version, ..
+        } => {
+            *screen = None;
+            *version = None;
+        }
+        AgentInterface::Pending {} | AgentInterface::Absent { .. } => {}
     }
 }
 

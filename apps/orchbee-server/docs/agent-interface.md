@@ -108,12 +108,16 @@ writes the Agent's own settings; a Client words the rest by their labels.
   Agent keeps as it writes, never on the screen, which wraps and cuts it. Where they cannot be read, or
   are laid out in a way the Server does not know, the reading goes without it. A reading carries the
   answer whole, so one of more than 16 KiB goes out at most four times a second.
-- **Unknown says next to nothing of the screen.** A screen no recognizer reads whole, or one with
-  words longer than an intent names, reads `unknown`, with whether it shows a part of a sub-agent's
-  request: no intent answers or closes that one, and a higher terminal may show it whole. `pending`
-  stands until the first reading, while the screen of an Agent is blank, as before it first draws,
-  and again whenever the sampler has not read the terminal for a few seconds; `absent` says that no
-  Agent runs there or that the Server reads none of its screens.
+- **A screen that does not read is shown, not guessed at.** A screen no recognizer reads whole, or
+  one with words longer than an intent names, reads `unknown`, with whether it shows a part of a
+  sub-agent's request: no intent answers or closes that one, and a higher terminal may show it whole.
+  A Client that lists `agent-screen-rows` is also given the rows the terminal shows and the Agent's
+  release, so that a person sees what stands in the way and can report it; they go out whole, so at
+  most four times a second. `pending` stands until the first reading, while the screen of an Agent is
+  blank, as before it first draws, and again whenever the sampler has not read the terminal for a few
+  seconds; `absent` says that no Agent runs there or that the Server reads none of its screens.
+- **The person's status line goes along.** Such a Client is also given, beside each surface, the rows
+  of the [status line](#antigravity-cli) a command of the person's prints there, with their colors.
 
 ## Agent starts
 

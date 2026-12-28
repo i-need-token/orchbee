@@ -148,6 +148,11 @@ pub const NAVIGATION_ICONS: &str = "navigation-icons";
 /// since a Server without it does not know that provider.
 pub const AGENT_PROVIDER_DOUBAO: &str = "agent-provider-doubao";
 
+/// The `client-server` capability before a Server sends, in an `interface` outcome, the rows of the
+/// person's own status line in the Agent's screen, and the rows of a screen it does not read with
+/// the Agent's release. Any other Client reads each outcome without them, as before.
+pub const AGENT_SCREEN_ROWS: &str = "agent-screen-rows";
+
 /// The `client-server` capability that marks a Session of the first automatic-update release or
 /// later, which keeps the compatibility window, so a newer Client may join it. Every build from
 /// that release lists it in [`ConnectionKind::capabilities`], and the registry records that
@@ -563,6 +568,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_SCREEN_ROWS,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,
@@ -655,6 +661,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_SCREEN_ROWS,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,

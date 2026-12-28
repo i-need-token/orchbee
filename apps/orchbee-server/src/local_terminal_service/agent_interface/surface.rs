@@ -13,12 +13,14 @@ use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceSize,
-    AgentInterfaceSurface, PanelAgentFailure as Failure, PresentationBinding, SessionId,
-    TerminalPresentationId,
+    AgentInterfaceSurface, MAXIMUM_AGENT_SCREEN_ROWS, PanelAgentFailure as Failure,
+    PresentationBinding, SessionId, TerminalPresentationId,
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
-use crate::agent_interface::{Mode, Reading, Screen, Surface, ToldSettings, interface, looks};
+use crate::agent_interface::{
+    Mode, Reading, Screen, Surface, ToldSettings, interface, looks, screen_rows,
+};
 use crate::agent_screen::Version;
 use crate::session_coordinator::{
     AntigravityCompaction, HostAgentRun, antigravity_run, antigravity_starting,
@@ -130,6 +132,7 @@ impl Watched {
     fn given(&mut self, mut interface: AgentInterface, acting: bool) -> AgentInterface {
         if let AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { draft, .. },
+            ..
         } = &mut interface
         {
             if acting {
@@ -431,16 +434,32 @@ impl LocalTerminalService {
                     (Some(read), None, AgentInterface::Pending {})
                 } else {
                     let mut interface = interface(reading.as_ref(), &rows);
-                    if let AgentInterface::Read {
-                        surface:
-                            AgentInterfaceSurface::Main {
+                    match &mut interface {
+                        AgentInterface::Read {
+                            surface,
+                            status_line,
+                        } => {
+                            if let AgentInterfaceSurface::Main {
                                 model: Some(model),
                                 compacts_at,
                                 ..
-                            },
-                    } = &mut interface
-                    {
-                        *compacts_at = files.and_then(|files| files.compacts_at(model));
+                            } = surface
+                            {
+                                *compacts_at = files.and_then(|files| files.compacts_at(model));
+                            }
+                            *status_line = reading
+                                .map(|reading| reading.status_line)
+                                .filter(|line| !line.rows.is_empty())
+                                .map(|line| screen_rows(&frame.rows, line.rows, line.left));
+                        }
+                        AgentInterface::Unknown {
+                            screen, version, ..
+                        } => {
+                            let first = rows.len().saturating_sub(MAXIMUM_AGENT_SCREEN_ROWS);
+                            *screen = Some(screen_rows(&frame.rows, first..rows.len(), 0));
+                            *version = files.map(|files| files.release.release());
+                        }
+                        AgentInterface::Pending {} | AgentInterface::Absent { .. } => {}
                     }
                     (
                         Some(read),

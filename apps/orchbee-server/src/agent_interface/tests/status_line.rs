@@ -136,6 +136,7 @@ fn without_footer(mut given: AgentInterface) -> AgentInterface {
                 at_work,
                 ..
             },
+        ..
     } = &mut given
     {
         (*mode, *model, *at_work) = (None, None, None);
@@ -149,6 +150,7 @@ fn page(given: &AgentInterface) -> Option<&str> {
     match given {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Page { page },
+            ..
         } => Some(&page.title),
         _ => None,
     }

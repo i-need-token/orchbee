@@ -23,6 +23,7 @@
 mod agent_view;
 mod back;
 mod prompt;
+mod screen_rows;
 mod screens;
 mod scripts;
 mod status_line;

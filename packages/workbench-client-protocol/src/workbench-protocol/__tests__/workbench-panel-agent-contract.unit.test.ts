@@ -17,6 +17,7 @@ const corpusFiles = [
 	'workbench-panel-agent-interface-conformance-v1.json',
 	'workbench-panel-agent-interface-surface-conformance-v1.json',
 	'workbench-panel-agent-orchestration-conformance-v1.json',
+	'workbench-panel-agent-screen-rows-conformance-v1.json',
 	'workbench-panel-agent-start-conformance-v1.json',
 	'workbench-panel-agent-state-since-conformance-v1.json',
 	'workbench-panel-agent-typed-start-conformance-v1.json',

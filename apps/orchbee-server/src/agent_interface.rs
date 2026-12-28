@@ -6,6 +6,7 @@
 //! `../docs/agent-interface.md` owns the rules.
 mod drive;
 mod recognizer;
+mod screen_rows;
 mod script;
 mod surface;
 mod told_settings;
@@ -14,6 +15,7 @@ pub(crate) use drive::{Capture, Terminal, Typed, drive};
 use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
 use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInterfaceRowKind};
 pub(crate) use recognizer::Recognizers;
+pub(crate) use screen_rows::screen_rows;
 use script::Next;
 pub(crate) use script::{
     Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target, past_colors,

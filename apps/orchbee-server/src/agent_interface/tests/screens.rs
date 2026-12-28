@@ -1483,9 +1483,10 @@ fn every_recording_reads_as_the_surface_it_shows() {
             &capture.rows,
         );
         match given {
-            AgentInterface::Unknown { request: false } if name.starts_with("page-folded") => {}
+            AgentInterface::Unknown { request: false, .. } if name.starts_with("page-folded") => {}
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Subagent { request, .. },
+                ..
             } => assert_eq!(
                 request.is_some(),
                 name.starts_with("page-request"),
@@ -1615,6 +1616,7 @@ fn without_a_footer_the_model_told_last_stands() {
         match interface(reading.as_ref(), &shown.rows) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Main { model, .. },
+                ..
             } => model,
             other => panic!("reads {other:?}"),
         }
@@ -1950,6 +1952,7 @@ fn only_a_page_that_asks_for_nothing_but_colors_is_passed() {
     ) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Page { page },
+            ..
         } => page,
         other => panic!("{other:?}"),
     };
@@ -1991,6 +1994,7 @@ fn a_sign_in_reads_whether_or_not_it_names_its_keys() {
         ) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Page { page },
+                ..
             } => page,
             other => panic!("{said:?} reads {other:?}"),
         }
@@ -2177,6 +2181,7 @@ fn a_view_is_given_the_open_list_of_models() {
     ) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { busy, models, .. },
+            ..
         } => (busy, models.map(|models| *models)),
         other => panic!("{name}: {other:?}"),
     };
@@ -2408,7 +2413,11 @@ fn a_request_higher_than_the_window_shows_in_part() {
         let given = interface(reading.as_ref(), &capture.rows);
         (reading.map(|reading| reading.surface), given)
     };
-    let part = |request| AgentInterface::Unknown { request };
+    let part = |request| AgentInterface::Unknown {
+        request,
+        screen: None,
+        version: None,
+    };
     assert_eq!(shown("subagent-high-160-full"), (None, part(true)));
     let page = |name: Option<&str>, asks| {
         Some(Surface::Page(SubagentPage {
@@ -2427,7 +2436,11 @@ fn a_request_higher_than_the_window_shows_in_part() {
         name: None,
         request: None,
     };
-    assert_eq!(given, AgentInterface::Read { surface: ends });
+    let ends = AgentInterface::Read {
+        surface: ends,
+        status_line: None,
+    };
+    assert_eq!(given, ends);
 }
 
 /// A request whose beginning is off the screen of a low window either still reads as all of it, or

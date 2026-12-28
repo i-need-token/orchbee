@@ -13,6 +13,7 @@ mod explanation;
 mod interface;
 mod last_answer;
 pub(super) mod manifest;
+mod screen_rows;
 mod start;
 mod surface;
 pub use confirmation::{
@@ -38,6 +39,11 @@ pub use interface::{
 pub use last_answer::{AgentLastAnswer, AgentLastAnswerAbsence, MAXIMUM_AGENT_ANSWER_BYTES};
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
+};
+pub use screen_rows::{
+    AgentScreenColor, AgentScreenRow, AgentScreenStretch, MAXIMUM_AGENT_SCREEN_ROWS,
+    MAXIMUM_AGENT_SCREEN_STRETCHES, MAXIMUM_AGENT_SCREEN_TEXT_BYTES,
+    MAXIMUM_AGENT_STATUS_LINE_ROWS,
 };
 pub use start::{
     AgentInterfaceStart, AgentStartState, AgentStartStop, MAXIMUM_AGENT_START_ROW_BYTES,

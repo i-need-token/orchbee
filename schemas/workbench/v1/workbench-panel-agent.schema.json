@@ -4102,6 +4102,59 @@
 				}
 			]
 		},
+		"interfaceScreenColor": {
+			"$comment": "One of the sixteen colors of the terminal's own theme by its index, or a color of its own.",
+			"anyOf": [
+				{
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 15
+				},
+				{
+					"type": "string",
+					"pattern": "^#[0-9a-f]{6}$"
+				}
+			]
+		},
+		"interfaceScreenRow": {
+			"$comment": "A row as the terminal draws it, left to right: stretches of characters drawn alike, none where it is blank. A color that is absent is the terminal's own.",
+			"type": "array",
+			"maxItems": 1024,
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"properties": {
+					"text": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 65536,
+						"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+					},
+					"foreground": {
+						"$ref": "#/$defs/interfaceScreenColor"
+					},
+					"background": {
+						"$ref": "#/$defs/interfaceScreenColor"
+					},
+					"bold": {
+						"type": "boolean"
+					},
+					"dim": {
+						"type": "boolean"
+					},
+					"italic": {
+						"type": "boolean"
+					},
+					"underline": {
+						"type": "boolean"
+					},
+					"inverse": {
+						"type": "boolean"
+					}
+				},
+				"required": ["text"]
+			}
+		},
 		"interface": {
 			"oneOf": [
 				{
@@ -4113,6 +4166,15 @@
 						},
 						"surface": {
 							"$ref": "#/$defs/interfaceSurface"
+						},
+						"statusLine": {
+							"$comment": "Sent only to a Client whose handshake answer lists agent-screen-rows: the rows of the status line the person has the Agent draw at the foot of its screen, absent where it draws none. The bounds of a screen's rows hold.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 24,
+							"items": {
+								"$ref": "#/$defs/interfaceScreenRow"
+							}
 						}
 					},
 					"required": ["kind", "surface"]
@@ -4126,6 +4188,19 @@
 						},
 						"request": {
 							"type": "boolean"
+						},
+						"screen": {
+							"$comment": "Sent only to a Client whose handshake answer lists agent-screen-rows: the rows the terminal shows, the last ones where it has more. Rust and TypeScript enforce that they hold at most 64 KiB of UTF-8 text and 1024 stretches together.",
+							"type": "array",
+							"maxItems": 200,
+							"items": {
+								"$ref": "#/$defs/interfaceScreenRow"
+							}
+						},
+						"version": {
+							"$comment": "Sent likewise, where the Server knows it: the Agent's release, such as 1.6.4.",
+							"type": "string",
+							"pattern": "^[0-9A-Za-z.+-]{1,64}$"
 						}
 					},
 					"required": ["kind", "request"]

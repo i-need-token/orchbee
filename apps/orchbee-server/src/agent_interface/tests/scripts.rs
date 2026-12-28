@@ -412,9 +412,11 @@ fn requested(capture: &Capture) -> String {
     ) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { subagent, .. },
+            ..
         } => subagent.map(|request| *request),
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Subagent { request, .. },
+            ..
         } => request,
         _ => None,
     };
@@ -2351,6 +2353,7 @@ fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
         ) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Main { mode, .. },
+                ..
             } => mode,
             other => panic!("{columns} {mode}: {other:?}"),
         };

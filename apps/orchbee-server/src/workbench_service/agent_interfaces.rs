@@ -16,8 +16,9 @@ use crate::local_terminal_service::{InterfaceStream, StreamReading};
 use crate::session_coordinator::{AnswerReader, SideReader};
 use orchbee_workbench_protocol::{
     AgentConversationName, AgentConversationProvider, AgentInterface, AgentInterfaceReply,
-    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface, PanelAgentFailure,
-    TerminalPresentationId, WorkbenchRequestId, agent_message_text, agent_written_answer,
+    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface, AgentScreenRow,
+    PanelAgentFailure, TerminalPresentationId, WorkbenchRequestId, agent_message_text,
+    agent_written_answer,
 };
 use std::{
     collections::HashMap,
@@ -31,6 +32,9 @@ const RELOCATE_AFTER: Duration = Duration::from_secs(1);
 /// there no sooner than this after the last time.
 const LONG_ANSWER_BYTES: usize = 16 * 1024;
 const LONG_ANSWER_PAUSE: Duration = Duration::from_millis(250);
+/// The rows of a screen that does not read, which go to the Client whole each time one of them
+/// changes, as where the Agent draws a spinner, likewise.
+const SCREEN_PAUSE: Duration = Duration::from_millis(250);
 
 /// The open interface streams of one Client connection, by request.
 #[derive(Default)]
@@ -42,8 +46,30 @@ struct Stream {
     presentation: TerminalPresentationId,
     located: Instant,
     stream: InterfaceStream,
+    read: StreamRead,
+}
+
+/// What a stream keeps of what it read last, as long as it stays open.
+#[derive(Default)]
+struct StreamRead {
     side: SideRecord,
     reply: Reply,
+    /// The rows of a screen that does not read, as they went out last, and when.
+    screen: Option<(Instant, Vec<AgentScreenRow>)>,
+}
+
+impl StreamRead {
+    /// Takes `rows`, those of a screen that does not read, or gives those that went out last while
+    /// that was a moment ago.
+    fn screen(&mut self, rows: &mut Vec<AgentScreenRow>, now: Instant) {
+        match &self.screen {
+            Some((sent, last)) if now.saturating_duration_since(*sent) < SCREEN_PAUSE => {
+                rows.clone_from(last);
+            }
+            Some((_, last)) if last == rows => {}
+            _ => self.screen = Some((now, rows.clone())),
+        }
+    }
 }
 
 /// What a stream read of the record of the side question its terminal shows.
@@ -167,16 +193,12 @@ impl AgentInterfaces {
         let mut stream = match held {
             Some(held) if now.duration_since(held.located) < RELOCATE_AFTER => held,
             held => {
-                let (held, read) = held
-                    .map(|held| (held.stream, (held.side, held.reply)))
-                    .unzip();
-                let (side, reply) = read.unwrap_or_default();
+                let (held, read) = held.map(|held| (held.stream, held.read)).unzip();
                 Stream {
                     presentation: presentation.clone(),
                     located: now,
                     stream: locate(held)?,
-                    side,
-                    reply,
+                    read: read.unwrap_or_default(),
                 }
             }
         };
@@ -192,18 +214,26 @@ impl AgentInterfaces {
                         side_question: Some(asked),
                         ..
                     },
+                ..
             } = &mut interface
         {
-            stream.side.fill(asked, now, open);
+            stream.read.side.fill(asked, now, open);
         }
         if let AgentInterface::Read {
             surface:
                 AgentInterfaceSurface::Main {
                     busy: true, reply, ..
                 },
+            ..
         } = &mut interface
         {
-            *reply = shown().and_then(|shown| stream.reply.read(&shown, now));
+            *reply = shown().and_then(|shown| stream.read.reply.read(&shown, now));
+        }
+        match &mut interface {
+            AgentInterface::Unknown {
+                screen: Some(rows), ..
+            } => stream.read.screen(rows, now),
+            _ => stream.read.screen = None,
         }
         self.streams().insert(request.clone(), stream);
         Ok((binding, interface, size))

@@ -66,6 +66,7 @@ fn prompt_box() -> AgentInterface {
             "subagent": null, "mode": null, "model": null, "models": null,
         }))
         .unwrap(),
+        status_line: None,
     }
 }
 
@@ -159,6 +160,7 @@ fn a_page_with_nothing_to_do_calls_for_a_person_only_once_it_stays() {
             },
         }))
         .unwrap(),
+        status_line: None,
     };
     fn told(held: &mut Held, interface: &AgentInterface, now: Instant) -> State {
         let Next::Wait(state) = next(held, interface, Some(true), now) else {

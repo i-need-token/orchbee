@@ -21,6 +21,15 @@ impl Version {
         }
         Some(Self(parts))
     }
+
+    /// The release of a program that has this version, whose three numbers stand also where the last
+    /// ones are zero.
+    pub(crate) fn release(&self) -> String {
+        let named = self.0.iter().copied();
+        let zeros = std::iter::repeat_n(0, 3_usize.saturating_sub(self.0.len()));
+        let numbers: Vec<_> = named.chain(zeros).map(|part| part.to_string()).collect();
+        numbers.join(".")
+    }
 }
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
