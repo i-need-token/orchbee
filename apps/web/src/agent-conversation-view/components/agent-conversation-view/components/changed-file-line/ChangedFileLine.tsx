@@ -19,7 +19,7 @@ type ChangedFileOpens =
 	| null;
 
 interface ChangedFileLineProps {
-	/** The file's whole path, as the Agent named it, on which the list opens the file's menu. */
+	/** The file's whole path, as the Agent named it, by which the list opens the file's menu. */
 	readonly path: string;
 	readonly place: FilePlace;
 	readonly added: number | null;
@@ -35,7 +35,7 @@ interface ChangedFileLineProps {
  * its folder in gray, which gives way first when the line is short, what became of it, and its lines
  * added and removed at the end. A line that folds what stands under it says so before its icon. One
  * that opens takes the hover fill, and names its whole path in a tooltip while the line cuts it short.
- * The list opens the file's menu on its path.
+ * The list opens the file's menu anywhere on it.
  */
 export function ChangedFileLine({
 	added,
@@ -67,13 +67,14 @@ export function ChangedFileLine({
 	// The path's parts are boxes of their own, which would read with a pause between them.
 	const label = [whole, tag, addedText, removedText].filter((part) => part !== null).join(' ');
 	let line: ReactElement;
-	if (opens === null) line = <div className={styles['root']} />;
+	if (opens === null) line = <div className={styles['root']} data-file-path={path} />;
 	else if (opens.kind === 'toggle') {
 		line = (
 			<button
 				aria-expanded={opens.open}
 				aria-label={label}
 				className={styles['root']}
+				data-file-path={path}
 				type='button'
 				onClick={() => opens.toggle(!opens.open)}
 			/>
@@ -84,6 +85,7 @@ export function ChangedFileLine({
 				aria-expanded={opens.shown}
 				aria-label={label}
 				className={styles['root']}
+				data-file-path={path}
 				data-shown={opens.shown ? '' : undefined}
 				type='button'
 				onClick={opens.press}
@@ -100,7 +102,7 @@ export function ChangedFileLine({
 					<ProductIcon name={opens.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 				) : null}
 				<FileIcon name={place.name} path={path} />
-				<span ref={pathReference} className={styles['path']} data-file-path={path}>
+				<span ref={pathReference} className={styles['path']}>
 					<span className={styles['name']} data-struck-through={deleted ? '' : undefined}>
 						{place.name}
 					</span>

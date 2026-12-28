@@ -11,7 +11,7 @@ export interface FileMenuRequest {
 	readonly focus: HTMLElement | null;
 }
 
-/** The attribute a file's name carries in the list: the file's whole path. */
+/** The attribute a file's name, or a line that is a file's, carries in the list: the file's whole path. */
 const FILE_NAME = '[data-file-path]';
 
 /** The view's file menu, and how a person asks for it. */
@@ -24,10 +24,10 @@ interface FileMenu {
 }
 
 /**
- * The one file menu of a conversation's list. The menu button on a file's name opens it at the
- * pointer; the menu key on a line that names a file, such as a step's, opens it below the first name
- * the line has. Elsewhere the list keeps the system's own menu, as for a selection, and on a touch
- * screen a long press stays the system's.
+ * The one file menu of a conversation's list. The menu button on a file's name, or anywhere on a line
+ * that is a file's, opens it at the pointer; the menu key on a line that names a file, such as a
+ * step's, opens it below the first name the line has. Elsewhere the list keeps the system's own menu,
+ * as for a selection, and on a touch screen a long press stays the system's.
  */
 export function useFileMenu(touch: boolean): FileMenu {
 	const [request, setRequest] = useState<FileMenuRequest | null>(null);
@@ -47,17 +47,12 @@ export function useFileMenu(touch: boolean): FileMenu {
 		if (name === null || name === undefined || path === undefined) return;
 		event.preventDefault();
 		const box = name.getBoundingClientRect();
-		const onName =
-			event.clientX >= box.left &&
-			event.clientX <= box.right &&
-			event.clientY >= box.top &&
-			event.clientY <= box.bottom;
 		const focus = target.ownerDocument.activeElement;
 		setRequest({
 			focus: focus instanceof HTMLElement ? focus : null,
 			path,
-			x: onName ? event.clientX : box.left,
-			y: onName ? event.clientY : box.bottom,
+			x: keyed ? box.left : event.clientX,
+			y: keyed ? box.bottom : event.clientY,
 		});
 	});
 	const close = useMemoizedFn(() => setRequest(null));

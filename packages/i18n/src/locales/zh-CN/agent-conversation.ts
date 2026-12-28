@@ -95,7 +95,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.error.usageLimit': '用量到上限了',
 	'agentConversation.fold.collapse': '收起',
 	'agentConversation.fold.failed': '出错停下了',
-	'agentConversation.fold.failedCount': '{text}，{count} 条失败',
+	'agentConversation.fold.failedCount': '{text}，{count} 次失败',
 	'agentConversation.fold.interrupted': '你中断了这一轮',
 	'agentConversation.fold.longerExplanation': '过程里有一段更长的说明',
 	'agentConversation.fold.noAnswer': '这一轮没有文字回答',
