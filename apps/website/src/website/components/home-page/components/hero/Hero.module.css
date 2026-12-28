@@ -4,29 +4,32 @@
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 	padding: var(--ob-ref-length-website-36) 0 var(--ob-ref-length-website-28);
 }
+/* Chinese breaks only at its spaces and where `Phrases` lets it, never inside a phrase that fits a line. */
 .head {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	justify-items: center;
 	text-align: center;
-}
-/* Chinese breaks only at its spaces and where `Phrases` lets it, never inside a phrase that fits a line. */
-.slogan {
-	color: var(--ob-sys-color-website-fg);
-	font: var(--ob-sys-typography-website-slogan);
-	letter-spacing: var(--ob-sys-typography-website-slogan-tracking);
-	text-wrap: balance;
 	word-break: keep-all;
 	overflow-wrap: anywhere;
 }
 /* Japanese has no spaces and few commas to break at, so it breaks as the page's text does. */
-.slogan:lang(ja) {
+.head:lang(ja) {
 	word-break: inherit;
+}
+.slogan {
+	max-width: 100%;
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-slogan);
+	letter-spacing: var(--ob-sys-typography-website-slogan-tracking);
+	text-wrap: balance;
 }
 .rest {
 	color: var(--ob-sys-color-website-fg3);
 	white-space: nowrap;
 }
 .lead {
+	max-width: 100%;
 	margin-top: var(--ob-ref-length-website-16);
 	color: var(--ob-sys-color-website-fg2);
 	font: var(--ob-sys-typography-website-hero-lead);

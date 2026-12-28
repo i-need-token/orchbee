@@ -2,3 +2,8 @@
 .name {
 	white-space: nowrap;
 }
+/* Firefox counts the letter spacing of a line end in the width of a text, though not in its lines, so a
+   heading as wide as its text ended a line too soon. */
+.end {
+	letter-spacing: normal;
+}

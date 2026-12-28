@@ -1,6 +1,7 @@
 /* Chinese breaks only at its spaces and where `Phrases` lets it, never inside a phrase that fits a line. */
 .head {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	justify-items: center;
 	padding-bottom: var(--ob-ref-length-website-44);
 	text-align: center;
@@ -12,12 +13,13 @@
 	word-break: inherit;
 }
 .title {
+	max-width: 100%;
 	font: var(--ob-sys-typography-website-statement);
 	letter-spacing: var(--ob-sys-typography-website-statement-tracking);
 	text-wrap: balance;
 }
 .lead {
-	max-width: var(--ob-ref-length-website-measure-35);
+	max-width: min(100%, var(--ob-ref-length-website-measure-35));
 	margin-top: var(--ob-ref-length-website-14);
 	color: var(--ob-sys-color-website-fg2);
 	font: var(--ob-sys-typography-website-statement-lead);

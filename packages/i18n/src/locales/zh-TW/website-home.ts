@@ -6,7 +6,7 @@ export const zhTWWebsiteHomeMessages = {
 		'讓 Claude Code、Codex、Antigravity CLI 等 30 多種代理程式同時開工，還能互相調度。免費且開放原始碼。',
 	'website.home.title': '<lead>所有代理程式，</lead><rest>一處編排。</rest>',
 	'website.home.lead':
-		'讓 <claude>Claude Code</claude>、<codex>Codex</codex>、<agy>Antigravity CLI</agy> 等 <more>30 多種</more>代理程式同時開工，還能互相調度。',
+		'讓\u00A0<claude>Claude Code</claude>、<codex>Codex</codex>、<agy>Antigravity CLI</agy> 等 <more>30 多種</more>代理程式同時開工，還能互相調度。',
 	'website.home.starOnGitHub': '在 GitHub 上按 Star',
 	'website.home.star': 'Star',
 	'website.home.facts': '免費且<repo>開放原始碼</repo> · Windows',
