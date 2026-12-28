@@ -5,7 +5,10 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
-.root:focus {
+/* What shows is the whole content of its Tab and takes the keys as an editor does, so no line round
+   it says that it has them. */
+.root:focus,
+.viewer:focus {
 	outline: none;
 }
 
@@ -21,12 +24,6 @@
 /* A `hidden` attribute would drop the keys the viewer has before they move to the message. */
 .root[data-refused] > .viewer {
 	display: none;
-}
-
-/* An outline inside the edge, which a zoomed image scrolling under it cannot cover. */
-.viewer:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .viewer[data-zoomed] {
