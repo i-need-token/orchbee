@@ -12,8 +12,8 @@
 	user-select: none;
 }
 
-/* The line between the rail and the list beside it, as long as the sheets are high: the mark and the
-   product's name stay one row above it. It is no handle, and it goes with the list. */
+/* The line between the rail and the list beside it, as long as the sheets are high. It is no handle,
+   and it goes with the list. */
 .root[data-list-beside]::after {
 	position: absolute;
 	inset-block: var(--ob-comp-workbench-horizontal-chrome-height)
@@ -37,10 +37,16 @@
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-/* The mark in the shell's top band, level with the rows beside it. */
+/* The mark, which with the 2 px its slot leaves free stands as far from the window's top as from its
+   side. */
 .head {
 	position: relative;
 	flex: none;
+	padding-block-start: var(--ob-ref-space-1-5);
+}
+
+:global([data-workbench-touch]) .head {
+	padding-block-start: var(--ob-ref-space-0);
 }
 
 /* New Workspace and Search, one slot each, in the same place whatever stands below them. */

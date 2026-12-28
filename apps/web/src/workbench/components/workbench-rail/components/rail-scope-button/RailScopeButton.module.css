@@ -15,8 +15,7 @@
 	background: none;
 }
 
-/* In the band as tall as the slot, the mark's keeps 2 px from the window's top, so its raised edge
-   shows whole. */
+/* The mark's leaves 2 px of its slot free all around, as a door does. */
 .root[data-slot='workbench-rail-all'] {
 	width: var(--ob-ref-size-control-md);
 	height: var(--ob-ref-size-control-md);
