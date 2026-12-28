@@ -10,10 +10,15 @@ export const SIGN_IN_TROUBLES: readonly (readonly [RegExp, MessageDescriptor])[]
 	[/^Please enter the authorization code\.$/u, messages.signInNoCode],
 ];
 
+/** What it says while a sign-in, or the end of one, goes on by itself. */
+export const SIGN_IN_STEPS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^Cancelling sign-in\b/u, messages.signInCancelling],
+	[/^Signing in\b/u, messages.signInGoing],
+];
+
 /** What it says from the moment a person chose how to sign in until they are. */
 export const SIGN_IN_TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	...SIGN_IN_TROUBLES,
 	[/^(?:Open the URL below|Waiting for you to sign in) in your browser\b/u, messages.signInPage],
-	[/^Cancelling sign-in\b/u, messages.signInCancelling],
-	[/^Signing in\b/u, messages.signInGoing],
+	...SIGN_IN_STEPS,
 ];

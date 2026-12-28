@@ -13,7 +13,7 @@ import {
 } from '../../../../../../../../agent-conversation-policy';
 import { formatDuration, shortTime } from '../../../../../utils/conversation-format';
 import { HOOKS_REVIEW } from '../constants/page-titles';
-import { SIGN_IN_TEXTS } from '../constants/sign-in-texts';
+import { SIGN_IN_STEPS, SIGN_IN_TEXTS } from '../constants/sign-in-texts';
 import type { PageAge, PageChoice, PageFact } from '../types/page-layout';
 import { pageAge } from './pageAge';
 
@@ -103,6 +103,7 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
  * form the person handed in.
  */
 const BUSY: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	...SIGN_IN_STEPS,
 	[/^Enabling (.+?) and starting its MCP servers\b/u, messages.busyEnabling],
 	[/^Loading [\w ]+\.{3}$/u, messages.busyLoading],
 	[/^Saving and restarting the MCP servers of (.+?)(?:\.{3})?$/u, messages.busyRestarting],
