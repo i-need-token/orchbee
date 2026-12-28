@@ -7,8 +7,8 @@ const message = createMessageDescriptorFactory(enUSAgentConversationNavigationMe
 
 /**
  * Finding one's way in an Agent conversation: the ways from the header and menu of the Panel it shows
- * in, finding in it, jumping between the person's messages and back, a file's actions, and what a
- * screen reader is told as it goes on.
+ * in, finding in it, jumping between the person's messages and back, a file's actions, the Agent's
+ * status line, and what a screen reader is told as it goes on.
  */
 export const agentConversationNavigationMessages = defineMessages({
 	actionHeld: message(
@@ -278,6 +278,18 @@ export const agentConversationNavigationMessages = defineMessages({
 	startWorktreeOf: message(
 		'agentConversationNavigation.start.worktreeOf',
 		'In the question of a new conversation, in place of the folder it works in, where the Agent is to work in a new Git worktree of it.',
+	),
+	statusLine: message(
+		'agentConversationNavigation.statusLine',
+		"The status line that the person has the Agent draw at the foot of its screen, as a setting of the Agent's calls it, which the conversation shows under the input box: a row of the Panel's menu, checked while it shows, and its name for a screen reader.",
+	),
+	statusLineCopy: message(
+		'agentConversationNavigation.statusLine.copy',
+		'Row of the menu on the status line under the input box: copies its text.',
+	),
+	statusLineHide: message(
+		'agentConversationNavigation.statusLine.hide',
+		"Row of the menu on the status line under the input box: hides it, until the row of the Panel's menu named by statusLine brings it back.",
 	),
 	stepRunning: message(
 		'agentConversationNavigation.step.running',

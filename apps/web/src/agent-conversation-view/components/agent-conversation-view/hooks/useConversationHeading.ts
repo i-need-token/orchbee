@@ -17,7 +17,11 @@ interface ConversationHeadingOptions {
 	/** The list, which takes the keys for a way taken from the heading. */
 	readonly list: RefObject<HTMLElement | null>;
 	readonly ports: Pick<AgentConversationViewPorts, 'openLink' | 'shortcutPlatform' | 'showHeading'>;
+	/** Whether the Agent's status line shows under the input box; null where it draws none. */
+	readonly statusLineShown: boolean | null;
 	readonly switches: ConversationSwitches;
+	/** Shows or hides that status line. */
+	readonly toggleStatusLine: () => void;
 	readonly touch: boolean;
 	/** For a subagent's conversation, the way back as the view draws it; null for the main one. */
 	readonly trail: ReactElement | null;
@@ -32,7 +36,9 @@ export function useConversationHeading({
 	find,
 	list,
 	ports: { openLink, shortcutPlatform, showHeading },
+	statusLineShown,
 	switches: { earlier, fresh },
+	toggleStatusLine,
 	touch,
 	trail,
 }: ConversationHeadingOptions): void {
@@ -58,6 +64,8 @@ export function useConversationHeading({
 				pullRequestUrl === null
 					? null
 					: { number: pullRequestNumber, open: () => openLink(pullRequestUrl) },
+			statusLine:
+				statusLineShown === null ? null : { shown: statusLineShown, toggle: toggleStatusLine },
 			title,
 			touch,
 			trail,
@@ -71,7 +79,9 @@ export function useConversationHeading({
 			pullRequestNumber,
 			pullRequestUrl,
 			shortcutPlatform,
+			statusLineShown,
 			title,
+			toggleStatusLine,
 			touch,
 			trail,
 		],

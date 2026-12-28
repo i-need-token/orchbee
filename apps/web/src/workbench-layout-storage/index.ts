@@ -22,6 +22,12 @@ export {
 } from './workbench-agent-row-end-storage';
 export type { WorkbenchAgentRowEnd } from './workbench-agent-row-end-storage';
 export {
+	followWorkbenchAgentStatusLine,
+	readWorkbenchAgentStatusLine,
+	writeWorkbenchAgentStatusLine,
+} from './workbench-agent-status-line-storage';
+export type { WorkbenchAgentStatusLine } from './workbench-agent-status-line-storage';
+export {
 	readWorkbenchChildTerminalDrawerStart,
 	writeWorkbenchChildTerminalDrawerStart,
 } from './workbench-child-terminal-drawer-storage';

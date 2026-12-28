@@ -33,6 +33,7 @@ import type {
 	TerminalThemePresentationPreparation,
 	TerminalThemePresentationSource,
 } from './isTerminalThemePresentationSource';
+import { showTerminalPalette } from './showTerminalPalette';
 import { windowTerminalColors } from './windowTerminalColors';
 
 /**
@@ -498,16 +499,18 @@ export class TerminalSettingsController
 
 	/**
 	 * Gives what stands around the terminals their color, which a custom background sets apart from
-	 * the theme and a translucent one lets the canvas through.
+	 * the theme and a translucent one lets the canvas through, and what shows outside them of what
+	 * their programs draw its colors.
 	 */
 	#showTerminalSurface(preferences: TerminalAppearancePreferences): void {
 		const systemDark = this.#systemTheme?.matches === true;
-		const { background } = windowTerminalColors(preferences, systemDark, this.colorThemes);
+		const { background, palette } = windowTerminalColors(preferences, systemDark, this.colorThemes);
 		const color = `#${background.toString(16).padStart(6, '0')}`;
 		this.#themeTarget.style.setProperty(
 			'--ob-comp-workbench-terminal-surface',
 			`color-mix(in srgb, ${color} ${String(preferences.backgroundOpacityPercent)}%, var(--ob-sys-color-surface-canvas))`,
 		);
+		showTerminalPalette(this.#themeTarget.style, palette);
 	}
 
 	readonly #handleSystemTheme = (): void => {

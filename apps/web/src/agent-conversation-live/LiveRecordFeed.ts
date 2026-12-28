@@ -63,6 +63,7 @@ import { LiveRequests } from './LiveRequests';
 import { LiveRewinds } from './LiveRewinds';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveSideQuestions } from './LiveSideQuestions';
+import { LiveStatusLine } from './LiveStatusLine';
 import { LiveTerminal } from './LiveTerminal';
 import { LiveTurnEnds } from './LiveTurnEnds';
 import type { SubagentOwnCall } from './SubagentCall';
@@ -387,6 +388,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** The questions asked the Agent on the side; null where the Session runs no commands. */
 	readonly #sides: LiveSideQuestions | null;
 	#snapshot: ConversationSnapshot;
+	readonly #statusLine = new LiveStatusLine();
 	#subagentStates = NO_STATES;
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
@@ -700,6 +702,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#reply.read(reply, this.#conversation);
 			this.#placeEnding();
 		}
+		this.#statusLine.read(reading);
 		this.#settleActivity();
 		this.#pages?.read(reading);
 		this.#background?.read(reading, this.now());
@@ -760,9 +763,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	/**
 	 * Takes the Agent's screen as it stands with nothing under way there: a page that shows is one for
-	 * the person, and what the Agent's input box holds was left there.
+	 * the person, what the Agent's input box holds was left there, and a status line that does not
+	 * show is gone.
 	 */
 	#settle(): void {
+		this.#statusLine.settle();
 		this.#pages?.look();
 		if (this.#main !== null) this.#agentDraft = this.#wholeDraft(this.#main.draft);
 		this.#terminal?.settle(this.#agentDraft?.text ?? null);
@@ -1057,6 +1062,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			agentDraft: runs ? this.#agentDraft : undefined,
 			agentPage: runs ? (this.#pages?.page() ?? null) : null,
 			agentScreenUnread: runs ? (this.#pages?.unread() ?? null) : null,
+			agentStatusLine: runs ? this.#statusLine.rows() : null,
 			awaited: this.#held?.awaited(),
 			capabilities: inputCapabilities(terminal.takesCommands),
 			controls: this.#controls?.controls(turnUnderWay(asked)) ?? snapshot.controls,

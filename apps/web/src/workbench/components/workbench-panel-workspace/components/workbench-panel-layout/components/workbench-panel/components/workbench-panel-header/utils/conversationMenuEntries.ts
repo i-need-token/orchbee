@@ -7,6 +7,7 @@ import type {
 	ConversationWay,
 } from '../../../../../../../../../../agent-conversation-view';
 import type {
+	WorkbenchActionMenuCheck,
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../../../../../../../../../types/workbench-action-menu';
@@ -32,15 +33,16 @@ const messages = agentConversationNavigationMessages;
 /** A group of rows and the separator that ends it, or nothing for no rows. */
 function group(
 	id: string,
-	commands: readonly WorkbenchActionMenuCommand[],
+	rows: readonly (WorkbenchActionMenuCheck | WorkbenchActionMenuCommand)[],
 ): readonly WorkbenchActionMenuEntry[] {
-	return commands.length === 0 ? [] : [...commands, { id, kind: 'separator' }];
+	return rows.length === 0 ? [] : [...rows, { id, kind: 'separator' }];
 }
 
 /**
  * The rows the conversation that shows puts first in its Panel's menu: the ways to another
  * conversation where the header folds them, each greyed with why where it cannot be taken now; find,
- * with its keys; and the pull request the Agent opened.
+ * with its keys, and whether the Agent's status line shows, where it draws one; and the pull request
+ * the Agent opened.
  * Each group ends in a separator before the Panel's own rows. A row that leads into the conversation
  * leaves it the keys, and find and the list of earlier conversations take them for their own.
  */
@@ -97,7 +99,7 @@ export function conversationMenuEntries({
 				),
 			]
 		: [];
-	const { find, pullRequest } = heading;
+	const { find, pullRequest, statusLine } = heading;
 	return [
 		...group('conversation-ways-end', ways),
 		...group('conversation-find-end', [
@@ -109,6 +111,18 @@ export function conversationMenuEntries({
 				onSelect: intoConversation(find.run, 'kept'),
 				shortcut: find.keys ?? undefined,
 			},
+			...(statusLine === null
+				? []
+				: [
+						{
+							checked: statusLine.shown,
+							icon: 'output',
+							id: 'conversation-status-line',
+							kind: 'check',
+							label: intl.formatMessage(messages.statusLine),
+							onToggle: intoConversation(statusLine.toggle),
+						} as const,
+					]),
 		]),
 		...group(
 			'conversation-pull-request-end',

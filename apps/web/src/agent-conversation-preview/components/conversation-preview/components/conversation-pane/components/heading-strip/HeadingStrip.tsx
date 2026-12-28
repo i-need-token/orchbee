@@ -26,19 +26,21 @@ interface StripAction {
 	readonly name: string;
 	/** For one that opens a list, the button that list is open at; null while it is closed. */
 	readonly openAt?: Element | null;
+	/** For one that switches something, whether that is on. */
+	readonly pressed?: boolean;
 	readonly run: (button: HTMLElement) => void;
 }
 
 /**
  * Where a Panel's header would name the conversation, what the view tells it: a subagent's way back
- * or the conversation's title, then the ways to another conversation and to find, and the pull request
- * the Agent opened.
+ * or the conversation's title, then the ways to another conversation and to find, whether the Agent's
+ * status line shows, and the pull request the Agent opened.
  */
 export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	if (heading === null) return null;
 	const messages = agentConversationNavigationMessages;
-	const { earlier, find, fresh, pullRequest } = heading;
+	const { earlier, find, fresh, pullRequest, statusLine } = heading;
 	const withKeys = (name: string, keys: string | null): string =>
 		keys === null ? name : `${name} (${keys})`;
 	const actions: StripAction[] = [];
@@ -71,6 +73,17 @@ export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 		name: withKeys(intl.formatMessage(messages.find), find.keys),
 		run: find.run,
 	});
+	if (statusLine !== null) {
+		actions.push({
+			busy: false,
+			held: null,
+			icon: 'output',
+			id: 'status-line',
+			name: intl.formatMessage(messages.statusLine),
+			pressed: statusLine.shown,
+			run: statusLine.toggle,
+		});
+	}
 	if (pullRequest !== null) {
 		actions.push({
 			busy: false,
@@ -111,6 +124,7 @@ export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 										}
 										aria-haspopup={action.openAt === undefined ? undefined : 'dialog'}
 										aria-label={label}
+										aria-pressed={action.pressed}
 										className={styles['action']}
 										data-action={action.id}
 										size='icon-xs'

@@ -1,0 +1,49 @@
+/* Under the input box, on the conversation's own ground: its text starts and ends where the box's does.
+   It takes ten lines at most, and never more than a third of a low view. */
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+	margin-block-start: var(--ob-ref-space-1-5);
+	padding-inline: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-2));
+}
+
+.words {
+	flex: 1;
+	max-block-size: min(10lh, 30cqb);
+	min-inline-size: 0;
+	overflow-y: auto;
+	font: var(--ob-sys-typography-code-terminal);
+	user-select: text;
+}
+
+.words:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* A long press opens the menu, and would select text as well. */
+[data-touch] .words {
+	user-select: none;
+}
+
+/* As high as a button, on the first line, which it stands over on both sides without moving it, and as
+   far out as the last button in the box. */
+.fold {
+	display: inline-flex;
+	flex: none;
+	margin-block: calc(var(--ob-ref-space-1) * -1);
+	margin-inline-end: calc(var(--ob-ref-space-2) * -1);
+}
+
+[data-touch] .fold {
+	margin-block: calc(var(--ob-ref-space-2) * -1);
+}
+
+/* Shown where the pointer or the keys are, where there is a pointer that hovers, unless it is all that
+   says there is more. */
+@media (hover: hover) {
+	.root:not(:hover, :focus-within, [data-folded], [data-touch] *) > .fold {
+		opacity: 0;
+	}
+}

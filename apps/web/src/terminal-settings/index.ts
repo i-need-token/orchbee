@@ -5,6 +5,7 @@ export {
 	isTerminalThemePresentationSource,
 	leadingTerminalFontFamily,
 	normalizeTerminalHexColor,
+	showTerminalPalette,
 	terminalFontListFromText,
 	terminalFontListWithFamilyFirst,
 	terminalFontListWithFallback,

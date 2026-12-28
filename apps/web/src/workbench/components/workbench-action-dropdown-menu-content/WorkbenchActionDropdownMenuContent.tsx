@@ -1,4 +1,5 @@
 import {
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuGroup,
 	DropdownMenuItem,
@@ -142,6 +143,18 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 				switch (entry.kind) {
 					case 'command':
 						return commandItem(entry);
+					case 'check':
+						return (
+							<DropdownMenuCheckboxItem
+								key={entry.id}
+								checked={entry.checked}
+								closeOnClick
+								onCheckedChange={entry.onToggle}
+							>
+								<ProductIcon name={entry.icon} size='menu-leading' />
+								<span className={styles['label']}>{entry.label}</span>
+							</DropdownMenuCheckboxItem>
+						);
 					case 'group':
 						return groupItem(entry);
 					case 'separator':

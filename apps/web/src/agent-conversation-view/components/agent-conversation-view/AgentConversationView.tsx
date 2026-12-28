@@ -33,6 +33,7 @@ import type {
 	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationStartChoice,
+	ConversationStatusLineLook,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
 import { cachedFileProbe } from '../../cachedFileProbe';
@@ -58,6 +59,7 @@ import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownChanges } from '../../ShownChanges';
 import { ShownFeed } from '../../ShownFeed';
+import { StatusLineLook } from '../../StatusLineLook';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
 import { giveListKeys } from './utils/giveListKeys';
 import { readPicture } from './utils/picture-reference';
@@ -183,6 +185,7 @@ interface ViewState {
 	readonly outbox: ConversationOutbox;
 	readonly recentCommands: ConversationRecentCommands;
 	readonly search: ConversationSearch;
+	readonly statusLineLook: ConversationStatusLineLook;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
 }
@@ -238,6 +241,7 @@ export function AgentConversationView({
 			pictures: new ConversationContents((reference) => readPicture(ports.readImage, reference)),
 			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),
+			statusLineLook: ports.statusLineLook ?? new StatusLineLook(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(memory?.place() ?? null),
 		};
@@ -252,6 +256,7 @@ export function AgentConversationView({
 		outbox,
 		pictures,
 		recentCommands,
+		statusLineLook,
 		timeline,
 		viewport,
 	} = state;
@@ -525,8 +530,18 @@ export function AgentConversationView({
 			outbox,
 			ports,
 			recentCommands,
+			statusLineLook,
 		}),
-		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports, recentCommands],
+		[
+			clock,
+			feed.now,
+			followEndAfterSending,
+			latestConversation,
+			outbox,
+			ports,
+			recentCommands,
+			statusLineLook,
+		],
 	);
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
@@ -567,12 +582,19 @@ export function AgentConversationView({
 		if (document.activeElement instanceof HTMLButtonElement) focusList();
 	});
 	const trailBar = useMemo(() => (trail === null ? null : <TrailBar trail={trail} />), [trail]);
+	const statusLine = useSyncExternalStore(statusLineLook.subscribe, statusLineLook.current);
+	const toggleStatusLine = useMemoizedFn(() =>
+		statusLineLook.show({ ...statusLine, hidden: !statusLine.hidden }),
+	);
+	const drawsStatusLine = input === undefined && (snapshot.agentStatusLine ?? null) !== null;
 	useConversationHeading({
 		conversation,
 		find: showFind,
 		list: listReference,
 		ports,
+		statusLineShown: drawsStatusLine ? !statusLine.hidden : null,
 		switches,
+		toggleStatusLine,
 		touch,
 		trail: trailBar,
 	});

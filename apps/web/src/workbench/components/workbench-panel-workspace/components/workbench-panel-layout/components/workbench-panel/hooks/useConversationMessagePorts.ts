@@ -49,7 +49,7 @@ export function useConversationMessagePorts(
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
-	const { filePicker, keepClear, openExternal, shortcutPlatform } = conversations;
+	const { filePicker, keepClear, openExternal, shortcutPlatform, statusLineLook } = conversations;
 	const { actionRuntime, actionScope, terminalPathDrops } = view;
 	const fileLinks = view.terminalFileLinks;
 	const notifications = view.terminalNotifications;
@@ -129,6 +129,7 @@ export function useConversationMessagePorts(
 			recentCommands,
 			shortcutPlatform,
 			showHeading,
+			statusLineLook,
 		};
 	}, [
 		actionRuntime,
@@ -147,6 +148,7 @@ export function useConversationMessagePorts(
 		root,
 		shortcutPlatform,
 		showHeading,
+		statusLineLook,
 		terminalPathDrops,
 	]);
 }

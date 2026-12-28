@@ -1130,6 +1130,18 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.sendUnsure',
 		'Scenario: the Agent does not confirm a message within 10 seconds.',
 	),
+	scenarioComposerStatusLine: message(
+		'agentConversationPreview.scenario.composer.statusLine',
+		"Scenario: the Agent draws the person's own status line, of one line with colors.",
+	),
+	scenarioComposerStatusLineFourteen: message(
+		'agentConversationPreview.scenario.composer.statusLineFourteen',
+		"Scenario: the Agent draws the person's own status line, of fourteen lines, more than show at once.",
+	),
+	scenarioComposerStatusLineThree: message(
+		'agentConversationPreview.scenario.composer.statusLineThree',
+		"Scenario: the Agent draws the person's own status line, of three lines, one of them longer than the view is wide.",
+	),
 	scenarioComposerStoppedQueue: message(
 		'agentConversationPreview.scenario.composer.stoppedQueue',
 		'Scenario: the person stops the Agent while messages wait in its queue, which stay unsent.',

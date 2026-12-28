@@ -8,9 +8,6 @@
 }
 
 .column {
-	position: relative;
-	display: flex;
-	flex-direction: column;
 	box-sizing: border-box;
 	max-inline-size: var(--ob-ref-container-3xl);
 	min-inline-size: 0;
@@ -18,8 +15,15 @@
 	container-type: inline-size;
 }
 
-/* First in the column, so that the lines and the box, which are positioned too, lie over it. */
-.column:has(> .lines:not(:empty))::before {
+.tray {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+/* First in the tray, so that the lines and the box, which are positioned too, lie over it. */
+.tray:has(> .lines:not(:empty))::before {
 	position: absolute;
 	inset: calc(var(--ob-ref-space-1) * -1);
 	border-radius: var(--ob-ref-radius-ui-2xl);

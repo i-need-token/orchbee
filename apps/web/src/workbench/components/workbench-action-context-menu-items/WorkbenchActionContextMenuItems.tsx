@@ -88,6 +88,18 @@ export function WorkbenchActionContextMenuItems({
 				switch (entry.kind) {
 					case 'command':
 						return commandItem(entry);
+					case 'check':
+						return (
+							<ContextMenuCheckboxItem
+								key={entry.id}
+								checked={entry.checked}
+								closeOnClick
+								onCheckedChange={entry.onToggle}
+							>
+								<ProductIcon name={entry.icon} size='menu-leading' />
+								<span className={styles['label']}>{entry.label}</span>
+							</ContextMenuCheckboxItem>
+						);
 					case 'group':
 						return groupItem(entry);
 					case 'choice':

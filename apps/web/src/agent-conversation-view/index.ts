@@ -20,6 +20,8 @@ export type {
 	ConversationRevealTarget,
 	ConversationSnapshot,
 	ConversationStart,
+	ConversationStatusLineLook,
+	ConversationStatusLineShown,
 	ConversationTrail,
 	ConversationUnsentDraft,
 	ConversationWay,

@@ -2,6 +2,8 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	AgentPageChoice,
+	AgentScreen,
+	AgentScreenRow,
 } from '../agent-conversation-model';
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
@@ -371,11 +373,23 @@ export type LiveInterfaceSurface =
  * yet; or none at all, where it reads none of this Agent's screens or cannot say.
  */
 export type LiveInterfaceReading =
-	| { readonly kind: 'read'; readonly surface: LiveInterfaceSurface }
+	| {
+			readonly kind: 'read';
+			readonly surface: LiveInterfaceSurface;
+			/** The rows of the status line the person has the Agent draw under it; absent for none. */
+			readonly statusLine?: readonly AgentScreenRow[] | undefined;
+	  }
 	| { readonly kind: 'none' }
 	| { readonly kind: 'pending' }
-	/** `request` says that it shows a part of a subagent's request, which nothing here can answer. */
-	| { readonly kind: 'unknown'; readonly request: boolean };
+	/**
+	 * `request` says that it shows a part of a subagent's request, which nothing here can answer, and
+	 * `screen` is what it shows, absent where the Session does not tell.
+	 */
+	| {
+			readonly kind: 'unknown';
+			readonly request: boolean;
+			readonly screen?: AgentScreen | undefined;
+	  };
 
 /**
  * Why Orchbee did not do it, or stopped partway: the Session's reasons, the terminal no longer the

@@ -104,6 +104,9 @@
 		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
 		'DejaVu Sans Mono', 'Noto Sans Mono', 'Adwaita Mono', 'Ubuntu Sans Mono', 'Ubuntu Mono',
 		'Microsoft YaHei', 'Noto Sans CJK SC', monospace;
+	/* The symbols programs draw in a terminal, which no system font has: the face a client
+	   registers for its terminals. */
+	--ob-ref-font-family-terminal-symbols: 'Orchbee Symbols Nerd Font';
 	/* The product's stacks as a Mac sets them, for a visitor on any system: a Mac's own fonts, and
 	   right after them the free lookalikes the website serves where those are missing, for Latin
 	   text only: Inter for SF Pro, and DejaVu Sans Mono for SF Mono and Menlo. */
@@ -991,6 +994,14 @@
 		var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono);
 	--ob-sys-typography-code-md: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-sm) /
 		var(--ob-ref-font-size-sm-line-height) var(--ob-sys-font-family-mono);
+	--ob-sys-typography-code-terminal:
+		var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
+			var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono),
+		var(--ob-ref-font-family-terminal-symbols);
+	--ob-sys-typography-code-terminal-strong:
+		var(--ob-ref-font-weight-semibold) var(--ob-ref-font-size-xs) /
+			var(--ob-ref-font-size-xs-line-height) var(--ob-sys-font-family-mono),
+		var(--ob-ref-font-family-terminal-symbols);
 	--ob-sys-text-decoration-link: var(--ob-ref-text-decoration-none);
 	--ob-sys-text-decoration-link-hover: var(--ob-ref-text-decoration-underline);
 	--ob-sys-text-decoration-link-focus: var(--ob-ref-text-decoration-underline);
@@ -1066,6 +1077,24 @@
 	--ob-comp-workbench-panel-title-inset: var(--ob-comp-workbench-tab-icon-inset);
 	/* The color the person's settings give the terminals, for what stands around one. */
 	--ob-comp-workbench-terminal-surface: var(--ob-sys-color-surface-canvas);
+	/* The sixteen colors those settings give what the terminals' programs draw, for what shows some
+	   of that outside a terminal. */
+	--ob-comp-workbench-terminal-ansi-0: currentcolor;
+	--ob-comp-workbench-terminal-ansi-1: currentcolor;
+	--ob-comp-workbench-terminal-ansi-2: currentcolor;
+	--ob-comp-workbench-terminal-ansi-3: currentcolor;
+	--ob-comp-workbench-terminal-ansi-4: currentcolor;
+	--ob-comp-workbench-terminal-ansi-5: currentcolor;
+	--ob-comp-workbench-terminal-ansi-6: currentcolor;
+	--ob-comp-workbench-terminal-ansi-7: currentcolor;
+	--ob-comp-workbench-terminal-ansi-8: currentcolor;
+	--ob-comp-workbench-terminal-ansi-9: currentcolor;
+	--ob-comp-workbench-terminal-ansi-10: currentcolor;
+	--ob-comp-workbench-terminal-ansi-11: currentcolor;
+	--ob-comp-workbench-terminal-ansi-12: currentcolor;
+	--ob-comp-workbench-terminal-ansi-13: currentcolor;
+	--ob-comp-workbench-terminal-ansi-14: currentcolor;
+	--ob-comp-workbench-terminal-ansi-15: currentcolor;
 	/* How much of an unfocused Panel's own color lies over what it shows. */
 	--ob-comp-workbench-panel-veil-opacity: 0.3;
 	--ob-comp-workbench-child-terminal-strip-height: 36px;
@@ -1184,6 +1213,10 @@
 	/* The box every thumbnail of an image in an Agent conversation keeps, which the image fits inside
 	   in its own proportions. */
 	--ob-comp-agent-conversation-thumbnail-height: 10rem;
+	/* What an Agent draws in its terminal, shown as text: the colors of the letters of one stretch of
+	   a row, and of what lies under them. */
+	--ob-comp-agent-conversation-screen-ink: currentcolor;
+	--ob-comp-agent-conversation-screen-ground: transparent;
 	/* The conversation preview page's runtime geometry: its list of conversations draws the entries
 	   in sight from where the first of them starts, in a layer as tall as all of them, and the
 	   conversation stands as wide as the page's width switch says. */

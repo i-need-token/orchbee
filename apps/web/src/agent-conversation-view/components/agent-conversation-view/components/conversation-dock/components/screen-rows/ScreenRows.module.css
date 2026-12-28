@@ -1,0 +1,40 @@
+/* What a terminal shows, as text of the view's: the small code type with the symbols a terminal draws,
+   and the terminal's own colors only where the program that drew a stretch gave it some. */
+.root {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-terminal);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.row {
+	min-block-size: 1lh;
+}
+
+.root[data-cut] > .row {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+}
+
+.stretch {
+	background: var(--ob-comp-agent-conversation-screen-ground);
+	color: var(--ob-comp-agent-conversation-screen-ink);
+}
+
+.stretch[data-dim] {
+	color: color-mix(in srgb, var(--ob-comp-agent-conversation-screen-ink) 70%, transparent);
+}
+
+.stretch[data-bold] {
+	font: var(--ob-sys-typography-code-terminal-strong);
+}
+
+.stretch[data-italic] {
+	font-style: italic;
+}
+
+.stretch[data-underline] {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}

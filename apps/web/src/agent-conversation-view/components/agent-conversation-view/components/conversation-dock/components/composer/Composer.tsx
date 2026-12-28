@@ -160,6 +160,8 @@ interface ComposerProps {
 	readonly onHeld: () => void;
 	/** Lines on the conversation above the box, before the box's own. */
 	readonly lines: ReactNode;
+	/** What stands under the box, as the Agent's status line; null for nothing. */
+	readonly under: ReactNode;
 }
 
 /** A message the box recalled with ↑: which, counting back from the last, and its text. */
@@ -330,6 +332,7 @@ export const Composer = memo(function Composer({
 	subagent,
 	switches,
 	touch,
+	under,
 	usage,
 	waitsOn,
 }: ComposerProps): ReactNode {
@@ -1494,6 +1497,7 @@ export const Composer = memo(function Composer({
 					) : null}
 				</>
 			}
+			under={under}
 		>
 			{cards}
 			<div

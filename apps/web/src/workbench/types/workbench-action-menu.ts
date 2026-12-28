@@ -119,6 +119,16 @@ export interface WorkbenchActionMenuChoice {
 	readonly value: string;
 }
 
+/** One thing that a press switches on or off, with a check at the row's end while it is on. */
+export interface WorkbenchActionMenuCheck {
+	readonly checked: boolean;
+	readonly icon: ProductIconName;
+	readonly id: string;
+	readonly kind: 'check';
+	readonly label: string;
+	readonly onToggle: () => void;
+}
+
 /** A few things, each switched on and off by itself: a submenu of checks, which a press leaves open. */
 interface WorkbenchActionMenuChecks {
 	readonly checks: readonly {
@@ -135,6 +145,7 @@ interface WorkbenchActionMenuChecks {
 
 export type WorkbenchActionMenuEntry =
 	| WorkbenchActionMenuCatalogContent
+	| WorkbenchActionMenuCheck
 	| WorkbenchActionMenuCommand
 	| (WorkbenchActionMenuGroup & { readonly kind: 'group' })
 	| WorkbenchActionMenuNested
@@ -142,7 +153,10 @@ export type WorkbenchActionMenuEntry =
 	| WorkbenchActionMenuSeparator
 	| WorkbenchActionMenuSubmenu;
 
-/** What a context menu shows: a choice and checks show only there, as no ellipsis menu holds one. */
+/**
+ * What a context menu shows: a choice and a submenu of checks show only there, as no ellipsis menu
+ * holds one.
+ */
 export type WorkbenchActionContextMenuEntry =
 	| WorkbenchActionMenuChecks
 	| WorkbenchActionMenuChoice

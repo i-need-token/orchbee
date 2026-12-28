@@ -6,6 +6,7 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	AgentPageStep,
+	AgentScreenRow,
 	BackgroundTask,
 	ConversationActivity,
 	ConversationAttachment,
@@ -88,6 +89,12 @@ export interface ConversationSnapshot {
 	 * where nothing reads the Agent's screen.
 	 */
 	readonly agentScreenUnread?: UnreadAgentScreen | null | undefined;
+	/**
+	 * The rows of the status line the person has the Agent draw at the foot of its screen, the same
+	 * object while they are drawn alike; null for none, and absent where nothing reads the Agent's
+	 * screen.
+	 */
+	readonly agentStatusLine?: readonly AgentScreenRow[] | null | undefined;
 	/**
 	 * The texts that came out of the Agent's input box and queue, for the view's input box to take,
 	 * the first that came back first. Absent where none can.
@@ -509,6 +516,11 @@ export interface AgentConversationViewPorts {
 	 */
 	readonly showHeading?: ((heading: ConversationHeading | null) => void) | undefined;
 	/**
+	 * How the person has the Agent's status line under the input box shown; absent where the view
+	 * keeps that itself while it shows.
+	 */
+	readonly statusLineLook?: ConversationStatusLineLook | undefined;
+	/**
 	 * Shows the Agent's terminal in the conversation's place, for what only that can show. Absent
 	 * where there is none to show.
 	 */
@@ -618,6 +630,11 @@ export interface ConversationHeading {
 		readonly number: number | null;
 		readonly open: () => void;
 	} | null;
+	/**
+	 * The status line the Agent draws, whether it shows under the input box, and what changes that;
+	 * null where it draws none.
+	 */
+	readonly statusLine: { readonly shown: boolean; readonly toggle: () => void } | null;
 	/** Whether the view shows as on a screen without hover, where no tooltip names an icon. */
 	readonly touch: boolean;
 	/**
@@ -634,6 +651,22 @@ export interface ConversationRecentCommands {
 	readonly subscribe: (listener: () => void) => () => void;
 	/** Puts the command first. */
 	readonly used: (name: string) => void;
+}
+
+/** How the person has an Agent's status line shown. */
+export interface ConversationStatusLineShown {
+	/** Whether one of several lines shows only the first. */
+	readonly folded: boolean;
+	readonly hidden: boolean;
+}
+
+/** What keeps that, for all the conversations that take it from there. */
+export interface ConversationStatusLineLook {
+	/** The same object until it changes. */
+	readonly current: () => ConversationStatusLineShown;
+	readonly subscribe: (listener: () => void) => () => void;
+	/** Takes how the person has it shown from now on. */
+	readonly show: (shown: ConversationStatusLineShown) => void;
 }
 
 /** The way back from a subagent's conversation to the conversations it was opened from. */

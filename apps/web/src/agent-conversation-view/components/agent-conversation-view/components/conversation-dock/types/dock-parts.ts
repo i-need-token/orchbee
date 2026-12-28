@@ -5,6 +5,7 @@ import type {
 	AgentConversationViewPorts,
 	ConversationHindrance,
 	ConversationRecentCommands,
+	ConversationStatusLineLook,
 } from '../../../../../agent-conversation-view-ports';
 import type { ConversationShortcutAction } from '../../../../../agent-conversation-shortcuts';
 import type { ConversationClock } from '../../../../../ConversationClock';
@@ -128,4 +129,6 @@ export interface ComposerHost {
 	readonly followEnd: () => void;
 	/** The commands the person ran from the box lately, which its "/" menu lists first. */
 	readonly recentCommands: ConversationRecentCommands;
+	/** How the person has the Agent's status line under the box shown. */
+	readonly statusLineLook: ConversationStatusLineLook;
 }

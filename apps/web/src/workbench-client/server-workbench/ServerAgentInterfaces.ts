@@ -28,6 +28,7 @@ type AgentInterfaceStart = InterfaceOutcome['start'];
 type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'];
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
 type InterfaceBinding = NonNullable<InterfaceOutcome['binding']>;
+type InterfaceSize = NonNullable<InterfaceOutcome['size']> | null;
 /** Resizes the terminal of a watched Agent; false where that is not to be had now. */
 type ResizeTerminal = (
 	presentationId: TerminalPresentationId,
@@ -104,12 +105,16 @@ function startOf(
 	return { answer, kind, reason, rows, state };
 }
 
-function readingOf(read: AgentInterface): LiveInterfaceReading {
+/** What the Server read, in a terminal of this `size`; null where it does not tell that. */
+function readingOf(read: AgentInterface, size: InterfaceSize): LiveInterfaceReading {
 	switch (read.kind) {
 		case 'read':
-			return { kind: 'read', surface: surfaceOf(read.surface) };
-		case 'unknown':
-			return { kind: 'unknown', request: read.request };
+			return { kind: 'read', statusLine: read.statusLine, surface: surfaceOf(read.surface) };
+		case 'unknown': {
+			const { request, screen: rows, version = null } = read;
+			const screen = rows === undefined ? undefined : { rows, size, version };
+			return { kind: 'unknown', request, screen };
+		}
 		case 'pending':
 			return PENDING;
 		case 'absent':
@@ -237,7 +242,8 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 		const { binding, size = null } = outcome;
 		this.#binding = binding;
 		this.#start = startOf(outcome.start);
-		const counts = this.#room.take(readingOf(outcome.interface), binding === null ? null : size);
+		const reading = readingOf(outcome.interface, size);
+		const counts = this.#room.take(reading, binding === null ? null : size);
 		// How the start stands may have changed all the same.
 		if (!counts) this.#tell();
 	}

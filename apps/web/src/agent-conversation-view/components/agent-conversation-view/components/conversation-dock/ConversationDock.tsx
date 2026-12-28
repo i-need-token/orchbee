@@ -1,5 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
+	agentConversationMessages,
 	agentConversationNavigationMessages,
 	agentConversationPageMessages,
 	useOrchbeeIntl,
@@ -47,6 +48,7 @@ import { PlanProgressLine } from './components/plan-progress-line/PlanProgressLi
 import { PreviousConversation } from './components/previous-conversation/PreviousConversation';
 import { RecentConversations } from './components/recent-conversations/RecentConversations';
 import { ReviewsLine } from './components/reviews-line/ReviewsLine';
+import { StatusLine } from './components/status-line/StatusLine';
 import type {
 	ComposerHandle,
 	ComposerHost,
@@ -127,8 +129,8 @@ interface ConversationDockProps {
  * it what the Agent asks of the person or a page of the Agent's the person works in. While nothing can
  * be sent before those are dealt with, they stand in the text's place. Above the box, in lines, are the
  * plan the Agent keeps, the files to review, that the conversation is open in another place too, and
- * its background tasks and queued messages. Under the box of a new conversation are the last ones
- * before it.
+ * its background tasks and queued messages. Under it is the status line the Agent draws, and under
+ * the box of a new conversation the last ones before it.
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
@@ -378,6 +380,23 @@ export const ConversationDock = memo(function ConversationDock({
 		),
 		[elsewhere, intl, openReviews, plan, reviews, send, showsReviews, source, switches.copy],
 	);
+	const { agentStatusLine = null } = snapshot;
+	const { statusLineLook } = host;
+	const noteCopyFailure = useMemoizedFn(() =>
+		noteFailure(intl.formatMessage(agentConversationMessages.copyFailed), null),
+	);
+	const under = useMemo(
+		() =>
+			agentStatusLine === null ? null : (
+				<StatusLine
+					look={statusLineLook}
+					rows={agentStatusLine}
+					onCopyFailed={noteCopyFailure}
+					onHidden={focusComposer}
+				/>
+			),
+		[agentStatusLine, focusComposer, noteCopyFailure, statusLineLook],
+	);
 	useLayoutEffect(
 		() => (root.current === null ? undefined : keepClear?.(root.current)),
 		[keepClear],
@@ -423,6 +442,7 @@ export const ConversationDock = memo(function ConversationDock({
 					subagent={snapshot.conversation.parent !== null}
 					switches={switches}
 					touch={touch}
+					under={under}
 					usage={snapshot.usage}
 					waitsOn={waitsOn}
 					onHeld={rest}

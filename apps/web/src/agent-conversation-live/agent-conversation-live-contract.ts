@@ -377,6 +377,7 @@ export type LiveConversationPorts = Pick<
 	| 'revealFile'
 	| 'shortcutPlatform'
 	| 'showHeading'
+	| 'statusLineLook'
 >;
 
 /** The commands the person ran lately from a conversation's input box, the latest first. */

@@ -6,6 +6,7 @@ import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews
 import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 import type { WorkbenchConversationSessions } from '../model/WorkbenchConversationSessions';
 import type { WorkbenchRecentCommands } from '../model/WorkbenchRecentCommands';
+import type { WorkbenchStatusLineLook } from '../model/WorkbenchStatusLineLook';
 import type {
 	WorkbenchAgentLookups,
 	WorkbenchConversationAgent,
@@ -38,6 +39,8 @@ export interface WorkbenchPanelAgentConversations {
 	 * its Presentation; absent where the Session keeps none there.
 	 */
 	readonly storeFile: WorkbenchAuthority['storeTerminalFile'];
+	/** How the person has the Agents' status lines shown. */
+	readonly statusLineLook: WorkbenchStatusLineLook;
 	/** The conversations the Panels show, each read only while one does. */
 	readonly sessions: WorkbenchConversationSessions;
 	/**

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { TranscriptWorkerClient } from '../agent-transcripts';
 import { loadCodeEditor, prefetchCodeEditor } from '../code-editor';
 import { loadMarkdownPreview, markdownLinkTarget } from '../markdown-preview';
+import { registerTerminalProductFonts } from '../workbench-client';
 import { ConversationPreview } from './components/conversation-preview/ConversationPreview';
 import { CoverageScan } from './CoverageScan';
 import { OpenedTranscript, type PreviewMessagePorts } from './OpenedTranscript';
@@ -28,6 +29,8 @@ export function startConversationPreview(view: Window): void {
 	const { document, navigator } = view;
 	const container = document.querySelector('#root');
 	if (container === null) return;
+	// A status line draws symbols that only the terminals' own face holds.
+	registerTerminalProductFonts(document);
 	const locale = resolveOrchbeeLocale(navigator.languages);
 	const settings = new PreviewSettings(document.documentElement, {
 		hidden: false,

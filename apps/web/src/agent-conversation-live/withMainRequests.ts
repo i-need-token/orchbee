@@ -4,6 +4,7 @@ import { withAwaitedStep } from './awaited-step';
 
 /** A subagent's conversation as it was last put together, and what it was put together from. */
 interface Joined {
+	readonly agentStatusLine: ConversationSnapshot['agentStatusLine'];
 	readonly own: ConversationSnapshot;
 	readonly pending: ConversationSnapshot['pending'];
 	readonly shown: ConversationSnapshot;
@@ -30,7 +31,8 @@ function startedBy(main: AgentConversation, id: string): string | null {
  * The feed of a subagent's conversation, `link`, with what waits for the person in the `main` one,
  * whose Agent alone asks on its screen, for its subagents too: a request shows below whichever of the
  * conversations shows, and is answered there. The call a request of the subagent's own is about
- * waits for the person in its conversation as well, whose record holds it like one under way.
+ * waits for the person in its conversation as well, whose record holds it like one under way. The
+ * status line at the foot of that screen shows below either conversation too.
  */
 export function withMainRequests(
 	own: ConversationFeed,
@@ -47,8 +49,13 @@ export function withMainRequests(
 		},
 		current: () => {
 			const snapshot = own.current();
-			const { conversation, pending } = main.current();
-			if (last === null || last.own !== snapshot || !samePending(last.pending, pending)) {
+			const { agentStatusLine, conversation, pending } = main.current();
+			if (
+				last === null ||
+				last.own !== snapshot ||
+				last.agentStatusLine !== agentStatusLine ||
+				!samePending(last.pending, pending)
+			) {
 				const stepId = pending.length === 0 ? null : startedBy(conversation, link.id);
 				const awaited = withAwaitedStep(
 					snapshot.conversation,
@@ -56,9 +63,10 @@ export function withMainRequests(
 					(origin) =>
 						origin.kind === 'subagent' && (origin.stepId === null || origin.stepId === stepId),
 				);
-				const shown =
+				const asked =
 					pending.length === 0 ? snapshot : { ...snapshot, conversation: awaited, pending };
-				last = { own: snapshot, pending, shown };
+				const shown = (agentStatusLine ?? null) === null ? asked : { ...asked, agentStatusLine };
+				last = { agentStatusLine, own: snapshot, pending, shown };
 			}
 			return last.shown;
 		},

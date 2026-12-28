@@ -2,6 +2,7 @@ import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchb
 
 import type {
 	AgentConversation,
+	AgentScreenRow,
 	ConversationActivity,
 	ConversationError,
 	ConversationNotice,
@@ -43,6 +44,11 @@ import {
 	scenarioTurn,
 	scenarioUserMessage,
 } from './scenario-builders';
+import {
+	FOURTEEN_ROW_STATUS_LINE,
+	ONE_ROW_STATUS_LINE,
+	THREE_ROW_STATUS_LINE,
+} from './status-line-scenario-data';
 
 const MINUTE = 60_000;
 const messages = agentConversationPreviewMessages;
@@ -124,6 +130,20 @@ function busyAgent(
 	return {
 		activity: scenarioActivity('working', stage.now() - 90_000),
 		conversation: cartConversation(id, stage, { busy: true }),
+	};
+}
+
+/** An idle Antigravity CLI that draws the person's status line at the foot of its screen. */
+function statusLineAgent(
+	id: string,
+	stage: ScenarioStage,
+	agentStatusLine: readonly AgentScreenRow[],
+): ComposerSetup {
+	return {
+		actions: scenarioModelList(stage, ANTIGRAVITY_MODELS),
+		activity: scenarioActivity('idle', null),
+		conversation: cartConversation(id, stage, { source: 'antigravity' }),
+		snapshot: { agentStatusLine, controls: antigravityControls('default', {}) },
 	};
 }
 
@@ -264,6 +284,21 @@ export const composerScenarios: readonly PreviewScenario[] = [
 				usage: contextUsage(0.55, null),
 			},
 		}),
+	),
+	scenario('composer', 'composer-status-line', messages.scenarioComposerStatusLine, (stage) =>
+		statusLineAgent('composer-status-line', stage, ONE_ROW_STATUS_LINE),
+	),
+	scenario(
+		'composer',
+		'composer-status-line-three',
+		messages.scenarioComposerStatusLineThree,
+		(stage) => statusLineAgent('composer-status-line-three', stage, THREE_ROW_STATUS_LINE),
+	),
+	scenario(
+		'composer',
+		'composer-status-line-fourteen',
+		messages.scenarioComposerStatusLineFourteen,
+		(stage) => statusLineAgent('composer-status-line-fourteen', stage, FOURTEEN_ROW_STATUS_LINE),
 	),
 	scenario('composer', 'composer-model-changed', messages.scenarioComposerModelChanged, (stage) =>
 		idleAgent('composer-model-changed', stage),

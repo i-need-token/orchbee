@@ -75,6 +75,9 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.start.title': 'What should {agent} do in {folder}?',
 	'agentConversationNavigation.start.titleNoFolder': 'What should {agent} do?',
 	'agentConversationNavigation.start.worktreeOf': 'a new Worktree of {folder}',
+	'agentConversationNavigation.statusLine': 'Status line',
+	'agentConversationNavigation.statusLine.copy': 'Copy',
+	'agentConversationNavigation.statusLine.hide': 'Hide status line',
 	'agentConversationNavigation.step.running': 'Running',
 	'agentConversationNavigation.switch.afterCommand':
 		'Changing conversation has to wait until the running command ends',

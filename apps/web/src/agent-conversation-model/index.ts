@@ -8,6 +8,12 @@ export type {
 	AgentPageStep,
 } from './agent-page';
 export type {
+	AgentScreen,
+	AgentScreenColor,
+	AgentScreenRow,
+	AgentScreenStretch,
+} from './agent-screen';
+export type {
 	AgentConversation,
 	ConversationActivity,
 	AgentConversationSource,
@@ -93,6 +99,7 @@ export type {
 	PlanProgress,
 } from './conversation-requests';
 export { endsAtRefusal } from './endsAtRefusal';
+export { screenText } from './screenText';
 export {
 	asMessage,
 	asTyped,

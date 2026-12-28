@@ -1,4 +1,7 @@
 import { getOrchbeeTextDirection, type OrchbeeLocale } from '@orchbee/i18n';
+import { orchbeeTerminalColorTheme, terminalColorThemeAnsi } from '@orchbee/terminal';
+
+import { showTerminalPalette } from '../terminal-settings';
 
 export type PreviewTheme = 'dark' | 'light';
 
@@ -48,5 +51,6 @@ export class PreviewSettings {
 		this.#root.lang = locale;
 		this.#root.dir = getOrchbeeTextDirection(locale);
 		this.#root.dataset['theme'] = theme;
+		showTerminalPalette(this.#root.style, terminalColorThemeAnsi(orchbeeTerminalColorTheme(theme)));
 	}
 }

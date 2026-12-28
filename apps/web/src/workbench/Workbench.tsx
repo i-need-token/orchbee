@@ -157,6 +157,7 @@ import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMark
 import { WorkbenchAgentStarts } from './model/WorkbenchAgentStarts';
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WorkbenchRecentCommands } from './model/WorkbenchRecentCommands';
+import { WorkbenchStatusLineLook } from './model/WorkbenchStatusLineLook';
 import type { WorkbenchStarHintModel } from './model/WorkbenchStarHintModel';
 import { WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
@@ -859,6 +860,8 @@ export function Workbench({
 		[agentCatalog, agentStarts, openConversation, projectWorkspaceRuntime],
 	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
+	const [statusLineLook] = React.useState(() => new WorkbenchStatusLineLook(layoutStorage));
+	React.useEffect(() => statusLineLook.follow(), [statusLineLook]);
 	const agentRowEnd = useWorkbenchAgentRowEnd(layoutStorage);
 	const [noticePlace] = React.useState(() => new WorkbenchNoticePlace());
 	// Desktop tells where files of this computer are, which only an Agent that runs here can read.
@@ -918,6 +921,7 @@ export function Workbench({
 						shortcutPlatform,
 						showConversation,
 						starts: panelAgentStarts,
+						statusLineLook,
 						storeFile: storeTerminalFile,
 						terminalFolder,
 						touch: touchSizes,
@@ -935,6 +939,7 @@ export function Workbench({
 			recentCommands,
 			shortcutPlatform,
 			showConversation,
+			statusLineLook,
 			storeTerminalFile,
 			terminalFolder,
 			touchSizes,
