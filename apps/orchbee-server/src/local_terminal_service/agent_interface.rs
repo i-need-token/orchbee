@@ -716,6 +716,9 @@ impl LocalTerminalService {
             Intent::Mode { mode } => Some(*mode),
             _ => None,
         };
+        // A message leaves agy in its mode and at its model, unless it runs a command.
+        let message = matches!(&intent, Intent::Send { text } if !text.trim_start().starts_with('/'))
+            || intent == Intent::SkipSurvey;
         let deleted = matches!(&intent, Intent::Resume { conversation }
             if place.here && antigravity_deleted(conversation));
         let mut script = Script::new(intent, room.clone());
@@ -797,6 +800,9 @@ impl LocalTerminalService {
         // pressed it, or a person did.
         if claim.inputs() > 0 || (switches_to.is_some() && !untouched) {
             surfaces.note_mode(terminal_id, reached);
+        }
+        if !message {
+            surfaces.note_key(terminal_id);
         }
         displaced.extend_from_slice(script.displaced());
         Ok(Acted {

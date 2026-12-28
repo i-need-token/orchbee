@@ -1,9 +1,9 @@
 //! The interface the Agent in a terminal shows, read for the conversation view's `interface`
 //! streams. A terminal's screen is read into a surface only while a stream reads that terminal:
 //! the sampler reads it every turn while it changes and less often once it stands still, and the
-//! reading goes with the last stream. A reading holds words the Agent's screen shows, so nothing
-//! here is logged.
-use std::collections::BTreeMap;
+//! reading goes with the last stream, but for the mode and the model it told. A reading holds words
+//! the Agent's screen shows, so nothing here is logged.
+use std::collections::{BTreeMap, VecDeque};
 use std::num::{NonZeroU16, NonZeroU32};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -27,6 +27,9 @@ use crate::session_coordinator::{
 };
 use crate::terminal_coordinator::BindingViewerTarget;
 
+#[cfg(test)]
+mod tests;
+
 /// A physical terminal: the Worker generation that runs it and the Host's identity for it.
 type Physical = (WorkerGeneration, HostTerminalIdentity);
 
@@ -39,13 +42,25 @@ const STALE_AFTER: Duration = Duration::from_secs(3);
 const STILL_AFTER: Duration = Duration::from_secs(2);
 const RESTING: Duration = Duration::from_millis(250);
 
+/// A key that went to a terminal so lately may still change what its screen tells.
+const KEY_SHOWS_WITHIN: Duration = Duration::from_secs(2);
+/// At most this many terminals no stream reads keep what they told, the latest ones.
+const MAXIMUM_LEFT: usize = 64;
+
 /// Where a stream found its terminal: the Session, the Presentation that shows it and its binding
 /// there.
 type Shown = (SessionId, TerminalPresentationId, PresentationBinding);
 
-/// The terminals open streams read, by terminal.
+/// What a terminal's screens told of the mode and the model there, and the run they told it of.
+type Told = (Option<HostAgentRun>, ToldSettings);
+
+/// The terminals open streams read, by terminal, and what those told that no stream reads any more:
+/// only keys change a mode or a model, so it holds until one goes there.
 #[derive(Default)]
-pub(in crate::local_terminal_service) struct Surfaces(Mutex<BTreeMap<[u8; 16], Watched>>);
+pub(in crate::local_terminal_service) struct Surfaces {
+    watched: Mutex<BTreeMap<[u8; 16], Watched>>,
+    left: Mutex<VecDeque<([u8; 16], Told)>>,
+}
 
 #[derive(Default)]
 struct Watched {
@@ -63,7 +78,9 @@ struct Watched {
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
     vim: bool,
     /// The run whose screens told its mode and its model, and what they told.
-    told: (Option<HostAgentRun>, ToldSettings),
+    told: Told,
+    /// When a key that may change either went to the terminal last.
+    keyed: Option<Instant>,
     survey: Survey,
 }
 
@@ -173,12 +190,29 @@ pub(crate) type StreamReading = (
 
 impl Surfaces {
     fn watched(&self) -> MutexGuard<'_, BTreeMap<[u8; 16], Watched>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.watched.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Taken after [`Self::watched`] where both are.
+    fn left(&self) -> MutexGuard<'_, VecDeque<([u8; 16], Told)>> {
+        self.left.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes what `terminal` told before its last stream closed, if that still holds.
+    fn take_left(&self, terminal: [u8; 16]) -> Told {
+        let mut left = self.left();
+        (left.iter().position(|(kept, _)| *kept == terminal))
+            .and_then(|at| left.remove(at))
+            .map(|(_, told)| told)
+            .unwrap_or_default()
     }
 
     fn watch(self: &Arc<Self>, terminal: [u8; 16], physical: Physical, here: bool) -> Watch {
         let mut watched = self.watched();
-        let entry = watched.entry(terminal).or_default();
+        let entry = watched.entry(terminal).or_insert_with(|| Watched {
+            told: self.take_left(terminal),
+            ..Watched::default()
+        });
         entry.readers += 1;
         entry.here = here;
         Watch {
@@ -235,6 +269,16 @@ impl Surfaces {
                 read.changed = Instant::now();
             }
         }
+        self.note_key(terminal);
+    }
+
+    /// Notes that a key which may change the mode or the model went to `terminal`: what is kept of
+    /// it holds only once a later screen tells the same.
+    pub(super) fn note_key(&self, terminal: [u8; 16]) {
+        if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.keyed = Some(Instant::now());
+        }
+        drop(self.take_left(terminal));
     }
 
     /// What the own files of `run` in `terminal` told, looked for once; none where they do not name
@@ -274,11 +318,25 @@ struct Watch {
 impl Drop for Watch {
     fn drop(&mut self) {
         let mut watched = self.surfaces.watched();
-        if let Some(entry) = watched.get_mut(&self.terminal) {
-            entry.readers = entry.readers.saturating_sub(1);
-            if entry.readers == 0 {
-                watched.remove(&self.terminal);
+        let Some(entry) = watched.get_mut(&self.terminal) else {
+            return;
+        };
+        entry.readers = entry.readers.saturating_sub(1);
+        if entry.readers > 0 {
+            return;
+        }
+        let kept = watched.remove(&self.terminal).filter(|entry| {
+            entry.told.0.is_some()
+                && (entry.keyed).is_none_or(|at| at.elapsed() >= KEY_SHOWS_WITHIN)
+        });
+        if let Some(Watched { mut told, .. }) = kept {
+            // The next screen may be far from the last one read.
+            told.1.follow(None, false);
+            let mut left = self.surfaces.left();
+            if left.len() == MAXIMUM_LEFT {
+                left.pop_front();
             }
+            left.push_back((self.terminal, told));
         }
     }
 }

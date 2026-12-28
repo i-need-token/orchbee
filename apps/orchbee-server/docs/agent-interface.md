@@ -554,13 +554,14 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   but for the lines agy opens a conversation with, which follow every change as long as they show,
   and its answer to `/model`.
 - That hint never names the default mode, and a switch beside a text shows nowhere. So the Server
-  keeps the mode a terminal's screens or an intent told last, for as long as a stream reads the
-  terminal, and the surface tells that one. The first prompt box of an agy that starts carries the
-  hint for any other mode, so where a stream read the terminal before it, a box without one is in the
-  default mode. Where a person may have switched since without a sign, the surface tells no mode, and
-  `mode` finds its way by what each press shows, once a draft in the box is taken out.
-  The Server keeps the model too, which agy names at every change: also in its answer to `/effort` and
-  as the current one of its list. Opening another conversation leaves agy at its model.
+  keeps the mode a terminal's screens or an intent told last, and the surface tells that one. It
+  holds from one stream of the terminal to the next only while no key goes there between them that
+  could change it. The first prompt box of an agy that starts carries the hint for any other mode, so
+  where a stream read the terminal before it, a box without one is in the default mode. Where a person
+  may have switched since without a sign, the surface tells no mode, and `mode` finds its way by what
+  each press shows, once a draft in the box is taken out. The Server keeps the model the same way,
+  which agy names at every change: also in its answer to `/effort` and as the current one of its list.
+  Opening another conversation leaves agy at its model.
 - A message that starts with `/` opens the command menu, so `send` runs one as `command` does. agy
   refuses a lone name it lacks, and takes any other line that names no command of its own for a
   message, such as a path or a comment in code.
