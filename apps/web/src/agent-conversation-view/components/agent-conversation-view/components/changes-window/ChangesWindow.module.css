@@ -24,7 +24,7 @@
 	padding: var(--ob-ref-space-0);
 	overflow: hidden;
 	border-radius: var(--ob-ref-radius-2xl);
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 	color: var(--ob-sys-color-text-primary);
 }
 

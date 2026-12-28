@@ -12,7 +12,7 @@
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	overflow-x: auto;
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-surface-subtle);
+	background: var(--ob-sys-color-surface-code);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-sm);
 }

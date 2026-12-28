@@ -4,7 +4,7 @@
 .root {
 	flex: none;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 .column {
@@ -48,7 +48,7 @@
 	flex-direction: column;
 	min-inline-size: 0;
 	border-radius: var(--ob-ref-radius-ui-xl);
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-composer);
 	box-shadow: var(--ob-sys-shadow-current);
 }
 

@@ -41,6 +41,8 @@ interface MarkdownMessageProps {
 	readonly text: string;
 	/** Whether the Agent is still writing it, so that what shows of it grows at its end. */
 	readonly writing: boolean;
+	/** Whether it stands in a card, such as the input box's, rather than on the conversation's sheet. */
+	readonly inCard?: boolean;
 	/**
 	 * Whether the message is a remark among a turn's steps, which reads a size smaller and muted, as
 	 * the rest of the process does, under the answer's weight.
@@ -156,6 +158,7 @@ function messageElements(
  */
 export function MarkdownMessage({
 	folding,
+	inCard = false,
 	ports,
 	quiet = false,
 	small = false,
@@ -192,6 +195,7 @@ export function MarkdownMessage({
 				<MarkdownMessageFilesContext value={files}>
 					<div
 						className={styles['root']}
+						data-in-card={inCard ? '' : undefined}
 						data-quiet={quiet ? '' : undefined}
 						data-small={small ? '' : undefined}
 						dir='auto'

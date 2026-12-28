@@ -62,6 +62,7 @@ export function ConversationEnd({ conversation, now }: ConversationEndProps): Re
 					) : (
 						<Markdown
 							folding={FOLDED}
+							inCard
 							ports={view.messagePorts}
 							small
 							text={answer}

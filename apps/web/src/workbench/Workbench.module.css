@@ -47,7 +47,8 @@ button.statusNoticeText {
 	color: var(--ob-sys-color-status-danger-text);
 }
 
-/* The rail at the window's start, which the layout and what opens over the content start after. */
+/* The rail at the window's start, which the layout and what opens over the content start after. It and
+   the Sidebar may wear another theme than the window, so each sets its own ink. */
 .rail {
 	position: absolute;
 	inset-block: 0;
@@ -55,15 +56,10 @@ button.statusNoticeText {
 	z-index: var(--ob-ref-layer-raised);
 }
 
-/* Beside the Sidebar open over the content, it stands over that Sidebar's shadow on the same ground,
-   so the two read as one. */
+/* Beside the Sidebar open over the content, it stands over that Sidebar's shadow, so the two read as
+   one. */
 .rail[data-over-content] {
 	z-index: calc(var(--ob-ref-layer-raised) + 1);
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
 }
 
 /* The Sidebar's button while the list hides: in the mobile layout over the bar's top start, and
@@ -99,15 +95,16 @@ button.statusNoticeText {
 	z-index: var(--ob-ref-layer-raised);
 }
 
-/* The window's ground: the Sidebar, every Tab row and the File Bar's row of view toggles lie on it,
-   and what an Area shows stands on a sheet set into it, what its active Tab shows and the File Bar's
-   view alike. */
+/* The window's ground: every Tab row and the File Bar's row of view toggles lie on it, and what an
+   Area shows stands on a sheet set into it, what its active Tab shows and the File Bar's view alike.
+   The rail and the Sidebar beside it have grounds of their own, the same color unless the theme names
+   others. */
 .layout {
 	height: 100%;
 	min-height: 0;
 	/* The content's own layers stay under the sidebar overlay and the toggle. */
 	isolation: isolate;
-	background: var(--ob-sys-color-surface-subtle);
+	background: var(--ob-sys-color-surface-ground);
 }
 
 .root[data-rail] > .layout {
@@ -116,10 +113,8 @@ button.statusNoticeText {
 }
 
 /* A narrow window: the sidebar opens at full height over the content, which keeps its size, as the
-   TUI's overlay does. Nothing dims; the transparent scrim only takes the click that closes it.
-   The sidebar's light tint is translucent, so the overlay lays it on the surface the docked sidebar
-   sits on; without it, the Tab Strip and the terminal's text show through. Both start after the rail,
-   whose tiles stay in reach. */
+   TUI's overlay does. Nothing dims; the transparent scrim only takes the click that closes it. Both
+   start after the rail, whose tiles stay in reach. */
 .sidebarScrim {
 	position: absolute;
 	inset-block: 0;
@@ -134,34 +129,22 @@ button.statusNoticeText {
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	width: var(--ob-comp-workbench-sidebar-overlay-inline-size);
-	background: var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-sidebar);
 	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
-/* Over the content the Sidebar brings the ground's tint with it; filling the window, the tint lies
-   under the rail beside it too. */
 .sidebarOverlay > .leftPanel,
 .sidebarFill > .leftPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
 }
 
-.sidebarOverlay > .leftPanel {
-	background: var(--ob-sys-color-surface-subtle);
-}
-
-.sidebarFill {
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
-}
-
 /* Without room to dock, the File Bar opens over the terminal area at its own place in the layout, at
-   its own width, below the Tab bar, as the sidebar opens over the content, on the same surface, so
-   nothing beneath shows through. It may take the part of the root between its inline start and end:
-   from its place towards the other side, as far as the terminal area reaches. */
+   its own width, below the Tab bar, as the sidebar opens over the content, on the window's ground: its
+   row and its view lie on that one surface, with no sheet inside it. It may take the part of the root
+   between its inline start and end: from its place towards the other side, as far as the terminal area
+   reaches. */
 .fileBarScrim {
 	position: absolute;
 	inset: 0;
@@ -181,7 +164,7 @@ button.statusNoticeText {
 				var(--ob-comp-workbench-file-bar-overlay-inline-end)
 		)
 	);
-	background: var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-ground);
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
@@ -237,13 +220,10 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 	padding-inline-start: var(--ob-ref-space-0);
 }
 
-/* Over the terminal area the File Bar brings the ground's tint with it, on the raised surface that
-   holds it: its row and its view lie on that one surface, with no sheet inside it. */
 .fileBarOverlay .fileBarPanel,
 .fileBarFill .fileBarPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
-	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* The mobile layout: the sidebar list or the File Bar fills the window and covers the terminal
@@ -254,7 +234,10 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
-	background-color: var(--ob-sys-color-surface-raised);
+}
+
+.fileBarFill {
+	background: var(--ob-sys-color-surface-ground);
 }
 
 /* Touch sizes (D19): the sidebar button's 44 px target fills the row's corner, so its 36 px fill
@@ -352,10 +335,12 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 	min-width: 0;
 }
 
-/* Docked, the Sidebar lies on the window's ground. */
+/* The Sidebar's own ground, under its part of the window's title row as well. */
 .leftPanel {
 	overflow: hidden;
 	position: relative;
+	background: var(--ob-sys-color-surface-sidebar);
+	color: var(--ob-sys-color-text-primary);
 }
 
 /* The file overlay's focus region adds no box, so the overlay lies over the Workbench root. */
@@ -465,9 +450,8 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 /* The Sidebar's edge is the ground between its rows and what stands beside them: the rows' 8 px end
    inset and the 2 px a sheet keeps from the Sidebar. The element is that channel and the group takes
    it as the target as it is, so the edge never lies over a row, a Tab or a sheet, and it takes no
-   room of its own. The pointer's shape alone says it moves; its line runs down the channel only
-   with focus. The list's scrollbar stands in the same channel, over the edge, and takes its own
-   presses. */
+   room of its own. The pointer's shape alone says it moves; a line runs down the channel only with
+   focus. The list's scrollbar stands in the same channel, over the edge, and takes its own presses. */
 .sidebarEdge {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
@@ -481,25 +465,24 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 	content: none;
 }
 
-.sidebarEdge::before {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: var(--ob-ref-space-1);
-	width: var(--ob-ref-border-width-default);
-	background: transparent;
-	content: '';
-}
-
 /* Focused, the edge takes ← and → in 10 px steps; a double-click returns it to 250 px. Its line is
-   the one sign of focus, with no ring around the channel. */
+   the one sign of focus, with no ring around the channel, and the Sidebar draws it, on whose ground
+   it stands. */
 .sidebarEdge:focus-visible {
 	outline: none;
 	box-shadow: none;
 }
 
-.sidebarEdge:focus-visible::before {
+[data-slot='resizable-panel']:has(+ .sidebarEdge:focus-visible) .leftPanel::after {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: calc(var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
+	z-index: var(--ob-ref-layer-raised);
+	width: var(--ob-ref-border-width-default);
 	background: var(--ob-sys-color-border-focus);
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-focus);
+	content: '';
+	pointer-events: none;
 }
 
 /* A docked Area of Tabs: its Tab row, on the window's ground, over the sheet that holds what its

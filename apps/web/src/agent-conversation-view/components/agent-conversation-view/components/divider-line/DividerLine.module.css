@@ -70,7 +70,7 @@
 .summary {
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-surface-subtle);
+	background: var(--ob-sys-color-surface-code);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }

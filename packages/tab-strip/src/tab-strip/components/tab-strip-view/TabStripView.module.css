@@ -70,15 +70,12 @@
 	-webkit-user-select: none;
 	overflow: hidden;
 }
-/* A horizontal row has the tint of a side column: the ground its Tabs stand on, each on a surface of
-   its own, above the content the row belongs to. No line closes the row; the content's own edge does. */
+/* A horizontal row is the window's ground, on which its Tabs stand, each on a surface of its own,
+   above the content the row belongs to. No line closes the row; the content's own edge does. */
 .ct-tab-strip[data-orientation='horizontal'] {
 	width: 100%;
 	height: var(--ob-comp-tab-strip-length-36);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
+	background-color: var(--ob-sys-color-surface-ground);
 }
 .ct-horizontal-contents {
 	position: absolute;
@@ -783,12 +780,12 @@
 	pointer-events: none;
 }
 /* The active Tab, or the header of the folded group that holds it, is the one raised surface of its
-   row: the nearest surface, with the hairline and the shadow of what is current. It stands among
-   the other Tabs, level with them, and the content's own edge runs on under the row. A host with
-   several rows tells the row the keys act on apart by flattening the others' active Tabs. */
+   row, with the surface, the hairline and the shadow of what is current. It stands among the other
+   Tabs, level with them, and the content's own edge runs on under the row. A host with several rows
+   tells the row the keys act on apart by flattening the others' active Tabs. */
 .ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface,
 .ct-group-header[data-orientation='horizontal'][data-active] .ct-group-header__surface {
-	background-color: var(--ob-sys-color-surface-overlay);
+	background-color: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current);
 }
 .ct-group-header__chip {
@@ -1256,7 +1253,7 @@
 }
 /* The active Tab is the one raised surface of the list, as it is of a row. */
 .ct-tab[data-orientation='vertical'][data-active] .ct-tab__background {
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current-inset);
 }
 .ct-tab-strip:not([data-dragging])

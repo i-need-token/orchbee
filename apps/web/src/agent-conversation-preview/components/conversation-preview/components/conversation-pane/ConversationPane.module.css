@@ -16,7 +16,7 @@
 	inline-size: 100%;
 	max-inline-size: var(--ob-comp-agent-conversation-preview-width);
 	min-block-size: 0;
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 /* The conversation takes the frame's height below the strip. */

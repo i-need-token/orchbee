@@ -25,7 +25,7 @@
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-surface-subtle);
+	background: var(--ob-sys-color-surface-code);
 }
 
 .pending {

@@ -1,10 +1,15 @@
 /* A code block of an Agent's message: a header with its language and copy button that stays in
    sight while the block scrolls by, and code that scrolls sideways rather than wrapping. The header
-   lies over the canvas, since it stands over the code as that scrolls under it. */
+   lies over what the message stands on, the conversation or a card, since it stands over the code as
+   that scrolls under it. */
 .root {
 	margin-block-end: var(--ob-ref-space-4);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-code);
+}
+
+[data-in-card] .root {
 	background: var(--ob-sys-color-surface-subtle);
 }
 
@@ -22,7 +27,12 @@
 	border-start-start-radius: var(--ob-ref-radius-sm);
 	border-start-end-radius: var(--ob-ref-radius-sm);
 	background:
-		linear-gradient(var(--ob-sys-color-surface-subtle) 0 0), var(--ob-sys-color-surface-canvas);
+		linear-gradient(var(--ob-sys-color-surface-code) 0 0), var(--ob-sys-color-surface-conversation);
+}
+
+[data-in-card] .header {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-subtle) 0 0), var(--ob-sys-color-surface-composer);
 }
 
 /* The language takes the room before the copy button, and what the button says of a failed copy

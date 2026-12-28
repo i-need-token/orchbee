@@ -312,11 +312,20 @@ layout space for an outer indicator.
 | `--ob-sys-color-border-default`         | `#141414 @ 10%` | Standard control outline or panel boundary            |
 | `--ob-sys-color-border-strong`          | `#141414 @ 18%` | Field under the pointer, or a stronger boundary       |
 | `--ob-sys-color-border-focus`           | `#0d6a7d`       | Keyboard focus, and a field that has the keys         |
+| `--ob-sys-color-border-rail`            | `#141414 @ 7%`  | Between the rail and the Sidebar                      |
 | `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Page and content background, and the shell's sheets   |
 | `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Mask over the panes that a visual selection offers    |
 | `--ob-sys-color-surface-raised`         | `#fcfcfc`       | Persistent panel above the canvas                     |
 | `--ob-sys-color-surface-overlay`        | `#fcfcfc`       | Menu, popover, dialog, or temporary floating surface  |
-| `--ob-sys-color-surface-subtle`         | `#f3f1ed`       | Window ground, quiet grouped card, or inset region    |
+| `--ob-sys-color-surface-subtle`         | `#f3f1ed`       | Quiet grouped card, or inset region                   |
+| `--ob-sys-color-surface-ground`         | `#f3f1ed`       | The window's ground: rows of Tabs, between the sheets |
+| `--ob-sys-color-surface-rail`           | `#f3f1ed`       | The rail                                              |
+| `--ob-sys-color-surface-sidebar`        | `#f3f1ed`       | The Sidebar, with its part of the title row           |
+| `--ob-sys-color-surface-current`        | `#fcfcfc`       | What is current on one of those three                 |
+| `--ob-sys-color-surface-conversation`   | `#fcfcfc`       | The sheet a conversation lies on                      |
+| `--ob-sys-color-surface-message`        | `#f3f1ed`       | The person's bubble on that sheet                     |
+| `--ob-sys-color-surface-composer`       | `#fcfcfc`       | The box the person writes in, and a card in it        |
+| `--ob-sys-color-surface-code`           | `#f3f1ed`       | Code, output and changed files on that sheet          |
 | `--ob-sys-color-surface-hovered`        | `#141414 @ 8%`  | Hover feedback for a neutral interactive region       |
 | `--ob-sys-color-surface-selected`       | `#141414 @ 11%` | Current or selected neutral region within a sheet     |
 | `--ob-sys-color-surface-selected-hover` | `#141414 @ 14%` | Hover feedback for an already selected neutral region |
@@ -327,31 +336,39 @@ its own, so it shows alike on the ground, on a sheet and on an overlay: in a dar
 the lightest of the three, and a gray that shows on the ground vanishes on it.
 
 On the window's ground, what is current is raised instead: a Sidebar row, a row's active Tab, and the
-toggle of the File Bar's current view take `--ob-sys-color-surface-overlay` with
+toggle of the File Bar's current view take `--ob-sys-color-surface-current` with
 `--ob-sys-shadow-current`, and the pointer changes nothing on it. A list has one raised place, and so
 does the rail: the tile of what the Sidebar lists. The rows of Tabs and the File Bar's row of toggles
 share one, where the keys are: the active Tab of the row the keys act on, or the toggle of the
 current view while the keys are in the File Bar. What is current in each other row lies flat: no
 fill, an outline in `--ob-sys-color-border-default`, and the ink of what is not current beside it.
 
-The window is one ground, `--ob-sys-color-surface-subtle`, which the rail, the Sidebar, every Tab row,
-and the File Bar's row of view toggles lie on, and what an Area shows stands on a sheet set into it:
-what its active Tab shows, and the docked File Bar's active view alike, wherever the layout puts
-the File Bar. Every sheet is the same sheet: `--ob-comp-workbench-sheet-inset` from its Area's
-sides and foot, under the row, with the same corners and shadow, so two sheets stand the same
-distance apart whatever they show. Where the File Bar opens over the layout or fills the window,
-the raised surface it brings holds its row and its view, with no sheet inside it. Regions on the
-ground have no line between them but one, the hairline that parts the rail from the list it switches
-while that list shows. The pointer's shape alone marks a resize edge under the pointer and during a
-drag: its line shows only with keyboard focus. Each shadow has one use:
-`--ob-sys-shadow-sheet` lifts a sheet off the ground,
+The window has one ground, `--ob-sys-color-surface-ground`, which every Tab row and the File Bar's
+row of view toggles lie on, and what an Area shows stands on a sheet set into it: what its active
+Tab shows, and the docked File Bar's active view alike, wherever the layout puts the File Bar. The
+rail and the Sidebar have colors of their own, `--ob-sys-color-surface-rail` and
+`--ob-sys-color-surface-sidebar`, which are the ground's unless the theme names others. Every sheet
+is the same sheet: `--ob-comp-workbench-sheet-inset` from its Area's sides and foot, under the row,
+with the same corners and shadow, so two sheets stand the same distance apart whatever they show.
+Where the File Bar opens over the layout or fills the window, the ground it brings holds its row and
+its view, with no sheet inside it. Regions on the ground have no line between them but one, the
+hairline in `--ob-sys-color-border-rail` that parts the rail from the list it switches while that
+list shows; under a theme whose two colors part them it does not show. The pointer's shape alone
+marks a resize edge under the pointer and during a drag: its line shows only with keyboard focus.
+Each shadow has one use: `--ob-sys-shadow-sheet` lifts a sheet off the ground,
 `--ob-sys-shadow-current` what is current on the ground, with `--ob-sys-shadow-current-inset` where
-a list's rows touch and the hairline must lie inside the row, over the ground's color so that it is
-the same line on every side, `--ob-sys-shadow-raised` other
-persistent raised content, `--ob-sys-shadow-overlay` temporary overlays, and
-`--ob-sys-shadow-dialog` Dialogs.
-The sheet and current shadows carry their own hairline, so their owner adds no border. A shadow
-does not replace the correct surface or border role.
+a list's rows touch and the hairline must lie inside the row, over the Sidebar's color so that it is
+the same line on every side, `--ob-sys-shadow-raised` other persistent raised content,
+`--ob-sys-shadow-overlay` temporary overlays, and `--ob-sys-shadow-dialog` Dialogs.
+The sheet and current shadows carry their own hairline, so their owner adds no border. A shadow does
+not replace the correct surface or border role.
+
+A conversation's sheet is `--ob-sys-color-surface-conversation`, under its Panel's title row too. On
+that sheet the person's bubble takes `--ob-sys-color-surface-message`, the input box and a card in
+it `--ob-sys-color-surface-composer`, and code, output and changed files
+`--ob-sys-color-surface-code`. A theme sets each of the three apart from that sheet alone, so on
+another surface, such as a card, a fill is `--ob-sys-color-surface-subtle`, which shows on a panel
+and on what is raised.
 
 Default Dialog and Alert Dialog containers use the shared `480px` width, constrained by the
 viewport, and the dialog shadow instead of an outer outline. Their action footers remain on the same
@@ -427,11 +444,11 @@ built on them takes the numbers below from them and restates none.
   turns something on keeps its picture and its name, and stands on the selected surface while it
   is on.
 
-A list keeps the same row, tile and marks on every surface, with its own distance from the edges
-of that surface: on a sheet, as the docked File Bar's and a Panel's, on the surface the File Bar
-brings where it opens over the layout or fills the window, which has the ground's tint, and in a
-popup. What a list draws over its own rows, its sticky rows and a row held by a drag, paints the
-color of the surface the list stands on, so no row shows through it.
+A list keeps the same row, tile and marks on every surface, with its own distance from the edges of
+that surface: on a sheet, as the docked File Bar's and a Panel's, on the ground the File Bar brings
+where it opens over the layout or fills the window, and in a popup. What a list draws over its own
+rows, its sticky rows and a row held by a drag, paints the color of the surface the list stands on,
+so no row shows through it.
 
 ## Actions and status
 

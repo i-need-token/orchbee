@@ -5,7 +5,7 @@
 	min-height: 0;
 	flex: 1;
 	flex-direction: column;
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 .status {

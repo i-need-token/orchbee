@@ -1,16 +1,11 @@
-/* Fills the window over the bar and the terminal, on the sidebar list's surface, which its strip
-   shares. */
+/* Fills the window over the bar and the terminal, on the window's ground, which its strip shares. */
 .root {
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	flex-direction: column;
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
+	background: var(--ob-sys-color-surface-ground);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 }

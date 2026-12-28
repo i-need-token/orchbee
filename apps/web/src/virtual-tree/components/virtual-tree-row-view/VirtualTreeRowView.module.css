@@ -100,8 +100,7 @@
 .row[data-reorder]:not([data-reorder='shifted'])::before {
 	background:
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
-		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
-		var(--ob-sys-color-surface-raised);
+		var(--ob-sys-color-surface-ground);
 }
 
 [role='tree'][data-surface='sheet'] .row[data-reorder]:not([data-reorder='shifted'])::before {

@@ -15,6 +15,12 @@
 	color: var(--ob-sys-color-text-muted);
 }
 
+/* On the conversation's own ground inline code has the fill of its code blocks; in a card it keeps
+   the quiet one that the preview shows. */
+.root:not([data-in-card]) :not(pre) > code {
+	background: var(--ob-sys-color-surface-code);
+}
+
 .root > :first-child {
 	margin-block-start: 0;
 }

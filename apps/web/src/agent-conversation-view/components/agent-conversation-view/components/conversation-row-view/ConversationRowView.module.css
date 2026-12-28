@@ -147,7 +147,7 @@
 	block-size: var(--ob-ref-size-control-md);
 	padding-block: 0;
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 .row[data-sticky] > .column {

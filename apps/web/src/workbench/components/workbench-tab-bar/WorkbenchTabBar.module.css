@@ -27,9 +27,7 @@
 	display: flex;
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
-	background:
-		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
-		var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-ground);
 }
 
 .trailingPlaces {

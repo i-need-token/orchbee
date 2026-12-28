@@ -40,7 +40,7 @@ export function CardMarkdown({ text }: CardMarkdownProps): ReactNode {
 	if (Markdown === null) return <p className={styles['plain']}>{text}</p>;
 	return (
 		<div className={styles['root']}>
-			<Markdown folding={folding} ports={messagePorts} text={text} writing={false} />
+			<Markdown folding={folding} inCard ports={messagePorts} text={text} writing={false} />
 		</div>
 	);
 }

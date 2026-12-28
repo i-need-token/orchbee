@@ -23,7 +23,7 @@
 	gap: var(--ob-ref-space-0-5);
 	padding-block: var(--ob-ref-space-1);
 	padding-inline: var(--ob-ref-space-2);
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 /* One change after another to the same file, a little apart. */

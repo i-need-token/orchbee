@@ -325,9 +325,8 @@ is 4 ms.
   one between two Areas. What stands in the views' place, while they load, cannot load, or the
   Workspace's machine was deleted, stands on the same sheet. Opened over the terminal area the File
   Bar starts below the Tab row, and there and filling the window its row and its view lie on the
-  one raised surface it brings, in the ground's tint, with no sheet inside it. The Sidebar keeps
-  its own top row and resize edge from the window's top to its bottom, and lies on the window's
-  ground.
+  window's ground, which it brings with it, with no sheet inside it. The Sidebar keeps its own top
+  row and resize edge from the window's top to its bottom.
 - The view toggles sit in the toggles row as tabs, so none reads as a second File Bar button. The
   current view's is raised, as an Area's active Tab is, only while the keys are in the File Bar,
   and every row's active Tab lies flat meanwhile; otherwise it lies flat, as the active Tab of a

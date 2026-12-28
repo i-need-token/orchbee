@@ -47,7 +47,7 @@ function drawn(row: AgentScreenRow): readonly ReactNode[] {
 		let ground = background === undefined ? undefined : cssColor(background);
 		if (inverse === true) {
 			[ink, ground] = [
-				ground ?? 'var(--ob-sys-color-surface-canvas)',
+				ground ?? 'var(--ob-sys-color-surface-conversation)',
 				ink ?? 'var(--ob-sys-color-text-muted)',
 			];
 		}

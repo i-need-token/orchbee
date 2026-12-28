@@ -146,7 +146,7 @@
    lies inside the row's box, so the Workspace's row above the first Agent hides none of it. */
 .row[data-current],
 .row[data-current]:hover {
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current-inset);
 	color: var(--ob-sys-color-text-primary);
 }

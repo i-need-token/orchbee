@@ -216,7 +216,7 @@ export function WorkbenchPanel({
 	// conversation, or the terminal. The conversation takes the main terminal's place, which leaves
 	// this window's view of the terminal; the terminal keeps running at its size.
 	let primary: React.ReactNode = null;
-	let drawsTerminal = false;
+	let surface: 'conversation' | 'terminal' | undefined;
 	if (content !== null) {
 		const mainAutoFocus =
 			content.activeChildPresentationId === null &&
@@ -229,6 +229,7 @@ export function WorkbenchPanel({
 				? terminalFocusRequest.sequence
 				: 0;
 		if (startShown && conversations !== undefined && starts !== undefined) {
+			surface = 'conversation';
 			primary = (
 				<PanelAgentStart
 					autoFocus={mainAutoFocus}
@@ -250,6 +251,7 @@ export function WorkbenchPanel({
 			conversations !== undefined &&
 			conversationAgent !== undefined
 		) {
+			surface = 'conversation';
 			primary = (
 				<PanelConversation
 					agent={conversationAgent}
@@ -265,7 +267,7 @@ export function WorkbenchPanel({
 				/>
 			);
 		} else {
-			drawsTerminal = true;
+			surface = 'terminal';
 			primary = renderTerminal(
 				content.primaryPresentation,
 				'primary',
@@ -297,7 +299,7 @@ export function WorkbenchPanel({
 			data-inactive={isInactive || undefined}
 			data-panel-id={panel.id}
 			data-slot='workbench-panel'
-			data-surface={drawsTerminal ? 'terminal' : undefined}
+			data-surface={surface}
 			data-under-row={
 				(view.activeTab !== null && firstPanel(view.activeTab.root)?.id === panel.id) || undefined
 			}

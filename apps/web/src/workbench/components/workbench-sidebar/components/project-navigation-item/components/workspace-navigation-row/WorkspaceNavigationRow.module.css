@@ -12,19 +12,17 @@
 
 /* While its Agent rows scroll beneath it, the Workspace's row stays at the top of the list, so the
    list always names whose Agents it shows, until the Workspace's last row pushes it away. It paints
-   the sidebar's own surface, the subtle tint over the raised surface, under the row's fill: across
-   the list's whole width, its 8 px side insets included, so a raised row passing beneath is covered
-   to the ends of its shadow, and 4 px above the row, so the row at the top keeps that from the
-   list's edge. Those 4 px lie in the room above the Workspace, so no row moves for them. */
+   the sidebar's own surface under the row's fill: across the list's whole width, its 8 px side insets
+   included, so a raised row passing beneath is covered to the ends of its shadow, and 4 px above the
+   row, so the row at the top keeps that from the list's edge. Those 4 px lie in the room above the
+   Workspace, so no row moves for them. */
 .head {
 	position: sticky;
 	top: 0;
 	z-index: var(--ob-ref-layer-sticky);
 	margin: calc(-1 * var(--ob-ref-space-1)) calc(-1 * var(--ob-ref-space-2)) 0;
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2) 0;
-	background:
-		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
-		var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-sidebar);
 }
 
 /* A leading column, the Agent rows' state column, starts where the heading's text does, so the name
@@ -58,16 +56,15 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* Current is the one raised place of the list: the nearest surface, with the hairline and shadow of
-   what is current, as a row's active Tab has them, the hairline inside the row's box since the
-   list's rows touch. The pointer changes nothing on it. A current
-   Workspace whose current Agent row shows beneath it leaves that to the row, so one row alone is
-   raised; its lead icon stays primary. */
+/* Current is the one raised place of the list, with the surface, the hairline and the shadow of what
+   is current, as a row's active Tab has them, the hairline inside the row's box since the list's rows
+   touch. The pointer changes nothing on it. A current Workspace whose current Agent row shows beneath
+   it leaves that to the row, so one row alone is raised; its lead icon stays primary. */
 .row[data-current],
 .row[data-current]:hover,
 .row[data-current][data-popup-open],
 .row[data-current]:has(.tool[aria-expanded='true']) {
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current-inset);
 	color: var(--ob-sys-color-text-primary);
 }

@@ -1,6 +1,7 @@
 /* A change's lines: in a box on a quiet surface of their own, where a long change shown in full
    scrolls inside it, and flush in the card or the window that is there to read changes in, whose
-   edges they reach. */
+   edges they reach. In a card of the input box the box has the quiet fill of whatever is set into
+   one. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -17,6 +18,10 @@
 
 .diff:not([data-flush]) {
 	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-code);
+}
+
+[data-card] .diff:not([data-flush]) {
 	background: var(--ob-sys-color-surface-subtle);
 }
 

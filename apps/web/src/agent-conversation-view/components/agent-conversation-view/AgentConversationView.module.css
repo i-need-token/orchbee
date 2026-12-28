@@ -16,6 +16,7 @@
 	block-size: 100%;
 	outline: none;
 	container-type: size;
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 /* A conversation with nothing in it yet leaves the dock three fifths of the height, or more where
@@ -45,7 +46,6 @@
 	contain: size layout;
 	outline: none;
 	overflow-anchor: none;
-	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
 }

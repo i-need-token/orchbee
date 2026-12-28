@@ -10,9 +10,13 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
-/* A terminal's Panel is the terminal's color throughout, its title bar included. */
+/* A Panel is the color of what it shows throughout, its title bar included. */
 .root[data-surface='terminal'] {
 	background: var(--ob-comp-workbench-terminal-surface);
+}
+
+.root[data-surface='conversation'] {
+	background: var(--ob-sys-color-surface-conversation);
 }
 
 /* The terminals' area: the main terminal fills it, and the child terminal drawer lies over it. */

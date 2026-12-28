@@ -1,4 +1,4 @@
-/* The Tabs and then the title actions, in the tint of a docked row. No line closes the row: the
+/* The Tabs and then the title actions, on the ground of a docked row. No line closes the row: the
    content under it has a color of its own. */
 .row {
 	position: relative;
@@ -6,9 +6,7 @@
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	flex: none;
 	align-items: center;
-	background:
-		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
-		var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-ground);
 }
 
 /* Picture-in-picture says what it shows in its own title. The row keeps the size it has in the large

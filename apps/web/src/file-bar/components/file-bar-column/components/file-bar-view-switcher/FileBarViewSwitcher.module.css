@@ -48,7 +48,7 @@
    keys act on does, and every row's active Tab lies flat meanwhile: one place alone is raised
    among the window's rows. */
 .root[data-holds-keys] .tab[aria-selected='true'] {
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-icon-primary);
 }

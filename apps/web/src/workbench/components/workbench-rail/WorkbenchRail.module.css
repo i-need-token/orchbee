@@ -1,4 +1,4 @@
-/* On the window's ground, the surface of the list beside it. */
+/* On a ground of its own, the list's beside it unless the theme names another. */
 .root {
 	position: relative;
 	display: flex;
@@ -9,18 +9,20 @@
 	width: var(--ob-comp-workbench-rail-inline-size);
 	height: 100%;
 	padding-block-end: var(--ob-ref-space-1);
+	background: var(--ob-sys-color-surface-rail);
+	color: var(--ob-sys-color-text-primary);
 	user-select: none;
 }
 
 /* The line between the rail and the list beside it, as long as the sheets are high. It is no handle,
-   and it goes with the list. */
+   and it goes with the list. A theme whose rail has a color of its own shows none. */
 .root[data-list-beside]::after {
 	position: absolute;
 	inset-block: var(--ob-comp-workbench-horizontal-chrome-height)
 		calc(var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset));
 	inset-inline-end: 0;
 	width: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-border-rail);
 	content: '';
 	pointer-events: none;
 }

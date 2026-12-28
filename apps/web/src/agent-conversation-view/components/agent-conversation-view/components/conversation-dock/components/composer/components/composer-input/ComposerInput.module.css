@@ -37,7 +37,7 @@
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background:
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
-		var(--ob-sys-color-surface-overlay);
+		var(--ob-sys-color-surface-composer);
 	color: var(--ob-sys-color-text-primary);
 	pointer-events: auto;
 }

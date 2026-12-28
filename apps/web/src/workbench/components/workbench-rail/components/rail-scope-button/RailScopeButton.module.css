@@ -32,7 +32,7 @@
 }
 
 .root[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-overlay);
+	background: var(--ob-sys-color-surface-current);
 	box-shadow: var(--ob-sys-shadow-current);
 }
 
