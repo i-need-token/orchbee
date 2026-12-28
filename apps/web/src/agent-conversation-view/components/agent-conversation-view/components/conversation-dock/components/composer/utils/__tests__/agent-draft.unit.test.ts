@@ -18,4 +18,19 @@ describe("a text left in the Agent's own input box", () => {
 		expect(followAgentDraft(own, null, box).text).toBeNull();
 		expect(followAgentDraft(own, { text: '/model' }, box).text).toBeNull();
 	});
+
+	it('is forgotten once the Agent’s box is empty, so that the same words may come back as news', () => {
+		const taken = followAgentDraft(
+			keptCopy(null),
+			{ text: 'fix the cart' },
+			{ empty: true, text: '' },
+		);
+		const dropped = followAgentDraft(
+			taken.copy,
+			{ text: 'fix the cart' },
+			{ empty: true, text: '' },
+		);
+		expect(dropped.copy.had).toBe('fix the cart');
+		expect(followAgentDraft(dropped.copy, null, { empty: true, text: '' }).copy.had).toBeNull();
+	});
 });

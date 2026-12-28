@@ -10,7 +10,10 @@ export interface AgentDraftCopy {
 	 * person's own words, so that it comes into the box once.
 	 */
 	readonly met: string | null;
-	/** The Agent's text the box had last, which the person has gone on with or dropped since. */
+	/**
+	 * The Agent's text the box had last, which the person has gone on with or dropped since, for as long
+	 * as the Agent's own box may hold it.
+	 */
 	readonly had: string | null;
 }
 
@@ -60,10 +63,12 @@ export function followAgentDraft(
 	box: Box,
 ): { readonly copy: AgentDraftCopy; readonly text: string | null } {
 	const follows = copy.copied !== null && box.text === copy.copied;
-	if (held === null || held === undefined) {
+	if (held === undefined) return { copy: next(copy, { copied: null, met: null }), text: null };
+	if (held === null) {
 		return {
-			copy: next(copy, { copied: null, met: null }),
-			text: held === null && follows ? '' : null,
+			// The same words may come back from there later, as a message that waited, and are news then.
+			copy: next(copy, { copied: null, had: null, met: null }),
+			text: follows ? '' : null,
 		};
 	}
 	if (held.text === null) return { copy: next(copy, { copied: null }), text: null };
