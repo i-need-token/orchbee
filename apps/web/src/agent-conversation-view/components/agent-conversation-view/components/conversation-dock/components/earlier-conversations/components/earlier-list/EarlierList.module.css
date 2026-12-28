@@ -57,7 +57,7 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
-/* A hair between the rows, where the raised one's edge shows. */
+/* A hair between the rows, so that the current one's fill and the highlight's stay apart. */
 .group {
 	display: flex;
 	flex-direction: column;

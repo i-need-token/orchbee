@@ -11,14 +11,19 @@
 	cursor: default;
 }
 
-/* The conversation that shows is raised as whatever is current in the shell is. */
-.root[data-current] {
-	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: var(--ob-sys-shadow-current);
+.root[data-highlighted] {
+	background: var(--ob-sys-color-surface-hovered);
 }
 
-.root[data-highlighted] {
-	background: var(--ob-sys-color-action-secondary-hover);
+/* The conversation that shows is filled a step above the highlight, so it reads as current wherever
+   the pointer or the keys are. Raised, as what is current on the window's ground is, it would hardly
+   show: a menu has the raised surface's own color. */
+.root[data-current] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.root[data-current][data-highlighted] {
+	background: var(--ob-sys-color-surface-selected-hover);
 }
 
 .option {
@@ -54,6 +59,10 @@
 	color: var(--ob-sys-color-text-secondary);
 }
 
+.root[data-current] .title {
+	font: var(--ob-sys-typography-label-md);
+}
+
 .said {
 	margin-block-end: var(--ob-ref-space-0-5);
 	color: var(--ob-sys-color-text-muted);
@@ -76,9 +85,8 @@
 	white-space: nowrap;
 }
 
-/* On the highlight's wash the quietest ink would be too faint to read. */
-.root:is([data-current], [data-highlighted]) .age,
-.root[data-highlighted] .said {
+/* On either wash the quietest ink would be too faint to read. */
+.root:is([data-current], [data-highlighted]) :is(.age, .said) {
 	color: var(--ob-sys-color-text-secondary);
 }
 

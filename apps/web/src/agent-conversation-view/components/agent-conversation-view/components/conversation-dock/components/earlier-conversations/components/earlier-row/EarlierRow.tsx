@@ -36,7 +36,7 @@ const messages = agentConversationNavigationMessages;
 
 /**
  * One of the Agent's conversations: its title with how long ago it was active, and under it what was
- * said there last. The one that shows is raised and says so in the age's place. Where the pointer or
+ * said there last. The one that shows is filled and says so in the age's place. Where the pointer or
  * the keys are, a button that opens the conversation in a new Tab lies over the age; on a touch screen
  * every row has it.
  */
