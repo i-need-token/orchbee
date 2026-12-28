@@ -208,16 +208,32 @@ impl<'a> Readiness<'a> {
 #[cfg(unix)]
 struct Readiness<'a> {
     endpoint: &'a std::path::Path,
-    /// The device and inode of the socket found before the start.
-    stale: Option<(u64, u64)>,
+    /// The socket found before the start.
+    stale: Option<SocketFile>,
+}
+
+/// A socket file's device and inode, and the second and nanosecond its status last changed. The
+/// inode alone does not name one socket: ext4, for one, gives a new file the inode that the removal
+/// of another just freed.
+#[cfg(unix)]
+type SocketFile = (u64, u64, i64, i64);
+
+#[cfg(unix)]
+fn socket_file(status: &std::fs::Metadata) -> SocketFile {
+    use std::os::unix::fs::MetadataExt;
+    (
+        status.dev(),
+        status.ino(),
+        status.ctime(),
+        status.ctime_nsec(),
+    )
 }
 
 #[cfg(unix)]
 impl<'a> Readiness<'a> {
     fn before(endpoint: &'a std::path::Path) -> std::io::Result<Self> {
-        use std::os::unix::fs::MetadataExt;
         let stale = match std::fs::symlink_metadata(endpoint) {
-            Ok(status) => Some((status.dev(), status.ino())),
+            Ok(status) => Some(socket_file(&status)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
@@ -230,9 +246,12 @@ impl<'a> Readiness<'a> {
             Ok(status) => Ok(status.file_type().is_socket()
                 && status.uid() == nix::unistd::geteuid().as_raw()
                 && status.mode() & 0o7777 == 0o600
-                && self.stale != Some((status.dev(), status.ino()))),
+                && self.stale != Some(socket_file(&status))),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
             Err(error) => Err(error),
         }
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests;
