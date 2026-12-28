@@ -505,6 +505,11 @@ export interface AgentConversationViewPorts {
 	readonly openLink: (href: string) => void;
 	/** The other way a web address opens; absent where the application has one way for every address. */
 	readonly otherLinkWay?: ((url: string) => LinkBarOtherWay) | undefined;
+	/**
+	 * Opens a web address in the person's own browser, where they are signed in, whatever they set for
+	 * links: a page the Agent has them sign in on.
+	 */
+	readonly openInBrowser: (url: string) => void;
 	/** Copies the address a link names; false where it could not, which the application says. */
 	readonly copyAddress: (address: string) => Promise<boolean>;
 	/**

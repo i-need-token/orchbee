@@ -297,7 +297,8 @@ way at once. Three decisions hold for both:
 
 What is there to open or show something does so at once, without the bar: a button that opens a file,
 a line of changes or a step that unfolds, a picture, and the header's pull request; so does each link
-in the preview of a Markdown file, as in VS Code.
+in the preview of a Markdown file, as in VS Code. The address an Agent has a person sign in on opens at
+once too, and always in the system browser, where their account is and which the Agent opens itself.
 
 ### Visual Panel selection modeling record
 

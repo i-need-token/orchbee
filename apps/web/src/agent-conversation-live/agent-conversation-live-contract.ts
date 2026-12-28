@@ -433,6 +433,7 @@ export type LiveConversationPorts = Pick<
 	| 'keepClear'
 	| 'offerInput'
 	| 'openFile'
+	| 'openInBrowser'
 	| 'openLink'
 	| 'otherLinkWay'
 	| 'pickFiles'

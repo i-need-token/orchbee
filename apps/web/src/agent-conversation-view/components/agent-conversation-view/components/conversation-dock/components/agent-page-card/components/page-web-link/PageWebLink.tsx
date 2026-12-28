@@ -12,8 +12,9 @@ interface PageWebLinkProps {
 }
 
 /**
- * A page on the web that a page of the Agent's points to, by its name. A bare address goes by its
- * host, and can be copied to open it in another browser, such as one that is signed in.
+ * A page on the web that a page of the Agent's points to, by its name. A bare address is one to sign
+ * in on: it goes by its host, opens in the person's own browser, where their account is, and can be
+ * copied to open it in another.
  */
 export function PageWebLink({ link: { href, label } }: PageWebLinkProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -24,7 +25,9 @@ export function PageWebLink({ link: { href, label } }: PageWebLinkProps): ReactN
 	const host = URL.canParse(href) ? new URL(href).host : href;
 	return (
 		<span className={styles['address']}>
-			<WebLink href={href}>{intl.formatMessage(messages.openSite, { host })}</WebLink>
+			<WebLink href={href} inBrowser>
+				{intl.formatMessage(messages.openSite, { host })}
+			</WebLink>
 			<CopyButton label={intl.formatMessage(messages.copyAddress)} text={() => href} />
 		</span>
 	);

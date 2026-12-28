@@ -149,6 +149,7 @@ export function useConversationMessagePorts(
 				};
 			},
 			openFile: (path, passages) => open({ passages, path }),
+			openInBrowser: (url) => openExternal?.(url),
 			openLink: (href) => {
 				const target = markdownLinkTarget(href);
 				if (target.kind === 'address') openAddress(target.address, 'main');

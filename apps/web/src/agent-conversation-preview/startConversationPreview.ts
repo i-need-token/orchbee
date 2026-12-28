@@ -59,6 +59,9 @@ export function startConversationPreview(view: Window): void {
 			return false;
 		}
 	};
+	const openAddress = (url: string): void => {
+		view.open(url, '_blank', 'noopener,noreferrer');
+	};
 	const messagePorts: PreviewMessagePorts = {
 		copyAddress: (address) => copy(address, projectedTerminalMessages.linkCopyFailed),
 		// A record names files of the computer it was written on, so a path is copied as it stands.
@@ -68,8 +71,9 @@ export function startConversationPreview(view: Window): void {
 			loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
 		// The page reads no files, so a file the person opens says so instead of doing nothing.
 		openFile: () => notice.say(agentConversationPreviewMessages.fileLinkUnopenable),
+		openInBrowser: openAddress,
 		openLink: (href) => {
-			if (WEB_ADDRESS.test(href)) view.open(href, '_blank', 'noopener,noreferrer');
+			if (WEB_ADDRESS.test(href)) openAddress(href);
 			else if (markdownLinkTarget(href).kind === 'path')
 				notice.say(agentConversationPreviewMessages.fileLinkUnopenable);
 		},

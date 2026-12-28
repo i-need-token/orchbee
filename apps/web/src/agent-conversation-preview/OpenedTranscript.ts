@@ -35,6 +35,7 @@ export type PreviewMessagePorts = Pick<
 	| 'copyPath'
 	| 'highlight'
 	| 'openFile'
+	| 'openInBrowser'
 	| 'openLink'
 	| 'revealFile'
 	| 'shortcutPlatform'
@@ -257,6 +258,7 @@ export class OpenedTranscript {
 			followConversation: (link, read) => this.#followConversation(link, read),
 			openConversation: (link, origin) => this.#openConversation(link, origin),
 			openFile: this.#messagePorts.openFile,
+			openInBrowser: this.#messagePorts.openInBrowser,
 			openLink: this.#messagePorts.openLink,
 			readContent: (reference) => this.#client.readContent(lines, reference.token),
 			revealFile: this.#messagePorts.revealFile,
