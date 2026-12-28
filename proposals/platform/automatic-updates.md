@@ -31,15 +31,18 @@ the **window self-update release** after it. Each is whichever release is ready 
    [compatibility window](#compatibility-counts-time), every release of the last 90 days, it
    behaves exactly the same.
 3. **Latest by default.** With automatic download on, a release reaches every running installation
-   within about an hour of its channel moving and installs in the background.
-4. **One click.** The Update control switches the window or TUI it sits in to the installed version
-   at once, on the same Session and at the same place. Terminals and Agents keep running.
+   within about an hour of its channel moving and downloads in the background.
+4. **One click, or none.** The Update control switches the window or TUI it sits in to the installed
+   version at once, on the same Session and at the same place. Terminals and Agents keep running.
+   Decided 2026-12-27: opening Orchbee, as after a computer restart, installs a downloaded version by
+   itself, so that what opens is the new one.
 5. **The Session follows.** The background Session moves to the new version by itself once no
    terminal runs. After P1 the same click also moves it, and terminals continue. From H4 of
    [Host handover](host-handover.md#phases), running terminals then move to the new Terminal Host.
 6. **Off still checks.** Decided 2026-12-27, in place of off meaning off. With automatic download
-   off, nothing is downloaded or installed until the person asks; the schedule goes on checking,
-   and a small dot is all that marks a newer version. `orchbee update` keeps working.
+   off, nothing is downloaded or installed until the person asks, which opening Orchbee is not; the
+   schedule goes on checking, and a small dot is all that marks a newer version. `orchbee update`
+   keeps working.
 
 The owner's reasons: releases come often so that fixes reach people quickly, and that works only if
 updating never costs them their running work. On 2026-11-15 the owner added that single upgrades and
@@ -122,6 +125,7 @@ borrows from.
 | 21  | A window installed by a release before the window self-update reaches the new layout only through that release's Setup or a moment when no window runs; its release notes say so, and nothing more is built | One Setup run per old window costs less than a migration tool                                                                                                                           | Chosen                                                                                           |
 | 22  | Before the idle move, the Server asks its Worker how many plugin jobs and configured commands still run, through a same-version read-only query; any failure of the query keeps the Session                 | A configured command runs in the Worker with no terminal, so nothing else shows it, and the move must never end a program                                                               | Chosen                                                                                           |
 | 23  | Server and Worker restart commits by one Session record write; the old Server takes back the store and replaces its Worker on any earlier failure; the Host gains no standby Worker session                 | The fewest parts that keep the old pair serving after any failed step; decision run of 2026-11-20                                                                                       | Chosen                                                                                           |
+| 24  | Opening Orchbee, Desktop's first window or a TUI beside no other Client, installs the ready version before the older one shows anything, and asks nothing; what a click would ask about waits for Update    | The owner's words: when they open Orchbee again, as after restarting the computer, the new version is already installed. A version is tried once, so no start is worse than before      | Decided 2026-12-27                                                                               |
 
 Nothing waits on the owner; each Chosen row stays open to a veto.
 
@@ -1104,13 +1108,14 @@ A click switches the Client it is in; other open Clients keep their own control.
   (`apps/desktop/src/main/server-connection/interpretServerStartAnswer.ts:67-77`), it exits with
   status 1 instead of showing the refusal, and the launcher starts the previous window version. The
   window never uses status 75; its relaunch is step 2.
-- A returning window: started with `--fallback-from=<version>`, it offers no Update for that
-  version while it runs, and a newer version as usual. Nothing is stored, so the next start through
-  the entry tries the active version again.
-- Ready, for the window: it runs from `desktop\versions\<its own version>\`, the window pointer's
-  active version is higher by SemVer precedence, and that version is not the one
-  `--fallback-from` named. A window that runs from anywhere else, such as a flat layout or a test
-  build's output folder, never shows the control.
+- A returning window: started with `--fallback-from=<version>`, it leaves that version to a press on
+  Update, and a newer version as usual. The next start through the entry tries the active version
+  again. A macOS application and an AppImage are no such entry and stay at the version that came
+  back, so Desktop [records the failed one](../../apps/desktop/docs/data-root.md#window-update-record)
+  and no opening of them goes on with it.
+- Ready, for the window: it runs from `desktop\versions\<its own version>\` and the window pointer's
+  active version is higher by SemVer precedence. A window that runs from anywhere else, such as a
+  flat layout or a test build's output folder, never shows the control.
 
 ### When the new Client cannot join
 
@@ -1131,6 +1136,24 @@ running Session, because that Session runs a release before slice 1 or one outsi
 - The `initiator-too-new` message keeps naming a Session stop only until P1b replaces it with
   Restart Session; a release-build `server stop` already asks the person to type the Session's
   name.
+
+### Opening Orchbee
+
+An opening is a person's action as a click is, so it installs a ready version too, with nobody asked
+and nothing downloaded. [Desktop](../../apps/desktop/README.md#opening-with-a-version-that-waits) and
+the [Client](../../apps/orchbee/docs/windows-cli-configuration.md#opening-orchbee-with-a-ready-version)
+own its rules; what decided them:
+
+- It never makes a start worse. Nothing to install costs no more than reading the store's records, no
+  step waits on the network, and every file is verified within a bound before anything moves. An
+  install that fails or is too slow opens the version there is, and that version waits for a click.
+- It asks nothing. Terminals that cannot be kept, a Session whose state cannot be told, a downgrade
+  the person made, and automatic download turned off leave the version to Update.
+- It comes before the first window or frame. A window that opened first would show the older version,
+  then go and come back; a further window, a reload and a relaunch are no openings.
+- The person did not see the card that comes with Update's sign, so the window's rail shows
+  afterwards, quietly, that Orchbee was updated and what is new. The TUI shows no release notes and
+  gets no such sign.
 
 ## How the Session moves
 
@@ -1185,21 +1208,25 @@ The TUI comes first, and the window follows it under the
   while it is available. It has no default key.
 - A failed background check, install, or fallback changes nothing on screen; the next hour retries,
   and `orchbee update` or the diagnostic bundle shows what went wrong.
+- After an [opening](#opening-orchbee) installed a version, a quiet door stands in the window sign's
+  place until the person has looked at what is new.
 - No operating-system notification, and no badge but the dot of a version that is only known: the
   person sees the control where they already look for Settings.
 
-| Text                   | `en-US`                                                                                                                                     | `zh-CN`                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Control                | Update                                                                                                                                      | 更新                                                                                                                         |
-| Tooltip                | Switch to Orchbee {version}. Terminals keep running.                                                                                        | 切换到 Orchbee {version}，终端继续运行。                                                                                     |
-| Window sign's name     | Update to Orchbee {version}                                                                                                                 | 更新到 Orchbee {version}                                                                                                     |
-| Window sign, running   | Updating Orchbee on {count} machines… / Downloading Orchbee {version}… {percent} / Installing the update… / Switching to Orchbee {version}… | 正在更新 {count} 台机器上的 Orchbee… / 正在下载 Orchbee {version}… {percent} / 正在安装更新… / 正在切换到 Orchbee {version}… |
-| Marked Settings door   | Settings, new version available                                                                                                             | 设置，有新版本                                                                                                               |
-| Waiting                | This update applies when no terminal is running.                                                                                            | 此更新将在没有终端运行时生效。                                                                                               |
-| TUI without a launcher | Run orchbee to open version {version}.                                                                                                      | 运行 orchbee 打开 {version} 版本。                                                                                           |
-| Setting                | Download updates automatically                                                                                                              | 自动下载更新                                                                                                                 |
-| Setting description    | When off, Orchbee still checks for new versions and marks Settings with a dot.                                                              | 关闭后仍会检查新版本，并在“设置”上显示小圆点。                                                                               |
-| TUI description        | When off, Orchbee only checks; Check for updates downloads.                                                                                 | 关闭后只检查新版本，点击“检查更新”才会下载。                                                                                 |
+| Text                   | `en-US`                                                                                                                                                              | `zh-CN`                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Control                | Update                                                                                                                                                               | 更新                                                                                                                         |
+| Tooltip                | Switch to Orchbee {version}. Terminals keep running.                                                                                                                 | 切换到 Orchbee {version}，终端继续运行。                                                                                     |
+| Window sign's name     | Update to Orchbee {version}                                                                                                                                          | 更新到 Orchbee {version}                                                                                                     |
+| Window sign, running   | Updating Orchbee on {count} machines… / Downloading Orchbee {version}… {percent} / Installing the update… / Switching to Orchbee {version}…                          | 正在更新 {count} 台机器上的 Orchbee… / 正在下载 Orchbee {version}… {percent} / 正在安装更新… / 正在切换到 Orchbee {version}… |
+| Marked Settings door   | Settings, new version available                                                                                                                                      | 设置，有新版本                                                                                                               |
+| Opening, after 1 s     | Updating to Orchbee {version}…                                                                                                                                       | 正在更新到 Orchbee {version}…                                                                                                |
+| Quiet door's name      | Updated to {version}                                                                                                                                                 | 已更新到 {version}                                                                                                           |
+| Waiting                | This update applies when no terminal is running.                                                                                                                     | 此更新将在没有终端运行时生效。                                                                                               |
+| TUI without a launcher | Run orchbee to open version {version}.                                                                                                                               | 运行 orchbee 打开 {version} 版本。                                                                                           |
+| Setting                | Download updates automatically                                                                                                                                       | 自动下载更新                                                                                                                 |
+| Setting description    | A downloaded version installs the next time Orchbee starts, or when you click Update. When off, Orchbee still checks for new versions and marks Settings with a dot. | 下载好的新版本会在 Orchbee 下次启动时安装，也可以点击“更新”立即安装。关闭后仍会检查新版本，并在“设置”上显示小圆点。          |
+| TUI description        | A downloaded version installs when Orchbee next starts, or on Update.                                                                                                | 下载好的新版本会在 Orchbee 下次启动时安装，也可点击“更新”。                                                                  |
 
 The copy is proposed for the owner's review before it ships. The TUI description is shorter in
 English because a Settings description fits 69 cells at 100 columns. The TUI tooltip needs one amendment
@@ -1280,8 +1307,8 @@ A Client never starts `orchbee update`:
 
 - `update.automatic`: boolean, default `true`, Server scope, under About in both Settings pages,
   applied at once like every setting. The Server reads it before each scheduled run. Off stops the
-  schedule's downloads, not its checks; a version installed by hand still shows the control.
-  Development builds ignore it.
+  schedule's downloads, not its checks, and what an [opening](#opening-orchbee) installs; a version
+  installed by hand still shows the control. Development builds ignore it.
 - `update.channel` stays file-only. Automatic runs follow the selected channel and never change it.
 - `orchbee update` stays and, from the window self-update release on, also installs the window part
   when `desktop\` exists, so a manual update leaves no older window behind. The `orchbee.update`
