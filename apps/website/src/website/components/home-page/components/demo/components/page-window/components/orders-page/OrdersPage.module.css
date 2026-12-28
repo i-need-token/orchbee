@@ -125,7 +125,7 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 .tag b {
-	color: var(--ob-sys-color-data-4);
+	color: var(--ob-sys-color-data-5);
 	font: var(--ob-sys-typography-label-sm-strong);
 }
 .tag i {

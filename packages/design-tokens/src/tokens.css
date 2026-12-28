@@ -6,6 +6,20 @@
 	--ob-ref-color-agent-error-light: #e1423e;
 	--ob-ref-color-agent-working-dark: #e5e5e5;
 	--ob-ref-color-agent-working-light: #383a42;
+	/* The colors a chart tells its series apart by, in Orchbee's own values and in this order: the
+	   accent's hue, honey, blue, coral, violet; each -on-light value is the light theme's. They are as
+	   strong as one another, and two that stand side by side stay apart for people who confuse red
+	   with green. */
+	--ob-ref-color-data-blue: #4081d2;
+	--ob-ref-color-data-blue-on-light: #3f7fd6;
+	--ob-ref-color-data-coral: #e57157;
+	--ob-ref-color-data-coral-on-light: #dc6547;
+	--ob-ref-color-data-honey: #ca8a10;
+	--ob-ref-color-data-honey-on-light: #d98f0b;
+	--ob-ref-color-data-teal: #33a9c0;
+	--ob-ref-color-data-teal-on-light: #0087a3;
+	--ob-ref-color-data-violet: #816dd2;
+	--ob-ref-color-data-violet-on-light: #7a63cf;
 	/* The colors of a path's Git state and of the history graph, in Orchbee's own values; each
 	   -on-light value is the light theme's. A state's color is as quiet as the muted text its letter
 	   stands beside, one lightness for all of them, so that no letter in a list is louder than the
@@ -884,11 +898,11 @@
 	--ob-sys-color-status-danger-text: var(--ob-ref-color-red-800);
 	--ob-sys-color-status-danger-text-hover: var(--ob-ref-color-red-900);
 	--ob-sys-color-status-danger-text-pressed: var(--ob-ref-color-red-950);
-	--ob-sys-color-data-1: var(--ob-ref-color-orange-600);
-	--ob-sys-color-data-2: var(--ob-ref-color-green-600);
-	--ob-sys-color-data-3: var(--ob-ref-color-blue-600);
-	--ob-sys-color-data-4: var(--ob-ref-color-violet-600);
-	--ob-sys-color-data-5: var(--ob-ref-color-red-600);
+	--ob-sys-color-data-1: var(--ob-ref-color-data-teal-on-light);
+	--ob-sys-color-data-2: var(--ob-ref-color-data-honey-on-light);
+	--ob-sys-color-data-3: var(--ob-ref-color-data-blue-on-light);
+	--ob-sys-color-data-4: var(--ob-ref-color-data-coral-on-light);
+	--ob-sys-color-data-5: var(--ob-ref-color-data-violet-on-light);
 	/* A file type's icon color: Seti's palette, as VS Code draws it on this polarity. */
 	--ob-sys-color-file-type-blue: var(--ob-ref-color-seti-blue-on-light);
 	--ob-sys-color-file-type-green: var(--ob-ref-color-seti-green-on-light);
@@ -1715,11 +1729,11 @@
 	--ob-sys-color-status-danger-text: var(--ob-ref-color-red-300);
 	--ob-sys-color-status-danger-text-hover: var(--ob-ref-color-red-200);
 	--ob-sys-color-status-danger-text-pressed: var(--ob-ref-color-red-100);
-	--ob-sys-color-data-1: var(--ob-ref-color-blue-400);
-	--ob-sys-color-data-2: var(--ob-ref-color-green-400);
-	--ob-sys-color-data-3: var(--ob-ref-color-orange-400);
-	--ob-sys-color-data-4: var(--ob-ref-color-violet-400);
-	--ob-sys-color-data-5: var(--ob-ref-color-red-400);
+	--ob-sys-color-data-1: var(--ob-ref-color-data-teal);
+	--ob-sys-color-data-2: var(--ob-ref-color-data-honey);
+	--ob-sys-color-data-3: var(--ob-ref-color-data-blue);
+	--ob-sys-color-data-4: var(--ob-ref-color-data-coral);
+	--ob-sys-color-data-5: var(--ob-ref-color-data-violet);
 	/* A file type's icon color: Seti's palette, as VS Code draws it on this polarity. */
 	--ob-sys-color-file-type-blue: var(--ob-ref-color-seti-blue);
 	--ob-sys-color-file-type-green: var(--ob-ref-color-seti-green);

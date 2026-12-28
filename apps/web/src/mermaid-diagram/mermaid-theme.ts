@@ -6,12 +6,20 @@ const THEME_ATTRIBUTES = ['data-color-theme', 'data-system-fonts', 'data-theme']
 const UNPARSED_FILL = '#010203';
 /** How much of a series color tints a part drawn under text. */
 const SERIES_TINT = 0.24;
+/** How much of the first series color is in a shape's fill, in that of a second kind, and in its outline. */
+const FILL_TINT = 0.1;
+const FILL_SECONDARY_TINT = 0.19;
+const BORDER_TINT = 0.48;
 /** Labels take the type of a message's text. */
 const LABEL_TYPOGRAPHY = '--ob-sys-typography-body-md';
 const FONT_FAMILY = '--ob-sys-font-family-sans';
 /** The label size where the typography does not read as a size in pixels. */
 const FALLBACK_FONT_SIZE = 14;
-const SERIES = [1, 2, 3, 4, 5].map((index) => `--ob-sys-color-data-${String(index)}`);
+const FIRST_SERIES = '--ob-sys-color-data-1';
+const SERIES = [
+	FIRST_SERIES,
+	...[2, 3, 4, 5].map((index) => `--ob-sys-color-data-${String(index)}`),
+];
 const LANES = [1, 2, 3, 4, 5].map((index) => `--ob-sys-color-git-graph-lane-${String(index)}`);
 
 /** The theme last read, for the attributes it was read under. */
@@ -75,11 +83,11 @@ function readTheme(
 	probe.style.font = style.getPropertyValue(LABEL_TYPOGRAPHY);
 	const values = {
 		background,
-		border: over('--ob-sys-color-border-strong'),
+		border: over(FIRST_SERIES, BORDER_TINT),
 		borderSubtle: over('--ob-sys-color-border-default'),
 		dark,
-		fill: over('--ob-sys-color-surface-hovered'),
-		fillSecondary: over('--ob-sys-color-surface-pressed'),
+		fill: over(FIRST_SERIES, FILL_TINT),
+		fillSecondary: over(FIRST_SERIES, FILL_SECONDARY_TINT),
 		fillTertiary: over('--ob-sys-color-surface-subtle'),
 		fontFamily: probe.style.fontFamily || style.getPropertyValue(FONT_FAMILY).trim(),
 		fontSize: pixels(probe.style.fontSize, Number.parseFloat(style.fontSize)) ?? FALLBACK_FONT_SIZE,

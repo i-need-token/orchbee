@@ -21,6 +21,15 @@ const GIT_SLOTS = 8;
 const SERIES_TINTS = 8;
 /** How much larger than its labels a chart's title is drawn. */
 const TITLE_STEP = 2;
+/**
+ * How large a chart is drawn: near the width of a message in a Panel beside others, so that its
+ * labels keep their size there, where Mermaid's own size would shrink them to two thirds.
+ */
+const CHART = { height: 320, width: 560 };
+/** An axis without the marks its labels make plain, and the space between the two. */
+const QUIET_AXIS = { axisLineWidth: 1, labelPadding: 8, showTick: false };
+/** The size of the numbers along a chart's values, a dozen of which stand close together. */
+const VALUE_FONT_SIZE = 12;
 
 const mermaid = createMermaid();
 // Text in a diagram can change none of these. Its links lead nowhere, and it names no image or
@@ -78,6 +87,7 @@ function themeConfig(theme: MermaidTheme): InitializeConfig {
 		darkMode: theme.dark,
 		fontFamily,
 		fontSize: theme.fontSize,
+		sankey: CHART,
 		theme: 'base',
 		themeVariables: {
 			actorBkg: fill,
@@ -134,6 +144,14 @@ function themeConfig(theme: MermaidTheme): InitializeConfig {
 			tertiaryTextColor: text,
 			textColor: text,
 			titleColor: text,
+		},
+		xyChart: {
+			...CHART,
+			// Each bar says its value, above it, where the eye already is.
+			showDataLabel: true,
+			showDataLabelOutsideBar: true,
+			xAxis: QUIET_AXIS,
+			yAxis: { ...QUIET_AXIS, labelFontSize: VALUE_FONT_SIZE, showAxisLine: false },
 		},
 	};
 }

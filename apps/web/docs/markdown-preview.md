@@ -79,7 +79,10 @@ policy needs nothing new: the worker is a script from the page's origin, and `im
 `data:` images.
 
 The worker draws in Mermaid's base theme, with values read from the page's tokens, and every diagram
-draws again when the appearance changes. Mermaid derives colors only from values it can compute,
+draws again when the appearance changes. Shapes are tinted with the first of the data colors, and a
+chart tells its series apart by all five, so a diagram follows the color scheme. A bar chart and a
+flow of amounts are drawn 560 px wide, near the width of a message, rather than at Mermaid's 700 or
+600: an image narrower than it was drawn shrinks its labels too. Each bar says its value above it. Mermaid derives colors only from values it can compute,
 such as hex, `rgb()` and `hsl()` ones; from an `oklch()` or `color-mix()` token it would derive from
 its own theme's colors, so a canvas turns each token into sRGB first. An image's SVG sets text only
 in fonts installed on the system, never in a font the page loads: diagrams take the product's type
