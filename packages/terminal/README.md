@@ -747,6 +747,12 @@ pending; an answer of false keeps it from showing, opening, or reaching product 
 or a missing path is no link, while true or null shows it. An answer holds until the pointer leaves
 that link, and a link reached again is asked about again.
 
+A caller may pass `hoverFileLink` to look into a file while the pointer rests on its link. The
+terminal tells it of the shown file link the pointer went to, with the link's edges in the window, and
+calls what it returned once the pointer is off that link, the link stops showing as one, or its rows
+change or move on screen. A link that content or scrolling brings under a resting pointer is told of
+only as the pointer moves again, since nobody went to it. The terminal draws nothing for it.
+
 An unquoted path ends at a space unless a backslash escapes it, as in `My\ Docs/a.md`. A path that
 starts at a root, a drive, `~/`, `./`, `../`, or `file://` may also contain single spaces when it
 ends in a file name whose extension starts with a letter. It ends at the first such name, and a word

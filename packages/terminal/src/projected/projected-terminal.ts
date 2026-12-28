@@ -550,6 +550,12 @@ export interface ProjectedTerminalOptions {
 	 * answer is not false. Without it every permitted file link shows.
 	 */
 	readonly probeFileLink?: ProjectedTerminalFileLinkProbe;
+	/**
+	 * Told of the file link the pointer went to and rests on, for a look into the file; what it returns
+	 * is called once the pointer is off the link or the link's rows changed. A link that content or
+	 * scrolling brings under a resting pointer is told of only as the pointer moves again.
+	 */
+	readonly hoverFileLink?: (hover: ProjectedTerminalFileLinkHover) => () => void;
 	readonly port: ProjectedTerminalCommandPort;
 	/** Previously painted, display-only state. It never participates in Host acknowledgement. */
 	readonly presentationSnapshot?: ProjectedTerminalPresentationSnapshot | undefined;
@@ -638,6 +644,24 @@ export type ProjectedTerminalFileLinkProbe = (
 	target: ProjectedTerminalFileLinkTarget,
 	signal: AbortSignal,
 ) => Promise<boolean | null>;
+
+/** The file link the pointer rests on. */
+export interface ProjectedTerminalFileLinkHover {
+	/**
+	 * Its edges in the window's pixels: from the top of its first row on screen to the bottom of its
+	 * last, and across the piece of it on the pointer's row.
+	 */
+	readonly box: {
+		readonly bottom: number;
+		readonly left: number;
+		readonly right: number;
+		readonly top: number;
+	};
+	/** How far across the window the pointer is. */
+	readonly pointerX: number;
+	readonly root: HTMLElement;
+	readonly target: ProjectedTerminalFileLinkTarget;
+}
 
 export interface ProjectedTerminalActionContextRequest {
 	readonly clientX: number;
@@ -930,6 +954,23 @@ interface ProjectedFileLinkProbeState {
 	answer: boolean | null | 'pending';
 }
 
+/** The file link the application was told the pointer rests on, at its place on screen. */
+interface ProjectedFileLinkHoverState {
+	readonly key: string;
+	readonly leave: () => void;
+}
+
+/** Where the pointer last asked for a link, so new content can be looked up without a move. */
+interface ProjectedLinkPointer {
+	readonly clientX: number;
+	readonly clientY: number;
+	/** Whether other content came under the pointer since, so that what it is on now is no choice. */
+	readonly contentMoved: boolean;
+	readonly generation: bigint;
+	readonly row: bigint;
+	readonly visibleStart: bigint | undefined;
+}
+
 /**
  * A primary press on a link, which stays a click until the pointer moves past the threshold. A press
  * kept from a program that tracks the mouse keeps its event, so a drag from the link still gives
@@ -1186,14 +1227,12 @@ export class ProjectedTerminal {
 	#plainLinkPress: ProjectedTerminalLinkOpenRequest | undefined;
 	#linkPress: ProjectedLinkPress | undefined;
 	#hoveredLinkPoint: PendingLinkPoint | undefined;
-	/** Where the pointer last asked for a link, so new content can be looked up without a move. */
-	#linkPointer:
-		| { readonly clientX: number; readonly clientY: number; readonly generation: bigint }
-		| undefined;
+	#linkPointer: ProjectedLinkPointer | undefined;
 	#linkAbortController: AbortController | undefined;
 	#linkCache: ProjectedLinkCache | undefined;
 	#linkAction: ProjectedLinkActionState | undefined;
 	#fileLinkProbe: ProjectedFileLinkProbeState | undefined;
+	#fileLinkHover: ProjectedFileLinkHoverState | undefined;
 	#linkEpoch = 0n;
 	#linkLookupActive = false;
 	#pendingLinkPoint: PendingLinkPoint | undefined;
@@ -4728,6 +4767,8 @@ export class ProjectedTerminal {
 			// Unchanged rows under newer content keep the range; only the point's revision advances.
 			if (this.#hoveredLinkPoint?.revision !== point.revision) {
 				this.#presentHoveredLink(hovered, point);
+			} else if (this.#fileLinkHover === undefined) {
+				this.#tellHoveredFileLink();
 			}
 			return;
 		}
@@ -5128,7 +5169,35 @@ export class ProjectedTerminal {
 					: null,
 			);
 		}
+		this.#tellHoveredFileLink();
 		this.#updateSurfaceMouseCursor();
+	}
+
+	/** Tells the application which file link the pointer rests on now, and that it left the last. */
+	#tellHoveredFileLink(): void {
+		const hover = this.#options.hoverFileLink;
+		if (hover === undefined) return;
+		const link = this.#hoveredLinkIsActive() ? this.#hoveredLink : undefined;
+		const pointer = this.#linkPointer;
+		const target = link?.target;
+		// A link that moved on screen is another place to look from.
+		const key =
+			link === undefined || target?.kind !== 'file'
+				? undefined
+				: `${projectedTerminalLinkKey(link)}@${this.#currentVisibleStart()}`;
+		const current = this.#fileLinkHover;
+		if (current?.key === key) return;
+		this.#fileLinkHover = undefined;
+		current?.leave();
+		const root = this.#root;
+		if (link === undefined || target?.kind !== 'file' || root === undefined) return;
+		if (key === undefined || pointer === undefined || pointer.contentMoved) return;
+		const box = this.#hoveredLinkBox(link, pointer);
+		if (box === null) return;
+		this.#fileLinkHover = {
+			key,
+			leave: hover({ box, pointerX: pointer.clientX, root, target }),
+		};
 	}
 
 	/**
@@ -5195,6 +5264,7 @@ export class ProjectedTerminal {
 		this.#hoveredLink = undefined;
 		this.#hoveredLinkPoint = undefined;
 		this.#renderer?.setHoveredLinkRange(null);
+		this.#tellHoveredFileLink();
 		this.#updateSurfaceMouseCursor();
 	}
 
@@ -5225,6 +5295,17 @@ export class ProjectedTerminal {
 		const previous = this.#linkCache;
 		const cache = this.#linkCacheStillPainted(previous);
 		this.#linkCache = cache;
+		const pointer = this.#linkPointer;
+		if (
+			pointer !== undefined &&
+			(pointer.visibleStart !== this.#currentVisibleStart() ||
+				(cache === undefined &&
+					previous !== undefined &&
+					pointer.row >= previous.startRow &&
+					pointer.row <= previous.endRow))
+		) {
+			this.#linkPointer = { ...pointer, contentMoved: true };
+		}
 		const action = this.#linkAction;
 		if (action !== undefined) {
 			const pinned = action.cache === previous ? cache : this.#linkCacheStillPainted(action.cache);
@@ -7916,7 +7997,10 @@ export class ProjectedTerminal {
 		this.#linkPointer = {
 			clientX: event.clientX,
 			clientY: event.clientY,
+			contentMoved: false,
 			generation: this.#historyGeneration,
+			row: BigInt(point.row),
+			visibleStart: this.#currentVisibleStart(),
 		};
 		this.#queueLinkLookup({
 			column: point.column,
@@ -8149,6 +8233,25 @@ export class ProjectedTerminal {
 			left: bounds.left + column * renderer.charWidth,
 			top,
 			bottom: top + renderer.charHeight,
+		};
+	}
+
+	/** Where the hovered link's rows are in the window, no further than the terminal shows them. */
+	#hoveredLinkBox(
+		{ range: { end, start } }: ILink,
+		{ clientY, row }: ProjectedLinkPointer,
+	): ProjectedTerminalFileLinkHover['box'] | null {
+		const renderer = this.#renderer;
+		const bounds = this.#canvas?.getBoundingClientRect();
+		const piece = this.#linkAnchor(Number(row), clientY);
+		if (renderer === undefined || bounds === undefined || piece === null) return null;
+		const { charHeight, charWidth } = renderer;
+		const below = end.y - Number(row);
+		return {
+			bottom: Math.min(bounds.bottom, piece.bottom + below * charHeight),
+			left: piece.left,
+			right: below === 0 ? bounds.left + (end.x + 1) * charWidth : bounds.right,
+			top: Math.max(bounds.top, piece.top - (Number(row) - start.y) * charHeight),
 		};
 	}
 

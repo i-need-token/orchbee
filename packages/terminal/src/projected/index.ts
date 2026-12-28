@@ -17,6 +17,7 @@ export {
 	type ProjectedTerminalCommand,
 	type ProjectedTerminalCommandPort,
 	type ProjectedTerminalErrorEvent,
+	type ProjectedTerminalFileLinkHover,
 	type ProjectedTerminalFileLinkProbe,
 	type ProjectedTerminalFileLinkTarget,
 	type ProjectedTerminalFrameTelemetry,
