@@ -533,7 +533,9 @@ application policy may then produce a device-scoped notification command.
   approve, or alter the provider's Agent operation.
 - The GUI conversation view reads an Agent's own conversation record on its terminal's machine
   only while a Client shows that conversation, through the Panel Agent `conversation` stream and
-  the files process's `fs.follow`, as the owner decided on 2026-12-16. That path is not
+  the files process's `fs.follow`, as the owner decided on 2026-12-16. The window that showed it may
+  keep what it had read, in its own memory only and within a bound, to show it again at once, as the
+  owner decided on 2026-12-27; it reads nothing more until a view shows it. That path is not
   observation: the canonical model, Agent state, notifications and Sidebar rows still carry no
   transcript path or content, but for the title below, and nothing here takes either from it. The
   earlier conversations a view lists follow the same limits: the Server reads them for one request

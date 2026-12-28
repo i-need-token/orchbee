@@ -95,7 +95,8 @@ They are the contract a Client builds on; no single declaration holds them.
   that Workspace; a read transfer opened that way serves no chunk once the last such follow ended.
   Nothing else admits a followed file: no write, listing, search or grant reaches it. The owner
   decided on 2026-12-16 that a conversation's content may reach the person's own clients only while
-  a conversation view is open, and that Orchbee keeps no copy of it.
+  a conversation view is open, and that Orchbee stores no copy of it, and on 2026-12-27 that a window
+  may keep what it showed last in its own memory, within a bound.
 
 ## Saves
 
