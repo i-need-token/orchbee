@@ -18,7 +18,7 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	align-content: start;
-	gap: var(--ob-ref-space-4);
+	gap: var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 }
@@ -97,8 +97,8 @@
 .lineText {
 	flex: 0 1 auto;
 }
-/* One level in: a sign starts at its Workspace name's edge, the hexagon's 2 px inset taken back. The
-   title ends 12 px in, or gives way to what the row ends with. */
+/* One level in: a sign stands at its Workspace name's edge, in the middle of an icon's box that starts
+   2 px before it. The title ends 12 px in, or gives way to what the row ends with. */
 .agent {
 	position: relative;
 	display: grid;
@@ -165,6 +165,10 @@
 .glyph,
 .status {
 	display: inline-flex;
+}
+.glyph {
+	justify-content: center;
+	width: var(--ob-ref-size-icon-sm);
 }
 /* The other computer the Agent runs on, which a person can have the rows end with. */
 .end {
