@@ -238,11 +238,7 @@ function WorkspaceAgentRow({
 	};
 	const glyph = (
 		<span className={styles['glyph']}>
-			{agent === null ? (
-				<ProductIcon name='terminal' />
-			) : (
-				<AgentStateGlyph size='sign' status={agent.status} />
-			)}
+			{agent === null ? <ProductIcon name='terminal' /> : <AgentStateGlyph status={agent.status} />}
 		</span>
 	);
 	const content = (

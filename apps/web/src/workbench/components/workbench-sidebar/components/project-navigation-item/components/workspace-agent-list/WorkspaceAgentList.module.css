@@ -8,8 +8,8 @@
 	list-style: none;
 }
 
-/* One level in: the state glyphs start at the Workspace name's edge, their 2 px of hexagon inset
-   taken back. A hairline ties each row to what started it: one runs down under the Workspace's
+/* One level in: the state glyphs stand at the Workspace name's edge, in the middle of an icon's box
+   that starts 2 px before it. A hairline ties each row to what started it: one runs down under the Workspace's
    folder, from 4 px inside the first row, and turns into each main Agent's glyph, ending with the
    last; a second, under a main Agent's glyph, turns into each of its sub-Agents'. Each cell spans
    the row's height, so its tooltip opens 4 px below the row. The row's fills span the Workspace
@@ -184,8 +184,8 @@
 	);
 }
 
-/* The row's sign is the state's hexagon at the size it leads a row at, on the row's center line and
-   in its state's color whatever the row's state, or the terminal icon. */
+/* The row's sign is the state's hexagon, on the row's center line and in its state's color whatever
+   the row's state, or the terminal icon. */
 .glyph,
 .text {
 	position: relative;
@@ -199,6 +199,12 @@
 .lead {
 	grid-column: 1;
 	grid-row: 1;
+}
+
+/* An icon's box, which the terminal icon fills and the smaller hexagon stands in the middle of. */
+.glyph {
+	width: var(--ob-ref-size-icon-sm);
+	justify-content: center;
 }
 
 .text {

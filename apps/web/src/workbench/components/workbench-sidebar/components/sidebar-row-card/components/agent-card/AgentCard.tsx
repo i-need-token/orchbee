@@ -109,7 +109,7 @@ export function AgentCard({
 		>
 			{agent === null ? null : (
 				<span className={styles['state']}>
-					<AgentStateGlyph size='sign' status={agent.status} />
+					<AgentStateGlyph status={agent.status} />
 					<span>
 						{agent.status.status}
 						{agent.since === null ? null : <AgentCardTime since={agent.since} />}
