@@ -320,6 +320,7 @@ export const WebApplication = React.memo(function WebApplication({
 					agentNameSource={agentNameSource}
 					agentNotificationObserver={terminalFeedbackSettingsController}
 					agentObservationSource={agentObservationSource}
+					attachThemeSide={terminalSettingsController.attachSide}
 					authority={authority}
 					clientBuild={clientBuild}
 					clientUpdate={clientUpdate}

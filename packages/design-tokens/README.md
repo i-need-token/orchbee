@@ -69,10 +69,10 @@ The authoring, naming, and component-token rules are defined in [`docs/frontend/
 
 `@orchbee/design-tokens/accent-color` turns the [theme color](../../docs/frontend/design-tokens.md#theme-color)
 a person chooses into the tokens that follow it: `accentColorTokens(color, theme)` returns the eleven of
-`ACCENT_COLOR_TOKENS`, settled against the four window colors of the theme they are set over, which
+`ACCENT_COLOR_TOKENS`, settled against the window colors of the theme they are set over, which
 `@orchbee/terminal` carries for every shipped theme. `ACCENT_COLORS` lists the ready colors, and
-`ACCENT_COLOR_WHEEL` is the face of a choice of any other. The application sets the tokens on its root, and
-the website on its drawn windows.
+`ACCENT_COLOR_WHEEL` is the face of a choice of any other. The application sets the tokens on its root and
+on each part of the window that wears a theme's side, and the website on its drawn windows.
 
 `@orchbee/design-tokens/color-math` holds the math under it, for the other rules that keep a color a person
 chose readable: a color's channels, luminance and contrast, its Oklch lightness, chroma and hue, how far

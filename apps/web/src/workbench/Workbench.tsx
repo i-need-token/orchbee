@@ -235,6 +235,13 @@ interface WorkbenchProps {
 	readonly subscribeAgentNavigation?: WorkbenchAgentNavigationSubscription | undefined;
 	readonly agentNotificationObserver?: WorkbenchAgentNotificationObserver | undefined;
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
+	/**
+	 * Keeps the rail and the Sidebar in the colors the window's theme names for them, each until the
+	 * answered call; without it they are in the window's own.
+	 */
+	readonly attachThemeSide?:
+		| ((element: HTMLElement | null) => (() => void) | undefined)
+		| undefined;
 	/** Decides the shared Workbench structure. */
 	readonly authority: WorkbenchAuthority;
 	/** What this window is and runs on, which a person's report names; absent where nothing tells. */
@@ -329,6 +336,7 @@ export function Workbench({
 	agentNameSource,
 	agentNotificationObserver,
 	agentObservationSource,
+	attachThemeSide,
 	authority,
 	clientBuild,
 	clientUpdate,
@@ -1470,7 +1478,8 @@ export function Workbench({
 		/>
 	);
 	// One sidebar, docked in its resizable panel, opened over the content in a narrow window, or
-	// filling the window in the mobile layout.
+	// filling the window in the mobile layout, where it keeps the window's colors: the window's own
+	// buttons and the File Bar's lie over it.
 	const sidebarPanel = (
 		<div
 			className={styles['leftPanel']}
@@ -1478,6 +1487,7 @@ export function Workbench({
 				(view.sidebarPresentation === 'fill' && fileBar !== undefined) || undefined
 			}
 			data-slot='workbench-left-panel'
+			ref={view.sidebarPresentation === 'docked' ? attachThemeSide : undefined}
 		>
 			{/* Before the controls over it, so each takes itself out of the region. */}
 			<div
@@ -2365,6 +2375,7 @@ export function Workbench({
 					onKeyDown={
 						view.sidebarPresentation === 'overlay' ? view.onSidebarOverlayKeyDown : undefined
 					}
+					ref={attachThemeSide}
 				>
 					{rail}
 				</div>
@@ -2382,6 +2393,7 @@ export function Workbench({
 						className={styles['sidebarOverlay']}
 						data-slot='workbench-sidebar-overlay'
 						onKeyDown={view.onSidebarOverlayKeyDown}
+						ref={attachThemeSide}
 						style={
 							{
 								'--ob-comp-workbench-sidebar-overlay-inline-size': `${view.sidebarWidth}px`,

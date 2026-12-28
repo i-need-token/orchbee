@@ -174,6 +174,17 @@ complete inherited mapping. Removing `data-color-theme` restores that polarity's
 The application resolves the shared device theme slots and publishes both attributes together;
 components consume semantic tokens and never infer catalog identity.
 
+A theme may name a `side`, a theme of the other polarity that the rail and the Sidebar wear. The
+application publishes that theme's two attributes on those two regions, in the same step as the
+document's, and takes them off when the side goes. Three rules keep a region whole in it:
+
+- The region's own element sets its background and its `color`; an inherited ink is the window's.
+- What the region opens, a menu, a card, a tooltip or a dialog, is portaled and so keeps the window's
+  theme. What stands in place, such as a row held by a drag, wears the region's.
+- A custom property that refers to system colors is worked out where it is declared. One that a
+  region uses is declared under `[data-theme]` as well as `:root`, as the sheet and current shadows
+  are, and a script that reads a color reads it from an element of the region, not from the document.
+
 Theme provenance, resolver rules and gates belong to
 [`crates/color-themes`](../../crates/color-themes/README.md). After changing that authority run
 `pnpm generate:color-themes`; generated CSS and terminal palettes form one update. Never edit
@@ -188,12 +199,13 @@ whole list. Each theme brings its own; the Orchbee pair's is one value for each 
 eleven derive.
 
 A person can choose another color for all themes. The application then sets the eleven tokens inline
-on the element that carries `data-theme`, and names the color in `data-accent-color` for a reader of
-computed colors, such as the code editor, to observe. Removing both restores the theme's own.
+on the document and on each region that wears a theme's side, for each from the theme it wears, and
+names the color in the document's `data-accent-color` for a reader of computed colors, such as the
+code editor, to observe. Removing both restores the theme's own.
 [`accentColorTokens`](../../packages/design-tokens/src/accent-color/accent-color-tokens.ts) is the
 one function that turns a color into the tokens, for the application and the website alike. It keeps
-the color as chosen wherever a line or a fill holds 3:1 and words hold 4.5:1 against the ground, the
-panels and the raised place, and otherwise moves its lightness only.
+the color as chosen wherever a line or a fill holds 3:1 and words hold 4.5:1 against every ground the
+theme names, the panels and the raised place, and otherwise moves its lightness only.
 
 A component takes the theme color through those tokens when a control acts, is on or is chosen, and
 for progress and the place a drag would drop into. A state, a Git change, a machine, a type of file

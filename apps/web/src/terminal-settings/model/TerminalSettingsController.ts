@@ -1,6 +1,4 @@
-import { ACCENT_COLOR_TOKENS, accentColorTokens } from '@orchbee/design-tokens/accent-color';
 import {
-	orchbeeTerminalColorTheme,
 	resolveTerminalColorTheme,
 	terminalColorThemes,
 	type TerminalColorTheme,
@@ -35,6 +33,12 @@ import type {
 } from './isTerminalThemePresentationSource';
 import { showTerminalPalette } from './showTerminalPalette';
 import { windowTerminalColors } from './windowTerminalColors';
+import {
+	takeOffColorTheme,
+	wearAccentColor,
+	wearColorTheme,
+	type ThemedElement,
+} from './worn-color-theme';
 
 /**
  * A Settings section that an opening asks to show first; a theme landing returns to that theme's
@@ -94,18 +98,11 @@ export type TerminalSettingsVisibilityResult =
 	| { readonly kind: 'disposed' }
 	| { readonly kind: 'unchanged' };
 
-/**
- * The element whose attributes select the window's theme and whose style has the terminals' color and
- * a chosen theme color.
- */
-type ThemeTarget = Pick<HTMLElement, 'dataset'> & {
-	readonly style: Pick<CSSStyleDeclaration, 'removeProperty' | 'setProperty'>;
-};
-
 export interface TerminalSettingsControllerOptions {
 	/** The themes a stored slot id may name; the shipped themes unless a test supplies a fixture. */
 	readonly colorThemes?: readonly TerminalColorTheme[];
-	readonly themeTarget: ThemeTarget;
+	/** The element that wears the window's theme, whose style also has the terminals' color. */
+	readonly themeTarget: ThemedElement;
 	readonly userSettings: UserSettingsControl;
 	readonly systemTheme?: Pick<
 		MediaQueryList,
@@ -159,8 +156,10 @@ export class TerminalSettingsController
 	readonly #snapshotListeners = new Set<SnapshotListener>();
 	readonly #removeUserSettings: () => void;
 	readonly #systemTheme: TerminalSettingsControllerOptions['systemTheme'];
-	readonly #themeTarget: ThemeTarget;
+	readonly #themeTarget: ThemedElement;
 	readonly #themeParticipants = new Set<TerminalThemePresentationParticipant>();
+	/** The mounted parts of the window that wear the side of the theme on show. */
+	readonly #sideParts = new Set<ThemedElement>();
 	#accentColorPreview: ActiveAccentColorPreview | null = null;
 	#disposed = false;
 	#pendingPresentations: TerminalPresentationConfiguration[] = [];
@@ -207,6 +206,21 @@ export class TerminalSettingsController
 		if (this.#disposed) return () => undefined;
 		this.#snapshotListeners.add(listener);
 		return () => this.#snapshotListeners.delete(listener);
+	};
+
+	/**
+	 * Keeps a part of the window, the rail or the Sidebar, in the colors of the theme's side until the
+	 * answered call: a theme may name a shipped one of the other polarity for both, and where it names
+	 * none they wear the window's.
+	 */
+	attachSide = (part: ThemedElement | null): (() => void) | undefined => {
+		if (part === null || this.#disposed) return undefined;
+		this.#sideParts.add(part);
+		this.#showSide([part]);
+		return () => {
+			this.#sideParts.delete(part);
+			takeOffColorTheme(part);
+		};
 	};
 
 	registerThemeParticipant = (participant: TerminalThemePresentationParticipant): (() => void) => {
@@ -387,6 +401,7 @@ export class TerminalSettingsController
 		this.#pendingPresentations = [];
 		this.#presentationListeners.clear();
 		this.#snapshotListeners.clear();
+		this.#sideParts.clear();
 		this.#themeParticipants.clear();
 	}
 
@@ -461,37 +476,40 @@ export class TerminalSettingsController
 		this.#startThemePresentation(this.#snapshot.preferences);
 	}
 
-	/**
-	 * `data-theme` keeps its polarity meaning; a named theme adds `data-color-theme` on the same
-	 * element, and the Orchbee pair sets none, so the hand-authored mapping applies.
-	 */
 	#applyTheme(preferences: TerminalAppearancePreferences): void {
-		const polarity = this.#polarity(preferences);
 		const theme = this.#colorTheme(preferences);
-		const { dataset } = this.#themeTarget;
-		dataset['theme'] = polarity;
-		if (theme.id === orchbeeTerminalColorTheme(polarity).id) delete dataset['colorTheme'];
-		else dataset['colorTheme'] = theme.id;
+		wearColorTheme(this.#themeTarget, theme);
 		this.#shownColorTheme = theme;
 		this.#showAccentColor();
 		this.#showTerminalSurface(preferences);
 	}
 
+	/** Dresses parts of the window in the side of the theme on show, and in the theme color over it. */
+	#showSide(parts: Iterable<ThemedElement>): void {
+		const { polarity, side } = this.#shownColorTheme;
+		if (side === null) {
+			for (const part of parts) takeOffColorTheme(part);
+			return;
+		}
+		const worn = resolveTerminalColorTheme(
+			polarity === 'dark' ? 'light' : 'dark',
+			side,
+			this.colorThemes,
+		);
+		for (const part of parts) wearColorTheme(part, worn);
+		wearAccentColor(parts, worn, this.#presented(this.#snapshot.preferences).accentColor);
+	}
+
 	/**
-	 * Lays a chosen theme color over the tokens of the theme on show; on automatic the theme's own
-	 * stand. What reads the tokens once, such as the editors, reads them again when
-	 * `data-accent-color` changes, which waits for the color a drag stops at.
+	 * Shows the theme color in the whole window, its side included. What reads the tokens once, such as
+	 * the editors, reads them again when `data-accent-color` changes, which waits for the color a drag
+	 * stops at.
 	 */
 	#showAccentColor(): void {
-		const { dataset, style } = this.#themeTarget;
-		const { preferences } = this.#snapshot;
-		const { accentColor } = this.#presented(preferences);
-		if (accentColor === 'auto') {
-			for (const token of ACCENT_COLOR_TOKENS) style.removeProperty(token);
-		} else {
-			const tokens = accentColorTokens(accentColor, this.#shownColorTheme);
-			for (const token of ACCENT_COLOR_TOKENS) style.setProperty(token, tokens[token]);
-		}
+		const { dataset } = this.#themeTarget;
+		const { accentColor } = this.#presented(this.#snapshot.preferences);
+		wearAccentColor([this.#themeTarget], this.#shownColorTheme, accentColor);
+		this.#showSide(this.#sideParts);
 		if (this.#accentColorPreview?.committing === false) return;
 		if (accentColor === 'auto') delete dataset['accentColor'];
 		else dataset['accentColor'] = accentColor;

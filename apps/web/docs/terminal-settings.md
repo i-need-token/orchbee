@@ -299,7 +299,10 @@ resolves to; System follows the operating system. `@orchbee/terminal` resolves a
 back to the Orchbee theme of the slot's polarity for an id this build does not ship or one of the
 other polarity. The controller sets `data-theme` to the polarity and `data-color-theme` to a named
 theme's id on the theme target; the Orchbee pair sets no `data-color-theme`. Both attributes change
-with the terminal publication transaction above.
+with the terminal publication transaction above. Where the theme names a
+[side](../../../docs/frontend/design-tokens.md#named-theme-publication), the rail and the Sidebar
+change to that theme in the same step, the theme color settled for it included. Where the Sidebar
+fills a narrow window, both keep the window's theme, since the window's own buttons lie over them.
 
 The Themes category holds the theme color, a Light theme group and a Dark theme group.
 
