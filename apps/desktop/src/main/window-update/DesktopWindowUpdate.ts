@@ -86,6 +86,7 @@ const EMPTY_STORE: WindowStoreReading = {
 	activeWindow: null,
 	held: [],
 	holdsOwn: false,
+	installedOnOpening: null,
 	notes: null,
 	ready: null,
 };
@@ -113,8 +114,11 @@ export interface DesktopWindowUpdateOptions {
 	readonly askToLeave: () => Promise<boolean>;
 	/** `desktop\` when the window runs from one of its version folders; null keeps the offer empty. */
 	readonly desktopRoot: string | null;
-	/** The version a fallback start came back from, which the window never switches to while it runs. */
-	readonly fallbackFrom: string | null;
+	/**
+	 * The version whose window did not open when Orchbee last switched to it: Update offers it, and
+	 * only a press tries it again.
+	 */
+	readonly failed: string | null;
 	/** Whether the page holds unsaved edits, which hold a switch the person did not ask for. */
 	readonly holdsEdits: () => boolean;
 	/**
@@ -238,6 +242,13 @@ interface UpdateStop {
 	readonly version: string;
 }
 
+/** What Update says of the active version whose window did not open. */
+const DID_NOT_OPEN: UpdateStop['progress'] = {
+	movesItself: false,
+	reason: 'launch-failed',
+	state: 'stopped',
+};
+
 /** What the offer of a window update is at each step: the store names its version ready, then active. */
 const OFFERED_AT = {
 	downloading: 'download',
@@ -273,24 +284,26 @@ interface ServedPort {
 
 /**
  * The window's update, as Main owns it, following the release store's records. Automatic runs only
- * stage a version, which the store records as ready; Update offers it, and a click installs it
- * through the store's active Client, with no download. Once the store's active window version is
- * newer than this window, or the store moved off this window's version, as a downgrade or a
- * fallback does, the window switches to it by itself, with no click: at once when that version
+ * stage a version, which the store records as ready. An opening of Orchbee installs it before there
+ * is a window ({@link openWaitingVersion}); while a window is open Update offers it, and a click
+ * installs it through the store's active Client, with no download. Once the store's active window
+ * version is newer than this window, or the store moved off this window's version, as a downgrade
+ * or a fallback does, the window switches to it by itself, with no click: at once when that version
  * joins the Session as it runs, which the Session's own Server, or the new window, then moves;
  * otherwise, and always after this window's own click, once that version's Client decided on a
- * restart of the Session and ran it. The person may also ask for a version that nothing downloaded,
- * as while automatic download is off: the page has the Session's Server download it, and the window
- * goes on as after a click on a ready one once the store names it. A switch waits while the page
- * holds unsaved edits or a web page asks before it is left, which the person's own click asks about,
- * and Update offers it while it waits for them, for the person's answer, or for why the Session
- * refused it. An offer the person has seen stays while its update runs, says the step it is at,
- * and, once the update stopped, why, so no press and no switch takes it out of sight; one that the
- * window makes by itself and nobody saw offered shows nothing. A restart refused
- * because another one runs is decided again once that one ends; a Session that runs the version
- * already needs none. Terminals that no restart can keep restart only once the person confirms, and
- * that confirmation decides again, so a Session that moved meanwhile restarts nothing; an open
- * question is withdrawn once the Session runs the version.
+ * restart of the Session and ran it. A version whose window did not open the last time is offered
+ * instead, until a click tries it again. The person may also ask for a version that nothing
+ * downloaded, as while automatic download is off: the page has the Session's Server download it,
+ * and the window goes on as after a click on a ready one once the store names it. A switch waits
+ * while the page holds unsaved edits or a web page asks before it is left, which the person's own
+ * click asks about, and Update offers it while it waits for them, for the person's answer, or for
+ * why the Session refused it. An offer the person has seen stays while its update runs, says the
+ * step it is at, and, once the update stopped, why, so no press and no switch takes it out of
+ * sight; one that the window makes by itself and nobody saw offered shows nothing. A restart
+ * refused because another one runs is decided again once that one ends; a Session that runs the
+ * version already needs none. Terminals that no restart can keep restart only once the person
+ * confirms, and that confirmation decides again, so a Session that moved meanwhile restarts
+ * nothing; an open question is withdrawn once the Session runs the version.
  *
  * A Session whose Server runs an older version than this window is moved onto this window's
  * version by itself once a document connects, unless the store holds this version back or the
@@ -313,6 +326,8 @@ export class DesktopWindowUpdate {
 	/** How many connects reported their Session's answer; a move compares it to tell a later one. */
 	#connects = 0;
 	#disposed = false;
+	/** The version whose window did not open, until a press tries it again. */
+	#failed: string | null;
 	#focusSequence = 0;
 	/** The next try of a switch that unsaved edits or a web page held. */
 	#heldRetry: ReturnType<typeof setTimeout> | undefined;
@@ -354,6 +369,7 @@ export class DesktopWindowUpdate {
 
 	constructor(options: DesktopWindowUpdateOptions) {
 		this.#options = options;
+		this.#failed = options.failed;
 		this.#olderSessionStop = new OlderSessionStop({
 			...options.olderSessionStop,
 			recordEvent: options.recordEvent,
@@ -369,6 +385,15 @@ export class DesktopWindowUpdate {
 	/** The active window version this window switches to, or null while it switches to none. */
 	get offeredVersion(): string | null {
 		return this.#target;
+	}
+
+	/**
+	 * Whether an opening of Orchbee installed this window's version by itself, so nobody pressed
+	 * Update for it and its page says what is new; answers once a read under way has ended.
+	 */
+	async installedOnOpening(): Promise<boolean> {
+		await this.#reading;
+		return this.#store.installedOnOpening === this.#options.ownVersion;
 	}
 
 	/**
@@ -949,18 +974,14 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Takes in what the store names now: the version the window switches to, which it then tries,
-	 * and the ready version Update offers; why an earlier update stopped goes with the version it was
-	 * about. A move of the Session that waits is no longer offered once the window switches instead or
-	 * the store holds this window's version back.
+	 * unless its window did not open before, and the ready version Update offers; why an earlier
+	 * update stopped goes with the version it was about. A move of the Session that waits is no
+	 * longer offered once the window switches instead or the store holds this window's version back.
 	 */
 	#apply(store: WindowStoreReading): void {
-		const ownVersion = this.#options.ownVersion;
-		const target = resolveWindowSwitchTarget({
-			fallbackFrom: this.#options.fallbackFrom,
-			ownVersion,
-			store,
-		});
-		const install = resolveWindowInstallOffer({ ownVersion, store });
+		const active = this.#activeTarget(store);
+		const target = active === this.#failed ? null : active;
+		const install = resolveWindowInstallOffer({ ownVersion: this.#options.ownVersion, store });
 		if (target !== this.#target) this.#tried = null;
 		if (target !== this.#target || install !== this.#install) this.#stop = null;
 		if (store.notes !== this.#store.notes) {
@@ -972,6 +993,11 @@ export class DesktopWindowUpdate {
 		if (this.#session?.state !== 'updating' && !this.#movesOntoOwnVersion()) this.#session = null;
 		void this.#switchByItself();
 		this.#publish();
+	}
+
+	/** The active version `store` names where the window would switch to it, a failed one included. */
+	#activeTarget(store: WindowStoreReading): string | null {
+		return resolveWindowSwitchTarget({ ownVersion: this.#options.ownVersion, store });
 	}
 
 	/** Sends every served document what Update offers when that, or where its update stands, changed. */
@@ -986,8 +1012,8 @@ export class DesktopWindowUpdate {
 	 * What Update offers now: an update under way that the person asked for or saw offered, whatever
 	 * the store names meanwhile; else the version the window switches to while that switch waits, and
 	 * nothing while it runs by itself; else the ready version a click installs; else one whose
-	 * download stopped; else a move of the Session onto this window's own version; and with none of
-	 * them, the terminals left on older Hosts.
+	 * download stopped; else the active version whose window did not open; else a move of the Session
+	 * onto this window's own version; and with none of them, the terminals left on older Hosts.
 	 */
 	#offer(): DesktopWindowUpdateOffer | null {
 		const run = this.#run;
@@ -1008,6 +1034,10 @@ export class DesktopWindowUpdate {
 		}
 		if (this.#install !== null) return { kind: 'install', ...stopped, version: this.#install };
 		if (stop !== null) return { kind: 'download', progress: stop.progress, version: stop.version };
+		const failed = this.#failed;
+		if (failed !== null && this.#activeTarget(this.#store) === failed) {
+			return { kind: 'window', progress: DID_NOT_OPEN, version: failed };
+		}
 		if (session !== null) return this.#sessionOffer(session, false);
 		const left = this.#left;
 		if (left === null) return null;
@@ -1168,6 +1198,11 @@ export class DesktopWindowUpdate {
 		if (this.#run !== null || offer === null || version !== offer.version) return;
 		// Terminals left on older Hosts are the person's to restart; no Update moves them sooner.
 		if (offer.kind === 'terminals-left' || offer.kind === 'download') return;
+		if (version === this.#failed) {
+			// The press tries that version again; from here on it is like any other.
+			this.#failed = null;
+			if (offer.kind === 'window') this.#target = version;
+		}
 		if (this.#checking) {
 			if (offer.kind === 'install') this.#begin('installing', version, true);
 			if (offer.kind === 'window') this.#begin('switching', version, true);

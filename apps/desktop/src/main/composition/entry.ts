@@ -66,18 +66,24 @@ import {
 import {
 	DesktopWindowUpdate,
 	discardSetupLaunch,
+	FileDesktopUpdateRecord,
 	givesWayToReplacedVersion,
+	installOnOpening,
 	installReadyVersion,
+	isRelaunched,
 	locateStopClient,
 	locateWindowDesktopRoot,
 	openStopConsole,
+	openWaitingVersion,
 	readFallbackFromVersion,
 	readReleaseStore,
 	readRelaunchPlace,
 	relaunchWindow,
 	resolvePosixReleaseStoreRoot,
+	startPreparingLauncher,
 	takeRelaunchAnnouncement,
 	takeSetupLaunch,
+	UpdatingWindow,
 	watchReleaseStore,
 	windowVersionResources,
 } from '../window-update';
@@ -111,6 +117,8 @@ const DEFAULT_SESSION = 'default';
  * first list usually comes within tens of milliseconds.
  */
 const REMEMBERED_SESSION_WAIT_MILLISECONDS = 2_000;
+/** How long a start stays silent before a small window says that it installs a version. */
+const SILENT_UPDATE_MILLISECONDS = 1_000;
 const WINDOW_HIDDEN_ENVIRONMENT_KEY = 'ORCHBEE_DESKTOP_WINDOW_HIDDEN';
 /** What the Windows taskbar's Save Diagnostic Bundle task starts Orchbee with. */
 const SAVE_DIAGNOSTIC_BUNDLE_SWITCH = '--save-diagnostic-bundle';
@@ -175,6 +183,8 @@ const windowDesktopRoot = locateWindowDesktopRoot({
 			? null
 			: resolvePosixReleaseStoreRoot(process.env, distribution.artifactStem),
 });
+/** The version whose window did not open, so that the window launcher started this one; or null. */
+const fallbackFrom = readFallbackFromVersion(process.argv);
 /** What starts this window's program: the Windows window entry when there is one, else the program. */
 const windowStartProgram =
 	windowDesktopRoot === null || process.platform !== 'win32'
@@ -430,6 +440,116 @@ function startDetached(
 	});
 }
 
+/** The bundled cohort of window version `version` in the window store `desktopRoot`. */
+function windowVersionCohort(desktopRoot: string, version: string): string {
+	return path.join(
+		windowVersionResources({
+			applicationName: distribution.applicationName,
+			desktopRoot,
+			platform: process.platform,
+			version,
+		}),
+		PACKAGED_COHORT_DIRECTORY,
+	);
+}
+
+/**
+ * Leaves for the window of `version` at `place`, through the window launcher that `startLauncher`
+ * starts: `quit` ends this process once it has. False, with nothing changed, when it cannot be
+ * started.
+ */
+async function relaunchInto(
+	version: string,
+	place: DesktopRelaunchPlace | null,
+	startLauncher = startDetached,
+	quit = () => app.quit(),
+): Promise<boolean> {
+	if (windowDesktopRoot === null) return false;
+	const started = await relaunchWindow({
+		desktopRoot: windowDesktopRoot,
+		executablePath: process.execPath,
+		place,
+		platform: process.platform,
+		processId: process.pid,
+		quit,
+		start: startLauncher,
+		versionLauncher:
+			process.platform === 'darwin'
+				? path.join(
+						windowVersionCohort(windowDesktopRoot, version),
+						`${distribution.artifactStem}-desktop-launcher`,
+					)
+				: null,
+	});
+	if (started) recordEvent('info', 'window-relaunch-started');
+	else recordEvent('error', 'window-relaunch-failed');
+	return started;
+}
+
+/**
+ * Whether a person opens Orchbee with this start, which is what installs a version that waits: not
+ * a start the window launcher makes for a window's relaunch or after one that failed, nor the
+ * taskbar's Save Diagnostic Bundle task, which this version serves. Releases up to 0.1.0-beta.37
+ * mark a relaunch only by the place it opens at.
+ */
+function opensOrchbee(): boolean {
+	return (
+		!isRelaunched(process.argv) &&
+		fallbackFrom === null &&
+		readRelaunchPlace(process.argv) === null &&
+		!process.argv.includes(SAVE_DIAGNOSTIC_BUNDLE_SWITCH)
+	);
+}
+
+/**
+ * Before there is a window: opens the version that waits in the release store, or that the store
+ * made active without this application, in place of this one, and settles whether this process
+ * leaves for it. A small window says so once that takes long. A version whose window cannot be
+ * started is recorded, so that Update offers it and no later opening tries it.
+ */
+async function leaveForWaitingVersion(): Promise<boolean> {
+	const desktopRoot = windowDesktopRoot;
+	if (desktopRoot === null || !opensOrchbee()) return false;
+	let saying: UpdatingWindow | undefined;
+	const left = await openWaitingVersion({
+		failed: await updateRecord.readFailed(),
+		install: (begun) =>
+			installOnOpening(resolveClientExecutable(), resolveClientEnvironment(), begun),
+		ownVersion,
+		readStore: () => readReleaseStore(desktopRoot, ownVersion),
+		say: (version) => {
+			if (windowHidden) return;
+			const locale = resolveOrchbeeLocale(app.getPreferredSystemLanguages());
+			saying ??= new UpdatingWindow(
+				{
+					icon: resolveLinuxWindowIcon(),
+					language: locale,
+					text: createOrchbeeIntl(locale).formatMessage(desktopWindowMessages.updating, {
+						version,
+					}),
+				},
+				Math.max(0, SILENT_UPDATE_MILLISECONDS - (performance.now() - launchedAt)),
+			);
+		},
+		switchTo: async (version) => {
+			const started = await relaunchInto(
+				version,
+				null,
+				// The macOS launcher first copies the application; what says so stays until then.
+				process.platform === 'darwin' ? startPreparingLauncher : startDetached,
+				() => {
+					saying?.close();
+					app.quit();
+				},
+			);
+			if (!started) await updateRecord.writeFailed(version);
+			return started;
+		},
+	}).catch(() => false);
+	if (!left) saying?.close();
+	return left;
+}
+
 /**
  * The window's update: the release store's records, followed only by a window that runs from the
  * store's window layout (`windowDesktopRoot`) and never by a development build. A click installs
@@ -439,26 +559,17 @@ function startDetached(
  * place the asking document shows, and this window then quits as Quit Orchbee does. Unsaved edits
  * hold a switch nobody clicked for. A Session too old to join is stopped through the store's Client
  * of its version, in a console window that has Main's environment and the window's Session
- * arguments, and this window's own Client reads whether it stopped.
+ * arguments, and this window's own Client reads whether it stopped. `failed` is the version whose
+ * window did not open, which waits for a click.
  */
-function createWindowUpdate(): DesktopWindowUpdate {
+function createWindowUpdate(failed: string | null): DesktopWindowUpdate {
 	const desktopRoot = windowDesktopRoot;
 	const stem = distribution.artifactStem;
 	const clientName = process.platform === 'win32' ? `${stem}.exe` : stem;
-	const versionCohort = (root: string, version: string): string =>
-		path.join(
-			windowVersionResources({
-				applicationName: distribution.applicationName,
-				desktopRoot: root,
-				platform: process.platform,
-				version,
-			}),
-			PACKAGED_COHORT_DIRECTORY,
-		);
 	return new DesktopWindowUpdate({
 		askToLeave,
 		desktopRoot,
-		fallbackFrom: readFallbackFromVersion(process.argv),
+		failed,
 		// A web page that asked before it was left holds a switch nobody pressed, as unsaved edits do.
 		holdsEdits: () => (application?.unsavedEdits ?? false) || (application?.pagesAsk ?? false),
 		installReady: (activeVersion, version) =>
@@ -470,25 +581,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 						resolveClientEnvironment(),
 					),
 		leaveUnasked: () => quitVeto?.leaveUnasked() ?? Promise.resolve(true),
-		onJoinable: async (version, place) => {
-			if (desktopRoot === null) return false;
-			const started = await relaunchWindow({
-				desktopRoot,
-				executablePath: process.execPath,
-				place,
-				platform: process.platform,
-				processId: process.pid,
-				quit: () => app.quit(),
-				start: startDetached,
-				versionLauncher:
-					process.platform === 'darwin'
-						? path.join(versionCohort(desktopRoot, version), `${stem}-desktop-launcher`)
-						: null,
-			});
-			if (started) recordEvent('info', 'window-relaunch-started');
-			else recordEvent('error', 'window-relaunch-failed');
-			return started;
-		},
+		onJoinable: (version, place) => relaunchInto(version, place),
 		olderSessionStop: {
 			locateClient: (version) =>
 				desktopRoot === null
@@ -525,7 +618,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 		recordEvent,
 		restartForVersion: (root, version, request, onMachines) =>
 			restartForUpdate(
-				path.join(versionCohort(root, version), clientName),
+				path.join(windowVersionCohort(root, version), clientName),
 				sessionArguments(),
 				resolveClientEnvironment(),
 				request,
@@ -541,7 +634,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 			),
 		startVersionClient: (root, version) =>
 			readServerStartAnswer(
-				path.join(versionCohort(root, version), clientName),
+				path.join(windowVersionCohort(root, version), clientName),
 				sessionArguments(),
 				resolveClientEnvironment(),
 			),
@@ -797,6 +890,8 @@ let pagesProcess: DesktopPagesProcess | undefined;
 let windowSession: string | undefined;
 /** The Session the window last showed, which a later launch opens again. */
 const sessionRecord = new FileDesktopSessionRecord(dataRoot.sessionStateFile);
+/** The version whose window did not open when Orchbee last switched to it. */
+const updateRecord = new FileDesktopUpdateRecord(dataRoot.updateStateFile);
 let saveDiagnosticBundle: (() => boolean) | undefined;
 let windowStoreTendTimer: ReturnType<typeof setTimeout> | undefined;
 /** A Save Diagnostic Bundle task that started Orchbee waits for the Action to be installed. */
@@ -981,7 +1076,8 @@ async function start(): Promise<void> {
 	}
 	// Electron holds the folder of a partition it opened until it ends, so before any page opens one.
 	await removeDiscardedPartitions();
-	windowUpdate = createWindowUpdate();
+	if (fallbackFrom !== null) await updateRecord.writeFailed(fallbackFrom);
+	windowUpdate = createWindowUpdate(await updateRecord.readFailed());
 	windowUpdate.start();
 	// The process answers whether this build offers the Session switcher, and names the Session the
 	// window shows while Desktop names none.
@@ -1058,6 +1154,7 @@ async function start(): Promise<void> {
 	application = started;
 	app.on('activate', () => void started.openWindow().catch(() => undefined));
 	await started.openWindow();
+	if ((await updateRecord.readFailed()) === ownVersion) await updateRecord.writeFailed(null);
 	// The menu reads each Action's availability when it is installed and when it opens; a hidden
 	// title bar never opens it, so it waits for the window its accelerators act on.
 	removePlatformActions = installPlatformActions(started);
@@ -1080,9 +1177,13 @@ if (app.requestSingleInstanceLock()) {
 		void answerSecondLaunch();
 	});
 	recordEvent('info', 'started');
+	// Begun at once, since nothing of it waits for Electron.
+	const leaving = leaveForWaitingVersion();
 	void app
 		.whenReady()
-		.then(start)
+		.then(async () => {
+			if (!(await leaving)) await start();
+		})
 		.catch((error: unknown) => {
 			recordEvent('error', 'startup-failed');
 			console.error('Orchbee Desktop startup failed.', error);
@@ -1117,7 +1218,8 @@ app.on('before-quit', (event) => {
 });
 
 app.on('window-all-closed', () => {
-	if (process.platform !== 'darwin') app.quit();
+	// The small window of an opening that updates goes before the first window of this version comes.
+	if (process.platform !== 'darwin' && application !== undefined) app.quit();
 });
 
 // The development runtime restarts Main after a rebuild through an ordinary quit, which records the

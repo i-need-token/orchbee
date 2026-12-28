@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
 	givesWayToReplacedVersion,
+	isRelaunched,
 	readRelaunchPlace,
 	relaunchWindow,
 	takeRelaunchAnnouncement,
@@ -72,8 +73,9 @@ describe('window relaunch arguments', () => {
 				versionLauncher: null,
 			});
 			expect(argumentsList.slice(0, 2)).toEqual(['--relaunch-after', '4321']);
-			// Every place switch is one `=` argument, which the launcher passes on unchanged.
-			expect(argumentsList.slice(2).every((argument) => argument.includes('='))).toBe(true);
+			// The launcher passes the rest on unchanged, by which the window it starts knows that no
+			// person opened Orchbee with it.
+			expect(isRelaunched(argumentsList.slice(2))).toBe(true);
 			expect(readRelaunchPlace(argumentsList.slice(2))).toEqual(place);
 		},
 	);
@@ -158,7 +160,7 @@ describe('relaunchWindow', () => {
 		expect(started).toBe(true);
 		expect(start).toHaveBeenCalledWith(
 			'C:\\Orchbee\\desktop\\ob-test-desktop.exe',
-			['--relaunch-after', '77', '--select-terminal=' + PRESENTATION],
+			['--relaunch-after', '77', '--relaunched', '--select-terminal=' + PRESENTATION],
 			'C:\\Orchbee\\desktop',
 		);
 		expect(quit).toHaveBeenCalledOnce();
@@ -192,6 +194,7 @@ describe('relaunchWindow', () => {
 				'--relaunch-after',
 				'77',
 				'--replace-application=/Applications/Orchbee.app',
+				'--relaunched',
 				'--select-terminal=' + PRESENTATION,
 			],
 			'/Users/a/.local/share/orchbee/desktop',

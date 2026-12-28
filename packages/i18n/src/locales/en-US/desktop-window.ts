@@ -34,6 +34,7 @@ export const enUSDesktopWindowMessages = {
 		'A web page or a program in a terminal wants to use the camera.',
 	'desktop.window.systemPermission.microphone':
 		'A web page or a program in a terminal wants to use the microphone.',
+	'desktop.window.updating': 'Updating to Orchbee {version}…',
 } as const;
 
 export type DesktopWindowMessageId = keyof typeof enUSDesktopWindowMessages;

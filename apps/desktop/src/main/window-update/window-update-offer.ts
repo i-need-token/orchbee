@@ -88,6 +88,22 @@ const FallbackRecordSchema = z.strictObject({
 });
 
 /**
+ * What an opening of Orchbee last installed by itself, or tried to, which the store pointer keeps
+ * (`crates/release-records/src/pointer.rs`); a record of another shape is none.
+ */
+const OpeningRecordSchema = z.strictObject({
+	installed: z.boolean(),
+	version: ReleaseVersionSchema,
+});
+
+/** What {@link parseReleasePointer} reads of a pointer. */
+export interface ReleasePointerReading {
+	readonly active: string;
+	readonly held: readonly string[];
+	readonly opening: z.infer<typeof OpeningRecordSchema> | null;
+}
+
+/**
  * The ready record `ready.json` beside the store pointer (`crates/local-runtime/src/release_store/
  * ready.rs`): the version an automatic run staged, which nothing has activated yet, and its window
  * part, of the same version, when that is staged too.
@@ -101,14 +117,16 @@ const ReadyRecordSchema = z.strictObject({
 /**
  * What the window reads of its release store: the active window version, the active runtime
  * version a click's install runs, the versions a fallback holds back, whether the window store
- * holds this window's own version, the text of the release notes it keeps, and the ready version
- * whose window part is staged; each null, empty or false where the store names none.
+ * holds this window's own version, the version an opening of Orchbee last installed by itself, the
+ * text of the release notes it keeps, and the ready version whose window part is staged; each null,
+ * empty or false where the store names none.
  */
 export interface WindowStoreReading {
 	readonly activeRuntime: string | null;
 	readonly activeWindow: string | null;
 	readonly held: readonly string[];
 	readonly holdsOwn: boolean;
+	readonly installedOnOpening: string | null;
 	readonly notes: string | null;
 	readonly ready: string | null;
 }
@@ -248,18 +266,21 @@ export function readFallbackFromVersion(argumentsList: readonly string[]): strin
 }
 
 /**
- * The active version a pointer names, and the versions its fallback record holds back above it;
- * null when the text is no format-1 pointer.
+ * The active version a pointer names, the versions its fallback record holds back above it, and
+ * what an opening of Orchbee last installed; null when the text is no format-1 pointer.
  */
-export function parseReleasePointer(
-	text: string,
-): { readonly active: string; readonly held: readonly string[] } | null {
+export function parseReleasePointer(text: string): ReleasePointerReading | null {
 	const pointer = ReleasePointerSchema.safeParse(parseJson(text));
 	if (!pointer.success) return null;
 	const active = pointer.data.active.product;
 	const fallback = FallbackRecordSchema.safeParse(pointer.data.extensions?.['fallback']);
 	const held = fallback.success ? fallback.data.held : [];
-	return { active, held: held.filter((version) => isNewerProductVersion(version, active)) };
+	const opening = OpeningRecordSchema.safeParse(pointer.data.extensions?.['opening']);
+	return {
+		active,
+		held: held.filter((version) => isNewerProductVersion(version, active)),
+		opening: opening.success ? opening.data : null,
+	};
 }
 
 /**
@@ -287,17 +308,16 @@ function parseJson(text: string): unknown {
 /**
  * The active window version this window switches to by itself: one higher than its own by Semantic
  * Versioning precedence, or any other once the store moved off its own version, which the window
- * store holds or a fallback holds back, as a downgrade or a fallback does. Never the version a
- * fallback start came back from, nor a held one; otherwise null.
+ * store holds or a fallback holds back, as a downgrade or a fallback does. Never a held one;
+ * otherwise null.
  */
 export function resolveWindowSwitchTarget(input: {
-	readonly fallbackFrom: string | null;
 	readonly ownVersion: string;
 	readonly store: WindowStoreReading;
 }): string | null {
-	const { fallbackFrom, ownVersion, store } = input;
+	const { ownVersion, store } = input;
 	const active = store.activeWindow;
-	if (active === null || active === fallbackFrom || store.held.includes(active)) return null;
+	if (active === null || store.held.includes(active)) return null;
 	const movedOff = active !== ownVersion && (store.holdsOwn || store.held.includes(ownVersion));
 	return isNewerProductVersion(active, ownVersion) || movedOff ? active : null;
 }
@@ -317,4 +337,22 @@ export function resolveWindowInstallOffer(input: {
 		isNewerProductVersion(ready, ownVersion) &&
 		(store.activeWindow === null || isNewerProductVersion(ready, store.activeWindow));
 	return newer ? ready : null;
+}
+
+/**
+ * The version an opening of Orchbee may go on with in place of this window's, as far as the store
+ * says: the ready version Update would offer, or else the active window version this window would
+ * switch to, as a macOS application or an AppImage that a TUI updated finds one. Only one newer than
+ * this window's, and never `failed`, the version a switch last came back from; otherwise null.
+ */
+export function resolveOpeningVersion(input: {
+	readonly failed: string | null;
+	readonly ownVersion: string;
+	readonly store: WindowStoreReading;
+}): string | null {
+	const { failed, ownVersion } = input;
+	const version = resolveWindowInstallOffer(input) ?? resolveWindowSwitchTarget(input);
+	return version !== null && version !== failed && isNewerProductVersion(version, ownVersion)
+		? version
+		: null;
 }

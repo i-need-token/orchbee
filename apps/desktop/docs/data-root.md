@@ -31,6 +31,7 @@ Desktop keeps its own files under `internal/`:
 | `internal/state/desktop-window.json`  | Window bounds and state, created by the first save              |
 | `internal/state/desktop-tray.json`    | Whether the one-time notification-area notice has been shown    |
 | `internal/state/desktop-session.json` | The Session the window last showed, created by the first switch |
+| `internal/state/desktop-update.json`  | The version whose window did not open, created by the first one |
 | `internal/notified/`                  | The window's claims on Agent notifications, shared with the TUI |
 | `internal/state/one-time-hints.json`  | Days of use and the hints shown once, shared with the TUI       |
 | `internal/development-checkout.json`  | Development scope marker                                        |
@@ -150,11 +151,21 @@ state record, and the next start reads it, as
 automation does neither. A missing, unreadable, or malformed record names no Session, and a newer
 `version` names none to this version and is never rewritten.
 
+## Window update record
+
+`internal/state/desktop-update.json` holds `version` 1, `failed`, the version whose window did not
+open when Orchbee last switched to it, or null once one did, and an optional `extensions` object
+kept unread and written back unchanged. Main reads it at every start and writes it, through the same
+flushed atomic replacement as the window state record, only when that version changes. An opening
+and a window's own switch leave that version to a press on Update, as [Opening with a version that
+waits](../README.md#opening-with-a-version-that-waits) describes. A missing, unreadable, or
+malformed record names none, and a newer `version` names none to this version and is never
+rewritten.
+
 Each record keeps a stored sample of its current format beside its reader's tests, named
-`desktop-window-v1.json`, `desktop-tray-v1.json`, or `desktop-session-v1.json` in a
-`record-samples/` folder. The sample must
-keep opening through the current reader, and a format change adds a migration step instead of
-editing the sample.
+`desktop-window-v1.json`, `desktop-tray-v1.json`, `desktop-session-v1.json`, or
+`desktop-update-v1.json` in a `record-samples/` folder. The sample must keep opening through the
+current reader, and a format change adds a migration step instead of editing the sample.
 
 ## Invariants
 

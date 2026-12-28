@@ -1,7 +1,7 @@
 /**
- * The window's relaunch through the window launcher: the switches it hands the launcher, the place
- * a relaunched window opens at, the launcher protocol variable an announced window reads, and when
- * such a window gives up so the launcher can start the version it replaced
+ * The window's relaunch through the window launcher: the switches it hands the launcher, what a
+ * relaunched window reads of them, the launcher protocol variable an announced window reads, and
+ * when such a window gives up so the launcher can start the version it replaced
  * (`apps/orchbee-desktop-launcher/README.md`).
  */
 import path from 'node:path';
@@ -15,12 +15,14 @@ import {
 import { locateApplicationBundle } from './window-update-offer';
 
 // Cross-build contract: every window launcher from the window self-update release on reads the
-// first two and passes the place switches on unchanged; the macOS launcher also reads the third.
+// first two and passes the others on unchanged; the macOS launcher also reads the third.
 // Releases up to 0.1.0-beta.24 spell each with a `-v1` suffix. A window sends the current spelling,
 // since the launcher it starts and the version it switches to are never older than itself, and
 // reads the place in either spelling.
 const RELAUNCH_AFTER_SWITCH = '--relaunch-after';
 const REPLACE_APPLICATION_SWITCH = '--replace-application=';
+/** Marks every window a relaunch starts, one it falls back to included; no launcher reads it. */
+const RELAUNCHED_SWITCH = '--relaunched';
 const SELECT_TERMINAL_SWITCH = '--select-terminal=';
 const SELECT_WORKSPACE_SWITCH = '--select-workspace=';
 const EARLIER_SELECT_TERMINAL_SWITCH = '--select-terminal-v1=';
@@ -70,8 +72,16 @@ export function readRelaunchPlace(argumentsList: readonly string[]): DesktopRela
 }
 
 /**
+ * Whether a window's relaunch started this one, so that no person opened Orchbee with it. Releases
+ * up to 0.1.0-beta.37 do not mark the windows they relaunch.
+ */
+export function isRelaunched(argumentsList: readonly string[]): boolean {
+	return argumentsList.includes(RELAUNCHED_SWITCH);
+}
+
+/**
  * What the window launcher starts with: the launcher's two switches first, on macOS the application
- * it replaces next, then the place, if any.
+ * it replaces next, then the relaunch's mark and the place, if any.
  */
 function windowRelaunchArguments(
 	processId: number,
@@ -80,6 +90,7 @@ function windowRelaunchArguments(
 ): string[] {
 	const relaunch = [RELAUNCH_AFTER_SWITCH, String(processId)];
 	if (application !== null) relaunch.push(`${REPLACE_APPLICATION_SWITCH}${application}`);
+	relaunch.push(RELAUNCHED_SWITCH);
 	if (place === null) return relaunch;
 	return place.kind === 'terminal'
 		? [...relaunch, `${SELECT_TERMINAL_SWITCH}${place.presentationId}`]
@@ -133,7 +144,10 @@ export interface WindowRelaunchOptions {
 	readonly processId: number;
 	/** Quits as Quit Orchbee does, leaving the terminals running. */
 	readonly quit: () => void;
-	/** Starts `program` detached, so it outlives this process; resolves whether it started. */
+	/**
+	 * Starts `program` detached, so it outlives this process; resolves whether it started, or, once
+	 * it says so, whether it is ready to replace this window.
+	 */
 	readonly start: (
 		program: string,
 		argumentsList: readonly string[],

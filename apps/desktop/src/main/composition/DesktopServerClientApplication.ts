@@ -141,6 +141,8 @@ export interface DesktopServerClientApplicationOptions {
 	 */
 	readonly windowUpdate: {
 		readonly offersUpdates: boolean;
+		/** Whether an opening of Orchbee installed this window's version by itself. */
+		installedOnOpening(): Promise<boolean>;
 		serve(port: DesktopWindowUpdatePort, focus: DesktopWindowUpdateFocus): { close(): void };
 		/** The place the window being switched shows, which the relaunched window opens at. */
 		askPlace(): Promise<DesktopRelaunchPlace | null>;
@@ -697,6 +699,8 @@ export class DesktopServerClientApplication {
 					const { negotiatedCapabilities, restore, session } = answer;
 					const refusal = restore.kind === 'refused' ? restore.refusal : null;
 					if (!everConnected && options.exitsOnFirstStartAnswer(refusal)) return;
+					const installedOnOpening = await options.windowUpdate.installedOnOpening();
+					if (stale()) return;
 					current = this.#connect(window, webPages, {
 						bootstrap: {
 							applicationVersion: options.applicationVersion,
@@ -705,6 +709,7 @@ export class DesktopServerClientApplication {
 							checkoutName: options.checkoutName,
 							defaultDirectory: options.homeFolder,
 							distribution: options.distribution,
+							installedOnOpening,
 							installedShells,
 							loginShellAvailable: options.platform !== 'win32',
 							// The relay's own handshake joins the same Server with the same Client, so it

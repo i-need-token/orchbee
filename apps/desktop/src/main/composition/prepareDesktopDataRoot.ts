@@ -34,6 +34,7 @@ const NOTIFIED_DIRECTORY_NAME = 'notified';
 const SESSION_STATE_FILE_NAME = 'desktop-session.json';
 const STATE_DIRECTORY_NAME = 'state';
 const TRAY_STATE_FILE_NAME = 'desktop-tray.json';
+const UPDATE_STATE_FILE_NAME = 'desktop-update.json';
 const WINDOW_STATE_FILE_NAME = 'desktop-window.json';
 const VERSION_FILE_NAME = 'version.json';
 
@@ -68,6 +69,8 @@ interface DesktopDataRootLocations {
 	readonly sessionStateFile: string;
 	/** Whether the one-time notification-area notice has been shown, created when it first shows. */
 	readonly trayStateFile: string;
+	/** The version whose window did not open at the last switch to it, created by the first such. */
+	readonly updateStateFile: string;
 	readonly windowStateFile: string;
 }
 
@@ -169,6 +172,7 @@ function resolveDesktopDataRoot(input: DesktopDataRootInput): DesktopDataRoot {
 		path: root,
 		sessionStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, SESSION_STATE_FILE_NAME),
 		trayStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, TRAY_STATE_FILE_NAME),
+		updateStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, UPDATE_STATE_FILE_NAME),
 		windowStateFile: platformPath.join(internal, STATE_DIRECTORY_NAME, WINDOW_STATE_FILE_NAME),
 	};
 	if (input.distribution.dataScope.kind !== 'development') {

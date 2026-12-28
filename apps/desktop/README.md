@@ -192,17 +192,17 @@ Agents of every Session, the other Sessions' as the list last read them
 A window that runs from `desktop\versions\<its own version>\` switches by itself, with no press,
 once the window pointer `desktop\active.json` names a version of higher precedence than its own,
 and to any other version the pointer names once the store moved off the window's own version, as a
-fallback does. It never switches to a version the store pointer's fallback record holds back, nor
-to the version a `--fallback-from=<version>` start came back from. A development build, a flat
-layout, and a build's output folder never switch. `src/main/window-update/` watches `desktop\` and
-the store root above it, because each record there is replaced by a rename, and watches again after
-an error, two seconds later at first and at most a minute later. It reads at most 16 KiB of
-`desktop\active.json` and of the root's `active.json` and `ready.json`, and at most 512 KiB of the
-release notes `notes.json` there, and re-reads them directly from disk when an update check settles or
-a second launch starts. A switch nobody pressed waits
-while the page holds unsaved edits or a web page asks before it is left
-([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and tries again every fifteen seconds.
-It runs the new version's bundled Client with this window's Session arguments,
+fallback does. It never switches to a version the store pointer's fallback record holds back, nor,
+until a press, to one whose window did not open the last time ([Opening with a version that
+waits](#opening-with-a-version-that-waits)). A development build, a flat layout, and a build's
+output folder never switch. `src/main/window-update/` watches `desktop\` and the store root above
+it, because each record there is replaced by a rename, and watches again after an error, two seconds
+later at first and at most a minute later. It reads at most 16 KiB of `desktop\active.json` and of
+the root's `active.json` and `ready.json`, and at most 512 KiB of the release notes `notes.json`
+there, and re-reads them directly from disk when an update check settles or a second launch starts.
+A switch nobody pressed waits while the page holds unsaved edits or a web page asks before it is
+left ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and tries again every fifteen
+seconds. It runs the new version's bundled Client with this window's Session arguments,
 `server start --format json`, and switches at once when the start succeeds and its
 `negotiatedCapabilities` include `compatibility-window`; otherwise that Client first restarts the
 Session onto its version, as [Session update](#session-update) describes for a move, and a
@@ -225,7 +225,7 @@ the active window version, and the fallback record does not hold it back. A pres
 active Client, `install <version> --format json`, which activates the staged version with no
 download while the page says it installs; the window then switches as above, asking about unsaved
 edits first and showing the progress of any Session restart. An install that fails says so, and
-Update offers the version again.
+Update offers the version again. Where nobody presses, the next opening of Orchbee installs it.
 
 The release notes go to every document as text, when its port opens and at each change, also while
 Main offers nothing: the page reads them and knows of a version that only the Session's Server does.
@@ -247,7 +247,8 @@ is asked of the focused document, or of the most recently focused one, and no an
 second relaunches with no place. macOS has no Setup marker, so a second launch only brings the
 window forward there. A joinable version is switched to through the window entry
 `desktop\<this window's file name>`: Main starts it detached, with `desktop\` as working folder and
-the arguments `--relaunch-after <its process id>` followed by the place the asking document shows,
+the arguments `--relaunch-after <its process id>` and `--relaunched`, which tells the window it
+starts that nobody opened Orchbee, followed by the place the asking document shows,
 `--select-terminal=<TerminalPresentationId>` for its displayed terminal or else
 `--select-workspace=<WorkspaceId>` for its Workspace, and then quits as Quit Orchbee, Keep
 Terminals Running does. An entry that cannot start leaves the window running and is recorded. The
@@ -272,9 +273,9 @@ the store's own copies under `desktop/`. Each window version there is
 `desktop/versions/<version>/<name>.app`, and the join check runs the Client in that bundle's
 `Contents/Resources/cohort/`. A joinable version is switched to through the window launcher in that
 same cohort, `<stem>-desktop-launcher`, with `--replace-application=<this window's bundle>` as its
-third argument, before the place. Once the window has ended, the launcher replaces the bundle in
-place, or installs into `~/Applications` when its folder cannot be written, and leaves the Session
-running. Window versions reach the macOS store through `orchbee update` and install.sh's
+third argument, before `--relaunched`. Once the window has ended, the launcher replaces the bundle
+in place, or installs into `~/Applications` when its folder cannot be written, and leaves the
+Session running. Window versions reach the macOS store through `orchbee update` and install.sh's
 `--desktop` in test and release builds. An application dragged from the disk image makes or advances its store on its own: while the store
 has no active runtime version, or its active version is lower than the bundle's, a Session start of
 its bundled Client installs that bundle's release directory (`orchbee install` with its PATH step
@@ -318,11 +319,41 @@ data root's configuration file, as [Desktop data root](docs/data-root.md) descri
 they start keeps its [settings](../../crates/local-runtime/README.md#user-settings) apart from the
 installed release's. A Session already running keeps the configuration it started with.
 
+### Opening with a version that waits
+
+Opening Orchbee installs the store's ready version, with no press and no download. An opening is a
+start that a person or the system makes and that takes the instance lock: not one with
+`--relaunched`, with `--fallback-from=`, or with a place, which is all that windows up to
+0.1.0-beta.37 give the version they switch to, nor the taskbar's Save Diagnostic Bundle task. While
+Electron starts, Main reads the store's records. Only when they name a newer version to go on with,
+the ready one that Update would offer or an active one that this window would switch to, as a macOS
+application or an AppImage finds after a TUI's update, does it run its bundled Client's
+[opening helper](../orchbee/docs/windows-cli-configuration.md#opening-orchbee-with-a-ready-version),
+which decides, installs, and names the version the opening goes on with. Main then starts the window
+launcher, with no place, and quits before it ever had a window. Where the helper names none, this
+version opens and Update offers the other one, so nothing is asked before there is a window.
+
+One second after the start, a small window that takes no focus says which version Orchbee updates
+to, in the system's language and appearance, until Main leaves or opens its own window. On macOS
+Main leaves once the launcher has copied the new application and says `prepared`, which it waits for
+up to a minute ([macOS](../orchbee-desktop-launcher/README.md#macos)). The helper bounds itself, and
+Main ends one that still runs after a hundred seconds.
+
+A version whose window did not open, because its launcher could not start or prepare it or came back
+to this window with `--fallback-from=<version>`, is recorded in
+[`desktop-update.json`](docs/data-root.md#window-update-record). From then on no opening goes on
+with it and no window switches to it by itself; Update offers it, says that it could not be opened,
+and a press tries it again. A window of that version that opens clears the record.
+
+The store's pointer keeps the version that an opening installed. A window of that version says so in
+its document's bootstrap, `installedOnOpening`, and the page then shows
+[what the update brought](../web/docs/workbench.md#updates-sign), since nobody saw Update's card.
+
 ### Manual self-test
 
-Run these steps on real windows before merging a change to the window's switch, the Update action
-and its refusal and failure notices, the relaunch, the window launcher, or the window store
-handover. The unit tests do not start a real window. Use
+Run these steps on real windows before merging a change to the window's switch, the opening, the
+Update action and its refusal and failure notices, the relaunch, the window launcher, or the window
+store handover. The unit tests do not start a real window. Use
 three Test builds: they join the `desktop-test` Session, so the release Session is not touched.
 Keep a terminal with a long-running command open through every step (`ping -t 127.0.0.1` on
 Windows, `sleep 600` on macOS). On Windows, clear Launch Orchbee on Setup's last page, so that the
@@ -348,9 +379,18 @@ open to quit, and not by copying from the `.dmg`, which needs the app to quit.
 5. Success: press Update. The window quits and opens again running the newest version: About's
    version row shows it, and the terminal and its command still run.
 
-A ready version needs an automatic update to stage it, which a Test build has no feed for. On a
-release build that a newer published release follows, Check for updates in Settings › About stages
-that release and Update offers it; a press installs it, and the window switches as in step 1.
+A ready version needs an automatic update to stage it. For a Test build, run its Client's
+`--automatic-update` with `ORCHBEE_UPDATE_FEED` naming the newer build's feed; on a release build
+that a newer published release follows, Check for updates in Settings › About stages that release.
+Update offers it; a press installs it, and the window switches as in step 1. For the opening, stage
+the newer build again, quit Orchbee instead of pressing, and check three starts:
+
+1. With no Session running, best after restarting the computer: only a window of the newer version
+   opens, after the small window if that takes longer than a second, and the rail shows that Orchbee
+   was updated until its card was looked at.
+2. With the Session still running: the same, and the terminal and its command go on.
+3. With a byte changed in a staged file of `desktop\versions\<newer>\`: the older window opens with
+   Update's sign, and the next start opens it without trying again.
 
 `<stem>` is the build's artifact stem: `orchbee` in a release, `ob-test-` plus 16 hex digits in a
 Test build.

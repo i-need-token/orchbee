@@ -137,6 +137,7 @@ function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReadin
 		activeWindow: '0.2.0',
 		held: [],
 		holdsOwn: true,
+		installedOnOpening: null,
 		notes: null,
 		ready: null,
 		...overrides,
@@ -148,7 +149,7 @@ function options(overrides: Partial<DesktopWindowUpdateOptions> = {}): DesktopWi
 	return {
 		askToLeave: () => Promise.resolve(true),
 		desktopRoot: ROOT,
-		fallbackFrom: null,
+		failed: null,
 		holdsEdits: () => false,
 		leaveUnasked: () => Promise.resolve(true),
 		installReady: () => Promise.resolve(false),
@@ -266,6 +267,31 @@ describe('DesktopWindowUpdate', () => {
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 		// Joined as it runs, the Session needs nothing before the switch.
 		expect(restartForVersion).not.toHaveBeenCalled();
+	});
+
+	it('offers a version whose window did not open, and switches to it again only on a press', async () => {
+		const { onJoinable, restartForVersion, update } = create({
+			failed: '0.3.0',
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+			store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+		});
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		// A connect tries a waiting switch again, but not this one.
+		await update.moveSession(runs('0.2.0'));
+		await settle();
+		expect(offersOf(document.sent).at(-1)).toEqual({
+			kind: 'window',
+			progress: { movesItself: false, reason: 'launch-failed', state: 'stopped' },
+			version: '0.3.0',
+		});
+		expect(onJoinable).not.toHaveBeenCalled();
+
+		document.request('0.3.0', PLACE);
+		await settle();
+		expect(restartForVersion).toHaveBeenCalledOnce();
+		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
 	});
 
 	it('holds a switch nobody asked for while the page holds unsaved edits, and tries again later', async () => {
@@ -828,7 +854,7 @@ describe('DesktopWindowUpdate', () => {
 		);
 		const update = new DesktopWindowUpdate(
 			options({
-				fallbackFrom: '0.2.5',
+				failed: '0.2.5',
 				onJoinable,
 				readStore: () => Promise.resolve(reading),
 				startVersionClient: () =>
@@ -841,7 +867,7 @@ describe('DesktopWindowUpdate', () => {
 		// Nothing newer: does not switch.
 		expect(await update.switchIfOffered()).toBe(false);
 
-		// The version a fallback start came back from: never switched to.
+		// The version whose window did not open: never switched to without a press.
 		reading = storeOf({ activeRuntime: '0.2.5', activeWindow: '0.2.5' });
 		expect(await update.switchIfOffered()).toBe(false);
 		expect(onJoinable).not.toHaveBeenCalled();

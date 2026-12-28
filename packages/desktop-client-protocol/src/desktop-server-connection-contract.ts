@@ -149,6 +149,11 @@ const DesktopServerConnectionBootstrapSchema = z.strictObject({
 	 */
 	distribution: z.enum(['development', 'release', 'test']),
 	/**
+	 * Whether opening Orchbee installed the version this window runs by itself, so nobody pressed
+	 * Update for it and the window says so and what is new. A malformed value reads as false.
+	 */
+	installedOnOpening: z.boolean().catch(false),
+	/**
 	 * The shells installed on this machine, where the Session's Server also runs, that Add profile
 	 * lists. A malformed list reads as empty, so Add profile asks for a name as before.
 	 */

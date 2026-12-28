@@ -19,6 +19,7 @@ const BOOTSTRAP = {
 	checkoutName: null,
 	defaultDirectory: 'C:\\Users\\someone',
 	distribution: 'release',
+	installedOnOpening: false,
 	installedShells: [],
 	loginShellAvailable: false,
 	negotiatedCapabilities: ['update-check'],

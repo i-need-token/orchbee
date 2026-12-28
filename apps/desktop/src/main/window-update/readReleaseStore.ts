@@ -21,12 +21,13 @@ const VERSIONS_DIRECTORY = 'versions';
  * What the window reads of the release store whose window store is `desktopRoot`, the store root's
  * `desktop` folder, for a window of version `ownVersion`: the active window version
  * `desktop\active.json` names, the active runtime version and held versions the store's
- * `active.json` names, whether `desktop\versions\<ownVersion>` exists, and the ready version
- * `ready.json` names. A ready version counts, as the store's own reader counts it, only while it is
- * higher than the active runtime version, no fallback holds it back, and its runtime version folder
- * exists, and here only while its window version folder exists too. A record that is missing,
- * larger than 16 KiB, not UTF-8, or malformed names nothing. The release notes `notes.json` are the
- * page's to read, up to their own bound.
+ * `active.json` names, with the version an opening of Orchbee last installed, whether
+ * `desktop\versions\<ownVersion>` exists, and the ready version `ready.json` names. A ready version
+ * counts, as the store's own reader counts it, only while it is higher than the active runtime
+ * version, no fallback holds it back, and its runtime version folder exists, and here only while
+ * its window version folder exists too. A record that is missing, larger than 16 KiB, not UTF-8, or
+ * malformed names nothing. The release notes `notes.json` are the page's to read, up to their own
+ * bound.
  */
 export async function readReleaseStore(
 	desktopRoot: string,
@@ -62,6 +63,7 @@ export async function readReleaseStore(
 			windowPointer === null ? null : (parseReleasePointer(windowPointer)?.active ?? null),
 		held,
 		holdsOwn,
+		installedOnOpening: runtime?.opening?.installed === true ? runtime.opening.version : null,
 		notes,
 		ready,
 	};

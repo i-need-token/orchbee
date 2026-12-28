@@ -8,6 +8,7 @@ import {
 	parseReadyRecord,
 	parseReleasePointer,
 	readFallbackFromVersion,
+	resolveOpeningVersion,
 	resolvePosixReleaseStoreRoot,
 	resolveWindowInstallOffer,
 	resolveWindowSwitchTarget,
@@ -142,6 +143,7 @@ const POINTER_SAMPLES = z
 				active: z.string().nullable(),
 				held: z.array(z.string()),
 				name: z.string(),
+				opening: z.strictObject({ installed: z.boolean(), version: z.string() }).optional(),
 				pointer: z.unknown().optional(),
 				text: z.string().optional(),
 			}),
@@ -161,6 +163,7 @@ describe('parseReleasePointer', () => {
 		const pointer = parseReleasePointer(sample.text ?? JSON.stringify(sample.pointer));
 		expect(pointer?.active ?? null).toBe(sample.active);
 		expect(pointer?.held ?? []).toEqual(sample.held);
+		expect(pointer?.opening ?? undefined).toEqual(sample.opening);
 	});
 
 	it('holds back only versions above the active one', () => {
@@ -214,6 +217,7 @@ function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReadin
 		activeWindow: '0.2.0',
 		held: [],
 		holdsOwn: true,
+		installedOnOpening: null,
 		notes: null,
 		ready: null,
 		...overrides,
@@ -221,8 +225,8 @@ function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReadin
 }
 
 describe('resolveWindowSwitchTarget', () => {
-	const target = (reading: WindowStoreReading, fallbackFrom: string | null = null) =>
-		resolveWindowSwitchTarget({ fallbackFrom, ownVersion: '0.2.0', store: reading });
+	const target = (reading: WindowStoreReading) =>
+		resolveWindowSwitchTarget({ ownVersion: '0.2.0', store: reading });
 
 	it('switches to an active window version newer than its own', () => {
 		expect(target(storeOf({ activeWindow: '0.3.0-beta.1' }))).toBe('0.3.0-beta.1');
@@ -238,10 +242,8 @@ describe('resolveWindowSwitchTarget', () => {
 		);
 	});
 
-	it('never switches to a held version or the one a fallback start came back from', () => {
+	it('never switches to a held version', () => {
 		expect(target(storeOf({ activeWindow: '0.3.0', held: ['0.3.0'] }))).toBeNull();
-		expect(target(storeOf({ activeWindow: '0.3.0' }), '0.3.0')).toBeNull();
-		expect(target(storeOf({ activeWindow: '0.3.1' }), '0.3.0')).toBe('0.3.1');
 	});
 });
 
@@ -257,5 +259,27 @@ describe('resolveWindowInstallOffer', () => {
 
 	it('never offers a held ready version', () => {
 		expect(offer(storeOf({ held: ['0.3.0'], ready: '0.3.0' }))).toBeNull();
+	});
+});
+
+describe('resolveOpeningVersion', () => {
+	const opens = (reading: WindowStoreReading, failed: string | null = null) =>
+		resolveOpeningVersion({ failed, ownVersion: '0.2.0', store: reading });
+
+	it('goes on with the ready version, else with a newer active one, and never goes back', () => {
+		expect(opens(storeOf())).toBeNull();
+		expect(opens(storeOf({ ready: '0.3.0' }))).toBe('0.3.0');
+		// A macOS application or an AppImage that a TUI updated.
+		expect(opens(storeOf({ activeWindow: '0.3.0' }))).toBe('0.3.0');
+		expect(opens(storeOf({ activeWindow: '0.3.0', ready: '0.4.0' }))).toBe('0.4.0');
+		// An open window follows a downgrade, which waits for that one.
+		expect(opens(storeOf({ activeWindow: '0.1.0' }))).toBeNull();
+	});
+
+	// Otherwise a version that cannot open would be tried again, and wait, at every opening.
+	it('leaves a version whose window did not open to a press, but not a newer one', () => {
+		expect(opens(storeOf({ activeWindow: '0.3.0' }), '0.3.0')).toBeNull();
+		expect(opens(storeOf({ ready: '0.3.0' }), '0.3.0')).toBeNull();
+		expect(opens(storeOf({ activeWindow: '0.3.0', ready: '0.4.0' }), '0.3.0')).toBe('0.4.0');
 	});
 });

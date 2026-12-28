@@ -8,6 +8,7 @@ const BOOTSTRAP = {
 	checkoutName: null,
 	defaultDirectory: '/home/someone',
 	distribution: 'release',
+	installedOnOpening: false,
 	installedShells: [],
 	loginShellAvailable: true,
 	negotiatedCapabilities: ['compatibility-window', 'update-check'],

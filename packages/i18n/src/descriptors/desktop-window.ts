@@ -53,4 +53,8 @@ export const desktopWindowMessages = defineMessages({
 	),
 	toggleFullScreen: message('desktop.window.action.toggleFullScreen'),
 	toggleMaximized: message('desktop.window.action.toggleMaximized'),
+	updating: message(
+		'desktop.window.updating',
+		'The one line of the small window that stands in for the window while opening Orchbee installs version, which waited downloaded.',
+	),
 });
