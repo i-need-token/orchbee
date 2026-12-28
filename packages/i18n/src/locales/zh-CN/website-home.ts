@@ -53,7 +53,7 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.model.title': '模型随时换',
 	'website.home.model.lead': '思考强度也能调。小圆环告诉你上下文用了多少。',
 	'website.home.model.picture': 'Orchbee 应用里的模型列表，下面的滑块用来调思考强度',
-	'website.home.crew.title': '一句话，48 个子 Agent 开工',
+	'website.home.crew.title': '一句话，48\u00A0个子\u00A0Agent 开工',
 	'website.home.crew.lead':
 		'大活儿由你的 Agent 自己拆分，再启动子 Agent 去做。每个子 Agent 都有自己的终端，你随时可以进去看，也可以插手。',
 	'website.home.crew.picture':

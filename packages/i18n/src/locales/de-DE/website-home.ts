@@ -61,7 +61,7 @@ export const deDEWebsiteHomeMessages = {
 		'Auch wie lange das Modell nachdenkt, stellen Sie ein. Der Ring zeigt, wie voll der Kontext ist.',
 	'website.home.model.picture':
 		'Die Modellliste in der Orchbee-App, mit einem Regler dafür, wie lange der Agent nachdenkt',
-	'website.home.crew.title': 'Ein Prompt, 48 Sub-\u2060Agenten bei der Arbeit',
+	'website.home.crew.title': 'Ein Prompt, 48\u00A0Sub-\u2060Agenten bei der Arbeit',
 	'website.home.crew.lead':
 		'Ihr Agent teilt eine große Aufgabe auf und startet die Sub-\u2060Agenten selbst. Jeder hat sein eigenes Terminal, sodass Sie jederzeit hineinsehen oder eingreifen können.',
 	'website.home.crew.picture':

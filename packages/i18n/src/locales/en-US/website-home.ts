@@ -57,7 +57,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.model.lead': 'Set how long it thinks, too. The ring shows how full the context is.',
 	'website.home.model.picture':
 		'The list of models in the Orchbee app, with a slider for how long the agent thinks',
-	'website.home.crew.title': 'One prompt, 48 sub-\u2060agents at work',
+	'website.home.crew.title': 'One prompt, 48\u00A0sub-\u2060agents at work',
 	'website.home.crew.lead':
 		'Your agent splits a big job and starts the sub-\u2060agents itself. Each has a terminal of its own, so you can look in or step in at any time.',
 	'website.home.crew.picture':

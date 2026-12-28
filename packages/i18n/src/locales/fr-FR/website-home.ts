@@ -61,7 +61,7 @@ export const frFRWebsiteHomeMessages = {
 		'Réglez aussi son temps de réflexion. L’anneau montre à quel point le contexte est rempli.',
 	'website.home.model.picture':
 		'La liste des modèles dans l’application Orchbee, avec un curseur pour le temps de réflexion de l’agent',
-	'website.home.crew.title': 'Un prompt, 48 sous-\u2060agents au travail',
+	'website.home.crew.title': 'Un prompt, 48\u00A0sous-\u2060agents au travail',
 	'website.home.crew.lead':
 		'Votre agent découpe les grosses tâches et lance lui-\u2060même les sous-\u2060agents. Chacun a son propre terminal : vous pouvez y jeter un œil ou intervenir à tout moment.',
 	'website.home.crew.picture':

@@ -61,7 +61,7 @@ export const ptBRWebsiteHomeMessages = {
 		'Defina também quanto o modelo pensa. O anel mostra quanto do contexto está em uso.',
 	'website.home.model.picture':
 		'A lista de modelos no app Orchbee, com um controle deslizante para definir quanto o agente pensa',
-	'website.home.crew.title': 'Um prompt, 48 subagentes trabalhando',
+	'website.home.crew.title': 'Um prompt, 48\u00A0subagentes trabalhando',
 	'website.home.crew.lead':
 		'Seu agente divide um trabalho grande e inicia os subagentes sozinho. Cada um tem o próprio terminal, e você pode acompanhar ou intervir quando quiser.',
 	'website.home.crew.picture':

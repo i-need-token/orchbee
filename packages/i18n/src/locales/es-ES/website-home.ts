@@ -60,7 +60,7 @@ export const esESWebsiteHomeMessages = {
 		'Elige también cuánto piensa. El anillo muestra lo lleno que está el contexto.',
 	'website.home.model.picture':
 		'La lista de modelos en la aplicación Orchbee, con un control deslizante para ajustar cuánto piensa el agente',
-	'website.home.crew.title': 'Un prompt, 48 subagentes trabajando',
+	'website.home.crew.title': 'Un prompt, 48\u00A0subagentes trabajando',
 	'website.home.crew.lead':
 		'Tu agente divide los trabajos grandes e inicia él mismo los subagentes. Cada uno tiene su propio terminal, así que puedes echar un vistazo o intervenir cuando quieras.',
 	'website.home.crew.picture':

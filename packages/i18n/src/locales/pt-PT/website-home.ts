@@ -60,7 +60,7 @@ export const ptPTWebsiteHomeMessages = {
 		'Defina também quanto tempo o modelo pensa. O anel mostra quanto do contexto já está ocupado.',
 	'website.home.model.picture':
 		'A lista de modelos na aplicação Orchbee, com um controlo deslizante para o tempo que o agente pensa',
-	'website.home.crew.title': 'Um pedido, 48 subagentes a trabalhar',
+	'website.home.crew.title': 'Um pedido, 48\u00A0subagentes a trabalhar',
 	'website.home.crew.lead':
 		'O seu agente divide uma tarefa grande e trata ele próprio de iniciar os subagentes. Cada um tem o seu terminal, para acompanhar ou intervir a qualquer momento.',
 	'website.home.crew.picture':

@@ -54,7 +54,7 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.model.title': '隨時切換模型',
 	'website.home.model.lead': '思考強度也能調整。圓環顯示上下文用了多少。',
 	'website.home.model.picture': 'Orchbee 應用程式中的模型清單，附有調整代理程式思考強度的滑桿',
-	'website.home.crew.title': '一個提示，48 個子代理程式開工',
+	'website.home.crew.title': '一個提示，48\u00A0個子代理程式開工',
 	'website.home.crew.lead':
 		'碰到大工程，你的代理程式會自行拆分，再啟動子代理程式分頭進行。每個子代理程式都有自己的終端機，你隨時可以進去查看或介入。',
 	'website.home.crew.picture':

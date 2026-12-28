@@ -29,6 +29,7 @@
 	font: var(--ob-sys-typography-website-demo-line);
 	letter-spacing: var(--ob-sys-typography-website-demo-line-tracking);
 	text-align: left;
+	text-wrap: pretty;
 	transition: color var(--ob-sys-motion-duration-website-250)
 		var(--ob-sys-motion-easing-website-ease);
 }

@@ -5,12 +5,10 @@
 	justify-items: center;
 	padding-bottom: var(--ob-ref-length-website-44);
 	text-align: center;
-	word-break: keep-all;
 	overflow-wrap: anywhere;
 }
-/* Japanese has no spaces and few commas to break at, so it breaks as the page's text does. */
-.head:lang(ja) {
-	word-break: inherit;
+.head:lang(zh) {
+	word-break: keep-all;
 }
 .title {
 	max-width: 100%;
@@ -33,6 +31,13 @@
 	font: var(--ob-sys-typography-website-facts);
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 	text-wrap: balance;
+}
+/* On the narrowest phones a phrase of Traditional Chinese is longer than its line, and only the usual
+   breaks keep a comma from starting the next one. */
+@media (max-width: 24rem) {
+	.lead:lang(zh-TW) {
+		word-break: normal;
+	}
 }
 @media (max-width: 48rem) {
 	.head {

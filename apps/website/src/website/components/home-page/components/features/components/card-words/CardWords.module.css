@@ -2,11 +2,10 @@
 .words {
 	padding: var(--ob-ref-length-website-field-inset) var(--ob-ref-length-website-field-inset)
 		var(--ob-ref-length-website-28);
-	word-break: keep-all;
 	overflow-wrap: anywhere;
 }
-.words:lang(ja) {
-	word-break: inherit;
+.words:lang(zh) {
+	word-break: keep-all;
 }
 .title {
 	max-width: 100%;
@@ -24,6 +23,13 @@
 	font: var(--ob-sys-typography-website-card-lead);
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 	text-wrap: pretty;
+}
+/* On the narrowest phones a phrase of Traditional Chinese is longer than its line, and only the usual
+   breaks keep a comma from starting the next one. */
+@media (max-width: 24rem) {
+	.lead:lang(zh-TW) {
+		word-break: normal;
+	}
 }
 @media (max-width: 48rem) {
 	.words {
