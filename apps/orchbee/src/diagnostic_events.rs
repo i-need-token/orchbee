@@ -1,8 +1,8 @@
-//! The Client's diagnostic log records (ORC-397): the TUI's start and end, what an opening of
-//! Orchbee came to that found a version to go on with, the outcomes of the verbs that start or
-//! relay to the local Session, and the link helper's token rights, Session starts and remote node
-//! starts. Every other command writes none, so reads and the offline commands create no directory.
-//! Records carry only tokens, counts and exit statuses.
+//! The Client's diagnostic log records: the TUI's start and end, what an opening of Orchbee came to
+//! that found a version to go on with, the outcomes of the verbs that start or relay to the local
+//! Session, and the link helper's token rights, Session starts and remote node starts. Every other
+//! command writes none, so reads and the offline commands create no directory. Records carry only
+//! tokens, counts and exit statuses.
 
 // module-layer: workflow
 
