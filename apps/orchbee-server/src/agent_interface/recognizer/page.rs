@@ -548,7 +548,7 @@ impl<'a> Line<'a> {
 
 /// `text` without the turning mark agy draws before what it is busy with, which would make each of
 /// its drawings another text.
-fn still(text: &str) -> &str {
+pub(super) fn still(text: &str) -> &str {
     let behind = text.strip_prefix(|c: char| matches!(c, '\u{2801}'..='\u{28ff}'));
     behind
         .filter(|behind| behind.starts_with(' '))

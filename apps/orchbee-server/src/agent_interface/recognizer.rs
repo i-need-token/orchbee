@@ -761,9 +761,15 @@ impl Recognizers {
                     let free = before.len() - before.trim_end_matches(' ').len();
                     at_work::counted(drawn.as_str(), free, text("subagent").is_some())
                 });
-                let works = text("activity").is_some()
-                    || (text("subagent").is_some() && text("stopped").is_none());
                 let above: Vec<&str> = (0..start).map(|row| block.row(row)).collect();
+                // A survey stands apart from what agy shows of a turn over it.
+                let turns = surface.kind == Kind::Survey
+                    && (above.iter().rev())
+                        .find(|row| !row.is_empty() && !row.starts_with("└ "))
+                        .is_some_and(|row| page::still(row) != *row);
+                let works = turns
+                    || text("activity").is_some()
+                    || (text("subagent").is_some() && text("stopped").is_none());
                 // What stands above the box in the transcript mode is any part of the conversation.
                 let said = said(block, start, screen.columns).filter(|_| keys.is_none());
                 let (shells, last) = match keys {

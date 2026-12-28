@@ -18,7 +18,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
-use crate::agent_interface::{Mode, Reading, Screen, ToldSettings, interface, looks};
+use crate::agent_interface::{Mode, Reading, Screen, Surface, ToldSettings, interface, looks};
 use crate::agent_screen::Version;
 use crate::session_coordinator::{
     AntigravityCompaction, HostAgentRun, antigravity_run, antigravity_starting,
@@ -37,6 +37,10 @@ const STALE_AFTER: Duration = Duration::from_secs(3);
 const STILL_AFTER: Duration = Duration::from_secs(2);
 const RESTING: Duration = Duration::from_millis(250);
 
+/// Where a stream found its terminal: the Session, the Presentation that shows it and its binding
+/// there.
+type Shown = (SessionId, TerminalPresentationId, PresentationBinding);
+
 /// The terminals open streams read, by terminal.
 #[derive(Default)]
 pub(in crate::local_terminal_service) struct Surfaces(Mutex<BTreeMap<[u8; 16], Watched>>);
@@ -45,6 +49,8 @@ pub(in crate::local_terminal_service) struct Surfaces(Mutex<BTreeMap<[u8; 16], W
 struct Watched {
     /// How many open streams read the terminal.
     readers: usize,
+    /// Where one of them found it last.
+    shown: Option<Shown>,
     read: Option<Read>,
     /// Whether the terminal runs on this computer, where its Agent's own files are then.
     here: bool,
@@ -56,6 +62,19 @@ struct Watched {
     vim: bool,
     /// The run whose screens told its mode and its model, and what they told.
     told: (Option<HostAgentRun>, ToldSettings),
+    survey: Survey,
+}
+
+/// How the Server stands with the survey agy shows by itself, which it leaves once.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum Survey {
+    /// None stands there.
+    #[default]
+    Gone,
+    /// One stands there that it is to leave.
+    Met,
+    /// It has tried to leave the one there.
+    Left,
 }
 
 /// What a run's own files told of it.
@@ -89,6 +108,21 @@ impl Watched {
             self.told = (Some(run), told);
         }
         self.told.1.follow(reading, acting);
+    }
+
+    /// Whether the next `reading` shows a survey that the Server is to leave now: one it has not
+    /// tried to, with no intent and no turn under way, whose Esc would stop it. A screen that does
+    /// not read tells nothing of the one there.
+    fn meets_survey(&mut self, reading: Option<&Reading>, acting: bool) -> bool {
+        self.survey = match reading.map(|reading| &reading.surface) {
+            None => self.survey,
+            Some(Surface::Survey(main)) => match self.survey {
+                Survey::Gone if !acting && !main.busy() => Survey::Met,
+                stands => stands,
+            },
+            Some(_) => Survey::Gone,
+        };
+        self.survey == Survey::Met && !acting
     }
 
     /// `interface` as the streams give it. What an intent types into the prompt box is not the
@@ -173,6 +207,19 @@ impl Surfaces {
         if let Some(entry) = self.watched().get_mut(&terminal) {
             entry.told.1.reached(mode);
         }
+    }
+
+    /// Where the terminals are whose survey the Server is to leave, of those that are `free`: each is
+    /// named once.
+    pub(super) fn surveys(&self, free: impl Fn([u8; 16]) -> bool) -> Vec<Shown> {
+        let mut watched = self.watched();
+        (watched.iter_mut())
+            .filter(|(terminal, entry)| entry.survey == Survey::Met && free(**terminal))
+            .filter_map(|(_, entry)| {
+                entry.survey = Survey::Left;
+                entry.shown.clone()
+            })
+            .collect()
     }
 
     /// Notes that keys of the person's go to `terminal`, whose screen reads anew then, also where
@@ -372,8 +419,12 @@ impl LocalTerminalService {
                 let mut reading = (!blank)
                     .then(|| recognizers.read(&screen, files.as_ref().map(|files| &files.release)))
                     .flatten();
-                if let Some(entry) = surfaces.watched().get_mut(&key) {
+                let survey = surfaces.watched().get_mut(&key).is_some_and(|entry| {
                     entry.follow(run, reading.as_mut(), acting);
+                    entry.meets_survey(reading.as_ref(), acting)
+                });
+                if survey {
+                    self.call_agent_start_delivery();
                 }
                 if blank {
                     // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
@@ -457,6 +508,12 @@ impl LocalTerminalService {
                     .surfaces
                     .watch(terminal, physical, here),
             });
+        if let Some(watch) = &terminal
+            && let Some(binding) = &shown.binding
+            && let Some(entry) = watch.surfaces.watched().get_mut(&watch.terminal)
+        {
+            entry.shown = Some((session.clone(), presentation.clone(), binding.clone()));
+        }
         Ok(InterfaceStream {
             binding: shown.binding,
             terminal,

@@ -36,7 +36,7 @@ use prompt::{Prompt, Then};
 use steps::Steps;
 use turn::{Aim, Turn};
 pub(super) use walk::names;
-use way::Leave;
+use way::{Leave, Skip};
 
 /// How many reads a key's effect may take before the key counts as lost.
 const LOST: usize = 25;
@@ -157,6 +157,8 @@ pub(crate) enum Intent {
     /// Closes the side question agy shows above the prompt box, with the key it names for that,
     /// which is Esc: one agy still answers is cancelled.
     CloseSideQuestion,
+    /// Leaves the survey agy shows by itself, unanswered: the one intent no person has.
+    SkipSurvey,
 }
 
 /// What a script does with a text it finds in a prompt box it needs for another.
@@ -323,6 +325,7 @@ enum Flow {
     Turn(Box<Turn>),
     Mode(Box<Switch>),
     Leave(Box<Leave>),
+    Skip(Skip),
     Checks(Box<Checks>),
     Pages(Box<Pages>),
     Errands(Box<Errands>),
@@ -337,6 +340,7 @@ impl Flow {
             Self::Turn(turn) => turn.next(seen),
             Self::Mode(switch) => switch.next(seen),
             Self::Leave(leave) => leave.next(seen),
+            Self::Skip(skip) => skip.next(seen.surface),
             Self::Checks(checks) => checks.next(seen),
             Self::Pages(pages) => pages.next(seen),
             Self::Errands(errands) => errands.next(seen),
@@ -352,6 +356,7 @@ impl Flow {
             Self::Turn(turn) => turn.typed(),
             Self::Mode(switch) => switch.typed(),
             Self::Leave(leave) => leave.typed(),
+            Self::Skip(skip) => skip.typed(),
             Self::Checks(checks) => checks.typed(),
             Self::Pages(pages) => pages.typed(),
             Self::Errands(errands) => errands.typed(inputs),
@@ -506,6 +511,7 @@ impl Script {
             Intent::ClearInput => turn(Aim::Clear, known),
             Intent::Mode { mode } => Flow::Mode(Box::new(Switch::new(mode, known))),
             Intent::ClosePage | Intent::CloseModels => Flow::Leave(Box::new(Leave::new())),
+            Intent::SkipSurvey => Flow::Skip(Skip::default()),
             Intent::AnswerMany { question, chosen } => {
                 Flow::Checks(Box::new(Checks::new(question, chosen)))
             }
@@ -599,7 +605,9 @@ impl Script {
             Flow::Errands(errands) => errands.displaced(),
             Flow::Back(back) => back.displaced(),
             Flow::Mode(switch) => switch.displaced(),
-            Flow::Leave(_) | Flow::Checks(_) | Flow::Pages(_) | Flow::Steps(_) => &[],
+            Flow::Leave(_) | Flow::Skip(_) | Flow::Checks(_) | Flow::Pages(_) | Flow::Steps(_) => {
+                &[]
+            }
         }
     }
 
@@ -671,6 +679,11 @@ impl Script {
 
     /// Decides from a fresh reading of the screen.
     pub(crate) fn next(&mut self, reading: &Reading) -> Next {
+        // No key makes way for what nobody asked for.
+        if let Flow::Skip(skip) = &self.flow {
+            let next = skip.next(&reading.surface);
+            return self.step(next);
+        }
         if let Surface::AgentView(view) = &reading.surface {
             self.unread = 0;
             // The prompt box comes back wider, and is drawn anew.
@@ -736,6 +749,11 @@ impl Script {
                 }
             }
         };
+        self.step(next)
+    }
+
+    /// What the flow does next, as the driver takes it.
+    fn step(&mut self, next: Move) -> Next {
         match next {
             Move::Press {
                 key,
@@ -786,6 +804,7 @@ impl Script {
             Flow::Turn(_)
             | Flow::Mode(_)
             | Flow::Leave(_)
+            | Flow::Skip(_)
             | Flow::Checks(_)
             | Flow::Pages(_)
             | Flow::Back(_) => false,

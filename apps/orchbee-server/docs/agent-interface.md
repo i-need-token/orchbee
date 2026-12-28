@@ -24,7 +24,9 @@ gate each key passes.
   paste of the person's own text. A first
   message's keys are those of the Send that started the Agent. The
   [routine confirmations](agent-confirmation.md) the Server answers by itself are a separate rule
-  set and still type only Enter.
+  set and still type only Enter. The one exception is the survey agy shows by itself, since the
+  owner's rule is not to rate by default: while a conversation view shows the terminal, the Server
+  leaves it unanswered with an Esc, once for each survey, on no other screen and while no turn runs.
 - **No key on a screen it cannot read, but for one Esc a person asked for.** A screen no recognizer
   reads whole takes no key, and an intent that meets one for longer than agy is at times read
   between two drawings answers `unknown-screen`, as does one whose reads fail for a whole step: that

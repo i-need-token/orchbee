@@ -19,7 +19,7 @@ use super::super::{
 };
 use super::agent_view::{Keys, viewed};
 use super::screens::MODEL;
-use super::{RECORDED, long_answer, recording, screen};
+use super::{RECORDED, VIEWS, capture, long_answer, recording, screen};
 
 /// A small deterministic generator, so a failing run replays from its seed.
 pub(super) struct Rng(u64);
@@ -2458,6 +2458,62 @@ fn a_stop_beside_a_request_begins_no_rewind() {
             let got = (outcome, agy.state, agy.typed.len());
             assert_eq!(got, expected, "{name}, seed {seed}");
         }
+    }
+}
+
+/// The Server leaves agy's survey with nobody having asked for it, so that key goes in on nothing
+/// else, nor on a survey while a turn runs, which it would stop.
+#[test]
+fn only_the_survey_at_rest_takes_the_key_that_skips_it() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let esc = || key(SendRegionKey::Escape);
+    let skipped = |start: Capture| {
+        let mut world = World::new(("start".into(), start));
+        let after = world.screen("after", recording("idle-120-full"));
+        world.key(0, esc(), after);
+        let mut agy = Agy::new(&world, 3, 0, None);
+        let outcome = carried(&recognizers, &Intent::SkipSurvey, &mut agy);
+        (outcome, agy.typed)
+    };
+    for (name, text) in RECORDED.iter().chain(VIEWS) {
+        let (outcome, typed) = skipped(capture(text));
+        if name.starts_with("survey") {
+            assert_eq!(
+                (outcome, typed),
+                (Outcome::Confirmed, vec![esc()]),
+                "{name}"
+            );
+        } else {
+            assert!(
+                matches!(outcome, Outcome::Refused { typed: 0, .. }),
+                "{name}"
+            );
+            assert!(typed.is_empty(), "{name}");
+        }
+    }
+    let survey = recording("survey-120-full");
+    let foot = survey.rows.len() - 1;
+    // A status line of the person's in the footer's place leaves only the turning mark to tell.
+    for (turns, foot_says, busy) in [
+        (false, "esc to cancel", true),
+        (true, "main, 3 files changed", true),
+        (false, "main, 3 files changed", false),
+    ] {
+        let mut shown = survey.clone();
+        shown.rows[foot] = foot_says.into();
+        if turns {
+            shown.rows[foot - 4] = "⣾  Generating...".into();
+        }
+        let refused = Outcome::Refused {
+            typed: 0,
+            reason: Stop::TurnRunning,
+        };
+        let expected = if busy {
+            (refused, Vec::new())
+        } else {
+            (Outcome::Confirmed, vec![esc()])
+        };
+        assert_eq!(skipped(shown), expected, "{foot_says}");
     }
 }
 

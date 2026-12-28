@@ -239,7 +239,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
         editing: editing.map(|(_, editing)| editing),
         // What the footer counts has a test of its own.
         at_work: match &reading.surface {
-            Surface::Main(main) => main.at_work,
+            Surface::Main(main) | Surface::Survey(main) => main.at_work,
             _ => None,
         },
         mode: hinted.or(told.then_some(Mode::Default)),
@@ -264,6 +264,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             // An idle screen's footer names no key for cancelling: a stop rests on it.
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
         }
+        "survey" => assert_eq!(reading.surface, Surface::Survey(idle()), "{name}"),
         _ if surface.starts_with("models") => {
             let Surface::Models(list) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
@@ -1844,11 +1845,18 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
     // A screen read at another width no longer has rules as wide as the screen; the trust prompt,
-    // agy's first pages, a sub-agent's page and the list of conversations are read without one.
+    // agy's first pages, its survey, a sub-agent's page and the list of conversations are read
+    // without one.
     let ruled = |name: &str| {
-        ["trust", "sign-in", "setup-", "page-", "conversations-"]
-            .iter()
-            .all(|part| !name.contains(part))
+        let bare = [
+            "trust",
+            "sign-in",
+            "setup-",
+            "survey-",
+            "page-",
+            "conversations-",
+        ];
+        bare.iter().all(|part| !name.contains(part))
     };
     for (name, text) in RECORDED.iter().filter(|(name, _)| ruled(name)) {
         let mut capture = capture(text);

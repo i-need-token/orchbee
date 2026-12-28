@@ -328,3 +328,32 @@ impl Leave {
         }
     }
 }
+
+/// The way out of the survey agy shows by itself, which no person asked for: one Esc, and only on the
+/// survey, while no turn runs that it would stop. A digit rates agy, and one that came after the
+/// survey had gone would stand in the prompt box.
+#[derive(Default)]
+pub(super) struct Skip {
+    typed: bool,
+}
+
+impl Skip {
+    /// The key named last may have gone in.
+    pub(super) const fn typed(&mut self) {
+        self.typed = true;
+    }
+
+    pub(super) fn next(&self, surface: &Surface) -> Move {
+        match surface {
+            Surface::Survey(_) if self.typed => Move::Wait,
+            Surface::Survey(main) if main.busy() => Move::Refuse(Stop::TurnRunning),
+            Surface::Survey(_) => Move::Press {
+                key: StepKey::Key(SendRegionKey::Escape),
+                anchor: Anchor::Block,
+                settles: true,
+            },
+            _ if self.typed => Move::Done,
+            _ => Move::Refuse(Stop::StateChanged),
+        }
+    }
+}

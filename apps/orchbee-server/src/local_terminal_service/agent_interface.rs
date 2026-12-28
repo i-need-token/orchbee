@@ -6,6 +6,7 @@
 mod first_message;
 mod reopen;
 mod surface;
+mod survey;
 
 pub(in crate::local_terminal_service) use first_message::{exit_rows, screen_rows};
 

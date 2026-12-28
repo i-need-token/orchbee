@@ -5,7 +5,8 @@
 //! under or their request was checked under, and Client input is noted under the coordinator lock,
 //! so input either precedes a send's admission or follows its send. The state lock is a leaf:
 //! nothing is acquired while it is held. Every wait runs on this thread, which holds no lock while
-//! it waits.
+//! it waits. The first messages held beside the candidates go in on it, and so does the key that
+//! leaves a survey of agy's.
 use super::model::{Command, Delivery, Event, Observation, Prompt, Refusal, StartCommand};
 use crate::local_terminal_service::{
     LocalTerminalService,
@@ -69,6 +70,8 @@ struct State {
     /// The thread runs and takes offers.
     running: bool,
     stop: bool,
+    /// Something besides the candidates waits for the thread.
+    called: bool,
     /// Candidates offered since the thread last took them.
     offered: Vec<Candidate>,
     /// Each live candidate's terminal, and when Client input last reached it since the candidate was
@@ -107,6 +110,11 @@ impl Signals {
         true
     }
 
+    fn call(&self) {
+        self.state().called = true;
+        self.changed.notify_all();
+    }
+
     fn take_offered(&self) -> Vec<Candidate> {
         std::mem::take(&mut self.state().offered)
     }
@@ -139,15 +147,15 @@ impl Signals {
         self.state().stop
     }
 
-    /// Waits until `until`, or without end when `None`, unless an offer or a stop arrives first.
-    /// False when stopping.
+    /// Waits until `until`, or without end when `None`, unless an offer, a call or a stop arrives
+    /// first. False when stopping.
     fn wait(&self, until: Option<Instant>) -> bool {
         let mut state = self.state();
         loop {
             if state.stop {
                 return false;
             }
-            if !state.offered.is_empty() {
+            if std::mem::take(&mut state.called) || !state.offered.is_empty() {
                 return true;
             }
             let wait = match until {
@@ -233,6 +241,11 @@ impl LocalTerminalService {
             }
         }
         Ok(())
+    }
+
+    /// Has the thread look at what waits for it besides its candidates.
+    pub(in crate::local_terminal_service) fn call_agent_start_delivery(&self) {
+        self.agent_start_delivery.signals.call();
     }
 
     /// Stops the thread and joins it within the Session owner's deadline. A candidate it carried
@@ -727,10 +740,10 @@ fn run(service: &Weak<LocalTerminalService>, signals: &Signals) {
     loop {
         candidates.append(&mut signals.take_offered());
         // First messages are held beside their candidates, which wake this thread when offered.
-        let Some(messages) = service
-            .upgrade()
-            .map(|service| service.advance_first_messages())
-        else {
+        let Some(messages) = service.upgrade().map(|service| {
+            service.leave_surveys();
+            service.advance_first_messages()
+        }) else {
             break;
         };
         let next = candidates
