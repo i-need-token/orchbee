@@ -82,29 +82,36 @@ are in `src/macos.rs`. The steps run in this order.
    letter case, that spells no `.` or `..` component. Otherwise it changes nothing and exits `1`.
 2. It reads `<desktop>/active.json`, at most 16 KiB, with the store pointer's parser; the source is
    `<desktop>/versions/<active>/<name>.app` when `Contents/MacOS/<name>` exists in it.
-3. It waits up to 30 seconds for its parent to end, which it sees when `launchd` adopts it. A window
-   that still runs keeps its application: the launcher changes nothing and exits `0`.
-4. It copies the source with `ditto` to `.<application name>.update-<its process id>` beside the
-   application. When that folder cannot be written, it copies into `~/Applications` instead, under
-   the same name, creating the folder. The copy then takes the access of the application it
-   replaces, as Sparkle does, since the store's copy is private (folders and programs `0700`, other
-   files `0600`): that bundle's group, and its owner where the system allows the change, then the
-   bundle folder's mode on every folder and program and the same mode without execute bits on every
-   other file, always with the owner's read and write. Where no bundle stands at that path, the
-   application the window ran from gives the access, and without one the mode is `0755`. It checks
-   the copy with `codesign --verify --deep --strict`, then renames what stands at that path to
+3. It copies the source with `ditto` to `.<application name>.update-<its process id>` beside the
+   application, which takes seconds and needs no end of the window. When that folder cannot be
+   written, it copies into `~/Applications` instead, under the same name, creating the folder. The
+   copy then takes the access of the application it replaces, as Sparkle does, since the store's
+   copy is private (folders and programs `0700`, other files `0600`): that bundle's group, and its
+   owner where the system allows the change, then the bundle folder's mode on every folder and
+   program and the same mode without execute bits on every other file, always with the owner's read
+   and write. Where no bundle stands at that path, the application the window ran from gives the
+   access, and without one the mode is `0755`. It checks the copy with
+   `codesign --verify --deep --strict`.
+4. It writes `prepared` on standard output, or `failed` without a source or a checked copy, which is
+   the only line it writes there. A window that
+   [an opening](../desktop/README.md#opening-with-a-version-that-waits) leaves for the new version
+   quits only once it reads `prepared`; every other window quits at once and reads nothing. The
+   launcher then waits up to 30 seconds for its parent to end, which it sees when `launchd` adopts
+   it. A window that stopped reading before the line came, or that still runs after the wait, keeps
+   its application: the launcher removes its copy, changes nothing else and exits `0`.
+5. It renames what stands at the application's path to
    `.<application name>.previous-<its process id>` and renames the copy into place. The Session
    keeps running: the launcher stops no process.
-5. It starts `Contents/MacOS/<name>` of the new application, in a process group of its own, with the
+6. It starts `Contents/MacOS/<name>` of the new application, in a process group of its own, with the
    remaining arguments, the environment, and `ORCHBEE_RELAUNCH` naming the launcher, and watches
    it for 120 seconds. When it cannot start, or ends within them with a non-zero status or by a
    signal, the launcher puts back what stood at the path before, or removes the copy where nothing
    stood, and starts the application the window ran from with `--fallback-from=<active>` first and
    without the variable. Otherwise it removes the application it replaced.
-6. When the pointer names no active version whose program exists, or the copy, a mode change, the
-   check or a rename fails, it removes its copy, leaves every application as it was, and starts the application the
-   window ran from the same way, naming the active version when it read one. It exits `1` only when
-   that start fails too; it shows no message.
+7. When the pointer names no active version whose program exists, or the copy, a mode change, the
+   check or a rename fails, it removes its copy, leaves every application as it was, and, once the
+   window has ended, starts the application the window ran from the same way, naming the active
+   version when it read one. It exits `1` only when that start fails too; it shows no message.
 
 The renames stay in one folder, so each is atomic; a launcher that is killed between them can leave
 its hidden `.update-`, `.previous-` or `.failed-` folder beside the application. The window's
@@ -126,7 +133,8 @@ never changes; a change adds a new name.
 | -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `--relaunch-after <process id>`              | The window, first and as two arguments, when it relaunches  | The launcher, which drops both and passes neither on                                        |
 | `--replace-application=<application>`        | The macOS window, third, when it relaunches                 | The macOS launcher, which replaces that bundle and passes the switch on to no window        |
-| `--fallback-from=<version>`                  | The launcher, first, when it starts the previous version    | The window: no Update for that version while it runs                                        |
+| `--fallback-from=<version>`                  | The launcher, first, when it starts the previous version    | The window, which leaves that version to a press on Update, in later starts too             |
+| `--relaunched`                               | The window, after the launcher's own, when it relaunches    | Every window started then, so that it is no opening; the launcher passes it on unchanged    |
 | `--select-terminal=<TerminalPresentationId>` | The window, when it relaunches                              | The window it relaunches, which opens at that terminal; the launcher passes it on unchanged |
 | `--select-workspace=<WorkspaceId>`           | The window, when it relaunches without a displayed terminal | The window it relaunches, which opens that Workspace; the launcher passes it on unchanged   |
 
@@ -135,13 +143,14 @@ the argument after it names a process only as a decimal number from 1 without a 
 zero; the launcher drops both either way. Anywhere else, or written as `--relaunch-after=<id>`, it
 is an ordinary argument that the window receives.
 
-Releases up to 0.1.0-beta.24 give and read each switch above, and the protocol variable, only in an
-earlier spelling with a `-v1` suffix: `--relaunch-after-v1`, `--replace-application-v1=`,
-`--fallback-from-v1=`, `--select-terminal-v1=`, `--select-workspace-v1=` and `ORCHBEE_RELAUNCH_V1`.
-A later launcher reads its own two switches in either spelling, sets the variable in both, and
-passes the place switches on as they came. It starts a previous version up to 0.1.0-beta.24 with
-`--fallback-from-v1=`; on macOS, where it falls back to the application the window ran from, it
-uses that spelling when the window asked in the earlier one.
+Releases up to 0.1.0-beta.37 do not know `--relaunched`: a window they relaunch has at most its
+place. Releases up to 0.1.0-beta.24 give and read each other switch above, and the protocol
+variable, only in an earlier spelling with a `-v1` suffix: `--relaunch-after-v1`,
+`--replace-application-v1=`, `--fallback-from-v1=`, `--select-terminal-v1=`,
+`--select-workspace-v1=` and `ORCHBEE_RELAUNCH_V1`. A later launcher reads its own two switches in
+either spelling, sets the variable in both, and passes the place switches on as they came. It starts
+a previous version up to 0.1.0-beta.24 with `--fallback-from-v1=`; on macOS, where it falls back to
+the application the window ran from, it uses that spelling when the window asked in the earlier one.
 
 ## Icon
 

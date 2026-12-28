@@ -1,14 +1,15 @@
-//! The macOS window launcher's effects: its own path, arguments and parent, the wait for the asking
-//! window, the pointer read, the replacement of the application with `ditto`, the replaced
-//! application's access, `codesign` and two renames, each window start and its watch, and undoing the replacement when the new window fails
-//! inside the watch. Every window it starts leads a process group of its own and outlives it; the
-//! launcher keeps a window only while it watches it.
+//! The macOS window launcher's effects: its own path, arguments and parent, the pointer read, the
+//! copy of the new application with `ditto`, the replaced application's access and `codesign`, the
+//! word to the asking window and the wait for its end, the two renames that replace the
+//! application, each window start and its watch, and undoing the replacement when the new window
+//! fails inside the watch. Every window it starts leads a process group of its own and outlives it;
+//! the launcher keeps a window only while it watches it.
 use crate::decision::{self, Next, Start, Watched};
 use crate::replacement::{self, Relaunch, Source};
 use std::{
     ffi::OsString,
     fs::{self, File},
-    io::{self, Read},
+    io::{self, Read, Write},
     os::unix::process::{CommandExt, ExitStatusExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -30,24 +31,31 @@ const USER_APPLICATIONS: &str = "Applications";
 const DITTO: &str = "/usr/bin/ditto";
 const CODESIGN: &str = "/usr/bin/codesign";
 
-/// Serves the relaunch its parent asked for: waits for that window to end, replaces the
-/// application it ran from with the active window version, starts it, and puts the replaced
-/// application back and starts it again when the new one cannot be put in place, cannot start, or
-/// fails inside the watch. `None` when the request is no relaunch the launcher serves, or no window
-/// starts.
+/// Serves the relaunch its parent asked for: copies the active window version beside the
+/// application that window ran from, which takes seconds and needs no end of the window, says so,
+/// waits for the window to end, replaces its application with the copy, starts it, and puts the
+/// replaced application back and starts it again when the new one cannot be put in place, cannot
+/// start, or fails inside the watch. `None` when the request is no relaunch the launcher serves, or
+/// no window starts.
 pub(crate) fn launch() -> Option<()> {
     let launcher = std::env::current_exe().ok()?;
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let relaunch =
         replacement::relaunch(&launcher, arguments, std::os::unix::process::parent_id())?;
     let source = relaunch.source(read_pointer(&relaunch.pointer()), Path::is_file);
-    if !parent_ended(relaunch.wait_for, RELAUNCH_WAIT) {
+    let prepared = source
+        .as_ref()
+        .and_then(|source| Prepared::copy(&source.bundle, &relaunch.application));
+    if !tell_window(prepared.is_some()) || !parent_ended(relaunch.wait_for, RELAUNCH_WAIT) {
+        if let Some(prepared) = prepared {
+            prepared.discard();
+        }
         return Some(());
     }
-    let Some(Source { version, bundle }) = source else {
+    let Some(Source { version, .. }) = source else {
         return restart(&relaunch, None);
     };
-    let Some(placed) = Placed::install(&bundle, &relaunch.application) else {
+    let Some(placed) = prepared.and_then(Prepared::place) else {
         return restart(&relaunch, Some(&version));
     };
     let first = window_start(
@@ -99,6 +107,15 @@ fn window_start(
     }
 }
 
+/// Tells the asking window whether the new application is ready to take its place, in the one line
+/// the launcher writes: an opening window waits for it before it quits. False when the window has
+/// given the launcher up and reads no more; one that quits at once gave it nowhere to write.
+fn tell_window(prepared: bool) -> bool {
+    let line: &[u8] = if prepared { b"prepared\n" } else { b"failed\n" };
+    let mut output = io::stdout().lock();
+    output.write_all(line).and_then(|()| output.flush()).is_ok()
+}
+
 /// Whether the launcher's parent, `parent` at its start, ended within `limit`: an orphaned process
 /// is adopted by `launchd`, so its parent process id changes exactly when the parent ends.
 fn parent_ended(parent: u32, limit: Duration) -> bool {
@@ -114,19 +131,18 @@ fn parent_ended(parent: u32, limit: Duration) -> bool {
     }
 }
 
-/// An application put in place, with whatever stood at its path before, renamed aside in the same
-/// folder until the new window has stood through the watch.
-struct Placed {
+/// A checked copy of the new application, hidden in the folder of the place it is to take.
+struct Prepared {
     application: PathBuf,
-    previous: Option<PathBuf>,
+    staging: PathBuf,
 }
 
-impl Placed {
-    /// Copies `source` beside `original`, the application the window ran from, and renames it into
-    /// place, or, when that folder cannot be written, into `~/Applications` under the same name.
-    /// The copy takes the access of the application it replaces, as Sparkle does, so only the
-    /// store's own copy stays private. `None` leaves every folder as it was.
-    fn install(source: &Path, original: &Path) -> Option<Self> {
+impl Prepared {
+    /// Copies `source` beside `original`, the application the window ran from, or, when that folder
+    /// cannot be written, into `~/Applications`, where it takes the same name. The copy takes the
+    /// access of the application it replaces, as Sparkle does, so only the store's own copy stays
+    /// private. `None` leaves every folder as it was.
+    fn copy(source: &Path, original: &Path) -> Option<Self> {
         let name = original.file_name()?;
         let folder = original.parent()?;
         let (folder, staging) = match staging_folder(folder, name) {
@@ -155,38 +171,64 @@ impl Placed {
             && run(Command::new(CODESIGN)
                 .args(["--verify", "--deep", "--strict"])
                 .arg(&staging));
+        let prepared = Self {
+            application,
+            staging,
+        };
         if !copied {
-            let _ = fs::remove_dir_all(&staging);
+            prepared.discard();
             return None;
         }
-        let previous = match fs::symlink_metadata(&application) {
+        Some(prepared)
+    }
+
+    /// Renames the copy into place, and what stands there aside. `None` leaves every folder as it
+    /// was before the copy.
+    fn place(self) -> Option<Placed> {
+        let placed = self.replace();
+        if placed.is_none() {
+            self.discard();
+        }
+        placed
+    }
+
+    fn replace(&self) -> Option<Placed> {
+        let application = &self.application;
+        let previous = match fs::symlink_metadata(application) {
             Ok(_) => {
-                let previous = hidden(&folder, name, "previous");
-                if fs::rename(&application, &previous).is_err() {
-                    let _ = fs::remove_dir_all(&staging);
-                    return None;
-                }
+                let previous = hidden(application.parent()?, application.file_name()?, "previous");
+                fs::rename(application, &previous).ok()?;
                 Some(previous)
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(_) => {
-                let _ = fs::remove_dir_all(&staging);
-                return None;
-            }
+            Err(_) => return None,
         };
-        if fs::rename(&staging, &application).is_err() {
+        if fs::rename(&self.staging, application).is_err() {
             if let Some(previous) = &previous {
-                let _ = fs::rename(previous, &application);
+                let _ = fs::rename(previous, application);
             }
-            let _ = fs::remove_dir_all(&staging);
             return None;
         }
-        Some(Self {
-            application,
+        Some(Placed {
+            application: application.clone(),
             previous,
         })
     }
 
+    /// Removes the copy, which then takes no place.
+    fn discard(self) {
+        let _ = fs::remove_dir_all(self.staging);
+    }
+}
+
+/// An application put in place, with whatever stood at its path before, renamed aside in the same
+/// folder until the new window has stood through the watch.
+struct Placed {
+    application: PathBuf,
+    previous: Option<PathBuf>,
+}
+
+impl Placed {
     /// Keeps the new application and removes the one it replaced.
     fn commit(self) {
         if let Some(previous) = self.previous {
