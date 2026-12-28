@@ -184,11 +184,12 @@ export const ANTIGRAVITY_MANY_MODELS: ConversationControlList = {
 	],
 };
 
-/** Antigravity CLI's model, from a list of its own, and its modes, `held` as given; neither told where `current` is null. */
+/** Antigravity CLI's `model`, from a list of its own, and its modes, `held` as given; neither told where `current` is null. */
 export function antigravityControls(
 	current: string | null,
 	held: Readonly<Record<string, Partial<ConversationControlOption>>>,
 	list: ConversationControl['list'] = 'closed',
+	model = 'Gemini 3.5 Pro · high',
 ): readonly ConversationControl[] {
 	const modes = ['default', 'accept-edits', 'auto', 'plan'];
 	return [
@@ -197,7 +198,7 @@ export function antigravityControls(
 				'model',
 				'model',
 				null,
-				current === null ? UNTOLD : { kind: 'other', name: 'Gemini 3.5 Pro · high' },
+				current === null ? UNTOLD : { kind: 'other', name: model },
 				null,
 			),
 			list,

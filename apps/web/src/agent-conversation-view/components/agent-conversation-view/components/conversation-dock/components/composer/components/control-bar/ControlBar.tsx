@@ -42,6 +42,7 @@ import {
 	isOwnEffort,
 	isPlanMode,
 	modelAlone,
+	modelOrigin,
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
@@ -132,12 +133,16 @@ function shownControl(
 	else if (value === null) label = intl.formatMessage(messages.controlCustom);
 	else label = controlValueName(intl, source, control, value).name;
 	const alone = control.category === 'model' && value !== null ? modelAlone(value) : label;
-	const brief = label.startsWith(alone) ? alone : label;
+	// Where the model comes from stands in its menu; the button has the model's own name.
+	const origin = control.category === 'model' ? modelOrigin(alone) : null;
+	const own = (name: string): string =>
+		origin !== null && name.startsWith(alone) ? name.slice(origin.length + 1) : name;
+	const brief = own(label.startsWith(alone) ? alone : label);
 	let icon: ProductIconName | null = null;
 	if (danger) icon = 'warning';
 	else if (original !== null && isPlanMode(control.category, original)) icon = 'checklist';
 	const plain = original !== null && isOwnEffort(control.category, original);
-	return { brief, choosing, control, danger, group, icon, label, plain };
+	return { brief, choosing, control, danger, group, icon, label: own(label), plain };
 }
 
 /** What a control's button shows: an icon where its value is a danger or plans, the value, and a chevron. */

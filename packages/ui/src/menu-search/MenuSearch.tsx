@@ -1,5 +1,14 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+	useEffect,
+	useRef,
+	useState,
+	type CSSProperties,
+	type KeyboardEvent,
+	type ReactNode,
+} from 'react';
 
+import { useFieldHoldsKeys } from './hooks/useFieldHoldsKeys';
+import { useRowsPastEnds } from './hooks/useRowsPastEnds';
 import styles from './MenuSearch.module.css';
 
 interface MenuSearchProps {
@@ -24,11 +33,19 @@ function aimedRow(listed: readonly HTMLElement[], query: string): HTMLElement | 
 	return listed.find((row) => row.getAttribute('aria-checked') === 'true');
 }
 
+/** Scrolls the list alone, so that the field above it and what the menu has below it stay in sight. */
+function showInMiddle(list: HTMLElement, row: Element): void {
+	const place = row.getBoundingClientRect();
+	const room = list.getBoundingClientRect();
+	list.scrollTop += place.top - room.top - (room.height - place.height) / 2;
+}
+
 /**
- * A search field heading a menu that lists a whole catalog, whose rows scroll at the menu list
- * length, open where the value that is set stands. The field holds the keyboard: Enter runs the first
+ * A search field heading a menu that lists a whole catalog. The field stays where it is and the rows
+ * scroll below it, at the menu list length or in what room the menu has, open where the value that is
+ * set stands. The field holds the keyboard, wherever the pointer rests in the menu: Enter runs the first
  * row, or the one that is set until something is typed, and the arrows move into the list from there.
- * Typing on a row returns to the field, and a touch does not raise the on-screen keyboard.
+ * A touch does not raise the on-screen keyboard.
  */
 export function MenuSearch({
 	children,
@@ -39,12 +56,17 @@ export function MenuSearch({
 }: MenuSearchProps): ReactNode {
 	const field = useRef<HTMLInputElement>(null);
 	const results = useRef<HTMLDivElement>(null);
+	/** How high the list was as the search began; null while nothing is typed. */
+	const [searchedHeight, setSearchedHeight] = useState<number | null>(null);
 	const rows = () => Array.from(results.current?.querySelectorAll<HTMLElement>(ROW) ?? []);
+	useFieldHoldsKeys(field, results);
+	useRowsPastEnds(results);
 	useEffect(() => {
 		// After the menu has placed itself and its own focus on opening.
 		const frame = requestAnimationFrame(() => {
-			const set = results.current?.querySelector('[role="menuitemradio"][aria-checked="true"]');
-			set?.scrollIntoView({ block: 'center' });
+			const list = results.current;
+			const set = list?.querySelector('[role="menuitemradio"][aria-checked="true"]');
+			if (list && set) showInMiddle(list, set);
 			if (!window.matchMedia?.('(pointer: coarse)').matches) {
 				field.current?.focus({ preventScroll: true });
 			}
@@ -73,14 +95,8 @@ export function MenuSearch({
 		event.stopPropagation();
 	};
 	const onResultsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-		const backToField = event.key === 'ArrowUp' && event.target === rows()[0];
-		const typing =
-			(event.key === 'Backspace' || (event.key.length === 1 && event.key !== ' ')) &&
-			!event.altKey &&
-			!event.ctrlKey &&
-			!event.metaKey;
-		if (!backToField && !typing) return;
-		if (backToField) event.preventDefault();
+		if (event.key !== 'ArrowUp' || event.target !== rows()[0]) return;
+		event.preventDefault();
 		event.stopPropagation();
 		field.current?.focus();
 	};
@@ -94,10 +110,24 @@ export function MenuSearch({
 				placeholder={label}
 				spellCheck={false}
 				value={query}
-				onChange={(event) => onQueryChange(event.target.value)}
+				onChange={({ target }) => {
+					if (target.value === '') setSearchedHeight(null);
+					else if (query === '') setSearchedHeight(results.current?.offsetHeight ?? null);
+					onQueryChange(target.value);
+				}}
 				onKeyDown={onFieldKeyDown}
 			/>
-			<div ref={results} className={styles['results']} onKeyDown={onResultsKeyDown}>
+			<div
+				ref={results}
+				className={styles['results']}
+				style={
+					{
+						'--ob-comp-menu-search-list-height': `${String(searchedHeight ?? 0)}px`,
+					} satisfies CSSProperties
+				}
+				tabIndex={-1}
+				onKeyDown={onResultsKeyDown}
+			>
 				{emptyLabel === undefined ? children : <p className={styles['empty']}>{emptyLabel}</p>}
 			</div>
 		</div>

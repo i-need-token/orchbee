@@ -16,6 +16,7 @@ import type { ControlListActions, ShownControl } from '../../types/shown-control
 import { ControlOptions } from '../control-options/ControlOptions';
 import styles from './ControlMenu.module.css';
 import { useControlMenu } from './hooks/useControlMenu';
+import { tabToOtherPart } from './utils/tabToOtherPart';
 
 /** What a control's menu lets the bar do with it. */
 export interface ControlMenuHandle {
@@ -73,11 +74,13 @@ export function ControlMenu({
 			{children}
 		</>
 	);
-	const width = shown.control.category === 'model' ? styles['model'] : undefined;
+	const model = shown.control.category === 'model';
+	const width = model ? styles['model'] : undefined;
+	const onKeyDown = model ? tabToOtherPart : undefined;
 	return nested ? (
 		<DropdownMenuSub open={open} onOpenChange={change}>
 			{trigger}
-			<DropdownMenuSubContent aria-label={shown.group} className={width}>
+			<DropdownMenuSubContent aria-label={shown.group} className={width} onKeyDown={onKeyDown}>
 				{values}
 			</DropdownMenuSubContent>
 		</DropdownMenuSub>
@@ -96,6 +99,7 @@ export function ControlMenu({
 				className={width}
 				finalFocus={focus.finalFocus}
 				side='top'
+				onKeyDown={onKeyDown}
 			>
 				{values}
 			</DropdownMenuContent>

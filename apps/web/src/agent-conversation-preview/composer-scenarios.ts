@@ -402,7 +402,9 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		activity: scenarioActivity('idle', null),
 		actions: scenarioModelList(stage, ANTIGRAVITY_MANY_MODELS),
 		conversation: cartConversation('composer-many-models', stage, { source: 'antigravity' }),
-		snapshot: { controls: antigravityControls('default', {}) },
+		snapshot: {
+			controls: antigravityControls('default', {}, 'closed', 'studio/coder-large · high'),
+		},
 	})),
 	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
 		...idleAgent('composer-no-model-list', stage),

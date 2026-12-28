@@ -73,7 +73,8 @@ not implement parallel mutations for those invocation paths.
 - The Git Graph's menus, whose rows may end in why they cannot run, are as wide as their rows need
   and never narrower than `--ob-ref-size-menu`.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
-  keyboard and scrolls the rows at `--ob-ref-size-menu-list`.
+  keyboard wherever the pointer rests in the menu and scrolls the rows, and nothing else of the menu,
+  at `--ob-ref-size-menu-list`. What else such a menu offers stands below the rows and stays in sight.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from
   `@orchbee/ui`; feature styles do not redraw the menu container.
 - The primitives show every menu in `--ob-ref-layer-modal`, above a modal or an overlay it opens from

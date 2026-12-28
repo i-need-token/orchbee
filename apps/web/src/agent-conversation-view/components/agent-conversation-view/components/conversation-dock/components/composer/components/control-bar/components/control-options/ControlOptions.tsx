@@ -23,7 +23,7 @@ import type {
 	ConversationControlOption,
 } from '../../../../../../../../../../../agent-conversation-model';
 import { agentName } from '../../../../../../../../utils/agentName';
-import { controlValueName } from '../../../../../../../../utils/control-names';
+import { controlValueName, modelOrigin } from '../../../../../../../../utils/control-names';
 import type { ControlListActions, ShownControl } from '../../types/shown-control';
 import { EffortScale } from '../effort-scale/EffortScale';
 import styles from './ControlOptions.module.css';
@@ -43,6 +43,8 @@ interface ControlOptionsProps {
 
 const messages = agentConversationComposerMessages;
 /** From how many models on there is a field to find one by. */
+const FOUND_BY_FIELD = 6;
+/** From how many models on their names alone are what the person looks for. */
 const LONG_LIST = 9;
 
 /** What an option says of choosing it now: why it cannot be chosen, or when it would count; null for nothing. */
@@ -130,9 +132,13 @@ function OptionRows({
 					>
 						{option.danger ? <ProductIcon name='warning' size='menu-leading' /> : null}
 						<span className={styles['option']}>
-							<span className={styles['optionName']} data-danger={option.danger ? '' : undefined}>
-								{name.name}
-							</span>
+							{control.category === 'model' ? (
+								<ModelName name={name.name} />
+							) : (
+								<span className={styles['optionName']} data-danger={option.danger ? '' : undefined}>
+									{name.name}
+								</span>
+							)}
 							{description === null ? null : (
 								<span className={styles['description']}>{description}</span>
 							)}
@@ -142,6 +148,19 @@ function OptionRows({
 				);
 			})}
 		</DropdownMenuRadioGroup>
+	);
+}
+
+/** A model's own name, and at the row's end where it comes from, where its name in the Agent tells that. */
+function ModelName({ name }: { readonly name: string }): ReactNode {
+	const origin = modelOrigin(name);
+	return origin === null ? (
+		<span className={styles['optionName']}>{name}</span>
+	) : (
+		<span className={styles['model']}>
+			<span className={styles['modelName']}>{name.slice(origin.length + 1)}</span>
+			<span className={styles['origin']}>{origin}</span>
+		</span>
 	);
 }
 
@@ -157,17 +176,17 @@ function matchingModels(
 	});
 }
 
-/** The models as `children` shows them, found by a field above them once there are many. */
+/** The models as `children` shows them, found by a field that heads them once there are several. */
 function FoundModels({
 	children,
 	options,
 }: {
-	readonly children: (found: readonly ConversationControlOption[]) => ReactNode;
+	readonly children: (found: readonly ConversationControlOption[], headed: boolean) => ReactNode;
 	readonly options: readonly ConversationControlOption[];
 }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [query, setQuery] = useState('');
-	if (options.length < LONG_LIST) return children(options);
+	if (options.length < FOUND_BY_FIELD) return children(options, false);
 	const found = matchingModels(options, query);
 	return (
 		<MenuSearch
@@ -176,7 +195,7 @@ function FoundModels({
 			query={query}
 			onQueryChange={setQuery}
 		>
-			{children(found)}
+			{children(found, true)}
 		</MenuSearch>
 	);
 }
@@ -210,9 +229,9 @@ function ListedValues({
 	if (writesAgentConfig) {
 		notes.push(intl.formatMessage(agentConversationRequestsMessages.writesSettings, { agent }));
 	}
-	const models = (found: readonly ConversationControlOption[]): ReactNode => (
-		<DropdownMenuGroup>
-			<DropdownMenuLabel>{group}</DropdownMenuLabel>
+	const models = (found: readonly ConversationControlOption[], headed: boolean): ReactNode => (
+		<DropdownMenuGroup aria-label={headed ? group : undefined}>
+			{headed ? null : <DropdownMenuLabel>{group}</DropdownMenuLabel>}
 			{held === null ? null : <p className={styles['line']}>{held}</p>}
 			<OptionRows
 				control={control}
@@ -296,9 +315,9 @@ export function ControlOptions({
 				/>
 			);
 		}
-		const values = (found: readonly ConversationControlOption[]): ReactNode => (
-			<DropdownMenuGroup>
-				<DropdownMenuLabel>{group}</DropdownMenuLabel>
+		const values = (found: readonly ConversationControlOption[], headed: boolean): ReactNode => (
+			<DropdownMenuGroup aria-label={headed ? group : undefined}>
+				{headed ? null : <DropdownMenuLabel>{group}</DropdownMenuLabel>}
 				{held === null ? null : <p className={styles['line']}>{held}</p>}
 				<OptionRows
 					control={control}
@@ -314,7 +333,7 @@ export function ControlOptions({
 		return control.category === 'model' ? (
 			<FoundModels options={options}>{values}</FoundModels>
 		) : (
-			values(options)
+			values(options, false)
 		);
 	}
 	// The Agent opens its list as the menu opens, so until it shows the menu says it is on its way.

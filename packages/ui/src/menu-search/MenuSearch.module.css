@@ -1,5 +1,12 @@
+/* In a menu lower than what it holds the rows give way, so the field and what stands below them stay. */
+[role='menu']:has(> .root) {
+	display: flex;
+	flex-direction: column;
+}
+
 .root {
 	display: flex;
+	flex: 0 1 auto;
 	flex-direction: column;
 	min-height: 0;
 	max-height: var(--ob-ref-size-menu-list);
@@ -25,7 +32,8 @@
 	color: var(--ob-sys-color-text-muted);
 }
 
-/* Edge to edge in the menu's padding, its rows where they were, so the scrollbar meets the menu's edge. */
+/* Edge to edge in the menu's padding, its rows where they were. It shows no scrollbar: where rows go on
+   past an end, they fade out into it, and a row an arrow goes to stops clear of that. */
 .results {
 	min-height: 0;
 	margin-inline: calc(var(--ob-ref-space-1) * -1);
@@ -34,6 +42,40 @@
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	scroll-padding-block: var(--ob-ref-space-6);
+	scrollbar-width: none;
+	outline: none;
+}
+
+/* A menu that opened upward keeps the height it had as rows go, so the field keeps its place. */
+[data-side='top'] > .root > .results {
+	min-height: var(--ob-comp-menu-search-list-height);
+}
+
+.results[data-more-above] {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.results[data-more-below] {
+	mask-image: linear-gradient(
+		to top,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6)
+	);
+}
+
+.results[data-more-above][data-more-below] {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-6),
+		var(--ob-sys-color-surface-canvas) calc(100% - var(--ob-ref-space-6)),
+		transparent
+	);
 }
 
 /* The row Enter starts while the keyboard is in the field: the first one, or among values of which one

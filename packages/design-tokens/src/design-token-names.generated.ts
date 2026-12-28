@@ -115,6 +115,7 @@ export const designTokenNames = [
 	'--ob-comp-machine-color',
 	'--ob-comp-markdown-message-code-header-offset',
 	'--ob-comp-markdown-preview-image-height',
+	'--ob-comp-menu-search-list-height',
 	'--ob-comp-navigation-icon-color-on-dark',
 	'--ob-comp-navigation-icon-color-on-light',
 	'--ob-comp-navigation-icon-tile-on-dark',

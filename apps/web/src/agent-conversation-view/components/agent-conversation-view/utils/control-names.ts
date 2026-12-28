@@ -174,6 +174,14 @@ export function modelAlone(original: string): string {
 	return modelAndEffort(original)?.model ?? original;
 }
 
+/** What a custom model's name says before the model itself, as `magpie/grok` in `magpie/grok/grok-4.5`. */
+const ORIGIN = /^(\S+)\/[^\s/]+$/u;
+
+/** Where a model that goes by `name`, without an effort after it, comes from; null where that tells none. */
+export function modelOrigin(name: string): string | null {
+	return ORIGIN.exec(name)?.[1] ?? null;
+}
+
 /** How the view writes `original`, one of the values of the Agent's control. */
 export function controlValueName(
 	intl: IntlShape,

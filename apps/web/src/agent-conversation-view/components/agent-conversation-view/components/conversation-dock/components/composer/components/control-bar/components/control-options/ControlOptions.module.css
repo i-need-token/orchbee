@@ -19,6 +19,7 @@
 
 .option {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	min-inline-size: 0;
 }
@@ -29,6 +30,32 @@
 
 .optionName[data-danger] {
 	color: var(--ob-sys-color-status-danger-text);
+}
+
+/* The model's own name, and muted at the row's end where it comes from. Where both do not fit the name
+   gives way first, down to two fifths of the row, as a menu's rows do. */
+.model {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-3);
+	white-space: nowrap;
+}
+
+.modelName {
+	flex: 0 1 auto;
+	min-inline-size: 40%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.origin {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
 }
 
 .description {
