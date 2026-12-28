@@ -20,10 +20,12 @@ function AlertDialogPortal({ ...props }: AlertDialogPrimitive.Portal.Props) {
 	);
 }
 
+/* Orchbee adaptation: a press on the scrim leaves the keyboard where it was in the dialog. */
 function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdrop.Props) {
 	return (
 		<AlertDialogPrimitive.Backdrop
 			data-slot='alert-dialog-overlay'
+			onMouseDown={(event) => event.preventDefault()}
 			className={cn(
 				'fixed inset-0 isolate z-(--ob-ref-layer-modal) bg-(--ob-sys-color-surface-scrim-subtle) duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
 				className,

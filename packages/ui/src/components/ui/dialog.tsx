@@ -17,10 +17,12 @@ function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
 	return <DialogPrimitive.Portal container={container} data-slot='dialog-portal' {...props} />;
 }
 
+/* Orchbee adaptation: a press on the scrim leaves the keyboard where it was in the dialog. */
 function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) {
 	return (
 		<DialogPrimitive.Backdrop
 			data-slot='dialog-overlay'
+			onMouseDown={(event) => event.preventDefault()}
 			className={cn(
 				'fixed inset-0 isolate z-(--ob-ref-layer-modal) bg-(--ob-sys-color-surface-scrim-subtle) duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
 				className,

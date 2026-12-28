@@ -233,7 +233,7 @@ clear.
 - A press beside a surface never closes one that holds typed text or running work: a form, a
   question with a field, or a task whose work goes on. A surface that only shows something may close
   so, with the outcome of Close. Where Settings holds unsaved values, a press beside it closes
-  nothing either.
+  nothing either. A press that closes nothing leaves the keyboard where it was.
 - Work that outlasts its surface offers two named exits while it runs: the action that ends it, and
   one that leaves it running in the background, which Escape and Close take. The background work
   stays visible where its subject is listed, with a way back to the surface, and says how it ended.
