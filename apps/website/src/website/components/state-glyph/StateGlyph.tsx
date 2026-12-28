@@ -15,14 +15,17 @@ type StateGlyphHost = 'terminal' | 'desktop';
  * The product's hexagon status glyph: its color names the state and its shape whether the Agent is
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
  * Working breathes slowly and attention pulses. It has the size its interface gives it (`host`): one
- * cell of the grid in the terminal interface, 12 px in the desktop application.
+ * cell of the grid in the terminal interface; in the desktop application 12 px, or 14 px where it
+ * leads an Agent's row (`sign`).
  */
 export function StateGlyph({
 	state,
 	host,
+	sign = false,
 }: {
 	state: Changing<AgentState>;
 	host: StateGlyphHost;
+	sign?: boolean;
 }): ReactElement {
 	return (
 		<svg
@@ -30,6 +33,7 @@ export function StateGlyph({
 			viewBox='0 0 14 14'
 			data-state={stillOf(state)}
 			data-states={trackOf(state)}
+			data-sign={sign ? '' : undefined}
 			data-turns=''
 			aria-hidden='true'
 		>

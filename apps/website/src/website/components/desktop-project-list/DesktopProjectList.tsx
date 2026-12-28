@@ -122,7 +122,7 @@ function AgentRow({ agent }: { agent: ListedAgent }): ReactElement {
 				<span className={styles['place']} data-place={agent.place} />
 			)}
 			<span className={styles['glyph']}>
-				<StateGlyph state={agent.state} host='desktop' />
+				<StateGlyph state={agent.state} host='desktop' sign />
 			</span>
 			<span className={styles['title']}>{agent.title}</span>
 			{agent.machine === undefined ? null : (

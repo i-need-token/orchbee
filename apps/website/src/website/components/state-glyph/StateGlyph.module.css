@@ -50,10 +50,14 @@
 	height: var(--ob-ref-length-website-11);
 	margin: 0 calc((var(--ob-ref-length-website-1ch) - var(--ob-ref-length-website-11)) / 2);
 }
-/* In the desktop application it has the product's one size. */
+/* In the desktop application it takes the product's two sizes. */
 .desktop {
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-size-icon-xs);
+}
+.desktop[data-sign] {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
 }
 /* Done asks nothing of the person, so the desktop application mutes its green a little. */
 .desktop[data-state='done'] {
