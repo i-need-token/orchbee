@@ -1,0 +1,41 @@
+# Drawn for Orchbee. A white side and a soft gray content whose cards are white, with an indigo accent.
+id = "cloud"
+name = "Cloud"
+family = "cloud"
+polarity = "light"
+
+[shell]
+ground = "#ffffff"
+rail = "#f4f4f6"
+raised = "#ffffff"
+accent = "#4f5bd5"
+
+[conversation]
+message = "#e9e9ed"
+code = "#ffffff"
+
+[canvas]
+background = "#f5f5f7"
+foreground = "#1e1e22"
+cursor = "#4f5bd5"
+cursor_text = "#f5f5f7"
+selection_background = "#cdd2ef"
+selection_foreground = "#1e1e22"
+
+[ansi]
+black = "#212223"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#626365"
+bright_black = "#7f8082"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#aaabad"

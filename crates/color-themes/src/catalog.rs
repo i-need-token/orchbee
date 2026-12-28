@@ -7,12 +7,24 @@ use crate::{Polarity, Theme};
 
 // In the order people see them listed: the default pair, Orchbee's schemes on a gray ground, those on
 // a ground with a hue, and the ports last.
-const FILES: [&str; 34] = [
+const FILES: [&str; 46] = [
     include_str!("../themes/orchbee-light.toml"),
     include_str!("../themes/orchbee-dark.toml"),
     include_str!("../themes/snow.toml"),
+    include_str!("../themes/porcelain.toml"),
+    include_str!("../themes/silver.toml"),
+    include_str!("../themes/pebble.toml"),
+    include_str!("../themes/cloud.toml"),
+    include_str!("../themes/cement.toml"),
+    include_str!("../themes/overcast.toml"),
+    include_str!("../themes/harbor.toml"),
+    include_str!("../themes/piano.toml"),
     include_str!("../themes/onyx.toml"),
     include_str!("../themes/graphite.toml"),
+    include_str!("../themes/coal.toml"),
+    include_str!("../themes/iron.toml"),
+    include_str!("../themes/charcoal.toml"),
+    include_str!("../themes/smoke.toml"),
     include_str!("../themes/linen.toml"),
     include_str!("../themes/sage.toml"),
     include_str!("../themes/mint.toml"),

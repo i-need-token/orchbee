@@ -1,0 +1,36 @@
+# Drawn for Orchbee. One clear gray around white panels, with a near black accent.
+id = "pebble"
+name = "Pebble"
+family = "pebble"
+polarity = "light"
+
+[shell]
+ground = "#e8e8e8"
+raised = "#ffffff"
+accent = "#2b2b2b"
+
+[canvas]
+background = "#fcfcfc"
+foreground = "#1c1c1c"
+cursor = "#2b2b2b"
+cursor_text = "#fcfcfc"
+selection_background = "#dbdbdb"
+selection_foreground = "#1c1c1c"
+
+[ansi]
+black = "#222222"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#636363"
+bright_black = "#808080"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#ababab"

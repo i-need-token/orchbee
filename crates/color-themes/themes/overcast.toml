@@ -1,0 +1,37 @@
+# Drawn for Orchbee. Gray throughout, without a white, for little glare, with a dull green accent.
+id = "overcast"
+name = "Overcast"
+family = "overcast"
+polarity = "light"
+
+[shell]
+ground = "#e1e2e4"
+rail = "#dbdcde"
+raised = "#f4f4f5"
+accent = "#2f6b62"
+
+[canvas]
+background = "#e9eaec"
+foreground = "#222326"
+cursor = "#2f6b62"
+cursor_text = "#e9eaec"
+selection_background = "#b2cac6"
+selection_foreground = "#222326"
+
+[ansi]
+black = "#212223"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#626365"
+bright_black = "#7f8082"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#aaabad"

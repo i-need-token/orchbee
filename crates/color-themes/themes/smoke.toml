@@ -1,0 +1,37 @@
+# Drawn for Orchbee. A lighter dark of soft contrast for a bright room, with a pale blue accent.
+id = "smoke"
+name = "Smoke"
+family = "overcast"
+polarity = "dark"
+
+[shell]
+ground = "#2f3033"
+rail = "#2a2b2e"
+raised = "#3e4044"
+accent = "#a9c0d6"
+
+[canvas]
+background = "#36383c"
+foreground = "#eaecef"
+cursor = "#a9c0d6"
+cursor_text = "#36383c"
+selection_background = "#4b5d6e"
+selection_foreground = "#eaecef"
+
+[ansi]
+black = "#323334"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c9cacc"
+bright_black = "#7f8082"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#edeef0"

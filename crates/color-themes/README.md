@@ -100,23 +100,25 @@ values, such as Apache-2.0, keeps that text in `licenses/`.
 
 ## Shipped themes
 
-Twenty themes are Orchbee's own, ten of each polarity: the default pair and eighteen with a shell of
-their own, whose ground, panels, inks and ANSI colors share one hue. The Clients list them first and
-the ports after them, which the GUI calls classics.
+Thirty-two themes are Orchbee's own, eighteen light and fourteen dark: the default pair and thirty
+with a shell of their own, whose ground, panels, inks and ANSI colors share one hue. The neutral ones
+differ in how light the rail, the list, the panels, and a conversation's parts are to one another,
+which the first line of each file says. The Clients list the ports last, and the GUI calls them
+classics.
 
-| Hue            | Light                     | Dark                   |
-| -------------- | ------------------------- | ---------------------- |
-| The default    | `orchbee-light` ("Paper") | `orchbee-dark` ("Ink") |
-| Almost neutral | `snow`                    | `onyx`                 |
-| Brown          | `linen`                   | `espresso`             |
-| Green          | `sage`                    | `pine`                 |
-| Teal           | `mint`                    | `fjord`                |
-| Blue gray      | `mist`                    | `slate`                |
-| Blue           | `sky`                     | `midnight`             |
-| Violet         | `lilac`                   | `plum`                 |
-| Red            | `blush`                   | `wine`                 |
-| Apricot        | `peach`                   |                        |
-| Neutral gray   |                           | `graphite`             |
+| Hue                       | Light                                                                  | Dark                                                    |
+| ------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- |
+| The default               | `orchbee-light` ("Paper")                                              | `orchbee-dark` ("Ink")                                  |
+| Neutral                   | `snow`, `porcelain`, `silver`, `pebble`, `cloud`, `cement`, `overcast` | `onyx`, `graphite`, `coal`, `iron`, `charcoal`, `smoke` |
+| Neutral, with a dark side | `harbor`, `piano`                                                      |                                                         |
+| Brown                     | `linen`                                                                | `espresso`                                              |
+| Green                     | `sage`                                                                 | `pine`                                                  |
+| Teal                      | `mint`                                                                 | `fjord`                                                 |
+| Blue gray                 | `mist`                                                                 | `slate`                                                 |
+| Blue                      | `sky`                                                                  | `midnight`                                              |
+| Violet                    | `lilac`                                                                | `plum`                                                  |
+| Red                       | `blush`                                                                | `wine`                                                  |
+| Apricot                   | `peach`                                                                |                                                         |
 
 Values that a source supplies:
 

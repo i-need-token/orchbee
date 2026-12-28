@@ -1,0 +1,40 @@
+# Drawn for Orchbee. A side lighter than the content, with a teal accent.
+id = "coal"
+name = "Coal"
+family = "porcelain"
+polarity = "dark"
+
+[shell]
+ground = "#212121"
+raised = "#2c2c2c"
+accent = "#4b9db0"
+
+[conversation]
+message = "#262626"
+composer = "#2a2a2a"
+
+[canvas]
+background = "#181818"
+foreground = "#e3e3e3"
+cursor = "#4b9db0"
+cursor_text = "#181818"
+selection_background = "#274249"
+selection_foreground = "#e3e3e3"
+
+[ansi]
+black = "#333333"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#cacaca"
+bright_black = "#808080"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#eeeeee"

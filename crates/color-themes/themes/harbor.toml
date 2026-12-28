@@ -1,0 +1,37 @@
+# Drawn for Orchbee. White panels beside the blue near black of Midnight, with a deep blue accent.
+id = "harbor"
+name = "Harbor"
+family = "harbor"
+polarity = "light"
+
+[shell]
+ground = "#f4f6fa"
+raised = "#ffffff"
+accent = "#3e519d"
+side = "midnight"
+
+[canvas]
+background = "#ffffff"
+foreground = "#1e1f21"
+cursor = "#3e519d"
+cursor_text = "#ffffff"
+selection_background = "#d1daf3"
+selection_foreground = "#1e1f21"
+
+[ansi]
+black = "#212223"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#626365"
+bright_black = "#7f8082"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#aaabad"

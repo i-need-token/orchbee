@@ -1,0 +1,41 @@
+# Drawn for Orchbee. White and black: neutral panels beside the dark gray of Charcoal, with a near black accent.
+id = "piano"
+name = "Piano"
+family = "piano"
+polarity = "light"
+
+[shell]
+ground = "#f5f5f5"
+raised = "#ffffff"
+accent = "#262626"
+side = "charcoal"
+
+[conversation]
+background = "#fafafa"
+message = "#ededed"
+
+[canvas]
+background = "#ffffff"
+foreground = "#1c1c1c"
+cursor = "#262626"
+cursor_text = "#ffffff"
+selection_background = "#dbdbdb"
+selection_foreground = "#1c1c1c"
+
+[ansi]
+black = "#222222"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#636363"
+bright_black = "#808080"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#ababab"

@@ -1,0 +1,39 @@
+# Drawn for Orchbee. Nearly all white, its regions parted by hairlines, with a deep teal accent.
+id = "porcelain"
+name = "Porcelain"
+family = "porcelain"
+polarity = "light"
+
+[shell]
+ground = "#fafafa"
+raised = "#ffffff"
+accent = "#0d6a7d"
+
+[conversation]
+message = "#f2f2f2"
+
+[canvas]
+background = "#ffffff"
+foreground = "#1d1d1f"
+cursor = "#0d6a7d"
+cursor_text = "#ffffff"
+selection_background = "#c9e4eb"
+selection_foreground = "#1d1d1f"
+
+[ansi]
+black = "#212223"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#626365"
+bright_black = "#7f8082"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#aaabad"

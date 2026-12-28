@@ -1,0 +1,40 @@
+# Drawn for Orchbee. Three steps of dark gray, the darkest at the edge, with a periwinkle accent.
+id = "iron"
+name = "Iron"
+family = "silver"
+polarity = "dark"
+
+[shell]
+ground = "#272728"
+rail = "#1c1c1d"
+raised = "#363638"
+accent = "#7c9cf0"
+
+[conversation]
+message = "#333335"
+
+[canvas]
+background = "#212122"
+foreground = "#e4e4e6"
+cursor = "#7c9cf0"
+cursor_text = "#212122"
+selection_background = "#3a4763"
+selection_foreground = "#e4e4e6"
+
+[ansi]
+black = "#323334"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c9cacc"
+bright_black = "#7f8082"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#edeef0"
