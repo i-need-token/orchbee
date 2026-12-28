@@ -1,3 +1,5 @@
+import { isBlankCellText } from './isBlankCellText';
+
 export interface TextShapingCell {
 	readonly text: string;
 	readonly width: number;
@@ -27,13 +29,20 @@ export interface TextShapingOptions {
 	readonly allowOptionalLigatures?: boolean;
 	/** Bound one shaped raster by terminal columns when the rendering backend has a finite surface. */
 	readonly maximumRunColumns?: number;
+	/** Shape words instead of whole stretches, for a backend that keeps one raster per run. */
+	readonly splitWords?: boolean;
 }
+
+/** Hebrew, Arabic and the other scripts whose words the browser puts in order across blanks. */
+const RIGHT_TO_LEFT =
+	/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /**
  * Build Ghostty-style, row-bounded shaping runs for the browser text shaper.
  *
  * A run includes empty cells as spaces, retains wide-cell columns, and ends at font-style, cursor,
- * preedit, sprite, or other caller-provided boundaries. Browser font fallback remains the font
+ * preedit, sprite, or other caller-provided boundaries. With `splitWords` it also ends at blank
+ * cells, unless the stretch holds right-to-left text. Browser font fallback remains the font
  * resolver; this planner only owns terminal-cell run boundaries.
  */
 export function buildTextShapingPlan(
@@ -61,6 +70,7 @@ export function buildTextShapingPlan(
 		reader,
 		options.allowOptionalLigatures !== false,
 		maximumRunColumns,
+		options.splitWords === true,
 	);
 }
 
@@ -68,6 +78,7 @@ function buildTextShapingPlanFromReader(
 	reader: TextShapingReader,
 	allowOptionalLigatures: boolean,
 	maximumRunColumns: number,
+	splitWords: boolean,
 ): TextShapingPlan {
 	const plan: (TextShapingSpan | null)[] = Array.from({ length: reader.length }, () => null);
 	let column = 0;
@@ -91,14 +102,52 @@ function buildTextShapingPlanFromReader(
 			end++;
 		}
 
-		const range = allowOptionalLigatures ? { start, end } : complexShapingRange(reader, start, end);
-		const span = range === null ? null : createSpan(reader, range.start, range.end);
-		if (span !== null) {
+		const ranges =
+			splitWords && end - start > 1 && !containsRightToLeft(reader, start, end)
+				? wordRanges(reader, start, end)
+				: [{ start, end }];
+		for (const range of ranges) {
+			const shaped = allowOptionalLigatures
+				? range
+				: complexShapingRange(reader, range.start, range.end);
+			// One cell needs no shaping, but a word keeps the raster it has inside a longer run.
+			const minimumCells = splitWords && allowOptionalLigatures && end - start > 1 ? 1 : 2;
+			const span =
+				shaped === null || shaped.end - shaped.start < minimumCells
+					? null
+					: createSpan(reader, shaped.start, shaped.end);
+			if (span === null) continue;
 			for (let index = span.start; index < span.end; index++) plan[index] = span;
 		}
 		column = end;
 	}
 	return plan;
+}
+
+function wordRanges(
+	reader: TextShapingReader,
+	start: number,
+	end: number,
+): readonly { readonly start: number; readonly end: number }[] {
+	const ranges: { readonly start: number; readonly end: number }[] = [];
+	let wordStart = -1;
+	for (let index = start; index < end; index++) {
+		if (reader.width(index) > 0 && isBlankCellText(reader.text(index))) {
+			if (wordStart >= 0) ranges.push({ start: wordStart, end: index });
+			wordStart = -1;
+		} else if (wordStart < 0) {
+			wordStart = index;
+		}
+	}
+	if (wordStart >= 0) ranges.push({ start: wordStart, end });
+	return ranges;
+}
+
+function containsRightToLeft(reader: TextShapingReader, start: number, end: number): boolean {
+	for (let index = start; index < end; index++) {
+		if (RIGHT_TO_LEFT.test(reader.text(index))) return true;
+	}
+	return false;
 }
 
 function isTextShapingReader(
@@ -142,7 +191,6 @@ function isRejectedLigatureBoundary(left: string, right: string): boolean {
 }
 
 function createSpan(reader: TextShapingReader, start: number, end: number): TextShapingSpan | null {
-	if (end - start < 2) return null;
 	let columns = 0;
 	let text = '';
 	let hasText = false;

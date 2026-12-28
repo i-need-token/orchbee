@@ -831,8 +831,8 @@ pipeline pair are shared by renderers in one `Document`. Every configured render
 atlas texture, sampler, uniform and vertex buffers, bind groups, Kitty textures, reconstructible CPU
 staging, and one detachable shared-runtime lease. Document hiding unconfigures that canvas,
 destroys those per-surface GPU resources, clears peak-sized staging arrays, and releases the lease;
-the renderer retains its packed source, raw graphics data, glyph map, and CPU atlas Canvas so a
-visible restoration can rebuild without changing terminal state. A pending initialization is
+the renderer retains its packed source and raw graphics data so a visible restoration can rebuild
+without changing terminal state. A pending initialization is
 retired by the same visibility epoch. `freeze()` remains different: it preserves the already-painted
 canvas and its resources for application recovery handoff. Device loss invalidates the document
 generation; each affected visible renderer follows the typed recovery path against the next shared
@@ -870,25 +870,27 @@ by peak prepared viewport content and reduce preparation and upload work without
 order, pixels, Canvas fallback behavior, or device-loss recovery. They do not define a GPU-driver,
 browser, real-GPU execution-time, or whole-process RSS ceiling.
 
-Dirty glyph-atlas rectangles transfer directly from the Canvas atlas into the WebGPU texture, so
-incremental uploads do not materialize an intermediate CPU pixel array. Frame telemetry maintains
-atlas occupancy when glyphs are admitted or reset instead of rescanning the glyph map. The hidden
+New glyphs transfer directly from a Canvas into the WebGPU atlas texture, so uploads do not
+materialize an intermediate CPU pixel array. Frame telemetry maintains atlas occupancy when glyphs
+are admitted or reset instead of rescanning them. The hidden
 IME textarea reuses the Canvas-to-surface offset between geometry changes. While an injected,
 display-only snapshot is the painted source and no live Host frame exists, that snapshot supplies
 only the anchor geometry for its painted cursor and still grants no input authority. The surface
 remeasures the offset after resize, device-pixel-ratio, or presentation-configuration changes and
 before native macOS Shift input-mode handling.
 
-The glyph atlas starts at 1024 physical pixels on each axis. Its CPU Canvas backing plus matching
-RGBA8 GPU texture therefore has an 8 MiB nominal pixel payload before browser and driver overhead.
-Admitting a complete raster reservation independently doubles only the axis whose current bound is
-too small, up to the device texture limit; row-wide shaping can therefore consume additional width
-without multiplying unused height. A 2048-by-1024 atlas has a 16 MiB nominal combined pixel payload.
-A cache reset clears entries while retaining the current atlas dimensions. Document-hidden parking
-retains that CPU atlas and glyph state but destroys its GPU texture; restoration marks the entire
-atlas dirty and uploads it into the newly created texture. Freezing retains the last presented canvas
-and resources, while disposal unconfigures the WebGPU canvas, destroys its per-surface GPU resources,
-clears glyph state, and resets the renderer-owned atlas Canvas backing to zero pixels.
+The glyph atlas is one RGBA8 texture per terminal, and the page keeps no copy of it. Glyphs are drawn
+on a Canvas a few rows high that stands over the part being filled, and only what was drawn goes to
+the texture before that Canvas moves on. Admitting a raster doubles only the axis that is too small
+and copies the present glyphs on the GPU. An atlas that has reached its pixel bound is emptied
+instead and takes the visible frame again, so its size follows what is on screen rather than
+everything that has been there; a frame that needs more by itself raises the bound.
+Reading pixels back moves a Canvas out of the GPU, and every later upload from it then passes through
+staging memory the GPU process never gives back. Text is therefore measured, and colored glyphs are
+recognized, on a second Canvas that nothing is uploaded from.
+Document-hidden parking gives up the texture, its Canvas, and every glyph, and the next visible frame
+draws its glyphs again. Freezing retains the last presented canvas and resources, while disposal also
+unconfigures the WebGPU canvas and destroys its remaining per-surface GPU resources.
 These are atlas and lifecycle allocation bounds, not a GPU-driver, browser, or whole-process RSS
 ceiling.
 
@@ -898,10 +900,11 @@ decoded non-empty graphemes for the lifetime of its current backing, allowing ac
 rendering to share one UTF-8 decode; replacing the row backing clears that cache. The cache remains
 bounded by the cells in the currently retained grid.
 
-WebGPU shaping runs are split at a terminal-column capacity derived from the device texture limit,
-device-pixel ratio, cell advance, atlas padding, and an ink-overhang reserve. Normal runs retain
-their complete shaping boundaries; a row that exceeds one atlas entry is emitted as ordered bounded
-runs so the device limit cannot silently remove valid projected text. Canvas shaping remains
+WebGPU shaping runs end at blank cells, so the atlas keeps words, which come again, instead of lines,
+which do not. A stretch with right-to-left text stays whole, because the browser puts its words in
+order. Runs are also split at a terminal-column capacity derived from the device texture limit,
+device-pixel ratio, cell advance, atlas padding, and an ink-overhang reserve, so the device limit
+cannot silently remove valid projected text. Canvas shaping keeps its complete runs and remains
 unbounded by WebGPU texture capacity.
 
 Font measurement samples the selected browser face at a large CSS size to recover its unrounded
@@ -910,8 +913,8 @@ while the baseline is rounded at the current physical device-pixel ratio before 
 rasterize it. This prevents CSS-first rounding from shifting high-DPI glyphs by one physical pixel
 relative to Ghostty.
 
-Every Canvas font context requests `geometricPrecision` text rendering, including the WebGPU glyph
-atlas, its replacement after growth, and the Canvas fallback. This suppresses Chromium's
+Every Canvas font context requests `geometricPrecision` text rendering, including those that draw and
+measure WebGPU glyphs and the Canvas fallback. This suppresses Chromium's
 small-size legibility thickening and matches Ghostty's unthickened CoreText coverage without
 changing the selected variable-font outline or configured weight.
 
@@ -921,8 +924,10 @@ face's natural run advance, while continuation cells cannot absorb a following c
 Within each narrow-cell run, Canvas letter spacing fills the difference between the face's
 fractional natural advance and the rounded terminal-cell width. This preserves complex shaping and
 programming ligatures without cumulative grid drift when terminal style boundaries split a row.
-WebGPU atlas entries keep their textured quads on physical-pixel boundaries while preserving the
-horizontal subpixel crop remainder inside the raster. A cursor shaping boundary can therefore
+WebGPU atlas entries stand on whole physical pixels at every device-pixel ratio: all text of a row
+shares one baseline however far its own ink reaches, and lines and blocks fill exactly the pixels of
+their cells, so neighbors meet without a gap where a fractional ratio makes rows and columns unequal.
+The horizontal subpixel crop remainder stays inside the raster. A cursor shaping boundary can therefore
 change the run's first ink bearing without moving its shared cell baseline; only intentional
 ligature reshaping changes glyph geometry.
 Base foreground changes and selection/search overlays reuse the original shaped run, clip it at cell

@@ -1,4 +1,3 @@
-import type { DetailedFontMetrics } from './font-metrics';
 import {
 	GHOSTTY_SPRITE_RANGES,
 	GHOSTTY_SPRITE_RASTERS,
@@ -348,19 +347,6 @@ function drawRoundedCorner(
 	context.strokeStyle = context.fillStyle;
 	context.stroke();
 	context.restore();
-}
-
-/** Convert the CSS-pixel terminal metrics to one physical sprite cell. */
-export function physicalSpriteGeometry(
-	metrics: DetailedFontMetrics,
-	devicePixelRatio: number,
-	cellWidth: number,
-): SpriteGeometry {
-	return {
-		width: Math.max(1, Math.round(metrics.cellWidth * cellWidth * devicePixelRatio)),
-		height: Math.max(1, Math.round(metrics.cellHeight * devicePixelRatio)),
-		boxThickness: Math.max(1, Math.round(metrics.boxThickness * devicePixelRatio)),
-	};
 }
 
 /** Return the physical padding carried by Ghostty's sprite canvas around one cell. */

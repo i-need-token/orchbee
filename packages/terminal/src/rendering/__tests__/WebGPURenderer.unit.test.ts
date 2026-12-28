@@ -12,6 +12,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION } from '../../presentation-configuration';
+import type { GlyphAtlas } from '../GlyphAtlas';
 import {
 	type PackedRendererMetadata,
 	type PackedRendererRow,
@@ -19,6 +20,8 @@ import {
 	type RendererFrameTelemetry,
 	WebGPURenderer,
 } from '../WebGPURenderer';
+
+const GPU_TEXTURE_USAGE = { COPY_SRC: 8, COPY_DST: 2, RENDER_ATTACHMENT: 4, TEXTURE_BINDING: 1 };
 
 type AtlasDrawImage = (image: CanvasImageSource, dx: number, dy: number) => void;
 
@@ -307,7 +310,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('shares one document device and immutable pipeline pair across renderers', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		const requestDevice = vi.fn<() => Promise<GPUDevice>>(async () => rendering.device);
@@ -338,7 +341,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('keeps one shared loss observer and releases disposed atlas backing', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		const observeLoss = vi.spyOn(rendering.device.lost, 'then');
@@ -355,25 +358,25 @@ describe('WebGPURenderer recovery retirement', () => {
 		const second = new WebGPURenderer(
 			createWebGPUCanvas({ configure: () => {} } as unknown as GPUCanvasContext),
 		);
-		const firstAtlas = Reflect.get(first, 'atlasCanvas') as HTMLCanvasElement;
-		const secondAtlas = Reflect.get(second, 'atlasCanvas') as HTMLCanvasElement;
+		const firstAtlas = atlasOf(first);
+		const secondAtlas = atlasOf(second);
 
 		await expect(Promise.all([first.initGPU(), second.initGPU()])).resolves.toEqual([true, true]);
 
 		expect(observeLoss).toHaveBeenCalledOnce();
 		first.dispose();
-		expect(firstAtlas).toMatchObject({ height: 0, width: 0 });
-		expect(secondAtlas).toMatchObject({ height: 1_024, width: 1_024 });
+		expect(firstAtlas.texture).toBeNull();
+		expect(secondAtlas.texture).not.toBeNull();
 		expect(rendering.destroy).not.toHaveBeenCalled();
 		second.dispose();
-		expect(secondAtlas).toMatchObject({ height: 0, width: 0 });
+		expect(secondAtlas.texture).toBeNull();
 		expect(rendering.destroy).toHaveBeenCalledOnce();
 	});
 
 	it('parks document-hidden WebGPU residency and rebuilds it from retained CPU state', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const firstRendering = createSubmittingDevice();
 		const secondRendering = createSubmittingDevice();
@@ -401,9 +404,8 @@ describe('WebGPURenderer recovery retirement', () => {
 		await expect(renderer.initGPU()).resolves.toBe(true);
 		renderer.resize(8, 1);
 		renderer.renderPacked(createPackedSource(['retained']));
-		const atlas = Reflect.get(renderer, 'atlasCanvas') as HTMLCanvasElement;
-		const glyphMap = Reflect.get(renderer, 'glyphMap') as Map<string, unknown>;
-		expect(glyphMap.size).toBeGreaterThan(0);
+		const atlas = atlasOf(renderer);
+		expect(atlas.size).toBeGreaterThan(0);
 
 		await expect(renderer.setDocumentHidden(true)).resolves.toBe(false);
 
@@ -411,8 +413,7 @@ describe('WebGPURenderer recovery retirement', () => {
 		expect(context.unconfigure).toHaveBeenCalledOnce();
 		expect(firstTextureDestroy).toHaveBeenCalled();
 		expect(firstRendering.destroy).toHaveBeenCalledOnce();
-		expect(atlas).toMatchObject({ height: 1_024, width: 1_024 });
-		expect(glyphMap.size).toBeGreaterThan(0);
+		expect(atlas.texture).toBeNull();
 
 		await expect(renderer.setDocumentHidden(false)).resolves.toBe(true);
 
@@ -445,7 +446,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('retires a hidden pending initialization before a visible retry can publish', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const retiredRendering = createSubmittingDevice();
 		const visibleRendering = createSubmittingDevice();
@@ -496,7 +497,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('releases one hidden surface without destroying a device leased by its sibling', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		const requestDevice = vi.fn<() => Promise<GPUDevice>>(async () => rendering.device);
@@ -552,7 +553,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('does not activate a backend after disposal while requesting a device', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		let resolveDevice: ((device: GPUDevice) => void) | undefined;
@@ -594,7 +595,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('does not publish resources after freezing during pipeline validation', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		let resolveValidation: ((error: GPUError | null) => void) | undefined;
 		const popErrorScope = vi.fn<GPUDevice['popErrorScope']>(
@@ -644,7 +645,7 @@ describe('WebGPURenderer recovery retirement', () => {
 	it('releases resources when pipeline validation rejects after freezing', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		let rejectValidation: ((error: Error) => void) | undefined;
 		const popErrorScope = vi.fn<GPUDevice['popErrorScope']>(
@@ -851,7 +852,7 @@ describe('projected terminal renderer', () => {
 	it('submits Kitty placements around WebGPU cell backgrounds and text at both z boundaries', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -939,7 +940,7 @@ describe('projected terminal renderer', () => {
 	it('destroys an uncommitted Kitty texture when WebGPU bind-group creation fails', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -1081,15 +1082,17 @@ describe('projected terminal renderer', () => {
 		const ensureGlyph = Reflect.get(renderer, 'ensureGlyph') as (
 			text: string,
 			flags: number,
+			column: number,
+			row: number,
 			width: number,
 		) => unknown;
-		const atlasContext = Reflect.get(renderer, 'atlasCtx') as CanvasRenderingContext2D;
+		const atlasContext = atlasOf(renderer).context;
 
-		ensureGlyph.call(renderer, 'A', 0, 1);
+		ensureGlyph.call(renderer, 'A', 0, 0, 0, 1);
 		expect(atlasContext.font).toBe('225 26px JetBrains Mono');
-		ensureGlyph.call(renderer, 'B', TerminalStyleFlag.italic, 1);
+		ensureGlyph.call(renderer, 'B', TerminalStyleFlag.italic, 0, 0, 1);
 		expect(atlasContext.font).toBe('italic 225 26px JetBrains Mono');
-		ensureGlyph.call(renderer, 'C', TerminalStyleFlag.bold, 1);
+		ensureGlyph.call(renderer, 'C', TerminalStyleFlag.bold, 0, 0, 1);
 		expect(atlasContext.font).toBe('575 26px JetBrains Mono');
 
 		const prepared = renderer.preparePresentationConfiguration({
@@ -1100,7 +1103,7 @@ describe('projected terminal renderer', () => {
 			fontWeightBold: 600,
 		});
 		renderer.commitPresentationConfiguration(prepared);
-		ensureGlyph.call(renderer, 'D', TerminalStyleFlag.bold | TerminalStyleFlag.italic, 1);
+		ensureGlyph.call(renderer, 'D', TerminalStyleFlag.bold | TerminalStyleFlag.italic, 0, 0, 1);
 		expect(atlasContext.font).toBe('italic 600 26px JetBrains Mono');
 		renderer.dispose();
 	});
@@ -1112,9 +1115,10 @@ describe('projected terminal renderer', () => {
 		const fallbackContext = fallbackCanvas.getContext('2d');
 		if (fallbackContext === null) throw new Error('Canvas fallback context is unavailable.');
 		const renderer = new WebGPURenderer(fallbackCanvas, { devicePixelRatio: 2 });
-		const atlasContext = Reflect.get(renderer, 'atlasCtx') as CanvasRenderingContext2D;
+		const ensureGlyph = Reflect.get(renderer, 'ensureGlyph') as (...input: unknown[]) => unknown;
 
-		expect(Reflect.get(atlasContext, 'textRendering')).toBe('geometricPrecision');
+		ensureGlyph.call(renderer, 'A', 0, 0, 0, 1);
+		expect(Reflect.get(atlasOf(renderer).context, 'textRendering')).toBe('geometricPrecision');
 		Reflect.apply(Reflect.get(renderer, 'initFallback2D'), renderer, []);
 		expect(Reflect.get(fallbackContext, 'textRendering')).toBe('geometricPrecision');
 		renderer.dispose();
@@ -1271,12 +1275,14 @@ describe('projected terminal renderer', () => {
 		const ensureGlyph = Reflect.get(renderer, 'ensureGlyph') as (
 			text: string,
 			flags: number,
+			column: number,
+			row: number,
 			width: number,
 			codepoint: number,
 			constraintWidth: 1 | 2,
 		) => unknown;
 
-		ensureGlyph.call(renderer, 'AB', 0, 2, 0, 1);
+		ensureGlyph.call(renderer, 'AB', 0, 0, 0, 2, 0, 1);
 		expect(textPaints).toHaveLength(1);
 		expect(textPaints[0]?.text).toBe('AB');
 		expect(textPaints[0]?.letterSpacing).toBeCloseTo(0.4, 8);
@@ -1331,6 +1337,8 @@ describe('projected terminal renderer', () => {
 		const ensureGlyph = Reflect.get(renderer, 'ensureGlyph') as (
 			text: string,
 			flags: number,
+			column: number,
+			row: number,
 			width: number,
 			codepoint: number,
 			constraintWidth: 1 | 2,
@@ -1339,16 +1347,51 @@ describe('projected terminal renderer', () => {
 			const left = bearings.get(text);
 			if (left === undefined) throw new Error(`Missing bearing for ${text}`);
 			const translationIndex = translate.mock.calls.length;
-			const glyph = ensureGlyph.call(renderer, text, 0, text.length, 0, 1);
+			const glyph = ensureGlyph.call(renderer, text, 0, 0, 0, text.length, 0, 1);
 			const translation = translate.mock.calls[translationIndex];
 			if (glyph === null || translation === undefined) {
 				throw new Error(`Missing raster placement for ${text}`);
 			}
-			return glyph.offsetX + ((translation[0] ?? 0) - glyph.x + left) / 2;
+			return (glyph.offsetX + (translation[0] ?? 0) - glyph.x + left) / 2;
 		};
 
 		expect(baselineAnchor(fullRun)).toBeCloseTo(0.1, 8);
 		expect(baselineAnchor(splitRun)).toBeCloseTo(0.1, 8);
+		renderer.dispose();
+	});
+
+	it('stands every text of a row on one whole device pixel', () => {
+		vi.stubGlobal('window', { devicePixelRatio: 1.5 });
+		// How far the ink of each text reaches up and down from its baseline.
+		const reach = new Map([
+			['ace', [11.3, 0.2]],
+			['bdf', [15.7, 0.2]],
+			['gpq', [11.4, 4.6]],
+			['^"', [15.6, -9.2]],
+		]);
+		const atlasCanvas = createCanvas(undefined, (text) => {
+			const [ascent, descent] = reach.get(text) ?? [];
+			return ascent === undefined || descent === undefined
+				? {}
+				: { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent };
+		});
+		const atlasContext = atlasCanvas.getContext('2d');
+		if (atlasContext === null) throw new Error('WebGPU atlas context is unavailable.');
+		const translate = vi.spyOn(atlasContext, 'translate');
+		vi.stubGlobal('document', { createElement: () => atlasCanvas });
+		const renderer = new WebGPURenderer(createCanvas(), { devicePixelRatio: 1.5 });
+		const ensureGlyph = Reflect.get(renderer, 'ensureGlyph') as (...input: unknown[]) => {
+			readonly offsetY: number;
+			readonly y: number;
+		} | null;
+
+		const baselines = Array.from(reach.keys(), (text) => {
+			const glyph = ensureGlyph.call(renderer, text, 0, 0, 0, text.length, 0, 1);
+			return (glyph?.offsetY ?? 0) + (translate.mock.lastCall?.[1] ?? 0) - (glyph?.y ?? 0);
+		});
+
+		expect(new Set(baselines).size).toBe(1);
+		expect(Number.isInteger(baselines[0])).toBe(true);
 		renderer.dispose();
 	});
 
@@ -1424,7 +1467,7 @@ describe('projected terminal renderer', () => {
 		vi.stubGlobal('document', {
 			createElement: () => createCanvas(undefined, (text) => ({ width: text.length * 7.8 })),
 		});
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -1440,7 +1483,7 @@ describe('projected terminal renderer', () => {
 		} as unknown as GPUCanvasContext;
 		const renderer = new WebGPURenderer(createWebGPUCanvas(context));
 		await renderer.initGPU();
-		const source = createPackedSource(['Added OS']);
+		const source = createPackedSource(['AddedOS']);
 		const row = source.rows[0];
 		if (row === undefined) throw new Error('Missing animated-color row');
 		row.foregroundColors.fill(0x00_00_ff);
@@ -1448,7 +1491,6 @@ describe('projected terminal renderer', () => {
 
 		rendering.writeBuffer.mockClear();
 		renderer.renderPacked(source);
-		const firstKeys = [...(Reflect.get(renderer, 'glyphMap') as Map<string, unknown>).keys()];
 		const firstText = rendering.writeBuffer.mock.calls.flatMap((call) => {
 			const value = call[2];
 			return value instanceof Float32Array && value.length === 26 ? [Array.from(value)] : [];
@@ -1463,14 +1505,12 @@ describe('projected terminal renderer', () => {
 		source.dirtyRows.add(0);
 		rendering.writeBuffer.mockClear();
 		renderer.renderPacked(source, true);
-		const secondKeys = [...(Reflect.get(renderer, 'glyphMap') as Map<string, unknown>).keys()];
 		const secondText = rendering.writeBuffer.mock.calls.flatMap((call) => {
 			const value = call[2];
 			return value instanceof Float32Array && value.length === 26 ? [Array.from(value)] : [];
 		})[0];
 		expect(secondText?.slice(8, 11)).toEqual([1, 0, 0]);
 		expect(secondText?.slice(21, 24)).toEqual([0, 0, 1]);
-		expect(secondKeys).toEqual(firstKeys);
 		expect(renderer.getLastFrameTelemetry()?.atlasGlyphsCreated).toBe(0);
 		renderer.dispose();
 	});
@@ -1526,7 +1566,7 @@ describe('projected terminal renderer', () => {
 		const source = createPackedSource(['ABCDEFGHIJ', 'KLMNOPQRST']);
 		renderer.renderPacked(source);
 		const measureFont = vi.spyOn(renderer as unknown as { measureFont(): unknown }, 'measureFont');
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
+		const resetAtlas = vi.spyOn(atlasOf(renderer), 'reset');
 		const resize = vi.spyOn(renderer, 'resize');
 		requestRender.mockClear();
 		telemetry.mockClear();
@@ -1813,7 +1853,7 @@ describe('projected terminal renderer', () => {
 		renderer.setFocused(true);
 		renderer.renderPacked(source);
 		const measureFont = vi.spyOn(renderer as unknown as { measureFont(): unknown }, 'measureFont');
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
+		const resetAtlas = vi.spyOn(atlasOf(renderer), 'reset');
 		requestRender.mockClear();
 		telemetry.mockClear();
 		clearRect.mockClear();
@@ -2475,7 +2515,7 @@ describe('projected terminal renderer', () => {
 	it('submits packed structure-of-arrays frames through WebGPU', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2508,7 +2548,7 @@ describe('projected terminal renderer', () => {
 	it('retains a frozen WebGPU presentation and unconfigures it once on disposal', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		const disposalOrder: string[] = [];
@@ -2546,7 +2586,7 @@ describe('projected terminal renderer', () => {
 	it('reuses prepared WebGPU rows and skips unchanged vertex uploads', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2586,7 +2626,7 @@ describe('projected terminal renderer', () => {
 	it('uploads only one dirty row while compact text offsets remain stable', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2631,7 +2671,7 @@ describe('projected terminal renderer', () => {
 	it('rebuilds only the rows in which a block cursor or a hovered link moves', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2707,7 +2747,7 @@ describe('projected terminal renderer', () => {
 	it('applies the default-only display override through WebGPU with opaque cell projections', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2816,7 +2856,7 @@ describe('projected terminal renderer', () => {
 				createCanvas(undefined, (text) => {
 					const width = text.length * 15.6;
 					let left = 0;
-					if (text === 'Added OS') left = 1.5;
+					if (text === 'AddedOS') left = 1.5;
 					else if (text === 'Ad') left = 0.5;
 					return {
 						actualBoundingBoxLeft: left,
@@ -2825,7 +2865,7 @@ describe('projected terminal renderer', () => {
 					};
 				}),
 		});
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -2841,7 +2881,7 @@ describe('projected terminal renderer', () => {
 		} as unknown as GPUCanvasContext;
 		const renderer = new WebGPURenderer(createWebGPUCanvas(context), { devicePixelRatio: 2 });
 		await renderer.initGPU();
-		const source = createPackedSource(['Added OS']);
+		const source = createPackedSource(['AddedOS']);
 
 		rendering.writeBuffer.mockClear();
 		renderer.renderPacked(source);
@@ -2872,12 +2912,14 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 
-	it('turns over a saturated shaping-run cache only when a new run is needed', async () => {
+	it('draws a frame whole when its glyphs no longer fit beside those of earlier frames', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
-		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('document', {
+			createElement: () => createCanvas(undefined, (text) => ({ width: text.length * 8 })),
+		});
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
-		const rendering = createSubmittingDevice();
+		const rendering = createSubmittingDevice({ maxTextureDimension2D: 512 });
 		vi.stubGlobal('navigator', {
 			gpu: {
 				requestAdapter: async () =>
@@ -2891,73 +2933,27 @@ describe('projected terminal renderer', () => {
 		} as unknown as GPUCanvasContext;
 		const renderer = new WebGPURenderer(createWebGPUCanvas(context));
 		await renderer.initGPU();
-		renderer.renderPacked(createPackedSource(['AB']));
-		Reflect.set(renderer, 'shapingRasterPixels', Number.MAX_SAFE_INTEGER);
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
+		const restart = vi.spyOn(atlasOf(renderer), 'restart');
+		const frames = 60;
+		const words = 12;
 
-		renderer.renderPacked(createPackedSource(['AB']));
-		expect(resetAtlas).not.toHaveBeenCalled();
+		for (let frame = 0; frame < frames; frame += 1) {
+			const text = Array.from(
+				{ length: words },
+				(_, word) => `word${1_000 + frame * words + word}`,
+			);
+			renderer.renderPacked(
+				createPackedSource([text.slice(0, words / 2).join(' '), text.slice(words / 2).join(' ')]),
+			);
 
-		renderer.renderPacked(createPackedSource(['CD']));
-		expect(resetAtlas).toHaveBeenCalledOnce();
-		renderer.dispose();
-	});
+			expect(renderer.getLastFrameTelemetry()).toMatchObject({
+				glyphInstances: words,
+				shapingRuns: words,
+			});
+		}
 
-	it('retries the current packed frame after glyph-atlas packing capacity is exhausted', async () => {
-		vi.stubGlobal('window', { devicePixelRatio: 1 });
-		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
-		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
-		const rendering = createSubmittingDevice({ maxTextureDimension2D: 1_024 });
-		vi.stubGlobal('navigator', {
-			gpu: {
-				requestAdapter: async () =>
-					({ requestDevice: async () => rendering.device }) as unknown as GPUAdapter,
-				getPreferredCanvasFormat: () => 'bgra8unorm',
-			},
-		});
-		const context = {
-			configure: () => {},
-			getCurrentTexture: () => ({ createView: () => ({}) }),
-		} as unknown as GPUCanvasContext;
-		const renderer = new WebGPURenderer(createWebGPUCanvas(context));
-		await renderer.initGPU();
-		renderer.renderPacked(createPackedSource(['cachedrun']));
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
-		const atlas = Reflect.get(renderer, 'atlasCanvas') as HTMLCanvasElement;
-		Reflect.set(renderer, 'atlasY', atlas.height);
-		Reflect.set(renderer, 'atlasRowHeight', 0);
-
-		renderer.renderPacked(createPackedSource(['newhistoryrun']));
-
-		expect(resetAtlas).toHaveBeenCalledOnce();
-		const telemetry = renderer.getLastFrameTelemetry();
-		expect(telemetry?.atlasGlyphCount ?? 0).toBeGreaterThan(0);
-		expect(telemetry?.glyphInstances ?? 0).toBeGreaterThan(0);
-		expect(telemetry?.shapingRuns ?? 0).toBeGreaterThan(0);
-		renderer.dispose();
-	});
-
-	it('grows only the glyph-atlas axis required by the next raster reservation', () => {
-		vi.stubGlobal('window', { devicePixelRatio: 1 });
-		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		const renderer = new WebGPURenderer(createCanvas());
-		const growAtlas = Reflect.get(renderer, 'growAtlas') as (
-			requiredWidth: number,
-			requiredHeight: number,
-		) => boolean;
-
-		expect(growAtlas.call(renderer, 5_000, 1_800)).toBe(true);
-		expect(Reflect.get(renderer, 'atlasCanvas')).toMatchObject({
-			height: 2_048,
-			width: 8_192,
-		});
-
-		expect(growAtlas.call(renderer, 5_000, 5_000)).toBe(true);
-		expect(Reflect.get(renderer, 'atlasCanvas')).toMatchObject({
-			height: 8_192,
-			width: 8_192,
-		});
+		expect(restart).toHaveBeenCalled();
+		expect(atlasOf(renderer).size).toBeLessThan(frames * words);
 		renderer.dispose();
 	});
 
@@ -2976,7 +2972,7 @@ describe('projected terminal renderer', () => {
 		vi.stubGlobal('document', {
 			createElement: () => createCanvas(undefined, textMetrics, fillText),
 		});
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -3008,9 +3004,12 @@ describe('projected terminal renderer', () => {
 		expect(textUpload).toBeInstanceOf(Float32Array);
 		expect((textUpload as Float32Array).length / 13).toBe(shapingRasters.length);
 		expect(renderer.getLastFrameTelemetry()).toMatchObject({
-			atlasHeight: 1_024,
+			atlasHeight: 512,
 			atlasWidth: 8_192,
 		});
+		// The larger atlas takes over what the smaller one held.
+		expect(rendering.copyTextureToTexture).toHaveBeenCalledOnce();
+		expect(rendering.copyTextureToTexture.mock.calls[0]?.[2]).toEqual([2_048, 512]);
 		renderer.dispose();
 	});
 
@@ -3031,7 +3030,7 @@ describe('projected terminal renderer', () => {
 		vi.stubGlobal('document', {
 			createElement: () => createCanvas(getImageData, textMetrics),
 		});
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -3061,14 +3060,14 @@ describe('projected terminal renderer', () => {
 		if (copy === undefined) throw new Error('Missing dirty atlas copy');
 		expect(copy[0].origin).toEqual({ x: 20, y: 0 });
 		expect(copy[1].origin).toEqual({ x: 20, y: 0 });
-		expect(copy[2]).toEqual({ height: 12, width: 18 });
+		expect(copy[2]).toEqual({ height: 14, width: 20 });
 		renderer.dispose();
 	});
 
 	it('reconfigures WebGPU and recreates its atlas for a clean device-pixel transition', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 2 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -3093,7 +3092,7 @@ describe('projected terminal renderer', () => {
 		const source = createPackedSource(['AB', 'CD']);
 		renderer.renderPacked(source);
 		const measureFont = vi.spyOn(renderer as unknown as { measureFont(): unknown }, 'measureFont');
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
+		const resetAtlas = vi.spyOn(atlasOf(renderer), 'reset');
 		const resize = vi.spyOn(renderer, 'resize');
 		configure.mockClear();
 		requestRender.mockClear();
@@ -3150,7 +3149,7 @@ describe('projected terminal renderer', () => {
 	it('publishes the same complete runtime presentation through WebGPU', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 2 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -3183,7 +3182,7 @@ describe('projected terminal renderer', () => {
 		});
 		renderer.renderPacked(source);
 		const measureFont = vi.spyOn(renderer as unknown as { measureFont(): unknown }, 'measureFont');
-		const resetAtlas = vi.spyOn(renderer as unknown as { resetAtlas(): void }, 'resetAtlas');
+		const resetAtlas = vi.spyOn(atlasOf(renderer), 'reset');
 		requestRender.mockClear();
 		telemetry.mockClear();
 		configure.mockClear();
@@ -3233,7 +3232,7 @@ describe('projected terminal renderer', () => {
 	it('submits WebGPU cursor geometry for the complete wide grapheme from a tail cursor', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const rendering = createSubmittingDevice();
 		vi.stubGlobal('navigator', {
@@ -3268,7 +3267,7 @@ describe('projected terminal renderer', () => {
 	it('reports WebGPU device loss and recovers once', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const first = createControllableDevice();
 		const second = createControllableDevice();
@@ -3300,7 +3299,7 @@ describe('projected terminal renderer', () => {
 	it('leaves the shared lost device under runtime ownership when recovery fails', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
-		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
+		vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
 		vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
 		const first = createControllableDevice();
 		const requestDevice = vi
@@ -3333,6 +3332,10 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 });
+
+function atlasOf(renderer: WebGPURenderer): GlyphAtlas {
+	return Reflect.get(renderer, 'atlas') as GlyphAtlas;
+}
 
 function createWebGPUCanvas(context: GPUCanvasContext): HTMLCanvasElement {
 	const canvas = createCanvas();
@@ -3394,6 +3397,9 @@ function createSubmittingDevice(
 	readonly copyExternalImageToTexture: ReturnType<
 		typeof vi.fn<GPUQueue['copyExternalImageToTexture']>
 	>;
+	readonly copyTextureToTexture: ReturnType<
+		typeof vi.fn<GPUCommandEncoder['copyTextureToTexture']>
+	>;
 	readonly createBindGroup: ReturnType<
 		typeof vi.fn<(descriptor: GPUBindGroupDescriptor) => GPUBindGroup>
 	>;
@@ -3409,6 +3415,7 @@ function createSubmittingDevice(
 	const writeBuffer = vi.fn<GPUQueue['writeBuffer']>();
 	const writeTexture = vi.fn<GPUQueue['writeTexture']>();
 	const copyExternalImageToTexture = vi.fn<GPUQueue['copyExternalImageToTexture']>();
+	const copyTextureToTexture = vi.fn<GPUCommandEncoder['copyTextureToTexture']>();
 	const createBindGroup = vi.fn<(descriptor: GPUBindGroupDescriptor) => GPUBindGroup>(
 		() => ({}) as GPUBindGroup,
 	);
@@ -3439,6 +3446,7 @@ function createSubmittingDevice(
 		createBuffer: () => ({ destroy: () => {} }),
 		createCommandEncoder: () => ({
 			beginRenderPass,
+			copyTextureToTexture,
 			finish: () => ({}),
 		}),
 		createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
@@ -3455,6 +3463,7 @@ function createSubmittingDevice(
 	return {
 		beginRenderPass,
 		copyExternalImageToTexture,
+		copyTextureToTexture,
 		createBindGroup,
 		device,
 		draw,

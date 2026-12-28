@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GHOSTTY_SPRITE_RANGES } from '../ghostty-sprite-raster.generated';
-import { drawGhosttySprite, isGhosttySprite, physicalSpriteGeometry } from '../ghostty-sprites';
+import { drawGhosttySprite, isGhosttySprite } from '../ghostty-sprites';
 
 function createContext() {
 	const context = {
@@ -134,34 +134,6 @@ describe('Ghostty sprites', () => {
 		expect(outlined.stroke).toHaveBeenCalledOnce();
 		expect(outlined.save).toHaveBeenCalledOnce();
 		expect(outlined.restore).toHaveBeenCalledOnce();
-	});
-
-	it('scales the cell and box thickness into physical pixels', () => {
-		expect(
-			physicalSpriteGeometry(
-				{
-					cellWidth: 8,
-					cellHeight: 17,
-					cellBaseline: 4,
-					underlinePosition: 15,
-					underlineThickness: 1,
-					strikethroughPosition: 8,
-					strikethroughThickness: 1,
-					overlinePosition: 0,
-					overlineThickness: 1,
-					boxThickness: 1,
-					cursorThickness: 1,
-					cursorHeight: 17,
-					iconHeight: 17,
-					iconHeightSingle: 15,
-					faceWidth: 8,
-					faceHeight: 17,
-					faceY: 0,
-				},
-				2,
-				2,
-			),
-		).toEqual({ width: 32, height: 34, boxThickness: 2 });
 	});
 
 	it("draws block fractions and shades with Ghostty's rounded geometry", () => {

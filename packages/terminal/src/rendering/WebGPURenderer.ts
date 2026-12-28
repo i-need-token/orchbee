@@ -39,12 +39,7 @@ import {
 	isSymbolCodepoint,
 	type GlyphSize,
 } from '../glyph-constraints';
-import {
-	drawGhosttySprite,
-	ghosttySpriteRasterPadding,
-	isGhosttySprite,
-	physicalSpriteGeometry,
-} from '../ghostty-sprites';
+import { drawGhosttySprite, ghosttySpriteRasterPadding, isGhosttySprite } from '../ghostty-sprites';
 import {
 	projectPreeditLayout,
 	type PreeditCellData,
@@ -58,6 +53,7 @@ import {
 	balanceGridPadding,
 } from '../surface-size';
 import { buildTextShapingPlan, type TextShapingPlan } from '../buildTextShapingPlan';
+import { isBlankCellText } from '../isBlankCellText';
 import {
 	normalizeTerminalPresentationConfiguration,
 	presentationConfigurationFromRendererOptions,
@@ -72,6 +68,7 @@ import type {
 	SurfacePadding,
 } from '../types';
 import { CompactWebGPUVertexStream } from './CompactWebGPUVertexStream';
+import { GlyphAtlas, type GlyphAtlasEntry } from './GlyphAtlas';
 import { resolvePackedCursorPresentation } from './resolvePackedCursorPresentation';
 
 export type RendererHealthEvent =
@@ -211,25 +208,6 @@ export interface PreeditSelection {
 	readonly end: number;
 }
 
-interface AtlasDirtyBounds {
-	readonly minX: number;
-	readonly minY: number;
-	readonly maxX: number;
-	readonly maxY: number;
-}
-
-interface GlyphAtlasEntry {
-	readonly x: number;
-	readonly y: number;
-	readonly w: number;
-	readonly h: number;
-	readonly offsetX: number;
-	readonly offsetY: number;
-	readonly renderWidth: number;
-	readonly renderHeight: number;
-	readonly colored: boolean;
-}
-
 interface GlyphRasterLayout {
 	readonly left: number;
 	readonly ascent: number;
@@ -315,8 +293,6 @@ interface RectangleGeometry {
 const COLOR_GLYPH_CANDIDATE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u;
 const CURSOR_BLINK_INTERVAL_MS = 530;
 const HOVERED_LINK_COLOR = rgbChannels(0x4a90e2);
-const INITIAL_GLYPH_ATLAS_DIMENSION = 1_024;
-const MAX_CACHED_SHAPING_RASTER_PIXELS = 8 * 1024 * 1024;
 const EMPTY_WEBGPU_VERTEX_DATA: readonly number[] = Object.freeze([]);
 const EMPTY_WEBGPU_FRAME_EXTRAS: WebGPUFrameExtras = Object.freeze({
 	backgroundData: EMPTY_WEBGPU_VERTEX_DATA,
@@ -343,8 +319,25 @@ function configureGhosttyTextRasterization(context: CanvasRenderingContext2D): v
 	Reflect.set(context, 'textRendering', 'geometricPrecision');
 }
 
-function snapToDevicePixel(value: number, devicePixelRatio: number): number {
-	return Math.round(value * devicePixelRatio) / devicePixelRatio;
+/** Settings of every canvas glyphs are drawn on, which sizing the canvas resets. */
+function configureGlyphContext(context: CanvasRenderingContext2D): void {
+	configureGhosttyTextRasterization(context);
+	context.direction = 'ltr';
+	context.imageSmoothingEnabled = false;
+}
+
+/**
+ * The whole device pixel at which something that begins at this edge begins. The rasterizer fills the
+ * pixels whose centers a cell's ground holds, so an edge halfway between two pixels belongs to the
+ * first; the margin keeps an edge that is halfway but for floating point on that side.
+ */
+function devicePixelEdge(value: number): number {
+	return Math.ceil(value - 0.5 - 1e-4);
+}
+
+/** The whole device pixels a length reaches into, which floating point may leave a hair too long. */
+function devicePixelReach(value: number): number {
+	return Math.ceil(value - 1e-4);
 }
 
 function packedColorRgb(
@@ -534,7 +527,7 @@ fn vs(input: CellTextInstance, @builtin(vertex_index) vertexIndex: u32) -> Verte
     vec2f(1.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0),
   );
   let corner = corners[vertexIndex];
-  let pixel = (input.pos + corner * input.size) * uniforms.devicePixelRatio;
+  let pixel = input.pos + corner * input.size;
   var output: VertexOutput;
   output.position = vec4f(
     pixel.x / uniforms.viewportSize.x * 2.0 - 1.0,
@@ -776,6 +769,7 @@ function pushRect(
 	target.push(x, y, width, height, color[0] / 255, color[1] / 255, color[2] / 255, alpha);
 }
 
+/** Place a glyph, or the part of it between two edges, texel on pixel: all in device pixels. */
 function pushGlyph(
 	target: number[],
 	glyph: GlyphAtlasEntry,
@@ -786,22 +780,20 @@ function pushGlyph(
 	color: readonly [number, number, number],
 	alpha: number,
 	clipStart = x,
-	clipEnd = x + glyph.renderWidth,
+	clipEnd = x + glyph.w,
 ): boolean {
 	const clippedStart = Math.max(x, clipStart);
-	const clippedEnd = Math.min(x + glyph.renderWidth, clipEnd);
+	const clippedEnd = Math.min(x + glyph.w, clipEnd);
 	if (clippedEnd <= clippedStart) return false;
 
-	const sourceStart = (clippedStart - x) / glyph.renderWidth;
-	const sourceWidth = (clippedEnd - clippedStart) / glyph.renderWidth;
 	target.push(
 		clippedStart,
 		y,
 		clippedEnd - clippedStart,
-		glyph.renderHeight,
-		(glyph.x + sourceStart * glyph.w) / atlasWidth,
+		glyph.h,
+		(glyph.x + clippedStart - x) / atlasWidth,
 		glyph.y / atlasHeight,
-		(sourceWidth * glyph.w) / atlasWidth,
+		(clippedEnd - clippedStart) / atlasWidth,
 		glyph.h / atlasHeight,
 		color[0] / 255,
 		color[1] / 255,
@@ -904,21 +896,14 @@ export class WebGPURenderer {
 	private hoveredLinkRange: HoveredLinkRange | null = null;
 	private lastHoveredLinkRange: HoveredLinkRange | null = null;
 
-	// Glyph atlas (Canvas 2D for rasterization, uploaded as WebGPU texture)
-	private atlasCanvas: HTMLCanvasElement;
-	private atlasCtx: CanvasRenderingContext2D;
-	private atlasTexture: GPUTexture | null = null;
+	// Glyph atlas
+	private readonly atlas: GlyphAtlas;
 	private atlasSampler: GPUSampler | null = null;
-	private glyphMap: Map<string, GlyphAtlasEntry> = new Map();
-	private shapingGlyphKeys = new Set<string>();
-	private shapingRasterPixels = 0;
-	private atlasUsedPixels = 0;
-	private atlasGeneration = 0;
-	private atlasX = 0;
-	private atlasY = 0;
-	private atlasRowHeight = 0;
-	private atlasDirty = false;
-	private atlasDirtyBounds: AtlasDirtyBounds | null = null;
+	private boundAtlasTexture: GPUTexture | null = null;
+	// Measures text and tells colored glyphs. Reading pixels back moves a canvas out of the GPU, so
+	// the atlas's own canvas is never read.
+	private readonly glyphProbeCanvas: HTMLCanvasElement;
+	private readonly glyphProbe: CanvasRenderingContext2D;
 
 	// WebGPU pipeline resources
 	private bgPipeline: GPURenderPipeline | null = null;
@@ -960,17 +945,14 @@ export class WebGPURenderer {
 		this.detailedMetrics = this.measureFont();
 		this.metrics = publicFontMetrics(this.detailedMetrics);
 
-		// Create atlas canvas for glyph rasterization
-		this.atlasCanvas = document.createElement('canvas');
-		this.atlasCanvas.width = INITIAL_GLYPH_ATLAS_DIMENSION;
-		this.atlasCanvas.height = INITIAL_GLYPH_ATLAS_DIMENSION;
-		const atlasCtx = this.atlasCanvas.getContext('2d');
-		if (!atlasCtx) throw new Error('Failed to create atlas canvas context');
-		this.atlasCtx = atlasCtx;
-		configureGhosttyTextRasterization(this.atlasCtx);
-		this.atlasCtx.direction = 'ltr';
-		this.atlasCtx.imageSmoothingEnabled = false;
-		this.atlasCtx.clearRect(0, 0, INITIAL_GLYPH_ATLAS_DIMENSION, INITIAL_GLYPH_ATLAS_DIMENSION);
+		this.atlas = new GlyphAtlas(document, configureGlyphContext);
+		this.glyphProbeCanvas = document.createElement('canvas');
+		this.glyphProbeCanvas.width = 1;
+		this.glyphProbeCanvas.height = 1;
+		const glyphProbe = this.glyphProbeCanvas.getContext('2d', { willReadFrequently: true });
+		if (!glyphProbe) throw new Error('Failed to create glyph probe context');
+		configureGlyphContext(glyphProbe);
+		this.glyphProbe = glyphProbe;
 
 		if (this.cursorBlink) this.startCursorBlink();
 	}
@@ -1041,7 +1023,7 @@ export class WebGPURenderer {
 			device.pushErrorScope('validation');
 			let resourceError: GPUError | null;
 			try {
-				this.createAtlasTexture();
+				this.atlas.attach(device);
 				this.createAtlasSampler();
 				this.createUniformBuffer();
 				this.createBindGroups();
@@ -1146,7 +1128,7 @@ export class WebGPURenderer {
 	}
 
 	private releaseGPUResources(): void {
-		this.atlasTexture?.destroy();
+		this.atlas.release();
 		for (const resource of this.graphicsResources.values()) resource.texture.destroy();
 		this.graphicsResources.clear();
 		this.uniformBuffer?.destroy();
@@ -1154,7 +1136,7 @@ export class WebGPURenderer {
 		this.textVertexStream.releaseGPUBuffer();
 		this.overlayVertexStream.releaseGPUBuffer();
 		this.graphicsVertexBuffer?.destroy();
-		this.atlasTexture = null;
+		this.boundAtlasTexture = null;
 		this.atlasSampler = null;
 		this.uniformBuffer = null;
 		this.graphicsVertexBuffer = null;
@@ -1165,7 +1147,6 @@ export class WebGPURenderer {
 		this.graphicsVertexBufferSize = 0;
 		this.bgPipeline = null;
 		this.textPipeline = null;
-		this.markEntireAtlasDirty();
 	}
 
 	private releaseReconstructibleFrameStaging(): void {
@@ -1201,20 +1182,6 @@ export class WebGPURenderer {
 		this.metrics = publicFontMetrics(this.detailedMetrics);
 	}
 
-	private createAtlasTexture(): void {
-		if (!this.device) return;
-		this.atlasTexture = this.device.createTexture({
-			size: [this.atlasCanvas.width, this.atlasCanvas.height],
-			format: 'rgba8unorm',
-			usage:
-				GPUTextureUsage.TEXTURE_BINDING |
-				GPUTextureUsage.COPY_DST |
-				GPUTextureUsage.RENDER_ATTACHMENT,
-		});
-		this.createBindGroups();
-		this.markEntireAtlasDirty();
-	}
-
 	private createAtlasSampler(): void {
 		if (!this.device) return;
 		this.atlasSampler = this.device.createSampler({
@@ -1237,7 +1204,8 @@ export class WebGPURenderer {
 		const backgroundPipeline = this.bgPipeline;
 		const textPipeline = this.textPipeline;
 		const atlasSampler = this.atlasSampler;
-		const atlasTexture = this.atlasTexture;
+		const atlasTexture = this.atlas.texture;
+		this.boundAtlasTexture = atlasTexture;
 		if (
 			device === null ||
 			uniformBuffer === null ||
@@ -1310,7 +1278,17 @@ export class WebGPURenderer {
 	): string {
 		const bold = (flags & TerminalStyleFlag.bold) !== 0 ? 'b' : '';
 		const italic = (flags & TerminalStyleFlag.italic) !== 0 ? 'i' : '';
-		return JSON.stringify([text, width, codepoint, constraintWidth, `${bold}${italic}`]);
+		return `${width}:${codepoint}:${constraintWidth}:${bold}${italic}:${text}`;
+	}
+
+	/** The first device pixel of a column; a fractional scale leaves columns of unequal width. */
+	private columnEdge(column: number): number {
+		return devicePixelEdge(column * this.metrics.width * this.devicePixelRatio);
+	}
+
+	/** The first device pixel of a row; a fractional scale leaves rows of unequal height. */
+	private rowEdge(row: number): number {
+		return devicePixelEdge(row * this.metrics.height * this.devicePixelRatio);
 	}
 
 	private configureTextRunAdvance(
@@ -1330,12 +1308,29 @@ export class WebGPURenderer {
 	private ensureGlyph(
 		text: string,
 		flags: number,
+		column: number,
+		row: number,
 		width: number,
 		codepoint = text.codePointAt(0) ?? 0,
 		constraintWidth: 1 | 2 = width >= 2 ? 2 : 1,
 	): GlyphAtlasEntry | null {
-		const key = this.getGlyphKey(text, flags, width, codepoint, constraintWidth);
-		const existing = this.glyphMap.get(key);
+		// Lines and blocks fill the very pixels of their cells, so neighbors meet without a gap.
+		const spriteGeometry = isGhosttySprite(codepoint)
+			? {
+					width: Math.max(1, this.columnEdge(column + width) - this.columnEdge(column)),
+					height: Math.max(1, this.rowEdge(row + 1) - this.rowEdge(row)),
+					boxThickness: Math.max(
+						1,
+						Math.round(this.detailedMetrics.boxThickness * this.devicePixelRatio),
+					),
+				}
+			: null;
+		const glyphKey = this.getGlyphKey(text, flags, width, codepoint, constraintWidth);
+		const key =
+			spriteGeometry === null
+				? glyphKey
+				: `${spriteGeometry.width}x${spriteGeometry.height}:${glyphKey}`;
+		const existing = this.atlas.get(key);
 		if (existing) return existing;
 
 		// Render glyph to atlas
@@ -1345,30 +1340,15 @@ export class WebGPURenderer {
 		const rasterScale = this.devicePixelRatio;
 		const padding = Math.max(2, Math.ceil(2 * rasterScale));
 
-		const fontStyle = (flags & TerminalStyleFlag.italic) !== 0 ? 'italic' : 'normal';
-		const fontWeight =
-			(flags & TerminalStyleFlag.bold) !== 0
-				? this.presentationConfiguration.fontWeightBold
-				: this.presentationConfiguration.fontWeight;
-		this.atlasCtx.font = canvasFont(
-			fontStyle,
-			fontWeight,
-			this.presentationConfiguration.fontSize * rasterScale,
-			this.presentationConfiguration.fontFamily,
-		);
-		this.configureTextRunAdvance(this.atlasCtx, codepoint === 0, rasterScale);
-		this.atlasCtx.textBaseline = 'alphabetic';
-		this.atlasCtx.textAlign = 'left';
+		const shaped = codepoint === 0;
+		this.configureGlyphText(this.glyphProbe, flags, shaped);
 		const inkPadding = Math.max(1, Math.ceil(rasterScale));
-		const spriteGeometry = isGhosttySprite(codepoint)
-			? physicalSpriteGeometry(this.detailedMetrics, rasterScale, width)
-			: null;
 		const raster =
 			spriteGeometry === null
 				? {
 						kind: 'font' as const,
 						layout: this.glyphRasterLayout(
-							this.atlasCtx.measureText(text),
+							this.glyphProbe.measureText(text),
 							rasterScale,
 							codepoint,
 							constraintWidth,
@@ -1381,13 +1361,16 @@ export class WebGPURenderer {
 					};
 		const rawOffsetX =
 			raster.kind === 'sprite'
-				? -(inkPadding + raster.padding.x) / rasterScale
-				: raster.layout.target.x - inkPadding / rasterScale;
-		const offsetX = snapToDevicePixel(rawOffsetX, rasterScale);
+				? -(inkPadding + raster.padding.x)
+				: raster.layout.target.x * rasterScale - inkPadding;
+		const offsetX = Math.round(rawOffsetX);
 		// Keep the textured quad on physical pixels without discarding the subpixel crop remainder.
-		// Rasterizing that remainder into the atlas leaves every natural glyph baseline on the same
+		// Rasterizing that remainder into the atlas leaves every natural glyph origin on the same
 		// cell anchor even when a cursor boundary changes the first glyph and its ink bearing.
-		const fontRasterShiftX = raster.kind === 'font' ? (rawOffsetX - offsetX) * rasterScale : 0;
+		const fontRasterShiftX = rawOffsetX - offsetX;
+		// Every text of a row stands on one whole pixel, however far its own ink reaches up.
+		const ascent = raster.kind === 'font' ? raster.layout.ascent * raster.layout.scaleY : 0;
+		const rise = devicePixelReach(ascent);
 		const w =
 			raster.kind === 'sprite'
 				? raster.geometry.width + raster.padding.x * 2 + inkPadding * 2
@@ -1398,77 +1381,75 @@ export class WebGPURenderer {
 		const h =
 			raster.kind === 'sprite'
 				? raster.geometry.height + raster.padding.y * 2 + inkPadding * 2
-				: Math.max(1, Math.ceil(raster.layout.target.height * rasterScale) + inkPadding * 2);
+				: Math.max(
+						1,
+						rise +
+							devicePixelReach(raster.layout.target.height * rasterScale - ascent) +
+							inkPadding * 2,
+					);
 
-		// Check if we need a new row
-		if (this.atlasX + w + padding > this.atlasCanvas.width) {
-			this.atlasX = 0;
-			this.atlasY += this.atlasRowHeight;
-			this.atlasRowHeight = 0;
-		}
-
-		// A single glyph can exceed either axis before normal row packing makes
-		// the atlas vertically full, so grow until the complete reservation fits.
-		while (
-			w + padding > this.atlasCanvas.width ||
-			this.atlasY + h + padding > this.atlasCanvas.height
-		) {
-			if (!this.growAtlas(w + padding, this.atlasY + h + padding)) return null;
-		}
+		const slot = this.atlas.reserve(w, h, padding);
+		if (slot === null) return null;
 
 		// Render the full ink bounds with a transparent edge so filtering never
 		// clips negative bearings, italic overhang, ascenders, or descenders.
-		this.atlasCtx.fillStyle = '#ffffff';
-		this.atlasCtx.save();
-		if (raster.kind === 'sprite') {
-			drawGhosttySprite(
-				this.atlasCtx,
-				codepoint,
-				this.atlasX + inkPadding + raster.padding.x,
-				this.atlasY + inkPadding + raster.padding.y,
-				raster.geometry.width,
-				raster.geometry.height,
-				raster.geometry.boxThickness,
-			);
-		} else {
-			this.atlasCtx.translate(
-				this.atlasX + inkPadding + fontRasterShiftX,
-				this.atlasY + inkPadding,
-			);
-			this.atlasCtx.scale(raster.layout.scaleX, raster.layout.scaleY);
-			this.atlasCtx.fillText(text, raster.layout.left, raster.layout.ascent);
-		}
-		this.atlasCtx.restore();
+		const paint = (context: CanvasRenderingContext2D, x: number, y: number): void => {
+			this.configureGlyphText(context, flags, shaped);
+			context.fillStyle = '#ffffff';
+			context.save();
+			if (raster.kind === 'sprite') {
+				drawGhosttySprite(
+					context,
+					codepoint,
+					x + inkPadding + raster.padding.x,
+					y + inkPadding + raster.padding.y,
+					raster.geometry.width,
+					raster.geometry.height,
+					raster.geometry.boxThickness,
+				);
+			} else {
+				context.translate(x + inkPadding + fontRasterShiftX, y + inkPadding + rise);
+				context.scale(raster.layout.scaleX, raster.layout.scaleY);
+				context.fillText(text, raster.layout.left, 0);
+			}
+			context.restore();
+		};
+		paint(this.atlas.context, slot.x, slot.canvasY);
 
 		const offsetY =
 			raster.kind === 'sprite'
-				? -(inkPadding + raster.padding.y) / rasterScale
-				: raster.layout.targetTop - inkPadding / rasterScale;
+				? -(inkPadding + raster.padding.y)
+				: devicePixelEdge(raster.layout.targetTop * rasterScale + ascent) - rise - inkPadding;
 		const entry: GlyphAtlasEntry = {
-			x: this.atlasX,
-			y: this.atlasY,
+			x: slot.x,
+			y: slot.y,
 			w,
 			h,
 			offsetX,
-			offsetY: snapToDevicePixel(offsetY, rasterScale),
-			renderWidth: w / rasterScale,
-			renderHeight: h / rasterScale,
+			offsetY,
 			colored:
-				raster.kind === 'sprite' ? false : this.isColorGlyph(text, this.atlasX, this.atlasY, w, h),
+				raster.kind === 'font' && COLOR_GLYPH_CANDIDATE.test(text) && this.paintsColor(w, h, paint),
 		};
-		this.glyphMap.set(key, entry);
-		this.atlasUsedPixels += w * h;
-		if (codepoint === 0) {
-			this.shapingGlyphKeys.add(key);
-			this.shapingRasterPixels += w * h;
-		}
+		this.atlas.set(key, entry);
 		this.frameAtlasGlyphsCreated++;
-
-		this.atlasX += w + padding;
-		this.atlasRowHeight = Math.max(this.atlasRowHeight, h + padding);
-		this.markAtlasDirty(entry.x, entry.y, entry.w, entry.h);
-
 		return entry;
+	}
+
+	private configureGlyphText(
+		context: CanvasRenderingContext2D,
+		flags: number,
+		shaped: boolean,
+	): void {
+		const { fontFamily, fontSize, fontWeight, fontWeightBold } = this.presentationConfiguration;
+		context.font = canvasFont(
+			(flags & TerminalStyleFlag.italic) !== 0 ? 'italic' : 'normal',
+			(flags & TerminalStyleFlag.bold) !== 0 ? fontWeightBold : fontWeight,
+			fontSize * this.devicePixelRatio,
+			fontFamily,
+		);
+		this.configureTextRunAdvance(context, shaped, this.devicePixelRatio);
+		context.textBaseline = 'alphabetic';
+		context.textAlign = 'left';
 	}
 
 	private glyphRasterLayout(
@@ -1524,10 +1505,23 @@ export class WebGPURenderer {
 		};
 	}
 
-	private isColorGlyph(text: string, x: number, y: number, width: number, height: number): boolean {
-		if (!COLOR_GLYPH_CANDIDATE.test(text)) return false;
+	/** Whether a glyph brings colors of its own, asked on the probe canvas. */
+	private paintsColor(
+		width: number,
+		height: number,
+		paint: (context: CanvasRenderingContext2D, x: number, y: number) => void,
+	): boolean {
+		const canvas = this.glyphProbeCanvas;
+		if (canvas.width < width || canvas.height < height) {
+			canvas.width = Math.max(canvas.width, width);
+			canvas.height = Math.max(canvas.height, height);
+			configureGlyphContext(this.glyphProbe);
+		} else {
+			this.glyphProbe.clearRect(0, 0, width, height);
+		}
+		paint(this.glyphProbe, 0, 0);
 		try {
-			const pixels = this.atlasCtx.getImageData(x, y, width, height).data;
+			const pixels = this.glyphProbe.getImageData(0, 0, width, height).data;
 			for (let index = 0; index < pixels.length; index += 4) {
 				const alpha = pixels[index + 3] ?? 0;
 				if (alpha === 0) continue;
@@ -1540,112 +1534,6 @@ export class WebGPURenderer {
 			return false;
 		}
 		return false;
-	}
-
-	private growAtlas(requiredWidth: number, requiredHeight: number): boolean {
-		const maximum = this.device?.limits.maxTextureDimension2D ?? 8192;
-		let width = this.atlasCanvas.width;
-		let height = this.atlasCanvas.height;
-		while (width < requiredWidth && width < maximum) width = Math.min(width * 2, maximum);
-		while (height < requiredHeight && height < maximum) height = Math.min(height * 2, maximum);
-		if (width === this.atlasCanvas.width && height === this.atlasCanvas.height) return false;
-
-		const previousContext = this.atlasCtx;
-		const canvas = document.createElement('canvas');
-		canvas.width = width;
-		canvas.height = height;
-		const context = canvas.getContext('2d');
-		if (!context) return false;
-		configureGhosttyTextRasterization(context);
-		context.imageSmoothingEnabled = false;
-		context.drawImage(this.atlasCanvas, 0, 0);
-		context.font = previousContext.font;
-		context.textAlign = previousContext.textAlign;
-		context.textBaseline = previousContext.textBaseline;
-		context.direction = previousContext.direction;
-		context.letterSpacing = previousContext.letterSpacing;
-		this.atlasCanvas = canvas;
-		this.atlasCtx = context;
-		this.atlasTexture?.destroy();
-		this.atlasTexture = null;
-		this.atlasGeneration += 1;
-		this.createAtlasTexture();
-		return true;
-	}
-
-	private markAtlasDirty(x: number, y: number, width: number, height: number): void {
-		const minX = Math.max(0, Math.floor(x));
-		const minY = Math.max(0, Math.floor(y));
-		const maxX = Math.min(this.atlasCanvas.width, Math.ceil(x + width));
-		const maxY = Math.min(this.atlasCanvas.height, Math.ceil(y + height));
-		if (maxX <= minX || maxY <= minY) return;
-
-		const current = this.atlasDirtyBounds;
-		this.atlasDirtyBounds = current
-			? {
-					minX: Math.min(current.minX, minX),
-					minY: Math.min(current.minY, minY),
-					maxX: Math.max(current.maxX, maxX),
-					maxY: Math.max(current.maxY, maxY),
-				}
-			: { minX, minY, maxX, maxY };
-		this.atlasDirty = true;
-	}
-
-	private markEntireAtlasDirty(): void {
-		this.atlasDirtyBounds = {
-			minX: 0,
-			minY: 0,
-			maxX: this.atlasCanvas.width,
-			maxY: this.atlasCanvas.height,
-		};
-		this.atlasDirty = true;
-	}
-
-	private uploadAtlas(): void {
-		if (!this.atlasDirty || !this.device || !this.atlasTexture) return;
-		const bounds = this.atlasDirtyBounds ?? {
-			minX: 0,
-			minY: 0,
-			maxX: this.atlasCanvas.width,
-			maxY: this.atlasCanvas.height,
-		};
-		const width = bounds.maxX - bounds.minX;
-		const height = bounds.maxY - bounds.minY;
-		const origin = { x: bounds.minX, y: bounds.minY };
-		this.device.queue.copyExternalImageToTexture(
-			{ source: this.atlasCanvas, origin },
-			{ texture: this.atlasTexture, origin },
-			{ width, height },
-		);
-		this.frameAtlasUploadBytes += width * height * 4;
-		this.atlasDirty = false;
-		this.atlasDirtyBounds = null;
-	}
-
-	private resetAtlas(): void {
-		this.atlasGeneration += 1;
-		this.clearGlyphAtlasState();
-		this.atlasCtx.clearRect(0, 0, this.atlasCanvas.width, this.atlasCanvas.height);
-		this.markEntireAtlasDirty();
-	}
-
-	private clearGlyphAtlasState(): void {
-		this.glyphMap.clear();
-		this.shapingGlyphKeys.clear();
-		this.shapingRasterPixels = 0;
-		this.atlasUsedPixels = 0;
-		this.atlasX = 0;
-		this.atlasY = 0;
-		this.atlasRowHeight = 0;
-		this.atlasDirty = false;
-		this.atlasDirtyBounds = null;
-	}
-
-	private releaseGlyphAtlasBacking(): void {
-		this.clearGlyphAtlasState();
-		this.atlasCanvas.width = 0;
-		this.atlasCanvas.height = 0;
 	}
 
 	// ==========================================================================
@@ -1740,7 +1628,7 @@ export class WebGPURenderer {
 		if (ratio === this.devicePixelRatio) return false;
 		this.devicePixelRatio = ratio;
 		this.remeasureFont();
-		this.resetAtlas();
+		this.atlas.reset();
 		if (this.renderedColumns > 0 && this.renderedRows > 0) {
 			this.resize(this.renderedColumns, this.renderedRows);
 		}
@@ -1933,8 +1821,8 @@ export class WebGPURenderer {
 		const draws: WebGPUGraphicsDraw[] = [];
 		const hostCellWidth = metadata.cellPixelWidth ?? this.metrics.width;
 		const hostCellHeight = metadata.cellPixelHeight ?? this.metrics.height;
-		const horizontalScale = this.metrics.width / hostCellWidth;
-		const verticalScale = this.metrics.height / hostCellHeight;
+		const horizontalScale = (this.metrics.width * this.devicePixelRatio) / hostCellWidth;
+		const verticalScale = (this.metrics.height * this.devicePixelRatio) / hostCellHeight;
 		for (const placement of graphics.placements) {
 			const image = graphics.images.get(placement.imageId);
 			if (!image) continue;
@@ -1942,8 +1830,8 @@ export class WebGPURenderer {
 			if (!resource) continue;
 			const vertexOffset = data.length * Float32Array.BYTES_PER_ELEMENT;
 			data.push(
-				placement.column * this.metrics.width + placement.offsetX * horizontalScale,
-				placement.row * this.metrics.height + placement.offsetY * verticalScale,
+				this.columnEdge(placement.column) + placement.offsetX * horizontalScale,
+				this.rowEdge(placement.row) + placement.offsetY * verticalScale,
 				placement.destinationWidth * horizontalScale,
 				placement.destinationHeight * verticalScale,
 				placement.sourceX / image.width,
@@ -1985,7 +1873,6 @@ export class WebGPURenderer {
 		forceAll: boolean,
 		viewportY: number,
 	): void {
-		const atlasPixels = this.atlasCanvas.width * this.atlasCanvas.height;
 		const telemetry: RendererFrameTelemetry = {
 			frameId: ++this.frameId,
 			backend,
@@ -2004,10 +1891,10 @@ export class WebGPURenderer {
 			vertexUploadBytes: this.frameVertexUploadBytes,
 			atlasUploadBytes: this.frameAtlasUploadBytes,
 			atlasGlyphsCreated: this.frameAtlasGlyphsCreated,
-			atlasGlyphCount: this.glyphMap.size,
-			atlasWidth: this.atlasCanvas.width,
-			atlasHeight: this.atlasCanvas.height,
-			atlasPressure: atlasPixels === 0 ? 0 : this.atlasUsedPixels / atlasPixels,
+			atlasGlyphCount: this.atlas.size,
+			atlasWidth: this.atlas.width,
+			atlasHeight: this.atlas.height,
+			atlasPressure: this.atlas.pressure,
 		};
 		this.lastTelemetry = telemetry;
 		this.telemetryCallback?.(telemetry);
@@ -2108,7 +1995,8 @@ export class WebGPURenderer {
 				},
 				{
 					allowOptionalLigatures: this.presentationConfiguration.fontLigatures,
-					...(maximumRunColumns === undefined ? {} : { maximumRunColumns }),
+					// The atlas keeps a raster per run: words come again, whole lines do not.
+					...(maximumRunColumns === undefined ? {} : { maximumRunColumns, splitWords: true }),
 				},
 			),
 		};
@@ -2245,31 +2133,6 @@ export class WebGPURenderer {
 		);
 	}
 
-	private shouldResetShapingCache(
-		buffer: PackedRendererSource,
-		shapings: readonly ((PackedRowTextShaping & { readonly codepoints: Uint32Array }) | null)[],
-		columns: number,
-	): boolean {
-		if (this.shapingRasterPixels < MAX_CACHED_SHAPING_RASTER_PIXELS) return false;
-		for (const [rowIndex, row] of buffer.rows.entries()) {
-			const shaping = shapings[rowIndex];
-			if (shaping === null || shaping === undefined) continue;
-			for (let column = 0; column < columns; column++) {
-				const span = shaping.plan[column];
-				if (span === null || span === undefined || span.start !== column) continue;
-				const key = this.getGlyphKey(
-					span.text,
-					row.styleFlags[column] ?? 0,
-					span.columns,
-					0,
-					this.packedConstraintWidth(row, shaping, column, columns),
-				);
-				if (!this.shapingGlyphKeys.has(key)) return true;
-			}
-		}
-		return false;
-	}
-
 	private hasPackedBlinkingCells(buffer: PackedRendererSource, forceAll = false): boolean {
 		for (const [rowIndex, row] of buffer.rows.entries()) {
 			const cached = this.webGPURowPreparations[rowIndex];
@@ -2359,22 +2222,17 @@ export class WebGPURenderer {
 			shapingChanged[y] = 1;
 		}
 
-		const atlasGenerationBeforePreparation = this.atlasGeneration;
-		if (this.shouldResetShapingCache(buffer, shapings, columns)) this.resetAtlas();
-		const ensureEveryRow = this.atlasGeneration !== atlasGenerationBeforePreparation;
-		if (
-			!this.ensurePackedFrameGlyphs(
+		const drawGlyphs = (everyRow: boolean): boolean =>
+			this.ensurePackedFrameGlyphs(
 				buffer,
 				shapings,
 				columns,
 				preeditLayout,
 				shapingChanged,
-				ensureEveryRow,
-			)
-		) {
-			this.resetAtlas();
-			this.ensurePackedFrameGlyphs(buffer, shapings, columns, preeditLayout, shapingChanged, true);
-		}
+				everyRow,
+			);
+		// An emptied atlas holds nothing of the rows that did not change either.
+		if (!drawGlyphs(this.atlas.size === 0)) this.atlas.restart(() => drawGlyphs(true));
 
 		const presentation = resolvePackedPresentationColors(
 			metadata.defaultColors,
@@ -2424,7 +2282,7 @@ export class WebGPURenderer {
 				previous.source !== row ||
 				previous.columns !== columns ||
 				previous.shaping !== shaping ||
-				previous.atlasGeneration !== this.atlasGeneration ||
+				previous.atlasGeneration !== this.atlas.generation ||
 				previous.cursorKey !== cursorKey ||
 				this.hoveredLinkChangedIn(y) ||
 				previous.defaultColorsKey !== defaultColorsKey;
@@ -2444,7 +2302,7 @@ export class WebGPURenderer {
 					cursorPresentation,
 				);
 				prepared = {
-					atlasGeneration: this.atlasGeneration,
+					atlasGeneration: this.atlas.generation,
 					backgroundData: retainEqualVertexData(previous?.backgroundData, data.backgroundData),
 					cellsVisited: data.cellsVisited,
 					columns,
@@ -2510,12 +2368,16 @@ export class WebGPURenderer {
 		for (const [rowIndex, row] of buffer.rows.entries()) {
 			const shaping = shapings[rowIndex];
 			if (!shaping || (!forceAll && shapingChanged[rowIndex] === 0)) continue;
-			if (!this.ensurePackedRowGlyphs(row, shaping, columns)) return false;
+			if (!this.ensurePackedRowGlyphs(row, shaping, rowIndex, columns)) return false;
 		}
 		if (preeditLayout) {
 			for (const preeditRow of preeditLayout.rows) {
+				let column = preeditRow.start;
 				for (const cell of preeditRow.cells) {
-					if (this.ensureGlyph(cell.text, 0, cell.width) === null) return false;
+					if (this.ensureGlyph(cell.text, 0, column, preeditRow.row, cell.width) === null) {
+						return false;
+					}
+					column += cell.width;
 				}
 			}
 		}
@@ -2525,6 +2387,7 @@ export class WebGPURenderer {
 	private ensurePackedRowGlyphs(
 		row: PackedRendererRow,
 		shaping: PreparedPackedRowTextShaping,
+		rowIndex: number,
 		columns: number,
 	): boolean {
 		for (let x = 0; x < columns; x++) {
@@ -2539,11 +2402,13 @@ export class WebGPURenderer {
 			const span = shaping.plan[x];
 			if (span && span.start !== x) continue;
 			const text = span?.text ?? shaping.texts[x] ?? '';
-			if (text.length === 0) continue;
+			if (isBlankCellText(text)) continue;
 			if (
 				this.ensureGlyph(
 					text,
 					flags,
+					x,
+					rowIndex,
 					span?.columns ?? width,
 					span ? 0 : (shaping.codepoints[x] ?? 0),
 					this.packedConstraintWidth(row, shaping, x, columns),
@@ -2573,8 +2438,7 @@ export class WebGPURenderer {
 		const overlayData: number[] = [];
 		const cursorColor = presentation.cursor;
 		const cursorAccent = presentation.cursorAccent;
-		const atlasWidth = this.atlasCanvas.width;
-		const atlasHeight = this.atlasCanvas.height;
+		const { height: atlasHeight, width: atlasWidth } = this.atlas;
 		let cellsVisited = 0;
 		let hasBlinkingCells = false;
 		let shapingRuns = 0;
@@ -2641,18 +2505,20 @@ export class WebGPURenderer {
 			const span = shaping.plan[x];
 			let text = shaping.texts[x] ?? '';
 			if (span) text = span.start === x ? span.text : '';
-			if (text.length > 0) {
+			if (!isBlankCellText(text)) {
 				if (span) shapingRuns += 1;
 				const glyph = this.ensureGlyph(
 					text,
 					flags,
+					x,
+					rowIndex,
 					span?.columns ?? width,
 					span ? 0 : (shaping.codepoints[x] ?? 0),
 					this.packedConstraintWidth(row, shaping, x, columns),
 				);
 				if (glyph) {
-					const glyphX = cellX + glyph.offsetX;
-					const glyphY = cellY + glyph.offsetY;
+					const glyphX = this.columnEdge(x) + glyph.offsetX;
+					const glyphY = this.rowEdge(rowIndex) + glyph.offsetY;
 					if (span) {
 						for (const segment of this.packedTextPaintSegments(
 							span.start,
@@ -2671,12 +2537,10 @@ export class WebGPURenderer {
 								atlasHeight,
 								segment.foreground,
 								alpha,
-								segment.startColumn === span.start
-									? glyphX
-									: segment.startColumn * this.metrics.width,
+								segment.startColumn === span.start ? glyphX : this.columnEdge(segment.startColumn),
 								segment.endColumn === span.end
-									? glyphX + glyph.renderWidth
-									: segment.endColumn * this.metrics.width,
+									? glyphX + glyph.w
+									: this.columnEdge(segment.endColumn),
 							);
 						}
 					} else {
@@ -2741,8 +2605,7 @@ export class WebGPURenderer {
 		const backgroundData: number[] = [];
 		const textData: number[] = [];
 		const overlayData: number[] = [];
-		const atlasWidth = this.atlasCanvas.width;
-		const atlasHeight = this.atlasCanvas.height;
+		const { height: atlasHeight, width: atlasWidth } = this.atlas;
 		if (preeditLayout) {
 			for (const preeditRow of preeditLayout.rows) {
 				const cellY = preeditRow.row * this.metrics.height;
@@ -2757,22 +2620,17 @@ export class WebGPURenderer {
 				);
 				let column = preeditRow.start;
 				for (const cell of preeditRow.cells) {
-					const glyph = this.ensureGlyph(cell.text, 0, cell.width);
+					const glyph = this.ensureGlyph(cell.text, 0, column, preeditRow.row, cell.width);
 					if (glyph) {
-						textData.push(
-							column * this.metrics.width + glyph.offsetX,
-							cellY + glyph.offsetY,
-							glyph.renderWidth,
-							glyph.renderHeight,
-							glyph.x / atlasWidth,
-							glyph.y / atlasHeight,
-							glyph.w / atlasWidth,
-							glyph.h / atlasHeight,
-							presentation.foreground[0] / 255,
-							presentation.foreground[1] / 255,
-							presentation.foreground[2] / 255,
+						pushGlyph(
+							textData,
+							glyph,
+							this.columnEdge(column) + glyph.offsetX,
+							this.rowEdge(preeditRow.row) + glyph.offsetY,
+							atlasWidth,
+							atlasHeight,
+							presentation.foreground,
 							1,
-							glyph.colored ? 1 : 0,
 						);
 					}
 					column += cell.width;
@@ -2919,7 +2777,9 @@ export class WebGPURenderer {
 	): void {
 		const textPipeline = this.textPipeline;
 		if (!this.device || !this.context || !this.bgPipeline || !textPipeline) return;
-		this.uploadAtlas();
+		this.atlas.flush();
+		this.frameAtlasUploadBytes = this.atlas.takeUploadedBytes();
+		if (this.boundAtlasTexture !== this.atlas.texture) this.createBindGroups();
 		const background = this.backgroundVertexStream.update(this.device, backgroundSegments);
 		const text = this.textVertexStream.update(this.device, textSegments);
 		const overlay = this.overlayVertexStream.update(this.device, overlaySegments);
@@ -3652,7 +3512,7 @@ export class WebGPURenderer {
 		this.presentationConfiguration = prepared.configuration;
 		this.detailedMetrics = prepared.detailedMetrics;
 		this.metrics = prepared.metrics;
-		this.resetAtlas();
+		this.atlas.reset();
 		if (this.renderedColumns > 0 && this.renderedRows > 0) {
 			this.resize(this.renderedColumns, this.renderedRows);
 		} else {
@@ -3839,14 +3699,14 @@ export class WebGPURenderer {
 
 	/** Measure regular preedit text using the same CSS font as the hidden input. */
 	measureTextWidth(text: string): number {
-		this.atlasCtx.font = canvasFont(
+		this.glyphProbe.font = canvasFont(
 			'normal',
 			this.presentationConfiguration.fontWeight,
 			this.presentationConfiguration.fontSize,
 			this.presentationConfiguration.fontFamily,
 		);
-		this.configureTextRunAdvance(this.atlasCtx, false, 1);
-		return this.atlasCtx.measureText(text).width;
+		this.configureTextRunAdvance(this.glyphProbe, false, 1);
+		return this.glyphProbe.measureText(text).width;
 	}
 
 	getCanvas(): HTMLCanvasElement {
@@ -3976,7 +3836,8 @@ export class WebGPURenderer {
 		this.telemetryCallback = undefined;
 		this.context?.unconfigure?.();
 		this.releaseGPUResources();
-		this.releaseGlyphAtlasBacking();
+		this.glyphProbeCanvas.width = 0;
+		this.glyphProbeCanvas.height = 0;
 		this.graphicsResourceCanvases.clear();
 		this.releaseReconstructibleFrameStaging();
 		this.device = null;

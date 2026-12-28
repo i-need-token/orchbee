@@ -103,6 +103,30 @@ describe('buildTextShapingPlan', () => {
 		expect(plan.every((candidate) => candidate === span)).toBe(true);
 	});
 
+	it('ends runs at blanks when asked for words', () => {
+		const plan = buildTextShapingPlan(cells('a => bc  '), { splitWords: true });
+
+		expect(plan.map((span) => span?.text ?? null)).toEqual([
+			'a',
+			null,
+			'=>',
+			'=>',
+			null,
+			'bc',
+			'bc',
+			null,
+			null,
+		]);
+	});
+
+	it('keeps the blanks between right-to-left words, which the browser puts in order', () => {
+		const text = '\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd';
+		const plan = buildTextShapingPlan(cells(text), { splitWords: true });
+
+		expect(plan[0]?.text).toBe(text);
+		expect(plan.every((candidate) => candidate === plan[0])).toBe(true);
+	});
+
 	it('splits a shaping run at an explicit terminal-column capacity', () => {
 		const plan = buildTextShapingPlan(cells('abcdefgh'), { maximumRunColumns: 3 });
 
