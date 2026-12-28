@@ -8,16 +8,10 @@
 .section {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 }
-/* Four rows of cards, in each a broad one, for a picture that needs the room, beside a narrow one. */
 .cards {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--ob-ref-length-website-24);
-}
-.broad {
-	display: grid;
-	grid-column: span 2;
-	min-width: 0;
 }
 /* A field of its own under a sentence, the window across it down to its bottom edge. The window keeps
    its text readable: a field too narrow for that cuts off its right. */
@@ -33,29 +27,16 @@
 	height: var(--ob-ref-length-website-560);
 	container-type: inline-size;
 }
-/* A window that shows all of itself, with as much room under it as beside it. */
-.whole {
-	padding-bottom: var(--ob-ref-length-website-field-inset);
-	container-type: inline-size;
-}
 .themes {
 	padding-bottom: var(--ob-ref-length-website-28);
 }
 .pair {
 	height: var(--ob-ref-length-website-500);
 }
-@media (max-width: 64rem) {
-	.cards {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
 @media (max-width: 48rem) {
 	.cards {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--ob-ref-length-website-12);
-	}
-	.broad {
-		grid-column: auto;
 	}
 	.wide {
 		min-width: var(--ob-ref-length-website-1180);

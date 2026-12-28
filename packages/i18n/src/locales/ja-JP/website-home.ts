@@ -56,26 +56,18 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.search.title': '何でも見つかる',
 	'website.home.search.lead':
 		'エージェント、ワークスペース、ファイル、設定をまとめて検索できます。あなたを待っているエージェントは先頭に表示されます。',
-	'website.home.search.picture':
-		'Orchbeeアプリの検索。入力した語に一致するエージェント、ワークスペース、ファイルが表示されている',
 	'website.home.tabs.title': '何でも並べて使える',
 	'website.home.tabs.lead':
 		'エージェントも、ファイルも、Webページも、ターミナルも、すべてタブです。端にドラッグすればウィンドウを分割でき、手前に浮かせておくこともできます。',
 	'website.home.review.title': 'リリース前に、すべての変更に目を通す',
 	'website.home.review.lead':
 		'エージェントが変更した内容をファイルごとに確認し、その場でコミットできます。',
-	'website.home.review.picture':
-		'Orchbeeアプリに表示された、変更されたファイルとすべての変更の一覧',
 	'website.home.ports.title': 'どこで何が動いているかがわかる',
 	'website.home.ports.lead':
 		'エージェントが起動したサーバーを、ワークスペースごとにすべて表示します。止め忘れたサーバーは、ここで停止できます。',
-	'website.home.ports.picture':
-		'Orchbeeアプリに表示された、各ワークスペースで実行中のサーバーとそのポート',
 	'website.home.graph.title': 'すべてのブランチを見渡せる',
 	'website.home.graph.lead':
 		'エージェントのブランチを、グラフ上でそのまま比較、マージ、リベースできます。',
-	'website.home.graph.picture':
-		'Orchbeeアプリで、すべてのブランチのコミットが1つのグラフに表示されている',
 	'website.home.machines.title': 'ほかのコンピューターも一緒に使える',
 	'website.home.machines.lead':
 		'SSHで接続できるマシンなら、どれでも追加できます。そのマシンのエージェントも同じ一覧に表示されます。',

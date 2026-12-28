@@ -1,0 +1,26 @@
+/* The whole window across the column, its three cards in a row under it. */
+.pictures {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-24);
+}
+.window {
+	grid-column: 1 / -1;
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-stage-radius);
+}
+/* On a tablet the third card takes the row that two leave. */
+@media (max-width: 64rem) {
+	.pictures {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.pictures > :last-child {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 48rem) {
+	.pictures {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ob-ref-length-website-12);
+	}
+}

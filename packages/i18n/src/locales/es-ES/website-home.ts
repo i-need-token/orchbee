@@ -55,26 +55,18 @@ export const esESWebsiteHomeMessages = {
 	'website.home.search.title': 'Encuentra lo que sea',
 	'website.home.search.lead':
 		'Agentes, espacios de trabajo, archivos y configuración. Los agentes que te esperan aparecen primero.',
-	'website.home.search.picture':
-		'La búsqueda en la aplicación Orchbee: una palabra escrita y el agente, el espacio de trabajo y los archivos que coinciden con ella',
 	'website.home.tabs.title': 'Pon lo que quieras lado a lado',
 	'website.home.tabs.lead':
 		'Agentes, archivos, páginas web y terminales: todo son pestañas. Arrastra una a un borde para dividir la ventana o déjala flotando por encima.',
 	'website.home.review.title': 'Revisa cada cambio antes de publicarlo',
 	'website.home.review.lead':
 		'Repasa archivo por archivo lo que ha cambiado un agente y confirma los cambios ahí mismo.',
-	'website.home.review.picture':
-		'Un archivo modificado y la lista de todos los cambios en la aplicación Orchbee',
 	'website.home.ports.title': 'Controla qué se ejecuta y dónde',
 	'website.home.ports.lead':
 		'Todos los servidores que han iniciado tus agentes, por espacio de trabajo. Detén el que se te había olvidado.',
-	'website.home.ports.picture':
-		'Los servidores en ejecución de cada espacio de trabajo en la aplicación Orchbee, con sus puertos',
 	'website.home.graph.title': 'Todas las ramas, a la vista',
 	'website.home.graph.lead':
 		'Compara, combina y cambia de base las ramas de tus agentes en el propio gráfico.',
-	'website.home.graph.picture':
-		'Las confirmaciones de todas las ramas en un solo gráfico en la aplicación Orchbee',
 	'website.home.machines.title': 'Usa también tus otros ordenadores',
 	'website.home.machines.lead':
 		'Añade cualquier máquina a la que accedas por SSH. Sus agentes aparecen en la misma lista.',

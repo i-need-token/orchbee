@@ -77,9 +77,19 @@ Each demo's window is a `Figure` (`components/figure/`), which tells a story. `t
 - Under reduced motion a story plays as well, but its picture changes at once.
 - Between two changes the page does no work. Animate only `opacity`, `translate` and `scale`, and mark what turns by itself with `data-turns`, so that it turns only while it can be seen; for one outside its picture's edge the browser works on every frame.
 
+### Screenshots of the client
+
+The home page shows the product in two ways. What a feature looks like is a screenshot of the real client: a few drawn parts on an empty field look put together, while the client with its own content around them looks like the product it is. What moves, compares or lets a visitor try something is drawn (see below). `ClientPicture` (`features/components/client-picture/`) shows a screenshot by its name; `client-pictures.ts` says what each holds and how a narrow page cuts it.
+
+- Each shows one thing, in the state where the client itself puts that thing in front: a dialog, a menu, a floating window, a lit place for a dragged Tab. A light veil in the theme's ground color lies over the rest, in place of the client's own dark one.
+- The client is a Mac's window and wears another light theme and theme color in each card. The card takes that theme's ground, so the window begins where the card's words end.
+- A file holds two pixels for each of the window's, as WebP. Text stays readable: where a page is too narrow for that, it cuts the picture off instead of shrinking it further.
+- Every language has a folder of its own in `pictures/`, with the client's words in that language and titles, code and terminal contents in English; a page in a language without them shows the English ones.
+- Nothing keeps them in step with the product. After a change to something they show, take them again in every language at once, from the client over a simulated Session as `pnpm web:demo` shows it.
+
 ### Drawn product windows
 
-The home page draws the product from its real interface as HTML, never as screenshots; the photographs in one stand in a web page that a drawn browser Tab shows. A window is built from parts that each work alone, so a later picture composes the parts it needs, and one that shows a single part leaves the window out (`DesktopCloseUp`):
+The windows of the demos, of the cards that compare, of the section about sub-agents, of the one about closing the window and of the themes are drawn from the product's real interface as HTML. A window is built from parts that each work alone, so a later picture composes the parts it needs:
 
 - A window keeps its real pixel size and zooms to the width of its nearest container with
   `zoom: min(tan(atan2(var(--ob-comp-website-window-room), <width>)), 1.3)`, which needs no script; a

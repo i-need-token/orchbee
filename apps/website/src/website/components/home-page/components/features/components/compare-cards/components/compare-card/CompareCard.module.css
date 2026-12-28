@@ -1,0 +1,20 @@
+.card {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-stage-radius);
+	background: var(--ob-sys-color-website-stage);
+}
+.card[data-look='petrol'] {
+	background: var(--ob-sys-color-website-field-petrol);
+}
+/* The picture keeps the card's own margin at its sides and ends with the card, which cuts off what
+   runs on below. It is as high as a list of ten Agents at the product's own size. */
+.picture {
+	position: relative;
+	box-sizing: border-box;
+	height: var(--ob-ref-length-website-560);
+	margin-top: auto;
+	padding-inline: var(--ob-ref-length-website-field-inset);
+}

@@ -55,25 +55,18 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.search.title': 'Alles finden',
 	'website.home.search.lead':
 		'Agenten, Arbeitsbereiche, Dateien und Einstellungen. Agenten, die auf Sie warten, stehen ganz oben.',
-	'website.home.search.picture':
-		'Suche in der Orchbee-App: ein eingegebenes Wort und der Agent, der Arbeitsbereich und die Dateien, die dazu passen',
 	'website.home.tabs.title': 'Alles nebeneinander anordnen',
 	'website.home.tabs.lead':
 		'Agenten, Dateien, Webseiten und Terminals: alles Tabs. Ziehen Sie einen an den Rand, um das Fenster zu teilen, oder lassen Sie ihn frei darüber schweben.',
 	'website.home.review.title': 'Jede Änderung lesen, bevor sie rausgeht',
 	'website.home.review.lead':
 		'Gehen Sie Datei für Datei durch, was ein Agent geändert hat, und committen Sie es gleich dort.',
-	'website.home.review.picture':
-		'Eine geänderte Datei und die Liste aller Änderungen in der Orchbee-App',
 	'website.home.ports.title': 'Wissen, was wo läuft',
 	'website.home.ports.lead':
 		'Alle Server, die Ihre Agenten gestartet haben, nach Arbeitsbereich. Stoppen Sie den, den Sie vergessen haben.',
-	'website.home.ports.picture':
-		'Die Server, die in den einzelnen Arbeitsbereichen der Orchbee-App laufen, mit ihren Ports',
 	'website.home.graph.title': 'Alle Branches im Blick',
 	'website.home.graph.lead':
 		'Vergleichen, mergen und rebasen Sie die Branches Ihrer Agenten direkt im Git-Diagramm.',
-	'website.home.graph.picture': 'Die Commits aller Branches in einem Diagramm in der Orchbee-App',
 	'website.home.machines.title': 'Auch Ihre anderen Computer nutzen',
 	'website.home.machines.lead':
 		'Fügen Sie jede Maschine hinzu, die Sie über SSH erreichen. Die Agenten dort erscheinen in derselben Liste.',

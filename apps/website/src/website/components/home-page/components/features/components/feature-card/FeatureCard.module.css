@@ -4,50 +4,13 @@
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-stage-radius);
-	background: var(--ob-sys-color-website-stage);
+	background-color: var(--ob-sys-color-surface-raised);
+	background-image: linear-gradient(
+		var(--ob-sys-color-surface-subtle),
+		var(--ob-sys-color-surface-subtle)
+	);
+	container-type: inline-size;
 }
-.card[data-look='petrol'] {
-	background: var(--ob-sys-color-website-field-petrol);
-}
-.title,
-.lead {
-	padding-inline: var(--ob-ref-length-website-field-inset);
-}
-.title {
-	padding-top: var(--ob-ref-length-website-field-inset);
-	font: var(--ob-sys-typography-website-card-title);
-	letter-spacing: var(--ob-sys-typography-website-card-title-tracking);
-	text-wrap: balance;
-}
-.card[data-look='quiet'] .title {
-	color: var(--ob-sys-color-website-fg2);
-}
-.lead {
-	margin-block: var(--ob-ref-length-website-8) var(--ob-ref-length-website-28);
-	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-card-lead);
-	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
-	text-wrap: pretty;
-}
-/* The picture keeps the card's own margin at its sides and ends with the card, which cuts off what
-   runs on below. */
 .picture {
-	position: relative;
-	box-sizing: border-box;
-	height: var(--ob-ref-length-website-460);
 	margin-top: auto;
-	padding-inline: var(--ob-ref-length-website-field-inset);
-}
-/* The two that compare are as high as a list of ten Agents at the product's own size. */
-.card[data-look] .picture {
-	height: var(--ob-ref-length-website-560);
-}
-/* On a phone a card is as high as its picture. */
-@media (max-width: 48rem) {
-	.lead {
-		margin-bottom: var(--ob-ref-length-website-20);
-	}
-	.card:not([data-look]) .picture {
-		height: auto;
-	}
 }

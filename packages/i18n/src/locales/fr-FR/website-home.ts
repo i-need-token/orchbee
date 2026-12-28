@@ -55,26 +55,18 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.search.title': 'Retrouvez tout',
 	'website.home.search.lead':
 		'Agents, espaces de travail, fichiers et paramètres. Les agents qui vous attendent arrivent en tête.',
-	'website.home.search.picture':
-		'La recherche dans l’application Orchbee : un mot saisi, puis l’agent, l’espace de travail et les fichiers correspondants',
 	'website.home.tabs.title': 'Mettez tout côte à côte',
 	'website.home.tabs.lead':
 		'Agents, fichiers, pages web et terminaux : tout est un onglet. Faites-en glisser un vers un bord pour diviser la fenêtre, ou laissez-le flotter par-dessus.',
 	'website.home.review.title': 'Relisez chaque modification avant de livrer',
 	'website.home.review.lead':
 		'Parcourez ce qu’un agent a modifié, fichier par fichier, et faites le commit sur place.',
-	'website.home.review.picture':
-		'Un fichier modifié et la liste de toutes les modifications dans l’application Orchbee',
 	'website.home.ports.title': 'Sachez ce qui tourne, et où',
 	'website.home.ports.lead':
 		'Tous les serveurs lancés par vos agents, par espace de travail. Arrêtez celui que vous aviez oublié.',
-	'website.home.ports.picture':
-		'Les serveurs qui tournent dans chaque espace de travail de l’application Orchbee, avec leurs ports',
 	'website.home.graph.title': 'Toutes les branches d’un coup d’œil',
 	'website.home.graph.lead':
 		'Comparez, fusionnez et rebasez les branches de vos agents directement dans le graphe.',
-	'website.home.graph.picture':
-		'Les commits de toutes les branches réunis en un seul graphe dans l’application Orchbee',
 	'website.home.machines.title': 'Utilisez aussi vos autres ordinateurs',
 	'website.home.machines.lead':
 		'Ajoutez n’importe quelle machine accessible via SSH. Ses agents apparaissent dans la même liste.',

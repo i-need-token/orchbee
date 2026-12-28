@@ -55,26 +55,18 @@ export const ptPTWebsiteHomeMessages = {
 	'website.home.search.title': 'Encontre tudo o que procura',
 	'website.home.search.lead':
 		'Agentes, espaços de trabalho, ficheiros e definições. Os agentes que estão à sua espera aparecem primeiro.',
-	'website.home.search.picture':
-		'A pesquisa na aplicação Orchbee: uma palavra escrita e o agente, o espaço de trabalho e os ficheiros que lhe correspondem',
 	'website.home.tabs.title': 'Ponha o que quiser lado a lado',
 	'website.home.tabs.lead':
 		'Agentes, ficheiros, páginas Web e terminais: tudo são separadores. Arraste um até à margem para dividir a janela ou deixe-o a flutuar por cima.',
 	'website.home.review.title': 'Veja cada alteração antes de a publicar',
 	'website.home.review.lead':
 		'Percorra o que um agente alterou, ficheiro a ficheiro, e faça o commit ali mesmo.',
-	'website.home.review.picture':
-		'Um ficheiro alterado e a lista de todas as alterações na aplicação Orchbee',
 	'website.home.ports.title': 'Saiba o que está a correr e onde',
 	'website.home.ports.lead':
 		'Todos os servidores iniciados pelos seus agentes, por espaço de trabalho. Pare aquele que ficou esquecido.',
-	'website.home.ports.picture':
-		'Os servidores em execução em cada espaço de trabalho na aplicação Orchbee, com as respetivas portas',
 	'website.home.graph.title': 'Veja todos os ramos',
 	'website.home.graph.lead':
 		'Compare e integre os ramos dos seus agentes, ou faça rebase, diretamente no gráfico.',
-	'website.home.graph.picture':
-		'Os commits de todos os ramos num único gráfico na aplicação Orchbee',
 	'website.home.machines.title': 'Use também os seus outros computadores',
 	'website.home.machines.lead':
 		'Adicione qualquer máquina acessível por SSH. Os agentes dessa máquina aparecem na mesma lista.',

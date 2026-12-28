@@ -52,20 +52,15 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.search.title': '什麼都找得到',
 	'website.home.search.lead':
 		'代理程式、工作區、檔案和設定都能搜尋，正在等你的代理程式排在最前面。',
-	'website.home.search.picture':
-		'Orchbee 應用程式中的搜尋：輸入一個字詞，列出相符的代理程式、工作區和檔案',
 	'website.home.tabs.title': '什麼都能並排',
 	'website.home.tabs.lead':
 		'代理程式、檔案、網頁和終端機全都是分頁。拖到邊緣就能分割視窗，也可以讓它浮在最上層。',
 	'website.home.review.title': '上線之前，看過每一處變更',
 	'website.home.review.lead': '代理程式改了什麼，逐檔看清楚，當場就能提交。',
-	'website.home.review.picture': 'Orchbee 應用程式中一個已變更的檔案，以及所有變更的清單',
 	'website.home.ports.title': '什麼在哪裡執行，一清二楚',
 	'website.home.ports.lead': '代理程式啟動的每個伺服器，都依工作區列出。忘了關的，在這裡停止。',
-	'website.home.ports.picture': 'Orchbee 應用程式中，各工作區正在執行的伺服器及其連接埠',
 	'website.home.graph.title': '所有分支，一覽無遺',
 	'website.home.graph.lead': '直接在圖形上比較、合併代理程式的分支，或重定基底。',
-	'website.home.graph.picture': 'Orchbee 應用程式中，所有分支的提交畫成一張圖形',
 	'website.home.machines.title': '其他電腦也能一起用',
 	'website.home.machines.lead': '能用 SSH 連上的機器都可以新增，上面的代理程式會列在同一份清單裡。',
 	'website.home.install.title': '免費且開放原始碼。不需帳號，也沒有遙測。',

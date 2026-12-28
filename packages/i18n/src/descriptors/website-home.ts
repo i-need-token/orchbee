@@ -131,6 +131,42 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.conversation.picture',
 		'Accessible description of the picture of an agent shown as a conversation.',
 	),
+	planTitle: message(
+		'website.home.plan.title',
+		'Title of a card under the picture of a conversation, about 20 letters: the agent writes a plan and waits until the person approves it.',
+	),
+	planLead: message(
+		'website.home.plan.lead',
+		'One or two short sentences under that title. “It” is the agent.',
+	),
+	planPicture: message(
+		'website.home.plan.picture',
+		'Accessible description of the picture of the card about plans.',
+	),
+	questionTitle: message(
+		'website.home.question.title',
+		'Title of a card under the picture of a conversation, about 20 letters: the agent asks something and the person clicks one of its answers.',
+	),
+	questionLead: message(
+		'website.home.question.lead',
+		'One short sentence under that title. “It” is the agent.',
+	),
+	questionPicture: message(
+		'website.home.question.picture',
+		'Accessible description of the picture of the card about questions.',
+	),
+	modelTitle: message(
+		'website.home.model.title',
+		'Title of a card under the picture of a conversation, about 20 letters: the person changes the model the agent runs on.',
+	),
+	modelLead: message(
+		'website.home.model.lead',
+		'Two short sentences under that title: how long the model thinks before it answers can be set, and a small ring beside the model shows how much of the context is used.',
+	),
+	modelPicture: message(
+		'website.home.model.picture',
+		'Accessible description of the picture of the card about models.',
+	),
 	crewTitle: message(
 		'website.home.crew.title',
 		'Heading over a picture of 48 sub-agents started by three agents after one request from the person. No full stop.',

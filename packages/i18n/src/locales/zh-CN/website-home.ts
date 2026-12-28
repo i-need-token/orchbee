@@ -40,7 +40,17 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.conversation.agents':
 		'目前只支持 Antigravity CLI。想让别的 Agent 也能这样用？<issue>到 GitHub 留言告诉我们</issue>。',
 	'website.home.conversation.picture':
-		'Orchbee 应用：Antigravity CLI 以对话的形式显示，有它的回答、改过的文件和一条等你批准的命令，旁边是它正在做的网页',
+		'Orchbee 应用：Antigravity CLI 以对话的形式显示，有它的回答、改过的文件、逐行的改动，还有一条等你批准的命令',
+	'website.home.plan.title': '动手之前，先看计划',
+	'website.home.plan.lead': '它先写下打算怎么做。你批准了再开始，也可以让它改。',
+	'website.home.plan.picture': 'Orchbee 应用里一份计划的步骤，下面是批准和让它修改的按钮',
+	'website.home.question.title': '它来问，你来选',
+	'website.home.question.lead': '要你拿主意的时候，点一个选项就行，也可以自己写。',
+	'website.home.question.picture':
+		'Orchbee 应用里 Agent 提的一个问题，有三个可选的回答，也能自己写',
+	'website.home.model.title': '模型随时换',
+	'website.home.model.lead': '思考强度也能调。小圆环告诉你上下文用了多少。',
+	'website.home.model.picture': 'Orchbee 应用里的模型列表，下面的滑块用来调思考强度',
 	'website.home.crew.title': '一句话，48 个子 Agent 开工',
 	'website.home.crew.lead':
 		'大活儿由你的 Agent 自己拆分，再启动子 Agent 去做。每个子 Agent 都有自己的终端，你随时可以进去看，也可以插手。',
@@ -57,30 +67,33 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.worktrees.lead':
 		'在边栏里新建一个 Git 工作树，几个 Agent 就不会改到同一份文件。合并以后，工作树和分支一起移除。',
 	'website.home.worktrees.picture':
-		'Orchbee 应用：边栏里的工作区各在自己的分支上，旁边是新建工作树的小表单',
+		'Orchbee 应用里新建工作树的表单，后面是工作区列表，每个工作区各在自己的分支上',
 	'website.home.commands.title': 'Agent 也能指挥 Agent',
 	'website.home.commands.lead': 'Agent 用一条命令就能启动另一个 Agent，把活交给它，再读它的回答。',
 	'website.home.commands.picture':
-		'Orchbee 应用的两个终端里，Codex 用一条命令启动了 Claude Code，Claude Code 正在做分到的那部分',
+		'Orchbee 应用的两个终端：Codex 用两条命令分别启动了 Claude Code 和 Antigravity CLI，Claude Code 正在做分到的那部分',
 	'website.home.search.title': '想找什么，搜一下就到',
 	'website.home.search.lead': 'Agent、工作区、文件和设置都能搜，等你处理的 Agent 排在最前面。',
 	'website.home.search.picture': 'Orchbee 应用里的搜索：输入一个词，列出匹配的 Agent、工作区和文件',
 	'website.home.tabs.title': '什么都能并排放',
 	'website.home.tabs.lead':
 		'Agent、文件、网页和终端都是标签页。拖到边上就能分屏，也可以让它浮在最上面。',
-	'website.home.tabs.picture': 'Orchbee 应用：Agent、它改过的文件和它正在做的网页并排放在一起',
+	'website.home.tabs.picture':
+		'在 Orchbee 应用里拖动一个文件的标签页：Agent 旁边网页的下半部分亮起，松手就放在那里',
 	'website.home.review.title': '提交之前，先看清每处改动',
 	'website.home.review.lead': 'Agent 改了什么，一个文件一个文件看，看完当场提交。',
-	'website.home.review.picture': 'Orchbee 应用里一个改过的文件和全部改动的列表',
+	'website.home.review.picture': 'Orchbee 应用里一个文件的逐行改动，旁边是所有改过的文件',
 	'website.home.ports.title': '什么在跑，一看就知道',
 	'website.home.ports.lead': 'Agent 启动的服务，按工作区全部列出。忘了关的，在这里停掉。',
-	'website.home.ports.picture': 'Orchbee 应用里各个工作区正在运行的服务和它们的端口',
+	'website.home.ports.picture':
+		'Orchbee 应用里各个工作区正在运行的服务、它们的端口，以及停止服务的按钮',
 	'website.home.graph.title': '所有分支，一眼看全',
 	'website.home.graph.lead': 'Agent 的分支，直接在图上比较、合并、变基。',
-	'website.home.graph.picture': 'Orchbee 应用里所有分支的提交连成的一张图',
+	'website.home.graph.picture': 'Orchbee 应用里所有分支的提交连成的一张图，和其中一个分支的菜单',
 	'website.home.machines.title': '其他电脑也能一起用',
 	'website.home.machines.lead': 'SSH 能连上的机器都可以加进来，上面的 Agent 也出现在同一个列表里。',
-	'website.home.machines.picture': 'Orchbee 应用的同一个列表里，有这台电脑和另外两台电脑上的 Agent',
+	'website.home.machines.picture':
+		'Orchbee 应用里一个工作区的菜单：可以在三台电脑里选一台，并看到各自空闲的 CPU、内存和磁盘',
 	'website.home.themes.title': '换成你喜欢的样子',
 	'website.home.themes.lead': '十款浅色、十款深色主题，主题色随你定。白天和晚上可以各用一款。',
 	'website.home.themes.picture': 'Orchbee 应用的几种浅色和深色主题',

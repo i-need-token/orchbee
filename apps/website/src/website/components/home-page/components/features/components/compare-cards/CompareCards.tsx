@@ -1,9 +1,9 @@
 import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import { FeatureCard } from '../feature-card/FeatureCard';
 import styles from './CompareCards.module.css';
 import { AgentListWindow } from './components/agent-list-window/AgentListWindow';
+import { CompareCard } from './components/compare-card/CompareCard';
 import { TerminalPile } from './components/terminal-pile/TerminalPile';
 
 /** What Orchbee changes for someone who has many Agents open: two cards side by side with the same ten
@@ -12,14 +12,14 @@ export function CompareCards(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<div className={styles['cards']}>
-			<FeatureCard
+			<CompareCard
 				title={t(messages.compareTerminals)}
 				lead={t(messages.compareTerminalsLead)}
 				look='quiet'
 			>
 				<TerminalPile label={t(messages.compareTerminalsPicture)} />
-			</FeatureCard>
-			<FeatureCard
+			</CompareCard>
+			<CompareCard
 				title={t(messages.compareOrchbee)}
 				lead={t(messages.compareOrchbeeLead)}
 				look='petrol'
@@ -27,7 +27,7 @@ export function CompareCards(): ReactElement {
 				<div className={styles['window']}>
 					<AgentListWindow label={t(messages.compareOrchbeePicture)} />
 				</div>
-			</FeatureCard>
+			</CompareCard>
 		</div>
 	);
 }

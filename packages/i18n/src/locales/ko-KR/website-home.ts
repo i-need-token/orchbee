@@ -55,22 +55,16 @@ export const koKRWebsiteHomeMessages = {
 	'website.home.search.title': '무엇이든 찾으세요',
 	'website.home.search.lead':
 		'에이전트, 작업 영역, 파일, 설정을 한 번에 검색합니다. 여러분을 기다리는 에이전트가 맨 위에 나옵니다.',
-	'website.home.search.picture':
-		'Orchbee 앱의 검색에 단어가 입력되어 있고, 일치하는 에이전트와 작업 영역, 파일이 표시된 모습',
 	'website.home.tabs.title': '무엇이든 나란히 놓으세요',
 	'website.home.tabs.lead':
 		'에이전트, 파일, 웹 페이지, 터미널이 모두 탭입니다. 탭을 가장자리로 끌어 창을 나누거나, 맨 위에 띄워 두세요.',
 	'website.home.review.title': '배포하기 전에 모든 변경 내용을 확인하세요',
 	'website.home.review.lead': '에이전트가 바꾼 내용을 파일별로 살펴보고 그 자리에서 커밋하세요.',
-	'website.home.review.picture': 'Orchbee 앱에 변경된 파일과 전체 변경 내용 목록이 표시된 모습',
 	'website.home.ports.title': '무엇이 어디서 실행되는지 바로 확인하세요',
 	'website.home.ports.lead':
 		'에이전트가 시작한 모든 서버를 작업 영역별로 보여 줍니다. 잊고 있던 서버는 여기서 중지하세요.',
-	'website.home.ports.picture':
-		'Orchbee 앱에 각 작업 영역에서 실행 중인 서버와 그 포트가 표시된 모습',
 	'website.home.graph.title': '모든 분기를 한눈에 보세요',
 	'website.home.graph.lead': '에이전트의 분기를 그래프에서 바로 비교하고 병합하고 리베이스하세요.',
-	'website.home.graph.picture': 'Orchbee 앱에 모든 분기의 커밋이 하나의 그래프로 표시된 모습',
 	'website.home.machines.title': '다른 컴퓨터도 함께 쓰세요',
 	'website.home.machines.lead':
 		'SSH로 연결할 수 있는 머신은 무엇이든 추가할 수 있습니다. 그 머신의 에이전트도 같은 목록에 나타납니다.',

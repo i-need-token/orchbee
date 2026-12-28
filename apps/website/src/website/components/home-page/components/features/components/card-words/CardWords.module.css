@@ -1,0 +1,32 @@
+/* Chinese breaks only where `Phrases` lets it, as in the heads over the pictures. */
+.words {
+	padding: var(--ob-ref-length-website-field-inset) var(--ob-ref-length-website-field-inset)
+		var(--ob-ref-length-website-28);
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+.words:lang(ja) {
+	word-break: inherit;
+}
+.title {
+	max-width: 100%;
+	font: var(--ob-sys-typography-website-card-title);
+	letter-spacing: var(--ob-sys-typography-website-card-title-tracking);
+	text-wrap: balance;
+}
+.title[data-quiet='true'] {
+	color: var(--ob-sys-color-website-fg2);
+}
+.lead {
+	max-width: 100%;
+	margin-top: var(--ob-ref-length-website-8);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-card-lead);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-wrap: pretty;
+}
+@media (max-width: 48rem) {
+	.words {
+		padding-bottom: var(--ob-ref-length-website-20);
+	}
+}

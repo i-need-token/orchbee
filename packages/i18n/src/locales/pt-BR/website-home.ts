@@ -56,26 +56,18 @@ export const ptBRWebsiteHomeMessages = {
 	'website.home.search.title': 'Encontre qualquer coisa',
 	'website.home.search.lead':
 		'Agentes, espaços de trabalho, arquivos e configurações. Os agentes que esperam por você aparecem primeiro.',
-	'website.home.search.picture':
-		'A pesquisa no app Orchbee: uma palavra digitada e o agente, o espaço de trabalho e os arquivos que correspondem a ela',
 	'website.home.tabs.title': 'Coloque o que quiser lado a lado',
 	'website.home.tabs.lead':
 		'Agentes, arquivos, páginas da web e terminais: tudo é aba. Arraste uma até a borda para dividir a janela ou deixe-a flutuando por cima.',
 	'website.home.review.title': 'Confira cada alteração antes de publicar',
 	'website.home.review.lead':
 		'Veja o que um agente alterou, arquivo por arquivo, e faça o commit ali mesmo.',
-	'website.home.review.picture':
-		'Um arquivo alterado e a lista de todas as alterações no app Orchbee',
 	'website.home.ports.title': 'Saiba o que está rodando e onde',
 	'website.home.ports.lead':
 		'Todos os servidores que seus agentes iniciaram, por espaço de trabalho. Pare aquele que você esqueceu.',
-	'website.home.ports.picture':
-		'Os servidores em execução em cada espaço de trabalho no app Orchbee, com as respectivas portas',
 	'website.home.graph.title': 'Veja todos os branches',
 	'website.home.graph.lead':
 		'Compare e mescle os branches dos seus agentes, ou faça rebase deles, direto no gráfico.',
-	'website.home.graph.picture':
-		'Os commits de todos os branches em um único gráfico no app Orchbee',
 	'website.home.machines.title': 'Use também seus outros computadores',
 	'website.home.machines.lead':
 		'Adicione qualquer máquina que você acessa por SSH. Os agentes dela aparecem na mesma lista.',

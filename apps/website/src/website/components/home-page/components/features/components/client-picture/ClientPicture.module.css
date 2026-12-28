@@ -1,0 +1,33 @@
+.picture {
+	display: block;
+	width: 100%;
+	height: auto;
+	object-fit: cover;
+	object-position: left top;
+}
+.picture[data-goes-on] {
+	mask-image: linear-gradient(to bottom, transparent, black var(--ob-ref-length-website-56));
+}
+.picture[data-from-end] {
+	object-position: right top;
+}
+.picture[data-shape='window'] {
+	min-height: var(--ob-ref-length-website-560);
+}
+/* The narrower the card around it, the less of the window it shows: a square on a phone, half as wide
+   again as high at the widest. */
+.picture[data-shape='part'] {
+	height: min(100cqi, calc(var(--ob-ref-length-website-250) + 29cqi));
+}
+/* One of the client's own cards is shown whole, and never larger than the client shows it. */
+.picture[data-shape='card'] {
+	max-width: var(--ob-ref-length-website-500);
+	margin-inline: auto;
+}
+/* On a phone the window shows its middle, the conversation. */
+@media (max-width: 48rem) {
+	.picture[data-shape='window'] {
+		min-height: var(--ob-ref-length-website-640);
+		object-position: 33% top;
+	}
+}

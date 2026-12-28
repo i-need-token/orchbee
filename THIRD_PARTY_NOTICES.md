@@ -773,8 +773,8 @@ The OMP product name and trademark remain the property of their respective owner
 - Source: [a lamp and books on a table](https://unsplash.com/photos/a-lamp-and-books-on-a-table-ulh3-dLSXjI)
   and [a wooden chair](https://unsplash.com/photos/a-wooden-chair-with-a-white-blanket-on-it-3eohcSTafAo)
 - License: [Unsplash License](https://unsplash.com/license)
-- Use in Orchbee: cropped, scaled and converted to WebP as the products of the made-up shop whose page
-  the website draws in a browser Tab of the desktop application
+- Use in Orchbee: cropped and scaled as the products of the made-up shop whose page stands in a
+  browser Tab of the desktop application in the website's screenshots
 - Carried by: website
 
 > Unsplash grants you an irrevocable, nonexclusive, worldwide copyright license to download, copy,
