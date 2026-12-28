@@ -37,6 +37,9 @@
 	"rating-question": {
 		"text": "Antigravity CLI's question about how you like it no longer takes the place of the input box. Orchbee closes it without an answer."
 	},
+	"waiting-message": {
+		"text": "A message that waits for the turn to end always comes back into the input box when you stop the turn. Before, it was sometimes lost."
+	},
 	"child-terminal-files": {
 		"text": "Files open from a child terminal that runs on another machine than its main terminal. Before, their Tab said that the terminal had closed."
 	},

@@ -47,6 +47,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "waiting-message",
+			"kind": "fixed"
+		},
+		{
 			"id": "child-terminal-files",
 			"kind": "fixed"
 		},

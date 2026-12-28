@@ -37,6 +37,9 @@
 	"rating-question": {
 		"text": "Antigravity CLI 请你打分时，不再占住输入框。Orchbee 会替你关掉，不会打分。"
 	},
+	"waiting-message": {
+		"text": "停止一轮时，还在排队的消息一定会回到输入框。之前有时会丢。"
+	},
 	"child-terminal-files": {
 		"text": "子终端跑在另一台机器上时，也能打开那边的文件了。之前会误报终端已经关闭。"
 	},
