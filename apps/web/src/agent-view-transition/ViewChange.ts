@@ -14,8 +14,10 @@ const HANGING_SPEED = 1.15;
 const TURNING_MS = 70;
 /** How far into its fall a sheet waits, in seconds, while the terminal behind it shows nothing. */
 const HELD_S = 0.07;
-/** The longest a sheet waits, for that terminal or for the page that is to show on it. */
+/** The longest a sheet waits, for that terminal or for the view whose page is to show on it. */
 const WAIT_MS = 600;
+/** In how many frames the browser has to have painted that page, which it does in the first. */
+const PAINT_FRAMES = 4;
 /** How long a conversation that comes is given to show its first text. */
 const EMPTY_MS = 120;
 /** The longest a change stays over the Panel, as in a window that has gone out of sight. */
@@ -95,6 +97,8 @@ export class ViewChange {
 	#started: number | null = null;
 	#taken = false;
 	#to: AgentView;
+	/** For how many frames the page has stood in the canvas without being painted. */
+	#unpainted = 0;
 	/** The terminal as it showed, for as long as the Panel shows none behind the sheet. */
 	#wall: HTMLElement | null = null;
 
@@ -236,6 +240,8 @@ export class ViewChange {
 		if (!ready) return false;
 		this.#layer.append(this.#painter.canvas);
 		this.#page = copyOfView(view, this.#painter.canvas, ground);
+		// Chrome paints from version 157 on only what asks for it itself.
+		this.#page?.setAttribute('drawable', '');
 		return this.#page !== null;
 	}
 
@@ -274,7 +280,11 @@ export class ViewChange {
 		const waited = time - this.#started;
 		const view = this.#coming();
 		if (!this.#taken) {
-			if (this.#page === null && view !== null && this.#to === 'conversation') {
+			if (this.#page !== null) {
+				this.#unpainted += 1;
+				return this.#unpainted <= PAINT_FRAMES;
+			}
+			if (view !== null && this.#to === 'conversation') {
 				const ready = waited > EMPTY_MS || view.innerText.trim() !== '';
 				const place = this.#layer.getBoundingClientRect();
 				if (ready && !this.#dress(view, groundOf(view), place)) return false;
