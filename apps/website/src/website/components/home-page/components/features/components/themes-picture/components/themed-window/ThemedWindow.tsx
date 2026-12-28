@@ -78,7 +78,11 @@ const ENTRIES: readonly DesktopConversationEntry[] = [
 	{
 		answered: [
 			'The shop now turns dark when the computer does. Every color is a variable, so new pages follow by themselves.',
-			'Product photos keep their own background, so they look the same in both.',
+			[
+				'See it at ',
+				{ link: 'http://localhost:5173' },
+				'. Product photos keep their own background, so they look the same in both.',
+			],
 		],
 	},
 	{
@@ -98,8 +102,8 @@ const CHANGES: readonly DesktopChange[] = [
 	{ name: 'colors.ts', type: 'typescript', folder: 'styles', status: 'modified' },
 ];
 
-/** The desktop application in one color theme (`theme`), with a conversation and its changed files. It
- * is a picture labelled by `label`. */
+/** The desktop application in one color theme (`theme`), with a conversation and its changed files, whose
+ * link and buttons wear the theme color. It is a picture labelled by `label`. */
 export function ThemedWindow({
 	label,
 	theme,

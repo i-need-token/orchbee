@@ -1,4 +1,5 @@
 import { terminalSettingsMessages as names } from '@orchbee/i18n';
+import { resolveTerminalColorTheme } from '@orchbee/terminal/color-themes';
 
 import type { DesktopWindowTheme } from '../../../../../desktop-window/DesktopWindow';
 
@@ -33,3 +34,10 @@ export const DARK_THEMES: readonly NamedColorTheme[] = [
 	{ polarity: 'dark', name: 'espresso', label: names.colorThemeNameEspresso },
 	{ polarity: 'dark', name: 'onyx', label: names.colorThemeNameOnyx },
 ];
+
+/** What the window paints in a theme: the ground, a panel, the raised row and the ink, six hexadecimal
+ * digits each. `activateThemes` settles the theme color a visitor chooses against them. */
+export function windowColors({ name = '', polarity }: DesktopWindowTheme): string {
+	const { ground, panel, raised, ink } = resolveTerminalColorTheme(polarity, name).window;
+	return [ground, panel, raised, ink].map((color) => color.toString(16).padStart(6, '0')).join(' ');
+}

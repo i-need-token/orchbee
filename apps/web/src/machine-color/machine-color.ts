@@ -1,13 +1,7 @@
+import { channels, difference } from '@orchbee/design-tokens/color-math';
 import { z } from 'zod';
 
-import {
-	channels,
-	DARK_SURFACE,
-	difference,
-	LIGHT_SURFACE,
-	readableColor,
-	ruledColor,
-} from '../color';
+import { DARK_SURFACE, LIGHT_SURFACE, readableColor, ruledColor } from '../color';
 
 /**
  * The machine color presets in the catalog's order, as the record and every command spell them.

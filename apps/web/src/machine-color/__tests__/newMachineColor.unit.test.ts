@@ -1,6 +1,7 @@
+import { channels, difference } from '@orchbee/design-tokens/color-math';
 import { describe, expect, it } from 'vitest';
 
-import { channels, DARK_SURFACE, difference, LIGHT_SURFACE, readableColor } from '../../color';
+import { DARK_SURFACE, LIGHT_SURFACE, readableColor } from '../../color';
 import { newMachineColor } from '../machine-color';
 
 describe('a new machine color', () => {

@@ -2,7 +2,7 @@
 
 ## Ownership and consumption
 
-`@orchbee/design-tokens` owns the enumerable visual decisions shared by Orchbee CSS interfaces. Its authoritative CSS registry is `packages/design-tokens/src/tokens.css`; `packages/design-tokens/src/design-token-names.generated.ts` is the internal TypeScript inventory for package tests and repository style tooling, not a product JavaScript API. The package test and `pnpm lint:styles` reject stale generated output.
+`@orchbee/design-tokens` owns the enumerable visual decisions shared by Orchbee CSS interfaces. Its authoritative CSS registry is `packages/design-tokens/src/tokens.css`; `packages/design-tokens/src/design-token-names.generated.ts` is the internal TypeScript inventory for package tests and repository style tooling, not a product JavaScript API. The package's JavaScript entries turn a [theme color](#theme-color) into tokens and hold the color math under it. The package test and `pnpm lint:styles` reject stale generated output.
 
 Common GUI/TUI roles and theme correspondence follow
 [`INTERFACE-DESIGN.md`](../INTERFACE-DESIGN.md). This registry implements the GUI mapping; native
@@ -190,10 +190,10 @@ eleven derive.
 A person can choose another color for all themes. The application then sets the eleven tokens inline
 on the element that carries `data-theme`, and names the color in `data-accent-color` for a reader of
 computed colors, such as the code editor, to observe. Removing both restores the theme's own.
-[`accentColorTokens`](../../apps/web/src/accent-color/accent-color-tokens.ts) is the one function
-that turns a color into the tokens. It keeps the color as chosen wherever a line or a fill holds 3:1
-and words hold 4.5:1 against the ground, the panels and the raised place, and otherwise moves its
-lightness only.
+[`accentColorTokens`](../../packages/design-tokens/src/accent-color/accent-color-tokens.ts) is the
+one function that turns a color into the tokens, for the application and the website alike. It keeps
+the color as chosen wherever a line or a fill holds 3:1 and words hold 4.5:1 against the ground, the
+panels and the raised place, and otherwise moves its lightness only.
 
 A component takes the theme color through those tokens when a control acts, is on or is chosen, and
 for progress and the place a drag would drop into. A state, a Git change, a machine, a type of file

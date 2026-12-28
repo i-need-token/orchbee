@@ -1,4 +1,5 @@
-import { channels, fromOklch, hex, luminance, toOklch } from './color-math';
+import { channels, fromOklch, hex, luminance, toOklch } from '@orchbee/design-tokens/color-math';
+
 import { DARK_SURFACE, LIGHT_SURFACE } from './readable-color';
 
 /**

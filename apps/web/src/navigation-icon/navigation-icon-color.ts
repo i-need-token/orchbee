@@ -8,16 +8,14 @@
 import {
 	channels,
 	contrast,
-	DARK_SURFACE,
 	difference,
-	LIGHT_SURFACE,
 	luminance,
 	nearest,
 	over,
-	readableColor,
-	ruledColor,
 	type Triple,
-} from '../color';
+} from '@orchbee/design-tokens/color-math';
+
+import { DARK_SURFACE, LIGHT_SURFACE, readableColor, ruledColor } from '../color';
 
 /** What an icon's colors are settled against in a light or in a dark theme. */
 interface Ground {

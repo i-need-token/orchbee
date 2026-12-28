@@ -113,7 +113,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.themes.title': 'Make it look like yours',
 	'website.home.themes.lead':
 		'Ten light themes, ten dark ones, and any accent color you like. Use one by day and another by night.',
-	'website.home.themes.picture': 'The Orchbee app in several light and dark color themes',
+	'website.home.themes.picture': 'The Orchbee app in several light color themes',
 	'website.home.install.title': 'Free and open source. No\u00A0account, no\u00A0telemetry.',
 	'website.home.install.lead':
 		'Orchbee runs on Windows (x86_64) today; macOS and Linux builds are in progress.',

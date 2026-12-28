@@ -27,6 +27,12 @@
 			"import": "./dist/index.js",
 			"require": "./dist/index.cjs"
 		},
+		"./color-themes": {
+			"@orchbee/source": "./src/color-themes/index.ts",
+			"types": "./dist/color-themes/index.d.ts",
+			"import": "./dist/color-themes/index.js",
+			"require": "./dist/color-themes/index.cjs"
+		},
 		"./dropped-paths": {
 			"@orchbee/source": "./src/dropped-paths/index.ts",
 			"types": "./dist/dropped-paths/index.d.ts",

@@ -12,6 +12,18 @@
 		"**/*.css"
 	],
 	"exports": {
+		"./accent-color": {
+			"@orchbee/source": "./src/accent-color/index.ts",
+			"types": "./dist/accent-color/index.d.ts",
+			"import": "./dist/accent-color/index.js",
+			"require": "./dist/accent-color/index.cjs"
+		},
+		"./color-math": {
+			"@orchbee/source": "./src/color-math/index.ts",
+			"types": "./dist/color-math/index.d.ts",
+			"import": "./dist/color-math/index.js",
+			"require": "./dist/color-math/index.cjs"
+		},
 		"./tokens.css": {
 			"@orchbee/source": "./src/tokens.css",
 			"default": "./dist/tokens.css"

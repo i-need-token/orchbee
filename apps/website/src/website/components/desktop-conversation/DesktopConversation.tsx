@@ -6,13 +6,16 @@ import { ChangedFiles, type DesktopChangedFile } from './components/changed-file
 import { CommandRequest } from './components/command-request/CommandRequest';
 import styles from './DesktopConversation.module.css';
 
+/** A paragraph of an answer: plain words, or words and links in turn. */
+type DesktopAnswerParagraph = string | readonly (string | { readonly link: string })[];
+
 /** What a conversation holds, in its order: what the person `said`; how many seconds the Agent `worked`,
  * which is all that is left of its steps; what it `answered`, a paragraph each; a command it `ran`, by what
  * it was for; and the files a turn `changed`, by how many lines, with how many `more` it leaves out. */
 export type DesktopConversationEntry =
 	| { readonly said: string }
 	| { readonly worked: number }
-	| { readonly answered: readonly string[] }
+	| { readonly answered: readonly DesktopAnswerParagraph[] }
 	| { readonly ran: string }
 	| {
 			readonly changed: readonly DesktopChangedFile[];
@@ -97,7 +100,19 @@ function Entry({ entry }: { entry: DesktopConversationEntry }): ReactElement {
 	return (
 		<div className={styles['answer']}>
 			{entry.answered.map((paragraph) => (
-				<p key={paragraph}>{paragraph}</p>
+				<p key={JSON.stringify(paragraph)}>
+					{typeof paragraph === 'string'
+						? paragraph
+						: paragraph.map((part) =>
+								typeof part === 'string' ? (
+									part
+								) : (
+									<span className={styles['link']} key={part.link}>
+										{part.link}
+									</span>
+								),
+							)}
+				</p>
 			))}
 		</div>
 	);

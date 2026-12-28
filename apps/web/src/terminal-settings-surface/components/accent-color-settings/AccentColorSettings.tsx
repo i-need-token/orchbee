@@ -1,8 +1,8 @@
+import { ACCENT_COLORS, accentColorTokens } from '@orchbee/design-tokens/accent-color';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import { ACCENT_COLORS, accentColorTokens } from '../../../accent-color';
 import { matchSearchItem, searchNames, searchTerms } from '../../../search-match';
 import { useTerminalSettings, type TerminalSettingsController } from '../../../terminal-settings';
 import { ACCENT_COLOR_NAME_MESSAGES } from '../../constants/accent-color-names';

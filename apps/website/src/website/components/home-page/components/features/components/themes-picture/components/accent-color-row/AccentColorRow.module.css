@@ -1,0 +1,99 @@
+/* The colors stand in the middle of the picture, between what they are and the name of the one in use,
+   which has the same room whatever it says. */
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	column-gap: var(--ob-ref-length-website-10);
+	margin-top: var(--ob-ref-length-website-30);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	white-space: nowrap;
+}
+.label {
+	text-align: end;
+}
+.colors {
+	display: flex;
+}
+.choice {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-length-website-40);
+	height: var(--ob-ref-length-website-40);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+.choice:enabled,
+.picker:enabled {
+	cursor: pointer;
+}
+.disc,
+.wheel {
+	width: var(--ob-ref-length-website-24);
+	height: var(--ob-ref-length-website-24);
+	border-radius: var(--ob-ref-radius-full);
+	outline: var(--ob-ref-border-width-strong) solid transparent;
+	outline-offset: var(--ob-ref-border-width-strong);
+}
+/* Two halves, parted from the lower left to the upper right as in the product. */
+.disc:has(.own) {
+	rotate: 45deg;
+}
+.own {
+	fill: var(--ob-sys-color-action-primary);
+}
+/* The browser's own field lies unseen over the wheel, so it takes the press and the focus. */
+.picker {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+}
+.picker:disabled + .wheel {
+	visibility: hidden;
+}
+/* The visitor's own color fills the wheel but for its rim, which says that any color is here. The script
+   colors both. */
+.wheel {
+	display: grid;
+}
+.mixed {
+	margin: var(--ob-ref-length-website-3);
+	border-radius: inherit;
+}
+.choice:enabled:hover .disc,
+.picker:enabled:hover + .wheel {
+	outline-color: var(--ob-sys-color-website-line);
+}
+.choice:enabled[aria-pressed='true'] .disc,
+.picker:enabled + .wheel[data-chosen] {
+	outline-color: var(--ob-sys-color-website-fg);
+}
+/* Two full rows of eight places, the last three of them for the name. */
+@media (max-width: 64rem) {
+	.row {
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+		column-gap: 0;
+		max-width: var(--ob-ref-length-website-420);
+		margin-inline: auto;
+		white-space: normal;
+	}
+	.label {
+		display: none;
+	}
+	.colors {
+		display: contents;
+	}
+	.choice {
+		width: auto;
+		height: var(--ob-ref-length-website-44);
+	}
+	.name {
+		grid-column: span 3;
+		padding-inline-start: var(--ob-ref-length-website-8);
+	}
+}

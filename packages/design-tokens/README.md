@@ -20,7 +20,7 @@ Import the CSS registry once through the application stylesheet or a compatibili
 }
 ```
 
-The package exports only `tokens.css` and `tailwind-compat.css`, with no root entry or JavaScript API; products consume CSS custom properties. [`src/design-token-names.generated.ts`](src/design-token-names.generated.ts) generates the internal `designTokenNames` and `responsiveBreakpoints` inventories from [`src/tokens.css`](src/tokens.css); package tests and repository style checks use them to reject stale output.
+Products consume the CSS custom properties; the package has no root entry, and its [JavaScript entries](#theme-color) serve one color that a person chooses. [`src/design-token-names.generated.ts`](src/design-token-names.generated.ts) generates the internal `designTokenNames` and `responsiveBreakpoints` inventories from [`src/tokens.css`](src/tokens.css); package tests and repository style checks use them to reject stale output.
 
 ## Tailwind compatibility
 
@@ -64,6 +64,20 @@ CSS custom properties cannot be evaluated in media-query conditions. Use only th
 The `xs` breakpoint at 24rem distinguishes narrow phone layouts where display headings and primary actions need a more compact arrangement.
 
 The authoring, naming, and component-token rules are defined in [`docs/frontend/design-tokens.md`](../../docs/frontend/design-tokens.md).
+
+## Theme color
+
+`@orchbee/design-tokens/accent-color` turns the [theme color](../../docs/frontend/design-tokens.md#theme-color)
+a person chooses into the tokens that follow it: `accentColorTokens(color, theme)` returns the eleven of
+`ACCENT_COLOR_TOKENS`, settled against the four window colors of the theme they are set over, which
+`@orchbee/terminal` carries for every shipped theme. `ACCENT_COLORS` lists the ready colors, and
+`ACCENT_COLOR_WHEEL` is the face of a choice of any other. The application sets the tokens on its root, and
+the website on its drawn windows.
+
+`@orchbee/design-tokens/color-math` holds the math under it, for the other rules that keep a color a person
+chose readable: a color's channels, luminance and contrast, its Oklch lightness, chroma and hue, how far
+two colors look apart, and the nearest color of a hue that passes a test. Neither entry reads the page,
+and both are free of React.
 
 ## Development
 

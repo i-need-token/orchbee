@@ -1,4 +1,4 @@
-import { channels, hex } from './color-math';
+import { channels, hex } from '@orchbee/design-tokens/color-math';
 
 /** A color as a color area shows it: its hue in degrees, and how saturated and how bright it is, from 0 to 1. */
 export interface Hsv {

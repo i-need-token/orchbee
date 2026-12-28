@@ -1,23 +1,9 @@
 /**
- * The color math shared by icons and machines. A color is `#rrggbb` in small letters, and a triple
- * is its red, green and blue, each from 0 to 1.
+ * The math under every rule that keeps a color a person chose readable. A color is `#rrggbb` in small
+ * letters, and a triple is its red, green and blue, each from 0 to 1.
  */
 
 export type Triple = readonly [number, number, number];
-
-const HEX = /^#?(?:([\da-f]{3})|([\da-f]{6}))$/iu;
-
-/**
- * The color a person typed, as `#rrggbb`: three or six hexadecimal digits, with or without the `#`.
- * Null where the text is no such color.
- */
-export function parseColor(typed: string): string | null {
-	const match = HEX.exec(typed.trim());
-	if (match === null) return null;
-	const [, short, long] = match;
-	const digits = long ?? [...(short ?? '')].map((digit) => digit + digit).join('');
-	return `#${digits.toLowerCase()}`;
-}
 
 /** The red, green and blue of a `#rrggbb` color, each from 0 to 1; black where it is none. */
 export function channels(color: string): Triple {

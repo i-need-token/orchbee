@@ -1,7 +1,7 @@
+import { accentColorTokens } from '@orchbee/design-tokens/accent-color';
 import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
-import { accentColorTokens } from '../../../accent-color';
 import { useChoiceFocus } from '../../hooks/useChoiceFocus';
 import type { TerminalColorThemeListView } from '../../types/terminal-settings-surface';
 import { ColorThemeCard } from '../color-theme-card/ColorThemeCard';

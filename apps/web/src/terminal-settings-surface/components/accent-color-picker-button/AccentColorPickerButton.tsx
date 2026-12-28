@@ -1,3 +1,4 @@
+import { ACCENT_COLOR_WHEEL } from '@orchbee/design-tokens/accent-color';
 import {
 	Popover,
 	PopoverContent,
@@ -8,7 +9,6 @@ import {
 } from '@orchbee/ui/components';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ACCENT_COLORS } from '../../../accent-color';
 import { ColorPicker, shownCssColor, useColorPickerMessages } from '../../../color-picker';
 import styles from './AccentColorPickerButton.module.css';
 
@@ -20,10 +20,6 @@ const UNREAD_COLOR = '#808080';
  * second to change its color, which would hold back a thumb that is still moving.
  */
 const REST_MS = 120;
-
-/** Every hue in one round, in the tones of the ready colors beside it. */
-const HUES = ACCENT_COLORS.flatMap(({ color, id }) => (id === 'ink' ? [] : [color]));
-const WHEEL = `conic-gradient(from 20deg, ${[...HUES, ...HUES.slice(0, 1)].join(', ')})`;
 
 interface AccentColorPickerButtonProps {
 	/** The theme color shown now, `auto` or `#rrggbb`, which the picker starts from. */
@@ -86,7 +82,7 @@ export function AccentColorPickerButton({
 								className={styles['wheel']}
 								style={{
 									'--ob-comp-settings-accent-color': custom ?? undefined,
-									'--ob-comp-settings-accent-color-wheel': WHEEL,
+									'--ob-comp-settings-accent-color-wheel': ACCENT_COLOR_WHEEL,
 								}}
 							/>
 						</PopoverTrigger>

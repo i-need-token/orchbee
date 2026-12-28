@@ -960,6 +960,12 @@ that moment. `linkOpenRequestIsCurrent(...)` reparses those canonical values, re
 revision tuple to remain current, resolves the same cached cell again, and compares the exact URL
 before an application may admit an effect. It does not open links or own an Action runtime.
 
+## Color themes
+
+`@orchbee/terminal/color-themes` exports the shipped color themes by themselves, for a consumer that
+draws no terminal, such as the website: `terminalColorThemes`, `resolveTerminalColorTheme`,
+`orchbeeTerminalColorTheme` and `terminalColorThemeAnsi`, as the root entry has them.
+
 ## Dropped paths
 
 `@orchbee/terminal/dropped-paths` exports `formatDroppedPaths(paths, platform)`: the text a terminal

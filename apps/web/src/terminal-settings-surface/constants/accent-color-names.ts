@@ -1,6 +1,5 @@
+import type { AccentColorId } from '@orchbee/design-tokens/accent-color';
 import { terminalSettingsMessages, type MessageDescriptor } from '@orchbee/i18n';
-
-import type { AccentColorId } from '../../accent-color';
 
 /** Localized names of the ready theme colors. */
 export const ACCENT_COLOR_NAME_MESSAGES: Readonly<Record<AccentColorId, MessageDescriptor>> = {

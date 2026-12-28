@@ -1,17 +1,13 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import type { NamedColorTheme } from '../../color-themes';
+import { windowColors, type NamedColorTheme } from '../../color-themes';
 import styles from './ThemeCard.module.css';
 
 /** One color theme as the product's settings offer it: the window in small in the theme's own colors, with
  * rows on its ground, the raised one with a dot of the accent color, and a sheet with a few lines of
  * text, over the theme's name. */
-export function ThemeCard({
-	theme: { label, name, polarity },
-}: {
-	theme: NamedColorTheme;
-}): ReactElement {
+export function ThemeCard({ theme }: { theme: NamedColorTheme }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<button
@@ -19,10 +15,9 @@ export function ThemeCard({
 			type='button'
 			disabled
 			aria-pressed='false'
-			data-themes-choice={polarity}
-			data-themes-name={name}
+			data-themes-choice={windowColors(theme)}
 		>
-			<span className={styles['picture']} data-theme={polarity} data-color-theme={name}>
+			<span className={styles['picture']} data-theme={theme.polarity} data-color-theme={theme.name}>
 				<span className={styles['window']}>
 					<span className={styles['rows']}>
 						<span className={styles['line']} data-length='short' />
@@ -42,7 +37,7 @@ export function ThemeCard({
 					</span>
 				</span>
 			</span>
-			<span className={styles['name']}>{t(label)}</span>
+			<span className={styles['name']}>{t(theme.label)}</span>
 		</button>
 	);
 }

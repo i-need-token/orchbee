@@ -98,7 +98,7 @@ export const zhCNWebsiteHomeMessages = {
 		'Orchbee 应用里一个工作区的菜单：可以在三台电脑里选一台，并看到各自空闲的 CPU、内存和磁盘',
 	'website.home.themes.title': '换成你喜欢的样子',
 	'website.home.themes.lead': '十款浅色、十款深色主题，主题色随你定。白天和晚上可以各用一款。',
-	'website.home.themes.picture': 'Orchbee 应用的几种浅色和深色主题',
+	'website.home.themes.picture': 'Orchbee 应用的几种浅色主题',
 	'website.home.install.title': '免费开源，不用注册，没有遥测',
 	'website.home.install.lead':
 		'Orchbee 目前支持 Windows（x86_64）；macOS 和 Linux 版本正在开发中。',

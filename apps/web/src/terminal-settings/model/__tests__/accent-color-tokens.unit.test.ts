@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs';
 
+import { ACCENT_COLORS, accentColorTokens } from '@orchbee/design-tokens/accent-color';
+import { channels, contrast, luminance } from '@orchbee/design-tokens/color-math';
 import { terminalColorThemes, type TerminalColorTheme } from '@orchbee/terminal';
 import { describe, expect, it } from 'vitest';
 
-import { channels, contrast, luminance } from '../../color';
-import { accentColorTokens } from '../accent-color-tokens';
-import { ACCENT_COLORS } from '../accent-colors';
-
-const TOKENS = new URL('../../../../../packages/design-tokens/src/', import.meta.url);
+const TOKENS = new URL('../../../../../../packages/design-tokens/src/', import.meta.url);
 
 function hex(packed: number): string {
 	return `#${packed.toString(16).padStart(6, '0')}`;

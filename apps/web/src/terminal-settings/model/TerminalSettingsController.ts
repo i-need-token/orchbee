@@ -1,3 +1,4 @@
+import { ACCENT_COLOR_TOKENS, accentColorTokens } from '@orchbee/design-tokens/accent-color';
 import {
 	orchbeeTerminalColorTheme,
 	resolveTerminalColorTheme,
@@ -11,7 +12,6 @@ import type {
 	SettingsSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
-import { ACCENT_COLOR_TOKENS, accentColorTokens } from '../../accent-color';
 import { readSetting, settingChange, type UserSettingsControl } from '../../user-settings';
 
 import {

@@ -18,6 +18,7 @@
 	},
 	"dependencies": {
 		"@orchbee/actions": "workspace:^",
+		"@orchbee/design-tokens": "workspace:^",
 		"@orchbee/desktop-client-protocol": "workspace:^",
 		"@orchbee/foundation": "workspace:^",
 		"@orchbee/i18n": "workspace:^",

@@ -18,3 +18,8 @@ export const ACCENT_COLORS = [
 ] as const;
 
 export type AccentColorId = (typeof ACCENT_COLORS)[number]['id'];
+
+const HUES = ACCENT_COLORS.flatMap(({ color, id }) => (id === 'ink' ? [] : [color]));
+
+/** Every hue in one round, in the tones of the ready colors: the face of a choice of any other color. */
+export const ACCENT_COLOR_WHEEL = `conic-gradient(from 20deg, ${[...HUES, ...HUES.slice(0, 1)].join(', ')})`;

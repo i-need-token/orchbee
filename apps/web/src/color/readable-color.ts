@@ -1,4 +1,10 @@
-import { channels, contrast, luminance, nearest, type Triple } from './color-math';
+import {
+	channels,
+	contrast,
+	luminance,
+	nearest,
+	type Triple,
+} from '@orchbee/design-tokens/color-math';
 
 /**
  * The surface under the pointer in a light and in a dark theme, the hardest to read on of those a

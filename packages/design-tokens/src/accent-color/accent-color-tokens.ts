@@ -1,6 +1,4 @@
-import type { TerminalColorTheme } from '@orchbee/terminal';
-
-import { channels, contrast, luminance, nearest, over, toOklch, type Triple } from '../color';
+import { channels, contrast, luminance, nearest, over, toOklch, type Triple } from '../color-math';
 
 /** The tokens that follow the theme color; every other color of a theme stays as it is. */
 export const ACCENT_COLOR_TOKENS = [
@@ -18,6 +16,20 @@ export const ACCENT_COLOR_TOKENS = [
 ] as const;
 
 type AccentColorTokens = Readonly<Record<(typeof ACCENT_COLOR_TOKENS)[number], string>>;
+
+/** What the color is settled against: a theme's polarity and what its window paints, as `0xRRGGBB`. */
+interface AccentColorTheme {
+	readonly polarity: 'dark' | 'light';
+	readonly window: {
+		/** What the panels lie on. */
+		readonly ground: number;
+		readonly panel: number;
+		/** The current row of a list, menus and dialogs. */
+		readonly raised: number;
+		/** The color of body text. */
+		readonly ink: number;
+	};
+}
 
 const WHITE = '#ffffff';
 /** The contrast that makes out a line or a fill, and the one that reads words. */
@@ -60,7 +72,7 @@ function lightness(color: string): number {
  */
 export function accentColorTokens(
 	color: string,
-	{ polarity, window }: Pick<TerminalColorTheme, 'polarity' | 'window'>,
+	{ polarity, window }: AccentColorTheme,
 ): AccentColorTokens {
 	const dark = polarity === 'dark';
 	const ink = hex(window.ink);

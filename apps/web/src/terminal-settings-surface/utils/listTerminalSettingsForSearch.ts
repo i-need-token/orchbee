@@ -1,3 +1,4 @@
+import { ACCENT_COLORS } from '@orchbee/design-tokens/accent-color';
 import { terminalSettingsMessages as messages, type MessageDescriptor } from '@orchbee/i18n';
 import { resolveTerminalColorTheme, type TerminalColorTheme } from '@orchbee/terminal';
 import {
@@ -7,7 +8,6 @@ import {
 	type SettingValues,
 } from '@orchbee/workbench-client-protocol';
 
-import { ACCENT_COLORS } from '../../accent-color';
 import { readSetting, readWorktreePath } from '../../user-settings';
 import { ACCENT_COLOR_NAME_MESSAGES } from '../constants/accent-color-names';
 import { COLOR_THEME_NAME_MESSAGES } from '../constants/color-theme-names';
