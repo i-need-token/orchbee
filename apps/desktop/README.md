@@ -540,8 +540,8 @@ as a JPEG half as wide, which keeps Main free for the terminals' output. A page 
 nothing yet, as one an Agent opened there, has nothing to capture, and only an unthrottled one draws
 while it hides, so a page whose still is still made runs unthrottled. Nothing of the document clips
 a page drawn over it, so the document names how round a page's corners are where its place reaches
-into those of the floating window or the Peek; Electron rounds all four or none. A page that stops
-taking input, covered, hidden, closed or showing a card, gives the keyboard back to the document.
+into those of the floating window; Electron rounds all four or none. A page that stops taking input,
+covered, hidden, closed or showing a card, gives the keyboard back to the document.
 The keys the document lists, each a `KeyboardEvent.code` with its complete set of modifiers, never
 reach a page: Main passes them to the document, giving it the keyboard first for a key that moves
 the person into it. Of every other press in a page Main tells the document only that there was one,
@@ -557,19 +557,19 @@ cookie.
 Clearing a profile's logins clears the cookies, storage, cache and sign-ins of its partition for
 every machine on this computer, those no page opened since Desktop started included, as the
 `Partitions` folder lists them, and the certificates the person accepted there. Each page that uses
-the profile, the Peek's included, first runs its leave check unless the person chose to leave them:
-when one asks before it is left, nothing is cleared, it stays as it is, and the document hears which
-pages asked, while the others load again. Pages that left load again at their addresses once the
-logins are cleared. A named profile's deletion clears its logins on every machine the same way,
-without leave checks, and marks the folders of its partitions, which Electron holds while Desktop
-runs, for Desktop's next start to remove before any page opens.
+the profile first runs its leave check unless the person chose to leave them: when one asks before
+it is left, nothing is cleared, it stays as it is, and the document hears which pages asked, while
+the others load again. Pages that left load again at their addresses once the logins are cleared. A
+named profile's deletion clears its logins on every machine the same way, without leave checks, and
+marks the folders of its partitions, which Electron holds while Desktop runs, for Desktop's next
+start to remove before any page opens.
 
 Before Desktop quits, the window closes, or the window leaves for another version or Session, the
-leave check of every page runs at once, the Peek's included: one that asks before it is left stays
-as it is, and the question about leaving names it; one that leaves unloads as for the Server, and a
-Peek that leaves ends. The pages that left load again at once when the window stays after all
-([Unsaved edits](docs/window-lifecycle.md#unsaved-edits)). The web-pages port carries the same
-check and the stay that follows, for the document to run before it shows another Session.
+leave check of every page runs at once: one that asks before it is left stays as it is, and the
+question about leaving names it; one that leaves unloads as for the Server. The pages that left load
+again at once when the window stays after all
+([Unsaved edits](docs/window-lifecycle.md#unsaved-edits)). The web-pages port carries the same check
+and the stay that follows, for the document to run before it shows another Session.
 
 A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
 into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
@@ -592,9 +592,9 @@ sign the person in.
 A right click in a page opens a menu of the system's own, which lies over the page without a still and
 leaves it the keyboard: what the link, image, text field or selected text under the pointer offers, or
 else Back, Forward and Reload, and last Inspect, which opens the page's developer tools at that
-element. A link or an image opens in a new Tab, which leaves this page shown; the Peek, which leads no
-Tabs, offers that not at all. An address in the machine's own loopback cannot open in the person's
-browser from a remote machine's page, since that browser would reach this computer's.
+element. A link or an image opens in a new Tab, which leaves this page shown. An address in the
+machine's own loopback cannot open in the person's browser from a remote machine's page, since that
+browser would reach this computer's.
 
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
 certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a
@@ -620,13 +620,13 @@ fail and are not sent again; once the machine is online again, the page opens an
 showed, or the one the person entered meanwhile, so nothing it was sending is sent twice.
 
 The Session's page host is `orchbee --desktop-pages`
-([contract](../orchbee/docs/desktop-pages.md)), which Main starts while the window holds a page or a
-Peek and ends ten seconds after the last, so operations outlive a document reload. Through it Main
-reports what each page is and the address and title it shows, which the Workbench keeps, runs the
-operations the Server hands over and stops one the Server withdraws, has the Server name each
-Peek's page, clears the logins of a profile being deleted on every machine before the deletion
-completes, and closes every debug connection while Agents may not use pages. When the process stops being the page host or ends, the Server ends the window's Peek
-and what it handed over, and Main stops those operations; one that ends on its own starts again.
+([contract](../orchbee/docs/desktop-pages.md)), which Main starts while the window holds a page and
+ends ten seconds after the last, so operations outlive a document reload. Through it Main reports
+what each page is and the address and title it shows, which the Workbench keeps, runs the operations
+the Server hands over and stops one the Server withdraws, clears the logins of a profile being
+deleted on every machine before the deletion completes, and closes every debug connection while
+Agents may not use pages. When the process stops being the page host or ends, the Server ends what it
+handed over, and Main stops those operations; one that ends on its own starts again.
 
 Main runs the page host's operations on the page itself, never on its popups, over its
 `webContents.debugger` and Electron's input, one after another for each page and each within its
@@ -692,20 +692,6 @@ can read and act in another Workspace's pages where the person is signed in, suc
 console; `orchbee` in a terminal on a remote machine comes back to the Session through the relay and
 is accepted as a local command is, so it reaches this computer's signed-in pages; and a page opened
 with a profile carries all of that profile's logins.
-
-The window's Peek is a page the document shows in its Peek frame before the page is a content of
-the layout. The document asks for one with an address, machine and profile; the page host has the
-Server name its page and settle its profile, and the page opens only then, so a Peek nothing names
-ends refused. A Peek ends when the document closes it, after the page's leave check unless the
-person chose to leave it, when another Peek replaces it, which the document checks first, and when
-its document goes. Every new window of a Peek's page, a link's included, shows over it as its popup,
-so a sign-in stays within the Peek. Once the catalog lists the Peek's content, the same instance
-becomes that content where the layout shows it, without loading again, and its new windows open
-beside it from then on. The document closes a Peek at a click outside it, which must not close a
-page that asks before it is left, so Main foresees that of the Peek's page: after the person's input
-and as the page navigates, never on a timer, it reads through the page's DevTools protocol session
-whether the document listens for `beforeunload` and the person used it, as Chromium asks only then.
-The page's state says it confirms leaving once that holds, as it says of any page once it asked.
 
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
 and a navigation an operation starts there fails as unsaved. Any other, by the window's controls or

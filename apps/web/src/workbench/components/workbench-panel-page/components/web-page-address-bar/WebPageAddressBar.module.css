@@ -1,26 +1,21 @@
 /* A browser's toolbar at the top of the page: its buttons, the address field between them, and the
-   loading line along its bottom edge. */
+   loading line along its bottom edge. It is its Panel's title bar too: as tall as every Panel's above
+   its line, so that its buttons stand level with theirs, and its first one centered where a title
+   bar's icon is, under the Tab's. The grip that drags the Panel stands in that icon's place. */
 .root {
 	position: relative;
+	box-sizing: content-box;
 	display: flex;
+	height: var(--ob-comp-workbench-panel-header-height);
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
-	padding: var(--ob-ref-space-1);
+	padding-inline: calc(var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-space-1))
+		var(--ob-ref-space-1);
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
-/* A Panel's title bar: as tall as every Panel's above its line, so that its buttons stand level with
-   theirs, and its first one centered where a title bar's icon is, under the Tab's. The grip that
-   drags the Panel stands in that icon's place. */
-.root[data-title-bar] {
-	box-sizing: content-box;
-	height: var(--ob-comp-workbench-panel-header-height);
-	padding-block: var(--ob-ref-space-0);
-	padding-inline-start: calc(var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-space-1));
-}
-
-.root[data-title-bar] > [data-slot='web-page-grip'] {
+.root > [data-slot='web-page-grip'] {
 	margin-inline-start: var(--ob-ref-space-1);
 }
 

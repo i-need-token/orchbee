@@ -25,10 +25,8 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 } from '../types/workbench-agent-overview';
 import type { WorkbenchMachineMarks } from '../types/workbench-other-machines';
-import type { WorkbenchWebContentProfileChoice } from '../types/workbench-web-contents';
 import type {
 	WorkbenchWebPagePicked,
-	WorkbenchWebPageProfiles,
 	WorkbenchWebPageReferenceAgent,
 	WorkbenchWebPageReferences,
 	WorkbenchWebPages,
@@ -39,7 +37,6 @@ import {
 	registerWebPageReferenceActions,
 	type WebPageReferenceWay,
 } from './registerWebPageReferenceActions';
-import type { WorkbenchWebPeekView } from './useWorkbenchWebPeek';
 import { webPageProfileName } from './webPageProfileName';
 
 interface UseWorkbenchWebPageReferencesOptions {
@@ -50,10 +47,6 @@ interface UseWorkbenchWebPageReferencesOptions {
 	readonly agentSource: WorkbenchAgentSource | undefined;
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
-	/** The window's Peek, whose page moves beside the Agent a reference goes to. */
-	readonly peek: WorkbenchWebPeekView;
-	/** The Session's browser profiles, which name the Peek's. */
-	readonly profiles: WorkbenchWebPageProfiles | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** Gives the keyboard back to what covers the terminal, else the terminal; false where none takes it. */
@@ -77,15 +70,8 @@ interface WebPageReferenceRefusal {
 
 /** Where references to the elements the person picks in pages go, and what the status line offers. */
 interface WorkbenchWebPageReferencesView {
-	/**
-	 * The status line's offer to copy a reference that did not go to its Agent, and the page it is
-	 * about; null while none.
-	 */
-	readonly offer: {
-		readonly contentId: string;
-		readonly copy: () => void;
-		readonly message: string;
-	} | null;
+	/** The status line's offer to copy a reference that did not go to its Agent; null while none. */
+	readonly offer: { readonly copy: () => void; readonly message: string } | null;
 	readonly references: WorkbenchWebPageReferences;
 }
 
@@ -148,8 +134,6 @@ export function useWorkbenchWebPageReferences({
 	agentSource,
 	machineMarks,
 	navigateAgent,
-	peek,
-	profiles,
 	projectWorkspaceRuntime: runtime,
 	reportActionOutcome,
 	returnKeyboard,
@@ -221,44 +205,18 @@ export function useWorkbenchWebPageReferences({
 		navigateAgent({ presentationId: destination.presentationId, workspaceId });
 		return true;
 	});
-	const peekPage = (contentId: string): WorkbenchWebContentProfileChoice | null => {
-		const shown = peek.peek?.getSnapshot() ?? null;
-		return shown?.phase === 'shown' && shown.contentId === contentId ? shown.request.profile : null;
-	};
-	const inPeek = useMemoizedFn((contentId: string): boolean => peekPage(contentId) !== null);
 	const holds = useMemoizedFn(
-		(contentId: string): boolean =>
-			findWorkbenchWebPage(runtime, contentId) !== null || inPeek(contentId),
+		(contentId: string): boolean => findWorkbenchWebPage(runtime, contentId) !== null,
 	);
-	/** The name of the profile the Peek's page uses, as its Profile button would name it. */
-	const peekProfileName = (profile: WorkbenchWebContentProfileChoice): string | null => {
-		switch (profile.kind) {
-			case 'default':
-				return null;
-			case 'named': {
-				const named = profiles?.catalog
-					.getSnapshot()
-					.find((each) => each.profileId === profile.profileId);
-				return named === undefined || named.name === '' ? null : named.name;
-			}
-			case 'temporary':
-				return intl.formatMessage(webPageMessages.temporaryProfile);
-		}
-	};
 	const format = useMemoizedFn(
 		(contentId: string, picked: WorkbenchWebPagePicked, element: number | null): string | null => {
 			const place = findWorkbenchWebPage(runtime, contentId);
-			if (place !== null) {
-				const page = {
-					contentId,
-					machine: machineMarks?.pages[contentId]?.name,
-					profile: webPageProfileName(place.content.profile, intl),
-				};
-				return formatWebPageReference(intl, page, picked, element);
-			}
-			const profile = peekPage(contentId);
-			if (profile === null) return null;
-			const page = { contentId, machine: peek.mark?.name, profile: peekProfileName(profile) };
+			if (place === null) return null;
+			const page = {
+				contentId,
+				machine: machineMarks?.pages[contentId]?.name,
+				profile: webPageProfileName(place.content.profile, intl),
+			};
 			return formatWebPageReference(intl, page, picked, element);
 		},
 	);
@@ -267,7 +225,6 @@ export function useWorkbenchWebPageReferences({
 			clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
 			format,
 			holds,
-			inPeek,
 			runtime: actionRuntime,
 			scope,
 			show,
@@ -278,7 +235,7 @@ export function useWorkbenchWebPageReferences({
 		return () => {
 			for (const registration of registrations) registration.dispose();
 		};
-	}, [actionRuntime, format, holds, inPeek, scope, show, typedRuntime, way, webPages]);
+	}, [actionRuntime, format, holds, scope, show, typedRuntime, way, webPages]);
 
 	const [refusal, setRefusal] = React.useState<WebPageReferenceRefusal | null>(null);
 	// The offer lasts until the next press or key anywhere but on it.
@@ -353,7 +310,6 @@ export function useWorkbenchWebPageReferences({
 			refusal === null
 				? null
 				: {
-						contentId: refusal.contentId,
 						copy: () => {
 							setRefusal(null);
 							copyReference('button', refusal.reference);

@@ -6,8 +6,7 @@ import type { WorkbenchDragGhost } from '../types/workbench-drag-ghost';
  * A whole Panel a drag carries from its title bar, by the place this window showed it at as the drag
  * began, as the places outside its Tab's layout read it: an Area's Tab row takes it as a new Tab, a
  * Panel of another Tab beside it, and any other Panel's title bar or middle as a new Tab after the
- * Tab its Area shows. The Peek's page goes to the same places, from no place of the layout, so its
- * identities are empty.
+ * Tab its Area shows.
  */
 export interface WorkbenchPanelDragPayload {
 	/** Whether it is its Tab's only Panel, so the move closes that Tab. */

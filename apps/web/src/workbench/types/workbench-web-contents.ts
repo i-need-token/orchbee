@@ -13,7 +13,7 @@ export type WorkbenchWebContentProfileChoice =
 	| { readonly kind: 'temporary'; readonly temporaryId?: string | undefined };
 
 /** Where a page opened from: another page's link or window, or a terminal's link, by its Presentation. */
-export type WorkbenchWebContentOpener =
+type WorkbenchWebContentOpener =
 	| { readonly contentId: string; readonly kind: 'page' }
 	| { readonly kind: 'terminal'; readonly presentationId: string };
 
@@ -22,7 +22,7 @@ export type WorkbenchWebContentOpener =
  * that side of one; a new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end;
  * or its Workspace's floating window, which opens with it where there is none.
  */
-export type WorkbenchWebContentDestination =
+type WorkbenchWebContentDestination =
 	| {
 			readonly kind: 'beside';
 			readonly panelId: string;
@@ -45,8 +45,6 @@ export type WorkbenchWebContentDestination =
 
 /** A page to open in a Workspace, as `content.web.open` names it. */
 export interface WorkbenchWebContentOpen {
-	/** The window's Peek page, which enters the layout under its identity without loading again. */
-	readonly adopt?: string | undefined;
 	readonly destination: WorkbenchWebContentDestination;
 	/** The machine its `localhost` and LAN names resolve on: `local` or a saved machine. */
 	readonly machine: string;
@@ -55,6 +53,17 @@ export interface WorkbenchWebContentOpen {
 	/** None for a new blank page. */
 	readonly url?: string | undefined;
 	readonly workspaceId: string;
+}
+
+/**
+ * A page another Client asks this window to show, as the command line and the TUI of earlier releases
+ * ask a window for a Peek.
+ */
+export interface WorkbenchRequestedPage extends Pick<
+	WorkbenchWebContentOpen,
+	'machine' | 'opener' | 'profile'
+> {
+	readonly url: string;
 }
 
 /** Where a page stands once it opened, or the Tab where the same page already stood. */

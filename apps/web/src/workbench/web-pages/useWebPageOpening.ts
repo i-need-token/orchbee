@@ -215,8 +215,6 @@ export function useWebPageOpening({
 		);
 		const stopListening = webPages.listen((event) => {
 			if (event.kind !== 'open-requested') return;
-			// A page no Area holds is the window's Peek, which opens what it asks for in itself.
-			if (findWorkbenchWebPage(projectWorkspaceRuntime, event.contentId) === null) return;
 			const input = {
 				background: event.background,
 				contentId: event.contentId,

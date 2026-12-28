@@ -120,8 +120,6 @@ export interface ServerWorkbenchRuntime {
 	/** The Agents the Server observes in this session's terminals. */
 	readonly agentObservationSource: WorkbenchAgentSource;
 	readonly authority: WorkbenchAuthority;
-	/** The Server's name for this window's record, which its Peek pages name; null where it has none. */
-	clientId(): Promise<string | null>;
 	/** The Session's file sessions, present where the window offers the File Bar and it serves them. */
 	readonly fileSessionPort: FileSessionPort | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -905,7 +903,6 @@ export function createServerWorkbenchRuntime({
 		agentNameSource,
 		agentObservationSource,
 		authority,
-		clientId: () => clientView?.clientId() ?? Promise.resolve(null),
 		fileSessionPort,
 		dispose: () => {
 			if (disposed) return;

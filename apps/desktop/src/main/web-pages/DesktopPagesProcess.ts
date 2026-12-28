@@ -2,15 +2,14 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
 import { readLines } from '../process-lines';
 import type { DesktopWebPageHost, DesktopWebPageRoute } from './DesktopWebPage';
-import type { DesktopWebPages, PageReports, PeekRegistrar } from './DesktopWebPages';
+import type { DesktopWebPages, PageReports } from './DesktopWebPages';
 import { PageHostLineSchema, type PageHostLine } from './page-host-lines';
 import { answerOf, type PageOperationAnswer } from './page-operations';
-import type { DesktopWebPageProfile } from './page-partitions';
 import type { MachinePort } from './PageRelay';
 
 /** The longest line the process writes, an operation with the longest request. */
 const PROCESS_LINE_BYTES = 1024 * 1024;
-/** How long the process stays after the window's last page or Peek, so that the next one finds it. */
+/** How long the process stays after the window's last page, so that the next one finds it. */
 const IDLE_MILLISECONDS = 10_000;
 /** How long the process may take to leave once its standard input closes. */
 const STOP_MILLISECONDS = 1_500;
@@ -20,8 +19,6 @@ const LONGEST_RESTART_MILLISECONDS = 30_000;
 
 /** Why the window leaves the Session, which the Server records with the page host's departure. */
 type Departure = 'quitting' | 'session-switched';
-
-type Named = { readonly contentId: string; readonly profile: DesktopWebPageProfile } | null;
 
 /** A port asked of a remote machine: who waits for it until it opened, and who hears of its end. */
 interface AskedPort {
@@ -36,13 +33,13 @@ export interface DesktopPagesProcessOptions {
 }
 
 /**
- * Supervises `orchbee --desktop-pages`, the Session's page host, while the window holds a page or a
- * Peek and for a while after the last: it carries the window's page reports, operation answers and
- * Peek pages to the process, and runs on the window's pages the operations, unloads and reloads the
- * process hands over. It names the remote machines of the window's pages, and routes their pages
- * through the front the process runs for each; the process also holds the ports on those machines at
- * which their programs reach a page's debug connection. Both go with the process. One that ends on
- * its own starts again while the window still holds pages.
+ * Supervises `orchbee --desktop-pages`, the Session's page host, while the window holds a page and
+ * for a while after the last: it carries the window's page reports and operation answers to the
+ * process, and runs on the window's pages the operations, unloads and reloads the process hands over.
+ * It names the remote machines of the window's pages, and routes their pages through the front the
+ * process runs for each; the process also holds the ports on those machines at which their programs
+ * reach a page's debug connection. Both go with the process. One that ends on its own starts again
+ * while the window still holds pages.
  */
 export class DesktopPagesProcess {
 	#child: ChildProcessWithoutNullStreams | undefined;
@@ -63,7 +60,6 @@ export class DesktopPagesProcess {
 	/** The deleting profiles whose logins are being cleared. */
 	readonly #clearing = new Set<string>();
 	#requests = 0;
-	readonly #registrations = new Map<number, (named: Named) => void>();
 	/** The ports asked of remote machines, by their requests, until they end. */
 	readonly #ports = new Map<number, AskedPort>();
 	/** The remote machines of the window's pages, which the process runs a front for. */
@@ -72,19 +68,8 @@ export class DesktopPagesProcess {
 	readonly #routes = new Map<string, DesktopWebPageRoute>();
 	readonly #reports: PageReports = {
 		forget: (contentId) => this.#write(this.#child, { contentId, kind: 'forget' }),
-		report: (report) => this.#write(this.#child, { ...report, kind: 'report' }),
-	};
-	readonly #registrar: PeekRegistrar = {
-		end: (contentId) => this.#write(this.#child, { contentId, kind: 'end-peek' }),
-		register: (registration) => {
-			const child = this.#child;
-			if (child === undefined) return Promise.resolve(null);
-			this.#requests += 1;
-			const request = this.#requests;
-			const named = new Promise<Named>((resolve) => this.#registrations.set(request, resolve));
-			this.#write(child, { ...registration, kind: 'register-peek', request });
-			return named;
-		},
+		// The process asks of each page whether it is a Peek's, which only earlier releases' windows have.
+		report: (report) => this.#write(this.#child, { ...report, kind: 'report', peek: false }),
 	};
 
 	readonly #openPort: DesktopWebPageHost['machinePort'] = (machine, near, ended) => {
@@ -109,7 +94,6 @@ export class DesktopPagesProcess {
 		const previous = this.#pages;
 		previous?.followDemand(null);
 		previous?.followMachines(null);
-		previous?.followPeeks(null);
 		previous?.followPorts(null);
 		previous?.followReports(null);
 		this.#pages = pages;
@@ -117,7 +101,6 @@ export class DesktopPagesProcess {
 			this.#demand(false);
 			return;
 		}
-		pages.followPeeks(this.#registrar);
 		pages.followPorts(this.#openPort);
 		pages.allowAgentPages(this.#agentPages);
 		for (const [machine, route] of this.#routes) pages.routeMachine(machine, route);
@@ -227,18 +210,15 @@ export class DesktopPagesProcess {
 		if ((await Promise.race([exited, timer])) === 'late') child.kill();
 	}
 
-	/** The process is no longer the page host: the Server ended the Peek pages it named. */
+	/**
+	 * The process is no longer the page host: the Server ended what it handed over, so an action's
+	 * outcome is unknown, and a read runs again.
+	 */
 	#left(): void {
-		const hosting = this.#hosting;
 		this.#hosting = false;
-		// The Server ended what it handed over: an action's outcome is unknown, and a read runs again.
 		const running = [...this.#operations.values()];
 		this.#operations.clear();
 		for (const withdrawal of running) withdrawal.abort();
-		const waiting = [...this.#registrations.values()];
-		this.#registrations.clear();
-		for (const resolve of waiting) resolve(null);
-		if (hosting) this.#pages?.endPeek();
 	}
 
 	/**
@@ -346,12 +326,6 @@ export class DesktopPagesProcess {
 				pages?.reload(line.contentId);
 				this.#write(child, { kind: 'reloaded', reloadId: line.reloadId });
 				return;
-			case 'peek-registered':
-				this.#settle(line.request, { contentId: line.contentId, profile: line.profile });
-				return;
-			case 'peek-refused':
-				this.#settle(line.request, null);
-				return;
 			case 'machine': {
 				const route = { proxy: line.proxy, state: line.state };
 				this.#routes.set(line.machine, route);
@@ -391,12 +365,6 @@ export class DesktopPagesProcess {
 				}, wait).unref();
 			},
 		);
-	}
-
-	#settle(request: number, named: Named): void {
-		const resolve = this.#registrations.get(request);
-		this.#registrations.delete(request);
-		resolve?.(named);
 	}
 
 	/** Writes `line` to `child` while it is the process that serves the window. */

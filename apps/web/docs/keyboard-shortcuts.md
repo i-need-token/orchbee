@@ -212,8 +212,7 @@ A web page's own keys, its zoom, find, reload, back, forward, address and close 
 walk while focus is in the page's bars or cards, its address and find fields among them: the listener
 leaves such a key to the page, which takes it there as it does inside, so `Ctrl+=` in the address
 field zooms the page instead of growing the font. `Mod+W`, and `Ctrl+F4` on Windows and Linux, close
-the popup over the page, else what the window's close key closes, which is its Peek first and then
-the page.
+the popup over the page, else the page.
 
 No key closes the window. The application menu's Close registers none, so a `Mod+W` that nothing
 takes, as in the Sidebar or a dialog, does nothing.
@@ -414,10 +413,6 @@ lower-level close operation:
 | A target panel shows its main terminal         | Close that panel and every terminal it holds                         |
 | A target panel's drawer shows a child terminal | Close that child terminal alone, as its bottom bar item's close does |
 | No valid active Tab or target panel exists     | Unavailable; preserve state and event defaults                       |
-
-While the window shows a Peek, the key closes the Peek instead, wherever the keyboard is, through
-`workbench.web-peek.close`; its page asks first when it asks before it is left. `Esc` closes the Peek
-from its bar, not from its page, which keeps `Esc` for itself.
 
 Closing a Tab's last panel also closes that Tab, as the Server does for `panel.close`, and a Tab
 whose earlier close ended without removing it closes the same way. The context

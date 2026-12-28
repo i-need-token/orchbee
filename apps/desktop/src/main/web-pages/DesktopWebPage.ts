@@ -302,8 +302,6 @@ export class DesktopWebPage {
 	#leaving = false;
 	/** An operation starts the page's process again, which Chromium then gives the keyboard. */
 	#refusesKeyboard = false;
-	/** Whether the page is the window's Peek page, whose new windows show within the Peek. */
-	#peek: boolean;
 	#dialogIds = 0;
 	readonly #dialogs = new Map<number, HeldDialog>();
 	/** Whether the page of a remote machine reaches the network through the machine's front now. */
@@ -319,10 +317,8 @@ export class DesktopWebPage {
 		sessionName: string,
 		entry: DesktopWebPageEntry,
 		url: string | undefined,
-		peek = false,
 	) {
 		this.contentId = entry.contentId;
-		this.#peek = peek;
 		this.machine = entry.machine;
 		this.profile = entry.profile;
 		this.partition = pagePartition(sessionName, entry.profile, entry.machine);
@@ -361,9 +357,6 @@ export class DesktopWebPage {
 			},
 			this.#surface,
 		);
-		// Only the Peek closes at a click outside it, which a page that asks before it is left must
-		// not take: the window needs to know ahead.
-		if (peek) this.#operations.foreseeLeaving(true);
 		if (entry.machine === 'local') {
 			if (url !== undefined) this.#open(url);
 		} else {
@@ -399,18 +392,6 @@ export class DesktopWebPage {
 	/** Whether the page asked before it was left since its document loaded. */
 	get confirmsLeaving(): boolean {
 		return this.#operations.confirmsLeaving;
-	}
-
-	/** Whether the page is the window's Peek page, not a content of the layout. */
-	get peek(): boolean {
-		return this.#peek;
-	}
-
-	/** The Peek's page entered the layout as its content: its new windows open beside it from now. */
-	adopted(): void {
-		this.#peek = false;
-		this.#operations.foreseeLeaving(false);
-		this.#changed();
 	}
 
 	/** Whether `entry` keeps this instance, whose machine and profile cannot change. */
@@ -575,7 +556,6 @@ export class DesktopWebPage {
 			confirmsLeaving: this.#operations.confirmsLeaving,
 			contentId: this.contentId,
 			debugConnection: this.#operations.debugConnection,
-			peek: this.#peek,
 			shows: { title: this.#surface.title, url: this.#surface.address ?? null },
 			state: this.#operations.state(),
 		};
@@ -702,7 +682,7 @@ export class DesktopWebPage {
 			menuRequested: (surface, params) => {
 				if (!this.shown) return;
 				this.#host.openMenu(surface, params, {
-					openInNewTab: this.#peek ? null : (url) => this.#requestPage(url, true),
+					openInNewTab: (url) => this.#requestPage(url, true),
 					reachableHere: (url) => this.machine === 'local' || !isLoopbackAddress(url),
 				});
 			},
@@ -728,7 +708,6 @@ export class DesktopWebPage {
 			},
 			recordEvent: this.#host.recordEvent,
 			shows: (surface) => this.shown && this.#top() === surface,
-			stacksNewPages: () => this.#peek,
 			stayed: (surface, leaving) => this.#stayed(surface, leaving),
 		};
 	}
@@ -1184,7 +1163,6 @@ export class DesktopWebPage {
 			canGoBack: surface.canGoBack,
 			canGoForward: surface.canGoForward,
 			card: surface.card,
-			confirmsLeaving: this.#operations.confirmsLeaving || this.#operations.foreseesAsking,
 			contentId: this.contentId,
 			debugConnection: this.#operations.debugConnection,
 			dialog: this.#shownDialog(),

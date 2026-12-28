@@ -72,7 +72,6 @@ export type {
 	WorkbenchWebPageStill,
 	WorkbenchWebPages,
 	WorkbenchWebPagesSnapshot,
-	WorkbenchWebPeekRequest,
 } from './types/workbench-web-pages';
 export type {
 	WorkbenchSessionChange,

@@ -1349,21 +1349,10 @@
 	--ob-comp-file-overlay-breadcrumbs-folder-inline-start: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-most-rows: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-rows: 0px;
-	/* The part of the window the Peek's scrim dims, measured in the Workbench root. A floating frame,
-	   which has no scrim, sets the block pair to the window below the 36px row, which bounds its
+	/* The window below the 36px row, measured in the Workbench root, which bounds a floating frame's
 	   sides and corners. */
-	--ob-comp-floating-frame-cover-inline-start: 0px;
 	--ob-comp-floating-frame-cover-block-start: 0px;
-	--ob-comp-floating-frame-cover-inline-size: 0px;
 	--ob-comp-floating-frame-cover-block-size: 0px;
-	/* The stretch of the line right above it that dims with it, measured in the scrim. */
-	--ob-comp-floating-frame-line-inline-start: 0px;
-	--ob-comp-floating-frame-line-inline-size: 0px;
-	/* The docked File Bar the scrim leaves out, measured in the scrim. */
-	--ob-comp-floating-frame-gap-inline-start: 0px;
-	--ob-comp-floating-frame-gap-block-start: 0px;
-	--ob-comp-floating-frame-gap-inline-end: 0px;
-	--ob-comp-floating-frame-gap-block-end: 0px;
 	/* How far the frame's row starts its first Tab from the frame's side: as far as a Tab keeps from
 	   the row's top. The open frame's corner is that Tab's corner carried out through this gap and
 	   the frame's own border, so that the two corners run parallel. */

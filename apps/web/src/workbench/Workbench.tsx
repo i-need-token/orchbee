@@ -85,7 +85,6 @@ import { WorkbenchDockedOwnView } from './components/workbench-docked-own-view/W
 import { useWorkbenchDockedOwnViewPanels } from './hooks/useWorkbenchDockedOwnViewPanels';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
-import { WorkbenchWebPeek } from './components/workbench-web-peek/WorkbenchWebPeek';
 import { WorkbenchWindowStartPlace } from './components/workbench-window-start-place/WorkbenchWindowStartPlace';
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
@@ -191,9 +190,9 @@ import { useWebPageNames } from './web-pages/useWebPageNames';
 import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
+import { useWorkbenchWebLinks } from './web-pages/useWorkbenchWebLinks';
 import { useWorkbenchWebPageReferences } from './web-pages/useWorkbenchWebPageReferences';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
-import { useWorkbenchWebPeek } from './web-pages/useWorkbenchWebPeek';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
 import type {
 	PanelContent,
@@ -728,34 +727,21 @@ export function Workbench({
 			? null
 			: view.areaLayout.floatingDock(floatingContext.terminalContextId);
 	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
-	const webPeek = useWorkbenchWebPeek({
-		actionRuntime,
-		coverTerminal: view.coverTerminal,
-		drags: areaDrags,
+	const webLinks = useWorkbenchWebLinks({
+		beginTerminalHandover: view.beginTerminalHandover,
 		floatingWindows,
 		openExternal,
 		otherMachines,
 		projectWorkspaceRuntime,
-		reportActionOutcome: view.reportActionOutcome,
-		scope: view.actionScope,
 		userSettings,
 		webContents: authority.webContents,
 		webPages: webPages ?? null,
-	});
-	const webPeekModel = webPeek.peek;
-	const peekPage = useMemoizedFn(() => {
-		const shownPeek = webPeekModel?.getSnapshot() ?? null;
-		// A Peek whose page moved into the layout no longer shows.
-		return shownPeek === null || shownPeek.phase === 'moved'
-			? null
-			: { contentId: shownPeek.contentId };
 	});
 	useWorkbenchWindowView({
 		fileBarShown,
 		fileBarView: fileBarContent?.activeView ?? null,
 		floatingWindows,
 		hiddenDockedAreas,
-		peekPage,
 		runtime: projectWorkspaceRuntime,
 	});
 	const FileBarColumn = fileBarContent?.content ?? null;
@@ -1047,7 +1033,6 @@ export function Workbench({
 		actionRuntime,
 		machineMarks: machineMarks ?? undefined,
 		openExternal,
-		peek: webPeekModel,
 		platform: shortcutPlatform,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
@@ -1071,8 +1056,6 @@ export function Workbench({
 		agentSource: agentObservationSource,
 		machineMarks,
 		navigateAgent: view.navigateAgent,
-		peek: webPeek,
-		profiles: webPageProfiles,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		returnKeyboard: view.returnKeyboard,
@@ -1104,7 +1087,7 @@ export function Workbench({
 		floatingWindows,
 		navigateAgent: view.navigateAgent,
 		openExternal,
-		openPage: webPeek.openPage,
+		openPage: webLinks.openPage,
 		otherMachines,
 		platform: shortcutPlatform,
 		processes: authority.processes,
@@ -1788,7 +1771,7 @@ export function Workbench({
 			machineMenu={machineMenu}
 			terminalNotifications={fileBarView?.notifications}
 			terminalFileLinks={fileBarView?.terminalFileLinks}
-			terminalWebLinks={webPeek.terminalWebLinks}
+			terminalWebLinks={webLinks.terminalWebLinks}
 			panelWorkspaceStore={context.panelWorkspaceStore}
 			parentActionScope={view.actionScope}
 			presentationAgentStatuses={agentPresentation.presentationAgentStatuses}
@@ -2135,7 +2118,6 @@ export function Workbench({
 			{referenceOffer === null || !statusLineFree ? null : (
 				<WorkbenchStatusOffer
 					answers={[['copy', intl.formatMessage(webPageMessages.referenceCopyAnswer)]]}
-					contentId={referenceOffer.contentId}
 					message={referenceOffer.message}
 					onAnswer={referenceOffer.copy}
 				/>
@@ -2263,8 +2245,8 @@ export function Workbench({
 			</div>
 		);
 	};
-	// The place below the window's top Tab rows, which the floating window, the Peek and a File Bar
-	// without room of its own lie over.
+	// The place below the window's top Tab rows, which the floating window and a File Bar without room
+	// of its own lie over.
 	const dockedLayer = (
 		<div
 			className={styles['dockedLayer']}
@@ -2587,14 +2569,6 @@ export function Workbench({
 			</div>
 			{fileBarView === null ? null : (
 				<LastingElementsRest elements={fileBarView.fileOverlay.panelFiles} />
-			)}
-			{webPageHost === null ? null : (
-				<WorkbenchWebPeek
-					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}
-					host={webPageHost}
-					place={floatingFrame.layout}
-					view={webPeek}
-				/>
 			)}
 			{view.searchState.kind === 'closed' ? null : (
 				<WorkbenchSearchSurface

@@ -28,13 +28,13 @@ interface HoverDrag {
 }
 
 /**
- * Where a drag of a whole Tab, a whole Panel or the Peek's page goes on its way. Resting 0.6 s over a
- * Tab of an Area's row or over a Workspace in the Sidebar shows it, so the drag can drop into what it
- * shows, and a drag that leaves a floating window shrinks that window, which lies over the places the
- * drag goes to. A drag that ends without a drop shows again the Workspace and Tabs it started from,
- * gives the keys back to the Area they acted on and the keyboard to what held it, or, where what it
- * showed has gone, to that Area's terminal, and shows the floating windows again that it shrank, so it
- * leaves the window as it found it.
+ * Where a drag of a whole Tab or a whole Panel goes on its way. Resting 0.6 s over a Tab of an Area's
+ * row or over a Workspace in the Sidebar shows it, so the drag can drop into what it shows, and a drag
+ * that leaves a floating window shrinks that window, which lies over the places the drag goes to. A
+ * drag that ends without a drop shows again the Workspace and Tabs it started from, gives the keys back
+ * to the Area they acted on and the keyboard to what held it, or, where what it showed has gone, to
+ * that Area's terminal, and shows the floating windows again that it shrank, so it leaves the window as
+ * it found it.
  */
 export class WorkbenchDragHover {
 	private drag: HoverDrag | null = null;
@@ -112,8 +112,8 @@ export class WorkbenchDragHover {
 		}
 	};
 
-	/** The drag goes on over the layout: a Workspace's floating window, while large, shrinks for it. */
-	public readonly shrinkFloatingWindow = (workspaceId: string): void => {
+	/** Shrinks a Workspace's floating window, while large, until the drag ends. */
+	private shrinkFloatingWindow(workspaceId: string): void {
 		const { drag, floatingWindows } = this;
 		const { front, mode } = floatingWindows.of(workspaceId);
 		if (drag === null || mode.kind !== 'open') return;
@@ -124,7 +124,7 @@ export class WorkbenchDragHover {
 			// It comes back as it was left: beside what has the keys, where they were there.
 			if (beside) floatingWindows.keysWent(workspaceId, 'layout');
 		});
-	};
+	}
 
 	/** Shows what the drag rested over, and returns how to put back what that changed. */
 	private show(rest: WorkbenchDragRest): (() => void) | null {

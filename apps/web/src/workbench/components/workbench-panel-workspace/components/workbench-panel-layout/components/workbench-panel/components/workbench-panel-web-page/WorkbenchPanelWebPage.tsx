@@ -105,7 +105,6 @@ export function WorkbenchPanelWebPage({
 				)
 			}
 			panelMenu={{ entries, tookKeys }}
-			profile={content.profile}
 			shown={shown}
 			start={
 				canDrag ? (
@@ -116,9 +115,8 @@ export function WorkbenchPanelWebPage({
 							view.startPanelDrag(panelId, event, <ProductIcon name='globe' />);
 						}}
 					/>
-				) : undefined
+				) : null
 			}
-			titleBar
 			onClose={() => view.requestClose(panelId, 'button')}
 			// A press in the page reaches no element of the window, so its Panel takes focus here.
 			onFocused={() => view.focusPanel(panelId, 'pointer')}

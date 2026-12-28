@@ -46,10 +46,6 @@ type Key = Extract<
 	DesktopWebPagesRendererMessage,
 	{ type: 'desktop-web-pages-keys-changed' }
 >['keys'][number];
-type PeekRequest = Extract<
-	DesktopWebPagesRendererMessage,
-	{ type: 'desktop-web-peek-open-requested' }
->;
 type ClearRequest = Extract<
 	DesktopWebPagesRendererMessage,
 	{ type: 'desktop-web-profile-clear-requested' }
@@ -59,41 +55,11 @@ type ClearOutcome = Extract<
 	{ type: 'desktop-web-profile-cleared' }
 >['outcome'];
 
-/** What a window's Peek asks the Server for its page, through the page host. */
-interface PeekRegistration {
-	readonly clientId: string;
-	readonly machine: string;
-	readonly opener?: PeekRequest['opener'];
-	readonly profile: PeekRequest['profile'];
-	readonly url: string;
-}
-
 /** Where the page host's reports go: each change of a content's report, and the content's end. */
 export interface PageReports {
 	report(report: PageHostReport): void;
 	/** Content `contentId` left the window's pages, which report nothing more of it. */
 	forget(contentId: string): void;
-}
-
-/** The page host's side of the window's Peek pages, which the Server names and lists. */
-export interface PeekRegistrar {
-	/** Asks the Server to name a Peek's page and settle its profile; null when it names none. */
-	register(registration: PeekRegistration): Promise<{
-		readonly contentId: string;
-		readonly profile: DesktopWebPageProfile;
-	} | null>;
-	/** A Peek's page the Server named ended without entering the layout. */
-	end(contentId: string): void;
-}
-
-/** The window's Peek: the document's number for it, and its page once the Server named it. */
-interface Peek {
-	readonly peekId: number;
-	readonly request: PeekRequest;
-	readonly registrar: PeekRegistrar;
-	page: DesktopWebPage | null;
-	/** Whether its page runs its leave check for a close. */
-	leaving: boolean;
 }
 
 /** One key for each profile's logins, as its partitions share them. */
@@ -197,12 +163,9 @@ export class DesktopWebPages {
 	/** What the page host reported last of each content, and where its reports go. */
 	readonly #reported = new Map<string, string>();
 	#reportListener: PageReports | null = null;
-	/** Whether the window holds a page or a Peek, and who learns when that changes. */
+	/** Whether the window holds a page, and who learns when that changes. */
 	#demanded = false;
 	#demandListener: ((demanded: boolean) => void) | null = null;
-	/** The window's Peek, while one is open, and what names Peek pages. */
-	#peek: Peek | null = null;
-	#registrar: PeekRegistrar | null = null;
 	/** What opens a port on a remote machine, while the page host's process serves the window. */
 	#openPort: DesktopWebPageHost['machinePort'] | null = null;
 	/** The profiles whose logins are being cleared, whose pages open again only once they are. */
@@ -282,7 +245,7 @@ export class DesktopWebPages {
 				),
 			recordEvent,
 			reportChanged: (page) => {
-				if (this.#page(page.contentId) === page) this.#report(page.contentId);
+				if (this.#pages.get(page.contentId) === page) this.#report(page.contentId);
 			},
 			send: (message) => this.#send(message),
 			viewsChanged: (page, keyboardLeft) => this.#viewsChanged(page, keyboardLeft),
@@ -369,10 +332,6 @@ export class DesktopWebPages {
 			return Promise.resolve(answerOf({ kind: 'failed', reason: 'agent-pages-disabled' }));
 		}
 		const deadline = Date.now() + timeoutMs;
-		const peekPage = this.#peek?.page;
-		if (peekPage?.contentId === contentId) {
-			return peekPage.operate(operator, operation, deadline, withdrawal);
-		}
 		const entry = this.#catalog.get(contentId);
 		if (entry === undefined) {
 			return Promise.resolve(answerOf({ kind: 'failed', reason: 'content-unavailable' }));
@@ -407,19 +366,19 @@ export class DesktopWebPages {
 
 	/** Whether the window runs a page, whose leave check `leaveAll` runs. */
 	get running(): boolean {
-		return this.#running().length > 0;
+		return this.#pages.size > 0;
 	}
 
 	/** Whether a page the window runs asked before it was left since its document loaded. */
 	get confirmsLeaving(): boolean {
-		return this.#running().some((page) => page.confirmsLeaving);
+		return [...this.#pages.values()].some((page) => page.confirmsLeaving);
 	}
 
 	/**
 	 * Runs the leave check of every page the window runs, as before Desktop quits, the window closes,
 	 * or the window shows another Session or version: a page that asks before it is left stays as it
-	 * is, and the others unload, the Peek's page ending the Peek. An unloaded page loads again shortly
-	 * where the layout shows it, unless the window leaves first. Resolves the contents whose pages ask.
+	 * is, and the others unload. An unloaded page loads again shortly where the layout shows it, unless
+	 * the window leaves first. Resolves the contents whose pages ask.
 	 */
 	async leaveAll(): Promise<string[]> {
 		const asking: string[] = [];
@@ -427,15 +386,6 @@ export class DesktopWebPages {
 			if (await this.unload(contentId)) this.#leftAll.add(contentId);
 			else asking.push(contentId);
 		});
-		const peek = this.#peek;
-		const peekPage = peek?.page;
-		if (peek !== null && peekPage !== null && peekPage !== undefined) {
-			const leaving = peekPage.unload().then((left) => {
-				if (!left) asking.push(peekPage.contentId);
-				else this.#endPeek(peek, 'closed');
-			});
-			checks.push(leaving);
-		}
 		await Promise.all(checks);
 		return asking;
 	}
@@ -453,15 +403,7 @@ export class DesktopWebPages {
 	allowAgentPages(allowed: boolean): void {
 		this.#agentPages = allowed;
 		if (allowed) return;
-		for (const page of this.#running()) page.closeDebugConnection();
-	}
-
-	/**
-	 * Lets `registrar` name the window's Peek pages from now on, or nothing for null: a Peek opens its
-	 * page only once the Server named it.
-	 */
-	followPeeks(registrar: PeekRegistrar | null): void {
-		this.#registrar = registrar;
+		for (const page of this.#pages.values()) page.closeDebugConnection();
 	}
 
 	/**
@@ -494,8 +436,8 @@ export class DesktopWebPages {
 	}
 
 	/**
-	 * Tells `listener` whether the window holds a page or a Peek now, then each change of that, which
-	 * the page host runs for; null stops telling.
+	 * Tells `listener` whether the window holds a page now, then each change of that, which the page
+	 * host runs for; null stops telling.
 	 */
 	followDemand(listener: ((demanded: boolean) => void) | null): void {
 		this.#demandListener = listener;
@@ -503,8 +445,8 @@ export class DesktopWebPages {
 	}
 
 	/**
-	 * Tells `listener` the remote machines of the window's pages and its Peek now, then each change of
-	 * them, for which the page host runs their fronts; null stops telling.
+	 * Tells `listener` the remote machines of the window's pages now, then each change of them, for
+	 * which the page host runs their fronts; null stops telling.
 	 */
 	followMachines(listener: ((machines: readonly string[]) => void) | null): void {
 		this.#machinesListener = listener;
@@ -518,12 +460,7 @@ export class DesktopWebPages {
 	routeMachine(machine: string, route: DesktopWebPageRoute | null): void {
 		if (route === null) this.#routes.delete(machine);
 		else this.#routes.set(machine, route);
-		for (const page of this.#running()) if (page.machine === machine) page.route(route);
-	}
-
-	/** The Server ended the Peek's page, as it does when the page host leaves. */
-	endPeek(): void {
-		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
+		for (const page of this.#pages.values()) if (page.machine === machine) page.route(route);
 	}
 
 	/**
@@ -534,8 +471,6 @@ export class DesktopWebPages {
 		this.#reportListener = listener;
 		this.#reported.clear();
 		for (const contentId of this.#catalog.keys()) this.#report(contentId);
-		const peekPage = this.#peek?.page;
-		if (peekPage !== undefined && peekPage !== null) this.#report(peekPage.contentId);
 	}
 
 	#receive(message: DesktopWebPagesRendererMessage): void {
@@ -559,19 +494,13 @@ export class DesktopWebPages {
 				return;
 			}
 			case 'desktop-web-page-download-dismissed':
-				for (const page of this.#running()) page.dismissDownload(message.downloadId);
+				for (const page of this.#pages.values()) page.dismissDownload(message.downloadId);
 				return;
 			case 'desktop-web-page-download-reveal-requested': {
 				const download = this.#downloads.get(message.downloadId);
 				if (download?.item.getState() === 'completed') shell.showItemInFolder(download.path);
 				return;
 			}
-			case 'desktop-web-peek-open-requested':
-				this.#openPeek(message);
-				return;
-			case 'desktop-web-peek-close-requested':
-				this.#closePeek(message.peekId, message.leave);
-				return;
 			case 'desktop-web-profile-clear-requested':
 				this.#clearLogins(message);
 				return;
@@ -587,7 +516,7 @@ export class DesktopWebPages {
 				this.keepAll();
 				return;
 			case 'desktop-web-page-pick-requested': {
-				const page = this.#page(message.contentId);
+				const page = this.#pages.get(message.contentId);
 				if (page === undefined) {
 					this.#send({
 						contentId: message.contentId,
@@ -603,7 +532,7 @@ export class DesktopWebPages {
 				// Every request is answered, as the document waits for it before it sends the reference.
 				this.#send({
 					element:
-						this.#page(message.contentId)?.reference(message.pickId, message.presentationId) ??
+						this.#pages.get(message.contentId)?.reference(message.pickId, message.presentationId) ??
 						null,
 					referenceId: message.referenceId,
 					type: 'desktop-web-page-reference',
@@ -617,7 +546,7 @@ export class DesktopWebPages {
 	#receiveForPage(
 		message: Extract<DesktopWebPagesRendererMessage, { readonly contentId: string }>,
 	): void {
-		const page = this.#page(message.contentId);
+		const page = this.#pages.get(message.contentId);
 		if (page === undefined) {
 			// The menu that changes a page's profile gives the keyboard back when the page already ended.
 			const unloaded = this.#unloaded.get(message.contentId);
@@ -674,7 +603,6 @@ export class DesktopWebPages {
 
 	#catalogChanged(entries: readonly DesktopWebPageEntry[]): void {
 		this.#catalog = new Map(entries.map((entry) => [entry.contentId, entry]));
-		this.#adoptPeek();
 		for (const [contentId, page] of this.#pages) {
 			const entry = this.#catalog.get(contentId);
 			if (entry !== undefined && page.serves(entry)) continue;
@@ -693,7 +621,7 @@ export class DesktopWebPages {
 			if (!this.#catalog.has(contentId)) this.#reopenAt.delete(contentId);
 		}
 		for (const contentId of this.#reported.keys()) {
-			if (this.#reportable(contentId)) continue;
+			if (this.#catalog.has(contentId)) continue;
 			this.#reported.delete(contentId);
 			this.#reportListener?.forget(contentId);
 		}
@@ -718,7 +646,7 @@ export class DesktopWebPages {
 			page.place({ bounds, cornerRadius, covered, picture, popupBounds });
 			stack.push(page);
 		}
-		for (const page of this.#running()) {
+		for (const page of this.#pages.values()) {
 			if (!stack.includes(page)) page.place(null);
 		}
 		this.#stack = stack;
@@ -755,45 +683,22 @@ export class DesktopWebPages {
 
 	/** The page a slot shows: one that runs, else its content's, which opens now. */
 	#shownPage(contentId: string): DesktopWebPage | null {
-		const running = this.#page(contentId);
+		const running = this.#pages.get(contentId);
 		if (running !== undefined) return running;
 		const entry = this.#catalog.get(contentId);
 		if (entry === undefined || this.#unloaded.has(contentId)) return null;
 		return this.#open(entry);
 	}
 
-	/** The page of content `contentId`: a page of the layout, or the Peek's. */
-	#page(contentId: string): DesktopWebPage | undefined {
-		const peekPage = this.#peek?.page;
-		return this.#pages.get(contentId) ?? (peekPage?.contentId === contentId ? peekPage : undefined);
-	}
-
-	/** Every page that runs: the layout's, then the Peek's. */
-	#running(): DesktopWebPage[] {
-		const peekPage = this.#peek?.page;
-		const pages = [...this.#pages.values()];
-		return peekPage === undefined || peekPage === null ? pages : [...pages, peekPage];
-	}
-
 	#open(entry: DesktopWebPageEntry): DesktopWebPage | null {
 		const sessionName = this.#sessionName;
 		if (sessionName === null || this.#clearing.has(loginsKey(entry.profile))) return null;
 		const url = this.#reopenAt.get(entry.contentId) ?? entry.url;
-		const page = this.#create(sessionName, entry, url, false);
-		this.#reopenAt.delete(entry.contentId);
-		this.#pages.set(entry.contentId, page);
-		return page;
-	}
-
-	#create(
-		sessionName: string,
-		entry: DesktopWebPageEntry,
-		url: string | undefined,
-		peek: boolean,
-	): DesktopWebPage {
-		const page = new DesktopWebPage(this.#window, this.#host, sessionName, entry, url, peek);
+		const page = new DesktopWebPage(this.#window, this.#host, sessionName, entry, url);
 		if (entry.profile.kind === 'temporary') this.#temporaryPartitions.add(page.partition);
 		page.route(this.#routes.get(entry.machine) ?? null);
+		this.#reopenAt.delete(entry.contentId);
+		this.#pages.set(entry.contentId, page);
 		return page;
 	}
 
@@ -807,7 +712,6 @@ export class DesktopWebPages {
 	}
 
 	#closeAll(): void {
-		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
 		// The pages leave with the catalog, so none of them reports as not loaded.
 		this.#catalog = new Map();
 		for (const contentId of this.#reported.keys()) this.#reportListener?.forget(contentId);
@@ -850,128 +754,17 @@ export class DesktopWebPages {
 		}
 	}
 
-	/**
-	 * Opens the window's Peek, which replaces the one before without its leave check, as the document
-	 * checks first: the Server names its page, which opens then.
-	 */
-	#openPeek(request: PeekRequest): void {
-		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
-		const registrar = this.#registrar;
-		if (registrar === null || this.#sessionName === null) {
-			this.#send({ peekId: request.peekId, reason: 'refused', type: 'desktop-web-peek-ended' });
-			return;
-		}
-		const peek: Peek = { leaving: false, page: null, peekId: request.peekId, registrar, request };
-		this.#peek = peek;
-		// The page host starts for the Peek before it is asked to register it.
-		this.#demandChanged();
-		const { clientId, machine, opener, profile, url } = request;
-		registrar.register({ clientId, machine, opener, profile, url }).then(
-			(named) => this.#peekNamed(peek, named),
-			() => this.#peekNamed(peek, null),
-		);
-	}
-
-	/** The Server named the Peek's page, or named none: the page opens while the Peek is open. */
-	#peekNamed(
-		peek: Peek,
-		named: { readonly contentId: string; readonly profile: DesktopWebPageProfile } | null,
-	): void {
-		const sessionName = this.#sessionName;
-		if (named !== null && (this.#peek !== peek || sessionName === null)) {
-			// The Peek closed while the Server named its page, which never opens.
-			peek.registrar.end(named.contentId);
-		}
-		if (this.#peek !== peek) return;
-		if (named === null || sessionName === null) {
-			this.#endPeek(peek, 'refused');
-			return;
-		}
-		const { machine, url } = peek.request;
-		const entry = { contentId: named.contentId, machine, profile: named.profile, url };
-		peek.page = this.#create(sessionName, entry, url, true);
-		this.#send({
-			contentId: named.contentId,
-			peekId: peek.peekId,
-			type: 'desktop-web-peek-opened',
-		});
-		// The layout may have taken the page in while the Server named it.
-		this.#adoptPeek();
-		this.#layout();
-		this.#report(named.contentId);
-	}
-
-	/**
-	 * Moves the Peek's page into the layout once the catalog lists it: the same instance shows there,
-	 * without loading again. An entry the instance cannot serve ends the Peek.
-	 */
-	#adoptPeek(): void {
-		const peek = this.#peek;
-		const page = peek?.page ?? null;
-		const entry = page === null ? undefined : this.#catalog.get(page.contentId);
-		if (peek === null || page === null || entry === undefined) return;
-		if (!page.serves(entry)) {
-			this.#endPeek(peek, 'closed');
-			return;
-		}
-		this.#pages.set(entry.contentId, page);
-		page.adopted();
-		this.#endPeek(peek, 'adopted');
-	}
-
-	/**
-	 * Closes the Peek `peekId` with its page's leave check, unless the person chose to leave it: a
-	 * page that asks before it is left keeps the Peek open.
-	 */
-	#closePeek(peekId: number, leave: boolean): void {
-		const peek = this.#peek;
-		if (peek === null || peek.peekId !== peekId) return;
-		const page = peek.page;
-		if (page === null || leave) {
-			this.#endPeek(peek, 'closed');
-			return;
-		}
-		if (peek.leaving) return;
-		peek.leaving = true;
-		page.unload().then(
-			(left) => {
-				peek.leaving = false;
-				if (this.#peek !== peek) return;
-				if (left) this.#endPeek(peek, 'closed');
-				else this.#send({ peekId, type: 'desktop-web-peek-confirms-leaving' });
-			},
-			() => {
-				peek.leaving = false;
-			},
-		);
-	}
-
-	/** Ends the Peek `peek`, its page with it unless that entered the layout. */
-	#endPeek(peek: Peek, reason: 'adopted' | 'closed' | 'refused'): void {
-		if (this.#peek !== peek) return;
-		this.#peek = null;
-		const page = peek.page;
-		if (page !== null && reason !== 'adopted') {
-			this.#close(page);
-			peek.registrar.end(page.contentId);
-			this.#clearTemporaryPartitions();
-		}
-		this.#send({ peekId: peek.peekId, reason, type: 'desktop-web-peek-ended' });
-		this.#demandChanged();
-	}
-
 	#demandChanged(): void {
 		this.#machinesChanged();
-		const demanded = this.#catalog.size > 0 || this.#peek !== null;
+		const demanded = this.#catalog.size > 0;
 		if (demanded === this.#demanded) return;
 		this.#demanded = demanded;
 		this.#demandListener?.(demanded);
 	}
 
-	/** Tells the page host the remote machines of the catalog's contents and the Peek, if they changed. */
+	/** Tells the page host the remote machines of the catalog's contents, if they changed. */
 	#machinesChanged(): void {
 		const machines = new Set([...this.#catalog.values()].map((entry) => entry.machine));
-		if (this.#peek !== null) machines.add(this.#peek.request.machine);
 		machines.delete('local');
 		const sorted = [...machines].sort();
 		if (
@@ -984,14 +777,9 @@ export class DesktopWebPages {
 		this.#machinesListener?.(sorted);
 	}
 
-	/** Whether the page host reports content `contentId`: a content of the catalog, or the Peek's. */
-	#reportable(contentId: string): boolean {
-		return this.#catalog.has(contentId) || this.#peek?.page?.contentId === contentId;
-	}
-
 	/** The partitions of the pages that run. */
 	#openPartitions(): string[] {
-		return this.#running().map((page) => page.partition);
+		return [...this.#pages.values()].map((page) => page.partition);
 	}
 
 	/**
@@ -1010,7 +798,7 @@ export class DesktopWebPages {
 			return;
 		}
 		this.#clearing.add(key);
-		const using = this.#running().filter((page) => loginsKey(page.profile) === key);
+		const using = [...this.#pages.values()].filter((page) => loginsKey(page.profile) === key);
 		const partitions = this.#openPartitions();
 		const reopen: (() => void)[] = [];
 		const clear = async (): Promise<ClearOutcome> => {
@@ -1036,24 +824,15 @@ export class DesktopWebPages {
 	}
 
 	/**
-	 * Closes `page` to load it again at its address when what this returns runs: as its content's
-	 * page where the layout shows it, or as the Peek's while the Peek stays open.
+	 * Closes `page` to load it again at its address, where the layout shows it, when what this returns
+	 * runs.
 	 */
 	#closeToReopen(page: DesktopWebPage): () => void {
-		const { address, contentId, machine, profile } = page;
+		const { address, contentId } = page;
 		const sessionName = this.#sessionName;
-		const peek = this.#peek;
-		const peeked = peek !== null && peek.page === page;
 		this.#close(page);
 		return () => {
 			if (sessionName === null || this.#sessionName !== sessionName) return;
-			if (peeked) {
-				if (this.#peek !== peek || peek.page !== page) return;
-				const url = address ?? peek.request.url;
-				peek.page = this.#create(sessionName, { contentId, machine, profile, url }, url, true);
-				this.#report(contentId);
-				return;
-			}
 			if (address !== undefined && this.#catalog.has(contentId) && !this.#pages.has(contentId)) {
 				this.#reopenAt.set(contentId, address);
 			}
@@ -1063,11 +842,10 @@ export class DesktopWebPages {
 	/** What the page host reports of content `contentId`: one without a page is not loaded. */
 	#hostReport(contentId: string): PageHostReport {
 		return (
-			this.#page(contentId)?.hostReport() ?? {
+			this.#pages.get(contentId)?.hostReport() ?? {
 				confirmsLeaving: false,
 				contentId,
 				debugConnection: false,
-				peek: false,
 				shows: null,
 				state: { kind: 'placed' },
 			}
@@ -1077,7 +855,7 @@ export class DesktopWebPages {
 	/** Tells the page host's listener what changed of content `contentId`, if anything did. */
 	#report(contentId: string): void {
 		const listener = this.#reportListener;
-		if (listener === null || !this.#reportable(contentId)) return;
+		if (listener === null || !this.#catalog.has(contentId)) return;
 		const report = this.#hostReport(contentId);
 		const text = JSON.stringify(report);
 		if (this.#reported.get(contentId) === text) return;
@@ -1088,7 +866,7 @@ export class DesktopWebPages {
 	/** A Temporary instance keeps nothing once no content of the catalog and no page uses it. */
 	#clearTemporaryPartitions(): void {
 		const sessionName = this.#sessionName;
-		const used = new Set(this.#running().map((page) => page.partition));
+		const used = new Set(this.#openPartitions());
 		for (const entry of this.#catalog.values()) {
 			if (sessionName !== null && entry.profile.kind === 'temporary') {
 				used.add(pagePartition(sessionName, entry.profile, entry.machine));
@@ -1133,8 +911,6 @@ export class DesktopWebPages {
 	#detach(): void {
 		const attachment = this.#document;
 		if (attachment === null) return;
-		// The Peek is its document's, which the next one never shows.
-		if (this.#peek !== null) this.#endPeek(this.#peek, 'closed');
 		attachment.open = false;
 		attachment.port.close();
 		this.#document = null;

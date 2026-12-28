@@ -3,8 +3,9 @@ import { z } from 'zod';
 /**
  * The lines `orchbee --desktop-pages` writes, as `apps/orchbee/docs/desktop-pages.md` gives them:
  * the operations, unloads and reloads of the page host's inbox, in the shapes `workbench.page-host`
- * (OBWP 91/92) hands them over, whether the process is the page host, what became of a Peek page,
- * how each remote machine's pages reach the network, and what became of a port on a machine.
+ * (OBWP 91/92) hands them over, whether the process is the page host, how each remote machine's pages
+ * reach the network, and what became of a port on a machine. The answers to a Peek's registration are
+ * missing, as this window registers none.
  */
 
 const ElementSchema = z.number().int().positive();
@@ -65,13 +66,6 @@ const PageOperationSchema = z.discriminatedUnion('kind', [
 	}),
 ]);
 
-/** The profile the Server settled for a Peek page: a new Temporary instance gets its own. */
-const PageProfileSchema = z.discriminatedUnion('kind', [
-	z.strictObject({ kind: z.literal('default') }),
-	z.strictObject({ kind: z.literal('named'), profileId: IdSchema }),
-	z.strictObject({ kind: z.literal('temporary'), temporaryId: IdSchema }),
-]);
-
 export const PageHostLineSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ attached: z.boolean(), kind: z.literal('host'), version: z.literal(1) }),
 	/** Whether Agents may use pages: while they may not, no page keeps or opens a debug connection. */
@@ -99,18 +93,6 @@ export const PageHostLineSchema = z.discriminatedUnion('kind', [
 		contentId: IdSchema,
 		kind: z.literal('reload'),
 		reloadId: IdSchema,
-		version: z.literal(1),
-	}),
-	z.strictObject({
-		contentId: IdSchema,
-		kind: z.literal('peek-registered'),
-		profile: PageProfileSchema,
-		request: z.number().int().positive(),
-		version: z.literal(1),
-	}),
-	z.strictObject({
-		kind: z.literal('peek-refused'),
-		request: z.number().int().positive(),
 		version: z.literal(1),
 	}),
 	/**

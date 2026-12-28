@@ -2,7 +2,6 @@ import {
 	createTypedActionRuntime,
 	type ActionExecution,
 	type ActionInvocationSource,
-	type ActionResult,
 	type ActionRuntime,
 	type ActionScope,
 } from '@orchbee/actions';
@@ -37,7 +36,7 @@ import type { WorkbenchWebContents } from '../types/workbench-web-contents';
 import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
 import { createWebPageAddressOpening } from '../web-pages/createWebPageAddressOpening';
-import type { WorkbenchTerminalPage, WorkbenchWebPeekView } from '../web-pages/useWorkbenchWebPeek';
+import type { OpenTerminalPage } from '../web-pages/FloatingPageOpener';
 import { findWorkbenchProcessesPage } from './findWorkbenchProcessesPage';
 import { ProcessesPageKeeper } from './ProcessesPageKeeper';
 import { registerProcessesPageActions } from './registerProcessesPageActions';
@@ -53,8 +52,8 @@ interface UseWorkbenchProcessesPagesOptions {
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	/** Opens an address in the system browser; absent where the window has none. */
 	readonly openExternal: ((url: string) => void) | undefined;
-	/** Shows a terminal's page over the layout; null where the window shows no pages. */
-	readonly openPage: WorkbenchWebPeekView['openPage'];
+	/** Shows the page of an address a terminal serves; null where the window shows no pages. */
+	readonly openPage: OpenTerminalPage | null;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** What runs in the Session's terminals; absent where the Session does not list it. */
@@ -82,10 +81,6 @@ interface WorkbenchProcessesPages {
 	/** Opens the shown Workspace's page, or goes to it; absent where the Session has none. */
 	readonly openShown: ((source: ActionInvocationSource) => void) | undefined;
 }
-
-const COMPLETED: ActionResult<void> = { kind: 'completed' };
-const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
-const PAGE_REFUSED: ActionResult<void> = { failure: { code: 'peek-refused' }, kind: 'failed' };
 
 const PORT_ACTIONS = {
 	forward: WORKBENCH_ACTION_IDS.forwardPort,
@@ -142,22 +137,6 @@ export function useWorkbenchProcessesPages({
 		[actionRuntime],
 	);
 	const showsPages = openPage !== null;
-	const openInPeek = useMemoizedFn(
-		async (page: WorkbenchTerminalPage): Promise<ActionResult<void>> => {
-			const opening = await openPage?.(page);
-			switch (opening?.kind) {
-				case 'opened':
-					return COMPLETED;
-				// The person stayed on the page the Peek showed, or opened another meanwhile.
-				case 'withdrawn':
-					return CANCELLED;
-				case 'busy':
-				case 'refused':
-				case undefined:
-					return PAGE_REFUSED;
-			}
-		},
-	);
 	React.useEffect(() => {
 		if (processes === undefined) return undefined;
 		const registrations = [
@@ -177,7 +156,7 @@ export function useWorkbenchProcessesPages({
 					webContents === undefined || webPages === null
 						? null
 						: createWebPageAddressOpening(projectWorkspaceRuntime, webContents, webPages),
-				openPage: showsPages ? openInPeek : null,
+				openPage,
 				processes,
 				scope,
 				terminals: terminals.getSnapshot,
@@ -192,11 +171,10 @@ export function useWorkbenchProcessesPages({
 		beginTerminalHandover,
 		floatingWindows,
 		openExternal,
-		openInPeek,
+		openPage,
 		processes,
 		projectWorkspaceRuntime,
 		scope,
-		showsPages,
 		terminals,
 		typedRuntime,
 		webContents,

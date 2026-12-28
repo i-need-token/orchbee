@@ -6,7 +6,6 @@ import type { WorkbenchMachineConnections } from './workbench-other-machines';
 import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
 import type {
 	WorkbenchBrowserProfiles,
-	WorkbenchWebContentOpener,
 	WorkbenchWebContentProfileChoice,
 } from './workbench-web-contents';
 
@@ -125,11 +124,6 @@ export interface WorkbenchWebPageState {
 	readonly canGoBack: boolean;
 	readonly canGoForward: boolean;
 	readonly card: WorkbenchWebPageCard | null;
-	/**
-	 * Whether the page asks before it is left: it asked in its current load, or, for the window's
-	 * Peek page, Desktop foresees that it would.
-	 */
-	readonly confirmsLeaving: boolean;
 	/** Whether the page's debug connection is open, through which programs may control it. */
 	readonly debugConnection: boolean;
 	/** The dialog of the topmost of the page and its popup that shows one. */
@@ -236,9 +230,7 @@ export type WorkbenchWebPageReference =
  * What Desktop tells the window about a page, besides its state: the page took the keyboard, a key
  * the window keeps was pressed in it, it asked to open an address as a new page, as a link to a new
  * window does, or a pick of one of its elements ended, with the element picked or none, as when the
- * person ended it, the page navigated, or something covered it. And of the window's Peek: Desktop
- * named its page, the page asks before it is left, which closing it did not, or the Peek ended, its
- * page moved into the layout, closed, or never named.
+ * person ended it, the page navigated, or something covered it.
  */
 export type WorkbenchWebPageEvent =
 	| { readonly contentId: string; readonly kind: 'focused' }
@@ -255,36 +247,7 @@ export type WorkbenchWebPageEvent =
 			readonly contentId: string;
 			readonly kind: 'pick-ended';
 			readonly picked: WorkbenchWebPagePicked | null;
-	  }
-	| { readonly contentId: string; readonly kind: 'peek-opened'; readonly peekId: number }
-	| { readonly kind: 'peek-confirms-leaving'; readonly peekId: number }
-	| {
-			readonly kind: 'peek-ended';
-			readonly peekId: number;
-			readonly reason: 'adopted' | 'closed' | 'refused';
 	  };
-
-/** A page to show in this window's Peek: its address, machine and profile, and what opened it. */
-export interface WorkbenchWebPeekRequest {
-	/** The machine its `localhost` and LAN names resolve on: `local` or a saved machine. */
-	readonly machine: string;
-	readonly opener?: WorkbenchWebContentOpener | undefined;
-	readonly profile: WorkbenchWebContentProfileChoice;
-	readonly url: string;
-}
-
-/** How a request to show a page in the window's Peek ended. */
-export type WorkbenchWebPeekOpening =
-	| { readonly contentId: string; readonly kind: 'opened' }
-	/** The person uses the Peek, which a Peek an Agent asks for never replaces. */
-	| { readonly kind: 'busy' }
-	/** Desktop could not open the page. */
-	| { readonly kind: 'refused' }
-	/**
-	 * The Peek it would replace asks before its page is left and the person stayed, or a later request
-	 * took its place, or the window stopped showing Peeks.
-	 */
-	| { readonly kind: 'withdrawn' };
 
 export type WorkbenchWebPageNavigation =
 	| { readonly kind: 'back' | 'forward' | 'reload' | 'stop' }
@@ -407,7 +370,7 @@ export interface WorkbenchWebPageReferences {
 export interface WorkbenchWebPageHost {
 	/**
 	 * Does what a page's close key does: closes the popup over the page, else what the window's close
-	 * key closes, which is its Peek first and then the page.
+	 * key closes.
 	 */
 	readonly closeByKey: (contentId: string) => void;
 	readonly commands: WorkbenchWebPageCommands;
@@ -480,11 +443,6 @@ export interface WorkbenchWebPages {
 	) => Promise<WorkbenchWebPageLoginsCleared>;
 	/** Closes the page's debug connection, which ends its programs' connections and voids its token. */
 	readonly closeDebugConnection: (contentId: string) => void;
-	/**
-	 * Closes a Peek once its page agrees to be left, or at once with `leave`. A page that asks before
-	 * it is left stays; Desktop then says so, else that the Peek ended.
-	 */
-	readonly closePeek: (peekId: number, leave: boolean) => void;
 	readonly closePopup: (contentId: string, popupId: number) => void;
 	readonly endFind: (contentId: string) => void;
 	readonly find: (
@@ -505,11 +463,6 @@ export interface WorkbenchWebPages {
 	readonly layout: (slots: readonly WorkbenchWebPageSlot[]) => void;
 	readonly listen: (listener: (event: WorkbenchWebPageEvent) => void) => () => void;
 	readonly navigate: (contentId: string, navigation: WorkbenchWebPageNavigation) => void;
-	/**
-	 * Opens a page in this window's Peek, a new one Desktop never replaces itself; the Peek's number,
-	 * which Desktop's word on it names.
-	 */
-	readonly openPeek: (request: WorkbenchWebPeekRequest) => number;
 	/** Has the person pick an element of a page, which takes the keyboard until the pick ends. */
 	readonly pick: (contentId: string) => void;
 	/** The number of an element picked in a page, made for the Agent of the terminal `presentationId`. */

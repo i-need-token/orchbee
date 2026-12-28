@@ -5,7 +5,6 @@ import * as React from 'react';
 import {
 	webPageAddress,
 	type PanelWebContent,
-	type PanelWebProfile,
 } from '../workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchMachineMark } from '../../types/workbench-other-machines';
@@ -35,34 +34,30 @@ import styles from './WorkbenchPanelPage.module.css';
 interface WorkbenchPanelPageProps {
 	/** Whether the page takes the keyboard, as the focused Panel's content of the shown Tab does. */
 	readonly autoFocus: boolean;
-	/** What the address bar shows between Pick Element and `⋯`, as the Peek's buttons. */
-	readonly buttons?: React.ReactNode;
-	readonly content: Pick<PanelWebContent, 'contentId' | 'machine' | 'title' | 'url'>;
+	/** What the address bar shows between Pick Element and `⋯`. */
+	readonly buttons: React.ReactNode;
+	readonly content: PanelWebContent;
 	/** Whether the Panel draws over its body, as its drop zone and Move to menu do. */
 	readonly covered: boolean;
-	/** What the address bar shows after `⋯`, as the Peek's Close button. */
-	readonly end?: React.ReactNode;
+	/** What the address bar shows after `⋯`, as the Panel's Close button. */
+	readonly end: React.ReactNode;
 	readonly host: WorkbenchWebPageHost;
 	/** The page's Change machine, where the Session changes its machine. */
 	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	/** The machine mark of the page's address bar; absent where it names no machine. */
 	readonly mark: WorkbenchMachineMark | undefined;
 	/** What the page's place offers while it has no address yet. */
-	readonly offer?: React.ReactNode;
+	readonly offer: React.ReactNode;
 	/** Closes the page, as its card's Close button does. */
 	readonly onClose: () => void;
 	/** The page took the keyboard, as a press in it does, which reaches no element of the window. */
 	readonly onFocused: () => void;
-	/** The rows of the Panel that holds the page, which its `⋯` ends with; absent for the Peek's. */
-	readonly panelMenu?: WebPagePanelMenu | undefined;
-	/** The page's profile, which its Profile button shows; absent for a page that has no button. */
-	readonly profile: PanelWebProfile | undefined;
+	/** The rows of the Panel that holds the page, which its `⋯` ends with. */
+	readonly panelMenu: WebPagePanelMenu;
 	/** Whether the Panel shows its Tab, which a Tab being replaced does not. */
 	readonly shown: boolean;
 	/** What the address bar shows before Back, as the page's grip. */
-	readonly start?: React.ReactNode;
-	/** Whether the address bar is a Panel's title bar. */
-	readonly titleBar?: boolean;
+	readonly start: React.ReactNode;
 }
 
 interface FindState {
@@ -104,10 +99,8 @@ export function WorkbenchPanelPage({
 	onClose,
 	onFocused: onPageFocused,
 	panelMenu,
-	profile,
 	shown,
 	start,
-	titleBar = false,
 }: WorkbenchPanelPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { contentId } = content;
@@ -275,14 +268,14 @@ export function WorkbenchPanelPage({
 		);
 	const { profiles } = host;
 	const profileMenu =
-		profiles === undefined || profile === undefined
+		profiles === undefined
 			? null
 			: (leaving: WebPageMenuLeaving) => (
 					<WebPageProfileMenu
 						contentId={contentId}
 						leaving={leaving}
 						open={profileMenuOpen}
-						profile={profile}
+						profile={content.profile}
 						profiles={profiles}
 						onOpenChange={setProfileMenuOpen}
 					/>
@@ -320,7 +313,6 @@ export function WorkbenchPanelPage({
 				profileMenu={profileMenu}
 				start={start}
 				state={state}
-				titleBar={titleBar}
 				onFind={() => onCommand('find')}
 				onProfileMenu={profileMenu === null ? undefined : () => setProfileMenuOpen(true)}
 			/>

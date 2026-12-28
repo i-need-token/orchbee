@@ -51,7 +51,6 @@ describe('a Workspace view read', () => {
 			],
 			fileBar: { visibility: 'unknown' },
 			focus: { kind: 'area', terminalContextId: fixtureContextId(1) },
-			peek: { state: 'unknown' },
 			shown: true,
 			window: null,
 		});
@@ -61,7 +60,6 @@ describe('a Workspace view read', () => {
 			floating: null,
 			hiddenAreas: new Set(),
 			maximizedArea: fixtureContextId(1),
-			peek: null,
 			size: { height: 800, width: 1200 },
 		}));
 		expect(readServerWorkspaceView(runtime, fixtureWorkspaceId(1), view)).toMatchObject({

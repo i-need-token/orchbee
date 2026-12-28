@@ -109,7 +109,7 @@ export interface DesktopServerClientApplicationOptions {
 	 * computer's other Clients share, so one of them raises each Agent state.
 	 */
 	readonly notificationClaims: DesktopNotificationClaims;
-	/** The Session's page host, which runs operations on the window's pages and names its Peek pages. */
+	/** The Session's page host, which runs operations on the window's pages. */
 	readonly pagesProcess: Pick<DesktopPagesProcess, 'follow'>;
 	/** Appends one record to the daily diagnostic log; text values must be tokens. */
 	readonly recordEvent: DesktopDiagnosticRecorder;

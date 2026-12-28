@@ -154,7 +154,7 @@ export interface WorkbenchTerminalLinkOtherWay {
 	readonly onlyOn: string | null;
 }
 
-/** How the web addresses a terminal shows open in the window: in its Peek or in the system browser. */
+/** How the web addresses a terminal shows open: as a page in the window or in the system browser. */
 interface WorkbenchTerminalWebLinks {
 	/** Opens a followed web address; it settles cancelled once the signal aborts. */
 	readonly open: (
@@ -233,7 +233,7 @@ export interface WorkbenchTerminalSurfaceProps {
 	 */
 	readonly restoreTerminal?: ((directory: 'home' | 'saved') => Promise<void>) | undefined;
 	/**
-	 * Opens the web addresses the terminal shows in the window, in its Peek or the system browser as
+	 * Opens the web addresses the terminal shows, as pages in the window or in the system browser, as
 	 * the person's setting says. Absent in a window that shows no pages, where they open as the
 	 * terminal's own links do; its presence as the terminal starts decides.
 	 */

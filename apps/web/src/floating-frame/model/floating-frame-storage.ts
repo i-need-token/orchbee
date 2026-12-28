@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { FILE_RECORD_WORKSPACE_SHAPE, type FileRecordStorage } from '../../file-session';
-import type { FloatingFrameBox } from './floatingFrameCover';
+import type { FloatingFrameBox } from './floating-frame-regions';
 import {
 	FLOATING_FRAME_PIP_CORNERS,
 	FLOATING_FRAME_PIP_MINIMUM_HEIGHT,

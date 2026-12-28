@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { FLOATING_FRAME_HANDLES, type FloatingFrameHandle } from '../floating-frame-box';
-import type { FloatingFrameBox, FloatingFrameRegions } from '../floatingFrameCover';
+import type { FloatingFrameBox, FloatingFrameRegions } from '../floating-frame-regions';
 import {
 	FLOATING_FRAME_PIP_CORNERS,
 	floatingFramePipBox,

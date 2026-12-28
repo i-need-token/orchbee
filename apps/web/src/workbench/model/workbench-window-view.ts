@@ -36,11 +36,6 @@ export interface WorkbenchWindowView {
 	readonly hiddenAreas: ReadonlySet<string>;
 	/** The docked Area maximized over the others; null for none. */
 	readonly maximizedArea: string | null;
-	/**
-	 * The page the window's Peek shows over the layout: its content once Desktop named it, null before;
-	 * null for no Peek.
-	 */
-	readonly peek: { readonly contentId: string | null } | null;
 	/** The window's size in CSS pixels. */
 	readonly size: { readonly height: number; readonly width: number };
 }

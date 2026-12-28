@@ -39,16 +39,6 @@ type Reason = Extract<ServerClientViewOutcome, { readonly kind: 'rejected' }>['r
 type RatioIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'set-split-ratio' }>;
 type PeekIntent = Extract<ServerClientViewControl['intent'], { readonly kind: 'peek' }>;
 
-/**
- * Why the Peek did not show the page: the person uses the Peek; Desktop could not open the page; or
- * the request was withdrawn, as by a later one.
- */
-const PEEK_REFUSALS = {
-	busy: 'peek-busy',
-	refused: 'target-unavailable',
-	withdrawn: 'interrupted',
-} as const satisfies Readonly<Record<'busy' | 'refused' | 'withdrawn', Reason>>;
-
 interface Answer {
 	readonly outcome: ServerClientViewOutcome;
 	/** The view the outcome was observed in; null sends the window's view when the answer leaves. */
@@ -59,8 +49,6 @@ interface Answer {
 export interface BoundServerClientView {
 	/** Binds a view the window showed to the Server's record of it, as the TUI binds a command. */
 	bind(sample: ServerClientViewSample): Promise<ServerClientViewBinding>;
-	/** The Server's name for this window's record, once it named one; null where it named none. */
-	clientId(): Promise<string | null>;
 	dispose(): void;
 	/** What the window shows now, or null while that is not settled enough to report. */
 	sample(): ServerClientViewSample | null;
@@ -72,8 +60,8 @@ export interface BoundServerClientView {
  * window reports itself ready throughout and answers a control once the change is drawn: after React
  * commits what the runtime now holds. A view that stopped, as one whose answer did not come in time on a
  * busy computer, is followed by another under a new record, so that one lost answer does not cut the
- * window off from links, Agents' pages and the CLI. Returns null when the connection holds no lane for
- * the first view.
+ * window off from the CLI and the configured commands. Returns null when the connection holds no lane
+ * for the first view.
  */
 export function bindServerClientView({
 	areaCommands = false,
@@ -184,11 +172,12 @@ export function bindServerClientView({
 		};
 	};
 	/**
-	 * Shows the page an Agent asked for in this window's Peek, over whatever the window shows, and
-	 * answers once Desktop named it; a Peek the person uses stays, and the answer says it is busy.
+	 * Opens the page that the command line or the TUI of an earlier release asks this window's Peek for.
+	 * The window has none any more: the page joins the shown Workspace's floating window, and the answer
+	 * names it as a Peek's did.
 	 */
 	const peek = async ({ machine, opener, profile, url }: PeekIntent): Promise<Answer> => {
-		const opening = runtime.openPeek({
+		const opening = runtime.openRequestedPage({
 			machine,
 			profile,
 			url,
@@ -197,15 +186,11 @@ export function bindServerClientView({
 		if (opening === null) {
 			return { outcome: { kind: 'rejected', reason: 'projection-unavailable' }, view: null };
 		}
-		const opened = await opening;
-		if (opened.kind === 'opened') {
-			// Desktop names the page, which the protocol takes only as a content's identity.
-			const contentId = WorkbenchContentIdSchema.safeParse(opened.contentId);
-			return contentId.success
-				? { outcome: { contentId: contentId.data, kind: 'peek-opened' }, view: null }
-				: { outcome: { kind: 'rejected', reason: 'target-unavailable' }, view: null };
-		}
-		return { outcome: { kind: 'rejected', reason: PEEK_REFUSALS[opened.kind] }, view: null };
+		// The protocol takes the page only as a content's identity.
+		const contentId = WorkbenchContentIdSchema.safeParse(await opening);
+		return contentId.success
+			? { outcome: { contentId: contentId.data, kind: 'peek-opened' }, view: null }
+			: { outcome: { kind: 'rejected', reason: 'target-unavailable' }, view: null };
 	};
 	const execute = async ({
 		intent,
@@ -377,12 +362,6 @@ export function bindServerClientView({
 	return {
 		bind: (shown) =>
 			(clientView ?? publish())?.bind(shown) ?? Promise.resolve({ kind: 'unavailable' }),
-		clientId: async () => {
-			const named = (await clientView?.clientId()) ?? null;
-			if (named !== null) return disposed ? null : named;
-			// What asks for the record does not wait out the pause before the next view.
-			return (await (clientView ?? publish())?.clientId()) ?? null;
-		},
 		dispose: () => {
 			if (disposed) return;
 			disposed = true;
@@ -448,7 +427,7 @@ function watchHeldElsewhere(
 
 /**
  * Where a navigation intent asks the window to look; null for what this window does not run yet. A
- * Peek moves nothing of the layout, so it is no navigation.
+ * page asked for goes nowhere in the window, so it is no navigation.
  */
 function navigationTarget(intent: ServerClientViewControl['intent']): WorkbenchClientTarget | null {
 	switch (intent.kind) {

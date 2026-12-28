@@ -2,9 +2,9 @@ import type {
 	FloatingFrameBox,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
-	FloatingFramePipPlace,
 	FloatingFramePipPosition,
 	FloatingFramePipSize,
+	FloatingFrameRegionElements,
 } from '../../floating-frame';
 
 /**
@@ -23,7 +23,7 @@ export interface WorkbenchFloatingFrame {
  * Where that frame lays itself out: picture-in-picture the same for every Workspace, the open frame
  * where its own Workspace left it.
  */
-export interface WorkbenchFloatingFrameLayout extends FloatingFramePipPlace {
+export interface WorkbenchFloatingFrameLayout {
 	/** Whether the keys are in the layout beside the open frame, which shows quieter meanwhile. */
 	readonly inactive: boolean;
 	/**
@@ -40,6 +40,11 @@ export interface WorkbenchFloatingFrameLayout extends FloatingFramePipPlace {
 	readonly openBox: FloatingFrameBox | null;
 	/** The box picture-in-picture last left to make room for what it lay over, from which it glides. */
 	readonly pipGlideFrom: FloatingFrameBox | null;
+	/** Where a drag or a resize left picture-in-picture; null places it where it first stands. */
+	readonly pipPosition: FloatingFramePipPosition | null;
+	/** How large a resize left picture-in-picture; null lets the terminal area's size decide. */
+	readonly pipSize: FloatingFramePipSize | null;
+	readonly regions: FloatingFrameRegionElements;
 	/** Keeps where and how large a resize left picture-in-picture. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/**

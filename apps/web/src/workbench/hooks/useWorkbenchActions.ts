@@ -180,9 +180,8 @@ interface WorkbenchActions {
 		source: ActionInvocationSource,
 	) => boolean;
 	/**
-	 * Does what the close key does: closes the window's Peek, wherever the keys are, else the view of
-	 * its own that shows over the layout, else what the Area with the window's keys shows; whether
-	 * there was anything to close.
+	 * Does what the close key does: closes the window's own view that shows over the layout, else what
+	 * the Area with the window's keys shows; whether there was anything to close.
 	 */
 	readonly closeShown: (source: ActionInvocationSource) => boolean;
 	readonly scope: ActionScope;
@@ -766,7 +765,6 @@ export function useWorkbenchActions({
 			);
 			return true;
 		};
-		if (close(WORKBENCH_ACTION_IDS.closeWebPeek)) return true;
 		const ownView = ownViewInFront();
 		return ownView === null
 			? close(WORKBENCH_ACTION_IDS.closeActiveTerminal)

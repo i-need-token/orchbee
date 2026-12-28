@@ -22,7 +22,6 @@ import {
 	workbenchWebPageReferenceCopyInput,
 	workbenchWebPageReferenceSendInput,
 	type WorkbenchActionCatalog,
-	type WorkbenchWebPeekMoveInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchWebPagePicked, WorkbenchWebPages } from '../types/workbench-web-pages';
 
@@ -43,10 +42,8 @@ interface RegisterWebPageReferenceActionsOptions {
 		picked: WorkbenchWebPagePicked,
 		element: number | null,
 	) => string | null;
-	/** Whether the window holds the page, in a Panel or its Peek. */
+	/** Whether the window holds the page. */
 	readonly holds: (contentId: string) => boolean;
-	/** Whether the page is the one the window's Peek shows. */
-	readonly inPeek: (contentId: string) => boolean;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	/** Shows the Agent's terminal and gives it the keyboard; false where the shown Workspace lacks it. */
@@ -62,7 +59,7 @@ const ENABLED: ActionAvailability = { kind: 'enabled' };
 const DISABLED: ActionAvailability = { kind: 'disabled' };
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
-/** The page or the Agent's terminal is gone, or the Peek's page did not move. */
+/** The page or the Agent's terminal is gone. */
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 /** The Agent takes no reference now, so nothing was typed into its terminal. */
 const NOT_TAKEN: ActionResult<void> = { code: 'reference-not-taken', kind: 'blocked' };
@@ -132,17 +129,15 @@ async function awaitInsertion(
 /**
  * A reference to an element the person picked in a page: Send Reference types it into the input of
  * an Agent of the shown Workspace, with no Enter, only while the Agent takes one, as checked before
- * anything moves and again right before it types. The Peek's page first moves into the Panel beside
- * that Agent; then the Agent's terminal shows and takes the keyboard, and the reference goes in as a
- * paste of it with a space after, so the person goes on writing. The page chose the reference's
- * words, so to an Agent that may ask something meanwhile it goes as one bracketed paste or not at
- * all. Copy Reference copies one made before, whatever became of its page.
+ * its terminal shows and again right before it types. The Agent's terminal takes the keyboard, and the
+ * reference goes in as a paste of it with a space after, so the person goes on writing. The page chose
+ * the reference's words, so to an Agent that may ask something meanwhile it goes as one bracketed
+ * paste or not at all. Copy Reference copies one made before, whatever became of its page.
  */
 export function registerWebPageReferenceActions({
 	clipboard,
 	format,
 	holds,
-	inPeek,
 	runtime,
 	scope,
 	show,
@@ -174,17 +169,6 @@ export function registerWebPageReferenceActions({
 						if (reference === null) return SCOPE_CHANGED;
 						if (context.signal.aborted) return { kind: 'cancelled' };
 						if (way(presentationId) === null) return NOT_TAKEN;
-						// The page goes beside the Agent first, so the person sees both the page and the input.
-						if (inPeek(contentId)) {
-							// The Peek registers its move itself, which only the runtime all parts share runs.
-							const beside: WorkbenchWebPeekMoveInput = { terminal: presentationId, to: 'beside' };
-							const moved = await runtime.execute(WORKBENCH_ACTION_IDS.moveWebPeek, beside, {
-								scope,
-								source: context.source,
-							}).completion;
-							if (moved.kind === 'cancelled') return { kind: 'cancelled' };
-							if (moved.kind !== 'completed') return SCOPE_CHANGED;
-						}
 						if (!show(presentationId)) return SCOPE_CHANGED;
 						const text = `${reference} `;
 						const find = (typed: WorkbenchTerminalTextInput): PreparedActionInvocation | null =>

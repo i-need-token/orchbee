@@ -25,10 +25,10 @@ const FLOATING_MODES = {
 
 /**
  * What this window shows of a Workspace, as a Client view read asks: the Tab each Area of Tabs shows,
- * where the keys are, how much of each Area a person sees, how the floating window stands, the File
- * Bar, and the page the window's Peek shows over it, which shows only over the Workspace shown and
- * reads unknown until Desktop named its page. What the mounted Workbench does not tell reads unknown.
- * Null for a Workspace the window does not list, and for a view the protocol would refuse.
+ * where the keys are, how much of each Area a person sees, how the floating window stands, and the
+ * File Bar. It names no Peek, which only the windows of earlier releases have. What the mounted
+ * Workbench does not tell reads unknown. Null for a Workspace the window does not list, and for a view
+ * the protocol would refuse.
  */
 export function readServerWorkspaceView(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -50,24 +50,13 @@ export function readServerWorkspaceView(
 			visibility: fileBarVisibility,
 		},
 		focus: focusOf(shown, window, areas, view.selection?.terminalContextId),
-		peek: peekView(shown, window),
+		peek: { state: 'none' },
 		shown,
 		window: window === null ? null : { ...window.size, unit: 'pixel' },
 		workbenchRevision: view.workbenchRevision,
 		workspaceId,
 	});
 	return parsed.success ? parsed.data : null;
-}
-
-/** The page the window's Peek shows over the Workspace shown, by its content once Desktop named it. */
-function peekView(shown: boolean, window: WorkbenchWindowView | null) {
-	if (!shown) return { state: 'none' };
-	if (window === null) return { state: 'unknown' };
-	const { peek } = window;
-	if (peek === null) return { state: 'none' };
-	return peek.contentId === null
-		? { state: 'unknown' }
-		: { contentId: peek.contentId, state: 'shown' };
 }
 
 /** Where the keys are: in the File Bar, else in the Area the view names; nowhere in a Workspace not shown. */
@@ -102,20 +91,19 @@ function areaView(area: WorkbenchShownArea, window: WorkbenchWindowView | null) 
 }
 
 /**
- * How much of an Area a person sees: the Peek covers the docked layout and the floating window, which
- * covers the docked layout until it shrinks to picture in picture. A view this window alone holds
- * covers the floating window's Area while it shows in front of it.
+ * How much of an Area a person sees: the floating window covers the docked layout until it shrinks to
+ * picture in picture. A view this window alone holds covers the floating window's Area while it shows
+ * in front of it.
  */
 function visibility(area: WorkbenchShownArea, window: WorkbenchWindowView | null) {
 	if (window === null) return 'unknown';
-	const { floating, peek } = window;
+	const { floating } = window;
 	if (area.floating) {
 		if (floating?.areaId !== area.terminalContextId) return 'unknown';
-		return peek !== null || !floating.showsArea ? 'covered' : 'visible';
+		return floating.showsArea ? 'visible' : 'covered';
 	}
 	if (window.hiddenAreas.has(area.terminalContextId)) return 'hidden';
-	const covered = peek !== null || (floating !== null && floating.mode !== 'pip');
-	return covered ? 'covered' : 'visible';
+	return floating !== null && floating.mode !== 'pip' ? 'covered' : 'visible';
 }
 
 /** How the floating window that holds the Area stands; a Workspace has one, so it stacks over none. */

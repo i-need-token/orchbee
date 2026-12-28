@@ -15,7 +15,6 @@ import type {
 	WorkbenchWebPageStill,
 	WorkbenchWebPages,
 	WorkbenchWebPagesSnapshot,
-	WorkbenchWebPeekRequest,
 } from '../../workbench';
 
 type CatalogMessage = Extract<
@@ -30,31 +29,6 @@ type StillMessage = Extract<
 	DesktopWebPagesMainMessage,
 	{ readonly type: 'desktop-web-page-still' }
 >;
-
-type PeekOpenMessage = Extract<
-	DesktopWebPagesRendererMessage,
-	{ readonly type: 'desktop-web-peek-open-requested' }
->;
-
-/** A Peek this document opened that has not ended: its page once Main named it, and whether Main knows of it. */
-interface OpenPeek {
-	contentId: string | null;
-	sent: boolean;
-}
-
-/** What a Peek's profile tells Main, without the absent identity of a new Temporary instance. */
-function peekProfile(profile: WorkbenchWebPeekRequest['profile']): PeekOpenMessage['profile'] {
-	switch (profile.kind) {
-		case 'default':
-			return { kind: 'default' };
-		case 'named':
-			return { kind: 'named', profileId: profile.profileId };
-		case 'temporary':
-			return profile.temporaryId === undefined
-				? { kind: 'temporary' }
-				: { kind: 'temporary', temporaryId: profile.temporaryId };
-	}
-}
 
 const EMPTY: WorkbenchWebPagesSnapshot = {
 	found: new Map(),
@@ -80,17 +54,13 @@ function stillSource({ bytes, type }: NonNullable<StillMessage['image']>): Promi
  * This document's web-pages port. Main runs the Session's web pages beside the window and lays each
  * over the place the window shows it in; the window sends the catalog of pages, where it shows them
  * and the keys it keeps, and Main reports each page's state, stills, keys and focus. The catalog,
- * layout and keys go only when they change. A Peek's page is no page of the catalog: Main has the
- * Server name it for this window's record there, and what the window knew of it goes when it ends,
- * unless it entered the layout.
+ * layout and keys go only when they change.
  */
 export class DesktopWebPagesClient implements WorkbenchWebPages {
 	/** The contents of the catalog last sent. */
 	#catalogued: ReadonlySet<string> = new Set();
 	/** Each clear of a profile's sign-ins Main has not answered yet, by the document's number for it. */
 	readonly #clears = new Map<number, (cleared: WorkbenchWebPageLoginsCleared) => void>();
-	/** This window's record at the Server, which a Peek names; null where the window has none. */
-	#clientId: (() => Promise<string | null>) | null = null;
 	#disposed = false;
 	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
 	/**
@@ -101,14 +71,12 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	readonly #listeners = new Set<() => void>();
 	/** Each leave check of every page Main has not answered yet, by the document's number for it. */
 	readonly #leaves = new Map<number, (asking: readonly string[]) => void>();
-	readonly #peeks = new Map<number, OpenPeek>();
 	readonly #port: MessagePort;
 	/** Each reference to a picked element Main has not answered yet, by the document's number for it. */
 	readonly #references = new Map<number, (reference: WorkbenchWebPageReference) => void>();
 	readonly #sent = new Map<string, string>();
 	#lastClearId = 0;
 	#lastLeaveId = 0;
-	#lastPeekId = 0;
 	#lastReferenceId = 0;
 	#snapshot = EMPTY;
 	/** The newest still Main sent for each page, which an earlier one still reading never replaces. */
@@ -130,11 +98,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#forgetUnshown();
 	}
 
-	/** Names this window's record at the Server, which each Peek it opens from now on names. */
-	bindClient(clientId: () => Promise<string | null>): void {
-		this.#clientId = clientId;
-	}
-
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
@@ -144,16 +107,15 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#leaves.clear();
 		for (const settle of this.#references.values()) settle({ kind: 'unanswered' });
 		this.#references.clear();
-		this.#peeks.clear();
 		this.#events.clear();
 		this.#listeners.clear();
 		this.#port.close();
 	}
 
 	/**
-	 * Runs the leave check of every page the window runs, the Peek's included, before the window shows
-	 * another Session: resolves the contents whose pages ask before they are left, while the others
-	 * unload until `stay`, or shortly by themselves. A document that ends first resolves none.
+	 * Runs the leave check of every page the window runs, before the window shows another Session:
+	 * resolves the contents whose pages ask before they are left, while the others unload until `stay`,
+	 * or shortly by themselves. A document that ends first resolves none.
 	 */
 	leaveAll(): Promise<readonly string[]> {
 		if (this.#disposed) return Promise.resolve([]);
@@ -235,18 +197,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		this.#send({ contentId, type: 'desktop-web-page-debug-connection-close-requested' });
 	};
 
-	readonly closePeek = (peekId: number, leave: boolean): void => {
-		const peek = this.#peeks.get(peekId);
-		if (peek === undefined) return;
-		if (peek.sent) {
-			this.#send({ leave, peekId, type: 'desktop-web-peek-close-requested' });
-			return;
-		}
-		// Main never heard of it, so nothing needs leaving; it ends as Main would end it.
-		this.#peeks.delete(peekId);
-		queueMicrotask(() => this.#emit({ kind: 'peek-ended', peekId, reason: 'closed' }));
-	};
-
 	readonly closePopup = (contentId: string, popupId: number): void => {
 		this.#send({ contentId, popupId, type: 'desktop-web-page-popup-close-requested' });
 	};
@@ -312,44 +262,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					: { kind: navigation.kind },
 			type: 'desktop-web-page-navigation-requested',
 		});
-	};
-
-	readonly openPeek = (request: WorkbenchWebPeekRequest): number => {
-		this.#lastPeekId += 1;
-		const peekId = this.#lastPeekId;
-		const peek: OpenPeek = { contentId: null, sent: false };
-		this.#peeks.set(peekId, peek);
-		const { machine, opener, profile, url } = request;
-		const refuse = (): void => {
-			if (this.#disposed || this.#peeks.get(peekId) !== peek) return;
-			this.#peeks.delete(peekId);
-			this.#emit({ kind: 'peek-ended', peekId, reason: 'refused' });
-		};
-		void (this.#clientId?.() ?? Promise.resolve(null)).then((clientId) => {
-			if (this.#disposed || this.#peeks.get(peekId) !== peek) return;
-			if (clientId === null) {
-				refuse();
-				return;
-			}
-			peek.sent = true;
-			this.#send({
-				clientId,
-				machine,
-				peekId,
-				profile: peekProfile(profile),
-				type: 'desktop-web-peek-open-requested',
-				url,
-				...(opener === undefined
-					? {}
-					: {
-							opener:
-								opener.kind === 'page'
-									? { contentId: opener.contentId, kind: 'page' }
-									: { kind: 'terminal', presentationId: opener.presentationId },
-						}),
-			});
-		}, refuse);
-		return peekId;
 	};
 
 	readonly pick = (contentId: string): void => {
@@ -418,10 +330,9 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 		for (const listener of this.#events) listener(event);
 	}
 
-	/** Lets go of what the window knew of pages neither the catalog nor a Peek holds any more. */
+	/** Lets go of what the window knew of pages the catalog holds no more. */
 	#forgetUnshown(): void {
-		const kept = new Set(this.#catalogued);
-		for (const { contentId } of this.#peeks.values()) if (contentId !== null) kept.add(contentId);
+		const kept = this.#catalogued;
 		for (const contentId of this.#stillIds.keys()) {
 			if (!kept.has(contentId)) this.#stillIds.delete(contentId);
 		}
@@ -454,7 +365,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 					canGoBack: message.canGoBack,
 					canGoForward: message.canGoForward,
 					card: message.card,
-					confirmsLeaving: message.confirmsLeaving,
 					debugConnection: message.debugConnection,
 					dialog: message.dialog,
 					downloads: message.downloads,
@@ -528,24 +438,6 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 				settle(message.contentIds);
 				return;
 			}
-			case 'desktop-web-peek-opened': {
-				const peek = this.#peeks.get(message.peekId);
-				if (peek === undefined) return;
-				peek.contentId = message.contentId;
-				this.#emit({ contentId: message.contentId, kind: 'peek-opened', peekId: message.peekId });
-				return;
-			}
-			case 'desktop-web-peek-confirms-leaving':
-				if (this.#peeks.has(message.peekId)) {
-					this.#emit({ kind: 'peek-confirms-leaving', peekId: message.peekId });
-				}
-				return;
-			case 'desktop-web-peek-ended':
-				if (!this.#peeks.delete(message.peekId)) return;
-				// A page that entered the layout is the catalog's now; any other goes with its Peek.
-				this.#forgetUnshown();
-				this.#emit({ kind: 'peek-ended', peekId: message.peekId, reason: message.reason });
-				return;
 			case 'desktop-web-page-pick-ended':
 				this.#emit({
 					contentId: message.contentId,

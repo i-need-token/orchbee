@@ -43,8 +43,7 @@ import {
 } from '../utils/workbench-focus-dom';
 import { pipCornersByPreference } from '../utils/workbench-pip-corners';
 
-/** What lies over the layout: the frame itself, and the Peek above it. */
-const IN_FRONT = '[data-slot="floating-frame"], [data-slot="workbench-web-peek-layer"]';
+const FRAME = '[data-slot="floating-frame"]';
 
 const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 
@@ -328,7 +327,7 @@ export function useWorkbenchFloatingFrame({
 	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
 		const root = rootReference.current;
 		if (frame?.getMode().kind !== 'open' || root === null) return false;
-		if (!(target instanceof Element) || target.closest(IN_FRONT) !== null) return false;
+		if (!(target instanceof Element) || target.closest(FRAME) !== null) return false;
 		if (resolveWorkbenchFocusRegionFromTarget(target) === null) return false;
 		return isMostlyUnderWorkbenchFloatingFrame(root, target.closest(PANEL) ?? target);
 	});

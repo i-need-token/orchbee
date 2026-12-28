@@ -73,7 +73,6 @@ export const WORKBENCH_ACTION_IDS = {
 	clearBrowserProfileSignIns: 'workbench.browser-profile.sign-ins.clear',
 	clearBrowserProfileSignInsConfirmed: 'workbench.browser-profile.sign-ins.clear-confirmed',
 	closeWebPageDebugConnection: 'workbench.web-page.debug-connection.close',
-	closeWebPeek: 'workbench.web-peek.close',
 	copyWebPageReference: 'workbench.web-page.reference.copy',
 	copyWebPageUrl: 'workbench.web-page.copy-url',
 	createBrowserProfile: 'workbench.browser-profile.create',
@@ -81,7 +80,6 @@ export const WORKBENCH_ACTION_IDS = {
 	deleteBrowserProfile: 'workbench.browser-profile.delete',
 	goBackWebPage: 'workbench.web-page.go-back',
 	goForwardWebPage: 'workbench.web-page.go-forward',
-	moveWebPeek: 'workbench.web-peek.move',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	openProcessesPage: 'workbench.processes-page.open',
 	turnProcessesPage: 'workbench.processes-page.turn',
@@ -560,16 +558,6 @@ export type WorkbenchWebPageCreateInput =
 	/** A new Tab at the end of the Area of Tabs, such as the floating window's. */
 	| { readonly kind: 'in-area'; readonly terminalContextId: string };
 
-/**
- * Where the window's Peek moves its page into the shown Workspace: beside the Panel of the terminal
- * that opened it, or of the terminal `terminal` names, into a new Tab after that terminal's, into the
- * Workspace's floating window, or to the place a drag dropped it.
- */
-export type WorkbenchWebPeekMoveInput =
-	| { readonly terminal?: string | undefined; readonly to: 'beside' | 'new-tab' }
-	| { readonly to: 'float' }
-	| { readonly destination: WorkbenchContentDestination; readonly to: 'place' };
-
 /** A web page and the machine it is to run on: `local` or a saved machine. */
 export interface WorkbenchWebPageMachineInput extends WorkbenchWebPageInput {
 	readonly machine: string;
@@ -797,8 +785,6 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignIns]: ActionSignature<WorkbenchBrowserProfileSignInsInput>;
 	readonly [WORKBENCH_ACTION_IDS.clearBrowserProfileSignInsConfirmed]: ActionSignature<WorkbenchBrowserProfileSignInsLeaveInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeWebPageDebugConnection]: ActionSignature<WorkbenchWebPageInput>;
-	/** Closes the window's Peek, once its page agrees to be left. */
-	readonly [WORKBENCH_ACTION_IDS.closeWebPeek]: ActionSignature<void>;
 	/** Copies a reference made to an element picked in a page, which may be gone since. */
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageReference]: ActionSignature<WorkbenchWebPageReferenceCopyInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyWebPageUrl]: ActionSignature<WorkbenchWebPageInput>;
@@ -810,8 +796,6 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.deleteBrowserProfile]: ActionSignature<WorkbenchBrowserProfileInput>;
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
-	/** Moves the page of the window's Peek into the shown Workspace, as the Peek's buttons do. */
-	readonly [WORKBENCH_ACTION_IDS.moveWebPeek]: ActionSignature<WorkbenchWebPeekMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchProcessesPageOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
@@ -1684,29 +1668,6 @@ export const workbenchWebPageReferenceSendInput: ActionInputValidation<Workbench
 				: { success: false, code: 'expected-web-page-reference-input' };
 		},
 	};
-
-export const workbenchWebPeekMoveInput: ActionInputValidation<WorkbenchWebPeekMoveInput> = {
-	name: 'WorkbenchWebPeekMoveInput',
-	parse: (input) => {
-		if (!isRecord(input)) return { success: false, code: 'expected-web-peek-move-input' };
-		const to = input['to'];
-		if (to === 'float') return { success: true, data: { to } };
-		if (to === 'place') {
-			const destination = parseContentDestination(input['destination']);
-			return destination === null
-				? { success: false, code: 'expected-web-peek-move-input' }
-				: { success: true, data: { destination, to } };
-		}
-		if (to !== 'beside' && to !== 'new-tab') {
-			return { success: false, code: 'expected-web-peek-move-input' };
-		}
-		const terminal = input['terminal'];
-		if (terminal === undefined) return { success: true, data: { to } };
-		return isId(terminal)
-			? { success: true, data: { terminal, to } }
-			: { success: false, code: 'expected-web-peek-move-input' };
-	},
-};
 
 export const workbenchWebPageMachineInput: ActionInputValidation<WorkbenchWebPageMachineInput> = {
 	name: 'WorkbenchWebPageMachineInput',

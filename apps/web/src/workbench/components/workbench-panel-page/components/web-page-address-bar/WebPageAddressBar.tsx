@@ -68,12 +68,12 @@ interface WebPageAddressBarProps {
 	/** Whether the address field takes the keyboard, as it does for a blank page that would. */
 	readonly autoFocus: boolean;
 	/** What the bar shows between the address field and `⋯`. */
-	readonly buttons?: React.ReactNode;
+	readonly buttons: React.ReactNode;
 	readonly contentId: string;
 	/** The address the page opens at; none for a blank page. */
 	readonly contentUrl: string | null;
 	/** What the bar shows after `⋯`, at its end. */
-	readonly end?: React.ReactNode;
+	readonly end: React.ReactNode;
 	/** Counts the requests that take the person into the address field, as a page key's. */
 	readonly focusRequest: number;
 	readonly host: WorkbenchWebPageHost;
@@ -84,14 +84,12 @@ interface WebPageAddressBarProps {
 	/** Opens the page's Profile menu, as `⋯`'s Profile row does; absent where the Session has none. */
 	readonly onProfileMenu: (() => void) | undefined;
 	/** The rows of the page's Panel, which end `⋯`. */
-	readonly panelMenu: WebPagePanelMenu | undefined;
+	readonly panelMenu: WebPagePanelMenu;
 	/** The page's Profile button with its menu, at the field's end after its machine. */
 	readonly profileMenu: ((leaving: WebPageMenuLeaving) => React.ReactElement) | null;
 	/** What the bar shows before Back, at its start. */
-	readonly start?: React.ReactNode;
+	readonly start: React.ReactNode;
 	readonly state: WorkbenchWebPageState | null;
-	/** Whether the bar is a Panel's title bar, as tall as every Panel's and level with them. */
-	readonly titleBar: boolean;
 }
 
 interface OpenedAddress {
@@ -126,7 +124,6 @@ export function WebPageAddressBar({
 	profileMenu,
 	start,
 	state,
-	titleBar,
 }: WebPageAddressBarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { commands, pages, platform } = host;
@@ -299,7 +296,7 @@ export function WebPageAddressBar({
 						]),
 				...rowsOf(['devtools', 'close-debug-connection']),
 			],
-			panelMenu?.entries ?? [],
+			panelMenu.entries,
 		];
 		return parts
 			.filter((part) => part.length > 0)
@@ -327,7 +324,7 @@ export function WebPageAddressBar({
 	/** As `⋯` closes: gives the keyboard to what the chosen row left it to. */
 	const leaveMenu = (): HTMLElement | boolean => {
 		// The Profile menu takes the keyboard from here, whenever this one lets go of it.
-		if (profileChosen.current || panelMenu?.tookKeys() === true) return false;
+		if (profileChosen.current || panelMenu.tookKeys()) return false;
 		if (findChosen.current) {
 			findChosen.current = false;
 			return false;
@@ -423,7 +420,6 @@ export function WebPageAddressBar({
 		<div
 			className={styles['root']}
 			data-slot='web-page-address-bar'
-			data-title-bar={titleBar || undefined}
 			ref={bar}
 			onContextMenu={notePress}
 		>
@@ -433,9 +429,9 @@ export function WebPageAddressBar({
 			{loading
 				? commandButton('stop', 'close', true)
 				: commandButton('reload', 'refresh', state !== null)}
-			{/* In a Panel's title bar the field is as tall as the bar's buttons, so that it keeps the room
-			    they keep to the sheet's edge above and to the bar's line below. */}
-			<InputGroup className={styles['field']} size={titleBar ? 'xs' : 'sm'}>
+			{/* The field is as tall as the bar's buttons, so that it keeps the room they keep to the sheet's
+			    edge above and to the bar's line below. */}
+			<InputGroup className={styles['field']} size='xs'>
 				<InputGroupInput
 					aria-describedby={invalid ? hintId : undefined}
 					aria-invalid={invalid || undefined}

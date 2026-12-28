@@ -23,14 +23,11 @@ import type {
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 import { registerWebPageActions, type WebPageCommandActionId } from './registerWebPageActions';
 import { webPageKeyLabel } from './web-page-shortcuts';
-import type { WebPeek } from './WebPeek';
 
 interface UseWebPageCommandsOptions {
 	readonly actionRuntime: ActionRuntime;
 	readonly machineMarks: WorkbenchMachineMarks | undefined;
 	readonly openExternal: ((url: string) => void) | undefined;
-	/** The window's Peek, whose page takes the same commands; null where the window shows none. */
-	readonly peek: WebPeek | null;
 	readonly platform: WorkbenchShortcutPlatform;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -105,7 +102,6 @@ export function useWebPageCommands({
 	actionRuntime,
 	machineMarks,
 	openExternal,
-	peek,
 	platform,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
@@ -119,9 +115,7 @@ export function useWebPageCommands({
 	);
 	const page = useMemoizedFn(
 		(contentId: string) =>
-			findWorkbenchWebPage(projectWorkspaceRuntime, contentId)?.content ??
-			peek?.page(contentId) ??
-			null,
+			findWorkbenchWebPage(projectWorkspaceRuntime, contentId)?.content ?? null,
 	);
 	React.useEffect(() => {
 		const registrations = registerWebPageActions({
@@ -137,14 +131,7 @@ export function useWebPageCommands({
 		};
 	}, [openExternal, page, scope, typedRuntime, webPages]);
 	/** The name of the machine a page runs on, as its mark writes it. */
-	const machineName = (contentId: string): string => {
-		const marked = machineMarks?.pages[contentId]?.name;
-		if (marked !== undefined) return marked;
-		const machine = peek?.page(contentId)?.machine;
-		return machine === undefined
-			? ''
-			: (machineMarks?.machines[machine]?.name ?? machine.slice(0, 8));
-	};
+	const machineName = (contentId: string): string => machineMarks?.pages[contentId]?.name ?? '';
 	/** One action's row from `source`; null while the action is hidden. */
 	const row = useMemoizedFn(
 		(

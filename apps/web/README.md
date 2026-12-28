@@ -376,8 +376,8 @@ tracking owns the surface, ordinary context intent stays terminal-owned; Shift e
 that intent to the product. The projected surface captures only the typed link target and its exact
 generation, revision, link epoch, row, and column when the Workbench menu opens. Every composition
 keeps URL activation within the `http`/`https`/`mailto` policy. Where the window shows web pages, an
-`http` or `https` address opens where `terminal.open_links` sends it, in the window's Peek or the
-system browser, on the terminal's machine; an address only that machine reaches opens in the Peek.
+`http` or `https` address opens where `terminal.open_links` sends it, as a page on the terminal's
+machine or in the system browser; an address only that machine reaches opens as a page.
 A detected file target opens in the file overlay where the window offers the File Bar, and stays
 inert elsewhere. A click without the modifier shows [what can be done with the
 link](docs/workbench.md#links), a copy of it among that, and leaves the keys with the terminal.

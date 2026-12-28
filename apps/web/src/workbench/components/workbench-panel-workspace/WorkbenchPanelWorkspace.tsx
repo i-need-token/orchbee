@@ -60,8 +60,8 @@ interface WorkbenchPanelWorkspaceProps {
 	/** Terminal file links, which open in the file overlay; absent where it is not offered. */
 	readonly terminalFileLinks?: WorkbenchPanelTerminalFileLinks | undefined;
 	/**
-	 * Terminal web links, which open in the window's Peek or the system browser; absent where the window
-	 * shows no pages.
+	 * Terminal web links, which open as pages in the window or in the system browser; absent where the
+	 * window shows no pages.
 	 */
 	readonly terminalWebLinks?: WorkbenchPanelTerminalWebLinks | undefined;
 	readonly terminalNotifications?: WorkbenchTerminalNotifications | undefined;

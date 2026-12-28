@@ -14,7 +14,6 @@ export {
 	floatingFrameClearOfFileBar,
 	floatingFrameKeptBox,
 	floatingFrameOpenBox,
-	floatingFrameRoom,
 	isMostlyUnderFloatingFrame,
 	moveFloatingFrame,
 	resizeFloatingFrame,
@@ -31,6 +30,7 @@ export {
 	resizeFloatingFramePip,
 } from './floating-frame-pip';
 export type { FloatingFramePipPosition, FloatingFramePipSize } from './floating-frame-pip';
+export type { FloatingFrameBox, FloatingFrameRegions } from './floating-frame-regions';
 export {
 	forgetFloatingFrameBoxes,
 	readFloatingFrameBoxes,
@@ -41,9 +41,3 @@ export {
 	writeFloatingFramePipSize,
 } from './floating-frame-storage';
 export type { FloatingFrameBoxes, FloatingFrameStorage } from './floating-frame-storage';
-export { floatingFrameCover } from './floatingFrameCover';
-export type {
-	FloatingFrameBox,
-	FloatingFrameCover,
-	FloatingFrameRegions,
-} from './floatingFrameCover';

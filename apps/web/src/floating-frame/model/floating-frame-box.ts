@@ -1,5 +1,5 @@
 import type { FloatingFrameTier } from './floating-frame-mode';
-import type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
+import type { FloatingFrameBox, FloatingFrameRegions } from './floating-frame-regions';
 
 /** How far inside what it stands over an open frame first stands, and expanded. */
 const OPEN_INSET = 24;
@@ -53,11 +53,10 @@ export function floatingFrameWithin(
 }
 
 /**
- * The room what opens over the layout by itself opens in: the terminal area, or beside a File Bar
- * among its Areas the largest part of it that the File Bar leaves free, where one has room for a
- * frame.
+ * The room a frame first opens in: the terminal area, or beside a File Bar among its Areas the largest
+ * part of it that the File Bar leaves free, where one has room for a frame.
  */
-export function floatingFrameRoom({ fileBar, terminal }: FloatingFrameRegions): FloatingFrameBox {
+function floatingFrameRoom({ fileBar, terminal }: FloatingFrameRegions): FloatingFrameBox {
 	if (fileBar === null) return terminal;
 	const right = fileBar.left + fileBar.width;
 	const bottom = fileBar.top + fileBar.height;

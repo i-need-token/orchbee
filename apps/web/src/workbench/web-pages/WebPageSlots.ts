@@ -11,10 +11,6 @@ import { isWorkbenchExclusiveFocusTarget } from '../utils/workbench-focus-dom';
 
 /** The floating window's layer, whose pages show over the docked Areas. */
 const FLOATING_WINDOW = '[data-slot="floating-frame-layer"]';
-/** The window's Peek, whose page shows over every Area and the floating window. */
-const PEEK = '[data-slot="workbench-web-peek"]';
-/** What holds a page above the docked Areas: the floating window or the Peek. */
-const RAISED = `${FLOATING_WINDOW}, ${PEEK}`;
 /** The floating window while it is picture-in-picture, which shows a picture of its pages. */
 const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 /** The floating window on its way into picture-in-picture or out of it, as its pages cannot follow. */
@@ -22,15 +18,13 @@ const MOVING_WINDOW = '[data-slot="floating-frame"][data-motion]';
 
 /**
  * The window's own layers that show over Panels: the floating window, the bar of a chosen link, which
- * stands past the edge of its Panel where that is narrow, the Peek and the layout it dims, Settings,
- * and what covers a Session that ended.
+ * stands past the edge of its Panel where that is narrow, Settings, and what covers a Session that
+ * ended.
  */
 const WINDOW_LAYERS = [
 	'[data-slot="floating-frame"]',
 	'[data-slot="floating-frame-edge"]',
 	'[data-slot="link-bar"]',
-	PEEK,
-	'[data-slot="workbench-web-peek-scrim"]',
 	'[data-slot="terminal-settings-surface"]',
 	'[data-slot="session-stopped"]',
 	'[data-slot="session-disconnected-status"]',
@@ -258,7 +252,8 @@ export class WebPageSlots {
 	readonly makeRoom = (contentId: string): void => {
 		const placement = this.#registrationOf(contentId)?.placement ?? null;
 		const small = this.#smallWindow();
-		if (small === null || placement === null || placement.element.closest(RAISED) !== null) return;
+		if (small === null || placement === null) return;
+		if (placement.element.closest(FLOATING_WINDOW) !== null) return;
 		const place = drawn(placement.element);
 		if (place === null || this.#shareBeside(place, placement, small) > 0) return;
 		this.#stepAside((at) => this.#shareBeside(place, placement, at));
@@ -408,7 +403,7 @@ export class WebPageSlots {
 				top: Math.round(box.top),
 			};
 			if (!picture) registration.laidOut = place;
-			const floating = element.closest(RAISED);
+			const floating = element.closest(FLOATING_WINDOW);
 			const besideSmall =
 				picture || floating !== null ? null : this.#besideSmallWindow(place, placement, small);
 			const beside = picture ? null : besideNotices(besideSmall ?? place, notices, besideSmall);
@@ -524,20 +519,15 @@ export class WebPageSlots {
 		return beside === null ? 0 : areaOf(beside) / areaOf(place);
 	}
 
-	/** Docked pages first, in the document's order, then the floating window's, then the Peek's. */
+	/** Docked pages first, in the document's order, then the floating window's. */
 	#compare(left: Shown, right: Shown): number {
-		const leftLayer = this.#layerOf(left.floating);
-		const rightLayer = this.#layerOf(right.floating);
-		if (leftLayer !== rightLayer) return leftLayer - rightLayer;
+		if ((left.floating === null) !== (right.floating === null)) {
+			return left.floating === null ? -1 : 1;
+		}
 		const position = left.element.compareDocumentPosition(right.element);
 		if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return -1;
 		if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return 1;
 		return 0;
-	}
-
-	#layerOf(floating: Element | null): number {
-		if (floating === null) return 0;
-		return floating.matches(PEEK) ? 2 : 1;
 	}
 
 	/**
@@ -582,8 +572,8 @@ export class WebPageSlots {
 			if (!overlaps(layer.box, box)) continue;
 			if (layer.element.contains(element) || element.contains(layer.element)) continue;
 			// What the document puts beside the application shows over all of it, and a window's own layer
-			// over every docked Area. Between the floating window and the Peek, the other one covers the page
-			// only where it is itself on top: at a rounded corner of the page's frame, the dimmed layout is.
+			// over every docked Area. Over a page of the floating window such a layer covers it only where it
+			// is itself on top, as a link's bar beneath the window is not.
 			if (layer.beside || floating === null) return true;
 			const top = this.#topAt(
 				(Math.max(layer.box.left, box.left) + Math.min(layer.box.right, box.right)) / 2,

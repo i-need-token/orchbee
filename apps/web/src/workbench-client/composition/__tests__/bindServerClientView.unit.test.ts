@@ -95,36 +95,43 @@ function openWindow(server: FakeServer) {
 	return view;
 }
 
+/** The Server's name for the record that holds what the window shows; null where it has none. */
+async function recordOf(view: ReturnType<typeof openWindow>): Promise<string | null> {
+	const sample = view.sample();
+	const binding = sample === null ? null : await view.bind(sample);
+	return binding?.kind === 'bound' ? binding.clientId : null;
+}
+
 afterEach(() => {
 	vi.useRealTimers();
 });
 
-// Without a record the window opens no link in its Peek and no command finds it, for as long as it lives.
+// Without a record no command finds the window, for as long as it lives.
 it('registers a window again after an answer that did not come in time', async () => {
 	vi.useFakeTimers();
 	const server = new FakeServer();
 	const view = openWindow(server);
-	await expect(view.clientId()).resolves.toBe(recordOn(1n));
+	await expect(recordOf(view)).resolves.toBe(recordOn(1n));
 
 	server.stalls = true;
 	server.commit(1n);
 	await vi.advanceTimersByTimeAsync(0);
 	expect(server.closed).toEqual([1n]);
-	// A link pressed while the Server still stands still opens nothing, and the next try waits longer.
-	await expect(view.clientId()).resolves.toBeNull();
+	// A command run while the Server still stands still finds no record, and the next try waits longer.
+	await expect(recordOf(view)).resolves.toBeNull();
 
 	server.stalls = false;
 	await vi.advanceTimersByTimeAsync(60_000);
 	const lane = server.opened.at(-1) ?? 0n;
 	expect(server.closed).not.toContain(lane);
-	await expect(view.clientId()).resolves.toBe(recordOn(lane));
+	await expect(recordOf(view)).resolves.toBe(recordOn(lane));
 
 	// What asks for the record right after a loss has the window registered at once.
 	server.stalls = true;
 	server.commit(lane);
 	await vi.advanceTimersByTimeAsync(0);
 	server.stalls = false;
-	await expect(view.clientId()).resolves.toBe(recordOn(lane + 1n));
+	await expect(recordOf(view)).resolves.toBe(recordOn(lane + 1n));
 
 	view.dispose();
 	await vi.advanceTimersByTimeAsync(60_000);

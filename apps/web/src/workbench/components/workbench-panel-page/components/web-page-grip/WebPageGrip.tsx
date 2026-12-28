@@ -4,24 +4,17 @@ import type * as React from 'react';
 
 import styles from './WebPageGrip.module.css';
 
-interface WebPageGripProps extends Pick<
-	React.DOMAttributes<HTMLElement>,
-	'onClick' | 'onMouseDown' | 'onPointerDown'
-> {
+interface WebPageGripProps {
 	/** Whether its drag is under way, over which its tooltip would lie. */
 	readonly dragging: boolean;
+	readonly onPointerDown: React.PointerEventHandler<HTMLElement>;
 }
 
 /**
  * The grip at the start of a page's address bar, which drags the page to another place of the
  * Workspace. It is the pointer's alone: from the keyboard, the bar's buttons and `⋯` move the page.
  */
-export function WebPageGrip({
-	dragging,
-	onClick,
-	onMouseDown,
-	onPointerDown,
-}: WebPageGripProps): React.ReactNode {
+export function WebPageGrip({ dragging, onPointerDown }: WebPageGripProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
 		<Tooltip disabled={dragging}>
@@ -31,8 +24,6 @@ export function WebPageGrip({
 						aria-hidden='true'
 						className={styles['grip']}
 						data-slot='web-page-grip'
-						onClick={onClick}
-						onMouseDown={onMouseDown}
 						onPointerDown={onPointerDown}
 					/>
 				}

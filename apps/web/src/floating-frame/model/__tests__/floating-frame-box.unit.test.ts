@@ -8,7 +8,7 @@ import {
 	isMostlyUnderFloatingFrame,
 } from '../floating-frame-box';
 import type { FloatingFrameTier } from '../floating-frame-mode';
-import type { FloatingFrameBox, FloatingFrameRegions } from '../floatingFrameCover';
+import type { FloatingFrameBox, FloatingFrameRegions } from '../floating-frame-regions';
 
 /** The row at the window's top, which a floating frame never enters. */
 const ROW = 36;
@@ -208,6 +208,37 @@ describe('open floating frame box', () => {
 			fc.property(heldArbitrary, ({ kept, regions }) => {
 				expect(floatingFrameOpenBox(regions, 'default', kept)).toEqual(kept);
 			}),
+		);
+	});
+
+	it('leaves a File Bar among the Areas clear wherever a part beside it has room', () => {
+		const place = fc.double({ max: 1, min: 0, noNaN: true });
+		const size = fc.double({ max: 1, min: 0.1, noNaN: true });
+		fc.assert(
+			fc.property(
+				fc.integer({ max: 3000, min: 816 }),
+				fc.integer({ max: 2000, min: 576 }),
+				fc.tuple(place, place, size, size),
+				(width, height, [x, y, across, down]) => {
+					const terminal = { height, left: 250, top: ROW, width };
+					// No more than half of the area each way, so that a part beside it always has room.
+					const bar = { height: (height / 2) * down, width: (width / 2) * across };
+					const fileBar = {
+						...bar,
+						left: terminal.left + (width - bar.width) * x,
+						top: terminal.top + (height - bar.height) * y,
+					};
+					const box = floatingFrameOpenBox(
+						{ dockedFileBar: fileBar, fileBar, sidebar: 250, terminal, width: 250 + width },
+						'default',
+						null,
+					);
+					const roomBeside =
+						Math.max(fileBar.left - 250, 250 + width - fileBar.left - fileBar.width) >= 408 ||
+						Math.max(fileBar.top - ROW, ROW + height - fileBar.top - fileBar.height) >= 288;
+					expect(shares(box, fileBar)).toBe(!roomBeside);
+				},
+			),
 		);
 	});
 });

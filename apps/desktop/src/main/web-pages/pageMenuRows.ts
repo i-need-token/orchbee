@@ -6,8 +6,8 @@ import type { PageSurface } from './PageSurface';
 
 /** Where a page's menu opens the address of a link or an image. */
 export interface PageMenuAddresses {
-	/** In a new Tab beside the page; null where the page stands in no Tab, as the Peek's. */
-	readonly openInNewTab: ((url: string) => void) | null;
+	/** In a new Tab beside the page. */
+	readonly openInNewTab: (url: string) => void;
 	readonly openInSystemBrowser: (url: string) => void;
 	/** Whether this computer's browser reaches the same place at the address as the page does. */
 	readonly reachableHere: (url: string) => boolean;
@@ -28,11 +28,9 @@ export function pageMenuRows(
 	{ openInNewTab, openInSystemBrowser, reachableHere }: PageMenuAddresses,
 ): readonly ContextMenuRows[] {
 	const { hasImageContents, linkURL, srcURL, x, y } = params;
-	const newTab = (label: typeof webPageMessages.openLinkInNewTab, url: string): ContextMenuRows =>
-		openInNewTab === null ? [] : [menus.row(label, () => openInNewTab(url))];
 	const link = isWebAddress(linkURL)
 		? [
-				...newTab(webPageMessages.openLinkInNewTab, linkURL),
+				menus.row(webPageMessages.openLinkInNewTab, () => openInNewTab(linkURL)),
 				menus.row(webPageMessages.openLinkInSystemBrowser, () => openInSystemBrowser(linkURL), {
 					enabled: reachableHere(linkURL),
 				}),
@@ -41,7 +39,9 @@ export function pageMenuRows(
 		: [];
 	const image = hasImageContents
 		? [
-				...(isWebAddress(srcURL) ? newTab(webPageMessages.openImageInNewTab, srcURL) : []),
+				...(isWebAddress(srcURL)
+					? [menus.row(webPageMessages.openImageInNewTab, () => openInNewTab(srcURL))]
+					: []),
 				menus.row(webPageMessages.copyImage, () => surface.contents.copyImageAt(x, y)),
 				...(isWebAddress(srcURL)
 					? [menus.row(webPageMessages.copyImageUrl, () => clipboard.writeText(srcURL))]

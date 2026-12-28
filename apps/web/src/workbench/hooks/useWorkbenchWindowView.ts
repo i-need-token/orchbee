@@ -17,22 +17,19 @@ interface UseWorkbenchWindowViewOptions {
 	readonly fileBarView: FileBarViewId | null;
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
-	/** The page the window's Peek shows now, by its content once Desktop named it; null for none. */
-	readonly peekPage: () => { readonly contentId: string | null } | null;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 }
 
 /**
  * Lets a read of the window learn what the mounted Workbench draws of the shown Workspace, as it
  * draws it when the read asks: the floating window where it stands, the docked Areas it keeps out of
- * view, the File Bar, and whether the Peek shows a page over them.
+ * view, and the File Bar.
  */
 export function useWorkbenchWindowView({
 	fileBarShown,
 	fileBarView,
 	floatingWindows,
 	hiddenDockedAreas,
-	peekPage,
 	runtime,
 }: UseWorkbenchWindowViewOptions): void {
 	React.useLayoutEffect(
@@ -50,14 +47,13 @@ export function useWorkbenchWindowView({
 					floating: floatingWindow(runtime, floatingWindows),
 					hiddenAreas: hiddenDockedAreas.getSnapshot(),
 					maximizedArea: hiddenDockedAreas.maximized(),
-					peek: peekPage(),
 					size: {
 						height: Math.round(globalThis.innerHeight),
 						width: Math.round(globalThis.innerWidth),
 					},
 				}),
 			),
-		[fileBarShown, fileBarView, floatingWindows, hiddenDockedAreas, peekPage, runtime],
+		[fileBarShown, fileBarView, floatingWindows, hiddenDockedAreas, runtime],
 	);
 }
 

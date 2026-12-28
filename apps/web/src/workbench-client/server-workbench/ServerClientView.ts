@@ -236,7 +236,7 @@ export class ServerClientView {
 	 * The Server's name for this window's record, once a Synchronize answered; null once publishing
 	 * stopped, which retires the record.
 	 */
-	async clientId(): Promise<string | null> {
+	async #recordId(): Promise<string | null> {
 		if (this.#clientId === null && !this.#stopped) {
 			await new Promise<void>((resolve) => {
 				this.#recordWaiters.add(resolve);
@@ -250,7 +250,7 @@ export class ServerClientView {
 	 * named this window's own record, which the reading leaves out; null where it did not answer.
 	 */
 	async heldElsewhere(): Promise<ReadonlySet<string> | null> {
-		const own = await this.clientId();
+		const own = await this.#recordId();
 		if (own === null) return null;
 		let request: ClientViewRequest;
 		try {

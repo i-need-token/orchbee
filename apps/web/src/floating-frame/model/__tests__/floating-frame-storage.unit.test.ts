@@ -10,7 +10,7 @@ import {
 	writeFloatingFramePipSize,
 } from '../floating-frame-storage';
 import type { FloatingFramePipPosition, FloatingFramePipSize } from '../floating-frame-pip';
-import type { FloatingFrameBox } from '../floatingFrameCover';
+import type { FloatingFrameBox } from '../floating-frame-regions';
 
 const STORED_POSITION: FloatingFramePipPosition = {
 	corner: 'top-left',

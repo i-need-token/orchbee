@@ -33,7 +33,7 @@ import type {
 import { portActivityKey, processActivityKey } from './activity-keys';
 import { localAddress, serviceAddress } from './service-address';
 import type { OpenWebPageAddress } from '../web-pages/createWebPageAddressOpening';
-import type { WorkbenchTerminalPage } from '../web-pages/useWorkbenchWebPeek';
+import type { OpenTerminalPage } from '../web-pages/FloatingPageOpener';
 import type { WorkbenchProcessesActivity } from './WorkbenchProcessesActivity';
 
 interface RegisterServiceActionsOptions {
@@ -43,8 +43,8 @@ interface RegisterServiceActionsOptions {
 	readonly openExternal: ((url: string) => void) | undefined;
 	/** Opens an address in a page of the layout; null where the window shows no pages. */
 	readonly openInPage: OpenWebPageAddress | null;
-	/** Shows a page over the layout; null where the window shows no pages. */
-	readonly openPage: ((page: WorkbenchTerminalPage) => Promise<ActionResult<void>>) | null;
+	/** Shows the page of an address a terminal serves; null where the window shows no pages. */
+	readonly openPage: OpenTerminalPage | null;
 	readonly processes: WorkbenchProcesses;
 	readonly scope: ActionScope;
 	/** Every terminal of the Session by the name the person finds it by. */
@@ -71,7 +71,7 @@ function away(machines: readonly WorkbenchProcessesMachine[], machine: string): 
  * What a person does with a service, a port or a process of a terminal. Each acts on what the latest
  * report lists under that very identity, so that nothing acts on a program that took over a port or
  * a process's number since the row was drawn, and on nothing of a machine that cannot be reached.
- * A service opens over the layout on its own machine, or in a page that offers it, else in the system
+ * A service opens as a page on its own machine, or in a page that offers it, else in the system
  * browser, which reaches another machine's port once this computer serves it too. Stopping one ends
  * what serves the port and leaves its terminal, and asks only where the terminal ends with it; ending
  * a process always asks, as it may hold what nobody saved. How a stop, an end or a forward goes shows
@@ -213,14 +213,13 @@ export function registerServiceActions({
 					execute: async (context, input) => {
 						const service = serviceOf(input);
 						if (service === null) return SCOPE_CHANGED;
-						context.markCommitted();
 						if (openPage !== null) {
 							const { machine, presentationId } = service;
-							return openPage({ machine, presentationId, url: serviceAddress(service) });
+							return openPage(context, { machine, presentationId, url: serviceAddress(service) });
 						}
-						return openExternal === undefined
-							? UNSUPPORTED
-							: openInSystemBrowser(openExternal, service);
+						if (openExternal === undefined) return UNSUPPORTED;
+						context.markCommitted();
+						return openInSystemBrowser(openExternal, service);
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.openService,

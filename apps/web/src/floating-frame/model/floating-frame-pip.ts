@@ -4,7 +4,7 @@ import {
 	resizeFloatingFrameBox,
 	type FloatingFrameHandle,
 } from './floating-frame-box';
-import type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
+import type { FloatingFrameBox, FloatingFrameRegions } from './floating-frame-regions';
 
 /** Picture-in-picture's width over its height. */
 const PIP_RATIO = 16 / 10;
