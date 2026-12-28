@@ -295,7 +295,6 @@ pub fn classify_web_outcome(
                     fallback,
                 }
             }
-            // A float is a new Area, which shows no page yet.
             None if existing
                 && revision == expected
                 && match destination {
@@ -307,8 +306,10 @@ pub fn classify_web_outcome(
                         terminal_context_id: target,
                         ..
                     } => target == &terminal_context_id,
-                    WorkbenchWebOpenDestination::Beside { .. } => true,
-                    WorkbenchWebOpenDestination::Float { .. } => false,
+                    // Neither names the Area it leads to: one beside the caller's, or the
+                    // Workspace's floating window.
+                    WorkbenchWebOpenDestination::Beside { .. }
+                    | WorkbenchWebOpenDestination::Float { .. } => true,
                 } =>
             {
                 Commit::WebContentExisting {

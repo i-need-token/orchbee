@@ -151,11 +151,11 @@ fn what_commits_nothing_answers_at_the_expected_revision() {
         classify(&beside, outcome("web-opened-existing", &at_expected)),
         "existing"
     );
-    // A new floating Area shows no page yet.
-    let adopt = command("web-open-adopt-peek-into-float");
+    // A Workspace's floating window may show the page already, as a docked Area may.
+    let float = command("web-open-adopt-peek-into-float");
     assert_eq!(
-        classify(&adopt, outcome("web-opened-existing", &at_expected)),
-        "incompatible"
+        classify(&float, outcome("web-opened-existing", &at_expected)),
+        "existing"
     );
 
     let delete = command("browser-profile-delete");
