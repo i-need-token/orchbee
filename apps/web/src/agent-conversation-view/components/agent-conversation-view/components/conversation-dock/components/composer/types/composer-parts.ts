@@ -65,6 +65,14 @@ export interface ComposerNote {
  */
 export type FilePlaces = Promise<readonly (string | null)[] | null>;
 
+/** A text of the conversation the next message quotes, which the box shows above what they type. */
+export interface ComposerQuote {
+	/** Unique among the quotes the box held while it showed. */
+	readonly key: number;
+	/** What is quoted, as it goes to the Agent but for the marks of a quote. */
+	readonly text: string;
+}
+
 /** A long text the person pasted, which the box holds as one piece apart from what they typed. */
 export interface ComposerPasted {
 	/** Unique among the pieces the box held while it showed. */

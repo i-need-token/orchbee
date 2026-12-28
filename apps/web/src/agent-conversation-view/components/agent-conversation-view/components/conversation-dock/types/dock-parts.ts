@@ -31,6 +31,10 @@ export interface ComposerHandle {
 	readonly rests: () => boolean;
 	/** Adds `text` to the end of the draft, a blank line after what the draft holds. */
 	readonly appendToDraft: (text: string) => void;
+	/** Whether the next message can quote what the person selected, as the box takes text. */
+	readonly takesQuotes: () => boolean;
+	/** Has the next message quote `text`, for the person to go on writing in the box. */
+	readonly addQuote: (text: string) => void;
 	/**
 	 * Says above the box what did not work, with the Agent's reason where it gave one; where that
 	 * names what stood in the way, `cause`, the line leaves once that is over.
@@ -76,6 +80,10 @@ export interface ConversationDockHandle {
 	readonly run: (action: DockShortcutAction) => boolean;
 	/** Moves focus to the input box; false where none takes text. */
 	readonly focusInput: () => boolean;
+	/** Whether the next message can quote what the person selected; false where no box takes text. */
+	readonly takesQuotes: () => boolean;
+	/** Has the next message quote `text`, for the person to go on writing in the input box. */
+	readonly addQuote: (text: string) => void;
 	/**
 	 * Says above the input box what did not work, with the Agent's reason where it gave one; where
 	 * that names what stood in the way, `cause`, the line leaves once that is over.

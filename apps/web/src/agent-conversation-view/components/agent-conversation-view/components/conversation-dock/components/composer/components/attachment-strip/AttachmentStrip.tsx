@@ -12,6 +12,7 @@ import { useState, type ReactNode } from 'react';
 import type { AgentConversationViewPorts } from '../../../../../../../../agent-conversation-view-ports';
 import type { ComposerAttachmentItem, ComposerPasted } from '../../types/composer-parts';
 import { lineCount } from '../../utils/composer-text';
+import { RemoveButton } from '../remove-button/RemoveButton';
 import styles from './AttachmentStrip.module.css';
 import { useAttachmentPicture } from './hooks/useAttachmentPicture';
 
@@ -68,28 +69,6 @@ function ItemName({ item }: { readonly item: ComposerAttachmentItem }): ReactNod
 				{item.name}
 			</TooltipTrigger>
 			<TooltipContent>{path}</TooltipContent>
-		</Tooltip>
-	);
-}
-
-/** The way to take one thing out of the next message, which its tooltip names. */
-function RemoveButton({
-	label,
-	onRemove,
-	tooltip,
-}: {
-	readonly label: string;
-	readonly onRemove: () => void;
-	readonly tooltip: string;
-}): ReactNode {
-	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={<Button aria-label={label} size='icon-xs' variant='ghost' onClick={onRemove} />}
-			>
-				<ProductIcon name='close' />
-			</TooltipTrigger>
-			<TooltipContent>{tooltip}</TooltipContent>
 		</Tooltip>
 	);
 }

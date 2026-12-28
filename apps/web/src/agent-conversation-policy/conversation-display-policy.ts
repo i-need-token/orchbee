@@ -81,6 +81,9 @@ export const CONVERSATION_LIMITS = {
 	changedFiles: 5,
 	/** A person's message, a notice or an error folds past this many lines. */
 	messageLines: 12,
+	/** A text a message quotes folds past this many lines, and past this many characters. */
+	quoteLines: 4,
+	quoteCharacters: 320,
 	/** A code block in an answer folds past this many lines, and a table past this many rows. */
 	codeBlockLines: 60,
 	tableRows: 30,

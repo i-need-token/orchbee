@@ -1,24 +1,25 @@
 import { z } from 'zod';
 
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
-import type {
-	AgentConversation,
-	BackgroundTask,
-	ConversationFileChange,
-	ConversationImage,
-	ConversationItem,
-	ConversationLink,
-	ConversationNotice,
-	ConversationQuestion,
-	ConversationQuestionAnswer,
-	ConversationRequestRecord,
-	ConversationSubagentState,
-	ConversationTarget,
-	ConversationTaskReport,
-	ConversationText,
-	ConversationToolAction,
-	ConversationToolStatus,
-	ConversationUserMessage,
+import {
+	ownWords,
+	type AgentConversation,
+	type BackgroundTask,
+	type ConversationFileChange,
+	type ConversationImage,
+	type ConversationItem,
+	type ConversationLink,
+	type ConversationNotice,
+	type ConversationQuestion,
+	type ConversationQuestionAnswer,
+	type ConversationRequestRecord,
+	type ConversationSubagentState,
+	type ConversationTarget,
+	type ConversationTaskReport,
+	type ConversationText,
+	type ConversationToolAction,
+	type ConversationToolStatus,
+	type ConversationUserMessage,
 } from '../agent-conversation-model';
 import { ConversationAssembler, type DraftToolStep, type DraftTurn } from './ConversationAssembler';
 import { errorCause } from './errorCause';
@@ -1360,7 +1361,7 @@ export class CodexTranscript implements TranscriptReader {
 			if (text.success) texts.push(text.data.text);
 		});
 		const text = texts.join('\n');
-		this.#firstPrompt ??= text === '' ? null : firstLine(text).slice(0, 200);
+		this.#firstPrompt ??= text === '' ? null : firstLine(ownWords(text)).slice(0, 200);
 		const shown = lineText(line, text, [...ITEM_PATH, 'content'], 'text', TEXT_LIMITS.prompt);
 		return newUserMessage(id, time, shown, 'typed', images);
 	}
@@ -1603,7 +1604,7 @@ export class CodexTranscript implements TranscriptReader {
 		const text = blockTexts(message.content);
 		if (message.role === 'user') {
 			if (text === '' || INJECTED.test(text)) return;
-			this.#firstPrompt ??= firstLine(text).slice(0, 200);
+			this.#firstPrompt ??= firstLine(ownWords(text)).slice(0, 200);
 			const shown = lineText(line, text, ['payload', 'content'], 'text', TEXT_LIMITS.prompt);
 			const prompt = newUserMessage(id, time, shown, 'typed');
 			const turn = fallback.assembler.turn;

@@ -16,13 +16,8 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { firstLines, lineCount } from '../../utils/conversation-format';
-import {
-	attachedAtEnd,
-	fileNames,
-	filesBesides,
-	isPicture,
-	messagePieces,
-} from '../../utils/message-files';
+import { fileNames, filesBesides, isPicture, messagePieces } from '../../utils/message-files';
+import { messageApart } from '../../utils/messageApart';
 import { messageTime } from '../../utils/messageTime';
 import { BusyIcon } from '../busy-icon/BusyIcon';
 import { CopyButton } from '../copy-button/CopyButton';
@@ -34,6 +29,7 @@ import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
 import { LinkedText } from '../linked-text/LinkedText';
 import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
+import { MessageQuote } from './components/message-quote/MessageQuote';
 import styles from './MessageBubble.module.css';
 
 /**
@@ -145,6 +141,27 @@ function MessageParts({
 	});
 }
 
+/** Texts a message quotes, `from` of which come before them in it. */
+function MessageQuotes({
+	from,
+	row,
+	texts,
+}: MessageBubbleProps & {
+	readonly from: number;
+	readonly texts: readonly string[];
+}): ReactNode {
+	if (texts.length === 0) return null;
+	return (
+		<div className={styles['quotes']}>
+			{texts.map((text, index) => {
+				// A message's quotes keep their order and have no identity of their own.
+				const at = from + index;
+				return <MessageQuote key={at} part={`quote:${String(at)}`} row={row} text={text} />;
+			})}
+		</div>
+	);
+}
+
 /** What a shell command the person ran printed, under it in its bubble, or that it still runs. */
 function CommandOutput({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -181,12 +198,15 @@ function linesUp(text: string): boolean {
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a shell command shows as one with what it
  * printed, a command of the Agent's as one with what the Agent answered it with under the bubble, on
- * the left, and a message read partway through a turn, or a question asked on the side, says so. The files it
- * attached show above it, pictures as thumbnails and others as chips that link to them: those its record
- * names and those its last paragraph names alone, which the bubble then leaves out, as the input box
- * adds the files of a message. A file named among its words is a chip there, and no message shows a file's `@` and
- * path. Its time, a copy button, which copies the message as sent, and the way back to before it show
- * on hover, and while the Agent has not confirmed it, that it is being sent. In a subagent's
+ * the left, and a message read partway through a turn, or a question asked on the side, says so. The
+ * files it attached show above it, pictures as thumbnails and others as chips that link to them:
+ * those its record names and those its last paragraph names alone, which the bubble then leaves out,
+ * as the input box adds the files of a message. A file named among its words is a chip there, and no
+ * message shows a file's `@` and path. A text it quotes shows as a quote before its words, or after
+ * a command's, without the marks it is sent with.
+ *
+ * Its time, a copy button, which copies the message as sent, and the way back to before it show on
+ * hover, and while the Agent has not confirmed it, that it is being sent. In a subagent's
  * conversation, the task the main Agent gave it shows as that Agent's text.
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
@@ -201,9 +221,14 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const plain = message.via !== 'shell' && message.parts.length === 0;
 	const attached = message.files;
 	const written = slash === null ? text : slash.rest;
-	const { body, files: atEnd } = plain
-		? attachedAtEnd(written, attached)
-		: { body: written, files: [] };
+	const {
+		after,
+		before,
+		files: atEnd,
+		words: body,
+	} = plain
+		? messageApart(written, attached, slash !== null)
+		: { after: [], before: [], files: [], words: written };
 	let worded: readonly string[] = [];
 	if (slash === null && message.parts.length > 0) {
 		worded = message.parts.flatMap((part) => (part.kind === 'typed' ? [part.text] : []));
@@ -269,8 +294,9 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 						))}
 					</div>
 				) : null}
-				{shown === null ? null : (
+				{shown === null && before.length + after.length === 0 ? null : (
 					<div className={styles['bubble']} dir='auto'>
+						<MessageQuotes from={0} row={row} texts={before} />
 						{shown}
 						{message.via === 'shell' ? <CommandOutput row={row} /> : null}
 						{foldable ? (
@@ -285,6 +311,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 								)}
 							</button>
 						) : null}
+						<MessageQuotes from={before.length} row={row} texts={after} />
 					</div>
 				)}
 				{sending === null ? (

@@ -51,6 +51,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.swarm': '让好几个 Agent 同时做一件事，很费额度',
 	'agentConversationComposer.agentCommand.tasks': '查看 {agent} 的后台任务',
 	'agentConversationComposer.command.noFiles': '命令不能附带文件，先去掉它们',
+	'agentConversationComposer.command.noQuotes': '命令不能附带引用，先去掉它们',
 	'agentConversationComposer.command.runs': '直接运行这条命令，{agent} 看不到结果',
 	'agentConversationComposer.placeholder.afterCommand': '命令结束后发送…',
 	'agentConversationComposer.queue.afterCommand': '命令结束后送达',
@@ -239,6 +240,8 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '排队 {count} 条',
 	'agentConversationComposer.queue.taking': '正在取回…',
 	'agentConversationComposer.queuedInstead': '改成了这一轮结束后发送',
+	'agentConversationComposer.quote.list': '引用',
+	'agentConversationComposer.quote.remove': '去掉引用',
 	'agentConversationComposer.refused.agentGone': '{agent} 已经退出',
 	'agentConversationComposer.refused.busy': '上一个操作还在进行',
 	'agentConversationComposer.refused.draftPresent':

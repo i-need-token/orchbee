@@ -103,6 +103,7 @@ export type ProductIconName =
 	| 'preserve-case'
 	| 'preview'
 	| 'question'
+	| 'quote'
 	| 'refresh'
 	| 'regex'
 	| 'remove'

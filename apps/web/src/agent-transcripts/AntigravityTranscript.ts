@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
 import {
 	endsAtRefusal,
+	ownWords,
 	type AgentConversation,
 	type ConversationContextSize,
 	type ConversationImage,
@@ -1034,7 +1035,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			for (const decision of decided) this.#assembler.add(decision);
 			return;
 		}
-		this.#firstPrompt ??= text === '' ? null : firstLine(text).slice(0, 200);
+		this.#firstPrompt ??= text === '' ? null : firstLine(ownWords(text)).slice(0, 200);
 		const images: ConversationImage[] = (record.media ?? []).map(
 			({ mime_type: mediaType, uri }, index) => mediaImage(uri ?? '', mediaType, line, index),
 		);

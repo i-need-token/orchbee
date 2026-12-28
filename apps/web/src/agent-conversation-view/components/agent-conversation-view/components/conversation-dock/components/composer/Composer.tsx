@@ -28,8 +28,10 @@ import {
 	asMessage,
 	commandWith,
 	joinedTexts,
+	quotesApart,
 	shellCommandIn,
 	takesShellCommand,
+	withQuotes,
 	type AgentConversationSource,
 	type BackgroundTask,
 	type ConversationActivity,
@@ -40,6 +42,7 @@ import {
 	type ConversationSuggestion,
 	type ConversationUsage,
 	type QueuedMessage,
+	type QuotedMessage,
 } from '../../../../../../../agent-conversation-model';
 import { agentAway } from '../../../../../../../agent-conversation-policy';
 import type {
@@ -73,17 +76,24 @@ import { ControlBar, type ControlBarHandle } from './components/control-bar/Cont
 import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { LastShown } from './components/last-shown/LastShown';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
+import { QuoteList } from './components/quote-list/QuoteList';
 import { SendControls } from './components/send-controls/SendControls';
 import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
 import { UsageDetails } from './components/usage-details/UsageDetails';
 import { useAgentDraft } from './hooks/useAgentDraft';
 import { useComposerAttachments } from './hooks/useComposerAttachments';
 import { useComposerDraft } from './hooks/useComposerDraft';
+import { useComposerQuotes } from './hooks/useComposerQuotes';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useCopyAnswer } from './hooks/useCopyAnswer';
 import { useInputOffer } from './hooks/useInputOffer';
 import { useStopRequest } from './hooks/useStopRequest';
-import type { ComposerNote, ComposerNoteCause, ComposerPasted } from './types/composer-parts';
+import type {
+	ComposerNote,
+	ComposerNoteCause,
+	ComposerPasted,
+	ComposerQuote,
+} from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
 import { fileName, firstLine } from '../../../../utils/conversation-format';
 import { comesBack } from '../../../../utils/message-files';
@@ -166,9 +176,10 @@ interface ComposerProps {
 	readonly under: ReactNode;
 }
 
-/** A message the box recalled with ↑: which, counting back from the last, and its text. */
+/** A message the box recalled with ↑: which, counting back from the last, its words and its quotes. */
 interface Recall {
 	readonly index: number;
+	readonly quotes: readonly ComposerQuote[];
 	readonly text: string;
 }
 
@@ -231,23 +242,34 @@ function without<Key, Value>(
 	return next;
 }
 
+/** What the box holds for the next message besides its text. */
+interface BoxPieces {
+	readonly mentions: Mentions;
+	readonly pasted: readonly ComposerPasted[];
+	/** The files on the Agent's computer, by their paths. */
+	readonly paths: readonly string[];
+	readonly quotes: readonly string[];
+}
+
+/** Whether a message is one of the Agent's commands, which its quotes come after. */
+function isCommand(text: string): boolean {
+	return typedCommand(text) !== null;
+}
+
 /**
- * The whole message: what was typed, each file or folder it names written whole, then each text
- * pasted as a piece of its own, as it was pasted, then each file on the Agent's computer, by its path.
- * A command for the person's own shell has the pieces as its next lines; a message that starts as one
- * does, as after a space or in a piece, goes as a message.
+ * The whole message: what it quotes, then what was typed, each file or folder it names written whole,
+ * then each text pasted as a piece of its own, as it was pasted, then each file on the Agent's
+ * computer, by its path. A command of the Agent's has the quotes after it. One for the person's own
+ * shell has the pieces as its next lines; a message that starts as one does, as after a space or in a
+ * piece, goes as a message.
  */
-function composed(
-	text: string,
-	pasted: readonly ComposerPasted[],
-	mentions: Mentions,
-	paths: readonly string[],
-): string {
+function composed(text: string, { mentions, pasted, paths, quotes }: BoxPieces): string {
 	const typed = mentionsSent(text, mentions).trim();
 	const pieces = pasted.map((piece) => piece.text);
-	const written = takesShellCommand(text)
+	const words = takesShellCommand(text)
 		? pieces.reduce(commandWith, typed)
 		: asMessage(pieces.reduce(joinBefore, typed));
+	const written = withQuotes({ quotes, words }, isCommand(words));
 	return joinBefore(written, paths.map(pathReference).join(' '));
 }
 
@@ -302,7 +324,8 @@ function namedPath(rest: string): string {
  * its place while nothing can be sent before it is answered, unless the person was writing just then.
  * Enter sends as the Agent's own box would, which its placeholder says, and
  * Shift+Enter starts a line; a busy Agent takes the other common way to send with Ctrl+Enter, or
- * ⌘+Enter. A long paste keeps to a piece of its own; a file named after `@` is one piece; the "/" menu
+ * ⌘+Enter. A long paste keeps to a piece of its own, and so does each text of the conversation the
+ * message quotes, which alone is nothing to send; a file named after `@` is one piece; the "/" menu
  * lists the Agent's commands by what they are for, and those the conversation has parts of its own
  * for open them here. A text that starts with `!` is a command for the person's own shell where the
  * Agent runs those, which the box says as it is typed. A message sent shows at once, and comes back
@@ -512,14 +535,21 @@ export const Composer = memo(function Composer({
 
 	/** Where the caret stands in the box now, where the person left it. */
 	const caretNow = (): number => input.current?.selectionStart ?? caret;
+	/** A message as the box shows it: its words, what it quotes, and the files named at its end. */
+	const apart = (back: string): QuotedMessage & { readonly files: readonly string[] } => {
+		const { body, files } = capabilities.readsPaths ? comesBack(back) : { body: back, files: [] };
+		return { files, ...quotesApart(body, isCommand(body)) };
+	};
 	/**
 	 * Puts what comes back into the box before what the person typed there, with the caret where they
-	 * left it and the files it names at its end above the box again, and keeps it as the draft.
+	 * left it, and what it quotes and the files it names at its end above the box again, and keeps it
+	 * as the draft.
 	 */
 	const restoreText = useMemoizedFn((back: string) => {
-		const { body, files } = capabilities.readsPaths ? comesBack(back) : { body: back, files: [] };
+		const { files, quotes: quoted, words } = apart(back);
 		attachments.restorePaths(files);
-		const next = putBack(body, newest.current, caretNow());
+		quotes.putBefore(quoted);
+		const next = putBack(words, newest.current, caretNow());
 		place(next.text, next.caret);
 		setReturned(next.text);
 	});
@@ -534,11 +564,21 @@ export const Composer = memo(function Composer({
 	// computer.
 	const pickFiles = capabilities.readsPaths ? host.ports.pickFiles : undefined;
 	const placesOf = capabilities.readsPaths ? host.ports.placesOf : undefined;
+	/** The message the box holds as it goes, with `next` as its text. */
+	const whole = (next: string, pieces: Partial<BoxPieces> = {}): string =>
+		composed(next, {
+			mentions,
+			pasted,
+			paths: attachments.paths(),
+			quotes: quotes.texts(),
+			...pieces,
+		});
+	const quotes = useComposerQuotes(() => draft.change(whole(text)));
 	const attachments = useComposerAttachments({
 		agent,
 		attach: actions.attach,
 		capabilities,
-		changed: () => draft.change(composed(text, pasted, mentions, attachments.paths())),
+		changed: () => draft.change(whole(text)),
 		note,
 	});
 	const pick = useMemoizedFn(() => {
@@ -556,7 +596,7 @@ export const Composer = memo(function Composer({
 		setText(next);
 		setCaret(at);
 		setReturned(null);
-		draft.change(composed(next, pasted, named, attachments.paths()));
+		draft.change(whole(next, { mentions: named }));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
 	const place = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
@@ -575,15 +615,19 @@ export const Composer = memo(function Composer({
 	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
 		setPasted(next);
 		if (openPasted !== null && !next.some(({ key }) => key === openPasted)) setOpenPasted(null);
-		draft.change(composed(text, next, mentions, attachments.paths()));
+		draft.change(whole(text, { pasted: next }));
 	});
 
 	const withPieces = attachments.items.length > 0 || pasted.length > 0;
+	const withQuoted = quotes.items.length > 0;
 	const written = shell ? shellCommandIn(text) !== null : text.trim() !== '';
+	// What is quoted says nothing alone, so it waits for the words that go with it.
 	const filled = written || withPieces;
-	// A command has no way to take a file.
+	const holds = filled || withQuoted;
+	// A command has no way to take a file or a quote.
 	const filesKeep = shell && attachments.items.length > 0;
-	const canSend = sendable && goes && !filesKeep;
+	const quotesKeep = shell && withQuoted;
+	const canSend = sendable && goes && !filesKeep && !quotesKeep;
 	// The text goes along to the conversation that is opening, whose box sends it.
 	const sendsNext = canType && filled && switches.underWay !== null;
 	// What takes the text's place never takes what the person is writing out of sight.
@@ -592,7 +636,7 @@ export const Composer = memo(function Composer({
 	const [keeps, setKeeps] = useState(false);
 	if (wasHeld !== held) {
 		setWasHeld(held);
-		setKeeps(held && writing && filled);
+		setKeeps(held && writing && holds);
 	}
 	const hides = held && !keeps;
 	useLayoutEffect(() => {
@@ -600,12 +644,15 @@ export const Composer = memo(function Composer({
 	}, [hides, onHeld, writing]);
 	const { copied, over } = useAgentDraft({
 		agentDraft,
-		attaches: (words) => capabilities.readsPaths && comesBack(words).files.length > 0,
+		attaches: (words) => {
+			const { files, quotes: quoted } = apart(words);
+			return files.length > 0 || quoted.length > 0;
+		},
 		cameBack: (asked) => {
 			if (asked) goOn();
 			else note(intl.formatMessage(messages.handedBack), 'info');
 		},
-		empty: text === '' && !withPieces,
+		empty: text === '' && !withPieces && !withQuoted,
 		gone: away,
 		handedBack,
 		kept: canType || away ? draft.kept : null,
@@ -617,6 +664,7 @@ export const Composer = memo(function Composer({
 		},
 		taken: (id) => actions.takeHandedBack?.(id),
 		text,
+		whole: () => whole(text),
 	});
 
 	// A menu opens for what the person types, not for a text that shows as the Agent has it, nor for a
@@ -801,13 +849,14 @@ export const Composer = memo(function Composer({
 		setOpenPasted(null);
 		setCommandHint(null);
 		setRecall(null);
+		quotes.replace([]);
 		attachments.clear();
 		hand(message);
 	});
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
 		const deliver = actions.send;
 		if (sendsNext) {
-			draft.sendNext(composed(text, pasted, mentions, attachments.paths()));
+			draft.sendNext(whole(text));
 			return;
 		}
 		if (deliver === undefined || !canSend || !filled) return;
@@ -834,7 +883,7 @@ export const Composer = memo(function Composer({
 			attachments: taken.attachments,
 			localId: globalThis.crypto.randomUUID(),
 			mode,
-			text: composed(text, pasted, mentions, attachments.paths()),
+			text: whole(text),
 		});
 	});
 	/**
@@ -901,6 +950,7 @@ export const Composer = memo(function Composer({
 			capabilities.sendsCommands &&
 			kept.trim() === '' &&
 			!withPieces &&
+			!withQuoted &&
 			sendable &&
 			(takenAt === 'any-time' || (takenAt === 'between-turns' && !busy))
 		) {
@@ -1054,25 +1104,37 @@ export const Composer = memo(function Composer({
 
 	const history = (): readonly string[] =>
 		sentHistory(host.conversation(), capabilities.shellCommands);
+	/** Whether the box still holds the message it recalled last, as it was. */
+	const recalled = recall !== null && text === recall.text && quotes.items === recall.quotes;
+	/** Has the box hold `sent`, the message sent `index` before the last. */
+	const recallTo = (index: number, sent: string): void => {
+		const { quotes: quoted, words } = quotesApart(sent, isCommand(sent));
+		setRecall({ index, quotes: quotes.replace(quoted), text: words });
+		place(words, words.length);
+	};
 	/** Recalls the message sent before the one recalled, or the last; false where ↑ only moves the caret. */
 	const recallOlder = (at: number): boolean => {
-		const continuing = recall !== null && text !== '' && text === recall.text;
+		const continuing = recalled && text !== '';
 		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
-		if (!continuing && withPieces) return false;
+		if (!continuing && (withPieces || withQuoted)) return false;
 		const index = continuing ? recall.index + 1 : 0;
 		const older = history()[index];
 		if (older === undefined) return false;
-		setRecall({ index, text: older });
-		place(older, older.length);
+		recallTo(index, older);
 		return true;
 	};
 	/** Recalls the message sent after the one recalled, or empties the box past the last. */
 	const recallNewer = (at: number): boolean => {
-		if (recall === null || text !== recall.text || text.slice(at).includes('\n')) return false;
-		const newer = recall.index === 0 ? '' : history()[recall.index - 1];
+		if (!recalled || text.slice(at).includes('\n')) return false;
+		if (recall.index === 0) {
+			setRecall(null);
+			quotes.replace([]);
+			place('', 0);
+			return true;
+		}
+		const newer = history()[recall.index - 1];
 		if (newer === undefined) return false;
-		setRecall(newer === '' ? null : { index: recall.index - 1, text: newer });
-		place(newer, newer.length);
+		recallTo(recall.index - 1, newer);
 		return true;
 	};
 
@@ -1114,6 +1176,14 @@ export const Composer = memo(function Composer({
 				suggestions.dismiss();
 				return;
 			}
+		}
+		// Before the text there is nothing left to delete but what stands above it. A key held down to
+		// clear the text ends with the text.
+		const lastQuote = quotes.items.at(-1);
+		if (plain && collapsed && at === 0 && event.key === 'Backspace' && lastQuote !== undefined) {
+			event.preventDefault();
+			if (!event.repeat) quotes.remove(lastQuote.key);
+			return;
 		}
 		if (plain && collapsed && (event.key === 'Backspace' || event.key === 'Delete')) {
 			const direction = event.key === 'Backspace' ? 'backward' : 'forward';
@@ -1293,6 +1363,10 @@ export const Composer = memo(function Composer({
 		changePasted(pasted.filter((piece) => piece.key !== key));
 		goOn();
 	});
+	const removeQuote = useMemoizedFn((key: number) => {
+		quotes.remove(key);
+		goOn();
+	});
 
 	/** Does what the person asked of a queued message, which waits until the Agent answers. */
 	const actOnQueued = useMemoizedFn(
@@ -1392,16 +1466,30 @@ export const Composer = memo(function Composer({
 		if (focus()) event.preventDefault();
 	});
 	const rests = useMemoizedFn(
-		(): boolean => text === '' && document.activeElement === input.current,
+		(): boolean => text === '' && !withQuoted && document.activeElement === input.current,
 	);
 	const appendToDraft = useMemoizedFn((appended: string) => {
 		const next = joinedTexts(text, appended);
 		change(next, next.length);
 	});
+	const addQuote = useMemoizedFn((quoted: string) => {
+		quotes.add(quoted);
+		goOn();
+	});
+	const takesQuotes = useMemoizedFn((): boolean => canType && !onlyRead);
 	useImperativeHandle(
 		ref,
-		() => ({ appendToDraft, focus, noteFailure, rests, sendOtherWay, stop: requestStop }),
-		[appendToDraft, focus, noteFailure, requestStop, rests, sendOtherWay],
+		() => ({
+			addQuote,
+			appendToDraft,
+			focus,
+			noteFailure,
+			rests,
+			sendOtherWay,
+			stop: requestStop,
+			takesQuotes,
+		}),
+		[addQuote, appendToDraft, focus, noteFailure, requestStop, rests, sendOtherWay, takesQuotes],
 	);
 
 	const { reopen } = switches;
@@ -1446,6 +1534,7 @@ export const Composer = memo(function Composer({
 		if (hint === null)
 			reason = intl.formatMessage(messages.commandNeeds, { argument: needed, command });
 	} else if (filesKeep) reason = intl.formatMessage(messages.commandNoFiles);
+	else if (quotesKeep) reason = intl.formatMessage(messages.commandNoQuotes);
 	else if (busy && filled && !goes) {
 		reason = intl.formatMessage(messages.waitForTurn);
 		says = 'turn';
@@ -1492,7 +1581,7 @@ export const Composer = memo(function Composer({
 							onToggle={toggleQueue}
 						/>
 					)}
-					{hides && filled ? (
+					{hides && holds ? (
 						<DockLine icon={<ProductIcon name='edit' />}>
 							{text.trim() === ''
 								? intl.formatMessage(messages.draftKeptPieces)
@@ -1575,6 +1664,7 @@ export const Composer = memo(function Composer({
 						)}
 					</p>
 				)}
+				{withQuoted ? <QuoteList quotes={quotes.items} onRemove={removeQuote} /> : null}
 				{withPieces ? (
 					<AttachmentStrip
 						items={attachments.items}

@@ -111,6 +111,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.command.noFiles',
 		'Why what the input box holds cannot go: it is a command for the person’s own shell, and files are attached to it.',
 	),
+	commandNoQuotes: message(
+		'agentConversationComposer.command.noQuotes',
+		'Why what the input box holds cannot go: it is a command for the person’s own shell, and the message quotes texts of the conversation.',
+	),
 	commandNothingToCopy: message(
 		'agentConversationComposer.command.copyNothing',
 		"Line above the input box: the /copy command found no answer of the Agent's to copy.",
@@ -625,7 +629,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	draftKeptPieces: message(
 		'agentConversationComposer.draftKept.pieces',
-		'Above the input box while what the Agent asks stands in its place: that the files or pasted texts the person had added to a message without words are still there.',
+		'Above the input box while what the Agent asks stands in its place: that the files, pasted texts or quotes the person had added to a message without words are still there.',
 	),
 	effortDefault: message(
 		'agentConversationComposer.effort.default',
@@ -940,6 +944,14 @@ export const agentConversationComposerMessages = defineMessages({
 	quotaChipNoReset: message(
 		'agentConversationComposer.usage.quotaChipNoReset',
 		"Button shown when the Agent reports the person's usage limit nearly reached, without saying when it resets.",
+	),
+	quoteRemove: message(
+		'agentConversationComposer.quote.remove',
+		'Button on a text of the conversation the message quotes, above the input box, that takes the quote out of the message.',
+	),
+	quotesLabel: message(
+		'agentConversationComposer.quote.list',
+		'Accessible name of the texts of the conversation that the message quotes, listed above the input box.',
 	),
 	refusedAgentGone: message(
 		'agentConversationComposer.refused.agentGone',

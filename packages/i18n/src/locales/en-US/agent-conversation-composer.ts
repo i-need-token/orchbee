@@ -57,6 +57,7 @@ export const enUSAgentConversationComposerMessages = {
 		'Have several agents work on one task at once; uses a lot of quota',
 	'agentConversationComposer.agentCommand.tasks': 'See {agent}’s background tasks',
 	'agentConversationComposer.command.noFiles': 'A command can’t take files. Remove them first.',
+	'agentConversationComposer.command.noQuotes': 'A command can’t take quotes. Remove them first.',
 	'agentConversationComposer.command.runs': 'Runs as a command. {agent} doesn’t see the result.',
 	'agentConversationComposer.placeholder.afterCommand': 'Send after the command…',
 	'agentConversationComposer.queue.afterCommand': 'After the command',
@@ -268,6 +269,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.queue.summary': '{count, plural, one {# queued} other {# queued}}',
 	'agentConversationComposer.queue.taking': 'Taking it back…',
 	'agentConversationComposer.queuedInstead': 'Queued for after this turn instead',
+	'agentConversationComposer.quote.list': 'Quotes',
+	'agentConversationComposer.quote.remove': 'Remove the quote',
 	'agentConversationComposer.refused.agentGone': '{agent} has exited',
 	'agentConversationComposer.refused.busy': 'the previous action is still in progress',
 	'agentConversationComposer.refused.draftPresent':

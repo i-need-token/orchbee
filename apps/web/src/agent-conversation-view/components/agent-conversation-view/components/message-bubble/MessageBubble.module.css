@@ -45,6 +45,21 @@
 	}
 }
 
+/* What the message quotes, apart from the words before or after it. */
+.quotes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+.quotes:not(:first-child) {
+	margin-block-start: var(--ob-ref-space-2);
+}
+
+.quotes:not(:last-child) {
+	margin-block-end: var(--ob-ref-space-2);
+}
+
 /* What a command the person ran printed, under it in the bubble. */
 .output {
 	margin-block-start: var(--ob-ref-space-2);

@@ -98,6 +98,7 @@ import plug from '../product-icon/icons/plug.svg?raw';
 import preserveCase from '../product-icon/icons/preserve-case.svg?raw';
 import preview from '../product-icon/icons/preview.svg?raw';
 import question from '../product-icon/icons/question.svg?raw';
+import quote from '../product-icon/icons/quote.svg?raw';
 import refresh from '../product-icon/icons/refresh.svg?raw';
 import regex from '../product-icon/icons/regex.svg?raw';
 import remove from '../product-icon/icons/remove.svg?raw';
@@ -249,6 +250,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'preserve-case': preserveCase,
 	preview,
 	question,
+	quote,
 	refresh,
 	regex,
 	remove,

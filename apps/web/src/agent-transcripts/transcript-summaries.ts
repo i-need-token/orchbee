@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { AgentConversationSource } from '../agent-conversation-model';
+import { ownWords, type AgentConversationSource } from '../agent-conversation-model';
 import { isCompressedRecord, unpackStart } from './compressed-records';
 import { antigravityMessageText, plainText } from './transcript-content';
 import { firstLine, recordTime, taggedText } from './transcript-reader';
@@ -123,7 +123,7 @@ async function tailLines(blob: Blob, bytes: number): Promise<unknown[]> {
 }
 
 function titleLine(text: string): string | null {
-	const line = firstLine(text).slice(0, TITLE_LENGTH);
+	const line = firstLine(ownWords(text)).slice(0, TITLE_LENGTH);
 	return line === '' ? null : line;
 }
 

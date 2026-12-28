@@ -1,0 +1,43 @@
+/* A quote in the bubble ranks under the person's words: a size smaller, in quieter ink, beside a line
+   as a quote in an answer. */
+.root {
+	margin: 0;
+	padding-inline-start: var(--ob-ref-space-2-5);
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-strong);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.text {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* Folded to as many lines as the view's limit for one names, also where its own are few and long. */
+.text[data-folded] {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+
+.toggle {
+	display: block;
+	margin-block-start: var(--ob-ref-space-1);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	user-select: none;
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.toggle:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

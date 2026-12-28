@@ -1,4 +1,8 @@
-import type { AgentPage, AgentPageRow } from '../../../../../../../../agent-conversation-model';
+import {
+	ownWords,
+	type AgentPage,
+	type AgentPageRow,
+} from '../../../../../../../../agent-conversation-model';
 import {
 	keepsMessage,
 	textAtHand,
@@ -29,7 +33,8 @@ function messageOf(said: string, point: RewindPoint | null): PageMessage {
 /** A message's own words on one line, or as the page has them where the conversation does not tell. */
 function wordsOf(row: string, point: RewindPoint | null): string {
 	const message = point?.message ?? null;
-	const line = message === null ? '' : messageLine(textAtHand(message.text), message.files);
+	const line =
+		message === null ? '' : messageLine(ownWords(textAtHand(message.text)), message.files);
 	return line === '' ? row.replace(CUT, '…') : line;
 }
 

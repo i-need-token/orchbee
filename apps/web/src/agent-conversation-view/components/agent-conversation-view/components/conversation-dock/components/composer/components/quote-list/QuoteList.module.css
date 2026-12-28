@@ -1,0 +1,43 @@
+/* The quotes in wrapping rows at the top of the input box, in the look of the files under them: each
+   a small tag with its sign, its words cut short, and the way to take it out. */
+.list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1-5);
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	list-style: none;
+}
+
+.quote {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-0-5) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.words {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* The whole of a quote as it is, up to twelve lines. */
+.whole {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 12;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}

@@ -339,6 +339,9 @@
 .ob-product-icon[data-icon='question']::before {
 	mask-image: url('./product-icon/icons/question.svg');
 }
+.ob-product-icon[data-icon='quote']::before {
+	mask-image: url('./product-icon/icons/quote.svg');
+}
 .ob-product-icon[data-icon='refresh']::before {
 	mask-image: url('./product-icon/icons/refresh.svg');
 }

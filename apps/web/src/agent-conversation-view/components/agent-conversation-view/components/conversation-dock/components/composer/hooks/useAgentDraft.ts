@@ -25,9 +25,11 @@ interface AgentDraftBox {
 	/** What the conversation kept for the box, once it holds that and shows text; null before. */
 	readonly kept: ConversationUnsentDraft | null;
 	readonly text: string;
-	/** Whether the box holds nothing at all: no text, no piece pasted, and no file. */
+	/** The whole message the box holds, as it goes to the Agent and comes back from there. */
+	readonly whole: () => string;
+	/** Whether the box holds nothing at all: no text, no piece pasted, no quote, and no file. */
 	readonly empty: boolean;
-	/** Whether a text of the Agent's box names files at its end, which the box shows as its own. */
+	/** Whether a text of the Agent's box quotes texts or attaches files, which the box shows apart. */
 	readonly attaches: (text: string) => boolean;
 	/** Shows a text of the Agent's box as it stands there, which is not a draft of the person's. */
 	readonly show: (text: string) => void;
@@ -45,9 +47,9 @@ interface AgentDraftBox {
  * Keeps the view's input box the one place for what the person has yet to send: it takes over what
  * the Agent's own box holds while it is empty itself, and every text that comes back out of the
  * Agent's box or queue, but for one it had before, which the person went on with or dropped, unless
- * they asked for it back. A text that attaches files is theirs from the start, as the box shows its
- * files by name and not as the text names them, and so is one whose Agent exited, as only the box has
- * it then.
+ * they asked for it back. A text that quotes others or attaches files is theirs from the start, as the
+ * box shows those apart and not as the text writes them, and so is one whose Agent exited, as only the
+ * box has it then.
  */
 export function useAgentDraft({
 	agentDraft,
@@ -62,6 +64,7 @@ export function useAgentDraft({
 	show,
 	taken,
 	text,
+	whole,
 }: AgentDraftBox): {
 	/** Whether the box shows the Agent's text as it stands there, untouched by the person. */
 	readonly copied: boolean;
@@ -113,7 +116,7 @@ export function useAgentDraft({
 			setFollowed(after);
 			if (untouched) own();
 		}
-		const inBox = draftKey(text);
+		const inBox = draftKey(whole());
 		const had = copy.had === null ? null : draftKey(copy.had);
 		const back = fresh.filter((one) => one.asked || draftKey(one.text) !== had);
 		const lost = back.filter((one) => draftKey(one.text) !== inBox);

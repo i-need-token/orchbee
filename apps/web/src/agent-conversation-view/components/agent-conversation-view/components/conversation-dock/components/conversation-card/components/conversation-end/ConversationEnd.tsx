@@ -1,6 +1,7 @@
 import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
+import { ownWords } from '../../../../../../../../../agent-conversation-model';
 import { CONVERSATION_LIMITS } from '../../../../../../../../../agent-conversation-policy';
 import type { MarkdownMessageFolding } from '../../../../../../../../../markdown-preview';
 import type { ConversationEarlier } from '../../../../../../../../agent-conversation-view-ports';
@@ -47,7 +48,7 @@ export function ConversationEnd({ conversation, now }: ConversationEndProps): Re
 			</p>
 			{message === null ? null : (
 				<div className={styles['bubble']} dir='auto'>
-					<p className={styles['message']}>{message.trim()}</p>
+					<p className={styles['message']}>{ownWords(message).trim()}</p>
 				</div>
 			)}
 			{answer === null ? null : (

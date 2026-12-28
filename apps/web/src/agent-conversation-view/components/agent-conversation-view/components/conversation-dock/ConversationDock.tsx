@@ -181,6 +181,8 @@ export const ConversationDock = memo(function ConversationDock({
 		(said: string, reason: string | null, cause?: ConversationHindrance) =>
 			composer.current?.noteFailure(said, reason, cause),
 	);
+	const takesQuotes = useMemoizedFn((): boolean => composer.current?.takesQuotes() ?? false);
+	const addQuote = useMemoizedFn((text: string) => composer.current?.addQuote(text));
 	const focusPending = useMemoizedFn(() => pending.current?.focus() ?? false);
 	/** Gives the keys the box's text had to what took its place, where no key answers it yet. */
 	const rest = useMemoizedFn(() => {
@@ -227,10 +229,12 @@ export const ConversationDock = memo(function ConversationDock({
 				return composer.current?.stop() ?? false;
 		}
 	});
-	useImperativeHandle(ref, () => ({ focusInput, noteFailure, run }), [
+	useImperativeHandle(ref, () => ({ addQuote, focusInput, noteFailure, run, takesQuotes }), [
+		addQuote,
 		focusInput,
 		noteFailure,
 		run,
+		takesQuotes,
 	]);
 	const { activity, start } = snapshot;
 	// While the Agent starts with the first message it is busy as in a turn, which stopping ends, and a
@@ -447,7 +451,7 @@ export const ConversationDock = memo(function ConversationDock({
 		);
 	} else if (previous !== null) before = <PreviousConversation way={previous} />;
 	return (
-		<div ref={root} className={styles['root']}>
+		<div ref={root} className={styles['root']} data-slot='conversation-dock'>
 			{input === undefined ? (
 				<Composer
 					ref={composer}

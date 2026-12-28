@@ -1,6 +1,7 @@
 import type { ConversationItem } from '../../../../agent-conversation-model';
-import type { ConversationPlace } from '../../../../agent-conversation-policy';
+import { textAtHand, type ConversationPlace } from '../../../../agent-conversation-policy';
 import type { ConversationHit } from '../../../ConversationSearch';
+import { messageApart } from './messageApart';
 
 /** What opens to show a place find found: rows by the scope each is in, and parts of rows. */
 export interface FindOpens {
@@ -21,8 +22,8 @@ const OPEN_PAST_TITLE = ['a:', 'act:', 's:'];
 
 /**
  * What opens to show a hit at its place: the turn's process and the group it is in, the row itself
- * where it shows the hit only open, and the whole of a long message the person sent, with the blocks
- * they pasted.
+ * where it shows the hit only open, and the whole of a long message the person sent, with the texts it
+ * quotes and the blocks they pasted.
  */
 export function findOpens(
 	place: ConversationPlace,
@@ -43,6 +44,8 @@ export function findOpens(
 			shown.add(`pasted:${String(index)}`);
 			shown.add(`pasted:${String(index)}:all`);
 		});
+		const { after, before } = messageApart(textAtHand(item.text), item.files);
+		[...before, ...after].forEach((_, index) => shown.add(`quote:${String(index)}`));
 		parts.set(place.key, { parts: shown, scope: place.scope });
 	}
 	return { parts, rows };

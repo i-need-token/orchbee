@@ -99,6 +99,13 @@ export type {
 	PlanProgress,
 } from './conversation-requests';
 export { endsAtRefusal } from './endsAtRefusal';
+export {
+	ownWords,
+	quotesApart,
+	quotesAround,
+	withQuotes,
+	type QuotedMessage,
+} from './message-quotes';
 export { screenText } from './screenText';
 export {
 	asMessage,

@@ -3,6 +3,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import { memo, useId, type ReactNode } from 'react';
 
 import {
+	ownWords,
 	takesShellCommand,
 	type QueuedMessage,
 } from '../../../../../../../../../agent-conversation-model';
@@ -125,7 +126,7 @@ export const QueueList = memo(function QueueList({
 					data-code={shellCommands && takesShellCommand(message.text) ? '' : undefined}
 					dir='auto'
 				>
-					{firstLine(message.text)}
+					{firstLine(ownWords(message.text))}
 				</span>
 			</DockLine>
 		);

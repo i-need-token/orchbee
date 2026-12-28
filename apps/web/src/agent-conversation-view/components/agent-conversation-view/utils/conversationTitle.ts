@@ -1,4 +1,4 @@
-import type { AgentConversation } from '../../../../agent-conversation-model';
+import { ownWords, type AgentConversation } from '../../../../agent-conversation-model';
 import { textAtHand, withoutDirectionControls } from '../../../../agent-conversation-policy';
 
 /** How long a title taken from the first message runs before it is cut. */
@@ -23,7 +23,7 @@ export function conversationTitle(conversation: AgentConversation): string | nul
 	if (conversation.truncatedStart) return null;
 	for (const entry of conversation.entries) {
 		if (entry.kind !== 'turn' || entry.prompt === null || entry.prompt.via === 'command') continue;
-		const words = textAtHand(entry.prompt.text).trim();
+		const words = ownWords(textAtHand(entry.prompt.text)).trim();
 		if (BARE_COMMAND.test(words)) continue;
 		const line = words.split('\n', 1)[0]?.trim() ?? '';
 		if (line !== '') return withoutDirectionControls(line.slice(0, TITLE_LENGTH));

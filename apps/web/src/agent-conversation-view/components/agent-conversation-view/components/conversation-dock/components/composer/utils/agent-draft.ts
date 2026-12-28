@@ -20,7 +20,7 @@ export interface AgentDraftCopy {
 /** What the view's input box holds. */
 interface Box {
 	readonly text: string;
-	/** Whether it holds nothing at all: no text, no piece pasted, and no file. */
+	/** Whether it holds nothing at all: no text, no piece pasted, no quote, and no file. */
 	readonly empty: boolean;
 }
 
