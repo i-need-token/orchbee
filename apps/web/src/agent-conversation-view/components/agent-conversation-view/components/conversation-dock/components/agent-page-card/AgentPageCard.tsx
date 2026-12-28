@@ -55,6 +55,8 @@ interface AgentPageCardProps {
 
 /** The box of a page, which a finger's tap alone gives the keys. */
 const FIELD = '[data-page-field]:not(:disabled)';
+/** The text of a page, which the arrow keys scroll. */
+const TEXT = '[data-page-body]';
 /**
  * Where focus lands in a page: the answer to its question that changes nothing; the text of one that
  * ends in buttons, to be read before anything in it is agreed to; its box, the row its mark stands
@@ -66,7 +68,7 @@ const LANDINGS = [
 	FIELD,
 	'[data-page-marked] [data-page-row]',
 	'[data-page-row]',
-	'[data-page-body]',
+	TEXT,
 	'button:not(:disabled)',
 ];
 
@@ -97,7 +99,8 @@ export const AgentPageCard = memo(function AgentPageCard({
 			if (touch && landing === FIELD) continue;
 			const target = root.current?.querySelector<HTMLElement>(landing);
 			if (target === null || target === undefined) continue;
-			target.focus();
+			// Nobody went to the text by the keys, so no ring frames it until one is pressed.
+			target.focus(target.matches(TEXT) ? { focusVisible: false } : undefined);
 			return true;
 		}
 		return false;
