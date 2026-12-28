@@ -1847,13 +1847,7 @@
 	--ob-ref-color-website-terminal-row-selection-on-dark: #292929;
 	--ob-ref-color-website-terminal-secondary-on-dark: #bdbdbd;
 	--ob-ref-color-website-terminal-success-on-dark: #3ed68f;
-	/* The colors two Agents bring of their own, as their light themes set them. */
-	--ob-ref-color-website-agent-agy-blue: #1a73e8;
-	--ob-ref-color-website-agent-agy-gold: #b06000;
-	--ob-ref-color-website-agent-agy-green: #188038;
-	--ob-ref-color-website-agent-agy-muted: #5f6368;
-	--ob-ref-color-website-agent-agy-rule: #dadce0;
-	--ob-ref-color-website-agent-agy-subtle: #9aa0a6;
+	/* The colors Claude Code brings of its own, as its light theme sets them. */
 	--ob-ref-color-website-agent-claude: #d77757;
 	--ob-ref-color-website-agent-claude-rule: #8a8a8a;
 	--ob-ref-color-website-white: #ffffff;
@@ -1932,12 +1926,6 @@
 	--ob-sys-color-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
 	--ob-sys-color-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
 	--ob-sys-color-website-terminal-success: var(--ob-ref-color-website-terminal-success);
-	--ob-sys-color-website-agent-agy-blue: var(--ob-ref-color-website-agent-agy-blue);
-	--ob-sys-color-website-agent-agy-gold: var(--ob-ref-color-website-agent-agy-gold);
-	--ob-sys-color-website-agent-agy-green: var(--ob-ref-color-website-agent-agy-green);
-	--ob-sys-color-website-agent-agy-muted: var(--ob-ref-color-website-agent-agy-muted);
-	--ob-sys-color-website-agent-agy-rule: var(--ob-ref-color-website-agent-agy-rule);
-	--ob-sys-color-website-agent-agy-subtle: var(--ob-ref-color-website-agent-agy-subtle);
 	--ob-sys-color-website-agent-claude: var(--ob-ref-color-website-agent-claude);
 	--ob-sys-color-website-agent-claude-rule: var(--ob-ref-color-website-agent-claude-rule);
 	--ob-sys-typography-website-body: 400 16px / 1.5 var(--ob-ref-font-family-website-sans);
@@ -2033,7 +2021,6 @@
 	--ob-ref-motion-easing-website-draw: cubic-bezier(0.4, 0, 0.2, 1);
 	--ob-ref-motion-easing-website-ease: ease;
 	--ob-ref-motion-easing-website-ease-in-out: ease-in-out;
-	--ob-ref-motion-easing-website-eighths: steps(8);
 	--ob-ref-motion-easing-website-jump: step-end;
 	--ob-ref-motion-easing-website-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--ob-ref-motion-easing-website-split: cubic-bezier(0.3, 0.7, 0.2, 1);
@@ -2041,7 +2028,6 @@
 	--ob-sys-motion-easing-website-draw: var(--ob-ref-motion-easing-website-draw);
 	--ob-sys-motion-easing-website-ease: var(--ob-ref-motion-easing-website-ease);
 	--ob-sys-motion-easing-website-ease-in-out: var(--ob-ref-motion-easing-website-ease-in-out);
-	--ob-sys-motion-easing-website-eighths: var(--ob-ref-motion-easing-website-eighths);
 	--ob-sys-motion-easing-website-jump: var(--ob-ref-motion-easing-website-jump);
 	--ob-sys-motion-easing-website-pop: var(--ob-ref-motion-easing-website-pop);
 	--ob-sys-motion-easing-website-split: var(--ob-ref-motion-easing-website-split);

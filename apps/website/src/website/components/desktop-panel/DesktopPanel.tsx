@@ -2,7 +2,7 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement, ReactNode } from 'react';
 
 import { ProductIcon } from '../product-icon/ProductIcon';
-import { cueOf, present, trackOf } from '../figure/figure-attributes';
+import { cueOf, present, stillOf, trackOf } from '../figure/figure-attributes';
 import type { Changing, Cue, Flag } from '../figure/tellStory';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import { TerminalText } from '../terminal-text/TerminalText';
@@ -21,7 +21,8 @@ interface DesktopPanelChildTerminals {
  * terminal's icon and the title at the start, More and Close at the end), then the terminal, with the
  * rows its program keeps at the bottom (`pinned`), or what it shows instead (`children`). A Panel
  * without focus lies under the product's focus veil. A layout sizes it. `view` adds the switch between
- * an Agent's conversation and its terminal, on the side it shows. With `childTerminals`, the bottom bar
+ * an Agent's conversation and its terminal, on the side it shows, and before it, for a conversation, the
+ * ways to another one, for which the Panel is wide enough. With `childTerminals`, the bottom bar
  * under the terminal has them, as the product draws a Panel whose Agent started sub-Agents.
  */
 export function DesktopPanel({
@@ -55,6 +56,7 @@ export function DesktopPanel({
 			<header className={styles['header']}>
 				<TitleGroup title={title} state={state} />
 				<span className={styles['actions']}>
+					{view === 'conversation' ? <ConversationWays state={state} /> : null}
 					{view === undefined ? null : <ViewSwitch shown={view} />}
 					<span className={styles['action']}>
 						<ProductIcon name='ellipsis' />
@@ -71,6 +73,25 @@ export function DesktopPanel({
 				<BottomBar states={childTerminals.states} more={childTerminals.more} />
 			)}
 		</div>
+	);
+}
+
+/** The ways to another conversation of the Agent's: a new one, which waits while a turn goes on, and the
+ * earlier ones. */
+function ConversationWays({
+	state = 'idle',
+}: {
+	state: Changing<AgentState> | undefined;
+}): ReactElement {
+	return (
+		<span className={styles['ways']}>
+			<span className={styles['action']} data-state={stillOf(state)} data-states={trackOf(state)}>
+				<ProductIcon name='add' />
+			</span>
+			<span className={styles['action']}>
+				<ProductIcon name='history' />
+			</span>
+		</span>
 	);
 }
 

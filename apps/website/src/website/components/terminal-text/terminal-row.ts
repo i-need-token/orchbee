@@ -5,21 +5,10 @@ import type { Changing, Cue, Typing } from '../figure/tellStory';
 
 /** The colors and weights a run may take. Each maps to the terminal palette, or to a color an Agent
  * brings of its own. */
-type TerminalTone =
-	| 'agy'
-	| 'agy-gold'
-	| 'agy-green'
-	| 'agy-muted'
-	| 'agy-subtle'
-	| 'bold'
-	| 'claude'
-	| 'cyan'
-	| 'dim'
-	| 'green'
-	| 'red';
+type TerminalTone = 'bold' | 'claude' | 'cyan' | 'dim' | 'green' | 'red';
 
 /** Whose spinner a row shows while its Agent works. */
-type TerminalSpinner = 'agy' | 'claude' | 'codex';
+type TerminalSpinner = 'claude' | 'codex';
 
 export type TerminalSegment =
 	| string
@@ -36,18 +25,13 @@ export type TerminalSegment =
  * composer on. */
 type TerminalBand = 'claude' | 'codex';
 
-/** A line across a row, in the color its Agent draws it. */
-type TerminalRule = 'agy' | 'claude';
-
-/** An Agent's own picture beside its name at the top of its screen. */
-export type TerminalArt = 'agy' | 'claude';
-
 export interface TerminalRow {
 	readonly segments: readonly TerminalSegment[];
 	readonly band?: TerminalBand;
-	readonly rule?: TerminalRule;
-	/** A picture that starts on this row, at the screen's left edge, and runs on under it. */
-	readonly art?: TerminalArt;
+	/** Whether a line crosses the row, as over and under Claude Code's composer. */
+	readonly rule?: boolean;
+	/** Whether Claude Code's mascot starts on this row, at the screen's left edge, and runs on under it. */
+	readonly mascot?: boolean;
 	/** Whether its Agent cuts it at the screen's edge with an ellipsis instead of wrapping it. */
 	readonly cut?: boolean;
 	/** When the row shows. */
@@ -88,11 +72,6 @@ export function codexBlock(...rows: readonly TerminalRow[]): TerminalRow[] {
 	return [BLANK, ...rows, BLANK].map((entry) => ({ ...entry, band: 'codex' }));
 }
 
-/** A line across the screen. */
-export function ruleRow(rule: TerminalRule): TerminalRow {
-	return { segments: [], rule };
-}
-
 /** `rows` as they show during `cue`. */
 export function during(cue: Cue, rows: readonly TerminalRow[]): TerminalRow[] {
 	return rows.map((entry) => ({ ...entry, cue }));
@@ -104,6 +83,9 @@ export function textRow(...segments: readonly TerminalSegment[]): TerminalRow {
 }
 
 export const BLANK: TerminalRow = { segments: [] };
+
+/** A line across the screen. */
+export const RULE: TerminalRow = { segments: [], rule: true };
 
 export const CURSOR: TerminalSegment = { cursor: true };
 

@@ -1,0 +1,100 @@
+/* The box is raised as the current tile of the shell is, with the same edge on every side. */
+.box {
+	display: flex;
+	flex-direction: column;
+	border-radius: var(--ob-ref-radius-ui-xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+	color: var(--ob-sys-color-text-secondary);
+}
+.send > * {
+	display: grid;
+}
+/* What the box says and its last button does while the Agent works, and otherwise. */
+.box:not([data-state='working']) .working,
+.box[data-state='working'] .resting {
+	display: none;
+}
+.text {
+	padding: var(--ob-ref-space-3) calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-2))
+		var(--ob-ref-space-1-5);
+	overflow: hidden;
+	color: var(--ob-sys-color-text-placeholder);
+	font: var(--ob-sys-typography-body-md);
+	white-space: nowrap;
+}
+.foot {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	padding: 0 var(--ob-ref-space-1-5) var(--ob-ref-space-1-5);
+}
+.add,
+.send {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+}
+.add {
+	color: var(--ob-sys-color-icon-muted);
+}
+.control {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+.chevron {
+	display: flex;
+	color: var(--ob-sys-color-icon-muted);
+}
+/* The context and the model stand at the line's end, beside the button that sends. */
+.end {
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+	min-width: 0;
+	margin-left: auto;
+}
+/* Where the line is too narrow for all of it, as in Spanish, the figure gives way to the ring: it wraps
+   onto a second line, which does not show. */
+.context {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--ob-ref-size-control-sm) var(--ob-ref-space-1-5);
+	min-width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	padding: var(--ob-ref-space-1-5);
+	overflow: hidden;
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+.ring {
+	flex: none;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	fill: none;
+	stroke-width: 2;
+}
+.room {
+	stroke: var(--ob-sys-color-border-strong);
+}
+.taken {
+	stroke: currentColor;
+	stroke-linecap: round;
+}
+/* With nothing written there is nothing to send, so the button rests; stopping is always there. */
+.send {
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+}
+.box:not([data-state='working']) .send {
+	opacity: var(--ob-sys-opacity-disabled);
+}

@@ -1,0 +1,13 @@
+.work {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+.clock {
+	flex: none;
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+.clock::before {
+	content: attr(data-clock);
+}

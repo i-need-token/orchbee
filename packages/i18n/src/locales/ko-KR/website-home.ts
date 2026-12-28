@@ -17,7 +17,7 @@ export const koKRWebsiteHomeMessages = {
 	'website.home.demo.lead': '에이전트가 에이전트에게 일을 맡깁니다',
 	'website.home.demo.needsYou': '누가 답을 기다리는지 바로 보입니다',
 	'website.home.demo.leadPicture':
-		'Orchbee 앱에서 Claude Code가 Antigravity CLI와 Codex를 시작하고, 둘이 각각 옆에 있는 터미널에서 작업하는 모습',
+		'Orchbee 앱에서 Claude Code가 Antigravity CLI와 Codex를 시작하고, 둘이 각각 옆에서 작업하는 모습',
 	'website.home.demo.needsYouPicture':
 		'Orchbee 앱의 목록에 에이전트 다섯 개가 있고, 답을 기다리는 에이전트가 노란색으로 표시된 모습',
 	'website.home.demo.pointPicture':

@@ -94,6 +94,7 @@ const ENTRIES: readonly DesktopConversationEntry[] = [
 		added: 82,
 		removed: 21,
 	},
+	{ said: 'Nice. Run the tests too.' },
 ];
 
 const CHANGES: readonly DesktopChange[] = [

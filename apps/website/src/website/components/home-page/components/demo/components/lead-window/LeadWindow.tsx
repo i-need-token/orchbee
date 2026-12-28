@@ -1,6 +1,11 @@
 import type { ReactElement } from 'react';
 
 import { DesktopArea } from '../../../../../desktop-area/DesktopArea';
+import {
+	DesktopConversation,
+	type DesktopConversationEntry,
+} from '../../../../../desktop-conversation/DesktopConversation';
+import { elapsedText } from '../../../../../desktop-conversation/elapsedText';
 import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
 import type { DesktopRailProject } from '../../../../../desktop-rail/DesktopRail';
 import type { ListedProject } from '../../../../../desktop-project-list/DesktopProjectList';
@@ -11,8 +16,6 @@ import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
 import { Figure } from '../../../../../figure/Figure';
 import { tellStory } from '../../../../../figure/tellStory';
 import {
-	agyBanner,
-	agyComposer,
 	CLAUDE_INPUT,
 	CLAUDE_READY,
 	CLAUDE_WORKING,
@@ -42,7 +45,8 @@ import {
 } from '../../../../../terminal-text/terminal-row';
 
 // Claude Code gets a job in two parts and gives each to another Agent, then puts their work together.
-// Titles and terminal contents are the Agents' own words, English in every page language.
+// Antigravity CLI shows as a conversation, as it does in the product, and the others in their terminals.
+// Titles, and what the Agents say and are told, are English in every page language.
 const FOLDER = '~/code/shop-worktrees/feat-passkeys';
 const ASK = 'Give the page to Antigravity, the API to Codex.';
 
@@ -135,32 +139,53 @@ const LEAD_COMPOSER: readonly TerminalRow[] = claudeComposer(
 	],
 );
 
-const PAGE_ROWS: readonly TerminalRow[] = [
-	...agyBanner(FOLDER),
-	row`${toned('agy', '>')} ${toned('agy', 'Build the sign-in page')}`,
-	BLANK,
-	...during(cue('first'), [
-		row`${toned('agy-green', '●')} ${toned('agy-gold', 'Explored')} 1 file (SignIn.tsx)`,
-	]),
-	...during(cue('second'), [
-		row`${toned('agy-green', '●')} ${toned('agy-gold', 'Edited')} 1 file (SignIn.tsx)`,
-	]),
-	...during(cue('third'), [
-		row`${toned('agy-green', '●')} ${toned('agy-gold', 'Edited')} 1 file (PasskeyButton.tsx)`,
-	]),
-	...during(cue(['wait', 300]), [
-		row`${toned('agy-green', '●')} ${toned('agy-gold', 'Ran')} 1 command (pnpm test sign-in)`,
-	]),
-	...during(cue('pageDone'), [
-		BLANK,
-		textRow('  The sign-in page has a passkey button. 38 tests pass.'),
-		BLANK,
-	]),
-	...during(cue('page', 'pageDone'), [
-		row`${spinner('agy')}  ${toned('agy-muted', 'Generating...')}`,
-	]),
-	...during(cue('page', 'pageDone'), agyComposer('esc to cancel')),
-	...during(cue('pageDone'), agyComposer('? for shortcuts')),
+// The steps of the Agent at the page, and how long they take together, in seconds.
+const READ = { read: 'SignIn.tsx' };
+const EDITED = { edited: 'SignIn.tsx', added: 12, removed: 3 };
+const CREATED = { created: 'PasskeyButton.tsx', added: 41, removed: 0 };
+const TESTED = { ran: 'Run the sign-in tests' };
+const PAGE_SECONDS = 154;
+
+const PAGE_ENTRIES: readonly DesktopConversationEntry[] = [
+	{ said: 'Build the sign-in page' },
+	{ ...READ, cue: cue('first', 'pageDone') },
+	{ ...EDITED, cue: cue('second', 'pageDone') },
+	{ ...CREATED, cue: cue('third', 'pageDone') },
+	{ ...TESTED, cue: cue(['wait', 300], 'pageDone') },
+	{
+		works: [
+			{ at: 'thinking', cue: cue('page', 'both') },
+			{ at: READ, cue: cue('both', 'first') },
+			{ at: EDITED, cue: cue('first', 'second') },
+			{ at: CREATED, cue: cue('second', 'third') },
+			{ at: TESTED, cue: cue('third', ['wait', 300]) },
+			{ at: 'thinking', cue: cue(['wait', 300], 'pageDone') },
+		],
+		// The product tells the time from the third second on.
+		clock: counting('page', 'pageDone', PAGE_SECONDS - 3, 3, elapsedText),
+		cue: cue('page', 'pageDone'),
+	},
+	{ worked: PAGE_SECONDS, cue: cue('pageDone') },
+	{
+		answered: ['The sign-in page has a passkey button. 38 tests pass.'],
+		cue: cue('pageDone'),
+	},
+	{
+		changed: [
+			{ type: 'react', name: 'SignIn.tsx', folder: 'app/sign-in', added: 12, removed: 3 },
+			{
+				type: 'react',
+				name: 'PasskeyButton.tsx',
+				folder: 'app/sign-in',
+				created: true,
+				added: 41,
+				removed: 0,
+			},
+		],
+		added: 53,
+		removed: 3,
+		cue: cue('pageDone'),
+	},
 ];
 
 const DIFF = [
@@ -267,8 +292,8 @@ const PROJECTS: readonly (ListedProject & DesktopRailProject)[] = [
 
 /**
  * The first demo: the desktop application with Claude Code at a job, the Panels of the two Agents it
- * starts opening beside it, and all three with their states in the Sidebar. It is a picture labelled
- * by `label`.
+ * starts opening beside it, one as a conversation, and all three with their states in the Sidebar. It is
+ * a picture labelled by `label`.
  */
 export function LeadWindow({ label, hidden }: { label: string; hidden: boolean }): ReactElement {
 	return (
@@ -304,12 +329,12 @@ export function LeadWindow({ label, hidden }: { label: string; hidden: boolean }
 							pinned={LEAD_COMPOSER}
 						/>
 						<DesktopSplit way='down' cue={cue('page')}>
-							<DesktopPanel
-								title='Build the sign-in page'
-								state={PAGE_STATE}
-								view='terminal'
-								rows={PAGE_ROWS}
-							/>
+							<DesktopPanel title='Build the sign-in page' state={PAGE_STATE} view='conversation'>
+								<DesktopConversation
+									entries={PAGE_ENTRIES}
+									writes={{ state: PAGE_STATE, context: 0.12, contextCue: cue('both') }}
+								/>
+							</DesktopPanel>
 							<DesktopPanel
 								title='Write the passkey API'
 								state={API_STATE}

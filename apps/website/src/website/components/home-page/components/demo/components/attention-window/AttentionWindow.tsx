@@ -1,6 +1,10 @@
 import type { ReactElement } from 'react';
 
 import { DesktopArea } from '../../../../../desktop-area/DesktopArea';
+import {
+	DesktopConversation,
+	type DesktopConversationEntry,
+} from '../../../../../desktop-conversation/DesktopConversation';
 import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
 import type { DesktopRailProject } from '../../../../../desktop-rail/DesktopRail';
 import type { ListedProject } from '../../../../../desktop-project-list/DesktopProjectList';
@@ -11,8 +15,6 @@ import { Figure } from '../../../../../figure/Figure';
 import { tellStory } from '../../../../../figure/tellStory';
 import { Pointer } from '../../../../../pointer/Pointer';
 import {
-	agyBanner,
-	agyComposer,
 	CLAUDE_INPUT,
 	CLAUDE_WORKING,
 	claudeBanner,
@@ -40,7 +42,8 @@ import {
 } from '../../../../../terminal-text/terminal-row';
 
 // Five Agents at five jobs. One of them asks the person, who goes there, answers and is back at the
-// next one that has something. Titles and terminal contents are English in every page language.
+// next one that has something, which Antigravity CLI tells in a conversation. Titles, and what the Agents
+// say and are told, are English in every page language.
 
 /** The story of the second demo. */
 const STORY = tellStory(
@@ -101,17 +104,17 @@ const CHECKOUT_ROWS: readonly TerminalRow[] = [
 	]),
 ];
 
-const EMAIL_ROWS: readonly TerminalRow[] = [
-	...agyBanner('~/code/shop-worktrees/shorter-welcome'),
-	row`${toned('agy', '>')} ${toned('agy', 'Make the welcome email shorter')}`,
-	BLANK,
-	row`${toned('agy-green', '●')} ${toned('agy-gold', 'Explored')} 1 file (welcome.tsx)`,
-	row`${toned('agy-green', '●')} ${toned('agy-gold', 'Edited')} 1 file (welcome.tsx)`,
-	row`${toned('agy-green', '●')} ${toned('agy-gold', 'Ran')} 1 command (pnpm test emails)`,
-	BLANK,
-	textRow('  The welcome email is down from nine paragraphs to three. All 12 tests pass.'),
-	BLANK,
-	...agyComposer('? for shortcuts'),
+const EMAIL_ENTRIES: readonly DesktopConversationEntry[] = [
+	{ said: 'Make the welcome email shorter' },
+	{ worked: 97 },
+	{
+		answered: ['The welcome email is down from nine paragraphs to three. All 12 tests pass.'],
+	},
+	{
+		changed: [{ type: 'react', name: 'welcome.tsx', folder: 'emails', added: 14, removed: 52 }],
+		added: 14,
+		removed: 52,
+	},
 ];
 
 const CHECKOUT_STATE = track('working', ['asks', 'attention'], ['answered', 'working']);
@@ -276,13 +279,12 @@ export function AttentionWindow({
 						/>
 					}
 				>
-					<DesktopPanel
-						title='Shorten the welcome email'
-						state='done'
-						focus
-						view='terminal'
-						rows={EMAIL_ROWS}
-					/>
+					<DesktopPanel title='Shorten the welcome email' state='done' focus view='conversation'>
+						<DesktopConversation
+							entries={EMAIL_ENTRIES}
+							writes={{ state: 'done', context: 0.11 }}
+						/>
+					</DesktopPanel>
 				</DesktopArea>
 			</DesktopWindow>
 		</Figure>

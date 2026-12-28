@@ -62,6 +62,10 @@
 	align-items: center;
 	padding-inline: var(--ob-ref-space-1);
 }
+.ways {
+	display: flex;
+	margin-right: var(--ob-ref-space-1);
+}
 /* The switch: a subtle track with the shown view filled in the canvas color. */
 .views {
 	display: flex;
@@ -93,6 +97,9 @@
 	width: var(--ob-ref-size-control-xs);
 	height: var(--ob-ref-size-control-xs);
 	color: var(--ob-sys-color-icon-muted);
+}
+.action:is([data-state='working'], [data-state='attention']) {
+	color: var(--ob-sys-color-icon-disabled);
 }
 /* The bottom bar of a Panel with child terminals, under a rule over the bar's first row of pixels. With
    very many of them each item is 22 px wide, room for its glyph. */

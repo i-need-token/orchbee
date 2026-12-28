@@ -18,7 +18,7 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.demo.needsYou': '哪个在等你，一眼就知道',
 	'website.home.demo.point': '网页上点哪里，Agent 就改哪里',
 	'website.home.demo.leadPicture':
-		'Orchbee 应用：Claude Code 启动了 Antigravity CLI 和 Codex，它们各自在旁边的终端里干活',
+		'Orchbee 应用：Claude Code 启动了 Antigravity CLI 和 Codex，它们在旁边同时干活',
 	'website.home.demo.needsYouPicture': 'Orchbee 应用：列表里有五个 Agent，等你回答的那个标成黄色',
 	'website.home.demo.pointPicture':
 		'Orchbee 应用：Claude Code 旁边是它正在做的网页，选中网页的一部分就能发给它',

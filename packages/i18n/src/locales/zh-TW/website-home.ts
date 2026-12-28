@@ -17,7 +17,7 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.demo.lead': '一個代理程式派工給其他代理程式',
 	'website.home.demo.needsYou': '誰在等你回答，一眼就看到',
 	'website.home.demo.leadPicture':
-		'Orchbee 應用程式：Claude Code 啟動 Antigravity CLI 和 Codex，兩者各自在旁邊的終端機中工作',
+		'Orchbee 應用程式：Claude Code 啟動 Antigravity CLI 和 Codex，兩者在旁邊同時工作',
 	'website.home.demo.needsYouPicture':
 		'Orchbee 應用程式：清單中有五個代理程式，正在等你回答的那個以黃色標示',
 	'website.home.demo.pointPicture':

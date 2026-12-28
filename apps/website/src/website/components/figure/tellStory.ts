@@ -62,12 +62,14 @@ export interface Story<Moment extends string> {
 	) => readonly Cue[];
 	readonly typing: (from: When<Moment>, until: When<Moment>) => Typing;
 	/** How long an Agent has worked, as it writes it, from `from` to `until`: from no seconds to
-	 * `seconds`, told faster than it was, or counting `seconds` more after `start`. */
+	 * `seconds`, told faster than it was, or counting `seconds` more after `start`. Where something else
+	 * than an Agent writes it, `write` gives its text, which holds no space. */
 	readonly clock: (
 		from: When<Moment>,
 		until: When<Moment>,
 		seconds: number,
 		start?: number,
+		write?: (seconds: number) => string,
 	) => Track<string>;
 	readonly track: <Value extends string>(
 		first: Value,
@@ -125,13 +127,13 @@ export function tellStory<const Moment extends string>(
 				cueBetween(at(from) + index * step, until === undefined ? undefined : at(until)),
 			),
 		typing: (from, until) => ({ from: at(from), until: at(until), shown: at(from) <= stillTime }),
-		clock: (from, until, seconds, start = 0) => {
+		clock: (from, until, seconds, start = 0, write = timeText) => {
 			const ticks = Math.max(1, Math.floor((at(until) - at(from)) / TICK));
 			return trackOf(
-				timeText(start),
+				write(start),
 				Array.from({ length: ticks }, (_, tick) => [
 					at(from) + (tick + 1) * TICK,
-					timeText(start + Math.round((seconds * (tick + 1)) / ticks)),
+					write(start + Math.round((seconds * (tick + 1)) / ticks)),
 				]),
 			);
 		},

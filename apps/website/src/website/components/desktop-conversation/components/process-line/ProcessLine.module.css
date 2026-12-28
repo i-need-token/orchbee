@@ -1,0 +1,18 @@
+/* A line is as high as a compact control, under the little room the product keeps between two. */
+.line {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-height: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5));
+	padding-top: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+.sign {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-icon-md);
+	margin-right: var(--ob-ref-space-0-5);
+}

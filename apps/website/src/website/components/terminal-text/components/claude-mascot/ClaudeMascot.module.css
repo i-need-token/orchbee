@@ -1,0 +1,10 @@
+/* The mascot lies over the cells Claude Code draws it on, from the row that holds it down; the text
+   beside it leaves them empty. */
+.mascot {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: calc(9 * var(--ob-ref-length-website-cell));
+	height: 3lh;
+	shape-rendering: crispEdges;
+}

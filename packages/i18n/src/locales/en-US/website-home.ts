@@ -16,7 +16,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.demo.needsYou': 'You see which one needs you',
 	'website.home.demo.point': 'Click your page, and an agent changes it',
 	'website.home.demo.leadPicture':
-		'The Orchbee app: Claude Code starts Antigravity CLI and Codex, and each works in a terminal beside it',
+		'The Orchbee app: Claude Code starts Antigravity CLI and Codex, and both work beside it',
 	'website.home.demo.needsYouPicture':
 		'The Orchbee app: five agents in a list, the one that waits for an answer marked in yellow',
 	'website.home.demo.pointPicture':

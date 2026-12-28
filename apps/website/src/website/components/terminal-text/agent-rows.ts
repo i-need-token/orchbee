@@ -10,9 +10,8 @@ import {
 	cyan,
 	dim,
 	row,
-	ruleRow,
+	RULE,
 	textRow,
-	toned,
 	type TerminalRow,
 } from './terminal-row';
 
@@ -21,7 +20,7 @@ export function claudeBanner(folder: string): TerminalRow[] {
 	const beside = ' '.repeat(11);
 	return [
 		BLANK,
-		{ ...row`${beside}${bold('Claude Code')}${dim(' v2.1.358')}`, art: 'claude' },
+		{ ...row`${beside}${bold('Claude Code')}${dim(' v2.1.358')}`, mascot: true },
 		row`${beside}${dim('Opus 5.6 · Claude Max')}`,
 		{ ...row`${beside}${dim(folder)}`, cut: true },
 		BLANK,
@@ -33,7 +32,7 @@ export function claudeComposer(
 	input: readonly TerminalRow[],
 	working: readonly TerminalRow[],
 ): TerminalRow[] {
-	return [ruleRow('claude'), ...input, ruleRow('claude'), ...working];
+	return [RULE, ...input, RULE, ...working];
 }
 
 /** Claude Code's empty composer. */
@@ -77,24 +76,4 @@ export function codexAsks(command: string): TerminalRow[] {
 		BLANK,
 		textRow(dim('  Press enter to confirm or esc to cancel')),
 	];
-}
-
-/** The arch of Antigravity CLI with its version, its model and the folder it works in. */
-export function agyBanner(folder: string): TerminalRow[] {
-	const beside = ' '.repeat(18);
-	return [
-		BLANK,
-		{ ...row`${beside}${toned('agy', 'Antigravity CLI 1.6.4')}`, art: 'agy' },
-		row`${beside}${toned('agy-subtle', 'Gemini 4 Carbon (High)')}`,
-		{ ...row`${beside}${toned('agy-subtle', folder)}`, cut: true },
-		BLANK,
-		BLANK,
-		BLANK,
-		ruleRow('agy'),
-	];
-}
-
-/** Antigravity CLI's composer between its two rules, and the line under it. */
-export function agyComposer(hint: '? for shortcuts' | 'esc to cancel'): TerminalRow[] {
-	return [ruleRow('agy'), row`> ${CURSOR}`, ruleRow('agy'), textRow(toned('agy-muted', hint))];
 }

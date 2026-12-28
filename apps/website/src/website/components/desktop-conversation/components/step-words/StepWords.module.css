@@ -1,0 +1,4 @@
+/* What a step acts on stands out from its verb, since it tells one line from the next. */
+.subject {
+	color: var(--ob-sys-color-text-secondary);
+}

@@ -76,13 +76,8 @@
 	position: absolute;
 	inset: 50% 0 auto;
 	height: var(--ob-ref-border-width-default);
-	content: '';
-}
-.row[data-rule='claude']::before {
 	background: var(--ob-sys-color-website-agent-claude-rule);
-}
-.row[data-rule='agy']::before {
-	background: var(--ob-sys-color-website-agent-agy-rule);
+	content: '';
 }
 .row b {
 	color: var(--ob-sys-color-website-terminal-bold);
@@ -102,21 +97,6 @@
 .row [data-tone='claude'],
 .spinner[data-spinner='claude'] {
 	color: var(--ob-sys-color-website-agent-claude);
-}
-.row [data-tone='agy'] {
-	color: var(--ob-sys-color-website-agent-agy-blue);
-}
-.row [data-tone='agy-gold'] {
-	color: var(--ob-sys-color-website-agent-agy-gold);
-}
-.row [data-tone='agy-green'] {
-	color: var(--ob-sys-color-website-agent-agy-green);
-}
-.row [data-tone='agy-muted'] {
-	color: var(--ob-sys-color-website-agent-agy-muted);
-}
-.row [data-tone='agy-subtle'] {
-	color: var(--ob-sys-color-website-agent-agy-subtle);
 }
 /* The dot before what Claude Code says and does, and the two bars before its mode, each in the middle of
    its cell and as large as a Mac's terminal draws it. */
@@ -171,19 +151,12 @@
 .spinner[data-spinner='claude']::before {
 	content: '✻\A✽\A✻\A✶\A✳\FE0E\A✢\A·\A✢\A✳\FE0E\A✶';
 }
-.spinner[data-spinner='agy']::before {
-	content: '⣾\A⣽\A⣻\A⢿\A⡿\A⣟\A⣯\A⣷';
-}
 .spinner[data-spinner='codex']::before {
 	content: '•';
 }
 :global([data-playing]) .spinner[data-seen][data-spinner='claude']::before {
 	animation: turn var(--ob-sys-motion-duration-website-1200)
 		var(--ob-sys-motion-easing-website-tenths) infinite;
-}
-:global([data-playing]) .spinner[data-seen][data-spinner='agy']::before {
-	animation: turn var(--ob-sys-motion-duration-website-800)
-		var(--ob-sys-motion-easing-website-eighths) infinite;
 }
 :global([data-playing]) .spinner[data-seen][data-spinner='codex']::before {
 	animation: dim var(--ob-sys-motion-duration-website-1200) var(--ob-sys-motion-easing-website-jump)

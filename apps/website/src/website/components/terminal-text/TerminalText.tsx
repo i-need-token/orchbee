@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { joinClassNames } from '../../joinClassNames';
 import { cueOf, present, stillOf, trackOf, typedOf } from '../figure/figure-attributes';
 import styles from './TerminalText.module.css';
-import { TerminalArtwork } from './components/terminal-artwork/TerminalArtwork';
+import { ClaudeMascot } from './components/claude-mascot/ClaudeMascot';
 import type { TerminalRow, TerminalSegment } from './terminal-row';
 
 /** Who draws the terminal: the Orchbee terminal interface, a Panel of the desktop application, or the
@@ -46,9 +46,6 @@ function Segment({ segment }: { segment: TerminalSegment }): ReactElement {
 		return <span className={styles['spinner']} data-spinner={segment.spinner} data-turns='' />;
 	if ('cursor' in segment) return <span className={styles['cursor']} />;
 	if (segment.tone === 'bold') return <b>{segment.text}</b>;
-	// Antigravity CLI writes its blue and its gold in bold.
-	if (segment.tone === 'agy' || segment.tone === 'agy-gold')
-		return <b data-tone={segment.tone}>{segment.text}</b>;
 	return (
 		<span data-tone={segment.tone}>
 			<Characters text={segment.text} />
@@ -68,11 +65,11 @@ function Rows({ rows }: { rows: readonly TerminalRow[] }): ReactElement[] {
 			key={key}
 			className={styles['row']}
 			data-band={row.band}
-			data-rule={row.rule}
+			data-rule={present(row.rule)}
 			data-truncated={present(row.cut)}
 			data-cue={cueOf(row.cue)}
 		>
-			{row.art === undefined ? null : <TerminalArtwork art={row.art} />}
+			{row.mascot === true ? <ClaudeMascot /> : null}
 			{byPosition(row.segments).map(({ key: at, item: segment }) => (
 				<Segment key={at} segment={segment} />
 			))}

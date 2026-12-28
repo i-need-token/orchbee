@@ -19,6 +19,11 @@
 .file {
 	gap: var(--ob-ref-space-1-5);
 }
+.path {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
+}
 .name {
 	color: var(--ob-sys-color-text-primary);
 }
@@ -28,18 +33,7 @@
 .more {
 	gap: var(--ob-ref-space-1);
 }
-/* The counts keep to the line's end, small beside what changed. */
+/* The counts keep to the line's end. */
 .counts {
-	display: flex;
-	flex: none;
-	gap: var(--ob-ref-space-1);
 	margin-left: auto;
-	font: var(--ob-sys-typography-label-sm);
-	font-variant-numeric: tabular-nums;
-}
-.added {
-	color: var(--ob-sys-color-git-lines-added);
-}
-.removed {
-	color: var(--ob-sys-color-git-lines-removed);
 }

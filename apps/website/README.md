@@ -118,9 +118,11 @@ The windows of the demos, of the cards that compare, of the section about sub-ag
   shows over a simulated Session: every difference is a fault of the drawing.
 - A drawn terminal draws the signs `⏺` and `⏸` as shapes (`TerminalText`): outside a Mac a font
   shows them as emoji or wider than their cell.
-- Terminal contents are English in every language; the chrome around them takes its words from the
-  product's own message descriptors (`workbenchMessages`, `sessionSwitcherMessages`) or from
-  `websiteHomeMessages`.
+- An Agent shows as the product shows it by default: one that supports the conversation in a
+  conversation (`DesktopConversation`), the others in their terminals.
+- Terminal contents, and what a person and an Agent write in a conversation, are English in every
+  language; the chrome around them takes its words from the product's own message descriptors
+  (`workbenchMessages`, `agentConversationMessages`) or from `websiteHomeMessages`.
 - Windows are pictures: the root has `role='img'` and a page-language `aria-label`, and nothing inside takes focus.
 
 ### Messages

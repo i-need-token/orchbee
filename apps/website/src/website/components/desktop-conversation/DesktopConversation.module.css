@@ -1,5 +1,5 @@
-/* The list over the box, both in the Panel's width; the column keeps from its edges what the product's
-   does. */
+/* The list over the box, both in one column in the middle of the Panel, which keeps from its edges what
+   the product's does. */
 .conversation {
 	display: flex;
 	flex: 1;
@@ -8,7 +8,14 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
 }
-/* The newest entry stands at the list's end, and the older ones fade out under the Panel's title. */
+.list > *,
+.dock > * {
+	width: 100%;
+	max-width: var(--ob-ref-container-3xl);
+	margin-inline: auto;
+}
+/* The entries start at the list's top while they have room there. Then the newest stands at the list's
+   end, and the older ones fade out under the Panel's title. */
 .list {
 	display: flex;
 	flex: 1;
@@ -19,9 +26,12 @@
 	overflow: hidden;
 	mask-image: linear-gradient(to bottom, transparent, black var(--ob-ref-space-6));
 }
+.list::after {
+	flex: 1;
+	content: '';
+}
 /* Each entry keeps the room before it that the product gives it. */
 .said,
-.line,
 .answer,
 .changes {
 	flex: none;
@@ -31,30 +41,12 @@
 	justify-content: flex-end;
 	padding-block: var(--ob-ref-space-10) var(--ob-ref-space-4);
 }
+/* A message takes most of the column, and nearly all of a narrow one. */
 .bubble {
-	max-width: 80%;
+	max-width: max(80%, min(90%, var(--ob-ref-container-xl)));
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border-radius: var(--ob-ref-radius-ui-xl);
 	background: var(--ob-sys-color-surface-subtle);
-}
-.line {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-1-5);
-	min-height: var(--ob-ref-size-control-xs);
-	padding-top: var(--ob-ref-space-0-5);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-body-sm);
-}
-.sign {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: var(--ob-ref-size-icon-md);
-	margin-right: var(--ob-ref-space-0-5);
-}
-.subject {
-	color: var(--ob-sys-color-text-secondary);
 }
 .answer {
 	display: grid;
