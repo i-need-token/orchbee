@@ -1,6 +1,9 @@
-import type { AgentPage } from '../../../../agent-conversation-model';
+import type { AgentPage } from '../agent-conversation-model';
 
-/** Whether a page of the Agent's only says what the Agent is busy with, with nothing to do on it. */
+/**
+ * Whether a page of the Agent's only says what the Agent is busy with, as that it signs in, with
+ * nothing to do on it.
+ */
 export function onlyTells({ actions, ask, closable, field, form, rows, tabs }: AgentPage): boolean {
 	const offers =
 		actions.length > 0 ||

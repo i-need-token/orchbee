@@ -6,7 +6,7 @@ import type { LiveInterfaceAct, LiveInterfaceReply } from '../live-interface-con
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { NOTHING_REMEMBERED } from '../nothing-remembered';
 import { record } from './live-record-harness';
-import { confirmation, CONFIRMED, inputBox, reply } from './live-screen-harness';
+import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 
 const GONE: LiveSendResult = { kind: 'refused', reason: 'agent-gone' };
 
@@ -103,6 +103,17 @@ describe('what the person sends while the Agent starts again', () => {
 
 		await comesBack();
 		expect(feed.current().awaited).toBeNull();
+		expect(given()).toEqual(['First']);
+	});
+
+	it('waits too where the Agent only says that it signs in, with nothing for the person to do', async () => {
+		const { comesBack, feed, given, send } = returning();
+		await comesBack(pageTitled('Signing in...', { closable: false }));
+		await send('First');
+		expect(feed.current().awaited).toBe('starting');
+		expect(given()).toEqual([]);
+
+		await comesBack();
 		expect(given()).toEqual(['First']);
 	});
 

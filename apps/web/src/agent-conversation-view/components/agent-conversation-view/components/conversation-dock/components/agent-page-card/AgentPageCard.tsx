@@ -15,7 +15,7 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 } from '../../../../../../../agent-conversation-model';
-import type { RewindPoint } from '../../../../../../../agent-conversation-policy';
+import { onlyTells, type RewindPoint } from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActions,
 	UnreadAgentScreen,
@@ -75,7 +75,8 @@ const LANDINGS = [
 /**
  * What the Agent shows in its input box's place, in the conversation's own: a page of its own to work
  * in, or a screen it has no such page for, as text. Focus moves into a page that opens from
- * an empty input box, stays in the card while it shows, and then goes back to the box.
+ * an empty input box, stays in the card while it shows, and then goes back to the box. A page that
+ * only says what the Agent is busy with takes no key, so the box keeps focus, or has it back.
  */
 export const AgentPageCard = memo(function AgentPageCard({
 	act,
@@ -94,7 +95,10 @@ export const AgentPageCard = memo(function AgentPageCard({
 	const intl = useOrchbeeIntl();
 	const capabilities = useContext(ConversationViewContext);
 	const root = useRef<HTMLDivElement>(null);
+	/** Whether there is something in the card for the person to do. */
+	const takesKeys = page === null ? unread !== null : !onlyTells(page);
 	const focus = useMemoizedFn((): boolean => {
+		if (!takesKeys) return false;
 		for (const landing of LANDINGS) {
 			if (touch && landing === FIELD) continue;
 			const target = root.current?.querySelector<HTMLElement>(landing);
@@ -107,10 +111,12 @@ export const AgentPageCard = memo(function AgentPageCard({
 	});
 	useImperativeHandle(ref, () => ({ focus }), [focus]);
 	useFocusKept(root, page ?? unread !== null, focus, onLeave);
-	const shows = capabilities !== null && (page !== null || unread !== null);
+	const opens = capabilities !== null && takesKeys;
 	useEffect(() => {
-		if (shows && takesFocus()) focus();
-	}, [focus, shows, takesFocus]);
+		if (!opens) {
+			if (root.current?.contains(document.activeElement) === true) onLeave();
+		} else if (takesFocus()) focus();
+	}, [focus, onLeave, opens, takesFocus]);
 	const agent = agentName(intl, source);
 	let card: ReactNode = null;
 	if (capabilities !== null && page !== null) {

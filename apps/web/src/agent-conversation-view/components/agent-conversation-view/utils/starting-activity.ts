@@ -4,9 +4,9 @@ import type {
 	AgentConversationSource,
 	ConversationActivity,
 } from '../../../../agent-conversation-model';
+import { onlyTells } from '../../../../agent-conversation-policy';
 import type { ConversationSnapshot } from '../../../agent-conversation-view-ports';
 import { agentName } from './agentName';
-import { onlyTells } from './onlyTells';
 
 /** What the view knows of an Agent that starts, its page among it. */
 type Starting = Pick<ConversationSnapshot, 'agentPage' | 'awaited' | 'start'>;

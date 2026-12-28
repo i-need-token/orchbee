@@ -3,7 +3,7 @@ import {
 	type AgentConversation,
 	type QueuedMessage,
 } from '../agent-conversation-model';
-import { agentAway } from '../agent-conversation-policy';
+import { agentAway, onlyTells } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage, ConversationSnapshot } from '../agent-conversation-view';
 import type {
 	LiveActResult,
@@ -25,6 +25,13 @@ interface Held {
 	readonly settle: (result: LiveSendResult) => void;
 }
 
+/** Whether the screen only says what the Agent is busy with, after which its input box comes by itself. */
+function saysBusy(reading: LiveInterfaceReading): boolean {
+	if (reading.kind !== 'read') return false;
+	const { surface } = reading;
+	return surface.kind === 'page' && onlyTells(surface.page);
+}
+
 /** Settles `held` with `result`, the last one first, as each comes back before what the box holds. */
 function settleAll(held: readonly Held[], result: LiveSendResult): void {
 	for (const { settle } of [...held].reverse()) settle(result);
@@ -32,10 +39,10 @@ function settleAll(held: readonly Held[], result: LiveSendResult): void {
 
 /**
  * What the person sends while the Agent starts again in its terminal, in the conversation it comes
- * back to. The first shows at once as the turn it starts, and those after it as the queue they go
- * into. They go to the Agent in their order once its own input box stands, so after what the Agent
- * asks the person first. Where it does not come back, or one does not go, that one and those after it
- * come back to the person.
+ * back to, or only says what it is busy with, as that it signs in. The first shows at once as the
+ * turn it starts, and those after it as the queue they go into. They go to the Agent in their order
+ * once its own input box stands, so after what the Agent asks the person first. Where it does not
+ * come back, or one does not go, that one and those after it come back to the person.
  */
 export class LiveHeldMessages {
 	/** What the Agent does, as the Session observes it. */
@@ -78,7 +85,7 @@ export class LiveHeldMessages {
 
 	/** Whether what the person sends now waits here. */
 	get holds(): boolean {
-		return this.#activity() === 'opening' || this.#held.length > 0;
+		return this.#activity() === 'opening' || this.#held.length > 0 || saysBusy(this.#reading);
 	}
 
 	/** Has `message` wait, answered once it went to the Agent or came back. */
@@ -140,7 +147,9 @@ export class LiveHeldMessages {
 	 */
 	awaited(): ConversationSnapshot['awaited'] {
 		if (this.#held.length === 0 || this.#begun || this.#takes()) return null;
-		return agentAway(this.#activity()) || this.#reading.kind === 'pending' ? 'starting' : 'asking';
+		const starting =
+			agentAway(this.#activity()) || this.#reading.kind === 'pending' || saysBusy(this.#reading);
+		return starting ? 'starting' : 'asking';
 	}
 
 	/** `conversation` with the first that waits as its last turn, which starts with the Agent. */

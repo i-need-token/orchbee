@@ -133,6 +133,26 @@ const TRUST: LiveInterfaceReading = {
 	surface: { kind: 'trust', options: [], subject: [] },
 };
 
+/** The Agent signs in by itself, with nothing for the person to do. */
+const SIGNING_IN: LiveInterfaceReading = {
+	kind: 'read',
+	surface: {
+		kind: 'page',
+		page: {
+			actions: [],
+			ask: null,
+			closable: false,
+			field: null,
+			form: [],
+			note: null,
+			rows: [],
+			tabs: [],
+			title: 'Signing in...',
+			window: null,
+		},
+	},
+};
+
 type Act = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 
 /** Words of the person's own that stand for none of the Agent's box. */
@@ -616,6 +636,26 @@ describe('the conversation of an Agent that exited', () => {
 		expect(shown()).toBe(before);
 		expect(shown().draft.read().text).toBe('mine');
 	});
+
+	it.each(['here', 'returning'] as const)(
+		'has it start on while it signs in by itself, unless that takes long, with the Agent %s',
+		async (agent) => {
+			const { goTo, setScreen } = await shownIn(located('first'));
+			goTo(EXITED, 'in the terminal');
+			vi.useFakeTimers();
+			try {
+				setScreen(SIGNING_IN);
+				goTo(located('first', agent), 'in the terminal');
+				vi.advanceTimersByTime(1_000);
+				expect(activity.shown).toBe('opening');
+
+				vi.advanceTimersByTime(10_000);
+				expect(activity.shown).toBe('idle');
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
 
 	it('is named by the way on where the Panel comes to the terminal later', async () => {
 		const { act, goTo, release, show, snapshot } = await shownIn(located('first'));

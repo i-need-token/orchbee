@@ -1164,7 +1164,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	waitForStep: message(
 		'agentConversationComposer.waitForStep',
-		"Why the input box takes no message while a page of the Agent's above it only says what the Agent is busy with.",
+		'Why the input box takes no message while a subagent waits for an answer that cannot be given here, as the card above it says.',
 	),
 	withReason: message(
 		'agentConversationComposer.withReason',

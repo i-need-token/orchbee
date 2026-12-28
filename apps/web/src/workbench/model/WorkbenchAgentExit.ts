@@ -4,6 +4,7 @@ import type {
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 } from '../../agent-conversation-live';
+import { onlyTells } from '../../agent-conversation-policy';
 import type {
 	WorkbenchAgentConversationState,
 	WorkbenchConversationPresence,
@@ -14,6 +15,8 @@ import type {
 const BACK_MS = 15_000;
 /** How long an Agent that runs again may show nothing that reads before that shows as it is. */
 const BLANK_MS = 10_000;
+/** How long it may only say what it is busy with, as that it signs in, before that shows as it is. */
+const BUSY_MS = 5_000;
 /**
  * How long one that comes back may show its input box before it counts as there, though the Session
  * has yet to see it in its conversation.
@@ -55,11 +58,13 @@ function agentPresence(
 
 /**
  * What an Agent that comes back shows: something it asks of the person before it shows a conversation,
- * such as a sign-in, its input box, or nothing yet.
+ * such as a sign-in, its input box, what it is `busy` with by itself, or nothing yet.
  */
-function shownFirst(screen: LiveInterfaceReading | null): 'box' | 'question' | null {
+function shownFirst(screen: LiveInterfaceReading | null): 'box' | 'busy' | 'question' | null {
 	if (screen?.kind !== 'read') return null;
-	return screen.surface.kind === 'main' ? 'box' : 'question';
+	const { surface } = screen;
+	if (surface.kind === 'main') return 'box';
+	return surface.kind === 'page' && onlyTells(surface.page) ? 'busy' : 'question';
 }
 
 /** What the window reads of the terminal beside the Session's word on its Agent. */
@@ -75,8 +80,8 @@ interface AgentTerminal {
 /**
  * Whether the Agent whose conversation shows still runs in its terminal, and the way to open it there
  * again once it exited. One that runs again, or comes back by itself as after a restart, counts as
- * starting until its screen reads, since it shows nothing for its first seconds, and one opened in a
- * conversation until it is in that.
+ * starting until its screen reads, since it shows nothing for its first seconds and then what it is
+ * busy with for a moment, and one opened in a conversation until it is in that.
  */
 export class WorkbenchAgentExit {
 	readonly #act: LiveInterfaceAct;
@@ -86,6 +91,8 @@ export class WorkbenchAgentExit {
 	#blank: ReturnType<typeof setTimeout> | null = null;
 	/** Whether one that comes back has shown its input box for long enough to take messages. */
 	#boxStands = false;
+	/** Runs out where one goes on saying what it is busy with, which then `stands` as it is. */
+	#busy: { stands: boolean; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	readonly #changed: () => void;
 	#opening: Opening | null = null;
 	/** Whether the Agent was seen running here at all, before which none is there yet. */
@@ -170,7 +177,7 @@ export class WorkbenchAgentExit {
 		this.#ran = true;
 		this.#runs = true;
 		if (this.#opening !== null) this.#opening.ran = true;
-		const shown = shownFirst(screen);
+		const shown = this.#shows(screen);
 		if (shown !== 'box') this.#endReady();
 		if (shown === 'question' || this.#boxStands) {
 			this.#back();
@@ -193,7 +200,7 @@ export class WorkbenchAgentExit {
 		if (!this.#away) return;
 		const opening = this.#opening;
 		if (opening !== null) opening.ran = true;
-		const reads = screen === null || screen.kind === 'read';
+		const reads = screen === null || this.#shows(screen) !== null;
 		const inPlace = opening === null || opening.conversationId === null;
 		if (reads && (inPlace || followed.kind === 'located')) this.#back();
 		else {
@@ -202,6 +209,26 @@ export class WorkbenchAgentExit {
 				this.#changed();
 			}, BLANK_MS);
 		}
+	}
+
+	/**
+	 * What the screen has for the person to go on with. What the Agent is busy with by itself is nothing
+	 * yet, until it has said so for a while and then shows as what it asks does.
+	 */
+	#shows(screen: LiveInterfaceReading | null): 'box' | 'question' | null {
+		const shown = shownFirst(screen);
+		if (shown !== 'busy') {
+			this.#endBusy();
+			return shown;
+		}
+		this.#busy ??= {
+			stands: false,
+			timer: setTimeout(() => {
+				if (this.#busy !== null) this.#busy.stands = true;
+				this.#changed();
+			}, BUSY_MS),
+		};
+		return this.#busy.stands ? 'question' : null;
 	}
 
 	#back(): void {
@@ -215,6 +242,11 @@ export class WorkbenchAgentExit {
 		this.#blank = null;
 	}
 
+	#endBusy(): void {
+		if (this.#busy !== null) clearTimeout(this.#busy.timer);
+		this.#busy = null;
+	}
+
 	#endReady(): void {
 		if (this.#ready !== null) clearTimeout(this.#ready);
 		this.#ready = null;
@@ -223,6 +255,7 @@ export class WorkbenchAgentExit {
 
 	#endWaits(): void {
 		this.#endBlank();
+		this.#endBusy();
 		this.#endReady();
 	}
 }

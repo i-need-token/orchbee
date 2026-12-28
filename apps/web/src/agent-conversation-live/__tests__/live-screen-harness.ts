@@ -67,8 +67,11 @@ export function confirmation(command: string): LiveInterfaceReading {
 	};
 }
 
-/** A page of the Agent's own in its input box's place, with nothing on it but its title. */
-export function pageTitled(title: string): LiveInterfaceReading {
+/**
+ * A page of the Agent's own in its input box's place, with nothing on it but its title and what
+ * `about` says.
+ */
+export function pageTitled(title: string, about: Partial<AgentPage> = {}): LiveInterfaceReading {
 	const page: AgentPage = {
 		actions: [],
 		ask: null,
@@ -80,6 +83,7 @@ export function pageTitled(title: string): LiveInterfaceReading {
 		tabs: [],
 		title,
 		window: null,
+		...about,
 	};
 	return { kind: 'read', surface: { kind: 'page', page } };
 }

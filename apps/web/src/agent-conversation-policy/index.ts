@@ -38,6 +38,7 @@ export {
 	type ConversationWaits,
 } from './conversation-request-policy';
 export { editDiff, type EditDiff } from './editDiff';
+export { onlyTells } from './onlyTells';
 export {
 	changedSince,
 	keepsMessage,

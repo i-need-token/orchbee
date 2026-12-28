@@ -26,6 +26,7 @@ import {
 	agentAway,
 	listedPoints,
 	listsMessages,
+	onlyTells,
 	rewindLoss,
 } from '../../../../../agent-conversation-policy';
 import { conversationShortcutKeys } from '../../../../agent-conversation-shortcuts';
@@ -63,7 +64,6 @@ import type {
 	DockShortcutAction,
 } from './types/dock-parts';
 import { agentName } from '../../utils/agentName';
-import { onlyTells } from '../../utils/onlyTells';
 import { startingState } from '../../utils/starting-activity';
 import styles from './ConversationDock.module.css';
 
@@ -74,7 +74,8 @@ const REVIEW_COMMAND = '/artifact';
 
 /**
  * What comes before a message can go; null for nothing. A page of the Agent's that can be closed
- * holds none back: sending leaves it first.
+ * holds none back: sending leaves it first. Nor does one that only says what the Agent is busy with:
+ * what is sent meanwhile waits for the end of that.
  */
 function composerWait({
 	agentPage,
@@ -84,9 +85,8 @@ function composerWait({
 	start,
 }: ConversationSnapshot): ComposerWait | null {
 	if (pending.some(({ blocking, kind }) => kind === 'question' && blocking)) return 'question';
-	if (agentPage !== null && agentPage !== undefined && onlyTells(agentPage)) return 'agent-step';
 	if (
-		agentPage?.closable === false ||
+		(agentPage?.closable === false && !onlyTells(agentPage)) ||
 		pending.some(
 			({ blocking, kind, origin }) => kind === 'approval' && blocking && origin.kind === 'main',
 		)
@@ -132,8 +132,8 @@ interface ConversationDockProps {
 
 /**
  * What stays below a conversation: one box, which holds the input with the Agent's settings, and in
- * it what the Agent asks of the person or a page of the Agent's the person works in. While nothing can
- * be sent before those are dealt with, they stand in the text's place. Above the box, in lines, are the
+ * it what the Agent asks of the person or a page of the Agent's. While nothing can be sent before
+ * the person dealt with those, they stand in the text's place. Above the box, in lines, are the
  * plan the Agent keeps, the files to review, that the conversation is open in another place too, and
  * its background tasks and queued messages. Under it is the status line the Agent draws, and under
  * the box of a new conversation the last ones before it.
@@ -333,9 +333,13 @@ export const ConversationDock = memo(function ConversationDock({
 	);
 	const waitsOn = composerWait(snapshot);
 	// Nothing goes to the Agent before these are dealt with, and what is sent from a page of its own
-	// closes that first, so they stand in the text's place.
+	// closes that first, so they stand in the text's place. A page with nothing to do on it leaves it
+	// to the text, for the person to go on writing.
 	const held =
-		agentPage !== null || screenUnread || waitsOn === 'question' || waitsOn === 'step-above';
+		(agentPage !== null && !onlyTells(agentPage)) ||
+		screenUnread ||
+		waitsOn === 'question' ||
+		waitsOn === 'step-above';
 	const { source } = conversation;
 	const { pending: requests, plan } = snapshot;
 	const stopsAsked = stopsTurn && stop !== null;

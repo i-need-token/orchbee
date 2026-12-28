@@ -89,17 +89,11 @@ export interface ConversationDockHandle {
 
 /**
  * What comes before a message can go: what stands above the input box, as a question, a step the
- * Agent stopped for, a screen of its own that nothing here can read, a step it is still busy with, or
- * a request nothing here can read, which both leave the person nothing to do; or the start of an Agent
- * in an earlier conversation, which only takes one there.
+ * Agent stopped for, a screen of its own that nothing here can read, or a request nothing here can
+ * read, which leaves the person nothing to do; or the start of an Agent in an earlier conversation,
+ * which only takes one there.
  */
-export type ComposerWait =
-	| 'agent-step'
-	| 'question'
-	| 'screen'
-	| 'start'
-	| 'step-above'
-	| 'unread-request';
+export type ComposerWait = 'question' | 'screen' | 'start' | 'step-above' | 'unread-request';
 
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {

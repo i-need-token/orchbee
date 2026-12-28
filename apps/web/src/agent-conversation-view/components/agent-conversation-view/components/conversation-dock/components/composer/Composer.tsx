@@ -1422,7 +1422,6 @@ export const Composer = memo(function Composer({
 		reason = intl.formatMessage(messages.disabledSubagent);
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
-	else if (waitsOn === 'agent-step') reason = intl.formatMessage(messages.waitForStep);
 	else if (waitsOn === 'start') reason = intl.formatMessage(messages.startStarting, { agent });
 	else if (waitsOn === 'unread-request') {
 		reason = intl.formatMessage(messages.waitForStep);
