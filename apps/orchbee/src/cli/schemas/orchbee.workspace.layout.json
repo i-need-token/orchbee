@@ -705,7 +705,7 @@
 					}
 				},
 				"peek": {
-					"description": "The Peek the window shows over the Workspace: none, the page it shows by its content, or unknown before Desktop named the page.",
+					"description": "The page that a window of an earlier release shows over the Workspace, as its Peek: none, the page by its content, or unknown before Desktop named it.",
 					"oneOf": [
 						{
 							"type": "object",
@@ -817,7 +817,7 @@
 			}
 		},
 		"areaVisibility": {
-			"description": "How much of the Area the window lets a person see: drawn in full, drawn under an expanded floating window or the Peek, left out for want of room as only a File Bar is, not drawn, or unknown.",
+			"description": "How much of the Area the window lets a person see: drawn in full, drawn under an expanded floating window or a Peek, left out for want of room as only a File Bar is, not drawn, or unknown.",
 			"enum": ["visible", "covered", "folded", "hidden", "unknown"]
 		},
 		"floatingView": {

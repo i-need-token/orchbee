@@ -370,8 +370,8 @@ impl super::CliText {
                 "关闭网页的调试连接。",
             ),
             HelpTopic::Command(CommandPath::BrowserOpen) => (
-                "Open a web page beside the terminal, in a Tab, the floating window or a Peek.",
-                "在终端旁边、标签页、浮窗或弹出预览里打开网页。",
+                "Open a web page beside the terminal, in a Tab or the floating window.",
+                "在终端旁边、标签页或浮窗里打开网页。",
             ),
             HelpTopic::Command(CommandPath::BrowserList) => {
                 ("List the Session's web pages.", "列出会话的网页。")

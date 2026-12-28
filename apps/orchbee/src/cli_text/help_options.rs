@@ -300,7 +300,7 @@ impl super::CliText {
                 "只列出这个终端，用 terminal: 或 panel: 句柄指定。",
             ),
             (CommandPath::BrowserOpen, "--placement") => (
-                "<beside|tab|float|peek>",
+                "<beside|tab|float>",
                 "Where the page opens; default: beside the caller's Panel or --panel, else a new Tab.",
                 "网页打开的位置；默认放在调用方面板或 --panel 的旁边，否则新建标签页。",
             ),
@@ -331,8 +331,8 @@ impl super::CliText {
             ),
             (CommandPath::BrowserOpen, "--client") => (
                 "<id>",
-                "Desktop window for a Peek or for --focus, as orchbee client list prints it.",
-                "弹出预览或 --focus 所用的桌面端窗口，取 orchbee client list 输出的 ID。",
+                "Desktop window for --focus, as orchbee client list prints it.",
+                "--focus 所用的桌面端窗口，取 orchbee client list 输出的 ID。",
             ),
             (CommandPath::BrowserRead, "--source") => (
                 "<snapshot|text|console>",

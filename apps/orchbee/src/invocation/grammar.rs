@@ -47,6 +47,13 @@ const UNLISTED_OPTIONS: &[(&str, Unlisted)] = &[
     ("--asset-root", Unlisted::Everywhere),
 ];
 
+/// Values that a closed list still takes though discovery never names them: what an earlier
+/// release's scripts and Agents write.
+const UNLISTED_VALUES: &[(CommandPath, &str, &str)] = &[
+    // The page a Desktop window showed over its layout, which the floating window shows now.
+    (CommandPath::BrowserOpen, "--placement", "peek"),
+];
+
 /// Whether discovery names this option on this command.
 pub(crate) fn option_listed(command: CommandPath, spelling: &str) -> bool {
     !UNLISTED_OPTIONS.iter().any(|(unlisted, place)| {
@@ -423,10 +430,13 @@ impl CommandSpec {
         }
         for (flag, value) in &options.values {
             let (choices, closed) = self.values(flag);
+            let value_admitted = !closed
+                || choices.contains(&value.as_str())
+                || UNLISTED_VALUES.contains(&(self.id, *flag, value.as_str()));
             let valid_string = self
                 .string_rule(flag)
                 .is_none_or(|rule| rule.accepts(value));
-            if !valid_string || (closed && !choices.contains(&value.as_str())) {
+            if !valid_string || !value_admitted {
                 return Err(usage_with(
                     UsageReason::InvalidValue {
                         context,

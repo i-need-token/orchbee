@@ -877,7 +877,8 @@ impl<'a> Tree<'a> {
         self.push(line, marks);
     }
 
-    /// The page the window's Peek shows over the Workspace; nothing when it shows none.
+    /// The page a window of an earlier release shows over the Workspace, as its Peek; nothing when
+    /// it shows none.
     fn peek(&mut self) {
         let Some(peek) = self.view.map(|view| &view["peek"]) else {
             return;

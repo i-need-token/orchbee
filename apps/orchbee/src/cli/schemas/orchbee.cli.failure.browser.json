@@ -77,15 +77,13 @@
 							"const": "browser"
 						},
 						"reason": {
-							"description": "url-invalid: no address a page can open; agent-pages-disabled: the Session lets no Agent use web pages; page-unsaved: the page asks before it is left; profile-unavailable: the profile is being deleted or gone; profile-not-found: no profile has the name given; no-client: no ready Desktop window for a Peek; peek-busy: a person is using that window's Peek; not-a-page: the content is no web page; content-unavailable: no page of the Session has that identity; element-stale: the element reference no longer holds: read the page again; auth-required: the site asks for a login only a person enters; page-failed: the page shows a failure in place of the site; element-not-actionable: the element stayed hidden, disabled or covered until the timeout, as cause says; input-invalid: the page cannot take the input; dialog-open: a dialog in the page waits for the person; desktop-not-running: no Desktop shows the Session; desktop-elsewhere: the Desktop that showed the Session shows another; unavailable: the Session cannot run page operations now; timed-out: the timeout passed before the operation reached the page or its condition held, and nothing changed; outcome-unknown: the operation may have run, and was not sent again; write-failed: the screenshot could not be written.",
+							"description": "url-invalid: no address a page can open; agent-pages-disabled: the Session lets no Agent use web pages; page-unsaved: the page asks before it is left; profile-unavailable: the profile is being deleted or gone; profile-not-found: no profile has the name given; not-a-page: the content is no web page; content-unavailable: no page of the Session has that identity; element-stale: the element reference no longer holds: read the page again; auth-required: the site asks for a login only a person enters; page-failed: the page shows a failure in place of the site; element-not-actionable: the element stayed hidden, disabled or covered until the timeout, as cause says; input-invalid: the page cannot take the input; dialog-open: a dialog in the page waits for the person; desktop-not-running: no Desktop shows the Session; desktop-elsewhere: the Desktop that showed the Session shows another; unavailable: the Session cannot run page operations now; timed-out: the timeout passed before the operation reached the page or its condition held, and nothing changed; outcome-unknown: the operation may have run, and was not sent again; write-failed: the screenshot could not be written.",
 							"enum": [
 								"url-invalid",
 								"agent-pages-disabled",
 								"page-unsaved",
 								"profile-unavailable",
 								"profile-not-found",
-								"no-client",
-								"peek-busy",
 								"not-a-page",
 								"content-unavailable",
 								"element-stale",

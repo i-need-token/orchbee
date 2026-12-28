@@ -328,7 +328,7 @@
 					"enum": ["running", "not-running", "elsewhere", null]
 				},
 				"pages": {
-					"description": "The pages of every Workspace in layout order, then the Peek pages.",
+					"description": "The pages of every Workspace in layout order, then those that windows of earlier releases show over a layout, as a Peek.",
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/page"

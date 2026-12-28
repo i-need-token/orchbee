@@ -30,7 +30,7 @@ The Workspace ID is required. Splits contain `type:split`, `direction:right|down
 and ordered `children`, as in v1. A Panel holding a file or a page contains `type:panel`, `panelId` and
 `content`: a file is `kind:file` with its `path`, `machine` and `label`; a page is `kind:web` with
 its `machine` and its `url` without query and fragment, null for a blank page. A Temporary page
-exports as a blank page. No browser profile, login, debug token, Peek, opener, title, editor state
+exports as a blank page. No browser profile, login, debug token, opener, title, editor state
 or unsaved text is exported. Members contain descriptive `presentationId`, fallback `name`, required-nullable
 manual `label`, `cwd` and `command`, plus `start` and empty `env`. Bound members carry available cwd
 and immutable explicit command argv; unavailable cwd and default-shell command are null. Unbound members have `start:false`

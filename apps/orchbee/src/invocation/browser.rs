@@ -70,17 +70,16 @@ pub(crate) enum BrowserPlacement {
     Beside,
     Tab,
     Float,
-    Peek,
 }
 
 impl BrowserPlacement {
-    /// The placement one of the grammar's `--placement` words names.
+    /// The placement a `--placement` word names; `peek`, the word of earlier releases for a page
+    /// over one window's layout, names the floating window.
     fn parse(word: &str) -> Option<Self> {
         match word {
             "beside" => Some(Self::Beside),
             "tab" => Some(Self::Tab),
-            "float" => Some(Self::Float),
-            "peek" => Some(Self::Peek),
+            "float" | "peek" => Some(Self::Float),
             _ => None,
         }
     }
@@ -296,9 +295,8 @@ fn profile(options: &Options) -> BrowserProfileChoice {
     }
 }
 
-/// `browser open`: one place at most, `--area` only with a new Tab, no place for a Peek, which
-/// opens in a Desktop window, and `--client` only for a Peek or with `--focus`, which moves the
-/// keyboard to the page in that window.
+/// `browser open`: one place at most, `--area` only with a new Tab, and `--client` only with
+/// `--focus`, which moves the keyboard to the page in that window.
 fn open(
     url: &str,
     options: &Options,
@@ -352,10 +350,6 @@ fn open(
         return Err(conflict(first, second));
     }
     match (placement, &place) {
-        // A Peek opens in a window, over whatever it shows, so no place in a Workspace takes it.
-        (Some(BrowserPlacement::Peek), Some((flag, _))) => {
-            return Err(conflict("--placement", flag));
-        }
         (Some(BrowserPlacement::Beside | BrowserPlacement::Float), Some(("--area", _)))
         | (Some(BrowserPlacement::Beside), Some(("--workspace", _))) => {
             return Err(conflict(
@@ -365,19 +359,14 @@ fn open(
         }
         _ => {}
     }
-    let peek = placement == Some(BrowserPlacement::Peek);
-    if options.focus && peek {
-        return Err(conflict("--placement", "--focus"));
-    }
     if options.focus && options.client.is_none() {
         return Err(missing_required(context, "'--client'", envelope));
     }
+    // With `peek`, `--client` named the window that showed the page; every window shows the
+    // floating one, so it names nothing now.
+    let peek = options.placement.as_deref() == Some("peek");
     if options.client.is_some() && !options.focus && !peek {
-        return Err(missing_required(
-            context,
-            "'--focus' or '--placement peek'",
-            envelope,
-        ));
+        return Err(missing_required(context, "'--focus'", envelope));
     }
     Ok(BrowserOpen {
         url: url.to_owned(),

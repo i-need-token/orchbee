@@ -21,7 +21,7 @@ A control command contains operation identity, exact Client identity, expected v
 - Panel: select the exact Panel in its Tab/context.
 - TerminalFocus: select the exact Panel, then show one exact terminal of it; see [Terminal focus](#terminal-focus).
 - ContentFocus: select the exact Panel, then show one exact content of it; see [Content focus](#content-focus).
-- Peek: show one web address in a Desktop window's Peek; see [Peek](#peek).
+- Peek: show one web address in a Desktop window; see [Peek](#peek).
 - Zoom: set the exact selected Panel's Tab maximized state to an explicit boolean.
 - ToggleZoom: toggle that Tab once from the state observed by its UI owner after target activation.
 - Layout: read exact target geometry without selecting or resizing; the [layout owner](windows-client-layout.md) defines its observation and budget.
@@ -160,9 +160,7 @@ The TUI sends one from a file card's Open in Desktop button or a page card's Sho
 
 ## Peek
 
-`peek` names a web address, the machine its page runs on, a browser profile and, optionally, the terminal that opened it. A Desktop window shows the page in its Peek and answers `peek-opened` with the page's content ID, or `peek-busy` while the person uses its Peek; the TUI shows no web page and answers `unsupported`. The `workbench-web-pages` capability gates the control.
-
-The TUI sends one from the [Peek box](tui-shell-layout.md#peek-box)'s `d`, with the Default profile and the clicked terminal as opener. While the box shows, the control lane lists the Client views as it does for a card. A press lists again and submits `peek` to the first current Desktop window that list names, against that window's view revision and the window's Workbench revision. Unlike a content focus, the lane follows the operation: the window asks it to read the operation every 250 ms until the Desktop window answers, and stops waiting after 15 s, since a delivered control the window never answers stays delivered.
+`peek` names a web address, the machine its page runs on, a browser profile and, optionally, the terminal that opened it. The command line and the TUI of 0.1.0-beta.36 and beta.37 submit it; later ones do not. A Desktop window opens the page in the floating window of the Workspace it shows, leaves the keyboard where it is, and answers `peek-opened` with the page's content ID; a window of those two releases shows the page over its layout instead, and answers `peek-busy` while the person uses the page it shows there. The TUI shows no web page and answers `unsupported`. The `workbench-web-pages` capability gates the control.
 
 ## Client-relative Workbench queries
 

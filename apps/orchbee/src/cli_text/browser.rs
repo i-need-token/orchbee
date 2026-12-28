@@ -16,19 +16,19 @@ impl CliText {
         let en = matches!(self.locale, Locale::EnUs);
         match path {
             CommandPath::BrowserOpen => HelpDetails::new(
-                "orchbee browser open <url> [--placement beside|tab|float|peek] [--panel <panel> | --area <area> | --workspace <workspace>] [--profile <name> | --temporary] [--focus --client <id>] [--format text|json]",
+                "orchbee browser open <url> [--placement beside|tab|float] [--panel <panel> | --area <area> | --workspace <workspace>] [--profile <name> | --temporary] [--focus --client <id>] [--format text|json]",
                 if en {
-                    "Open a web page. <url> reads as a page's address field reads it: 5173 opens localhost:5173, localhost:5173 and devbox:3000 get http://, other hosts get https://, and an http or https address opens as written; anything else is refused url-invalid before the Session is asked.\nbeside, the default in an Orchbee terminal, puts the page right of the caller's Panel, or of --panel; tab opens a new Tab after the caller's Tab, or at the end of --area or --workspace, and --area takes only tab; float opens it in that Workspace's floating window; peek opens it in one Desktop window's Peek, the one --client names or the only ready one, and never in a TUI. Outside an Orchbee terminal, name --panel, --area or --workspace. A caller terminal that no longer exists is an error, never the place a window focuses.\nThe page runs on the caller terminal's machine, whose localhost it loads, unless orchbee --machine <name-or-id> browser open names another; outside a terminal, on the named place's machine. It uses the Default profile unless --profile names one or --temporary asks for a new blank one; an unknown name lists the profiles. An Area that already shows the address on that machine and profile shows that page instead.\nThe keyboard stays where it is unless --focus moves it to the page in the window --client names. The receipt names the page and where it went, which windows show it or hold it in the background, and whether the keyboard moved. With no Desktop running, the page waits in the layout and loads once Desktop shows this Session. Close a page with orchbee content close. JSON emits orchbee.browser.open v1."
+                    "Open a web page. <url> reads as a page's address field reads it: 5173 opens localhost:5173, localhost:5173 and devbox:3000 get http://, other hosts get https://, and an http or https address opens as written; anything else is refused url-invalid before the Session is asked.\nbeside, the default in an Orchbee terminal, puts the page right of the caller's Panel, or of --panel; tab opens a new Tab after the caller's Tab, or at the end of --area or --workspace, and --area takes only tab; float opens it in that Workspace's floating window. Outside an Orchbee terminal, name --panel, --area or --workspace. A caller terminal that no longer exists is an error, never the place a window focuses.\nThe page runs on the caller terminal's machine, whose localhost it loads, unless orchbee --machine <name-or-id> browser open names another; outside a terminal, on the named place's machine. It uses the Default profile unless --profile names one or --temporary asks for a new blank one; an unknown name lists the profiles. An Area that already shows the address on that machine and profile shows that page instead.\nThe keyboard stays where it is unless --focus moves it to the page in the window --client names. The receipt names the page and where it went, which windows show it or hold it in the background, and whether the keyboard moved. With no Desktop running, the page waits in the layout and loads once Desktop shows this Session. Close a page with orchbee content close. JSON emits orchbee.browser.open v1."
                 } else {
-                    "打开一个网页。<url> 的读法与网页地址栏相同：5173 打开 localhost:5173，localhost:5173 和 devbox:3000 补 http://，其他主机补 https://，http 或 https 地址照写打开；其余输入在询问会话之前就以 url-invalid 拒绝。\nbeside 在 Orchbee 终端里是默认值，把网页放在调用方面板或 --panel 指定面板的右边；tab 在调用方标签页后面新建标签页，或放在 --area、--workspace 的最后，--area 只能与 tab 一起用；float 放进那个工作区的浮窗；peek 在一个桌面端窗口的弹出预览里打开，即 --client 指定的窗口或唯一就绪的窗口，绝不放进 TUI。不在 Orchbee 终端里运行时，请给出 --panel、--area 或 --workspace。调用方终端已不存在时报错，绝不改用窗口焦点所在的地方。\n网页在调用方终端的机器上运行，加载那台机器的 localhost，orchbee --machine <name-or-id> browser open 可指定别的机器；不在终端里时用所指位置的机器。默认使用「默认」身份，--profile 指定一个身份，--temporary 使用新的空白临时身份；名字不存在时列出所有身份。区域里已经在同一机器、同一身份下显示这个地址时，改为显示那个网页。\n键盘默认不动，--focus 把键盘移到 --client 所指窗口里的这个网页。回执写明网页和它的位置、哪些窗口显示了它或把它放在后台、键盘有没有移过去。没有桌面端在运行时，网页留在布局里，桌面端显示这个会话后再加载。关闭网页用 orchbee content close。JSON 输出 orchbee.browser.open v1。"
+                    "打开一个网页。<url> 的读法与网页地址栏相同：5173 打开 localhost:5173，localhost:5173 和 devbox:3000 补 http://，其他主机补 https://，http 或 https 地址照写打开；其余输入在询问会话之前就以 url-invalid 拒绝。\nbeside 在 Orchbee 终端里是默认值，把网页放在调用方面板或 --panel 指定面板的右边；tab 在调用方标签页后面新建标签页，或放在 --area、--workspace 的最后，--area 只能与 tab 一起用；float 放进那个工作区的浮窗。不在 Orchbee 终端里运行时，请给出 --panel、--area 或 --workspace。调用方终端已不存在时报错，绝不改用窗口焦点所在的地方。\n网页在调用方终端的机器上运行，加载那台机器的 localhost，orchbee --machine <name-or-id> browser open 可指定别的机器；不在终端里时用所指位置的机器。默认使用「默认」身份，--profile 指定一个身份，--temporary 使用新的空白临时身份；名字不存在时列出所有身份。区域里已经在同一机器、同一身份下显示这个地址时，改为显示那个网页。\n键盘默认不动，--focus 把键盘移到 --client 所指窗口里的这个网页。回执写明网页和它的位置、哪些窗口显示了它或把它放在后台、键盘有没有移过去。没有桌面端在运行时，网页留在布局里，桌面端显示这个会话后再加载。关闭网页用 orchbee content close。JSON 输出 orchbee.browser.open v1。"
                 },
             ),
             CommandPath::BrowserList => HelpDetails::new(
                 "orchbee browser list [--format text|json]",
                 if en {
-                    "List the Session's web pages: each page's handle, title, address without its query and fragment, machine, profile, where it is, its state, whether a debug connection to it is open, and what operates it. Peek pages are listed with their window. A state the Session cannot report yet is left out. Close a page with orchbee content close. JSON emits orchbee.browser.list v1."
+                    "List the Session's web pages: each page's handle, title, address without its query and fragment, machine, profile, where it is, its state, whether a debug connection to it is open, and what operates it. A state the Session cannot report yet is left out. Close a page with orchbee content close. JSON emits orchbee.browser.list v1."
                 } else {
-                    "列出会话的网页：每个网页的句柄、标题、去掉查询参数和片段的地址、机器、身份、位置、状态、是否开着调试连接，以及正在操作它的是谁。弹出预览里的网页连同窗口一起列出。会话暂时报不出的状态不写。关闭网页用 orchbee content close。JSON 输出 orchbee.browser.list v1。"
+                    "列出会话的网页：每个网页的句柄、标题、去掉查询参数和片段的地址、机器、身份、位置、状态、是否开着调试连接，以及正在操作它的是谁。会话暂时报不出的状态不写。关闭网页用 orchbee content close。JSON 输出 orchbee.browser.list v1。"
                 },
             ),
             CommandPath::BrowserGet => HelpDetails::new(
@@ -89,8 +89,6 @@ impl CliText {
                 ("split", false) => "拆分到面板旁边",
                 ("float", true) => "in the floating window",
                 ("float", false) => "放进浮窗",
-                ("peek", true) => "in a Desktop window's Peek",
-                ("peek", false) => "在桌面端窗口的弹出预览里",
                 (_, true) => "in a new Tab",
                 (_, false) => "放进新标签页",
             };
@@ -513,18 +511,6 @@ impl CliText {
                 } else {
                     format!("没有这个名字的身份。可用的身份：{}。\n", names.join("、"))
                 };
-            }
-            ("no-client", true) => {
-                "No Desktop window is ready to show a Peek, and a TUI never takes one. Open the page beside the terminal instead: --placement beside."
-            }
-            ("no-client", false) => {
-                "没有就绪的桌面端窗口能显示弹出预览，TUI 也不接收。请改为在终端旁边打开：--placement beside。"
-            }
-            ("peek-busy", true) => {
-                "A person is using that window's Peek, which a new page never replaces. Open the page beside the terminal instead: --placement beside."
-            }
-            ("peek-busy", false) => {
-                "有人正在用那个窗口的弹出预览，新网页不会替换它。请改为在终端旁边打开：--placement beside。"
             }
             ("not-a-page", true) => "That content is not a web page. Nothing changed.",
             ("not-a-page", false) => "那个内容不是网页。没有任何改变。",

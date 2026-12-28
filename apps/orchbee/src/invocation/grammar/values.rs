@@ -117,8 +117,8 @@ mapped_values!(PROCESS_SORTS, process_sort, ProcessSort, {
     "name" => ProcessSort::Name, "cpu" => ProcessSort::Cpu,
     "memory" => ProcessSort::Memory, "time" => ProcessSort::Time,
 });
-/// `browser open --placement`: beside the Panel, in a new Tab, in the floating window, or in a Peek.
-pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float", "peek"];
+/// `browser open --placement`: beside the Panel, in a new Tab, or in the floating window.
+pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float"];
 /// `browser read --source`: the elements with their references, the visible text, or the console.
 pub(crate) const BROWSER_READ_SOURCES: &[&str] = &["snapshot", "text", "console"];
 /// `browser wait --until`: the load, or text or an address after the colon.

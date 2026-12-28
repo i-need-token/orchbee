@@ -11,7 +11,6 @@ use crate::{
     cli::{
         Failure, FailureKind, Output,
         caller_context::CallerTerminal,
-        client_control::{exchange as control, selection},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
         creation::placement::{self, Parent},
@@ -23,17 +22,13 @@ use crate::{
         BrowserOpen, BrowserPlace, BrowserPlacement, OutputFormat, Target, UsageContext,
         UsageReason,
     },
-    local_client::LocalClient,
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    ClientKind, ClientViewAction, ClientViewAvailability, ClientViewControl,
-    ClientViewControlReason, ClientViewControlStatus, ClientViewIntent, ClientViewOutcome,
-    ClientViewPhase, ClientViewRecord, PageRegistry, Snapshot, TerminalPresentationId,
-    WebContentOpener, WebContentPlacement, WebContentPlacementFallback, WebContentProfileChoice,
-    WebContentUrl, WorkbenchAction, WorkbenchClientId, WorkbenchContentId, WorkbenchPanelId,
-    WorkbenchPlacement, WorkbenchTabInsertIndex, WorkbenchWebOpenDestination, WorkbenchWorkspaceId,
-    Workspace,
+    ClientKind, ClientViewRecord, PageRegistry, Snapshot, TerminalPresentationId, WebContentOpener,
+    WebContentPlacement, WebContentPlacementFallback, WebContentProfileChoice, WebContentUrl,
+    WorkbenchAction, WorkbenchContentId, WorkbenchPanelId, WorkbenchPlacement,
+    WorkbenchTabInsertIndex, WorkbenchWebOpenDestination, WorkbenchWorkspaceId, Workspace,
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -73,23 +68,13 @@ fn execute(
     signals: &mut ArmedSignals,
 ) -> Result<Value, Failure> {
     let caller = CallerTerminal::read_optional(|name| std::env::var_os(name))?;
-    let peek = open.placement() == BrowserPlacement::Peek;
-    if open.place.is_none() && caller.is_none() && !peek {
+    if open.place.is_none() && caller.is_none() {
         return Err(target_required());
     }
     signals.check_before(deadline)?;
     let connected = query::stream_snapshot(deadline, signals.poll_fd());
     signals.check_before(deadline)?;
     let (mut client, mut snapshot) = connected?;
-    if peek {
-        return self::peek(
-            &mut client,
-            &snapshot,
-            (open, url, machine, caller.as_ref()),
-            deadline,
-            signals,
-        );
-    }
     let mut prepared = None;
     let receipt =
         mutation::submit_fresh_action(&mut client, &mut snapshot, deadline, signals, |snapshot| {
@@ -157,6 +142,7 @@ fn execute(
             "terminalContextId": placed.context.as_str(),
             "tabId": placed.tab.as_str(),
             "panelId": placed.panel.as_str(),
+            // An earlier release named the window whose Peek showed the page here.
             "clientId": null,
             "machine": prepared.machine.as_str(),
             "machineLabel": machine_label(&prepared.machine),
@@ -258,8 +244,8 @@ fn prepare(
             }
         }
         (BrowserPlacement::Float, _) => WorkbenchWebOpenDestination::Float { raised: true },
-        // The parser admits beside only from a Panel, and a Peek never reaches the layout.
-        (BrowserPlacement::Beside | BrowserPlacement::Peek, _) => {
+        // The parser admits beside only from a Panel.
+        (BrowserPlacement::Beside, _) => {
             return Err(Failure::new(FailureKind::InternalFailure));
         }
     };
@@ -383,164 +369,5 @@ fn fallback_token(fallback: WebContentPlacementFallback) -> &'static str {
     match fallback {
         WebContentPlacementFallback::AreaLimit => "area-limit",
         WebContentPlacementFallback::SplitLimit => "split-limit",
-    }
-}
-
-/// `browser open --placement peek`: the page opens in one Desktop window's Peek, over what it
-/// shows, and no Workspace holds it.
-fn peek(
-    client: &mut LocalClient,
-    snapshot: &Snapshot,
-    (open, url, machine, caller): (
-        &BrowserOpen,
-        &WebContentUrl,
-        Option<&WorkbenchPlacement>,
-        Option<&CallerTerminal>,
-    ),
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<Value, Failure> {
-    let row = caller_row(caller, snapshot)?;
-    let machine = match (machine, &row) {
-        (Some(machine), _) => machine.clone(),
-        (None, Some(row)) => terminal_machine(snapshot, row)?,
-        // Outside an Orchbee terminal, `localhost` is this computer's, where the command runs.
-        (None, None) => WorkbenchPlacement::Local,
-    };
-    let profile = profile_choice(snapshot, &open.profile)?;
-    let opener = opener(row.as_ref())?;
-    let mut window = peek_window(client, snapshot, open.client.as_ref(), deadline, signals)?;
-    for _ in 0..3 {
-        let operation_id = query::request_id()?;
-        let answer = control::submit_control(
-            client,
-            &snapshot.session_id,
-            ClientViewControl {
-                operation_id: operation_id.clone(),
-                client_id: window.client_id.clone(),
-                expected_view_revision: window.view_revision,
-                minimum_workbench_revision: snapshot.revision,
-                intent: ClientViewIntent::Peek {
-                    url: url.clone(),
-                    machine: machine.clone(),
-                    profile: profile.clone(),
-                    opener: opener.clone(),
-                },
-            },
-            deadline,
-            signals,
-        )?;
-        if let Some(ClientViewOutcome::Operation { operation }) =
-            answer.reply.as_ref().map(|reply| &reply.outcome)
-            && let ClientViewControlStatus::PeekOpened { content_id, .. } = &operation.status
-            && answer.exit_code() == 0
-        {
-            let registry = registry(client, snapshot, deadline, signals).ok().flatten();
-            return Ok(json!({
-                "schema": "orchbee.browser.open",
-                "version": 1,
-                "source": {
-                    "kind": "client-control",
-                    "sessionId": snapshot.session_id,
-                    "operationId": operation_id,
-                },
-                "result": {
-                    "outcome": "opened",
-                    "url": url.as_str(),
-                    "contentId": content_id.as_str(),
-                    "handle": crate::invocation::handles::content(content_id.as_str()),
-                    "placed": "peek",
-                    "fallback": null,
-                    "revision": null,
-                    "workspaceId": null,
-                    "terminalContextId": null,
-                    "tabId": null,
-                    "panelId": null,
-                    "clientId": window.client_id.as_str(),
-                    "machine": machine.as_str(),
-                    "machineLabel": machine_label(&machine),
-                    "onThisComputer": machine == own_machine(snapshot),
-                    "profile": choice_json(snapshot, &profile),
-                    "desktop": desktop(registry.as_ref(), Some(std::slice::from_ref(&window))),
-                    "state": state(registry.as_ref(), content_id),
-                    "windows": [{
-                        "clientId": window.client_id.as_str(),
-                        "kind": "desktop",
-                        "shows": "shown",
-                    }],
-                    "focus": focus_json(false, None),
-                },
-            }));
-        }
-        match control::refusal_reason(answer.reply.as_ref().map(|reply| &reply.outcome)) {
-            Some(ClientViewControlReason::StaleView) => {}
-            Some(ClientViewControlReason::PeekBusy) => {
-                return Err(refusal(FailureKind::Rejected, "peek-busy"));
-            }
-            Some(ClientViewControlReason::AgentPagesDisabled) => {
-                return Err(refusal(FailureKind::Rejected, "agent-pages-disabled"));
-            }
-            Some(ClientViewControlReason::Unsupported) => {
-                return Err(refusal(FailureKind::NotFound, "no-client"));
-            }
-            _ => {
-                return Err(control::submission_refusal(
-                    answer.exit_code(),
-                    answer.reply.as_ref().map(|reply| &reply.outcome),
-                )
-                .unwrap_or_else(|| Failure::new(FailureKind::ProtocolInvalid)));
-            }
-        }
-        window = peek_window(client, snapshot, Some(&window.client_id), deadline, signals)?;
-    }
-    Err(Failure::new(FailureKind::ServiceUnavailable))
-}
-
-/// The Desktop window a Peek opens in: the one `--client` names, or the only ready one. A TUI never
-/// takes one, since its Peek takes the keys a person types into a terminal.
-fn peek_window(
-    client: &mut LocalClient,
-    snapshot: &Snapshot,
-    explicit: Option<&WorkbenchClientId>,
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<ClientViewRecord, Failure> {
-    let reply = control::exchange(
-        client,
-        &snapshot.session_id,
-        ClientViewAction::List {},
-        deadline,
-        signals,
-    )?;
-    let clients = match reply.outcome {
-        ClientViewOutcome::Listed { clients } => clients,
-        ClientViewOutcome::Denied {} => return Err(Failure::new(FailureKind::Denied)),
-        ClientViewOutcome::Unavailable { .. } => {
-            return Err(Failure::new(FailureKind::ServiceUnavailable));
-        }
-        _ => return Err(Failure::new(FailureKind::ProtocolInvalid)),
-    };
-    let ready = |window: &&ClientViewRecord| {
-        window.availability == ClientViewAvailability::Current
-            && window.view.phase == ClientViewPhase::Ready
-            && window.client_kind == Some(ClientKind::Desktop)
-    };
-    if let Some(id) = explicit {
-        return clients
-            .iter()
-            .find(|window| &window.client_id == id)
-            .filter(ready)
-            .cloned()
-            .ok_or_else(|| refusal(FailureKind::NotFound, "no-client"));
-    }
-    let candidates: Vec<_> = clients.iter().filter(ready).collect();
-    match candidates.as_slice() {
-        [window] => Ok((*window).clone()),
-        [] => Err(refusal(FailureKind::NotFound, "no-client")),
-        _ => Err(selection::refusal(
-            FailureKind::Ambiguous,
-            "client-ambiguous",
-            &candidates,
-        )),
     }
 }

@@ -159,22 +159,6 @@
 					"$ref": "#/$defs/revision"
 				}
 			}
-		},
-		"controlSource": {
-			"type": "object",
-			"required": ["kind", "sessionId", "operationId"],
-			"additionalProperties": false,
-			"properties": {
-				"kind": {
-					"const": "client-control"
-				},
-				"sessionId": {
-					"$ref": "#/$defs/id"
-				},
-				"operationId": {
-					"$ref": "#/$defs/id"
-				}
-			}
 		}
 	},
 	"type": "object",
@@ -188,15 +172,8 @@
 			"const": 1
 		},
 		"source": {
-			"description": "The Workbench command that placed the page in a layout, or the window control that opened it in a Peek.",
-			"oneOf": [
-				{
-					"$ref": "#/$defs/commandSource"
-				},
-				{
-					"$ref": "#/$defs/controlSource"
-				}
-			]
+			"description": "The Workbench command that placed the page.",
+			"$ref": "#/$defs/commandSource"
 		},
 		"result": {
 			"type": "object",
@@ -241,73 +218,31 @@
 				},
 				"placed": {
 					"description": "How the page was shown; null for an existing page. A new Tab is one no window switches to.",
-					"enum": ["new-tab", "new-area", "split", "float", "peek", null]
+					"enum": ["new-tab", "new-area", "split", "float", null]
 				},
 				"fallback": {
 					"description": "Why beside became a new Tab after the caller's: no room for another Area, or a Panel too narrow to split.",
 					"enum": ["area-limit", "split-limit", null]
 				},
 				"revision": {
-					"description": "The Workbench revision of the commit; null for a Peek, which no Workspace holds.",
-					"anyOf": [
-						{
-							"$ref": "#/$defs/revision"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"description": "The Workbench revision of the commit.",
+					"$ref": "#/$defs/revision"
 				},
 				"workspaceId": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/id"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"$ref": "#/$defs/id"
 				},
 				"terminalContextId": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/id"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"$ref": "#/$defs/id"
 				},
 				"tabId": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/id"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"$ref": "#/$defs/id"
 				},
 				"panelId": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/id"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"$ref": "#/$defs/id"
 				},
 				"clientId": {
-					"description": "The Desktop window whose Peek shows the page.",
-					"anyOf": [
-						{
-							"$ref": "#/$defs/clientId"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"description": "Always null: a page opens for every window. An earlier release named the one window that showed it here.",
+					"type": "null"
 				},
 				"machine": {
 					"$ref": "#/$defs/machine"

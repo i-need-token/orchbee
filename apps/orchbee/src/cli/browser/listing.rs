@@ -1,7 +1,7 @@
-//! `browser list` and `browser get`: the Session's pages, where the layout holds them or a
-//! window's Peek shows them, with the state the page registry reports while the Session keeps one.
-//! A list names each address without its query and fragment, which may carry a one-time login code
-//! or a signature; `get` names it whole, as an Agent needs it.
+//! `browser list` and `browser get`: the Session's pages, where the layout holds them, or a window
+//! of an earlier release shows them over it as its Peek, with the state the page registry reports
+//! while the Session keeps one. A list names each address without its query and fragment, which may
+//! carry a one-time login code or a signature; `get` names it whole, as an Agent needs it.
 
 use super::{answer, machine_label, own_machine, profile_json, refusal, registry};
 use crate::{
@@ -121,7 +121,8 @@ pub(super) fn resolve<'a, 'b>(
     })
 }
 
-/// Every page of every Workspace in layout order, then the Peek pages the registry names.
+/// Every page of every Workspace in layout order, then the pages the registry names that windows of
+/// earlier releases show as their Peek.
 pub(super) fn pages<'a>(
     snapshot: &'a Snapshot,
     registry: Option<&'a PageRegistry>,
