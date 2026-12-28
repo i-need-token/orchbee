@@ -39,6 +39,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "child-terminal-files",
+			"kind": "fixed"
+		},
+		{
 			"id": "focus-frames",
 			"kind": "fixed"
 		},

@@ -30,6 +30,9 @@
 	"rating-question": {
 		"text": "Antigravity CLI's question about how you like it no longer takes the place of the input box. Orchbee closes it without an answer."
 	},
+	"child-terminal-files": {
+		"text": "Files open from a child terminal that runs on another machine than its main terminal. Before, their Tab said that the terminal had closed."
+	},
 	"focus-frames": {
 		"text": "No colored line shows around a picture, a Markdown preview or a conversation when you use the keyboard in it."
 	},

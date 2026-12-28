@@ -234,11 +234,12 @@ is 4 ms.
   one file wherever it lies, as for a restored tab, and again after the machine reconnects or its
   file service restarts. A terminal that closes therefore takes nothing from its tabs: not their
   unsaved text, their undo steps or a save still running.
-- On another machine the tabs read and save through a terminal of the Workspace there, and once that
-  one closes through another one there that a Panel's file or a tab goes through. With none left a tab
-  says that the file is no longer available here, and nothing falls back to another machine. Unsaved
-  text stays in its tab all the same, as does what a diff compares it with, and can still be saved
-  until the window's connection or the file service there ends.
+- On another machine the tabs read and save through a terminal of the Workspace there, a child
+  terminal where no main one runs there, and once that one closes through another one there that a
+  Panel's file or a tab goes through. With none left a tab says that the file is no longer available
+  here, and nothing falls back to another machine. Unsaved text stays in its tab all the same, as does
+  what a diff compares it with, and can still be saved until the window's connection or the file
+  service there ends.
 - What only a terminal's own scope serves goes through the terminal a tab was opened through while
   that is open, and through the session that reads the tab's file from then on: Git Output,
   breadcrumbs, links in its text, the images of a Markdown text outside its own folder, the [files

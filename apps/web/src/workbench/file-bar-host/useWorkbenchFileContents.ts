@@ -42,6 +42,7 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
 import { fileTabCloseSettled } from './fileTabCloseSettled';
+import { machineTerminals } from './machineTerminals';
 import { WorkbenchClosedFilePlaces, type WorkbenchFilePlace } from './WorkbenchClosedFilePlaces';
 import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import {
@@ -205,29 +206,6 @@ interface WorkbenchFileContents {
 	 * shows already; nothing happens for a tab no Panel holds.
 	 */
 	readonly show: (workspaceId: string, fileTabId: string) => void;
-}
-
-/**
- * A terminal of the Workspace on each machine one runs on, by its primary Presentation, through
- * which a content on another machine than the Workspace's reads its files.
- */
-function machineTerminals(
-	panels: readonly PlacedPanel[],
-	machineOf: (id: string) => string,
-): (machine: string) => string | undefined {
-	let terminals: Map<string, string> | null = null;
-	return (machine) => {
-		if (terminals === null) {
-			terminals = new Map();
-			for (const { panel } of panels) {
-				if (panel.content.kind !== 'terminal') continue;
-				const { presentationId } = panel.content.primaryPresentation;
-				const there = machineOf(presentationId);
-				if (!terminals.has(there)) terminals.set(there, presentationId);
-			}
-		}
-		return terminals.get(machine);
-	};
 }
 
 /**
