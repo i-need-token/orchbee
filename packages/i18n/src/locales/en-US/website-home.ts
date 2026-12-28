@@ -37,7 +37,9 @@ export const enUSWebsiteHomeMessages = {
 		'The same ten agents in Orchbee’s sidebar, the one that needs an answer marked in yellow',
 	'website.home.conversation.title': 'Turn the terminal into a chat',
 	'website.home.conversation.lead':
-		'Read Antigravity CLI’s answers, see the files it changed and approve its commands. The terminal is always one click away.',
+		'Read your agent’s answers, see the files it changed and approve its commands. The terminal is always one click away.',
+	'website.home.conversation.agents':
+		'For now, this works with Antigravity CLI only. Want it for another agent? <issue>Tell us on GitHub</issue>.',
 	'website.home.conversation.picture':
 		'The Orchbee app: Antigravity CLI as a conversation, with its answer, the files it changed and a command that waits for approval, beside the web page it works on',
 	'website.home.crew.title': 'One prompt, 48 sub-\u2060agents at work',

@@ -36,7 +36,9 @@ export const zhCNWebsiteHomeMessages = {
 		'同样的十个 Agent 列在 Orchbee 的边栏里，等你回答的那个标成黄色',
 	'website.home.conversation.title': '把终端变成对话',
 	'website.home.conversation.lead':
-		'Antigravity CLI 怎么回答、改了哪些文件、想运行什么命令，都清清楚楚。想看终端，随时一键切回。',
+		'Agent 怎么回答、改了哪些文件、想运行什么命令，都清清楚楚。想看终端，随时一键切回。',
+	'website.home.conversation.agents':
+		'目前只支持 Antigravity CLI。想让别的 Agent 也能这样用？<issue>到 GitHub 留言告诉我们</issue>。',
 	'website.home.conversation.picture':
 		'Orchbee 应用：Antigravity CLI 以对话的形式显示，有它的回答、改过的文件和一条等你批准的命令，旁边是它正在做的网页',
 	'website.home.crew.title': '一句话，48 个子 Agent 开工',

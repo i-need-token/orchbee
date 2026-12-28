@@ -121,7 +121,11 @@ export const websiteHomeMessages = defineMessages({
 	),
 	conversationLead: message(
 		'website.home.conversation.lead',
-		'Sentences under the heading about the conversation: what it shows, for which agent, and that the terminal is still there. The conversation is offered for Antigravity CLI only.',
+		'Sentences under the heading about the conversation: what it shows, and that the terminal is still there.',
+	),
+	conversationAgents: message(
+		'website.home.conversation.agents',
+		'Small note under those sentences: of the agents Orchbee runs, only Antigravity CLI can be shown as a conversation so far. <issue> marks the words that link to a GitHub issue, where people leave a comment with the agent they want it for next.',
 	),
 	conversationPicture: message(
 		'website.home.conversation.picture',

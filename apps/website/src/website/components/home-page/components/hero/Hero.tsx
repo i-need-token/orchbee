@@ -18,6 +18,7 @@ import { AGENT_MARK_DRAWINGS } from '../../../agent-mark/agent-mark-drawings';
 import { Icon } from '../../../icon/Icon';
 import { Phrases } from '../../../phrases/Phrases';
 import { StarLink } from '../../../star-link/StarLink';
+import { TextLink } from '../../../text-link/TextLink';
 import styles from './Hero.module.css';
 
 // The line of facts, by the platforms besides Windows the release offers.
@@ -117,14 +118,7 @@ export function Hero({
 					<p className={styles['facts']}>
 						{t(FACTS[offeredPlatforms(release)], {
 							repo: (chunks: readonly ReactNode[]) => (
-								<a
-									className={styles['repo']}
-									href={REPOSITORY_URL}
-									target='_blank'
-									rel='noreferrer'
-								>
-									{chunks}
-								</a>
+								<TextLink href={REPOSITORY_URL}>{chunks}</TextLink>
 							),
 						})}
 					</p>

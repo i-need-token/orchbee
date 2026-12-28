@@ -26,6 +26,14 @@
 	letter-spacing: var(--ob-sys-typography-website-statement-lead-tracking);
 	text-wrap: balance;
 }
+.note {
+	max-width: 100%;
+	margin-top: var(--ob-ref-length-website-12);
+	color: var(--ob-sys-color-website-fg3);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-wrap: balance;
+}
 @media (max-width: 48rem) {
 	.head {
 		padding-bottom: var(--ob-ref-length-website-28);

@@ -1,0 +1,9 @@
+.link {
+	color: var(--ob-sys-color-website-fg2);
+	border-bottom: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	transition: color var(--ob-sys-motion-duration-website-150)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.link:hover {
+	color: var(--ob-sys-color-website-fg);
+}

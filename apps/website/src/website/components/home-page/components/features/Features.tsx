@@ -1,7 +1,9 @@
 import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
+import { CONVERSATION_REQUESTS_URL } from '../../../../release';
 import { SectionHead } from '../../../section-head/SectionHead';
+import { TextLink } from '../../../text-link/TextLink';
 import { AgentMarks } from './components/agent-marks/AgentMarks';
 import { CommandsPicture } from './components/commands-picture/CommandsPicture';
 import { CompareCards } from './components/compare-cards/CompareCards';
@@ -35,7 +37,15 @@ export function Features(): ReactElement {
 				<CompareCards />
 			</section>
 			<section className={styles['section']}>
-				<SectionHead title={t(messages.conversationTitle)} lead={t(messages.conversationLead)} />
+				<SectionHead
+					title={t(messages.conversationTitle)}
+					lead={t(messages.conversationLead)}
+					note={t(messages.conversationAgents, {
+						issue: (chunks: readonly ReactNode[]) => (
+							<TextLink href={CONVERSATION_REQUESTS_URL}>{chunks}</TextLink>
+						),
+					})}
+				/>
 				<div className={styles['field']}>
 					<div className={styles['whole']}>
 						<ConversationWindow label={t(messages.conversationPicture)} />
