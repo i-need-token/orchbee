@@ -376,10 +376,12 @@
 			"sha256": "9ee5f7a34eb06067127e78e0efc930934b7a0e0c909605cd1ebedb485285adb6"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/ssh-options-invalid.json"
+			"path": "schemas/machine/v1/fixtures/ssh-options-invalid.json",
+			"sha256": "bf0a6964f7a9d4b04b35ae85e162f47385fd2a364a688a05dfc927975117622c"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/ssh-options.json"
+			"path": "schemas/machine/v1/fixtures/ssh-options.json",
+			"sha256": "bca3dadde90c1af7de3503e488f2f476ed892176677ba3c49cc39fba2c6115e1"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/tcp-invalid.json",
@@ -682,7 +684,8 @@
 			"sha256": "9fa332d04a96b9da15f2e400483732d3775a5d9dba7cdf9d51859216138f0e32"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-exit-hint-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-exit-hint-conformance-v1.json",
+			"sha256": "6c58a955472aa2affb36393482b3d722776525a421de6e2a9cc5924ed59a8fde"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json",
@@ -697,7 +700,8 @@
 			"sha256": "51bef2961b9deb547427b553b2c5ec39deb38b962b53be5f50d8260580556ef6"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-screen-rows-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-screen-rows-conformance-v1.json",
+			"sha256": "6e53e8185a571f1d53ff2902c8d04748461eb34a8f7300adda55a1ab2163cd55"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json",
