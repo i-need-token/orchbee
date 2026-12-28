@@ -170,7 +170,7 @@ function terminalActions(
 					previousConversation: async () =>
 						(await showConversation(previous)) ? DONE : resume(previous),
 				}),
-		readDraft: () => Promise.resolve(draft.read()),
+		readDraft: () => draft.read(),
 		takeReturned: () => {
 			const back = draft.takeReturned();
 			if (back === null) return null;
@@ -249,7 +249,11 @@ export function AgentConversationLive({
 	subagents,
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { close, open, opened, returned, reveal } = useOpenedSubagent(feed, subagents);
+	const { arriving, close, open, opened, returned, reveal } = useOpenedSubagent(
+		conversation,
+		feed,
+		subagents,
+	);
 	const viewPorts = useConversationPorts({ conversation, feed, open, ports, subagents });
 	const ancestors = useMemo(() => [{ back: close, name: null }], [close]);
 	const { terminal } = feed;
@@ -284,6 +288,7 @@ export function AgentConversationLive({
 			terminal,
 		],
 	);
+	if (arriving) return null;
 	if (opened !== null) {
 		return (
 			<SubagentConversation

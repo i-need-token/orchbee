@@ -21,14 +21,21 @@ import type {
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationEarlierList,
+	ConversationOrigin,
 	ConversationOutgoingMessage,
 	ConversationRecentCommands,
+	ConversationSnapshot,
 	ConversationUnsentDraft,
 	ConversationViewKeep,
 	PendingAnswer,
 	UnreadAgentScreen,
 } from '../agent-conversation-view';
-import type { LiveRecordFile, TranscriptEnd } from '../agent-transcripts';
+import type {
+	KeptText,
+	LiveRecordFile,
+	TranscriptClientShare,
+	TranscriptEnd,
+} from '../agent-transcripts';
 import type {
 	LiveInterfaceAct,
 	LiveInterfaceModels,
@@ -38,6 +45,7 @@ import type {
 	LiveRefused,
 } from './live-interface-contract';
 import type { Outgoing } from './outgoing-messages';
+import type { SubagentViewKeep } from './SubagentViewKeep';
 
 /**
  * What the Agent does now, which says whether the turn its record ends with still goes on: it may
@@ -78,10 +86,50 @@ export interface LiveRecord {
 }
 
 /**
- * One conversation of an Agent read from its record as the record grows, on a reader of its own.
- * What it reads stays in memory while it lasts; nothing keeps it after.
+ * What reads the records of all of a window's conversations, on a thread of its own that starts with
+ * the first and ends a little after the last.
+ */
+export interface LiveRecordReader {
+	/** Has the thread there for a conversation that is about to be read. */
+	start(): void;
+	/** One conversation's use of it, which counts until that is disposed. */
+	share(): TranscriptClientShare;
+	dispose(): void;
+}
+
+/**
+ * A conversation that shows no more, as the window keeps it in its memory: as it showed last, for the
+ * next time to show at once, and what was read of its record, to read on from. Nothing in it acts on
+ * the Agent or goes on.
+ */
+export interface LiveKeptConversation {
+	/** How much text of the conversation it holds, in characters. */
+	readonly length: number;
+}
+
+/** A subagent's conversation the person opened from its card in another one, for the next view too. */
+export interface LiveOpenedSubagent {
+	/** Where its views keep where the person reads it. */
+	readonly keep: SubagentViewKeep;
+	/** The conversation as it showed last; null while a view reads it, or none did yet. */
+	readonly kept: LiveKeptConversation | null;
+	readonly link: ConversationLink;
+	/** The conversation as a view reads it; null while none does. */
+	readonly live: LiveConversation | null;
+	/** The card it was opened from. */
+	readonly origin: ConversationOrigin;
+}
+
+/**
+ * One conversation of an Agent read from its record as the record grows. What it reads stays in
+ * memory while it lasts; of what it holds then, only what `kept` gives outlasts it.
  */
 export interface LiveConversation {
+	/** The subagent's conversation that shows in this one's place, for the next view too; null for none. */
+	readonly opened: LiveOpenedSubagent | null;
+	setOpened(opened: LiveOpenedSubagent | null): void;
+	/** What reads its record, for those of its subagents to be read by too. */
+	readonly reader: LiveRecordReader;
 	readonly getSnapshot: () => LiveConversationReading;
 	readonly subscribe: (listener: () => void) => () => void;
 	/**
@@ -104,7 +152,18 @@ export interface LiveConversation {
 	 * while nothing waits for that.
 	 */
 	sending(): Promise<unknown> | null;
+	/**
+	 * What the Agent's own input box holds by its screen as read since the conversation opened; null for
+	 * nothing, and undefined where it was not read.
+	 */
+	agentDraft(): ConversationSnapshot['agentDraft'];
 	readContent: AgentConversationViewPorts['readContent'];
+	/**
+	 * The conversation as it stands, for the window to keep once it shows no more, with as much of its
+	 * end as `text` says, and from the entry `place` on, where the person reads, if that may be; null
+	 * where there is nothing to show.
+	 */
+	kept(text: KeptText, place: string | null): LiveKeptConversation | null;
 	dispose(): void;
 }
 
@@ -116,6 +175,9 @@ export interface LiveConversationOptions {
 	 * in it; its record, once the Agent writes one, reads into it.
 	 */
 	readonly context: { readonly id: string | null; readonly workspace: string | null };
+	/** The conversation as the window kept it since it showed last, to show at once; null for none. */
+	readonly kept: LiveKeptConversation | null;
+	readonly reader: LiveRecordReader;
 	readonly source: AgentConversationSource;
 	/**
 	 * Acts on the Agent's screen for the person where the Session reads it; null where nothing can, so
@@ -520,6 +582,8 @@ export interface AgentConversationLiveModule {
 	/** The view itself, for a conversation the window builds, as a new one's before its Agent starts. */
 	readonly AgentConversationView: (props: AgentConversationViewProps) => ReactNode;
 	readonly openLiveConversation: (options: LiveConversationOptions) => LiveConversation;
+	/** What a window's conversations are read by, one for all of them. */
+	readonly openRecordReader: () => LiveRecordReader;
 	/** Cards for what the Agent's screen asks, `changed` called as they change. */
 	readonly openRequestCards: (
 		act: LiveInterfaceAct,

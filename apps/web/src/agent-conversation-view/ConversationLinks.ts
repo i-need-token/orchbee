@@ -32,16 +32,20 @@ interface LinkedFollow {
 /**
  * The conversations a view's cards link to, as subagents' are, each followed while a card that shows
  * it is open. Only what the card shows of each is kept, not the conversation, so that a view of many
- * subagents holds little: a card opened again shows that until more is read, and one whose
- * conversation could not be read tries again.
+ * subagents holds little: a card opened again shows that until more is read, as does one that was
+ * open as the view before went, and one whose conversation could not be read tries again.
  */
 export class ConversationLinks {
 	readonly #follow: AgentConversationViewPorts['followConversation'];
 	readonly #follows = new Map<string, LinkedFollow>();
-	readonly #states = new Map<string, LinkedConversationState>();
+	readonly #states: Map<string, LinkedConversationState>;
 
-	constructor(follow: AgentConversationViewPorts['followConversation']) {
+	constructor(
+		follow: AgentConversationViewPorts['followConversation'],
+		before?: ReadonlyMap<string, LinkedConversationState>,
+	) {
 		this.#follow = follow;
+		this.#states = new Map(before);
 	}
 
 	state(id: string): LinkedConversationState {
@@ -59,6 +63,16 @@ export class ConversationLinks {
 			this.#follows.delete(id);
 			follow.stop();
 		};
+	}
+
+	/** What the cards that are open now show, as far as it is read. */
+	inSight(): ReadonlyMap<string, LinkedConversationState> {
+		const shown = new Map<string, LinkedConversationState>();
+		for (const id of this.#follows.keys()) {
+			const state = this.state(id);
+			if (state.kind === 'read') shown.set(id, state);
+		}
+		return shown;
 	}
 
 	#start(link: ConversationLink): LinkedFollow {

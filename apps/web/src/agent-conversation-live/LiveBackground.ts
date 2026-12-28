@@ -142,7 +142,7 @@ export class LiveBackground {
 	 * The tasks that are over, whatever the record says of them, by their ids, with when each started:
 	 * a subagent may be set to work again.
 	 */
-	readonly #ended = new Map<string, number | null>();
+	readonly #ended: Map<string, number | null>;
 	/** What the next thing the person does with a task waits for: those before it. */
 	#last: Promise<unknown> = Promise.resolve();
 	/** The page of its own that the Agent shows; null while it shows none. */
@@ -162,18 +162,27 @@ export class LiveBackground {
 		driver: LiveDriver,
 		{
 			changed,
+			ended,
 			lists,
 			tasks,
 		}: {
 			readonly changed: () => void;
+			/** Those known to be over already. */
+			readonly ended?: ReadonlyMap<string, number | null> | undefined;
 			readonly lists: boolean;
 			readonly tasks: () => readonly BackgroundTask[];
 		},
 	) {
 		this.#changed = changed;
 		this.#driver = driver;
+		this.#ended = new Map(ended);
 		this.#lists = lists;
 		this.#tasks = tasks;
+	}
+
+	/** The tasks known to be over, for another feed of the conversation. */
+	get ended(): ReadonlyMap<string, number | null> {
+		return this.#ended;
 	}
 
 	/** Settles once what the person did with tasks is through; null while there is nothing. */

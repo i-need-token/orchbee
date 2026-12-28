@@ -32,7 +32,7 @@ export function useAskedPlace(
 ): AskedPlace {
 	const content = useRef<HTMLDivElement>(null);
 	const keeps = useRef(true);
-	const place = useMemoizedFn(({ change: asks, path }: AskedChanges) => {
+	const place = useMemoizedFn(({ change: asks, past, path }: AskedChanges) => {
 		const element = room.current;
 		if (element === null) return;
 		const file = path ?? told.files[0]?.path;
@@ -43,12 +43,12 @@ export function useAskedPlace(
 			asks === null || asks === 0 ? null : section.querySelector(`[data-change="${String(asks)}"]`);
 		const name = section.firstElementChild?.getBoundingClientRect().height ?? 0;
 		const top = (change ?? section).getBoundingClientRect().top - (change === null ? 0 : name);
-		element.scrollTop += top - element.getBoundingClientRect().top;
+		element.scrollTop += top + past - element.getBoundingClientRect().top;
 	});
 	const arrive = useMemoizedFn((at: AskedChanges) => {
 		keeps.current = true;
 		place(at);
-		changes.see(at.path ?? told.files[0]?.path ?? null);
+		changes.see(at.path ?? told.files[0]?.path ?? null, null);
 	});
 	// Only a new request moves the pane, not a turn that goes on.
 	useLayoutEffect(() => arrive(asked), [arrive, asked]);
@@ -67,13 +67,16 @@ export function useAskedPlace(
 	const scrolled = useMemoizedFn(() => {
 		const element = room.current;
 		if (element === null || keeps.current) return;
-		const line = element.getBoundingClientRect().top + REACHED;
+		const { top } = element.getBoundingClientRect();
+		let past = 0;
 		let reached: string | null = null;
 		for (const section of sections(element)) {
-			if (reached !== null && section.getBoundingClientRect().top > line) break;
+			const start = section.getBoundingClientRect().top;
+			if (reached !== null && start > top + REACHED) break;
+			past = top - start;
 			reached = section.dataset['changedFile'] ?? null;
 		}
-		changes.see(reached);
+		changes.see(reached, past);
 	});
 	return { content, moved, scrolled };
 }

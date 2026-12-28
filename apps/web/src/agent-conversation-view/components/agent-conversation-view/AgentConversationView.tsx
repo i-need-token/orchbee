@@ -36,7 +36,6 @@ import type {
 	ConversationStatusLineLook,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
-import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
 import {
 	agentAway,
@@ -50,11 +49,16 @@ import { conversationShortcutAction } from '../../agent-conversation-shortcuts';
 import { ConversationClock } from '../../ConversationClock';
 import { ConversationContents } from '../../ConversationContents';
 import { ConversationDisclosure } from '../../ConversationDisclosure';
+import { ConversationFiles } from '../../ConversationFiles';
 import { ConversationLinks } from '../../ConversationLinks';
 import { ConversationOutbox } from '../../ConversationOutbox';
 import { ConversationSearch } from '../../ConversationSearch';
 import { ConversationTimeline } from '../../ConversationTimeline';
-import { ConversationViewMemory, type ConversationViewKeep } from '../../ConversationViewMemory';
+import {
+	ConversationViewMemory,
+	type ConversationSight,
+	type ConversationViewKeep,
+} from '../../ConversationViewMemory';
 import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownChanges } from '../../ShownChanges';
@@ -143,16 +147,15 @@ export interface AgentConversationViewProps {
 	readonly focusRequest?: ConversationFocusRequest | null | undefined;
 	/**
 	 * Where the conversation's views keep what they remember of where the person reads it, for a view
-	 * that shows it after this one, as once its Panel is maximized or moved; absent where each view
-	 * starts afresh.
+	 * that shows it after this one, as once its Panel is maximized or moved, or shows again; absent
+	 * where each view starts afresh.
 	 */
 	readonly keep?: ConversationViewKeep | undefined;
 }
 
-/** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
-const HIGHLIGHTS_KEPT = 256;
-/** How many names of files the view keeps what the application found them to name. */
-const PROBES_KEPT = 512;
+/** Of how many characters of code the view keeps the highlighting, for blocks scrolled back into sight. */
+const HIGHLIGHTS_KEPT = 200_000;
+const NO_FILES: ReadonlyMap<string, boolean> = new Map();
 /** Shared, so that a feed that asks no side questions changes nothing between snapshots. */
 const NO_SIDE_QUESTIONS: readonly ConversationSideQuestion[] = [];
 
@@ -173,6 +176,8 @@ function freshSince(left: LeftAt | null, conversation: AgentConversation): boole
 
 /** What one view keeps while it shows one conversation. */
 interface ViewState {
+	/** What the view before had in sight; null for none. */
+	readonly before: ConversationSight | null;
 	readonly changes: ShownChanges;
 	readonly clock: ConversationClock;
 	readonly contents: ConversationContents;
@@ -198,8 +203,9 @@ interface ViewState {
  *
  * A turn under way shows as it happens, and the list follows its end until the person scrolls away;
  * what they then read stays where it is until they move it, as the list is resized or content above
- * it changes, and a view that takes over from another starts where that one shows. A view off
- * screen takes nothing from its feed and counts no time, and takes the feed as it stands once back.
+ * it changes, and a view that comes after another starts as that one showed, in its first frame. A
+ * view off screen takes nothing from its feed and counts no time, and takes the feed as it stands
+ * once back.
  *
  * What a turn changed shows in a pane beside the conversation, or over its list where the view is
  * narrow, with the input box in reach below it either way.
@@ -229,16 +235,27 @@ export function AgentConversationView({
 	const [state] = useState((): ViewState => {
 		const memory = keep?.remembered(() => new ConversationViewMemory()) ?? null;
 		const disclosure = memory?.disclosure() ?? new ConversationDisclosure();
+		const before = memory?.sight() ?? keep?.sight?.left() ?? null;
 		return {
+			before,
 			changes: new ShownChanges(memory?.changes() ?? null),
 			clock: new ConversationClock(feed.now),
-			contents: new ConversationContents((reference) => ports.readContent(reference)),
+			contents: new ConversationContents(
+				(reference) => ports.readContent(reference),
+				before?.contents,
+			),
 			disclosure,
 			feed: new ShownFeed(feed),
-			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
+			links: new ConversationLinks(
+				(link, read) => ports.followConversation(link, read),
+				before?.links,
+			),
 			memory,
 			outbox: memory?.outbox ?? new ConversationOutbox(),
-			pictures: new ConversationContents((reference) => readPicture(ports.readImage, reference)),
+			pictures: new ConversationContents(
+				(reference) => readPicture(ports.readImage, reference),
+				before?.pictures,
+			),
 			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),
 			statusLineLook: ports.statusLineLook ?? new StatusLineLook(),
@@ -247,6 +264,7 @@ export function AgentConversationView({
 		};
 	});
 	const {
+		before,
 		changes: shownChanges,
 		clock,
 		contents,
@@ -260,16 +278,33 @@ export function AgentConversationView({
 		timeline,
 		viewport,
 	} = state;
-	// The views after this one start where it shows, even while it still does.
-	useLayoutEffect(
-		() =>
-			memory?.show({
-				changes: () => shownChanges.place(),
-				disclosure,
-				place: () => viewport.place(),
-			}),
-		[disclosure, memory, shownChanges, viewport],
+	const { probeFile } = ports;
+	const files = useMemo(
+		() => (probeFile === undefined ? null : new ConversationFiles(probeFile, before?.files)),
+		[before, probeFile],
 	);
+	const sight = useMemoizedFn(
+		(): ConversationSight => ({
+			contents: contents.inSight(),
+			files: files?.all() ?? NO_FILES,
+			links: links.inSight(),
+			pictures: pictures.inSight(),
+		}),
+	);
+	// The views after this one start as it shows, even while it still does.
+	useLayoutEffect(() => {
+		if (memory === null) return undefined;
+		const end = memory.show({
+			changes: () => shownChanges.place(),
+			disclosure,
+			place: () => viewport.place(),
+			sight,
+		});
+		return () => {
+			end();
+			keep?.sight?.leave(sight());
+		};
+	}, [disclosure, keep, memory, shownChanges, sight, viewport]);
 	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
 	const withdrawn = useSyncExternalStore(outbox.subscribe, outbox.withdrawn);
@@ -398,11 +433,11 @@ export function AgentConversationView({
 	const messagePorts = useMemo(
 		(): MarkdownMessagePorts => ({
 			highlight: cachedHighlight(ports.highlight, HIGHLIGHTS_KEPT),
+			knownFile: files?.known,
 			openLink: ports.openLink,
-			probeFile:
-				ports.probeFile === undefined ? undefined : cachedFileProbe(ports.probeFile, PROBES_KEPT),
+			probeFile: files?.probe,
 		}),
-		[ports.highlight, ports.openLink, ports.probeFile],
+		[files, ports.highlight, ports.openLink],
 	);
 	const mouse = useMouseLeavesKeys(frame);
 	const latestConversation = useMemoizedFn(() => snapshot.conversation);
@@ -714,6 +749,7 @@ export function AgentConversationView({
 							asked={pane.shown.asked}
 							beside={pane.beside}
 							changes={shownChanges}
+							disclosure={disclosure}
 							room={pane.room}
 							told={pane.shown.told}
 							onClose={pane.close}

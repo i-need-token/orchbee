@@ -15,7 +15,9 @@ import {
 	type LiveInterfaceReading,
 	type LiveIntentsTaken,
 	type LiveInterfaceAct,
+	type LiveKeptConversation,
 	type LiveRecordFollow,
+	type LiveRecordReader,
 	type LiveRecordState,
 	type LiveReopening,
 	type LiveReturnedMessage,
@@ -23,7 +25,7 @@ import {
 } from '../../agent-conversation-live';
 import type { ConversationRewind } from '../../agent-conversation-policy';
 import type {
-	ConversationSnapshot,
+	ConversationSight,
 	ConversationViewKeep,
 	ConversationViewMemory,
 } from '../../agent-conversation-view';
@@ -42,10 +44,12 @@ import type {
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { WorkbenchAgentExit } from './WorkbenchAgentExit';
 import type { WorkbenchAgentPanelRecords } from './WorkbenchAgentPanelRecords';
+import { CONVERSATION_COMES_MS } from './workbench-conversation-wait';
 import {
 	WorkbenchConversationDraft,
 	type WorkbenchConversationDraftMemory,
 } from './WorkbenchConversationDraft';
+import { WorkbenchKeptConversations } from './WorkbenchKeptConversations';
 
 /** What carries out the person's intents on the screens of the Agents in the Session's terminals. */
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
@@ -125,21 +129,33 @@ const OPENING: WorkbenchConversationShown = { kind: 'opening' };
 const LOAD_FAILED: WorkbenchConversationShown = { kind: 'load-failed' };
 const READ_FAILED: WorkbenchConversationShown = { kind: 'read-failed' };
 
+/** The chunk that shows conversations, and what reads their records. */
+interface LoadedChunk {
+	readonly module: AgentConversationLiveModule;
+	/** One for all the window's conversations. */
+	readonly reader: LiveRecordReader;
+}
+
 /** The chunk that shows conversations, loaded once for the window when a conversation first shows. */
 class ConversationChunk {
 	#failed = false;
 	readonly #listeners = new Set<() => void>();
+	#loaded: LoadedChunk | null = null;
 	#loading = false;
-	#module: AgentConversationLiveModule | null = null;
 
 	get failed(): boolean {
 		return this.#failed;
 	}
 
 	/** The chunk, loading it the first time; null until it loads. */
-	module(): AgentConversationLiveModule | null {
-		if (this.#module === null && !this.#loading && !this.#failed) this.#load();
-		return this.#module;
+	loaded(): LoadedChunk | null {
+		if (this.#loaded === null && !this.#loading && !this.#failed) this.#load();
+		return this.#loaded;
+	}
+
+	/** Has all there that reads a conversation, while the Session still finds which one. */
+	prepare(): void {
+		this.loaded()?.reader.start();
 	}
 
 	retry(): void {
@@ -155,12 +171,17 @@ class ConversationChunk {
 		};
 	}
 
+	dispose(): void {
+		this.#loaded?.reader.dispose();
+	}
+
 	#load(): void {
 		this.#loading = true;
 		loadAgentConversationLive().then(
 			(module) => {
 				this.#loading = false;
-				this.#module = module;
+				this.#loaded = { module, reader: module.openRecordReader() };
+				if (this.#listeners.size > 0) this.prepare();
 				this.#changed();
 			},
 			() => {
@@ -186,6 +207,8 @@ interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	readonly commands: Map<string, readonly LiveKeptCommand[]>;
 	/** A command that started each terminal's Agent before a conversation showed there. */
 	readonly firstCommands: Map<TerminalPresentationId, LiveFirstCommand>;
+	/** The conversations shown last, as they stood when they showed no more. */
+	readonly kept: WorkbenchKeptConversations;
 	/** The last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<string, WorkbenchConversationName>;
 	/** Each Agent's list of its models as the window last read it, which any of its conversations shows. */
@@ -228,16 +251,30 @@ function noteForked(memory: ConversationMemory, from: string, to: string): void 
 
 /**
  * Where the views of one conversation keep where the person reads it, which stays with the
- * conversation that the conversation before the Agent's first message goes on as.
+ * conversation that the conversation before the Agent's first message goes on as, and what the last
+ * one had in sight, which goes with the open conversation.
  */
 class ConversationViewKeeping implements ConversationViewKeep {
 	#key: string;
+	#left: ConversationSight | null;
 	readonly #views: Map<string, ConversationViewMemory>;
 
-	constructor(views: Map<string, ConversationViewMemory>, key: string) {
+	constructor(
+		views: Map<string, ConversationViewMemory>,
+		key: string,
+		left: ConversationSight | null,
+	) {
 		this.#views = views;
 		this.#key = key;
+		this.#left = left;
 	}
+
+	readonly sight = {
+		leave: (sight: ConversationSight): void => {
+			this.#left = sight;
+		},
+		left: (): ConversationSight | null => this.#left,
+	};
 
 	remembered(make: () => ConversationViewMemory): ConversationViewMemory {
 		const views = this.#views;
@@ -249,6 +286,11 @@ class ConversationViewKeeping implements ConversationViewKeep {
 			views.delete(key);
 		}
 		return memory;
+	}
+
+	/** The entry the person reads further up in the conversation; null where they read at its end. */
+	reads(): string | null {
+		return this.#views.get(this.#key)?.reads() ?? null;
 	}
 
 	/** Goes on as the conversation `key` names. */
@@ -306,9 +348,27 @@ interface OpenConversation {
 	id: string | null;
 	/** Its draft, which a view gone with the conversation still writes as the view goes. */
 	readonly draft: WorkbenchConversationDraft;
+	/** Where another run of its Agent has it open too, as the Session said last; null for nowhere. */
+	elsewhere: WorkbenchConversationPlace | null;
 	readonly keep: ConversationViewKeeping;
 	readonly live: LiveConversation;
+	readonly provider: WorkbenchConversationProvider;
 	readonly stop: () => void;
+	/** The folder it names its files from. */
+	readonly workspace: string | null;
+}
+
+/** A conversation to open. */
+interface ConversationToOpen {
+	readonly activity: LiveConversationActivity;
+	readonly elsewhere: WorkbenchConversationPlace | null;
+	readonly id: string | null;
+	/** As the window kept it since it showed last; null for one it did not. */
+	readonly kept: LiveKeptConversation | null;
+	readonly provider: WorkbenchConversationProvider;
+	/** What was in sight of it as it showed last; null for nothing. */
+	readonly sight: ConversationSight | null;
+	readonly workspace: string | null;
 }
 
 /** The Ports a Panel's conversation takes from the window, each absent where its Session lacks it. */
@@ -322,8 +382,6 @@ interface ConversationPorts {
 	readonly takes: LiveIntentsTaken;
 }
 
-/** How long a conversation still shows while the one that takes its place is read. */
-const STAYS_MS = 400;
 /**
  * How long a conversation that no longer shows goes on for a message that waits for its Agent to
  * start: longer than the Session itself waits for an Agent that comes back to its conversation.
@@ -366,8 +424,10 @@ function showsInputBox(reading: LiveInterfaceReading | undefined): boolean {
  * old and new layout of a Tab do while the new one takes over: the Session's follow of the record,
  * the conversation read from it, and, where the Session acts on Antigravity CLI's screen, its
  * reading of that screen, all of which end with the last hold, unless a view takes it on in the same
- * moment. Such an Agent's conversation shows before its first message, which the person can send
- * from it, and goes on showing once the Agent exited, with the way to open the Agent again in it.
+ * moment. The one the window kept as it ended before shows at once, before the Session says where
+ * the Agent is, and goes on as that one, or gives way to the one the Agent is in by then. Such an
+ * Agent's conversation shows before its first message, which the person can send from it, and goes on
+ * showing once the Agent exited, with the way to open the Agent again in it.
  */
 class WorkbenchConversationSession {
 	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
@@ -460,6 +520,8 @@ class WorkbenchConversationSession {
 		};
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
 		this.#stopChunk = chunk.subscribe(() => this.#refresh());
+		this.#openKept();
+		if (this.#conversation === null) chunk.prepare();
 		this.#watchScreen();
 		this.#refresh();
 	}
@@ -541,7 +603,8 @@ class WorkbenchConversationSession {
 		const act =
 			this.#toTerminal && showsInputBox(this.#watch?.watch.getSnapshot()) ? this.#act : null;
 		const draft = this.#conversation?.draft;
-		const held = this.#agentDraft();
+		const held = this.#conversation?.live.agentDraft();
+		this.#keep();
 		this.#endConversation();
 		this.#endWatch();
 		// Only now does the draft hold what the conversation gave back as it ended.
@@ -549,10 +612,34 @@ class WorkbenchConversationSession {
 		this.#listeners.clear();
 	}
 
-	/** What the Agent's own input box holds, as the conversation reads it; undefined for unread. */
-	#agentDraft(): ConversationSnapshot['agentDraft'] {
-		const reading = this.#conversation?.live.getSnapshot();
-		return reading?.kind === 'shown' ? reading.feed.current().agentDraft : undefined;
+	/** Has the window keep the conversation that shows, for the next Panel that shows this terminal's. */
+	#keep(): void {
+		if (this.#conversation === null) return;
+		const { elsewhere, id, keep, live, provider, workspace } = this.#conversation;
+		const { kept } = this.#memory;
+		const conversation = live.kept(kept.text, keep.reads());
+		if (conversation === null) return;
+		const sight = keep.sight.left();
+		kept.keep(this.#presentationId, {
+			conversation,
+			elsewhere,
+			id,
+			provider,
+			sight,
+			workspace,
+		});
+	}
+
+	/**
+	 * Opens the conversation the window kept of this terminal's Agent, before the Session says which
+	 * one that is in now, for it to show at once.
+	 */
+	#openKept(): void {
+		const last = this.#memory.kept.take(this.#presentationId);
+		const chunk = last === null ? null : this.#chunk.loaded();
+		if (last === null || chunk === null || last.provider !== this.#provider) return;
+		const { conversation, ...where } = last;
+		this.#open(chunk, { ...where, activity: this.#observed(), kept: conversation });
 	}
 
 	/** Whether Orchbee acts on the screen of the Agent in this terminal for the person. */
@@ -648,9 +735,11 @@ class WorkbenchConversationSession {
 			return null;
 		}
 		const watch = this.#watch?.watch;
+		// The one of a conversation that is open here ran here, whatever the Panel observes by now.
+		const ran = followed.kind !== 'locating' && this.#conversation !== null;
 		return (
 			this.#exit?.look(followed, {
-				left: this.#activity === 'ended',
+				left: ran || this.#activity === 'ended',
 				screen: watch?.getSnapshot() ?? null,
 				starts: startsNow(watch?.getStart() ?? null),
 			}) ?? null
@@ -668,10 +757,13 @@ class WorkbenchConversationSession {
 
 	#take(): WorkbenchConversationShown {
 		const followed = this.#follow.getSnapshot();
+		// Until the Session says where the Agent is, only what the window kept can show.
+		if (followed.kind === 'locating' && this.#conversation === null) return LOCATING;
 		const was = this.#away;
 		const away = this.#lookAway(followed);
 		this.#away = away;
 		if (away !== null && !this.#showsLocated(followed)) return this.#takeAway(away, was);
+		if (followed.kind === 'locating') return this.#takeKept();
 		const absence = followed.kind === 'absent' ? followed.reason : null;
 		const deleted = absence === 'deleted';
 		// The Agent has no conversation yet, or none any more, and takes its first message from this one,
@@ -680,8 +772,7 @@ class WorkbenchConversationSession {
 		if (followed.kind !== 'located' && !fresh) {
 			this.#endConversation();
 			if (absence === 'returning') return OPENING;
-			if (followed.kind === 'absent') return followed;
-			return followed.kind === 'locating' ? LOCATING : UNAVAILABLE;
+			return followed.kind === 'absent' ? followed : UNAVAILABLE;
 		}
 		if (followed.kind === 'located' && followed.unreadable) {
 			this.#endConversation();
@@ -691,8 +782,8 @@ class WorkbenchConversationSession {
 		if (deleted) this.#setLast(null);
 		else if (id !== null && this.#acts()) this.#setLast(id);
 		this.#leaveFor(id, deleted);
-		const module = this.#chunk.module();
-		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
+		const chunk = this.#chunk.loaded();
+		if (chunk === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
 		if (conversation !== null && away !== null) this.#leave(conversation, away, was);
 		// The Agent runs again, and the conversation goes on with it.
@@ -702,11 +793,6 @@ class WorkbenchConversationSession {
 		}
 		if (conversation === null) {
 			if (this.#workspace === undefined) return OPENING;
-			const draft = new WorkbenchConversationDraft(
-				this.#memory,
-				this.#presentationId,
-				conversationKey(this.#presentationId, id),
-			);
 			if (followed.kind === 'located' && followed.forkedFrom !== null) {
 				noteForked(
 					this.#memory,
@@ -714,60 +800,19 @@ class WorkbenchConversationSession {
 					conversationKey(this.#presentationId, id),
 				);
 			}
-			const { commands, endings, models, rewinds, turnEnds } = this.#memory;
-			const source = followed.kind === 'located' ? followed.provider : 'antigravity';
-			const kept = commands.get(conversationKey(this.#presentationId, id)) ?? [];
-			// What ran before a first message is this conversation's, or none's that shows again.
-			commands.delete(conversationKey(this.#presentationId, null));
-			const live = module.openLiveConversation({
-				act: this.#act,
+			conversation = this.#open(chunk, {
 				activity: away ?? this.#observed(),
-				commands: kept,
-				context: { id, workspace: this.#workspace },
-				endings: endings.get(conversationKey(this.#presentationId, id)) ?? [],
-				handBack: (text) => draft.putBefore(text),
-				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
-				models: models.get(source) ?? null,
-				noteCommands: (run) => {
-					commands.set(conversationKey(this.#presentationId, conversation?.id ?? id), run);
-				},
-				noteEnding: (ending) => {
-					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
-					const others = (endings.get(key) ?? []).filter(({ turn }) => turn !== ending.turn);
-					endings.set(key, [...others, ending]);
-				},
-				noteModels: (known) => {
-					models.set(source, known);
-				},
-				noteRewind: (rewind) => {
-					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
-					rewinds.set(key, [...(rewinds.get(key) ?? []), rewind]);
-				},
-				noteTurnEnd: (turn, at) => {
-					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
-					turnEnds.set(key, new Map([...(turnEnds.get(key) ?? []), [turn, at]]));
-				},
-				rewinds: rewinds.get(conversationKey(this.#presentationId, id)) ?? [],
-				source,
-				subagents: this.#subagents,
-				takes: this.#takes,
-				turnEnds: turnEnds.get(conversationKey(this.#presentationId, id)) ?? new Map(),
-			});
-			conversation = {
-				draft,
+				elsewhere: null,
 				id,
-				keep: new ConversationViewKeeping(
-					this.#memory.views,
-					conversationKey(this.#presentationId, id),
-				),
-				live,
-				stop: live.subscribe(() => this.#refresh()),
-			};
-			this.#conversation = conversation;
+				kept: null,
+				provider: followed.kind === 'located' ? followed.provider : 'antigravity',
+				sight: null,
+				workspace: this.#workspace,
+			});
 			if (away === null) this.#readScreen();
-			else live.setInterface(NO_SCREEN);
-			this.showFirstCommand();
+			else conversation.live.setInterface(NO_SCREEN);
 		}
+		this.showFirstCommand();
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
 			conversation.live.update(followed.conversationId, followed.record);
@@ -784,8 +829,81 @@ class WorkbenchConversationSession {
 		if (reading.kind === 'opening') return OPENING;
 		this.#readAgain = true;
 		// Nobody writes here while the Agent is away, so that another one has it open is no matter yet.
-		const elsewhere = followed.kind === 'located' && away === null ? followed.alsoOpenIn : null;
-		return this.#shownAs(conversation, reading.feed, module, elsewhere);
+		conversation.elsewhere =
+			followed.kind === 'located' && away === null ? followed.alsoOpenIn : null;
+		return this.#shownAs(conversation, reading.feed, chunk.module);
+	}
+
+	/** Opens a conversation for this terminal, which nothing shows or reads yet. */
+	#open(
+		{ module, reader }: LoadedChunk,
+		{ activity, elsewhere, id, kept, provider, sight, workspace }: ConversationToOpen,
+	): OpenConversation {
+		const { commands, endings, inAgentBox, models, rewinds, turnEnds, views } = this.#memory;
+		const key = conversationKey(this.#presentationId, id);
+		const draft = new WorkbenchConversationDraft(this.#memory, this.#presentationId, key);
+		const run = commands.get(key) ?? [];
+		// What ran before a first message is this conversation's, or none's that shows again.
+		commands.delete(conversationKey(this.#presentationId, null));
+		let opened: OpenConversation | null = null;
+		/** Its key as it goes on: that of the conversation its first message started, once it did. */
+		const keyNow = (): string =>
+			conversationKey(this.#presentationId, opened === null ? id : opened.id);
+		const live = module.openLiveConversation({
+			act: this.#act,
+			activity,
+			commands: run,
+			context: { id, workspace },
+			endings: endings.get(key) ?? [],
+			handBack: (text) => draft.putBefore(text),
+			inAgentBox: inAgentBox.get(this.#presentationId) ?? null,
+			kept,
+			models: models.get(provider) ?? null,
+			noteCommands: (ran) => {
+				commands.set(keyNow(), ran);
+			},
+			noteEnding: (ending) => {
+				const others = (endings.get(keyNow()) ?? []).filter(({ turn }) => turn !== ending.turn);
+				endings.set(keyNow(), [...others, ending]);
+			},
+			noteModels: (known) => {
+				models.set(provider, known);
+			},
+			noteRewind: (rewind) => {
+				rewinds.set(keyNow(), [...(rewinds.get(keyNow()) ?? []), rewind]);
+			},
+			noteTurnEnd: (turn, at) => {
+				turnEnds.set(keyNow(), new Map([...(turnEnds.get(keyNow()) ?? []), [turn, at]]));
+			},
+			reader,
+			rewinds: rewinds.get(key) ?? [],
+			source: provider,
+			subagents: this.#subagents,
+			takes: this.#takes,
+			turnEnds: turnEnds.get(key) ?? new Map(),
+		});
+		opened = {
+			draft,
+			elsewhere,
+			id,
+			keep: new ConversationViewKeeping(views, key, sight),
+			live,
+			provider,
+			stop: live.subscribe(() => this.#refresh()),
+			workspace,
+		};
+		this.#conversation = opened;
+		return opened;
+	}
+
+	/** What shows until the Session says where the Agent is: the conversation the window kept. */
+	#takeKept(): WorkbenchConversationShown {
+		const conversation = this.#conversation;
+		const module = this.#chunk.loaded()?.module;
+		const reading = conversation?.live.getSnapshot();
+		return conversation === null || module === undefined || reading?.kind !== 'shown'
+			? LOCATING
+			: this.#shownAs(conversation, reading.feed, module);
 	}
 
 	/** Has an open conversation show that its Agent is `away`, whose screen is nobody's then. */
@@ -806,13 +924,15 @@ class WorkbenchConversationSession {
 		away: LiveConversationActivity,
 		was: LiveConversationActivity | null,
 	): WorkbenchConversationShown {
-		const module = this.#chunk.module();
-		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
+		const chunk = this.#chunk.loaded();
+		if (chunk === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
+		const { module } = chunk;
 		const conversation = this.#conversation;
 		const reading = conversation?.live.getSnapshot();
 		if (conversation !== null && reading?.kind === 'shown') {
 			this.#leave(conversation, away, was);
-			return this.#shownAs(conversation, reading.feed, module, null);
+			conversation.elsewhere = null;
+			return this.#shownAs(conversation, reading.feed, module);
 		}
 		this.#endConversation();
 		// Its input box went with it.
@@ -831,9 +951,8 @@ class WorkbenchConversationSession {
 		conversation: OpenConversation,
 		feed: LiveConversationFeed,
 		module: AgentConversationLiveModule,
-		elsewhere: WorkbenchConversationPlace | null,
 	): WorkbenchConversationShown {
-		const { draft, id, keep, live } = conversation;
+		const { draft, elsewhere, id, keep, live } = conversation;
 		const previous = id === null ? this.#lastHere() : null;
 		const reopening = this.#acts() ? this.#reopening : null;
 		const shown = this.#shown;
@@ -879,7 +998,7 @@ class WorkbenchConversationSession {
 
 	#endConversation(): void {
 		const conversation = this.#conversation;
-		const held = this.#agentDraft();
+		const held = conversation?.live.agentDraft();
 		this.#conversation = null;
 		if (conversation === null) return;
 		const { inAgentBox } = this.#memory;
@@ -899,7 +1018,7 @@ class WorkbenchConversationSession {
 			this.#staying ??= setTimeout(() => {
 				this.#endStay();
 				this.#tell(shown);
-			}, STAYS_MS);
+			}, CONVERSATION_COMES_MS);
 			return;
 		}
 		this.#endStay();
@@ -919,13 +1038,15 @@ class WorkbenchConversationSession {
 }
 
 /**
- * The window's conversations of the Agents in its terminals, each read only while a Panel shows it.
- * The record's bytes come from the Agent's machine each time; what is read stays in memory only while
- * a Panel holds it. What the person typed in a conversation's input box and has not sent stays in the
- * window's memory until they send it, as long as the window lasts; the commands run in each
- * conversation, whose output no record holds, and where the person reads each of those shown last,
- * and what they opened there, stay too, so that a conversation shows again as they left it. Which
- * conversation each terminal's Agent was in last outlasts the window on this device.
+ * The window's conversations of the Agents in its terminals, each read only while a Panel shows it:
+ * nothing follows, reads or runs for one that does not, except until a message the person sent there
+ * has gone. Of those shown last the window keeps what it had read, as much as
+ * `WorkbenchKeptConversations` says and in memory only, so that one shows again at once as the person
+ * left it, and what came since is read into it. What the person typed in a conversation's input box
+ * and has not sent stays in the window's memory until they send it, as long as the window lasts; the
+ * commands run in each conversation, whose output no record holds, and where the person reads each of
+ * those shown last, and what they opened there, stay too. Which conversation each terminal's Agent was
+ * in last outlasts the window on this device.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
@@ -936,6 +1057,7 @@ export class WorkbenchConversationSessions {
 		firstCommands: new Map(),
 		handed: new Map(),
 		inAgentBox: new Map(),
+		kept: new WorkbenchKeptConversations(),
 		last: new Map(),
 		leaving: new Map(),
 		models: new Map(),
@@ -1066,9 +1188,15 @@ export class WorkbenchConversationSessions {
 		else this.#memory.handed.set(presentationId, text);
 	}
 
+	/** Drops what is kept of the conversations in terminals that do not stand any more. */
+	retain(stands: (presentationId: TerminalPresentationId) => boolean): void {
+		this.#memory.kept.retain(stands);
+	}
+
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
 		for (const remembered of Object.values(this.#memory)) remembered.clear();
+		this.#chunk.dispose();
 	}
 }

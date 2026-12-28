@@ -28,7 +28,11 @@ export type {
 	UnreadAgentScreen,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
-export type { ConversationViewKeep, ConversationViewMemory } from './ConversationViewMemory';
+export type {
+	ConversationSight,
+	ConversationViewKeep,
+	ConversationViewMemory,
+} from './ConversationViewMemory';
 export type { AgentConversationViewProps } from './components/agent-conversation-view/AgentConversationView';
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';

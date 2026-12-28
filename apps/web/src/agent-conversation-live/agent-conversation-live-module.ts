@@ -1,4 +1,5 @@
 import { AGENT_OWN_SETTING, AgentConversationView } from '../agent-conversation-view';
+import { SharedTranscriptClient } from '../agent-transcripts';
 import type {
 	AgentConversationLiveModule,
 	LiveConversation,
@@ -20,6 +21,7 @@ export const agentConversationLiveModule: AgentConversationLiveModule = {
 	inputCapabilities,
 	openLiveConversation: (options: LiveConversationOptions): LiveConversation =>
 		new RecordConversation(options),
+	openRecordReader: () => new SharedTranscriptClient(),
 	openRequestCards,
 	refusalText,
 	reopenRefusalText,

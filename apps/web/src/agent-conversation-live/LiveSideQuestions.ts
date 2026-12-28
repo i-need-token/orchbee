@@ -56,6 +56,13 @@ interface Asked {
 	shown: ConversationSideQuestion | null;
 }
 
+/** The questions asked so far, for another feed of the conversation. */
+export interface SideQuestionNotes {
+	readonly asked: readonly Asked[];
+	/** The one the Agent's screen showed last; null for none. */
+	readonly onScreen: Asked | null;
+}
+
 /** Whether the screen shows `asked` with these words, as the person wrote them or the screen did. */
 function namedBy(asked: Asked, words: string): boolean {
 	const key = withoutSpace(words);
@@ -101,8 +108,8 @@ function showsSide(
  * The questions asked the Agent on the side, as `/btw` and a question asks one, which its screen
  * shows with the answer above its input box and apart from the conversation, while no turn holds
  * them: so each shows here after the entry the record ended with when it was asked, and lasts as
- * long as the conversation does here, with the last answer the screen showed for it, since neither
- * the record nor the Agent keeps either.
+ * long as the window keeps the conversation, with the last answer the screen showed for it, since
+ * neither the record nor the Agent keeps either.
  *
  * One asked here goes at once, while a turn is under way too, and goes only once; one the person
  * asked in the Agent's terminal shows as the screen shows it. The screen shows one at a time, above
@@ -125,10 +132,27 @@ export class LiveSideQuestions {
 	#shown: readonly ConversationSideQuestion[] = [];
 	readonly #timers = new Set<ReturnType<typeof setTimeout>>();
 
-	constructor(driver: LiveDriver, changed: () => void, lastEntry: () => string | null) {
+	constructor(
+		driver: LiveDriver,
+		changed: () => void,
+		lastEntry: () => string | null,
+		before: SideQuestionNotes | null = null,
+	) {
 		this.#changed = changed;
 		this.#driver = driver;
 		this.#lastEntry = lastEntry;
+		if (before === null) return;
+		this.#asked = before.asked;
+		this.#onScreen = before.onScreen;
+		// One the screen had yet to show has as long again for that.
+		const going = this.#asked.filter(({ state }) => state === 'asking' || state === 'answering');
+		for (const asked of going) if (asked !== this.#onScreen) asked.takenAt = Date.now();
+		if (going.length > 0) this.#after(SHOWS_WITHIN_MS, () => this.#late());
+		this.#shown = this.#asked.map((asked) => (asked.shown = this.#shownOf(asked)));
+	}
+
+	notes(): SideQuestionNotes {
+		return { asked: this.#asked, onScreen: this.#onScreen };
 	}
 
 	/** The questions in the order asked, the same list until one of them changes. */

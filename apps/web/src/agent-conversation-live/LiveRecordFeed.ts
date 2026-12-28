@@ -7,7 +7,6 @@ import {
 	type ConversationItem,
 	type ConversationRequestRecord,
 	type ConversationRetry,
-	type ConversationSubagentState,
 	type ConversationTurn,
 	type ConversationUsage,
 } from '../agent-conversation-model';
@@ -42,6 +41,7 @@ import { calledSubject, stepsAskedAbout, withAwaitedStep, withCalls } from './aw
 import { closeUnreadResult } from './closeUnreadResult';
 import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
+import type { FeedNotes, LeftLine } from './feed-notes';
 import type {
 	LiveInterfaceMain,
 	LiveInterfaceReading,
@@ -68,22 +68,16 @@ import { LiveStatusLine } from './LiveStatusLine';
 import { LiveTerminal } from './LiveTerminal';
 import { LiveTurnEnds } from './LiveTurnEnds';
 import type { SubagentOwnCall } from './SubagentCall';
+import type { SubagentStatesByStep } from './SubagentStates';
 import { pageIntent } from './pageIntent';
+import { placeholderHeight } from './placeholderHeight';
 import { withoutSpace } from './withoutSpace';
 
-const MEGABYTE = 1024 * 1024;
-/** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
-const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 
 /** How far apart two readings may put the same moment, as the screen counts whole seconds. */
 const COUNT_SLACK = 1_500;
-
-/** How the subagents stand whose states the record leaves open, by the step that started each. */
-type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
-
-const NO_STATES: SubagentStatesByStep = new Map();
 
 /** Whether the turn is the person's command to compact what came before, with nothing recorded of it yet. */
 function compacts({ items, prompt }: ConversationTurn): boolean {
@@ -169,19 +163,6 @@ function nextTry(
 		return known;
 	}
 	return { at, attempt, attempts };
-}
-
-/**
- * A line the conversation leaves of what the person dealt with on the Agent's screen, which the
- * Agent's record keeps nothing of, where it stood then.
- */
-interface LeftLine {
-	/** Whether it is about the item it stands after. */
-	readonly about: boolean;
-	/** The turn it stands in, after the item it was about or that was last then; at its start for null. */
-	readonly afterItem: string | null;
-	readonly record: ConversationRequestRecord;
-	readonly turn: string;
 }
 
 /** Whether the person declined what `record` says they were asked. */
@@ -361,7 +342,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	/** The text the window knows the Agent's own input box to hold whole; null for none. */
 	#inAgentBox: string | null;
-	#lines: readonly LeftLine[] = [];
+	#lines: readonly LeftLine[];
 	readonly #listeners = new Set<() => void>();
 	/** The Agent's input box and what stands around it, as read last; null before, and once gone. */
 	#main: LiveInterfaceMain | null = null;
@@ -385,12 +366,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#screenSays = false;
 	/** Whether the last reading was of a screen nothing here can read. */
 	#screenUnread = false;
-	readonly #settingsLines = new LiveSettingsLines();
+	readonly #settingsLines: LiveSettingsLines;
 	/** The questions asked the Agent on the side; null where the Session runs no commands. */
 	readonly #sides: LiveSideQuestions | null;
 	#snapshot: ConversationSnapshot;
-	readonly #statusLine = new LiveStatusLine();
-	#subagentStates = NO_STATES;
+	readonly #statusLine: LiveStatusLine;
+	#subagentStates: SubagentStatesByStep;
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #switch: LiveConversationSwitch | null;
@@ -400,6 +381,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** How much of its context the conversation takes, the same object until that changes. */
 	#usage: ConversationUsage | null = null;
 
+	/** `notes` are what the feed knew that showed the conversation before; null for none. */
 	constructor(
 		recorded: AgentConversation,
 		unread: number,
@@ -436,6 +418,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			| 'takes'
 			| 'turnEnds'
 		>,
+		notes: FeedNotes | null = null,
 	) {
 		const rewinds = new LiveRewinds(recorded, known, noteRewind);
 		const conversation = rewinds.conversation();
@@ -444,7 +427,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#endings = new LiveEndings(endings, noteEnding);
 		this.#rewinds = rewinds;
 		this.#inAgentBox = inAgentBox;
+		this.#lines = notes?.lines ?? [];
 		this.#observed = activity;
+		this.#settingsLines = notes?.settingsLines ?? new LiveSettingsLines();
+		this.#statusLine = new LiveStatusLine(notes?.statusLine ?? null);
+		this.#subagentStates = notes?.subagents ?? new Map();
 		this.#turnEnds = new LiveTurnEnds(turnEnds, noteTurnEnd);
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
@@ -474,7 +461,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				changed();
 			});
 			const terminal = new LiveTerminal(driver, conversation, activity, changed, {
-				kept: commands,
+				kept: [...commands, ...(notes?.messages ?? [])],
 				keeps: noteCommands,
 				pages,
 				runs: takes.commands,
@@ -485,19 +472,21 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				changed,
 				(record) => this.#leave(record),
 				takes.trust,
+				notes?.requests,
 			);
-			const plans = new LivePlans(driver, pages, changed, (text) =>
+			const say = (text: string): Promise<LiveSendResult> =>
 				terminal.send({
 					attachments: [],
 					localId: globalThis.crypto.randomUUID(),
 					mode: null,
 					text: asMessage(text),
-				}),
-			);
+				});
+			const plans = new LivePlans(driver, pages, changed, say, notes?.plans);
 			plans.recorded(conversation);
 			const conversations = new LiveConversationSwitch(driver);
 			const background = new LiveBackground(driver, {
 				changed,
+				ended: notes?.endedTasks,
 				lists: takes.commands,
 				tasks: () => this.#tasks(),
 			});
@@ -510,6 +499,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 						driver,
 						changed,
 						() => this.#conversation.entries.at(-1)?.id ?? null,
+						notes?.sideQuestions,
 					)
 				: null;
 			const give = (
@@ -617,6 +607,21 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** Settles once what the person sent as the Agent started again went or came back; null for none. */
 	sending(): Promise<unknown> | null {
 		return this.#held?.sending() ?? null;
+	}
+
+	/** What this feed knows that nothing would tell the next one, with which that one starts. */
+	notes(): FeedNotes {
+		return {
+			endedTasks: this.#background?.ended ?? new Map(),
+			lines: this.#lines,
+			messages: this.#terminal?.unrecorded() ?? [],
+			plans: this.#plans?.decided() ?? new Map(),
+			requests: this.#requests?.notes() ?? null,
+			settingsLines: this.#settingsLines,
+			sideQuestions: this.#sides?.notes() ?? null,
+			statusLine: this.#statusLine.rows(),
+			subagents: this.#subagentStates,
+		};
 	}
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
@@ -1052,9 +1057,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			...recordedSnapshot(
 				conversation,
 				activityOf(activity, conversation, this.#retry),
-				this.#unread === 0
-					? null
-					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
+				placeholderHeight(this.#unread),
 			),
 			background,
 			plan: planUnderWay(conversation),

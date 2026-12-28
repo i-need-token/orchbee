@@ -42,6 +42,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
+import { useLongWait } from '../../hooks/useLongWait';
 import { useTitledHeading } from '../../hooks/useTitledHeading';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import { StartConversation } from './components/start-conversation/StartConversation';
@@ -394,9 +395,7 @@ export function PanelAgentStart({
 		answered(intl, module, await store.actOnPage(presentationId, step), agentName),
 	);
 	// No Agent runs yet whose own input box could hold anything.
-	const readDraft = useMemoizedFn(() =>
-		Promise.resolve({ over: null, text: store.readText(presentationId) }),
-	);
+	const readDraft = useMemoizedFn(() => ({ over: null, text: store.readText(presentationId) }));
 	const writeDraft = useMemoizedFn(({ text }: Parameters<Actions['writeDraft']>[0]) => {
 		store.writeText(presentationId, text);
 		return Promise.resolve(DONE);
@@ -526,6 +525,7 @@ export function PanelAgentStart({
 		said = intl.formatMessage(workbenchMessages.panelConversationOpening);
 		coming = true;
 	}
+	const long = useLongWait(coming);
 	if (said === null && snapshot !== null && module !== null) {
 		return (
 			<div
@@ -556,8 +556,8 @@ export function PanelAgentStart({
 			ref={root}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
-				<p className={styles['statusText']} data-coming={coming ? '' : undefined} role='status'>
-					{said}
+				<p className={styles['statusText']} data-coming={long ? '' : undefined} role='status'>
+					{!coming || long ? said : null}
 				</p>
 				{failed ? (
 					<Button size='sm' variant='outline' onClick={retry}>

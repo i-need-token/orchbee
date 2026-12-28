@@ -9,15 +9,13 @@ import {
 } from '@orchbee/ui/components';
 import { memo, useRef, type ReactNode, type RefObject } from 'react';
 
-import {
-	type ChangedFile,
-	CONVERSATION_LIMITS,
-} from '../../../../../../../agent-conversation-policy';
+import type { ChangedFile } from '../../../../../../../agent-conversation-policy';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { changedPassages } from '../../../../utils/changedPassages';
 import { ChangeDiff } from '../../../change-diff/ChangeDiff';
 import { ChangedFileLine } from '../../../changed-file-line/ChangedFileLine';
 import { useNearSight } from '../../hooks/useNearSight';
+import { guessedLines, shownChanges } from '../../utils/shown-changes';
 import styles from './ChangedFileSection.module.css';
 
 interface ChangedFileSectionProps {
@@ -26,29 +24,14 @@ interface ChangedFileSectionProps {
 	readonly name: string;
 	/** Whether its changes show under its name. */
 	readonly open: boolean;
-	/** Whether it draws its changes before it is near sight, as what the pane opens at. */
+	/** Whether it draws its changes before it is near sight, as those the pane opens at. */
 	readonly atOnce: boolean;
 	/** The part of the pane that scrolls. */
 	readonly room: RefObject<HTMLElement | null>;
-	/** The changes whose every line shows, by the file's name and their place in it. */
+	/** The changes whose every line shows, by their place among the file's. */
 	readonly whole: ReadonlySet<string>;
 	readonly onOpenChange: (name: string, open: boolean) => void;
-	readonly onShowAll: (change: string, all: boolean) => void;
-}
-
-/** The changes to show of a file: each the turn made, or only its deletion where it ended so. */
-function shownChanges(file: ChangedFile): ChangedFile['changes'] {
-	const last = file.changes.at(-1);
-	return file.deleted && last !== undefined ? [last] : file.changes;
-}
-
-/** About how many lines a file's changes come to, for the room they take before they are drawn. */
-function guessedLines(changes: ChangedFile['changes']): number {
-	let lines = 0;
-	for (const { added, removed } of changes) {
-		lines += Math.min((added ?? 0) + (removed ?? 0), CONVERSATION_LIMITS.paneLines) + 1;
-	}
-	return lines;
+	readonly onShowAll: (name: string, change: string, all: boolean) => void;
 }
 
 /**
@@ -107,15 +90,15 @@ export const ChangedFileSection = memo(function ChangedFileSection({
 			</div>
 			{open && near
 				? changes.map((change, index) => {
-						const key = `${name}\n${String(index)}`;
+						const place = String(index);
 						return (
 							// A file's changes keep the order the turn made them in.
 							<div key={index} className={styles['change']} data-change={index}>
 								<ChangeDiff
 									flush
-									all={whole.has(key)}
+									all={whole.has(place)}
 									change={change}
-									onShowAll={(all) => onShowAll(key, all)}
+									onShowAll={(all) => onShowAll(name, place, all)}
 								/>
 							</div>
 						);

@@ -433,7 +433,7 @@ export function scenarioDraft(
 ): Pick<ConversationActions, 'readDraft' | 'writeDraft'> {
 	let draft: ConversationUnsentDraft = { over: null, text: initial };
 	return {
-		readDraft: () => Promise.resolve(draft),
+		readDraft: () => draft,
 		writeDraft: (written) => {
 			draft = written;
 			return Promise.resolve(DONE);

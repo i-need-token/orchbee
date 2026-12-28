@@ -1,6 +1,7 @@
 /* The changes of a turn on the conversation's own sheet, edge to edge: a line of tools, and the files
    one under another in the one part that scrolls, so that nothing in it is a box within a box. It
-   comes in by a short fade, since what it lies over or beside stays where it was. */
+   comes in by a short fade as the person opens it, since what it lies over or beside stays where it
+   was, and is simply there where they left it open. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -13,7 +14,7 @@
 }
 
 @starting-style {
-	.root {
+	.root[data-comes] {
 		opacity: 0;
 	}
 }

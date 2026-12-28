@@ -17,6 +17,7 @@ import {
 	turnRows,
 } from '../agent-conversation-policy';
 import type { ConversationDisclosure } from './ConversationDisclosure';
+import { separatorScope, sideQuestionScope } from './row-scopes';
 import { sameRow } from './sameRow';
 
 /** What a conversation's rows are built from. */
@@ -104,7 +105,7 @@ function separatorDivider(
 function questionMessage(asked: ConversationSideQuestion): ConversationUserMessage {
 	return {
 		files: [],
-		id: `side:${asked.id}`,
+		id: sideQuestionScope(asked.id),
 		images: [],
 		kind: 'user-message',
 		output: null,
@@ -371,7 +372,7 @@ export class ConversationTimeline {
 	#build(input: ConversationTimelineInput): ConversationRow[] {
 		const { conversation, placeholderHeight } = input;
 		const ends = subagentEnds(conversation);
-		const sides = sideQuestionPlaces(conversation.entries, input.sideQuestions);
+		const sides = sideQuestionPlaces(conversation, input.sideQuestions);
 		const rows: ConversationRow[] = [];
 		const newest = input.sideQuestions.at(-1);
 		const side = (after: string | null): void => {
@@ -497,7 +498,7 @@ export class ConversationTimeline {
 	 * then what the Agent made of it, both in a scope of their own, which keeps what opens in them.
 	 */
 	#sideRows(asked: ConversationSideQuestion, newest: boolean): readonly ConversationRow[] {
-		const key = `side:${asked.id}`;
+		const key = sideQuestionScope(asked.id);
 		const version = this.#disclosure.version(key);
 		const kept = this.#sides.get(asked);
 		if (kept?.version === version && kept.newest === newest) return kept.rows;
@@ -540,7 +541,7 @@ export class ConversationTimeline {
 	}
 
 	#separatorRow(separator: ConversationSeparator, earlier: number): ConversationRow {
-		const key = `sep:${separator.id}`;
+		const key = separatorScope(separator.id);
 		const version = this.#disclosure.version(key);
 		const kept = this.#separators.get(separator);
 		if (kept?.version === version && kept.earlier === earlier) return kept.row;

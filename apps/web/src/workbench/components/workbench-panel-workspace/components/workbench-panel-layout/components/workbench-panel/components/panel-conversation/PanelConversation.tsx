@@ -26,6 +26,7 @@ import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
 import { ReopenAgent } from './components/reopen-agent/ReopenAgent';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
+import { useLongWait } from '../../hooks/useLongWait';
 import { useTitledHeading } from '../../hooks/useTitledHeading';
 import { conversationElsewhere } from '../../utils/conversationElsewhere';
 import { conversationStatusText } from '../../utils/conversationStatusText';
@@ -78,12 +79,13 @@ const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
- * Agent's own record while it shows. Where the Session acts on the Agent's screen, the person does
- * everything from it and never meets that screen, and once the Agent exited it stays, with the way to
- * open the Agent again; otherwise the conversation is only read, and the line below it says so, with
- * the way to the terminal. Until there is a conversation to show it says why, in the Agent's name. It
- * takes the keys as the terminal would, and counts as ready for a Tab to show at once, so a Tab switch
- * never waits on the Agent's machine.
+ * Agent's own record while it shows, and there from the first frame where the window showed it before.
+ * Where the Session acts on the Agent's screen, the person does everything from it and never meets that
+ * screen, and once the Agent exited it stays, with the way to open the Agent again; otherwise the
+ * conversation is only read, and the line below it says so, with the way to the terminal. Where there
+ * is none to show it says why, in the Agent's name, and that one is on its way only once that takes
+ * long. It takes the keys as the terminal would, and counts as ready for a Tab to show at once, so a
+ * Tab switch never waits on the Agent's machine.
  */
 export function PanelConversation({
 	agent,
@@ -109,7 +111,8 @@ export function PanelConversation({
 		workspace: presentation.currentCwd,
 	}));
 	const [hold, setHold] = React.useState<WorkbenchConversationHold | null>(null);
-	React.useEffect(() => {
+	// Held before the first paint, so that a conversation the window kept is in the first frame.
+	React.useLayoutEffect(() => {
 		const held = sessions.hold(presentationId, opening());
 		setHold(held);
 		return () => held.release();
@@ -202,6 +205,10 @@ export function PanelConversation({
 		takeKeys();
 	}, [autoFocus, conversation, layer.mode, shown.kind, takeKeys]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
+	const comes = shown.kind === 'locating' || shown.kind === 'opening';
+	// Where a conversation showed before, that one stayed for as long as the words would wait.
+	const waited = viewed.serial > 0;
+	const long = useLongWait(comes && !waited);
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {
 		conversations.views.set(presentationId, 'terminal');
@@ -256,9 +263,6 @@ export function PanelConversation({
 		);
 	}
 	const retry = shown.kind === 'load-failed' || shown.kind === 'read-failed' ? hold : null;
-	const comes = shown.kind === 'locating' || shown.kind === 'opening';
-	// A conversation that showed here before stayed for as long as the words would wait.
-	const waited = viewed.serial > 0;
 	return (
 		<div
 			className={styles['root']}
@@ -268,12 +272,8 @@ export function PanelConversation({
 			ref={root}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
-				<p
-					className={styles['statusText']}
-					data-coming={comes && !waited ? '' : undefined}
-					role='status'
-				>
-					{conversationStatusText(intl, shown, agentName)}
+				<p className={styles['statusText']} data-coming={long ? '' : undefined} role='status'>
+					{!comes || waited || long ? conversationStatusText(intl, shown, agentName) : null}
 				</p>
 				{retry === null ? null : (
 					<Button size='sm' variant='outline' onClick={() => retry.retry()}>

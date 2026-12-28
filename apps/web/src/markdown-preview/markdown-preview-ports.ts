@@ -35,6 +35,11 @@ export interface MarkdownPreviewPorts {
 /** What a message asks of the application around it. */
 export interface MarkdownMessagePorts extends Pick<MarkdownPreviewPorts, 'highlight' | 'openLink'> {
 	/**
+	 * What is known already of whether a name names a file, which shows until `probeFile` says;
+	 * undefined for a name nothing is known of.
+	 */
+	readonly knownFile?: ((name: string) => boolean | undefined) | undefined;
+	/**
 	 * Whether a name the message writes names a file, from the folder its author works in where the
 	 * name is not a whole path: true for a file, false for a folder or nothing, and null where it
 	 * cannot be told or once the signal aborts. Absent where nothing can tell, where no name opens.

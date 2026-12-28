@@ -535,6 +535,13 @@ interface Shown {
 /** A reading of the screen that says what it asks: a surface, or that there is none to read. */
 type Known = Extract<LiveInterfaceReading, { kind: 'none' | 'read' }>;
 
+/** The requests' ids so far, and the request whose card shows, for another feed of the conversation. */
+export interface RequestNotes {
+	readonly serial: number;
+	/** What the card shows, by its key, and what it goes by; null for none. */
+	readonly shown: (Pick<Shown, 'createdAt' | 'id'> & Pick<Asked, 'key'>) | null;
+}
+
 /**
  * What the Agent's screen asks of the person, as cards in its conversation, and the person's answers
  * to it, which Orchbee types there for them. A request shows while the screen shows it; it steps
@@ -544,6 +551,8 @@ type Known = Extract<LiveInterfaceReading, { kind: 'none' | 'read' }>;
  * chose here, or that it was dealt with elsewhere.
  */
 export class LiveRequests {
+	/** The request that showed before, which goes by what it did where the screen still asks it. */
+	#before: RequestNotes['shown'];
 	readonly #changed: () => void;
 	#current: Shown | null = null;
 	#disposed = false;
@@ -556,7 +565,7 @@ export class LiveRequests {
 	readonly #pages: LivePageWatch;
 	/** The last reading that said what the screen asks, which stands until another does. */
 	#reading: Known = { kind: 'none' };
-	#serial = 0;
+	#serial: number;
 	/** What a subagent waits with by its own record, where the Agent's screen leaves it out. */
 	#subagentCall: SubagentOwnCall | null = null;
 	/** Whether the Session takes an answer to the Agent's question whether to trust its folder. */
@@ -570,12 +579,26 @@ export class LiveRequests {
 		changed: () => void,
 		leave: (record: ConversationRequestRecord) => void,
 		trust: boolean,
+		before: RequestNotes | null = null,
 	) {
+		this.#before = before?.shown ?? null;
 		this.#changed = changed;
 		this.#driver = driver;
 		this.#leave = leave;
 		this.#pages = pages;
+		this.#serial = before?.serial ?? 0;
 		this.#trust = trust;
+	}
+
+	notes(): RequestNotes {
+		const current = this.#shownNow();
+		return {
+			serial: this.#serial,
+			shown:
+				current === null
+					? null
+					: { createdAt: current.createdAt, id: current.id, key: current.asked.key },
+		};
 	}
 
 	/**
@@ -592,6 +615,8 @@ export class LiveRequests {
 		this.#reading = reading;
 		this.#waits.look();
 		this.#take();
+		// One the screen asks later in the same words is another.
+		if (this.#asked() === null) this.#before = null;
 		this.#changed();
 	}
 
@@ -696,14 +721,16 @@ export class LiveRequests {
 		}
 		if (current !== null) this.#left(current, asked, reading.kind === 'read');
 		this.#serial += 1;
+		const before = this.#before?.key === asked?.key ? this.#before : null;
+		if (before !== null) this.#before = null;
 		this.#current =
 			asked === null
 				? null
 				: {
 						answeredWith: null,
 						asked,
-						createdAt: Date.now(),
-						id: `screen-${String(this.#serial)}`,
+						createdAt: before?.createdAt ?? Date.now(),
+						id: before?.id ?? `screen-${String(this.#serial)}`,
 						submitting: false,
 						unsure: false,
 					};

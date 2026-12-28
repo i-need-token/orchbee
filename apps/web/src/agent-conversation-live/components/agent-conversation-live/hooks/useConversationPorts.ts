@@ -15,7 +15,7 @@ import { readSubagent } from '../../../readSubagent';
 import { withMainRequests } from '../../../withMainRequests';
 
 interface ConversationPortsOptions {
-	readonly conversation: Pick<LiveConversation, 'readContent'>;
+	readonly conversation: Pick<LiveConversation, 'readContent' | 'reader'>;
 	readonly feed: LiveConversationFeed;
 	/** Shows a subagent's conversation in this one's place. */
 	readonly open: (link: ConversationLink, origin: ConversationOrigin) => void;
@@ -42,7 +42,14 @@ export function useConversationPorts({
 			followConversation: (link, read) => {
 				let stopTelling: (() => void) | null = null;
 				const stopReading = readSubagent(
-					{ link, main: feed, opened: false, subagents },
+					{
+						kept: null,
+						link,
+						main: feed,
+						opened: false,
+						reader: conversation.reader,
+						subagents,
+					},
 					{
 						shown: (_conversation, own) => {
 							const shown = withMainRequests(own, feed, link);

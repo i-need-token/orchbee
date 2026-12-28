@@ -26,10 +26,12 @@ interface OpenSubagent {
 	state: ConversationSubagentState | null;
 }
 
-function sameStates(
-	one: ReadonlyMap<string, ConversationSubagentState>,
-	other: ReadonlyMap<string, ConversationSubagentState>,
-): boolean {
+/** How the subagents stand whose states the record leaves open, by the step that started each. */
+export type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
+
+const NO_STATES: SubagentStatesByStep = new Map();
+
+function sameStates(one: SubagentStatesByStep, other: SubagentStatesByStep): boolean {
 	if (one.size !== other.size) return false;
 	for (const [stepId, state] of one) if (other.get(stepId) !== state) return false;
 	return true;
@@ -42,17 +44,22 @@ function sameStates(
  */
 export class SubagentStates {
 	#disposed = false;
+	/** The states told before, with which the subagents watched first start until their records are read. */
+	#before: SubagentStatesByStep;
 	readonly #open = new Map<string, OpenSubagent>();
 	readonly #reader: SubagentRecordReader;
-	#states: ReadonlyMap<string, ConversationSubagentState> = new Map();
-	readonly #tell: (states: ReadonlyMap<string, ConversationSubagentState>) => void;
+	#states: SubagentStatesByStep;
+	readonly #tell: (states: SubagentStatesByStep) => void;
 
-	/** `tell` takes the states the records tell, by the step that started each subagent, as they change. */
+	/** `tell` takes the states the records tell as they change from those told `before`. */
 	constructor(
 		reader: SubagentRecordReader,
-		tell: (states: ReadonlyMap<string, ConversationSubagentState>) => void,
+		tell: (states: SubagentStatesByStep) => void,
+		before = NO_STATES,
 	) {
+		this.#before = before;
 		this.#reader = reader;
+		this.#states = before;
 		this.#tell = tell;
 	}
 
@@ -89,11 +96,12 @@ export class SubagentStates {
 				link,
 				settled: false,
 				since,
-				state: null,
+				state: this.#before.get(stepId) ?? null,
 				stepId,
 				stop: null,
 			});
 		}
+		this.#before = NO_STATES;
 		this.#advance();
 	}
 

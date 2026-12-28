@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { joinedTexts } from '../../../../../../../../agent-conversation-model';
 import type {
@@ -22,8 +22,8 @@ interface ComposerDraft {
 }
 
 /**
- * The input box's draft, which the conversation keeps while the box does not show: read once the box
- * shows, for `restore` to put before anything the person typed first, written once typing pauses, and
+ * The input box's draft, which the conversation keeps while the box does not show: read as the box
+ * shows, for `restore` to put into it before it is first painted, written once typing pauses, and
  * written at once when the box goes, so switching away and back keeps it. It goes with the text of
  * the Agent's own box it took the place of, which `over` tells. A message that came back before the
  * box showed goes before the draft, but for one that may have gone all the same, which only `returned`
@@ -62,30 +62,20 @@ export function useComposerDraft(
 			}, WRITE_DELAY_MS),
 		};
 	});
-	const read = useMemoizedFn(() => actions.readDraft?.() ?? Promise.resolve(NOTHING));
-	const takeReturned = useMemoizedFn(() => actions.takeReturned?.() ?? null);
-	const cameBack = useMemoizedFn((message: ConversationReturnedMessage) => returned(message));
-	useEffect(() => {
-		let shown = true;
-		let found = NOTHING;
-		read()
-			.then((draft) => {
-				if (!shown) return;
-				found = draft;
-				const back = takeReturned();
-				const text = back === null || back.unsure ? draft.text : joinedTexts(back.text, draft.text);
-				if (text !== '') restore(text);
-				if (back !== null) cameBack(back);
-			})
-			// A draft that cannot be read leaves the box empty, as a new one is.
-			.catch(() => undefined)
-			.finally(() => {
-				if (shown) setKept(found);
-			});
-		return () => {
-			shown = false;
-			flush();
-		};
-	}, [cameBack, flush, read, restore, takeReturned]);
+	const had = useRef(false);
+	const read = useMemoizedFn(() => {
+		if (had.current) return;
+		had.current = true;
+		const draft = actions.readDraft?.() ?? NOTHING;
+		const back = actions.takeReturned?.() ?? null;
+		const text = back === null || back.unsure ? draft.text : joinedTexts(back.text, draft.text);
+		if (text !== '') restore(text);
+		if (back !== null) returned(back);
+		setKept(draft);
+	});
+	useLayoutEffect(() => {
+		read();
+		return flush;
+	}, [flush, read]);
 	return { change, drop, kept };
 }

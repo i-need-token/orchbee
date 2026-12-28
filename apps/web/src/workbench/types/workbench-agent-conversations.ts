@@ -122,7 +122,8 @@ export interface WorkbenchConversationSubagent {
 
 /**
  * The conversations of the Agents in the Session's terminals, read from the Agents' own records on
- * the terminals' machines only while a view shows them; nothing keeps a copy.
+ * the terminals' machines only while a view shows them. Nothing stores a copy; the window keeps what
+ * it showed last in its memory, within a bound.
  */
 export interface WorkbenchAgentConversations {
 	/**
@@ -183,7 +184,8 @@ export interface WorkbenchAgentInterfaceWatch {
 
 /**
  * What the Session reads of the screens of the Agents in its terminals, only while a conversation
- * view shows them, for what they ask of the person to show there; nothing keeps a copy.
+ * view shows them, for what they ask of the person to show there. Nothing stores a copy, and what the
+ * window keeps of one with its conversation only shows until the screen is read again.
  */
 export interface WorkbenchAgentInterfaces {
 	watch(presentationId: TerminalPresentationId): WorkbenchAgentInterfaceWatch;

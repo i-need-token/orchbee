@@ -1,5 +1,5 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
 	AgentConversationLiveModule,
@@ -9,6 +9,8 @@ import type {
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 	LiveKeptCommand,
+	LiveKeptConversation,
+	LiveRecordReader,
 } from '../../../agent-conversation-live';
 import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
 import type {
@@ -35,19 +37,39 @@ const activity = vi.hoisted((): { shown: LiveConversationActivity | null } => ({
 const ran = vi.hoisted((): { commands: readonly LiveKeptCommand[] } => ({ commands: [] }));
 /** What says that a message waiting in the conversation for its Agent went; null while none waits. */
 const waiting = vi.hoisted((): { went: Promise<unknown> | null } => ({ went: null }));
+/** What the window is given to keep of a conversation as it ends, and what each opened from. */
+const keeps = vi.hoisted(
+	(): { gives: LiveKeptConversation | null; opened: (LiveKeptConversation | null)[] } => ({
+		gives: null,
+		opened: [],
+	}),
+);
+/** The records' reader, which reads nothing here. */
+const reader = vi.hoisted(
+	(): LiveRecordReader => ({
+		dispose: () => undefined,
+		share: () => {
+			throw new Error('Nothing here reads a record.');
+		},
+		start: () => undefined,
+	}),
+);
 
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: (): Promise<
-		Pick<AgentConversationLiveModule, 'openLiveConversation'>
+		Pick<AgentConversationLiveModule, 'openLiveConversation' | 'openRecordReader'>
 	> =>
 		Promise.resolve({
+			openRecordReader: () => reader,
 			openLiveConversation: ({
 				act,
 				activity: first,
 				commands,
 				context,
+				kept,
 				noteCommands,
 			}): LiveConversation => {
+				keeps.opened.push(kept);
 				activity.shown = first;
 				person.act = act;
 				ran.commands = commands;
@@ -56,15 +78,20 @@ vi.mock('../../../agent-conversation-live', () => ({
 				const feed = { current: () => ({ agentDraft }) } as LiveConversationFeed;
 				const reading = { feed, kind: 'shown' } as const;
 				return {
+					agentDraft: () => agentDraft,
 					dispose: () => noteCommands(ran.commands),
 					getSnapshot: () => reading,
+					kept: () => keeps.gives,
 					leaving: () => person.leaving,
+					opened: null,
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
+					reader,
 					sending: () => waiting.went,
 					setActivity: (next) => {
 						activity.shown = next;
 					},
 					setInterface: () => undefined,
+					setOpened: () => undefined,
 					showFirstCommand: () => undefined,
 					subscribe: () => () => undefined,
 					update: () => undefined,
@@ -142,11 +169,14 @@ async function shownIn(
 	let state = start;
 	let changed = (): void => undefined;
 	const asked: (WorkbenchConversationName | null)[] = [];
+	/** What the Session is asked to follow and read for the window now. */
+	const running = new Set<'record' | 'screen'>();
 	const conversations: WorkbenchAgentConversations = {
 		follow: (_terminal, _subagent, last) => {
 			asked.push(last);
+			running.add('record');
 			return {
-				close: () => undefined,
+				close: () => running.delete('record'),
 				getSnapshot: () => state,
 				subscribe: (listener) => {
 					changed = listener;
@@ -179,12 +209,15 @@ async function shownIn(
 		conversations,
 		act,
 		{
-			watch: () => ({
-				close: () => undefined,
-				getSnapshot: () => screen,
-				getStart: () => null,
-				subscribe: () => () => undefined,
-			}),
+			watch: () => {
+				running.add('screen');
+				return {
+					close: () => running.delete('screen'),
+					getSnapshot: () => screen,
+					getStart: () => null,
+					subscribe: () => () => undefined,
+				};
+			},
 		},
 		undefined,
 		{ keepConversation, panels },
@@ -231,6 +264,9 @@ async function shownIn(
 			await Promise.resolve();
 			held = hold();
 		},
+		/** The terminals that stand by now are those `stands` says. */
+		retain: (stands: () => boolean) => sessions.retain(stands),
+		running,
 		/** What the Agent's screen shows from now on, which the Session's next answer reads. */
 		setScreen: (next: LiveInterfaceReading) => {
 			screen = next;
@@ -453,6 +489,53 @@ describe('a conversation one view takes over from another', () => {
 		waiting.went = null;
 		went();
 		await vi.waitFor(() => expect(peek()).toBeNull());
+	});
+});
+
+describe('a conversation that shows no more', () => {
+	const KEPT: LiveKeptConversation = { length: 1 };
+	const LOCATING: WorkbenchAgentConversationState = { kind: 'locating' };
+	afterEach(() => {
+		keeps.gives = null;
+	});
+
+	it('has nothing run for it, and shows again as it was before the Session says where the Agent is', async () => {
+		const { goTo, release, running, show, shown } = await shownIn(located('first'));
+		expect([...running]).toEqual(['record', 'screen']);
+		keeps.gives = KEPT;
+		release('as its Tab closes');
+		await Promise.resolve();
+		expect([...running]).toEqual([]);
+
+		goTo(LOCATING, 'in the terminal');
+		show();
+		const { conversation } = shown();
+		expect(keeps.opened.at(-1)).toBe(KEPT);
+		goTo(located('first'), 'in the terminal');
+		expect(shown().conversation).toBe(conversation);
+	});
+
+	it('gives way to the one its Agent is in by then, of which nothing was kept', async () => {
+		const { goTo, reopen, shown } = await shownIn(located('first'));
+		keeps.gives = KEPT;
+		goTo(LOCATING, 'in the terminal');
+		await reopen();
+		const { conversation } = shown();
+		goTo(located('second'), 'in the terminal');
+		expect(shown().conversation).not.toBe(conversation);
+		expect(keeps.opened.at(-1)).toBeNull();
+	});
+
+	it.each(['before', 'after'])('goes with a terminal that closes %s it does', async (closes) => {
+		const { goTo, release, retain, show, snapshot } = await shownIn(located('first'));
+		keeps.gives = KEPT;
+		if (closes === 'before') retain(() => false);
+		release('as its Tab closes');
+		await Promise.resolve();
+		if (closes === 'after') retain(() => false);
+		goTo(LOCATING, 'in the terminal');
+		show();
+		expect(snapshot().kind).toBe('locating');
 	});
 });
 

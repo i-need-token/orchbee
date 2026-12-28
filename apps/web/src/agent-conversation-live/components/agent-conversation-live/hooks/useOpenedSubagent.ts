@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import type {
 	AgentConversation,
@@ -23,6 +23,7 @@ import type {
 } from '../../../agent-conversation-live-contract';
 import { readSubagent } from '../../../readSubagent';
 import { recordedSubagentState } from '../../../recordedSubagentState';
+import { SubagentViewKeep } from '../../../SubagentViewKeep';
 
 /** Whether a subagent's last turn still goes on, by what it does. */
 const ACTIVITIES: Readonly<Record<ConversationSubagentState, LiveConversationActivity>> = {
@@ -38,6 +39,9 @@ const ACTIVITIES: Readonly<Record<ConversationSubagentState, LiveConversationAct
 
 /** The subagent whose conversation the person asked for, and the card they asked from. */
 interface SubagentRequest {
+	/** Whether they asked in this view, rather than in the one before it. */
+	readonly asked: boolean;
+	readonly keep: SubagentViewKeep;
 	readonly link: ConversationLink;
 	readonly origin: ConversationOrigin;
 }
@@ -47,6 +51,9 @@ export interface OpenedSubagent extends SubagentRequest {
 	readonly conversation: LiveConversation;
 	readonly feed: LiveConversationFeed;
 }
+
+/** All of a conversation, for what keeps it to cut down as much as it keeps. */
+const WHOLE = { end: Number.POSITIVE_INFINITY, most: Number.POSITIVE_INFINITY };
 
 /** The states a card leaves a subagent in that its own record may know better. */
 const UNSETTLED: ReadonlySet<ConversationSubagentState> = new Set([
@@ -103,31 +110,42 @@ function sameSiblings(one: readonly SubagentSibling[], other: readonly SubagentS
 }
 
 /**
- * The conversation of a subagent the person opened from its card in the `main` conversation, read
- * from its own record only while it is open. It shows once its record's first part is read, and what
- * showed before stays until then. Which subagents were started with it and what they do or wait on the
- * person for come from the main conversation, which goes on being read, and so does whether it goes
- * on, until its own record says that it stopped. One whose record cannot be read closes; `returned`
- * asks the main conversation to show the card again once it takes its place back, or the item it was
- * closed for with `reveal`.
+ * The conversation of a subagent the person opened from its card in the `main` conversation, whose
+ * feed is `feed`, read from its own record only while it is open. It shows once its record's first
+ * part is read, and what showed before stays until then. Which subagents were started with it and what
+ * they do or wait on the person for come from the main conversation, which goes on being read, and so
+ * does whether it goes on, until its own record says that it stopped. One whose record cannot be read
+ * closes; `returned` asks the main conversation to show the card again once it takes its place back,
+ * or the item it was closed for with `reveal`.
+ *
+ * One left open is open again in the next view of the main conversation, as it showed last, before
+ * that is painted; nothing is to show while it is `arriving`.
  */
 export function useOpenedSubagent(
-	main: LiveConversationFeed,
+	main: LiveConversation,
+	feed: LiveConversationFeed,
 	subagents: LiveSubagentRecords,
 ): {
+	readonly arriving: boolean;
 	readonly opened: OpenedSubagent | null;
 	readonly returned: ConversationRevealRequest | null;
 	readonly open: (link: ConversationLink, origin: ConversationOrigin) => void;
 	readonly close: () => void;
 	readonly reveal: (itemId: string) => void;
 } {
-	const [request, setRequest] = useState<SubagentRequest | null>(null);
+	const [request, setRequest] = useState((): SubagentRequest | null =>
+		main.opened === null ? null : { ...main.opened, asked: false },
+	);
+	const [arriving, setArriving] = useState(request !== null);
 	const [opened, setOpened] = useState<OpenedSubagent | null>(null);
 	const [returned, setReturned] = useState<ConversationRevealRequest | null>(null);
-	const open = useMemoizedFn((link: ConversationLink, origin: ConversationOrigin) =>
-		setRequest({ link, origin }),
-	);
+	const open = useMemoizedFn((link: ConversationLink, origin: ConversationOrigin) => {
+		const keep = new SubagentViewKeep();
+		main.setOpened({ keep, kept: null, link, live: null, origin });
+		setRequest({ asked: true, keep, link, origin });
+	});
 	const leave = useMemoizedFn(() => {
+		main.setOpened(null);
 		setRequest(null);
 		setOpened(null);
 	});
@@ -142,16 +160,20 @@ export function useOpenedSubagent(
 		if (request !== null && opened !== null) reveal(request.origin.itemId);
 		else leave();
 	});
-	useEffect(() => {
-		if (request === null) return;
-		const { link } = request;
+	useLayoutEffect(() => {
+		setArriving(false);
+		if (request === null) return undefined;
+		const { asked, keep, link } = request;
 		const { itemId } = request.origin;
 		let { origin } = request;
+		// Another view of the main conversation, which this one takes over from, may read it still.
+		const kept = main.opened?.live?.kept(WHOLE, keep.reads()) ?? main.opened?.kept ?? null;
+		main.setOpened({ keep, kept: null, link, live: null, origin });
 		let shown: Pick<OpenedSubagent, 'conversation' | 'feed'> | null = null;
 		let stopFeed: (() => void) | null = null;
 		const show = (): void => {
 			if (shown === null) return;
-			const { conversation, pending } = main.current();
+			const { conversation, pending } = feed.current();
 			const card = cardOf(conversation, itemId);
 			const { subagents: asking } = conversationWaits(pending);
 			const own = stateOf(shown.feed.current().conversation, card?.state ?? 'unknown');
@@ -163,31 +185,44 @@ export function useOpenedSubagent(
 			if (siblings !== undefined && !sameSiblings(origin.siblings, siblings)) {
 				origin = { ...origin, siblings };
 			}
-			const next = { ...shown, link, origin };
+			const next = { ...shown, asked, keep, link, origin };
 			setOpened((current) =>
 				current?.feed === next.feed && current.origin === next.origin ? current : next,
 			);
 		};
 		const stopReading = readSubagent(
-			{ link, main, opened: true, subagents },
 			{
-				shown: (conversation, feed) => {
-					if (feed !== shown?.feed) {
+				kept,
+				link,
+				main: feed,
+				opened: true,
+				reader: main.reader,
+				subagents,
+			},
+			{
+				shown: (conversation, own) => {
+					if (own !== shown?.feed) {
 						stopFeed?.();
-						stopFeed = feed.subscribe(show);
+						stopFeed = own.subscribe(show);
+						main.setOpened({ keep, kept: null, link, live: conversation, origin });
 					}
-					shown = { conversation, feed };
+					shown = { conversation, feed: own };
 					show();
 				},
 				unreadable: close,
 			},
 		);
-		const stopMain = main.subscribe(show);
+		const stopMain = feed.subscribe(show);
 		return () => {
 			stopMain();
 			stopFeed?.();
+			const read = shown?.conversation ?? null;
+			if (read !== null && main.opened?.live === read) {
+				const left = read.kept(WHOLE, keep.reads());
+				main.setOpened({ keep, kept: left, link, live: null, origin });
+			}
 			stopReading();
 		};
-	}, [close, main, request, subagents]);
-	return { close, open, opened, returned, reveal };
+	}, [close, feed, main, request, subagents]);
+	return { arriving, close, open, opened, returned, reveal };
 }

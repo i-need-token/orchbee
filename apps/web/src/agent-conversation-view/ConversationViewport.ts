@@ -9,6 +9,7 @@ import {
 	type RowLine,
 	type RowLineStart,
 } from './row-lines';
+import { entryAt } from './row-scopes';
 
 /** The rows a view draws, one after another from where the first of them starts. */
 export interface ConversationRowsView {
@@ -43,7 +44,13 @@ interface Anchor {
 }
 
 /** Where a list shows: at its end as it grows, or at a row placed below its top edge. */
-export type ConversationListPlace = { readonly kind: 'end' } | ({ readonly kind: 'row' } & Anchor);
+export type ConversationListPlace =
+	| { readonly kind: 'end' }
+	| ({
+			/** The entry of the conversation the row is of, or the last one before it; null for none. */
+			readonly entry: string | null;
+			readonly kind: 'row';
+	  } & Anchor);
 
 const END: ConversationListPlace = { kind: 'end' };
 
@@ -207,12 +214,16 @@ export class ConversationViewport {
 	 */
 	place(): ConversationListPlace {
 		if (this.#atEnd) return END;
-		if (this.#anchor !== null) return { kind: 'row', ...this.#anchor };
+		const anchor = this.#anchor;
+		if (anchor !== null) {
+			const entry = entryAt(this.#rows, this.#indexes.get(anchor.key) ?? -1);
+			return { entry, kind: 'row', ...anchor };
+		}
 		const index = Math.max(0, this.#heights.indexAt(this.#top - this.#padding));
 		const row = this.#rows[index];
 		if (row === undefined) return END;
 		const offset = this.#padding + this.#heights.positionOf(index) - this.#top;
-		return { key: row.key, kind: 'row', line: null, offset };
+		return { entry: entryAt(this.#rows, index), key: row.key, kind: 'row', line: null, offset };
 	}
 
 	/** Brings the list back to where it showed. */

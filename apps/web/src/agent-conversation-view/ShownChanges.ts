@@ -6,10 +6,13 @@ export interface ChangesPlace {
 	readonly path: string | null;
 	/** Which of the file's changes, in the order made; null for where the file starts. */
 	readonly change: number | null;
+	/** How far past where that starts the person went, in pixels. */
+	readonly past: number;
 }
 
 /** A place asked for; each new serial goes there again, even to the same one. */
 export interface AskedChanges extends ChangesPlace {
+	/** 0 for the place another view left, which nobody asked for in this one. */
 	readonly serial: number;
 }
 
@@ -22,6 +25,8 @@ export class ShownChanges {
 	readonly #listeners = new Set<() => void>();
 	#asked: AskedChanges | null;
 	#inSight: string | null = null;
+	/** How far past the start of the file in sight the person went; null while they are where they asked for. */
+	#past: number | null = null;
 
 	constructor(place: ChangesPlace | null) {
 		this.#asked = place === null ? null : { ...place, serial: 0 };
@@ -38,20 +43,27 @@ export class ShownChanges {
 	/** Where the person looks, for a view that shows the conversation after this one. */
 	place(): ChangesPlace | null {
 		if (this.#asked === null) return null;
-		const { change, path, turn } = this.#asked;
-		const moved = this.#inSight !== null && this.#inSight !== path;
-		return moved ? { change: null, path: this.#inSight, turn } : { change, path, turn };
+		const { change, past, path, turn } = this.#asked;
+		return this.#past === null
+			? { change, past, path, turn }
+			: { change: null, past: this.#past, path: this.#inSight, turn };
 	}
 
-	show(place: ChangesPlace): void {
-		this.#asked = { ...place, serial: (this.#asked?.serial ?? 0) + 1 };
+	show(place: Omit<ChangesPlace, 'past'>): void {
+		this.#asked = { ...place, past: 0, serial: (this.#asked?.serial ?? 0) + 1 };
 		this.#inSight = place.path;
+		this.#past = null;
 		this.#tell();
 	}
 
-	/** Takes which file the pane that shows them has come to. */
-	see(path: string | null): void {
-		if (this.#asked === null || this.#inSight === path) return;
+	/**
+	 * Takes which file the pane that shows them has come to, and how far `past` its start the person
+	 * went there; null for the place asked for.
+	 */
+	see(path: string | null, past: number | null): void {
+		if (this.#asked === null) return;
+		this.#past = past;
+		if (this.#inSight === path) return;
 		this.#inSight = path;
 		this.#tell();
 	}
@@ -60,6 +72,7 @@ export class ShownChanges {
 		if (this.#asked === null) return;
 		this.#asked = null;
 		this.#inSight = null;
+		this.#past = null;
 		this.#tell();
 	}
 

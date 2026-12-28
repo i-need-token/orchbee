@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { MarkdownMessagePorts } from '../../../markdown-preview-ports';
 
@@ -12,14 +12,18 @@ interface Found {
 
 /**
  * The names among `names` that the application found to name files, asked about each time the list
- * changes; none until it answers, and none where it cannot tell. Asking stops once the list changes
- * or the message leaves.
+ * changes; those known to until it answers, and none where it cannot tell. Asking stops once the list
+ * changes or the message leaves.
  */
 export function useFoundFiles(
 	names: readonly string[],
-	probeFile: MarkdownMessagePorts['probeFile'],
+	{ knownFile, probeFile }: Pick<MarkdownMessagePorts, 'knownFile' | 'probeFile'>,
 ): ReadonlySet<string> {
 	const [found, setFound] = useState<Found | null>(null);
+	const known = useMemo(() => {
+		const files = names.filter((name) => knownFile?.(name) === true);
+		return files.length === 0 ? NONE : new Set(files);
+	}, [knownFile, names]);
 	useEffect(() => {
 		if (probeFile === undefined || names.length === 0) return undefined;
 		const controller = new AbortController();
@@ -36,5 +40,5 @@ export function useFoundFiles(
 		});
 		return () => controller.abort();
 	}, [names, probeFile]);
-	return found?.names === names ? found.files : NONE;
+	return found?.names === names ? found.files : known;
 }

@@ -15,13 +15,14 @@ const UNREADABLE: ConversationContentState = { kind: 'unreadable' };
 
 /**
  * How much read text the view keeps, in UTF-16 code units, before it lets go of what showed least
- * recently and shows nowhere now.
+ * recently and shows nowhere now: a few screenshots, or many long outputs.
  */
-const BUDGET = 48 * 1024 * 1024;
+const BUDGET = 8 * 1024 * 1024;
 
 /**
  * The content a conversation's references name, read once when a row asks and kept for the rows that
- * show it again, as an image scrolled back into sight or an output someone opened in full.
+ * show it again, as an image scrolled back into sight or an output someone opened in full. It starts
+ * with what the view before had in sight.
  */
 export class ConversationContents {
 	readonly #read: (reference: ConversationContentReference) => Promise<ConversationContent>;
@@ -30,8 +31,12 @@ export class ConversationContents {
 	readonly #listeners = new Map<string, Set<() => void>>();
 	#size = 0;
 
-	constructor(read: (reference: ConversationContentReference) => Promise<ConversationContent>) {
+	constructor(
+		read: (reference: ConversationContentReference) => Promise<ConversationContent>,
+		before?: ReadonlyMap<string, ConversationContent>,
+	) {
 		this.#read = read;
+		for (const [token, content] of before ?? []) this.#set(token, content);
 	}
 
 	state(token: string): ConversationContentState {
@@ -67,6 +72,16 @@ export class ConversationContents {
 				this.#listeners.delete(token);
 			}
 		};
+	}
+
+	/** What shows now of the content, as far as it is read. */
+	inSight(): ReadonlyMap<string, ConversationContent> {
+		const shown = new Map<string, ConversationContent>();
+		for (const token of this.#listeners.keys()) {
+			const state = this.#states.get(token);
+			if (state?.kind === 'read') shown.set(token, state);
+		}
+		return shown;
 	}
 
 	#set(token: string, state: ConversationContentState): void {

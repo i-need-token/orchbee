@@ -6,6 +6,7 @@ export const NOTHING_REMEMBERED = {
 	endings: [],
 	handBack: () => undefined,
 	inAgentBox: null,
+	kept: null,
 	models: null,
 	noteCommands: () => undefined,
 	noteEnding: () => undefined,

@@ -454,6 +454,18 @@ export class LiveTerminal implements Pick<
 		];
 	}
 
+	/**
+	 * What the Agent took from here that its record holds no copy of yet, for another feed that starts
+	 * from the record as this one has it.
+	 */
+	unrecorded(): readonly Outgoing[] {
+		return this.#left().flatMap((sent) =>
+			sent.kind === 'shell' || (sent.deliveredAt === null && sent.queue === null)
+				? []
+				: [{ ...sent, after: 0, typing: false }],
+		);
+	}
+
 	dispose(): void {
 		this.#disposed = true;
 		this.#keeps(

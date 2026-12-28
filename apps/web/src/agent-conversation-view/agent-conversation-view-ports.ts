@@ -374,7 +374,7 @@ export interface ConversationActions {
 	/** Shows what the task with this id printed, on a page of the Agent's. */
 	readonly showBackground: (taskId: string) => Promise<ConversationActionResult>;
 	/** The draft of the view's input box, which the conversation keeps while the box does not show. */
-	readonly readDraft: () => Promise<ConversationUnsentDraft>;
+	readonly readDraft: () => ConversationUnsentDraft;
 	readonly writeDraft: (draft: ConversationUnsentDraft) => Promise<ConversationActionResult>;
 	/** Takes, once, the message that came back before the input box showed; null for none. */
 	readonly takeReturned: () => ConversationReturnedMessage | null;

@@ -1,4 +1,8 @@
-import type { ConversationEntry, ConversationSideQuestion } from '../agent-conversation-model';
+import type {
+	AgentConversation,
+	ConversationEntry,
+	ConversationSideQuestion,
+} from '../agent-conversation-model';
 
 /** A message that asks the Agent a question on the side: `/btw`, then the question. */
 const SIDE_QUESTION = /^\/btw\s+(\S[\s\S]*)$/u;
@@ -36,11 +40,12 @@ function turnEnd(entries: readonly ConversationEntry[], at: number): number {
  * Where each side question shows among the conversation's entries, by the id of the entry it shows
  * after, or null for before them all: after the turn it was asked in, or after the line of a rewind
  * that took that turn back, and past the rest of a turn a compaction cut in two, so that a turn is
- * never split. One whose entry is gone shows after the last entry. Each entry's side questions keep
- * the order they were asked in.
+ * never split. One whose entry is gone shows after the last entry, or before them all while the start
+ * of the conversation, which holds it, is still to read. Each entry's side questions keep the order
+ * they were asked in.
  */
 export function sideQuestionPlaces(
-	entries: readonly ConversationEntry[],
+	{ entries, truncatedStart }: Pick<AgentConversation, 'entries' | 'truncatedStart'>,
 	questions: readonly ConversationSideQuestion[],
 ): ReadonlyMap<string | null, readonly ConversationSideQuestion[]> {
 	const places = new Map<string | null, ConversationSideQuestion[]>();
@@ -52,9 +57,9 @@ export function sideQuestionPlaces(
 	});
 	for (const asked of questions) {
 		let place: string | null = null;
-		if (asked.after !== null) {
-			const index = turnEnd(entries, at.get(asked.after) ?? entries.length - 1);
-			place = entries[index]?.id ?? null;
+		const after = asked.after === null ? undefined : at.get(asked.after);
+		if (after !== undefined || (asked.after !== null && !truncatedStart)) {
+			place = entries[turnEnd(entries, after ?? entries.length - 1)]?.id ?? null;
 		}
 		const shown = places.get(place);
 		if (shown === undefined) places.set(place, [asked]);

@@ -185,7 +185,7 @@ export function MarkdownMessage({
 		() => (writing ? NO_NAMES : messageFileNames(sanitizeMarkdown(renderMessage(text)))),
 		[text, writing],
 	);
-	const found = useFoundFiles(names, ports.probeFile);
+	const found = useFoundFiles(names, ports);
 	const files = useMemo((): MarkdownMessageFiles => ({ found }), [found]);
 	return (
 		<MarkdownElementPortsContext value={elementPorts}>

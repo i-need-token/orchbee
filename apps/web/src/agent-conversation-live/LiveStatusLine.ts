@@ -10,7 +10,12 @@ import type { LiveInterfaceReading } from './live-interface-contract';
 export class LiveStatusLine {
 	/** Whether the input box, as read last, stands without one. */
 	#left = false;
-	#rows: readonly AgentScreenRow[] | null = null;
+	#rows: readonly AgentScreenRow[] | null;
+
+	/** `rows` are those it had when the conversation showed before; null for none. */
+	constructor(rows: readonly AgentScreenRow[] | null) {
+		this.#rows = rows;
+	}
 
 	/** Its rows, the same object while they are drawn alike; null for none. */
 	rows(): readonly AgentScreenRow[] | null {

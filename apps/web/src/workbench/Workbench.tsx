@@ -799,6 +799,16 @@ export function Workbench({
 		],
 	);
 	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
+	// What the window keeps of a conversation that shows no more goes with its terminal.
+	React.useEffect(
+		() =>
+			projectWorkspaceRuntime.subscribeTerminalTopology(() =>
+				conversationSessions?.retain((presentationId) =>
+					projectWorkspaceRuntime.holdsPresentation(presentationId),
+				),
+			),
+		[conversationSessions, projectWorkspaceRuntime],
+	);
 	React.useEffect(
 		() =>
 			agentPanelViews.subscribeSwitches((presentationId, shown) =>

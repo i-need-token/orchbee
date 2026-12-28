@@ -99,6 +99,11 @@ export class SubagentCall {
 		this.#tell = tell;
 	}
 
+	/** Whether the record that may tell the call is still to read. */
+	get reading(): boolean {
+		return this.#followed !== null && this.#followed.content === null;
+	}
+
 	/** What the Agent's screen asks now, and the conversation whose subagents may ask it. */
 	watch(reading: LiveInterfaceReading, conversation: AgentConversation): void {
 		// A screen that cannot be read for a moment may still show what it did.

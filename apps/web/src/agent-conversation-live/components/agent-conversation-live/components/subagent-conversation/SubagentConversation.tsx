@@ -44,12 +44,13 @@ export function SubagentConversation({
 	hoverless,
 	main,
 	open,
-	opened: { conversation, feed, link: shown, origin },
+	opened: { asked, conversation, feed, keep, link: shown, origin },
 	ports,
 	reveal,
 	subagents,
 }: SubagentConversationProps): ReactNode {
-	const { close, open: openOwn, opened: own, returned } = useOpenedSubagent(feed, subagents);
+	const own = useOpenedSubagent(conversation, feed, subagents);
+	const { close, open: openOwn } = own;
 	const viewPorts = useConversationPorts({ conversation, feed, open: openOwn, ports, subagents });
 	const path = useMemo(
 		() => [...ancestors, { back: close, name: origin.name }],
@@ -69,16 +70,17 @@ export function SubagentConversation({
 		[ancestors, open, origin, reveal],
 	);
 	const viewFeed = useMemo(() => withMainRequests(feed, main, shown), [feed, main, shown]);
-	if (own !== null) {
+	if (own.arriving) return null;
+	if (own.opened !== null) {
 		return (
 			<SubagentConversation
-				key={own.link.id}
+				key={own.opened.link.id}
 				ancestors={path}
 				focusRequest={focusRequest}
 				hoverless={hoverless}
 				main={main}
 				open={openOwn}
-				opened={own}
+				opened={own.opened}
 				ports={ports}
 				reveal={reveal}
 				subagents={subagents}
@@ -88,10 +90,11 @@ export function SubagentConversation({
 	return (
 		<AgentConversationView
 			feed={viewFeed}
-			focusRequest={focusRequest ?? OPENED}
+			focusRequest={focusRequest ?? (asked ? OPENED : null)}
 			hoverless={hoverless}
+			keep={keep}
 			ports={viewPorts}
-			revealRequest={returned}
+			revealRequest={own.returned}
 			showInternalSteps={false}
 			trail={trail}
 		/>

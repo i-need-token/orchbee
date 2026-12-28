@@ -13,13 +13,14 @@ const BARE_COMMAND = /^\/[\w:-]+$/u;
 /**
  * The title the Agent gave the conversation, or else how the person's first message that is more
  * than a slash command starts, without the controls that would turn its text around; null before
- * either. A message that shows as a command, such as one Claude Code marks as a command with its
- * arguments, names nothing either.
+ * either, and while the start of the conversation is still to read. A message that shows as a
+ * command, such as one Claude Code marks as a command with its arguments, names nothing either.
  */
 export function conversationTitle(conversation: AgentConversation): string | null {
 	if (conversation.title !== null && conversation.title.trim() !== '') {
 		return withoutDirectionControls(conversation.title);
 	}
+	if (conversation.truncatedStart) return null;
 	for (const entry of conversation.entries) {
 		if (entry.kind !== 'turn' || entry.prompt === null || entry.prompt.via === 'command') continue;
 		const words = textAtHand(entry.prompt.text).trim();

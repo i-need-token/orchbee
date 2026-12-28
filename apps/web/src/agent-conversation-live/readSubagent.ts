@@ -2,6 +2,8 @@ import type { ConversationLink } from '../agent-conversation-model';
 import type {
 	LiveConversation,
 	LiveConversationFeed,
+	LiveKeptConversation,
+	LiveRecordReader,
 	LiveSubagentRecords,
 } from './agent-conversation-live-contract';
 import { readRecord } from './readRecord';
@@ -9,11 +11,14 @@ import { RecordConversation } from './RecordConversation';
 import { NOTHING_REMEMBERED } from './nothing-remembered';
 
 interface SubagentReading {
+	/** The conversation as it showed last, to go on from; null for one that did not. */
+	readonly kept: LiveKeptConversation | null;
 	readonly link: ConversationLink;
 	/** The conversation that started it. */
 	readonly main: LiveConversationFeed;
 	/** Whether it shows as a conversation of its own, its own subagents' cards included. */
 	readonly opened: boolean;
+	readonly reader: LiveRecordReader;
 	readonly subagents: LiveSubagentRecords;
 }
 
@@ -26,10 +31,11 @@ interface SubagentReadingListener {
 
 /**
  * Reads the conversation of a subagent the `main` conversation started from its own record, which the
- * window follows until what this returns is called. One that has written no record yet is waited for.
+ * window follows until what this returns is called. One that has written no record yet is waited for,
+ * and one that was `kept` shows before this returns.
  */
 export function readSubagent(
-	{ link, main, opened, subagents }: SubagentReading,
+	{ kept, link, main, opened, reader, subagents }: SubagentReading,
 	listener: SubagentReadingListener,
 ): () => void {
 	const { source, workspace } = main.current().conversation;
@@ -38,15 +44,19 @@ export function readSubagent(
 		act: null,
 		activity: 'unknown',
 		context: { id: link.id, workspace },
+		kept,
+		reader,
 		source,
 		subagents: opened ? subagents : null,
 		takes: { commands: false, trust: false },
 	});
-	const stopReading = conversation.subscribe(() => {
+	const tell = (): void => {
 		const reading = conversation.getSnapshot();
 		if (reading.kind === 'shown') listener.shown(conversation, reading.feed);
 		else if (reading.kind === 'failed') listener.unreadable();
-	});
+	};
+	const stopReading = conversation.subscribe(tell);
+	tell();
 	const stopFollowing = readRecord(
 		subagents.follow(link),
 		(record) => conversation.update(link.id, record),

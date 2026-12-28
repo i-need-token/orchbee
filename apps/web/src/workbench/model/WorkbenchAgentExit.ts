@@ -64,7 +64,7 @@ function shownFirst(screen: LiveInterfaceReading | null): 'box' | 'question' | n
 
 /** What the window reads of the terminal beside the Session's word on its Agent. */
 interface AgentTerminal {
-	/** Whether one ran there before this looked. */
+	/** Whether one ran there and exited before this looked. */
 	readonly left: boolean;
 	/** What the Agent's screen shows; null where nothing reads it. */
 	readonly screen: LiveInterfaceReading | null;
@@ -112,6 +112,8 @@ export class WorkbenchAgentExit {
 		else if (presence === 'returning' || (presence === 'left' && terminal.starts)) {
 			this.#comes(terminal.screen);
 		} else if (presence === 'left') this.#exited(terminal.left || followed.kind === 'located');
+		// The Session has yet to say, and nothing ran there when the window looked last.
+		else if (followed.kind === 'locating' && terminal.left) this.#exited(true);
 		if (!this.#away) return null;
 		return this.#runs || this.#opening !== null ? 'opening' : 'ended';
 	}

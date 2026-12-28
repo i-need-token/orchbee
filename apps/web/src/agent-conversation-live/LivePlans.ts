@@ -56,6 +56,11 @@ interface Decided {
 	readonly note: string | null;
 }
 
+/** What the person decided on plans that wait for a decision on others, by the plan's item. */
+export type PlansDecided = ReadonlyMap<string, Decided>;
+
+const NOTHING_DECIDED: PlansDecided = new Map();
+
 function awaitedIn({ entries }: AgentConversation): readonly AwaitedPlan[] {
 	return entries.flatMap((entry) =>
 		entry.kind !== 'turn'
@@ -100,7 +105,7 @@ export class LivePlans {
 	 */
 	#count: number | null = null;
 	/** What the person decided here that the Agent's record does not tell yet, by the plan's item. */
-	readonly #decided = new Map<string, Decided>();
+	readonly #decided: Map<string, Decided>;
 	readonly #driver: LiveDriver;
 	readonly #pages: LivePageWatch;
 	/** Sends a message from the person. */
@@ -117,8 +122,10 @@ export class LivePlans {
 		pages: LivePageWatch,
 		changed: () => void,
 		say: (text: string) => Promise<LiveSendResult>,
+		decided = NOTHING_DECIDED,
 	) {
 		this.#changed = changed;
+		this.#decided = new Map(decided);
 		this.#driver = driver;
 		this.#pages = pages;
 		this.#say = say;
@@ -129,6 +136,11 @@ export class LivePlans {
 		if (reading.kind === 'none') this.#counted(null);
 		if (reading.kind !== 'read' || reading.surface.kind !== 'main') return;
 		this.#counted(reading.surface.busy ? 0 : reading.surface.reviews);
+	}
+
+	/** What the person decided that did not go to the Agent yet, for another feed of the conversation. */
+	decided(): PlansDecided {
+		return this.holds() ? new Map(this.#decided) : NOTHING_DECIDED;
 	}
 
 	/** Takes the conversation as its record now has it. */
