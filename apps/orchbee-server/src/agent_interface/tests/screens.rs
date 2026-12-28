@@ -1511,53 +1511,6 @@ fn every_recording_reads_as_the_surface_it_shows() {
     }
 }
 
-/// A status line of the person's own hides the mode, the model and what goes on in the background
-/// where it stands in the place of agy's footer, and whether the turn itself still runs beside a
-/// sub-agent's request, which counts as if it did. Under the footer it hides nothing.
-#[test]
-fn a_status_line_hides_no_more_than_the_footer_tells() {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let given =
-        |capture: &Capture| interface(read(&recognizers, capture, None).as_ref(), &capture.rows);
-    let hidden = |mut given: AgentInterface| {
-        if let AgentInterface::Read {
-            surface:
-                AgentInterfaceSurface::Main {
-                    busy,
-                    subagent,
-                    mode,
-                    model,
-                    at_work,
-                    ..
-                },
-        } = &mut given
-        {
-            (*mode, *model, *at_work) = (None, None, None);
-            *busy |= subagent.is_some();
-        }
-        given
-    };
-    for (name, text) in RECORDED {
-        let shown = capture(text);
-        let foot = last_row(&shown);
-        if !shown.rows[foot].ends_with(MODEL) {
-            continue;
-        }
-        for line in [
-            &["main"][..],
-            &["~/work/demo on main", "", "  12% of 1M used · $0.42"],
-        ] {
-            let line = || line.iter().map(|row| (*row).to_owned());
-            let mut under = shown.clone();
-            under.rows.splice(foot + 1..foot + 1, line());
-            assert_eq!(given(&under), given(&shown), "{name}");
-            let mut instead = shown.clone();
-            instead.rows.splice(foot..=foot, line());
-            assert_eq!(hidden(given(&instead)), hidden(given(&shown)), "{name}");
-        }
-    }
-}
-
 /// What goes on in the background is told as agy's footer counts it, but not where the row may have
 /// no room for the counts, or a status line of the person's has its place.
 #[test]
@@ -1764,11 +1717,36 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             }),
         ),
         (
-            "key hints of agy's where a person's status line may stand",
-            edited("usage-idle-120-full", &|rows| {
-                let at = rows.len() - 1;
-                rows[at] = "  ↑/↓ Navigate · enter Select".into();
-            }),
+            "a picker no recognizer knows under the prompt box",
+            Capture {
+                cursor: None,
+                ..edited("idle-120-full", &|rows| {
+                    let footer = rows.len() - 1;
+                    rows[footer] = "> C:/work/demo".into();
+                    rows.push("  C:/work/notes".into());
+                })
+            },
+        ),
+        (
+            "a page no recognizer knows, whose field has the cursor",
+            Capture {
+                cursor: Some((8, 39)),
+                ..edited("idle-120-full", &|rows| {
+                    let footer = rows.len() - 1;
+                    rows[footer] = "  Name:".into();
+                    rows.push("  Folder:".into());
+                })
+            },
+        ),
+        (
+            "a menu no recognizer knows under a command",
+            edited(
+                "slash-menu-120-full",
+                &replace(
+                    "  ↑/↓ Navigate · enter Select · tab Complete",
+                    "  ↑/↓ Move · enter Choose · tab Complete",
+                ),
+            ),
         ),
         (
             "a page whose prompt spells a request too",
@@ -2090,6 +2068,23 @@ fn a_page_of_plugins_tells_what_is_whose() {
     );
     assert_eq!((&*turned.view.title, &turned.view.note), ("Plugins", &None));
     assert_eq!(turned.view.window.map(|shown| shown.first), Some(27));
+    // From agy 1.6.4 on the review takes no Enter.
+    let review = page(
+        "own-plugin-hooks-160-full",
+        &[(
+            "Keyboard: y / enter Install",
+            "Keyboard: y Install  n / esc Cancel  ↑/↓ Scroll",
+        )],
+    );
+    let install = AgentInterfacePageAction {
+        key: "y".into(),
+        label: "Install".into(),
+        on_row: false,
+    };
+    assert_eq!(
+        (review.view.actions, review.view.tabs),
+        (vec![install], Vec::new())
+    );
 }
 
 /// The page of the agents, which has no rows it scrolls, reads as nothing in a window that ends

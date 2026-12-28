@@ -1,4 +1,4 @@
-size=48x40 cursor=2,31
+size=48x40 cursor=2,30
 > summarize notes.txt in one sentence
 
   notes.txt lists three errands for the

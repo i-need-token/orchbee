@@ -43,7 +43,7 @@
 #
 # A status line of the person's own may stand under the footer or in its place, in rows nothing
 # marks. A screen is matched with them, and then without its last row, the last two and so on, so
-# every footer may miss.
+# every footer may miss. A row `setup_alone` captures that is no footer's is the person's.
 #
 # `badge` is what agy's Vim editing puts before the footer's words while the prompt box is in another
 # of its modes than Normal, for which it draws none.
@@ -133,8 +133,8 @@ rows = [
 	'{subagent}',
 	'{queued}',
 	'{composer}',
-	# What runs in the background, over a rule of its own.
-	'(?:(?P<status>(?:  \S[^\n]*\n)+?){rule}\n)?',
+	# What runs in the background, each after a mark, over a rule of its own.
+	'(?:(?P<status>  \S \S[^\n]*\n(?:  \S[^\n]*\n)*?){rule}\n)?',
 	# What the next Esc or Ctrl+C does, or the keys of the transcript mode.
 	'(?P<keys>  (?:press \S+ again to [^\n]*|transcript(?: [^\n]*)?)\n)?',
 	'(?:{badge}(?:{footer}|\n))?',
@@ -393,7 +393,7 @@ rows = [
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?)',
 	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
-	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
+	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
 ]
 
 # The same page with no request, when it is longer than the screen: agy then shows its last rows.
@@ -404,7 +404,7 @@ volatile = ["history"]
 rows = [
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?  \([0-9]+–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ scroll(?:{then}[^\n·]+)*{then}\S+ kill{then}(?P<back_key>\S+) back\n)',
-	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
+	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +(?P<setup_alone>\S[^\n]*))?\n)?',
 ]
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.
@@ -424,7 +424,7 @@ rows = [
 	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
 	'\n',
 	'  ↑/↓ Navigate · enter Confirm\n',
-	'(?: +\S[^\n]*\n)?',
+	'(?: +(?P<setup_alone>\S[^\n]*)\n)?',
 ]
 # Trusting the folder adds it to agy's trusted workspaces in its settings.
 options = [{ meaning = "trust", settings = true }, { meaning = "exit" }]

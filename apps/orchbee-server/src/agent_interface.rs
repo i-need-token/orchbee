@@ -99,6 +99,18 @@ pub(crate) struct Draft {
     pub(crate) end: bool,
 }
 
+impl Composer {
+    /// Whether agy may open a menu under the box that completes what it holds: a command, or a file.
+    fn completes(&self) -> bool {
+        let Self::Draft(draft) = self else {
+            return false;
+        };
+        draft.shell
+            || (draft.rows.first()).is_some_and(|row| row.starts_with('/'))
+            || draft.rows.iter().any(|row| row.contains('@'))
+    }
+}
+
 impl Draft {
     /// The draft as it was typed: none where the box shows only some of its rows, or a mark in the
     /// place of a paste or a picture.
@@ -724,6 +736,16 @@ pub(crate) struct Reading {
     side: Option<std::ops::Range<usize>>,
     /// Rows inside the block that change on their own.
     volatile: Vec<std::ops::Range<usize>>,
+    pub(crate) status_line: StatusLine,
+}
+
+/// Where the person's own status line stands on the screen: its rows, from the first one that is not
+/// blank to the last one, none where there is none, and the column they start in, which another than
+/// the first one is only beside the list of agy's Agent View.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct StatusLine {
+    pub(crate) rows: std::ops::Range<usize>,
+    pub(crate) left: usize,
 }
 
 /// The part of a surface a decision rests on.

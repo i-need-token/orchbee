@@ -9,6 +9,10 @@
 //! the count of its rows, or at the window's last row. The pages of agy's first run and of its
 //! sign-in stand under its logo: they end in a row of buttons, in key hints, in a sentence that names
 //! the keys, or in nothing of the kind.
+//!
+//! Under a page stand agy's footer and the person's own status line, or that line alone, whose rows
+//! may look like the page's: the footer tells where the page ends, or else the key hints right over
+//! what looks like nothing of agy's.
 use std::ops::Range;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
@@ -21,15 +25,13 @@ use orchbee_workbench_protocol::{
 
 use super::super::script::hinted;
 use super::super::{AgentPage, Paging, Runs, Turns};
-use super::bare;
 use super::strays::{char_width, width};
+use super::{bare, status_line};
 
 /// Whether a character is one of the blocks agy draws its logo in.
 pub(super) const BLOCK: fn(char) -> bool = |c| matches!(c, '\u{2580}'..='\u{259f}');
 /// How the key hints of most pages start.
 const HINTS: &str = "Keyboard: ";
-/// The most rows that follow a page: the footer and a row of the person's own status line.
-const AFTER: usize = 2;
 /// The page whose rows a blank one sets apart, each of them a choice all the same.
 const SPACED: &str = "Diff (git)";
 /// The page of agy's plugins, which draws a bullet before each one on offer, green before one that is
@@ -148,12 +150,6 @@ impl Hint {
             .any(|word| label.starts_with(word) || (self.cut && word.starts_with(&label)))
     }
 
-    /// Whether the keys say yes to all the page shows, as in `y / enter Install`, which the person
-    /// reads first.
-    fn confirms(&self) -> bool {
-        self.names("y") && self.names("enter")
-    }
-
     /// The keys that go from one tab to the next, where these are such ones.
     fn turns(&self) -> Option<Turns> {
         if !self.says(&["cycle tabs", "switch tab", "switch view", "next", "back"]) {
@@ -164,6 +160,15 @@ impl Hint {
             self.names("tab").then_some(Turns::Tab)
         }
     }
+}
+
+/// The hint among `hints` whose key says yes to all the page shows, which the person reads first, as
+/// in `y / enter Install`, or in `y Install` beside keys that scroll, as agy draws it from 1.6.4 on.
+/// Where the page only asks a question, it names no keys that scroll.
+fn confirming(hints: &[Hint]) -> Option<&Hint> {
+    let scrolls = hints.iter().any(|hint| hint.says(&["scroll"]));
+    let alone = |hint: &Hint| scrolls && hint.keys.len() == 1;
+    (hints.iter()).find(|hint| hint.names("y") && (hint.names("enter") || alone(hint)))
 }
 
 /// Whether `name` is a key as agy names it in a hint, and whether it is more than a character,
@@ -277,24 +282,66 @@ fn sentence(text: &str) -> Option<Vec<Hint>> {
         .collect()
 }
 
-/// Whether `row` is one that agy draws at the foot of a page or of a menu: the marked choice, key
-/// hints, a turning mark or a rule.
-pub(super) fn draws(row: &str, columns: u16) -> bool {
-    let line = Line::new(0, row);
-    // A row such as `↑ 12k ↓ 3k` counts something.
+/// The parts of `row` where it says what its keys do. One such as `↑ 12k ↓ 3k` counts something.
+fn hinted_row(row: &str, columns: u16) -> Option<Vec<Hint>> {
     let names = |hint: &Hint| hint.label.starts_with(char::is_alphabetic);
-    line.marked
-        || row.starts_with(HINTS)
-        || ruled(row, columns)
-        || still(line.text) != line.text
-        || sentence(row).is_some()
-        || parts(row, columns).is_some_and(|hints| hints.iter().any(names))
+    parts(row, columns).filter(|hints| hints.iter().any(names))
 }
 
-/// The rows of a page's key hints, from the row `start` on, and what they say. No more than the
-/// footer and a row of the person's own status line may follow.
-fn hints(rows: &[&str], start: usize, columns: u16) -> Option<(Range<usize>, Vec<Hint>)> {
-    let ends = |end: usize| rows[end..].iter().filter(|row| !row.is_empty()).count() <= AFTER;
+/// Whether `row` says what the keys do, as the last row does that agy draws over its footer in a
+/// page, a dialog or a menu.
+pub(super) fn names_keys(row: &str, columns: u16) -> bool {
+    row.starts_with(HINTS) || sentence(row).is_some() || hinted_row(row, columns).is_some()
+}
+
+/// Whether `row` looks like one of a menu that completes a draft: the marked choice, its key hints,
+/// or the turning mark of one still looked up.
+pub(super) fn of_menu(row: &str, columns: u16) -> bool {
+    let line = Line::new(0, row);
+    line.marked || still(line.text) != line.text || names_keys(row, columns)
+}
+
+/// Whether `row` is one that agy draws at the foot of a page or of a menu.
+pub(super) fn draws(row: &str, columns: u16) -> bool {
+    of_menu(row, columns) || ruled(row, columns)
+}
+
+/// What stands under a page on a screen of `rows`: agy's `footer`, the person's own status line,
+/// both or neither.
+struct Below<'a> {
+    rows: &'a [&'a str],
+    columns: u16,
+    footer: &'a dyn Fn(&str) -> bool,
+}
+
+impl Below<'_> {
+    /// Whether agy's footer stands right under the row before `end`, and under it no more than a
+    /// status line.
+    fn sealed(&self, end: usize) -> bool {
+        let below = status_line::shown(self.rows, end);
+        (self.rows.get(below.start)).is_some_and(|row| (self.footer)(row))
+            && status_line::shown(self.rows, below.start + 1).len() <= status_line::ROWS
+    }
+
+    /// Whether a status line may be all that stands from `end` on, for a page that starts at the row
+    /// `start`: under agy's footer stands nothing of the page.
+    fn fits(&self, start: usize, end: usize) -> bool {
+        status_line::shown(self.rows, end).len() <= status_line::ROWS
+            && !(self.rows[start..end].iter()).any(|row| (self.footer)(row))
+    }
+
+    /// Whether nothing from `end` on is of the page that starts at the row `start`, as far as looks
+    /// tell.
+    fn unlike(&self, start: usize, end: usize) -> bool {
+        let agys = |row: &&str| (self.footer)(row) || draws(row, self.columns);
+        self.sealed(end) || self.fits(start, end) && !self.rows[end..].iter().any(agys)
+    }
+}
+
+/// The rows of a page's key hints, from the row `start` on, and what they say. Where `known`, no row
+/// of the conversation stands from there on.
+fn hints(below: &Below<'_>, start: usize, known: bool) -> Option<(Range<usize>, Vec<Hint>)> {
+    let (rows, columns) = (below.rows, below.columns);
     if let Some(first) = (start..rows.len()).rfind(|&row| rows[row].starts_with(HINTS)) {
         let mut text = rows[first][HINTS.len()..].to_owned();
         let mut end = first + 1;
@@ -322,15 +369,33 @@ fn hints(rows: &[&str], start: usize, columns: u16) -> Option<(Range<usize>, Vec
         if let Some(last) = hints.last_mut() {
             last.cut = width(edge) + 1 >= usize::from(columns);
         }
-        return ends(end).then_some((first..end, hints));
+        return (below.sealed(end) || below.fits(first, end)).then_some((first..end, hints));
     }
-    let last = (start..rows.len()).rfind(|&row| parts(rows[row], columns).is_some())?;
-    let mut first = last;
-    while first > start && parts(rows[first - 1], columns).is_some() {
-        first -= 1;
+    let hinted = |row: &usize| hinted_row(rows[*row], columns).is_some();
+    let mut groups = Vec::new();
+    let mut end = rows.len();
+    while let Some(last) = (start..end).rfind(hinted) {
+        end = (start..last)
+            .rfind(|row| !hinted(row))
+            .map_or(start, |row| row + 1);
+        groups.push(end..last + 1);
     }
-    let hints = (first..=last).filter_map(|row| parts(rows[row], columns));
-    ends(last + 1).then_some((first..last + 1, hints.flatten().collect()))
+    let sealed = groups.iter().find(|group| below.sealed(group.end));
+    let group = sealed.or_else(|| {
+        let (lowest, above) = groups.split_first()?;
+        let asked = || asked(rows, lowest.start, columns);
+        // Without the footer nothing tells which of several in a page are agy's, as a status line may
+        // name keys too.
+        let whole = match known.then_some(start).or_else(asked) {
+            Some(first) => {
+                above.iter().all(|group| group.end <= first) && below.fits(first, lowest.end)
+            }
+            None => below.unlike(lowest.start, lowest.end),
+        };
+        whole.then_some(lowest)
+    })?;
+    let hints = (group.clone()).filter_map(|row| parts(rows[row], columns));
+    Some((group.clone(), hints.flatten().collect()))
 }
 
 /// Whether `row` is a rule from its first column on.
@@ -1204,7 +1269,8 @@ fn actions(hints: &[Hint], choices: bool, valued: bool) -> Vec<AgentInterfacePag
             keys => {
                 let enter = keys.iter().find(|key| *key == "enter");
                 if let Some(key) = enter.or_else(|| keys.iter().find(|key| hinted(key).is_some())) {
-                    add(key, &hint.label, hint.confirms());
+                    let confirms = confirming(hints).is_some_and(|yes| std::ptr::eq(yes, hint));
+                    add(key, &hint.label, confirms);
                 }
             }
         }
@@ -1337,7 +1403,8 @@ fn titled(
 
 /// Where the rows of a page end that only says what agy is busy with, `start` its first one: a
 /// title, a field, and rows with a turning mark.
-fn busy(rows: &[&str], start: usize) -> Option<usize> {
+fn busy(below: &Below<'_>, start: usize) -> Option<usize> {
+    let rows = below.rows;
     let turns = |row: &usize| {
         let text = rows[*row].trim_start();
         still(text).len() < text.len()
@@ -1348,20 +1415,20 @@ fn busy(rows: &[&str], start: usize) -> Option<usize> {
     filled.next().filter(|title| !turns(title))?;
     filled.next_if(|&row| search(rows[row].trim_start()).is_some());
     let last = std::iter::from_fn(|| filled.next_if(turns)).last()?;
-    (filled.count() <= AFTER).then_some(last + 1)
+    below.unlike(start, last + 1).then_some(last + 1)
 }
 
 /// Where the rows of a page end that agy's prompt box stands above, `start` its first one, in a
 /// window with no room for its key hints: at the count of its rows, or, where that has no room
 /// either, at the last row of the window, whose rows are `full`. The list of agents says nothing of
 /// the rows it has no room for, the marked one among them.
-fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
+fn cut_off(below: &Below<'_>, start: usize, full: bool) -> Option<usize> {
+    let rows = below.rows;
     if rows[start..].iter().any(|row| row.starts_with(HINTS)) {
         return None;
     }
     if let Some(counted) = (start..rows.len()).rfind(|&row| window(rows[row].trim()).is_some()) {
-        let after = rows[counted + 1..].iter().filter(|row| !row.is_empty());
-        return (after.count() <= AFTER).then_some(counted + 1);
+        return (below.unlike(start, counted + 1)).then_some(counted + 1);
     }
     let title = rows.get(start)?;
     let titled = title.starts_with(char::is_alphanumeric) && !title.starts_with(AGENTS);
@@ -1372,25 +1439,33 @@ fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
 
 /// The page `rows` show on a screen `columns` wide, whose cells are drawn as `runs` tell, with the
 /// rows it takes and those of its key hints; none where they show no page. They are `full` where the
-/// last of them is the window's last.
+/// last of them is the window's last, and `footer` tells agy's own.
 pub(super) fn read(
     rows: &[&str],
     columns: u16,
     runs: &[Runs],
     full: bool,
+    footer: &dyn Fn(&str) -> bool,
 ) -> Option<(AgentPage, Range<usize>, Range<usize>)> {
+    let below = Below {
+        rows,
+        columns,
+        footer,
+    };
     let under = under_box(rows, columns);
-    let start = under.unwrap_or(0);
     let logo = || under_logo(rows).filter(|_| under.is_none());
-    let named = hints(rows, start, columns).or_else(|| {
-        let last = rows.len().checked_sub(1)?;
-        under.or_else(logo)?;
-        Some((last..rows.len(), sentence(rows[last])?))
+    let known = under.or_else(logo);
+    let start = known.unwrap_or(0);
+    let named = hints(&below, start, known.is_some()).or_else(|| {
+        let first = known?;
+        let last = (first..rows.len())
+            .rfind(|&row| sentence(rows[row]).is_some() && below.unlike(first, row + 1))?;
+        Some((last..last + 1, sentence(rows[last])?))
     });
-    let busy = (under.filter(|_| named.is_none())).and_then(|under| busy(rows, under));
+    let busy = (under.filter(|_| named.is_none())).and_then(|under| busy(&below, under));
     let (hint, keys) = named.or_else(|| {
         let end = match under {
-            Some(under) => busy.or_else(|| cut_off(rows, under, full))?,
+            Some(under) => busy.or_else(|| cut_off(&below, under, full))?,
             // Rows under the key hints are none of the page's.
             None => logo()
                 .filter(|&top| !(rows[top..].iter()).any(|row| parts(row, columns).is_some()))
@@ -1413,7 +1488,7 @@ pub(super) fn read(
         logo.map_or(0, |row| row + 1)
     });
     // agy drew the rows for a window of another width, and draws them again.
-    if under.or(asks).is_none() && rows[start..].iter().any(|row| rule(row)) {
+    if under.or(asks).is_none() && rows[start..hint.end].iter().any(|row| rule(row)) {
         return None;
     }
     // The rest of a request whose beginning is off the screen of a low window: no one is to answer
@@ -1468,7 +1543,7 @@ pub(super) fn read(
     let asks_values = keys.iter().any(|hint| hint.says(&[BETWEEN]));
     let tabbed = first.is_some();
     // The tabs take no key while the page waits for a yes or has a form filled in.
-    if let Some(found) = first.filter(|_| !asks_values && !keys.iter().any(Hint::confirms)) {
+    if let Some(found) = first.filter(|_| !asks_values && confirming(&keys).is_none()) {
         turns = found.turns.or(turns);
         view.tabs = found.tabs;
         view.tabs.truncate(MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS);
@@ -1735,10 +1810,15 @@ pub(super) fn read(
             && (view.rows.iter()).any(|row| row.nested && row.text != OFFERED),
         view,
     };
+    let foot = status_line::shown(rows, hint.end).start;
+    let end = match rows.get(foot) {
+        Some(row) if footer(row) => foot + 1,
+        _ => hint.end,
+    };
     let hint = if hint.is_empty() {
         start..start + 1
     } else {
         hint
     };
-    Some((page, start..rows.len(), hint))
+    Some((page, start..end, hint))
 }

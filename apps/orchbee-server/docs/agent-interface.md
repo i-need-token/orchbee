@@ -536,9 +536,14 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - agy draws every key hint from the person's keybindings.
 - With a `statusLine` command in agy's settings, measured on agy 1.6.2, what the command prints stands
   at the foot of every screen in the place of agy's footer, or under it with `stack_with_default`, in
-  as many rows as it prints. Nothing marks these rows. So a screen no surface reads with all its rows
-  is read without the last one, the last two and so on, but never without a row such as agy draws
-  itself there. In the footer's place they hide whether a turn runs beside a sub-agent's request,
+  as many rows as it prints, under as many blank ones as `padding` says. Nothing marks these rows,
+  and they may look like any that agy draws. So a screen no surface reads with all its rows is read
+  without the last one, the last two and so on, up to 24, and what is left out is the person's only
+  where agy draws nothing more: under its footer, and under the key hints of a page, a dialog or a
+  menu. In the footer's place under the prompt box the cursor tells that, which stands in the box
+  while no page of agy's stands under it. A menu that completes a draft leaves it there too, so rows
+  that look like one's, under a draft that may open one, leave the screen unread.
+  In the footer's place these rows hide whether a turn runs beside a sub-agent's request,
   which then counts as if it did, the mode, but for the hint of the empty prompt box, and the model,
   but for the lines agy opens a conversation with, which follow every change as long as they show,
   and its answer to `/model`.
@@ -623,8 +628,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   The hint is left out or cut in a narrow window, and `/tasks` and `/hooks` name no key for leaving,
   where Esc leaves all the same.
 - A page that asks for a yes to all it shows, such as the commands a plugin's hooks run, names it as
-  `y / enter Install`. The key is the page's, what it asks about are its rows, and the tabs above take
-  no key, so the surface leaves them out.
+  `y / enter Install`, or as `y Install` from agy 1.6.4 on, which takes no Enter there. The key is the
+  page's, what it asks about are its rows, and the tabs above take no key, so the surface leaves them
+  out.
 - A page's mark moves to a choice before its key goes in, and is read there first. Of several arrow
   keys sent at once agy takes one after another and draws the mark on every row it passes, so where
   the mark stands counts only at the choice, or once it has stopped. The choices an open one offers

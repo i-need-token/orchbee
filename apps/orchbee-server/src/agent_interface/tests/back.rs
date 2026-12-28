@@ -121,7 +121,10 @@ impl Agy {
                 (first + room).min(end)
             );
         }
-        let cursor = u16::try_from(room + 1).expect("row");
+        let row = u16::try_from(room + 1).expect("row");
+        let column = u16::try_from(self.draft.len() + 2).expect("column");
+        // agy hides it while a page stands under the box.
+        let boxed = matches!(self.showing, Showing::Box | Showing::Armed);
         rows.extend(under);
         Capture {
             generation: 1,
@@ -129,7 +132,7 @@ impl Agy {
             columns: u16::try_from(COLUMNS).expect("columns"),
             rows,
             looks,
-            cursor: Some((u16::try_from(self.draft.len() + 2).expect("column"), cursor)),
+            cursor: boxed.then_some((column, row)),
         }
     }
 

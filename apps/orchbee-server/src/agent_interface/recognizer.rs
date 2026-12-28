@@ -28,8 +28,8 @@ use serde::Deserialize;
 use super::{
     AgentView, Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended,
     Failure, Main, Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest,
-    Question, Queued, Reading, Retry, SHELL, Said, Screen, Side, SubagentPage, SubagentRequest,
-    Surface, Transcript,
+    Question, Queued, Reading, Retry, SHELL, Said, Screen, Side, StatusLine, SubagentPage,
+    SubagentRequest, Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -525,23 +525,37 @@ impl Recognizers {
         {
             return None;
         }
-        if let Some(shown) = agent_view::shown(screen) {
-            let open = (shown.open.as_ref()).and_then(|part| self.read(&part.screen(), version));
-            return Some(Reading {
-                surface: Surface::AgentView(AgentView {
-                    keys: shown.keys,
-                    alone: shown.open.is_none(),
-                    open: open.map(Box::new),
-                }),
-                meanings: Vec::new(),
-                block: 0..1,
-                composer: None,
-                subagent: None,
-                hint: Some(0..1),
-                side: None,
-                volatile: Vec::new(),
-            });
-        }
+        let Some(shown) = agent_view::shown(screen) else {
+            return self.conversation(screen, version, false);
+        };
+        let open = (shown.open.as_ref())
+            .and_then(|part| Some((part, self.conversation(&part.screen(), version, true)?)));
+        let status_line = (open.as_ref()).map(|(part, open)| part.on_screen(&open.status_line));
+        Some(Reading {
+            surface: Surface::AgentView(AgentView {
+                keys: shown.keys,
+                alone: shown.open.is_none(),
+                open: open.map(|(_, open)| Box::new(open)),
+            }),
+            meanings: Vec::new(),
+            block: 0..1,
+            composer: None,
+            subagent: None,
+            hint: Some(0..1),
+            side: None,
+            volatile: Vec::new(),
+            status_line: status_line.unwrap_or_default(),
+        })
+    }
+
+    /// What `screen` shows of a conversation: the whole screen, or a `part` of agy's Agent View,
+    /// where the keys may go to the list instead.
+    fn conversation(
+        &self,
+        screen: &Screen<'_>,
+        version: Option<&Version>,
+        part: bool,
+    ) -> Option<Reading> {
         let rows: Vec<&str> = screen.rows.iter().map(|row| row.trim_end()).collect();
         let cleaned = strays::without(&self.strays, &rows, screen.columns, screen.cursor);
         let rows: Vec<&str> = match &cleaned {
@@ -549,48 +563,92 @@ impl Recognizers {
             None => rows,
         };
         let last = rows.iter().rposition(|row| !row.is_empty())?;
+        let (rows, full) = (&rows[..=last], last + 1 == rows.len());
         let compiled = self.compiled(screen.columns)?;
-        let own = |row: &str| self.footer(row, screen.columns) || page::draws(row, screen.columns);
-        let (ends, close) = status_line::ends(&rows[..=last], own);
-        let (close, apart) = ends.split_at(close);
-        let surface = |ends: &[usize]| -> Result<Option<Reading>, Unsure> {
-            for &end in ends {
-                let found =
-                    self.surface(&rows[..end], last + 1 - end, screen, version, &compiled)?;
-                if found.is_some() {
-                    return Ok(found);
+        for end in status_line::ends(rows) {
+            match self.surface(&rows[..end], rows.len() - end, screen, version, &compiled) {
+                Ok(Some(mut reading)) if self.ends_there(&reading, rows, screen, part) => {
+                    reading.status_line.rows = status_line::shown(rows, reading.block.end);
+                    return Some(reading);
                 }
+                Err(Unsure) if self.unlike(&rows[end..], screen.columns) => return None,
+                // What a row of the person's own completes to a surface of agy's may be none.
+                Ok(_) | Err(Unsure) => {}
             }
-            Ok(None)
-        };
-        if let Some(found) = surface(close).ok()? {
-            return Some(found);
         }
-        // Only the prompt box reads without the page agy draws under it.
-        let across = surface(apart);
-        if let Ok(Some(found)) = &across
-            && !matches!(found.surface, Surface::Main(_))
-        {
-            return across.ok()?;
-        }
-        let full = last + 1 == rows.len();
+        let footer = |row: &str| self.footer(row, screen.columns);
+        let (page, block, hint) = page::read(rows, screen.columns, screen.looks, full, &footer)?;
         // No page begins with agy's footer, whatever a row under it looks like.
-        let page = (close.iter())
-            .find_map(|&end| page::read(&rows[..end], screen.columns, screen.looks, full))
-            .filter(|(_, block, _)| !self.footer(rows[block.start], screen.columns));
-        match page {
-            Some((page, block, hint)) => Some(Reading {
-                surface: Surface::AgentPage(Box::new(page)),
-                meanings: Vec::new(),
-                block,
-                composer: None,
-                subagent: None,
-                hint: Some(hint),
-                side: None,
-                volatile: Vec::new(),
-            }),
-            None => across.ok()?,
+        if footer(rows[block.start]) {
+            return None;
         }
+        let status_line = status_line::shown(rows, block.end);
+        Some(Reading {
+            surface: Surface::AgentPage(Box::new(page)),
+            meanings: Vec::new(),
+            block,
+            composer: None,
+            subagent: None,
+            hint: Some(hint),
+            side: None,
+            volatile: Vec::new(),
+            status_line: StatusLine {
+                rows: status_line,
+                left: 0,
+            },
+        })
+    }
+
+    /// Whether agy draws nothing under the block of `reading`, so that all of `rows` under it, the
+    /// last ones of `screen`, are the person's own status line. agy draws its footer last, and the
+    /// key hints of a menu, a dialog or a page right over it. Where the status line has the footer's
+    /// place under the prompt box, the cursor tells: it stands in the box while the box takes what is
+    /// typed, and never while a page stands under it. Only a menu that completes a draft leaves it
+    /// there, and what stands under anything else may be agy's too, so neither may look like it.
+    /// `part` is as in [`Self::conversation`].
+    fn ends_there(
+        &self,
+        reading: &Reading,
+        rows: &[&str],
+        screen: &Screen<'_>,
+        part: bool,
+    ) -> bool {
+        let end = reading.block.end;
+        let (above, below) = (rows[end - 1], &rows[end..]);
+        let cursor = screen.cursor.map(|(_, row)| usize::from(row));
+        let boxed = cursor.zip(reading.composer.as_ref());
+        // Rows under the box, read as another one for a rule of the person's under them.
+        if boxed.is_some_and(|(row, composer)| row < composer.start) {
+            return false;
+        }
+        if below.is_empty() || self.footer(above, screen.columns) {
+            return true;
+        }
+        match &reading.surface {
+            Surface::Main(main) if main.completing || main.armed => true,
+            Surface::Main(main) => match boxed {
+                Some((row, composer)) => {
+                    let menu = |row: &&str| page::of_menu(row, screen.columns);
+                    composer.contains(&row)
+                        && !(main.composer.completes() && below.iter().any(menu))
+                }
+                // agy hides it while the box says something of agy's, such as that it knows no such
+                // command, and where the keys go to the list of its Agent View.
+                None => {
+                    (part || main.composer != Composer::Empty) && self.unlike(below, screen.columns)
+                }
+            },
+            // An open field under a dialog holds the cursor, which agy otherwise leaves hidden after
+            // the last row it drew.
+            _ if cursor.is_some_and(|row| (end..rows.len() - 1).contains(&row)) => false,
+            Surface::Transcript(_) | Surface::Survey(_) => true,
+            _ => page::names_keys(above, screen.columns) || self.unlike(below, screen.columns),
+        }
+    }
+
+    /// Whether none of `rows` looks like one agy draws at the foot of a screen `columns` wide.
+    fn unlike(&self, rows: &[&str], columns: u16) -> bool {
+        !(rows.iter()).any(|row| self.footer(row, columns) || page::draws(row, columns))
     }
 
     /// The one surface `rows` match whole, those of `screen` above the last `foot` ones; none where
@@ -642,10 +700,7 @@ impl Recognizers {
     /// model, which end at the edge of a screen `columns` wide. The rows of its pages start two cells
     /// from the left.
     fn footer(&self, row: &str, columns: u16) -> bool {
-        let left = row.trim_start().split("  ").next().unwrap_or_default();
-        let badge = |left: &str| left.starts_with("-- ") && left.ends_with(" --");
-        badge(left)
-            || FOOTERS.iter().any(|said| left.ends_with(said))
+        says(row)
             || !matches!(row.len() - row.trim_start().len(), 0 | 2)
                 && status_line::at_edge(row, columns)
                 && self.setup(row.trim_start()).is_some()
@@ -662,6 +717,10 @@ impl Recognizers {
     ) -> Option<Reading> {
         let captures = pattern.captures(block.from(start))?;
         let footed = self.footer(block.row(block.len() - 1), screen.columns);
+        // A row of the person's status line may start with spaces, as the footer's right part does.
+        let end = (captures.name("setup_alone").filter(|_| !footed))
+            .map_or(block.len(), |drawn| block.rows(start, drawn.range()).start);
+        let foot = foot + block.len() - end;
         let text = |name: &str| captures.name(name).map(|found| found.as_str());
         let lines = |name: &str| text(name).map_or_else(Vec::new, split_rows);
         let range = |name: &str| {
@@ -693,7 +752,6 @@ impl Recognizers {
                     Kind::Survey => Drawn::empty(),
                     _ => self.composer(&lines("composer"), range("composer")?.start, screen)?,
                 };
-                // A status line of the person's may start with spaces too.
                 let setup = (captures.name("setup"))
                     .or_else(|| captures.name("setup_alone"))
                     .filter(|_| footed);
@@ -1074,12 +1132,13 @@ impl Recognizers {
         Some(Reading {
             surface: surface_read,
             meanings,
-            block: start..block.len(),
+            block: start..end,
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),
             hint: range("hint").or_else(|| range("lookup_hint")).or(keys),
             side: range("side_question"),
             volatile,
+            status_line: StatusLine::default(),
         })
     }
 
@@ -1139,7 +1198,10 @@ impl Recognizers {
             [model, level] if effort(level) => model,
             _ => return None,
         };
-        (!model.is_empty() && !effort(model) && mode(model).is_none())
+        // A row of the person's status line may reach the screen's edge too, with marks between what
+        // it tells that stand in no model's name.
+        let marked = model.contains("  ") || model.contains(|c| "|%$".contains(c) || sign(c));
+        (!marked && !model.is_empty() && !effort(model) && mode(model).is_none())
             .then(|| (named.unwrap_or(Mode::Default), parts.join(" · ")))
     }
 
@@ -1282,6 +1344,19 @@ impl Recognizers {
             mode: None,
         })
     }
+}
+
+/// Whether `row` is agy's own footer by what it says on the left.
+fn says(row: &str) -> bool {
+    let left = row.trim_start().split("  ").next().unwrap_or_default();
+    left.starts_with("-- ") && left.ends_with(" --")
+        || FOOTERS.iter().any(|said| left.ends_with(said))
+}
+
+/// Whether `c` is a sign to look at rather than one to write with: an arrow, a line, a block, a shape,
+/// a picture, or one of a font's own.
+fn sign(c: char) -> bool {
+    matches!(c, '\u{2190}'..='\u{2bff}' | '\u{e000}'..='\u{f8ff}' | '\u{1f000}'..)
 }
 
 /// The prompt box as its rows read.

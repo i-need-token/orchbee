@@ -1,7 +1,7 @@
 //! agy's Agent View: the list of the person's conversations, with the open one beside it, or under
 //! it in a narrow window. agy draws the open one there as it does alone, only smaller, so its part
 //! of the screen reads as a screen of its own.
-use super::super::{Runs, Screen};
+use super::super::{Runs, Screen, StatusLine};
 use super::strays::char_width;
 
 /// How the first row of the list starts, and the one over the open conversation, which names it.
@@ -27,6 +27,9 @@ pub(super) struct Part {
     looks: Vec<Runs>,
     columns: u16,
     cursor: Option<(u16, u16)>,
+    /// The row and the column of the whole screen that it starts in.
+    top: usize,
+    left: usize,
 }
 
 impl Part {
@@ -46,7 +49,17 @@ impl Part {
                 let x = x.checked_sub(u16::try_from(left).ok()?)?;
                 Some((x, y.checked_sub(u16::try_from(top).ok()?)?))
             }),
+            top,
+            left,
         })
+    }
+
+    /// Where `line` of this part stands on the whole screen.
+    pub(super) fn on_screen(&self, line: &StatusLine) -> StatusLine {
+        StatusLine {
+            rows: line.rows.start + self.top..line.rows.end + self.top,
+            left: line.left + self.left,
+        }
     }
 
     pub(super) fn screen(&self) -> Screen<'_> {

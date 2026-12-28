@@ -24,6 +24,7 @@ mod back;
 mod prompt;
 mod screens;
 mod scripts;
+mod status_line;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
 
