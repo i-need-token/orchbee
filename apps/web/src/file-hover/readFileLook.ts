@@ -81,13 +81,14 @@ export async function readFileLook(
 /** What a file is whose name alone says that it shows as no text; null for any other. */
 function noteByName(ending: string): FileLookNoteKind | null {
 	if (ending === 'pdf') return 'pdf';
+	// Some of them, as bzip2's, hold nothing at their start that tells them from a text.
+	if (ARCHIVES.has(ending)) return 'archive';
 	if (AUDIO.has(ending)) return 'audio';
 	return VIDEO.has(ending) ? 'video' : null;
 }
 
 /** What a file is whose content is no text, as its name says. */
 function noteOfBinary(ending: string): FileLookNoteKind {
-	if (ARCHIVES.has(ending)) return 'archive';
 	return PROGRAMS.has(ending) ? 'program' : 'binary';
 }
 

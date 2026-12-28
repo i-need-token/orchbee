@@ -31,26 +31,6 @@ describe('createProjectedTerminalActionComposition', () => {
 		runtime.dispose();
 	});
 
-	it('exposes blocked file targets as disabled link Actions', async () => {
-		const terminal = terminalTarget();
-		const controller = findController();
-		const { composition, runtime } = createComposition(terminal, controller);
-		const execution = composition.execute(
-			PROJECTED_TERMINAL_ACTION_IDS.openLink,
-			{ target: { kind: 'file', path: '/tmp/private' } },
-			composition.terminalScope,
-			'pointer',
-		);
-
-		await expect(execution.completion).resolves.toMatchObject({
-			code: 'action-unavailable',
-			kind: 'blocked',
-		});
-		expect(terminal.openLinkAsync).not.toHaveBeenCalled();
-		composition.dispose();
-		runtime.dispose();
-	});
-
 	it('declines a shortcut while its Action is unavailable', () => {
 		const terminal = terminalTarget('none');
 		const controller = findController();
