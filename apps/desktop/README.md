@@ -225,7 +225,9 @@ the active window version, and the fallback record does not hold it back. A pres
 active Client, `install <version> --format json`, which activates the staged version with no
 download while the page says it installs; the window then switches as above, asking about unsaved
 edits first and showing the progress of any Session restart. An install that fails says so, and
-Update offers the version again. Where nobody presses, the next opening of Orchbee installs it.
+Update offers the version again, by downloading it where the store no longer has it, as after a
+[damaged one](../orchbee/docs/windows-cli-configuration.md#damaged-stored-versions). Where nobody
+presses, the next opening of Orchbee installs it.
 
 The release notes go to every document as text, when its port opens and at each change, also while
 Main offers nothing: the page reads them and knows of a version that only the Session's Server does.
@@ -389,8 +391,11 @@ the newer build again, quit Orchbee instead of pressing, and check three starts:
    opens, after the small window if that takes longer than a second, and the rail shows that Orchbee
    was updated until its card was looked at.
 2. With the Session still running: the same, and the terminal and its command go on.
-3. With a byte changed in a staged file of `desktop\versions\<newer>\`: the older window opens with
-   Update's sign, and the next start opens it without trying again.
+3. With a byte changed in a staged file of `desktop\versions\<newer>\`: the older window opens, and
+   Update's sign comes once an automatic run has downloaded the version again; the next start opens
+   the older window without trying again. With the byte changed while the window is open instead, a
+   press on Update says that the install failed, the sign stays, and another press downloads the
+   version and installs it.
 
 `<stem>` is the build's artifact stem: `orchbee` in a release, `ob-test-` plus 16 hex digits in a
 Test build.

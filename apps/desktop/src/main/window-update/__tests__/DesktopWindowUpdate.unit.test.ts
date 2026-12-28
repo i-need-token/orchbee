@@ -174,7 +174,10 @@ function options(overrides: Partial<DesktopWindowUpdateOptions> = {}): DesktopWi
 	};
 }
 
-/** A started window whose store reads `store` until `setStore` changes it, as a watch reports. */
+/**
+ * A started window whose store reads `store` until `setStore` changes it, as a watch reports, at once
+ * unless `reported` says otherwise.
+ */
 function create(
 	overrides: Partial<DesktopWindowUpdateOptions> & {
 		readonly store?: Partial<WindowStoreReading>;
@@ -223,9 +226,9 @@ function create(
 		installReady,
 		onJoinable,
 		restartForVersion,
-		setStore: (next: Partial<WindowStoreReading>) => {
+		setStore: (next: Partial<WindowStoreReading>, reported = true) => {
 			reading = storeOf(next);
-			changed?.();
+			if (reported) changed?.();
 		},
 		startVersionClient,
 		stay,
@@ -526,6 +529,28 @@ describe('DesktopWindowUpdate', () => {
 			type: 'desktop-window-update-install',
 		});
 		expect(failed.startVersionClient).not.toHaveBeenCalled();
+
+		// A damaged version leaves the store: Update stays with why, and a press downloads it again.
+		const damaged = create({
+			installReady: () => {
+				damaged.setStore({}, false);
+				return Promise.resolve(false);
+			},
+			store: { ready: '0.3.0' },
+		});
+		const shown = fakePort();
+		damaged.update.serve(shown.port, shown.focus);
+		await settle();
+		shown.request('0.3.0');
+		await settle();
+		// The watch reports the change after the install answered.
+		damaged.setStore({});
+		await settle();
+		expect(offersOf(shown.sent).at(-1)).toEqual({
+			kind: 'download',
+			progress: { movesItself: false, reason: 'install-failed', state: 'stopped' },
+			version: '0.3.0',
+		});
 
 		const cancelled = create({
 			askToLeave: () => Promise.resolve(false),

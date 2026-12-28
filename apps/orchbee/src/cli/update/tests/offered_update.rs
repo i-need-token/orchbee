@@ -11,7 +11,7 @@ use super::super::{
     Context, Error, Report,
     archive::{self, Unpack},
     document, engine,
-    install::Completion,
+    install::{Activation, Completion},
     manifest::own_platform,
     signature::TEST_TABLE,
 };
@@ -896,17 +896,15 @@ fn the_automatic_helper_only_stages_and_install_of_the_ready_version_activates_i
     }
 
     // `install <version>` of a version the store does not hold activates nothing.
-    let missing = install_staged(&fixture, "0.3.0");
+    let missing = install_staged(&fixture, "0.3.0", recording_completion);
     assert_eq!(missing.err().map(Error::code), Some("not-staged"));
     unchanged("not staged");
 
     // `install <version>` of the ready version activates it without the network, keeps the PATH
     // step off for a store whose install ran with `--no-path`, refreshes the launcher that
     // exists, and leaves no ready record behind.
-    assert_eq!(
-        install_staged(&fixture, "0.2.0").err().map(Error::code),
-        None
-    );
+    let installed = install_staged(&fixture, "0.2.0", recording_completion);
+    assert_eq!(installed.err().map(Error::code), None);
     assert_eq!(PATH_STEP.take(), Some(false));
     assert_eq!(pointer(&root).unwrap().active, staged);
     assert_eq!(
@@ -921,20 +919,21 @@ fn the_automatic_helper_only_stages_and_install_of_the_ready_version_activates_i
     assert!(!root.join(orchbee_local_runtime::RELEASE_READY).exists());
 }
 
-/// One `install <version>` of a version staged in the fixture's store, with the recording
-/// in-process completion.
-#[cfg(windows)]
-fn install_staged(fixture: &Fixture, version: &str) -> Result<(), Error> {
+/// One `install <version>` of a version staged in the fixture's store, completed by `activation`.
+pub(super) fn install_staged(
+    fixture: &Fixture,
+    version: &str,
+    activation: Activation,
+) -> Result<(), Error> {
     let inputs = engine::StagedInputs {
         version,
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         probe: print_probe,
-        activation: recording_completion,
+        activation,
         no_path: false,
         allow_downgrade: false,
     };
-    PATH_STEP.set(None);
     engine::install_staged(&inputs, &mut context(), &mut Report::new())
 }
 

@@ -171,6 +171,12 @@ enum Error {
     Internal,
 }
 impl Error {
+    /// Whether files are not the ones their signed list names, as when something changed or removed
+    /// one of a version that a store holds.
+    fn damaged(self) -> bool {
+        matches!(self, Self::Checksum | Self::CohortInvalid)
+    }
+
     fn code(self) -> &'static str {
         match self {
             Self::NonReleaseBuild => "non-release-build",

@@ -196,7 +196,18 @@ fn parts(
             && !install::records_no_path(root),
         allow_downgrade: inputs.channel.is_some(),
     };
-    let staged = runtime(inputs, source, feed, root, completion, context, report)?;
+    let mut part = || runtime(inputs, source, feed, root, completion, context, report);
+    // A stored copy that is damaged is fetched again by the same run.
+    let staged = match part() {
+        Err(error)
+            if error.damaged()
+                && inputs.mode != RunMode::Check
+                && install::discard_damaged(root, &feed.version) =>
+        {
+            part()?
+        }
+        result => result?,
+    };
     let announce = |version: &str, size: u64| (inputs.announce)(Part::Window, version, size);
     let step = match (inputs.mode, &staged) {
         (RunMode::Update, _) => window::Step::Activate,
@@ -496,9 +507,11 @@ pub(super) struct Staged {
 
 /// Activates the version `inputs.version` that an automatic run staged in the store, with no
 /// network: its stored release directory is admitted with this build's keys, every file is
-/// verified again in place, and the held-version and lower-version refusals run as `install`'s do;
-/// then the stored version's own completion moves the pointer, with the PATH step `update` would
-/// run, and the window part makes its staged window version active when the window store holds it.
+/// verified again in place, its staged window version's included, and the held-version and
+/// lower-version refusals run as `install`'s do; then the stored version's own completion moves the
+/// pointer, with the PATH step `update` would run, and the window part makes its staged window
+/// version active when the window store holds it. Where either part is damaged neither becomes
+/// active, and the damaged one leaves the store, so that the next run fetches it again.
 ///
 /// # Errors
 /// `not-staged` when the store holds no such version; otherwise the first refusal or failure, with
@@ -510,7 +523,12 @@ pub(super) fn install_staged(
 ) -> Result<(), Error> {
     let staged = admit_staged(inputs, context, report)?;
     let path = verify_staged(inputs, &staged, context, report)?;
-    let window = window::Goal::Active;
+    let window = match window::verify_staged(&staged.root, inputs.version, context) {
+        Ok(()) => window::Goal::VerifiedActive,
+        Err(error) if error.damaged() => return Err(error),
+        // None is staged, or its own part says why it cannot follow.
+        Err(_) => window::Goal::Active,
+    };
     activate_staged(inputs, &staged, &path, window, context, report)
 }
 
@@ -556,7 +574,7 @@ pub(super) fn admit_staged(
 }
 
 /// Step two of [`install_staged`]: verifies every file of the staged runtime version in place and
-/// answers its folder. Nothing becomes active.
+/// answers its folder. Nothing becomes active, and a damaged version leaves the store.
 pub(super) fn verify_staged(
     inputs: &StagedInputs<'_>,
     staged: &Staged,
@@ -564,7 +582,7 @@ pub(super) fn verify_staged(
     report: &mut Report,
 ) -> Result<PathBuf, Error> {
     report.phase = "verify";
-    install::publish(
+    let result = install::publish(
         &staged.root,
         &staged.source,
         &staged.release,
@@ -572,7 +590,11 @@ pub(super) fn verify_staged(
         inputs.probe,
         context,
         report,
-    )
+    );
+    if result.as_ref().is_err_and(|error| error.damaged()) {
+        install::discard_damaged(&staged.root, inputs.version);
+    }
+    result
 }
 
 /// The last step of [`install_staged`]: makes the verified version in `path` the active one, then

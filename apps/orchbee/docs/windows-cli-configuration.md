@@ -327,13 +327,14 @@ version has become active. `--no-path` is recorded in the pointer as `extensions
 
 `orchbee install <version>` instead makes `<version>`, which the automatic helper staged in the
 store, the active version, with no network and no copy: it admits `versions\<version>` with this
-build's keys, verifies every file in place, applies the refusals above, and runs that version's
-completion with the PATH step `update` would run, off with `--no-path` or for a store whose pointer
-records `noPath`. A store that holds no such version answers `not-staged`, exit `4`, and changes
-nothing. When `desktop\versions\<version>` holds the staged window version, it then becomes the
-active window version, verified again in place, a higher active window version being refused as
-`downgrade-refused` unless `--allow-downgrade`, and the document's `desktop` member reports it with
-the members of `update`'s window part. Run by the store's active Client as
+build's keys, verifies every file in place, those of the window version staged with it included,
+applies the refusals above, and runs that version's completion with the PATH step `update` would
+run, off with `--no-path` or for a store whose pointer records `noPath`. A store that holds no such
+version answers `not-staged`, exit `4`, and changes nothing; where either part is
+[damaged](#damaged-stored-versions), neither becomes active. When `desktop\versions\<version>` holds
+the staged window version, it then becomes the active window version, a higher active one being
+refused as `downgrade-refused` unless `--allow-downgrade`, and the document's `desktop` member
+reports it with the members of `update`'s window part. Run by the store's active Client as
 `<stem> install <ready version> --format json`, it is how a person applies the ready version.
 
 `orchbee update [--format text|json]` installs the newest version of the configured channel beside
@@ -448,10 +449,10 @@ From the verified feed and the store alone, before anything large is requested, 
 in this order: the pointer names the feed's version and manifest, and that version's `release.json`
 has that digest: up to date; the active version is higher and the command is not `channel set`: up
 to date; `versions\<version>` holds another manifest: `version-conflict`; it holds the feed's
-manifest but is not active: that copy is verified again and activated, with no download. Otherwise
-the update takes the private folder `<store root>\.download\` and its lock `download.lock`, decides
-again, and downloads the archive into `.download\archive.zip` with `--max-filesize` set to the
-signed size. Its length and SHA-256 must then equal the signed ones, else `checksum`, a longer or
+manifest but is not active: that copy is verified again and activated, with no download unless it
+is [damaged](#damaged-stored-versions). Otherwise the update takes the private folder
+`<store root>\.download\` and its lock `download.lock`, decides again, and downloads the archive
+into `.download\archive.zip` with `--max-filesize` set to the signed size. Its length and SHA-256 must then equal the signed ones, else `checksum`, a longer or
 shorter body included; a body cut short while the server had sent its length ends the transfer
 itself, which reports `download`. Only then does the system `tar.exe` unpack it: an absolute path
 from the system directory, a cleared environment holding only `SystemRoot`, the working directory
@@ -467,8 +468,8 @@ staged copy after its digest matched, and a file the manifest does not list is n
 owner removes `archive.zip` and `unpacked\` after it takes the lock and again on every return, so a
 crashed run leaves at most one of each for the next run; the folder and its lock file stay. When a
 child's end is unknown or removal fails, nothing more is removed and `cleanupPending` names the
-folder. There is no resume or retry: a failed run leaves the versions and the pointer as they were,
-and the next run starts over.
+folder. There is no resume or retry: a failed run leaves the versions, but for a
+[damaged](#damaged-stored-versions) one, and the pointer as they were, and the next run starts over.
 
 The updater reads at most 64 KiB of feed, 1 MiB of manifest and 4 KiB of signature document, and
 verifies a signature before it parses the document it signs. Each signature is Ed25519 (RFC 8032)
@@ -705,6 +706,21 @@ root and its missing ancestors as private folders, create stages and folders wit
 only onto an absent name, list and delete without following a link, and make a staged program file
 executable for its owner alone.
 
+### Damaged stored versions
+
+A stored version may lose a file, or have one changed, before anything runs from it, as a cleaning
+tool, an antivirus or a failing disk does. Whatever would make it active verifies its files first,
+and a file that is missing or not the one its signed list names (`checksum`, `cohort-invalid`) takes
+the version out of its store, with the ready record that names it, so that no later run meets the
+same damage. Only the damaged part goes, the runtime version or the window version; the active
+version stays, as does one from which a process runs.
+
+`update` and the automatic helper then go on as if the store had never held that part, and fetch it
+again in the same run. `install <version>` and [an opening](#opening-orchbee-with-a-ready-version)
+have no network: they end with the error and the active version as it was, and the next automatic
+run, or the next press on Desktop's Update, fetches the part. An automatic run verifies nothing that
+the ready record names, so it is the install that finds the damage.
+
 ## Windows release uninstall
 
 `orchbee uninstall [--delete-data] [--confirm] [--format text|json]` removes this environment's installation and needs no Session. It first resolves the store root (the `ORCHBEE_INSTALL_DIR` rule above) and the data root (`ORCHBEE_HOME`, otherwise `%USERPROFILE%\.<stem>`), computes everything it would remove as a plan, and fences it: the whole run is refused, with error `plan` and a `reason`, when a root is relative, spells `.` or `..`, lies less than two folders below a volume, or equals or holds the profile, an application-data, system, program, per-user programs or temporary folder (`unsafe-root`); when the roots overlap (`roots-overlap`); or when a target lies outside both roots (`outside-roots`), above one (`root-parent`), or below a link, junction or unreadable folder inside its root, or a root is itself a link or junction (`through-link`). A target that is itself a link is removed as a link; no removal follows one.
@@ -787,7 +803,8 @@ is, where Update offers what waits:
   started it, which opens the new version in its place.
 
 Every staged file of both parts is verified before the pointer moves, within thirty seconds, so an
-opening that gives up leaves only its record. That reads several hundred megabytes with the window,
+opening that gives up leaves only its record, and takes away what is
+[damaged](#damaged-stored-versions). That reads several hundred megabytes with the window,
 a few seconds from an SSD; a version whose files take longer waits for Update, which has no such
 bound. Activating it then has sixty seconds of its own, so that nothing is cut in half.
 

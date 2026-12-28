@@ -1274,7 +1274,8 @@ export class DesktopWindowUpdate {
 	 * A click on the ready version `version`, made now or while it had to wait: the store's active
 	 * Client installs it, with no download, while the asking document, or with none every document,
 	 * says so; the switch then follows by itself, driven by this click, once the store names the
-	 * version active.
+	 * version active. A version that could not be installed stays offered with why, also once a damaged
+	 * one has left the store, which the next click has downloaded again.
 	 */
 	async #installReady(served: ServedPort | null, version: string): Promise<void> {
 		const active = this.#store.activeRuntime;
@@ -1291,7 +1292,12 @@ export class DesktopWindowUpdate {
 				installed ? 'window-update-installed' : 'window-update-install-failed',
 			);
 			if (installed) this.#clicked = version;
-			else this.#stopRun(version, 'install-failed');
+			else {
+				// What the install changed in the store is read first: read later, it withdraws the reason.
+				await this.refresh();
+				if (this.#disposed) return;
+				this.#stopRun(version, 'install-failed');
+			}
 			this.#tell(served, {
 				state: installed ? 'installed' : 'failed',
 				type: 'desktop-window-update-install',
@@ -1299,9 +1305,10 @@ export class DesktopWindowUpdate {
 		} finally {
 			this.#checking = false;
 		}
-		if (!installed) return;
-		await this.refresh();
-		this.#endRun();
+		if (installed) {
+			await this.refresh();
+			this.#endRun();
+		} else void this.#switchByItself();
 	}
 
 	/**

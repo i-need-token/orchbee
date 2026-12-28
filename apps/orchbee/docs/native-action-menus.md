@@ -319,7 +319,9 @@ store's active version and this Client and the store does not hold it back, with
 sentence, Update · Update to Orchbee {version}. Terminals keep running. Choosing it runs the store's
 active Client as `<stem> install <version> --format json`, which makes the staged version active
 without a download, while the status line says Installing the update… (`正在安装更新…`). An install that
-fails changes nothing and says Couldn't install the update. Try again, or run orchbee update.; a row
+fails changes nothing but for a version found
+[damaged](windows-cli-configuration.md#damaged-stored-versions), which is no longer offered until it
+is downloaded again, and says Couldn't install the update. Try again, or run orchbee update.; a row
 chosen once nothing is offered says There's nothing to update right now.
 
 Once the store's active version is newer than this Client, or the store moved off this Client's

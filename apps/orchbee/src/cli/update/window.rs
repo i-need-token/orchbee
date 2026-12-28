@@ -166,18 +166,33 @@ fn version_step(
         Step::Activate | Step::Follow | Step::Stage(_) => return None,
     };
     let mut report = WindowReport::new(Some(window.version.clone()));
-    report.error = offered(
-        root,
-        source,
-        window,
-        unpack,
-        announce,
-        activate,
-        context,
-        &mut report,
-    )
-    .err();
+    let mut part = || {
+        offered(
+            root,
+            source,
+            window,
+            unpack,
+            announce,
+            activate,
+            context,
+            &mut report,
+        )
+    };
+    // A stored copy that is damaged is fetched again by the same run.
+    let result = match part() {
+        Err(error) if error.damaged() && discard_damaged(root, &window.version) => part(),
+        result => result,
+    };
+    report.error = result.err();
     Some(report)
+}
+
+/// [`super::install::discard_damaged`] for the stored window version `version`.
+fn discard_damaged(root: &Path, version: &str) -> bool {
+    super::install::withdraw_ready(root, version).is_some_and(|_root_store| {
+        ReleaseStore::acquire(&root.join(FOLDER))
+            .is_ok_and(|store| super::retention::remove_damaged(&store, version))
+    })
 }
 
 /// Whether the window that goes with the store's `runtime` may be older than the offered window
@@ -781,7 +796,8 @@ pub(super) fn make_store(root: &Path, context: &mut Context) -> Result<(), Error
 }
 
 /// Verifies every file of the staged window version `version` in place, for a run that must know
-/// that the window version can follow before its runtime version becomes active. Nothing is written.
+/// that the window version can follow before its runtime version becomes active. A damaged one
+/// leaves the store, so that the next run fetches it again; nothing else is written.
 ///
 /// # Errors
 /// `not-staged` when the window store holds no such version; otherwise the first refusal.
@@ -791,12 +807,18 @@ pub(super) fn verify_staged(
     context: &mut Context,
 ) -> Result<(), Error> {
     let desktop = root.join(FOLDER);
-    let list = stored_list(&desktop, version, context)?.ok_or(Error::NotStaged)?;
-    let directory = desktop.join("versions").join(version);
-    if !executables_fit(&directory, &list) {
-        return Err(Error::InstallLocation);
+    let result = (|| {
+        let list = stored_list(&desktop, version, context)?.ok_or(Error::NotStaged)?;
+        let directory = desktop.join("versions").join(version);
+        if !executables_fit(&directory, &list) {
+            return Err(Error::InstallLocation);
+        }
+        verify(&directory, &list, context)
+    })();
+    if result.is_err_and(Error::damaged) {
+        discard_damaged(root, version);
     }
-    verify(&directory, &list, context)
+    result
 }
 
 /// The window part of `install <version>`: makes the window version `version`, which an automatic

@@ -171,8 +171,8 @@ fn plan(opener: Opener) -> Result<Plan, Stay> {
     })
 }
 
-/// Installs what `plan` names, as `install <version>` does but with everything verified before
-/// anything becomes active; `begun` hears the version once the install begins.
+/// Installs what `plan` names, as `install <version>` does, with a bound of its own for verifying
+/// and for activating; `begun` hears the version once the install begins.
 fn install_ready(
     plan: &Plan,
     opener: Opener,

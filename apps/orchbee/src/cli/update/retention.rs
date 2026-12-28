@@ -41,6 +41,23 @@ pub(super) fn remove_unused_windows(store: &ReleaseStore, pointer: &Pointer, rea
     );
 }
 
+/// Removes `version`, whose files turned out damaged, from `store`, and answers whether it left. The
+/// active version stays, as does one from which a process runs, and a store whose pointer cannot be
+/// read keeps every version.
+pub(super) fn remove_damaged(store: &ReleaseStore, version: &str) -> bool {
+    let inactive = match store.pointer() {
+        Ok(None) => true,
+        Ok(Some(bytes)) => Pointer::parse(&bytes)
+            .is_some_and(|pointer| !pointer.active.product.eq_ignore_ascii_case(version)),
+        Err(_) => false,
+    };
+    inactive
+        && store
+            .version_path(version)
+            .is_ok_and(|directory| no_process_runs_from(&directory).unwrap_or(false))
+        && store.remove_version(version).is_ok()
+}
+
 /// [`remove_unused`] parameterized by whether `pointer.previous` stays alongside `pointer.active`,
 /// by the ready version that stays too, and by `unused` as the process check (true when no process
 /// runs from a folder; false or an error keeps it). A version marked as published for a completion

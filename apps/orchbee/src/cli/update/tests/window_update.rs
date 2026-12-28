@@ -9,8 +9,10 @@ use super::super::{
     window::FOLDER,
     window_files::{NAME, Rules},
 };
-use super::install_fixture::{Fixture, copy_into, entry_for, never_unpack, pointer, sha};
-use super::offered_update::{Run, install, offer, release, run, serve, update};
+use super::install_fixture::{
+    Fixture, copy_into, entry_for, in_process_completion, never_unpack, pointer, sha,
+};
+use super::offered_update::{Run, install, install_staged, offer, release, run, serve, update};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -305,5 +307,70 @@ fn an_automatic_run_brings_along_a_window_that_stayed_behind_its_runtime() {
                 .is_empty(),
             "{stored}"
         );
+    }
+}
+
+/// A staged version that lost a file, or had one changed, could never be installed: a press on
+/// Update met the same damage every time, after it had activated the runtime where only the window
+/// was damaged, and no automatic run looked at the files again.
+#[test]
+fn a_damaged_staged_version_activates_nothing_and_is_fetched_again() {
+    for window_part in [false, true] {
+        // A press on Update meets the damage, or `orchbee update` does.
+        for pressed in [true, false] {
+            let label = format!("window {window_part}, pressed {pressed}");
+            let fixture = Fixture::new();
+            let root = fixture.0.join("install");
+            let (older, older_manifest) = release(&fixture, "older", "0.1.0", "test");
+            let (newer, newer_manifest) = release(&fixture, "newer", "0.2.0", "test");
+            let (window_tree, list) = window(&fixture, "0.2.0");
+            install(&fixture, &older, false);
+            let desktop = window_store(&fixture);
+            offer_both(&fixture, "0.2.0", &newer_manifest, &list);
+            let unpack = unpacking(&newer, &window_tree);
+            let stage = || run(&fixture, engine::RunMode::Stage, None, &unpack);
+            assert_eq!(stage().rendered["result"]["ready"], "0.2.0", "{label}");
+
+            let (store, document, size) = if window_part {
+                (&desktop, &list, WINDOW_BYTES.len() as u64)
+            } else {
+                (&root, &newer_manifest, RUNTIME_BYTES.len() as u64)
+            };
+            let listed: Value = serde_json::from_slice(document).unwrap();
+            let file = listed["files"][0]["path"].as_str().unwrap();
+            fs::write(store.join("versions").join("0.2.0").join(file), b"damaged").unwrap();
+
+            // Only the damaged part is fetched again.
+            let fetched = [("0.2.0".to_owned(), size)];
+            if pressed {
+                let refused = install_staged(&fixture, "0.2.0", in_process_completion);
+                assert_eq!(refused.err().map(Error::code), Some("checksum"), "{label}");
+                assert_eq!(
+                    pointer(&root).unwrap().active,
+                    entry_for("0.1.0", &older_manifest),
+                    "{label}"
+                );
+                assert!(pointer(&desktop).is_none(), "{label}");
+                let again = stage();
+                assert_eq!(again.announced, fetched, "{label}");
+                assert_eq!(again.rendered["result"]["ready"], "0.2.0", "{label}");
+                let installed = install_staged(&fixture, "0.2.0", in_process_completion);
+                assert_eq!(installed.err().map(Error::code), None, "{label}");
+            } else {
+                let updated = update(&fixture, None, &unpack);
+                assert_eq!(updated.code(), "complete", "{label}: {}", updated.rendered);
+                assert_eq!(updated.announced, fetched, "{label}");
+            }
+            assert_eq!(
+                pointer(&root).unwrap().active,
+                entry_for("0.2.0", &newer_manifest),
+                "{label}"
+            );
+            assert_eq!(
+                pointer(&desktop).unwrap().active,
+                entry_for("0.2.0", &list),
+                "{label}"
+            );
+        }
     }
 }

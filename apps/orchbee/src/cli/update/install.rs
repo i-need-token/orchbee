@@ -496,6 +496,27 @@ pub(super) fn record_ready(
     Ok(())
 }
 
+/// Takes the stored runtime version `version`, whose files turned out damaged, out of the store of
+/// `root`, with the ready record that offers it, and answers whether it left. The next run then
+/// fetches it again; it would otherwise meet the same damage until a higher version is offered.
+pub(super) fn discard_damaged(root: &Path, version: &str) -> bool {
+    withdraw_ready(root, version)
+        .is_some_and(|store| super::retention::remove_damaged(&store, version))
+}
+
+/// Removes the ready record of `root` where it offers `version`, and answers the store with its
+/// lock still held; none when another writer holds the lock or the record stays.
+pub(super) fn withdraw_ready(root: &Path, version: &str) -> Option<ReleaseStore> {
+    let mut store = ReleaseStore::acquire(root).ok()?;
+    if store
+        .ready()
+        .is_some_and(|ready| ready.runtime.product == version)
+    {
+        store.remove_ready().ok()?;
+    }
+    Some(store)
+}
+
 /// The stored runtime folder of `version` under `root`, when the store holds one.
 pub(super) fn staged_directory(root: &Path, version: &str) -> Option<PathBuf> {
     let directory = crate::release_store::version_path(root, version).ok()?;

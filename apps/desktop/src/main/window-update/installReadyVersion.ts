@@ -9,7 +9,11 @@ import { z } from 'zod';
 const INSTALL_DEADLINE_MILLISECONDS = 300_000;
 
 const InstallDocumentSchema = z.looseObject({
-	result: z.looseObject({ error: z.null() }),
+	result: z.looseObject({
+		/** The window part, which names an error of its own once the runtime version is active. */
+		desktop: z.looseObject({ error: z.null() }).optional(),
+		error: z.null(),
+	}),
 	schema: z.literal('orchbee.install'),
 });
 
@@ -17,7 +21,7 @@ const InstallDocumentSchema = z.looseObject({
  * Installs the ready version `version` through the Client `executable` of the store's active
  * runtime version, with no download: `install <version> --format json` verifies the staged version
  * and activates it, runtime and window part. True once its `orchbee.install` answer names no
- * error; the store's watch then sees the version made active.
+ * error for either; the store's watch then sees the version made active.
  */
 export function installReadyVersion(
 	executable: string,
