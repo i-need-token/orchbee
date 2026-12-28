@@ -99,14 +99,14 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.themes.picture': 'Orchbee 应用的几种浅色和深色主题',
 	'website.home.install.title': '免费开源，不用注册，没有遥测',
 	'website.home.install.lead':
-		'Orchbee 处于测试阶段，目前支持 Windows（x86_64）；macOS 和 Linux 版本正在开发中。',
+		'Orchbee 目前支持 Windows（x86_64）；macOS 和 Linux 版本正在开发中。',
 	'website.home.install.releaseNotes': '{version} · 发布说明',
 	'website.home.install.leadMacos':
-		'Orchbee 处于测试阶段，目前支持 Windows（x86_64）和 macOS 13 或更高版本；Linux 版本正在开发中。',
+		'Orchbee 目前支持 Windows（x86_64）和 macOS 13 或更高版本；Linux 版本正在开发中。',
 	'website.home.install.leadLinux':
-		'Orchbee 处于测试阶段，目前支持 Windows（x86_64）和 Linux（x86_64 与 ARM64）；macOS 版本正在开发中。',
+		'Orchbee 目前支持 Windows（x86_64）和 Linux（x86_64 与 ARM64）；macOS 版本正在开发中。',
 	'website.home.install.leadAll':
-		'Orchbee 处于测试阶段，支持 Windows（x86_64）、macOS 13 或更高版本，以及 Linux（x86_64 与 ARM64）。',
+		'Orchbee 支持 Windows（x86_64）、macOS 13 或更高版本，以及 Linux（x86_64 与 ARM64）。',
 	'website.home.install.source': '获取源码并安装依赖',
 	'website.home.install.sourceRequirements':
 		'Windows（x86_64）。需要 Git、Node.js 22+、Corepack、Rust 1.97.0 和 Zig 0.16.0。',

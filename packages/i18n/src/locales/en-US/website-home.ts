@@ -114,14 +114,14 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.themes.picture': 'The Orchbee app in several light and dark color themes',
 	'website.home.install.title': 'Free and open source. No\u00A0account, no\u00A0telemetry.',
 	'website.home.install.lead':
-		'Orchbee is in beta. It runs on Windows (x86_64) today; macOS and Linux builds are in progress.',
+		'Orchbee runs on Windows (x86_64) today; macOS and Linux builds are in progress.',
 	'website.home.install.releaseNotes': '{version} · Release notes',
 	'website.home.install.leadMacos':
-		'Orchbee is in beta. It runs on Windows (x86_64) and macOS 13 or later today; Linux builds are in progress.',
+		'Orchbee runs on Windows (x86_64) and macOS 13 or later today; Linux builds are in progress.',
 	'website.home.install.leadLinux':
-		'Orchbee is in beta. It runs on Windows (x86_64) and Linux (x86_64 and ARM64) today; macOS builds are in progress.',
+		'Orchbee runs on Windows (x86_64) and Linux (x86_64 and ARM64) today; macOS builds are in progress.',
 	'website.home.install.leadAll':
-		'Orchbee is in beta. It runs on Windows (x86_64), macOS 13 or later, and Linux (x86_64 and ARM64).',
+		'Orchbee runs on Windows (x86_64), macOS 13 or later, and Linux (x86_64 and ARM64).',
 	'website.home.install.source': 'Get the source and install its dependencies',
 	'website.home.install.sourceRequirements':
 		'Windows (x86_64). Needs Git, Node.js 22+, Corepack, Rust 1.97.0 and Zig 0.16.0.',

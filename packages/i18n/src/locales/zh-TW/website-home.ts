@@ -65,14 +65,14 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.machines.lead': '能用 SSH 連上的機器都可以新增，上面的代理程式會列在同一份清單裡。',
 	'website.home.install.title': '免費且開放原始碼。不需帳號，也沒有遙測。',
 	'website.home.install.lead':
-		'Orchbee 目前為測試版，現已支援 Windows（x86_64）；macOS 和 Linux 版本正在開發中。',
+		'Orchbee 目前支援 Windows（x86_64）；macOS 和 Linux 版本正在開發中。',
 	'website.home.install.releaseNotes': '{version} · 版本資訊',
 	'website.home.install.leadMacos':
-		'Orchbee 目前為測試版，現已支援 Windows（x86_64）和 macOS 13 或更新版本；Linux 版本正在開發中。',
+		'Orchbee 目前支援 Windows（x86_64）和 macOS 13 或更新版本；Linux 版本正在開發中。',
 	'website.home.install.leadLinux':
-		'Orchbee 目前為測試版，現已支援 Windows（x86_64）和 Linux（x86_64 與 ARM64）；macOS 版本正在開發中。',
+		'Orchbee 目前支援 Windows（x86_64）和 Linux（x86_64 與 ARM64）；macOS 版本正在開發中。',
 	'website.home.install.leadAll':
-		'Orchbee 目前為測試版，支援 Windows（x86_64）、macOS 13 或更新版本，以及 Linux（x86_64 與 ARM64）。',
+		'Orchbee 支援 Windows（x86_64）、macOS 13 或更新版本，以及 Linux（x86_64 與 ARM64）。',
 	'website.home.install.source': '取得原始碼並安裝相依套件',
 	'website.home.install.sourceRequirements':
 		'Windows（x86_64）。需要 Git、Node.js 22+、Corepack、Rust 1.97.0 和 Zig 0.16.0。',

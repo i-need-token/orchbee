@@ -70,14 +70,14 @@ export const koKRWebsiteHomeMessages = {
 		'SSH로 연결할 수 있는 머신은 무엇이든 추가할 수 있습니다. 그 머신의 에이전트도 같은 목록에 나타납니다.',
 	'website.home.install.title': '무료 오픈 소스. 계정도, 원격\u00A0분석도 없습니다.',
 	'website.home.install.lead':
-		'Orchbee는 베타 버전입니다. 현재 Windows(x86_64)에서 실행되며, macOS 및 Linux 빌드는 개발 중입니다.',
+		'Orchbee는 현재 Windows(x86_64)에서 실행되며, macOS 및 Linux 빌드는 개발 중입니다.',
 	'website.home.install.releaseNotes': '{version} · 릴리스 정보',
 	'website.home.install.leadMacos':
-		'Orchbee는 베타 버전입니다. 현재 Windows(x86_64)와 macOS 13 이상에서 실행되며, Linux 빌드는 개발 중입니다.',
+		'Orchbee는 현재 Windows(x86_64)와 macOS 13 이상에서 실행되며, Linux 빌드는 개발 중입니다.',
 	'website.home.install.leadLinux':
-		'Orchbee는 베타 버전입니다. 현재 Windows(x86_64)와 Linux(x86_64 및 ARM64)에서 실행되며, macOS 빌드는 개발 중입니다.',
+		'Orchbee는 현재 Windows(x86_64)와 Linux(x86_64 및 ARM64)에서 실행되며, macOS 빌드는 개발 중입니다.',
 	'website.home.install.leadAll':
-		'Orchbee는 베타 버전입니다. Windows(x86_64), macOS 13 이상, Linux(x86_64 및 ARM64)에서 실행됩니다.',
+		'Orchbee는 Windows(x86_64), macOS 13 이상, Linux(x86_64 및 ARM64)에서 실행됩니다.',
 	'website.home.install.source': '소스 코드를 받고 종속성 설치',
 	'website.home.install.sourceRequirements':
 		'Windows(x86_64). Git, Node.js 22+, Corepack, Rust 1.97.0, Zig 0.16.0이 필요합니다.',

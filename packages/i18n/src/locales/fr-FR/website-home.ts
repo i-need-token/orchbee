@@ -72,14 +72,14 @@ export const frFRWebsiteHomeMessages = {
 		'Ajoutez n’importe quelle machine accessible via SSH. Ses agents apparaissent dans la même liste.',
 	'website.home.install.title': 'Gratuit et open source. Sans\u00A0compte, sans\u00A0télémétrie.',
 	'website.home.install.lead':
-		'Orchbee est en bêta. Il fonctionne aujourd’hui sous Windows (x86_64) ; les versions macOS et Linux sont en préparation.',
+		'Orchbee fonctionne aujourd’hui sous Windows (x86_64) ; les versions macOS et Linux sont en préparation.',
 	'website.home.install.releaseNotes': '{version} · Notes de version',
 	'website.home.install.leadMacos':
-		'Orchbee est en bêta. Il fonctionne aujourd’hui sous Windows (x86_64) et macOS 13 ou version ultérieure ; les versions Linux sont en préparation.',
+		'Orchbee fonctionne aujourd’hui sous Windows (x86_64) et macOS 13 ou version ultérieure ; les versions Linux sont en préparation.',
 	'website.home.install.leadLinux':
-		'Orchbee est en bêta. Il fonctionne aujourd’hui sous Windows (x86_64) et Linux (x86_64 et ARM64) ; les versions macOS sont en préparation.',
+		'Orchbee fonctionne aujourd’hui sous Windows (x86_64) et Linux (x86_64 et ARM64) ; les versions macOS sont en préparation.',
 	'website.home.install.leadAll':
-		'Orchbee est en bêta. Il fonctionne sous Windows (x86_64), macOS 13 ou version ultérieure et Linux (x86_64 et ARM64).',
+		'Orchbee fonctionne sous Windows (x86_64), macOS 13 ou version ultérieure et Linux (x86_64 et ARM64).',
 	'website.home.install.source': 'Récupérez le code source et installez ses dépendances',
 	'website.home.install.sourceRequirements':
 		'Windows (x86_64). Nécessite Git, Node.js 22+, Corepack, Rust 1.97.0 et Zig 0.16.0.',

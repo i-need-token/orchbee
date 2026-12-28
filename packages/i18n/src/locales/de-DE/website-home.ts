@@ -73,14 +73,14 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.install.title':
 		'Kostenlos und Open Source. Kein\u00A0Konto, keine\u00A0Telemetrie.',
 	'website.home.install.lead':
-		'Orchbee ist in der Beta. Es läuft derzeit unter Windows (x86_64); Builds für macOS und Linux sind in Arbeit.',
+		'Orchbee läuft derzeit unter Windows (x86_64); Builds für macOS und Linux sind in Arbeit.',
 	'website.home.install.releaseNotes': '{version} · Versionshinweise',
 	'website.home.install.leadMacos':
-		'Orchbee ist in der Beta. Es läuft derzeit unter Windows (x86_64) und macOS 13 oder neuer; Builds für Linux sind in Arbeit.',
+		'Orchbee läuft derzeit unter Windows (x86_64) und macOS 13 oder neuer; Builds für Linux sind in Arbeit.',
 	'website.home.install.leadLinux':
-		'Orchbee ist in der Beta. Es läuft derzeit unter Windows (x86_64) und Linux (x86_64 und ARM64); Builds für macOS sind in Arbeit.',
+		'Orchbee läuft derzeit unter Windows (x86_64) und Linux (x86_64 und ARM64); Builds für macOS sind in Arbeit.',
 	'website.home.install.leadAll':
-		'Orchbee ist in der Beta. Es läuft unter Windows (x86_64), macOS 13 oder neuer und Linux (x86_64 und ARM64).',
+		'Orchbee läuft unter Windows (x86_64), macOS 13 oder neuer und Linux (x86_64 und ARM64).',
 	'website.home.install.source': 'Quellcode holen und Abhängigkeiten installieren',
 	'website.home.install.sourceRequirements':
 		'Windows (x86_64). Benötigt Git, Node.js 22+, Corepack, Rust 1.97.0 und Zig 0.16.0.',
