@@ -1,0 +1,45 @@
+{
+	"conversation-first": {
+		"title": "Antigravity CLI 直接以对话打开",
+		"text": "它的标签页现在先显示对话。想看终端，点面板顶部的**终端**就行，每台设备会记住你的选择。"
+	},
+	"changes-in-place": {
+		"title": "不离开对话，就地看改动",
+		"text": "点一个改过的文件，或者改过文件的那一步，改动就在原处的卡片里打开。对话不会滚动，你也可以接着写消息。"
+	},
+	"status-line": {
+		"title": "你的状态行也在对话里",
+		"text": "给 Antigravity CLI 设过自己的状态行，对话的输入框下面就会显示它，颜色也一样。可以收成一行，也可以从它的菜单里隐藏。"
+	},
+	"update-on-opening": {
+		"title": "打开 Orchbee 时，新版本已经装好",
+		"text": "新版本下载好以后，下次打开 Orchbee（比如重启电脑之后）就直接是新的，左下角会提示改了什么。从这一版之后的更新开始生效。"
+	},
+	"conversation-again": {
+		"text": "切回一段对话会立即显示，停在你离开时的位置，没发出去的文字也还在。"
+	},
+	"terminal-memory": {
+		"text": "终端占用的内存少了很多，Agent 输出时处理器的负担也更小，在高分辨率屏幕上最明显。"
+	},
+	"terminal-text": {
+		"text": "不管屏幕缩放到多少，终端里的文字都更清晰，表格的线条也不再断开。"
+	},
+	"unread-screens": {
+		"text": "遇到对话还画不出来的 Antigravity CLI 界面时，会直接显示那一屏的文字，还能一键整理好内容，到 GitHub 反馈。"
+	},
+	"rating-question": {
+		"text": "Antigravity CLI 请你打分时，不再占住输入框。Orchbee 会替你关掉，不会打分。"
+	},
+	"focus-frames": {
+		"text": "在图片、Markdown 预览和对话里按键盘时，外面不再出现一圈彩色边框。"
+	},
+	"tab-edges": {
+		"text": "点在标签页的边缘，也能切换过去了。"
+	},
+	"damaged-update": {
+		"text": "下载好的新版本如果损坏，点“更新”会说明没装上，再点一次就重新下载。之前提示会直接消失。"
+	},
+	"appimage-first-update": {
+		"text": "在 Linux 上，AppImage 第一次更新不用再点两次“更新”。"
+	}
+}
