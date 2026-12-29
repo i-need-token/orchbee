@@ -316,6 +316,10 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		return this.machine;
 	}
 
+	public folderOf(id: string): string | null {
+		return this.roots.get(id) ?? null;
+	}
+
 	/** It names no terminals, so every Workspace and terminal it is asked about stays. */
 	public has(): boolean {
 		return true;

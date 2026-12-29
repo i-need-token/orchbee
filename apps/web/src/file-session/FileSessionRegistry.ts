@@ -14,7 +14,8 @@ interface HeldSession {
 
 /**
  * The Client's file sessions, one per Workspace and one per terminal a File Bar follows. The first
- * hold opens a session and the last release closes it, so files that nothing shows have none.
+ * hold opens a session and the last release closes it, so files that nothing shows or remembers have
+ * none.
  */
 export class FileSessionRegistry {
 	private readonly held = new Map<string, HeldSession>();
@@ -27,6 +28,14 @@ export class FileSessionRegistry {
 	/** What each session offers. */
 	public get capabilities(): ReadonlySet<FileCapability> {
 		return this.port.capabilities;
+	}
+
+	/**
+	 * The folder a Workspace's files stand in now, as the Session states it; null for one without a
+	 * folder, and for a terminal, whose folder only the machine that runs it knows.
+	 */
+	public folderOf(id: string): string | null {
+		return this.port.folderOf(id);
 	}
 
 	/** Whether the Session still has a Workspace, or a terminal given by its Presentation. */

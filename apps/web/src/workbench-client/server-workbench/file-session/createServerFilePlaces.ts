@@ -28,9 +28,19 @@ export function createServerFilePlaces(
 	returns: ServerMachineReturns = NO_RETURNS,
 ): ServerFilePlaces {
 	return {
-		machineOf: (id) =>
-			workspaceMachine(session.snapshot, id) ??
-			findServerPresentationPlacement(session.snapshot, id),
+		folderOf: (id) => {
+			const placed = placeWorkspace(session.snapshot, id);
+			// The Server roots the Workspace's File Bar where these stand.
+			return placed?.directory === undefined
+				? null
+				: (placed.workspace.terminalDirectory ?? placed.directory.path);
+		},
+		machineOf: (id) => {
+			const placed = placeWorkspace(session.snapshot, id);
+			return placed === null
+				? findServerPresentationPlacement(session.snapshot, id)
+				: (placed.directory?.machine ?? LOCAL);
+		},
 		returnsOf: (machine) => returns.returnsOf(machine),
 		subscribe: (listener) => {
 			const unpublished = session.subscribe(() => listener());
@@ -43,8 +53,17 @@ export function createServerFilePlaces(
 	};
 }
 
-function workspaceMachine(snapshot: WorkbenchSnapshot, workspaceId: string): string | null {
-	const { directories, workspaces } = snapshot.navigation;
+type WorkbenchNavigation = WorkbenchSnapshot['navigation'];
+
+/** A Workspace with its primary Directory, which one without files does not have; null for no such. */
+function placeWorkspace(
+	{ navigation }: WorkbenchSnapshot,
+	workspaceId: string,
+): {
+	readonly directory: WorkbenchNavigation['directories'][number] | undefined;
+	readonly workspace: WorkbenchNavigation['workspaces'][number];
+} | null {
+	const { directories, workspaces } = navigation;
 	const workspace = workspaces.find((each) => each.workspaceId === workspaceId);
 	if (workspace === undefined) return null;
 	const { primaryDirectoryId } = workspace;
@@ -52,5 +71,5 @@ function workspaceMachine(snapshot: WorkbenchSnapshot, workspaceId: string): str
 		primaryDirectoryId === null
 			? undefined
 			: directories.find((each) => each.directoryId === primaryDirectoryId);
-	return directory?.machine ?? LOCAL;
+	return { directory, workspace };
 }

@@ -44,6 +44,35 @@ export interface ScmResource {
 
 export type ScmResourceGroups = Readonly<Record<ScmGroupId, readonly ScmResource[]>>;
 
+function sameResource(one: ScmResource, other: ScmResource | undefined): boolean {
+	return (
+		one.path === other?.path &&
+		one.status === other.status &&
+		one.original === other.original &&
+		one.submodule === other.submodule
+	);
+}
+
+/**
+ * The groups read now, with each group that lists what it did before as the object it was, so that
+ * what goes by a group's identity sees only what changed; the groups before where none did.
+ */
+export function keepSameGroups(
+	before: ScmResourceGroups | null,
+	now: ScmResourceGroups,
+): ScmResourceGroups {
+	if (before === null) return now;
+	const keep = (group: ScmGroupId): readonly ScmResource[] => {
+		const were = before[group];
+		const are = now[group];
+		const same =
+			were.length === are.length && are.every((each, index) => sameResource(each, were[index]));
+		return same ? were : are;
+	};
+	const kept = { index: keep('index'), merge: keep('merge'), workingTree: keep('workingTree') };
+	return SCM_GROUP_IDS.every((group) => kept[group] === before[group]) ? before : kept;
+}
+
 /** The theme color of a decoration: VS Code's `gitDecoration.*ResourceForeground` roles. */
 export type ScmStatusColor =
 	| 'added'

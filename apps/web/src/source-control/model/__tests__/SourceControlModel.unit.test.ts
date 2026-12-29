@@ -93,7 +93,7 @@ function sourceControl(port: MemoryFileSessionPort) {
 }
 
 function modelOf(session: FileWorkspaceSession): SourceControlModel {
-	return new SourceControlModel({
+	const model = new SourceControlModel({
 		closed: new ScmClosedRepositories(undefined),
 		compareNames: (one, other) => one.localeCompare(other),
 		memory: {
@@ -106,6 +106,8 @@ function modelOf(session: FileWorkspaceSession): SourceControlModel {
 		statusText: (status) => status,
 		storage: undefined,
 	});
+	model.wake();
+	return model;
 }
 
 /**

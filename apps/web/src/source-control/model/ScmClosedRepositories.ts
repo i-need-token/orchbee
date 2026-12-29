@@ -10,9 +10,11 @@ const REMEMBERED_WORKSPACES = 50;
 /**
  * The repositories closed in each Workspace, which Source Control's view and its count of changes
  * leave out until Reopen Closed Repositories, as VS Code's do. A Workspace's are read from this
- * device as they are first asked for, and kept there as they change.
+ * device as they are first asked for on the machine that holds its files, and kept there as they
+ * change.
  */
 export class ScmClosedRepositories {
+	/** By the Workspace and its machine, where the same path is another repository. */
 	readonly #closed = new Map<string, ReadonlySet<string>>();
 	readonly #listeners = new Set<() => void>();
 	readonly #storage: FileRecordStorage | undefined;
@@ -23,7 +25,7 @@ export class ScmClosedRepositories {
 
 	/** A Workspace's closed repositories in closing order. */
 	of(workspaceId: string): ReadonlySet<string> {
-		let closed = this.#closed.get(workspaceId);
+		let closed = this.#closed.get(this.#key(workspaceId));
 		if (closed === undefined) {
 			closed = new Set(readSourceControlClosed(this.#storage, workspaceId));
 			this.#remember(workspaceId, closed);
@@ -52,8 +54,12 @@ export class ScmClosedRepositories {
 		};
 	};
 
+	#key(workspaceId: string): string {
+		return `${workspaceId} ${this.#storage?.scopeOf(workspaceId).machine ?? ''}`;
+	}
+
 	#remember(workspaceId: string, closed: ReadonlySet<string>): void {
-		this.#closed.set(workspaceId, closed);
+		this.#closed.set(this.#key(workspaceId), closed);
 		for (const remembered of this.#closed.keys()) {
 			if (this.#closed.size <= REMEMBERED_WORKSPACES) break;
 			this.#closed.delete(remembered);

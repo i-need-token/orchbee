@@ -93,6 +93,39 @@ function itemKey(item: ScmGraphItem): string {
 	}
 }
 
+/** What a commit's row or a node's draws of its entry; the hash in its key stands for the rest. */
+function drawingOf({ commit, comparison, names, row }: ScmGraphEntry): string {
+	return JSON.stringify([commit?.refs, comparison, names, row]);
+}
+
+function drawsTheSame(one: ScmGraphItem, other: ScmGraphItem): boolean {
+	if (one.kind === 'entry' && other.kind === 'entry') {
+		return drawingOf(one.entry) === drawingOf(other.entry);
+	}
+	return (
+		one.kind === 'more' &&
+		other.kind === 'more' &&
+		JSON.stringify(one.lanes) === JSON.stringify(other.lanes)
+	);
+}
+
+/**
+ * The top-level rows read now, with each that draws what it did before as the object it was, which
+ * the list leaves alone; the rows before where nothing changed.
+ */
+export function keepSameScmGraphRows(
+	before: readonly ScmGraphItem[],
+	now: readonly ScmGraphItem[],
+): readonly ScmGraphItem[] {
+	const were = new Map(before.map((item) => [itemKey(item), item]));
+	const kept = now.map((item) => {
+		const was = were.get(itemKey(item));
+		return was !== undefined && drawsTheSame(was, item) ? was : item;
+	});
+	const same = kept.length === before.length && kept.every((item, index) => item === before[index]);
+	return same ? before : kept;
+}
+
 /** A folder's rows: its folders, then its files. */
 function folderItems(
 	{ files, folders }: FileFolderEntries<GitCommitChange>,
@@ -135,12 +168,33 @@ function changeItems(
 		}));
 }
 
-/** The graph's source: its entries, and under each the files it changed, read when it expands. */
+/**
+ * The graph's source: its entries, and under each the files it changed, read when it expands. An
+ * entry lists the same rows for the same changes, which the list leaves alone.
+ */
 export function scmGraphSource({
 	changes,
 	options,
 	rows,
 }: ScmGraphSource): VirtualTreeSource<string, ScmGraphItem> {
+	const listed = new WeakMap<
+		ScmGraphEntry,
+		{
+			readonly changes: readonly GitCommitChange[];
+			readonly items: ScmGraphItem[];
+			/** How they are listed. */
+			readonly way: string;
+		}
+	>();
+	const list = (entry: ScmGraphEntry, read: readonly GitCommitChange[]): ScmGraphItem[] => {
+		const { mode, separator } = options();
+		const way = `${mode}${separator}`;
+		const before = listed.get(entry);
+		if (before?.changes === read && before.way === way) return before.items;
+		const items = changeItems(entry, read, options());
+		listed.set(entry, { changes: read, items, way });
+		return items;
+	};
 	return {
 		children: (item, signal) => {
 			switch (item.kind) {
@@ -148,10 +202,8 @@ export function scmGraphSource({
 					return rows();
 				case 'entry': {
 					const { entry } = item;
-					const listed = changes(entry, signal);
-					return 'then' in listed
-						? listed.then((read) => changeItems(entry, read, options()))
-						: changeItems(entry, listed, options());
+					const read = changes(entry, signal);
+					return 'then' in read ? read.then((answer) => list(entry, answer)) : list(entry, read);
 				}
 				case 'folder':
 					return item.children;

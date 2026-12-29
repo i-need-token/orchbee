@@ -8,9 +8,9 @@ import {
 	type GitPort,
 } from '../../file-session';
 import { scmFileDecorations, type ScmFileDecoration } from './scmFileDecorations';
-import type { ScmIncomingStatus } from './ScmIncomingChanges';
+import type { ScmIncomingChanges, ScmIncomingPaths, ScmIncomingStatus } from './ScmIncomingChanges';
 import { scmIncomingChangesOf } from './scmIncomingChangesOf';
-import type { ScmRepositoryState } from './ScmWorkspace';
+import type { ScmRepositoryState, ScmWorkspace } from './ScmWorkspace';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 
 /** What Git decorates on the row of one path. */
@@ -87,8 +87,13 @@ function firstAtOrAfter(orders: readonly string[], order: string): number {
  * about them together, and keeps the answers until a `.gitignore` changes, records are lost, or
  * the repositories change, when it asks again about the rows that show, which keep their color
  * until the new answer.
+ *
+ * They follow the session while anyone has them awake. Between, they stay as they were, which rows
+ * draw at once as they show again, until what changed meanwhile is read.
  */
 export class ScmPathDecorations {
+	/** Paths whose answer in `#ignored` holds. */
+	readonly #answered = new Set<string>();
 	readonly #listeners = new Set<() => void>();
 	/** The changes that color their folders, in tree order, beside their decorations. */
 	#bubbling: readonly string[] = [];
@@ -99,15 +104,16 @@ export class ScmPathDecorations {
 	readonly #checking = new Set<string>();
 	/** Each changed path's decoration, as the status spells the path. */
 	#decorations: ReadonlyMap<string, ScmFileDecoration> = new Map();
-	#disposed = false;
 	readonly #git: GitPort;
 	/** The repositories' state the table was last built from, so that only a change builds it again. */
 	#decorated: readonly DecoratedRepository[] = [];
-	/** Git's answer for each path asked about, as the row spells it. */
-	readonly #ignored = new Map<string, boolean>();
+	/** The paths Git ignores of those asked about, as the row spells them. */
+	readonly #ignored = new Set<string>();
 	/** What the upstreams did to each path they changed, by its key. */
 	#incoming: ReadonlyMap<string, ScmIncomingStatus> = new Map();
-	readonly #incomingChanges: ReturnType<typeof scmIncomingChangesOf>;
+	readonly #incomingChanges: ScmIncomingChanges;
+	/** The paths `#incoming` was made of. */
+	#incomingPaths: ScmIncomingPaths | null = null;
 	/** Each changed path's decoration by its key. */
 	#own: ReadonlyMap<string, ScmFileDecoration> = new Map();
 	/** Shown paths waiting to be asked about. */
@@ -115,29 +121,34 @@ export class ScmPathDecorations {
 	/** The repositories' paths, innermost first, once the first summary names them. */
 	#repositories: readonly string[] | null = null;
 	#rules: FilePathRules | null = null;
+	readonly #session: FileWorkspaceSession;
 	/** How many rows show each path. */
 	readonly #shown = new Map<string, number>();
 	#timer: ReturnType<typeof setTimeout> | null = null;
-	readonly #unobserve: () => void;
-	readonly #unsubscribeIncoming: () => void;
-	readonly #unsubscribeRoot: () => void;
+	/** Ends following the session; none while nobody has them awake. */
+	#unsubscribes: readonly (() => void)[] = [];
+	#uses = 0;
 	#version = 0;
+	readonly #workspace: ScmWorkspace;
 
 	constructor(session: FileWorkspaceSession) {
+		this.#session = session;
 		this.#git = session.git;
 		this.#incomingChanges = scmIncomingChangesOf(session.git);
-		const workspace = scmWorkspaceOf(session.git);
-		const follow = (): void => {
-			const { repositories, summary } = workspace.state;
-			if (summary !== null) {
-				this.#onRepositories(summary.repositories.map(({ repository }) => repository));
-			}
-			this.#onStatus(repositories);
+		this.#workspace = scmWorkspaceOf(session.git);
+	}
+
+	/** Has them follow the session until every call it returned ran. */
+	wake(): () => void {
+		this.#uses += 1;
+		if (this.#uses === 1) this.#start();
+		let awake = true;
+		return () => {
+			if (!awake) return;
+			awake = false;
+			this.#uses -= 1;
+			if (this.#uses === 0) this.#stop();
 		};
-		this.#unobserve = workspace.observe(follow, { status: true });
-		this.#unsubscribeIncoming = this.#incomingChanges.subscribe(() => this.#onIncoming());
-		this.#unsubscribeRoot = session.subscribe((event) => this.#onRoot(event));
-		follow();
 	}
 
 	/** Counts the changes of the decorations, which rows draw from. */
@@ -159,7 +170,7 @@ export class ScmPathDecorations {
 		const key = filePathKey(path, rules);
 		const own = this.#own.get(key) ?? null;
 		const descendant = directory ? this.#descendantOf(key, rules) : null;
-		const ignored = this.#ignored.get(path) === true;
+		const ignored = this.#ignored.has(path);
 		const incoming = this.#incoming.get(key) ?? null;
 		if (own === null && descendant === null && incoming === null && !ignored) return UNDECORATED;
 		return { descendant, ignored, incoming, own };
@@ -171,7 +182,7 @@ export class ScmPathDecorations {
 	 */
 	show(path: string): () => void {
 		this.#shown.set(path, (this.#shown.get(path) ?? 0) + 1);
-		if (!this.#ignored.has(path)) this.#ask(path);
+		if (!this.#answered.has(path)) this.#ask(path);
 		let shown = true;
 		return () => {
 			if (!shown) return;
@@ -182,16 +193,37 @@ export class ScmPathDecorations {
 		};
 	}
 
-	dispose(): void {
-		if (this.#disposed) return;
-		this.#disposed = true;
-		this.#unobserve();
-		this.#unsubscribeIncoming();
-		this.#unsubscribeRoot();
+	#start(): void {
+		this.#unsubscribes = [
+			this.#workspace.observe(() => this.#onWorkspace(), { status: true }),
+			this.#incomingChanges.subscribe(() => this.#onIncoming()),
+			this.#session.subscribe((event) => this.#onRoot(event)),
+		];
+		this.#onWorkspace();
+		// What was read meanwhile for another view is told to nobody again.
+		if (this.#incomingChanges.paths !== this.#incomingPaths) this.#onIncoming();
+		for (const path of this.#shown.keys()) if (!this.#answered.has(path)) this.#ask(path);
+	}
+
+	/** What Git ignores is asked again as they wake; the names it grays keep their color till then. */
+	#stop(): void {
+		for (const unsubscribe of this.#unsubscribes) unsubscribe();
+		this.#unsubscribes = [];
 		this.#abortChecks();
 		if (this.#timer !== null) clearTimeout(this.#timer);
 		this.#timer = null;
-		this.#listeners.clear();
+		this.#pending.clear();
+		this.#answered.clear();
+	}
+
+	#onWorkspace(): void {
+		const { repositories, summary } = this.#workspace.state;
+		if (summary !== null) {
+			this.#onRepositories(summary.repositories.map(({ repository }) => repository));
+		}
+		this.#onStatus(repositories);
+		// A question that waited for the repositories.
+		if (this.#timer === null) this.#schedule();
 	}
 
 	#descendantOf(key: string, rules: FilePathRules): ScmFileDecoration | null {
@@ -230,7 +262,8 @@ export class ScmPathDecorations {
 		const rules = this.#rules;
 		if (rules === null) return;
 		const incoming = new Map<string, ScmIncomingStatus>();
-		for (const [path, status] of this.#incomingChanges.paths) {
+		this.#incomingPaths = this.#incomingChanges.paths;
+		for (const [path, status] of this.#incomingPaths) {
 			incoming.set(filePathKey(path, rules), status);
 		}
 		this.#incoming = incoming;
@@ -242,10 +275,7 @@ export class ScmPathDecorations {
 		const sorted = [...paths].sort((one, other) => other.length - one.length);
 		const previous = this.#repositories;
 		this.#repositories = sorted;
-		if (previous === null) {
-			this.#schedule();
-			return;
-		}
+		if (previous === null) return;
 		const changed =
 			previous.length !== sorted.length || sorted.some((path) => !previous.includes(path));
 		if (changed) this.#askAgain();
@@ -300,7 +330,7 @@ export class ScmPathDecorations {
 
 	/** Queues a shown path for the next question; each new one puts the question off again. */
 	#ask(path: string): void {
-		if (this.#disposed || this.#pending.has(path) || this.#checking.has(path)) return;
+		if (this.#uses === 0 || this.#pending.has(path) || this.#checking.has(path)) return;
 		this.#pending.add(path);
 		this.#schedule();
 	}
@@ -308,14 +338,15 @@ export class ScmPathDecorations {
 	/** Forgets the answers, and asks again about the rows that show, which keep theirs till then. */
 	#askAgain(): void {
 		this.#abortChecks();
-		for (const path of this.#ignored.keys()) {
+		this.#answered.clear();
+		for (const path of this.#ignored) {
 			if (!this.#shown.has(path)) this.#ignored.delete(path);
 		}
 		for (const path of this.#shown.keys()) this.#ask(path);
 	}
 
 	#schedule(): void {
-		if (this.#disposed || this.#pending.size === 0) return;
+		if (this.#pending.size === 0) return;
 		if (this.#timer !== null) clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => {
 			this.#timer = null;
@@ -327,8 +358,8 @@ export class ScmPathDecorations {
 	#check(): void {
 		const rules = this.#rules;
 		const repositories = this.#repositories;
-		// The first snapshot and summary ask again for what is pending.
-		if (rules === null || repositories === null) return;
+		// The next snapshot or summary asks again for what is pending.
+		if (rules === null || repositories === null || this.#workspace.state.outdated) return;
 		const asked = new Map<string, string[]>();
 		let answered = false;
 		for (const path of this.#pending) {
@@ -384,9 +415,11 @@ export class ScmPathDecorations {
 
 	/** Keeps Git's answer for a path; true when it changes what the row draws. */
 	#answer(path: string, ignored: boolean): boolean {
-		const previous = this.#ignored.get(path) === true;
-		this.#ignored.set(path, ignored);
-		return previous !== ignored;
+		const changed = this.#ignored.has(path) !== ignored;
+		this.#answered.add(path);
+		if (ignored) this.#ignored.add(path);
+		else this.#ignored.delete(path);
+		return changed;
 	}
 
 	#abortChecks(): void {
@@ -396,7 +429,6 @@ export class ScmPathDecorations {
 	}
 
 	#publish(): void {
-		if (this.#disposed) return;
 		this.#version += 1;
 		for (const listener of this.#listeners) listener();
 	}

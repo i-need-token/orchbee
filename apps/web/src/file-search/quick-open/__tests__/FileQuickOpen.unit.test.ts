@@ -112,6 +112,7 @@ function machine() {
 	const stated: string[] = [];
 	const watched: FileSessionPort = {
 		capabilities: port.capabilities,
+		folderOf: (id) => port.folderOf(id),
 		has: () => true,
 		machineOf: () => 'local',
 		session: null,

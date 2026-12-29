@@ -16,10 +16,8 @@ import type {
 	DesktopLocalFileHost,
 	FileRecordStorage,
 	FileResource,
-	FileWorkspaceSession,
 	GitRepositorySummary,
 } from '../file-session';
-import type { UserSettingsControl } from '../user-settings';
 import {
 	ViewSectionSash,
 	ViewSectionTool,
@@ -49,7 +47,7 @@ import {
 } from './constants/scm-rows';
 import { useGitClientFocus } from './hooks/useGitClientFocus';
 import { useScmActiveChange } from './hooks/useScmActiveChange';
-import { useScmActiveRepository } from './hooks/useScmActiveRepository';
+import { useScmActiveFile } from './hooks/useScmActiveFile';
 import { useScmChangeDrag } from './hooks/useScmChangeDrag';
 import { useScmChangeNavigationLabel } from './hooks/useScmChangeNavigationLabel';
 import { useScmChangeRowRenderer } from './hooks/useScmChangeRowRenderer';
@@ -63,12 +61,12 @@ import { useScmSections } from './hooks/useScmSections';
 import { useScmTreeMenu } from './hooks/useScmTreeMenu';
 import { useSourceControlActions } from './hooks/useSourceControlActions';
 import { useSourceControlFocus } from './hooks/useSourceControlFocus';
-import { useSourceControlModel } from './hooks/useSourceControlModel';
+import { useSourceControlState } from './hooks/useSourceControlState';
 import { useTreeRowCount } from './hooks/useTreeRowCount';
 import type { ScmGitCommand } from './model/scm-git-command';
 import { scmRepositoryKind } from './model/scm-repository-parents';
 import { scmActivity } from './model/scmActivity';
-import type { ScmClosedRepositories } from './model/ScmClosedRepositories';
+import { scmProgress } from './model/scmProgress';
 import {
 	scmCheckoutItem,
 	scmRepositoryNames,
@@ -77,8 +75,8 @@ import {
 } from './model/scm-repository-row';
 import type { ScmTreeItem } from './model/scm-tree';
 import type { SourceControlState } from './model/SourceControlModel';
+import type { SourceControlPlace } from './model/SourceControlPlace';
 import { scmWelcomeItems } from './model/scmWelcomeItems';
-import { showsScmProgress } from './model/showsScmProgress';
 import type { SourceControlFocus } from './types/source-control-focus';
 import type {
 	SourceControlGitSessions,
@@ -103,8 +101,6 @@ interface SourceControlProps {
 	 * repository the Graph shows; null where it shows no file.
 	 */
 	readonly activeSide: FileChangeSide | null;
-	/** The repositories closed in each Workspace, which the view leaves out, as the count does. */
-	readonly closed: ScmClosedRepositories;
 	/** The sessions whose Git asks this window, which operations keep while they run. */
 	readonly gitSessions: SourceControlGitSessions;
 	/** This computer's file manager, where a file's row reveals it; null where it cannot. */
@@ -113,6 +109,8 @@ interface SourceControlProps {
 	readonly notifications: SourceControlNotifications;
 	/** Opens a page in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
+	/** What the view shows of the active Workspace's files; null while there are none to show. */
+	readonly place: SourceControlPlace | null;
 	/** Which platform's keys and clicks the trees answer to. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where staging asks about merge conflicts. */
@@ -123,13 +121,9 @@ interface SourceControlProps {
 	readonly ref?: Ref<SourceControlFocus> | undefined;
 	/** Shows the Explorer with a file selected. */
 	readonly revealInExplorer: (resource: FileResource) => void;
-	/** The active Workspace's file session; null while there is none to show. */
-	readonly session: FileWorkspaceSession | null;
-	/** The user's settings, the Git ones read and answered into; without them those keep defaults. */
-	readonly settings?: UserSettingsControl | undefined;
 	/** Whether the view shows now, rather than waiting behind another. */
 	readonly shown: boolean;
-	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
+	/** Where the sections and Git's answers are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
 	/** The surface the lists stand on, which their sticky rows paint. */
 	readonly surface: VirtualTreeSurface;
@@ -231,24 +225,23 @@ function useRepositoryRenderer(
  * and the groups of changed files, as a list or a tree. Its Graph draws the history of one
  * repository. Its Repositories section, which VS Code hides until it is asked for, shows from the
  * sections' menus and lists every repository with submodules and linked worktrees below the
- * repository they belong to. While no repository shows, VS Code's welcome says why.
+ * repository they belong to. While no repository shows, VS Code's welcome says why. A place it shows
+ * again is as it was left in its first frame, and what changed meanwhile then changes in place.
  */
 export function SourceControl({
 	actionRuntime,
 	actionScope,
 	activeSide,
-	closed,
 	gitSessions,
 	localFileHost,
 	notifications,
 	openExternal,
+	place,
 	platform,
 	questions,
 	quickInput,
 	ref,
 	revealInExplorer,
-	session,
-	settings,
 	shown,
 	storage,
 	surface,
@@ -262,7 +255,9 @@ export function SourceControl({
 	const repositoriesTree = React.useRef<HTMLDivElement>(null);
 	const changesTree = React.useRef<HTMLDivElement>(null);
 	const graphTree = React.useRef<HTMLDivElement>(null);
-	const { model, state } = useSourceControlModel({ closed, session, settings, storage });
+	const model = place?.model ?? null;
+	const session = model?.session ?? null;
+	const state = useSourceControlState(model);
 	const repositoryRows = useTreeRowCount(model?.repositories ?? null);
 	useGitClientFocus(session?.git ?? null);
 	const scope = React.useMemo(
@@ -335,7 +330,7 @@ export function SourceControl({
 	});
 	const repositoriesCollapsed = useScmRepositoriesCollapsed(model);
 	const sashes = useScmSashes({ changesTree, graphTree, repositoriesTree, resize, sections });
-	const activeRepository = useScmActiveRepository({
+	useScmActiveFile({
 		activeFile: activeSide?.kind === 'file' ? activeSide.resource : null,
 		model,
 		state,
@@ -509,7 +504,7 @@ export function SourceControl({
 		const root = rootReference.current;
 		if (root !== null && !root.contains(root.ownerDocument.activeElement)) focusTracking.focus();
 	}, [focusTracking, sections.repositoriesVisible]);
-	if (model === null || state === null) {
+	if (place === null || model === null || state === null) {
 		return (
 			<div
 				className={styles['root']}
@@ -519,11 +514,18 @@ export function SourceControl({
 			/>
 		);
 	}
-	const busy = state.activity.size > 0 || state.repositories.some(showsScmProgress);
+	const progress = scmProgress(state);
+	const progressBar =
+		progress === 'none' ? null : (
+			<ViewProgress
+				label={intl.formatMessage(sourceControlMessages.progress)}
+				late={progress === 'late'}
+			/>
+		);
 	if (welcome.length > 0) {
 		return (
 			<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
-				{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
+				{progressBar}
 				<ScmWelcome
 					items={welcome}
 					os={state.rules?.os ?? null}
@@ -544,7 +546,7 @@ export function SourceControl({
 	const viewsOf = (id: string): ViewSectionViews => ({ id, toggles });
 	return (
 		<div className={styles['root']} data-slot='source-control' ref={rootReference} tabIndex={-1}>
-			{busy ? <ViewProgress label={intl.formatMessage(sourceControlMessages.progress)} /> : null}
+			{progressBar}
 			{repositoriesVisible ? (
 				<>
 					<ScmSection
@@ -653,9 +655,9 @@ export function SourceControl({
 			{graphOffered ? (
 				<ScmGraphSection
 					actionScope={scope}
-					activeRepository={activeRepository}
 					collapsed={graphCollapsed}
 					gitCommands={gitCommands}
+					graph={place.graph}
 					height={changesCollapsed ? null : graphSize}
 					model={model}
 					notifications={notifications}
@@ -665,7 +667,6 @@ export function SourceControl({
 					runtime={actionRuntime}
 					shown={shown}
 					state={state}
-					storage={storage}
 					surface={surface}
 					treeReference={graphTree}
 					views={viewsOf('graph')}

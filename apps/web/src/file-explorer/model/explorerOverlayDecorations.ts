@@ -2,7 +2,7 @@ import { fileExplorerMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { FileOverlayGitDecorations } from '../../file-overlay';
 import type { FileWorkspaceSession } from '../../file-session';
-import { followScmPathDecorations, type ScmPathDecorations } from '../../source-control';
+import { scmPathDecorationsOf } from '../../source-control';
 import {
 	explorerChangePart,
 	explorerGitParts,
@@ -17,28 +17,18 @@ export function explorerOverlayDecorations(
 	session: FileWorkspaceSession,
 	intl: IntlShape,
 ): FileOverlayGitDecorations {
-	let followed: {
-		readonly decorations: ScmPathDecorations;
-		readonly release: () => void;
-		uses: number;
-	} | null = null;
-	const follow = (start: (decorations: ScmPathDecorations) => () => void): (() => void) => {
-		followed ??= { ...followScmPathDecorations(session), uses: 0 };
-		const following = followed;
-		following.uses += 1;
-		const stop = start(following.decorations);
+	const decorations = scmPathDecorationsOf(session);
+	const follow = (start: () => () => void): (() => void) => {
+		const rest = decorations.wake();
+		const stop = start();
 		return () => {
 			stop();
-			following.uses -= 1;
-			if (following.uses > 0) return;
-			following.release();
-			followed = null;
+			rest();
 		};
 	};
 	return {
 		decorationOf: (path, folder = false) => {
-			const decoration = followed?.decorations.decorationOf(path, folder);
-			if (decoration === undefined) return null;
+			const decoration = decorations.decorationOf(path, folder);
 			const { descendant, own } = decoration;
 			// A submodule is a folder, which no tab shows.
 			const hidden = own?.color === 'submodule' && !folder;
@@ -50,8 +40,8 @@ export function explorerOverlayDecorations(
 			const below = intl.formatMessage(fileExplorerMessages.containsEmphasizedItems);
 			return { below: true, color, letter: '', tooltip: below };
 		},
-		show: (path) => follow((decorations) => decorations.show(path)),
-		subscribe: (listener) => follow((decorations) => decorations.subscribe(listener)),
-		version: () => followed?.decorations.version ?? 0,
+		show: (path) => follow(() => decorations.show(path)),
+		subscribe: (listener) => follow(() => decorations.subscribe(listener)),
+		version: () => decorations.version,
 	};
 }

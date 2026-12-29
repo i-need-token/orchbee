@@ -1,25 +1,17 @@
 import * as React from 'react';
 
 import type { FileWorkspaceSession } from '../../file-session';
-import { followScmPathDecorations } from '../model/followScmPathDecorations';
+import { scmPathDecorationsOf } from '../model/scm-session-decorations';
 import type { ScmPathDecorations } from '../model/ScmPathDecorations';
 
 /**
  * The Git decorations of the session it is given, which follow its status while the caller is
- * mounted; null without a session and before the first effect. Another session brings its own.
+ * mounted and start as they last were; null without a session.
  */
 export function useScmPathDecorations(
 	session: FileWorkspaceSession | null,
 ): ScmPathDecorations | null {
-	const [decorations, setDecorations] = React.useState<ScmPathDecorations | null>(null);
-	React.useEffect(() => {
-		if (session === null) return undefined;
-		const followed = followScmPathDecorations(session);
-		setDecorations(followed.decorations);
-		return () => {
-			setDecorations(null);
-			followed.release();
-		};
-	}, [session]);
+	const decorations = session === null ? null : scmPathDecorationsOf(session);
+	React.useLayoutEffect(() => decorations?.wake(), [decorations]);
 	return decorations;
 }

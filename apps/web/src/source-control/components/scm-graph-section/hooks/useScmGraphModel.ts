@@ -2,67 +2,40 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { FileError, FileRecordStorage } from '../../../../file-session';
-import { ScmGraphModel, type ScmGraphState } from '../../../graph/ScmGraphModel';
-import type { SourceControlModel } from '../../../model/SourceControlModel';
+import type { FileError, FileWorkspaceSession } from '../../../../file-session';
+import type { ScmGraphModel, ScmGraphState } from '../../../graph/ScmGraphModel';
 import type { SourceControlNotifications } from '../../../types/source-control-ports';
 import { tellGitFailure } from '../../../utils/tellGitFailure';
 
-function subscribeToNothing(): () => void {
-	return () => undefined;
-}
-
 interface UseScmGraphModelOptions {
-	/** The repository last used, whose graph shows unless the person chose another. */
-	readonly activeRepository: string | null;
+	readonly graph: ScmGraphModel;
 	readonly notifications: SourceControlNotifications;
+	readonly session: FileWorkspaceSession;
 	/** Whether the section shows its rows. */
 	readonly shown: boolean;
-	readonly sourceControl: SourceControlModel;
-	readonly storage: FileRecordStorage | undefined;
 }
 
 interface ScmGraphView {
-	/** The model while the section shows its rows; null before it is built. */
+	/** The model while the section shows its rows. */
 	readonly model: ScmGraphModel | null;
 	readonly state: ScmGraphState | null;
 }
 
-/** The Graph of Source Control's repositories while its section shows its rows. */
+/**
+ * The Graph of Source Control's repositories, which follows them while its section shows its rows
+ * and starts as the section last showed it.
+ */
 export function useScmGraphModel({
-	activeRepository,
+	graph,
 	notifications,
+	session,
 	shown,
-	sourceControl,
-	storage,
 }: UseScmGraphModelOptions): ScmGraphView {
 	const intl = useOrchbeeIntl();
-	const [model, setModel] = React.useState<ScmGraphModel | null>(null);
-	const active = React.useRef(activeRepository);
 	const onFailed = useMemoizedFn((error: FileError) => {
-		tellGitFailure(notifications, intl, sourceControl.session, error);
+		tellGitFailure(notifications, intl, session, error);
 	});
-	React.useEffect(() => {
-		active.current = activeRepository;
-		model?.setActive(activeRepository);
-	}, [activeRepository, model]);
-	React.useEffect(() => {
-		if (!shown) return undefined;
-		const built = new ScmGraphModel({
-			active: active.current,
-			onFailed,
-			sourceControl,
-			storage,
-		});
-		setModel(built);
-		return () => {
-			setModel(null);
-			built.dispose();
-		};
-	}, [onFailed, shown, sourceControl, storage]);
-	const state = React.useSyncExternalStore(
-		model === null ? subscribeToNothing : model.subscribe,
-		() => model?.state ?? null,
-	);
-	return { model, state };
+	React.useLayoutEffect(() => (shown ? graph.wake(onFailed) : undefined), [graph, onFailed, shown]);
+	const state = React.useSyncExternalStore(graph.subscribe, () => graph.state);
+	return shown ? { model: graph, state } : { model: null, state: null };
 }

@@ -189,6 +189,10 @@ class FakePlaces implements ServerFilePlaces {
 	returns = 0;
 	readonly #listeners = new Set<() => void>();
 
+	folderOf(): string | null {
+		return null;
+	}
+
 	machineOf(id: string): string | null {
 		return this.closed.has(id) ? null : this.machine;
 	}

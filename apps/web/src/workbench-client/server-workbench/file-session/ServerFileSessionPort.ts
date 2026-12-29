@@ -13,6 +13,11 @@ export interface ServerMachineReturns {
 /** Where the Session's Workspaces keep their files, which each Workspace's session follows. */
 export interface ServerFilePlaces extends ServerMachineReturns {
 	/**
+	 * The folder a Workspace's files stand in: its first terminal's on its machine, or its primary
+	 * Directory; null for one without a Directory and for what is no Workspace, such as a terminal.
+	 */
+	folderOf(id: string): string | null;
+	/**
 	 * The machine that holds a Workspace's primary Directory, `local` for this computer and for a
 	 * Workspace without one, or the machine that runs a terminal, given by its Presentation; null for
 	 * a Workspace or terminal the Session does not have.
@@ -80,6 +85,10 @@ export class ServerFileSessionPort implements FileSessionPort {
 			if ((session.terminal ?? session.workspaceId) === id) return session.machine;
 		}
 		return THIS_COMPUTER;
+	}
+
+	folderOf(id: string): string | null {
+		return this.#places.folderOf(id);
 	}
 
 	has(id: string): boolean {

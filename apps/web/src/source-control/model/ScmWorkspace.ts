@@ -6,7 +6,7 @@ import type {
 	GitSummary,
 } from '../../file-session';
 import { applyScmChange, type ScmRanChange } from './applyScmChange';
-import { scmResourceGroups, type ScmResourceGroups } from './scm-resource';
+import { keepSameGroups, scmResourceGroups, type ScmResourceGroups } from './scm-resource';
 
 /** One repository with the groups of its latest read status. */
 export interface ScmRepositoryState {
@@ -58,6 +58,9 @@ interface Observer {
 /** How many repositories read status pages at once, as VS Code opens at most five at a time. */
 const MAXIMUM_CONCURRENT_LOADS = 5;
 
+/** How long a service that starts again may take to find the repositories there were. */
+const DISCOVERY_MILLISECONDS = 2000;
+
 const EMPTY_STATE: ScmWorkspaceState = { outdated: false, repositories: [], summary: null };
 const NO_CHANGES: readonly RanChange[] = [];
 
@@ -89,6 +92,16 @@ function countedSummary(load: StatusLoad, summary: GitRepositorySummary): GitRep
 	return load.counted.to;
 }
 
+/** Whether a summary may only say that the service has yet to look for repositories. */
+function namesNothing({ candidates, git, repositories, unsafe }: GitSummary): boolean {
+	return (
+		git.state === 'ok' &&
+		repositories.length === 0 &&
+		candidates.length === 0 &&
+		unsafe.length === 0
+	);
+}
+
 /**
  * Source Control for one Workspace's session. It follows the summary while anyone observes it,
  * and reads each displayed repository's status pages at the summary's revision while an observer
@@ -96,8 +109,14 @@ function countedSummary(load: StatusLoad, summary: GitRepositorySummary): GitRep
  * replaces a read in progress, a stale one waits for the summary that follows, and the previous
  * groups stay until the new ones are whole. What a change run here did shows as soon as it ran,
  * until a status read after it is whole.
+ *
+ * What it knew stays for whoever observes it next, and through a gap: each repository as it was,
+ * until the service has read its status again, and rows that turn out the same are the same objects.
  */
 export class ScmWorkspace {
+	/** A summary that names no repository, held back while the service may still look for them. */
+	#discovering: { summary: GitSummary; readonly timer: ReturnType<typeof setTimeout> } | null =
+		null;
 	/** Counts the gaps, which void what was known of revisions before them. */
 	#gaps = 0;
 	readonly #git: GitPort;
@@ -107,6 +126,8 @@ export class ScmWorkspace {
 	#queue: string[] = [];
 	#running = 0;
 	#state: ScmWorkspaceState = EMPTY_STATE;
+	/** The latest summary as it came, by whose revisions the pages are read. */
+	#summary: GitSummary | null = null;
 	#unsubscribe: (() => void) | null = null;
 
 	constructor(git: GitPort) {
@@ -124,31 +145,38 @@ export class ScmWorkspace {
 	observe(listener: () => void, options: { readonly status: boolean }): () => void {
 		const observer: Observer = { listener, status: options.status };
 		this.#observers.add(observer);
-		this.#unsubscribe ??= this.#git.subscribe((event) => {
-			if (event.kind === 'gap') {
-				// A restarted service counts revisions afresh: reads in progress are void, and every
-				// repository is read again at the next summary, its rows shown until then.
-				this.#gaps += 1;
-				this.#outdated = true;
-				for (const load of this.#loads.values()) {
-					load.changes = NO_CHANGES;
-					load.counted = null;
-					load.loaded = null;
-				}
-				this.#stopLoads();
-				return;
-			}
-			this.#summarize(event.summary);
-		});
+		this.#unsubscribe ??= this.#follow();
 		this.#schedule();
 		return () => {
 			if (!this.#observers.delete(observer)) return;
 			if (this.#observers.size === 0) {
 				this.#unsubscribe?.();
 				this.#unsubscribe = null;
-			}
-			if (!this.#wantsStatus()) this.#stopLoads();
+				// Whoever observes it next gets a new stream, maybe of a service that started since.
+				this.#lose();
+			} else if (!this.#wantsStatus()) this.#stopLoads();
 		};
+	}
+
+	/**
+	 * Forgets all it knows, as of files that turned out to be another place's, and reads the place
+	 * they are in now as for the first time.
+	 */
+	forget(): void {
+		this.#gaps += 1;
+		this.#stopDiscovering();
+		this.#outdated = false;
+		this.#summary = null;
+		this.#state = EMPTY_STATE;
+		this.#stopLoads();
+		this.#loads.clear();
+		if (this.#unsubscribe !== null) {
+			// A new follower is told the summary of now again, or the first one of the new place.
+			const unfollow = this.#unsubscribe;
+			this.#unsubscribe = this.#follow();
+			unfollow();
+		}
+		for (const observer of this.#observers) observer.listener();
 	}
 
 	/**
@@ -176,12 +204,71 @@ export class ScmWorkspace {
 		};
 	}
 
+	#follow(): () => void {
+		return this.#git.subscribe((event) => {
+			if (event.kind === 'gap') this.#lose();
+			else this.#summarize(event.summary);
+		});
+	}
+
 	#wantsStatus(): boolean {
 		for (const observer of this.#observers) if (observer.status) return true;
 		return false;
 	}
 
+	/**
+	 * Records were lost: a restarted service counts revisions afresh, so reads in progress are void and
+	 * every repository is read again at the next summary, its rows shown until then.
+	 */
+	#lose(): void {
+		this.#gaps += 1;
+		this.#outdated = true;
+		this.#stopDiscovering();
+		for (const load of this.#loads.values()) {
+			load.changes = NO_CHANGES;
+			load.counted = null;
+			load.loaded = null;
+		}
+		this.#stopLoads();
+	}
+
+	/**
+	 * Takes a summary. After a gap, one that names no repository where there were some waits, as a
+	 * service that starts again sends one before it looks for them.
+	 */
 	#summarize(summary: GitSummary): void {
+		const known = this.#state.summary?.repositories.length ?? 0;
+		if (!this.#outdated || known === 0 || !namesNothing(summary)) {
+			this.#take(summary);
+		} else if (this.#discovering === null) {
+			const timer = setTimeout(() => {
+				if (this.#discovering !== null) this.#take(this.#discovering.summary);
+			}, DISCOVERY_MILLISECONDS);
+			this.#discovering = { summary, timer };
+		} else {
+			this.#discovering.summary = summary;
+		}
+	}
+
+	#stopDiscovering(): void {
+		if (this.#discovering !== null) clearTimeout(this.#discovering.timer);
+		this.#discovering = null;
+	}
+
+	/** A summary whose repositories without a status yet are as they were last known. */
+	#bridge(summary: GitSummary): GitSummary {
+		const known = new Map(
+			this.#state.summary?.repositories.map((each) => [each.repository, each]) ?? [],
+		);
+		const repositories = summary.repositories.map((each) =>
+			each.warm ? each : (known.get(each.repository) ?? each),
+		);
+		const bridged = repositories.some((each, index) => each !== summary.repositories[index]);
+		return bridged ? { ...summary, repositories } : summary;
+	}
+
+	#take(summary: GitSummary): void {
+		this.#stopDiscovering();
 		const displayed = new Set(summary.repositories.map(({ repository }) => repository));
 		for (const [repository, load] of this.#loads) {
 			if (displayed.has(repository)) continue;
@@ -193,14 +280,15 @@ export class ScmWorkspace {
 		}
 		this.#queue = this.#queue.filter((repository) => displayed.has(repository));
 		this.#outdated = false;
-		this.#publish(summary);
+		this.#summary = summary;
+		this.#publish(this.#bridge(summary));
 		this.#schedule();
 	}
 
 	/** Queues a read for each displayed repository whose status is newer than its rows. */
 	#schedule(): void {
-		const summary = this.#state.summary;
-		if (summary === null || !this.#wantsStatus()) return;
+		const summary = this.#summary;
+		if (summary === null || this.#outdated || !this.#wantsStatus()) return;
 		for (const repository of summary.repositories) {
 			// A repository whose status was never read has no pages yet.
 			if (!repository.warm) continue;
@@ -246,7 +334,7 @@ export class ScmWorkspace {
 					// A status from before a change leaves it to be shown still.
 					load.changes = load.changes.filter((ran) => ran.revision >= revision);
 					load.counted = null;
-					load.read = scmResourceGroups(result.entries);
+					load.read = keepSameGroups(load.groups, scmResourceGroups(result.entries));
 					load.groups = applied(load.read, load.changes);
 					load.loaded = revision;
 				}

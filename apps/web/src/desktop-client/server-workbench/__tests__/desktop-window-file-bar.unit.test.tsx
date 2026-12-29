@@ -270,7 +270,7 @@ describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10
 		expect(width()).toBe(310);
 	});
 
-	it('holds the file session of the active Workspace once the File Bar has shown it, hidden or not', async () => {
+	it('opens a file session for a Workspace once the File Bar shows it, and keeps it while hidden', async () => {
 		const composed = await composeWindow();
 		await composed.toggleFileBar();
 		expect(composed.fileSessions.openWorkspaces()).toEqual([fixtureWorkspaceId(1)]);
@@ -286,9 +286,9 @@ describe('the Desktop window composition', { timeout: FILE_BAR_LOAD_TIMEOUT + 10
 				workspaceId: fixtureWorkspaceId(2),
 			});
 		});
-		expect(composed.fileSessions.openWorkspaces()).toEqual([]);
+		expect(composed.fileSessions.openWorkspaces()).not.toContain(fixtureWorkspaceId(2));
 
 		await composed.toggleFileBar();
-		expect(composed.fileSessions.openWorkspaces()).toEqual([fixtureWorkspaceId(2)]);
+		expect(composed.fileSessions.openWorkspaces()).toContain(fixtureWorkspaceId(2));
 	});
 });

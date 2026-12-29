@@ -408,6 +408,7 @@ export class TreeViewport<K, T> {
 		switch (event.kind) {
 			case 'rows':
 				if (this.heights !== null) this.spliceHeights(this.heights, event.splices);
+				this.holdPlace();
 				break;
 			case 'reveal':
 				this.reveal(event);
@@ -422,6 +423,25 @@ export class TreeViewport<K, T> {
 		}
 		this.update();
 	};
+
+	/**
+	 * Keeps the first row in sight that is still there where it showed, as rows above it come and go. A
+	 * list at its top shows what comes first, and an operation that scrolled chose its own place.
+	 */
+	private holdPlace(): void {
+		const { model } = this;
+		const { offset } = this.geometry;
+		if (offset === 0 || model.scrollTop !== offset) return;
+		const inSight = this.slots
+			.filter((shown) => shown !== null)
+			.sort((one, other) => one.index - other.index);
+		for (const { row, top } of inSight) {
+			const index = model.indexOf(row.key);
+			if (index < 0) continue;
+			model.setScrollTop(Math.max(0, offset + this.rowTop(index) - top));
+			return;
+		}
+	}
 
 	/**
 	 * VS Code's tree reveal: the row at `relativeTop` of the view, or scrolled just into sight, below

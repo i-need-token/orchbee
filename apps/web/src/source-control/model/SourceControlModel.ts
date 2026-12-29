@@ -2,6 +2,7 @@ import type { FileChangeSide } from '../../file-overlay';
 import type {
 	FilePathRules,
 	FileRecordStorage,
+	FileResource,
 	FileRoot,
 	FileRootEvent,
 	FileWorkspaceSession,
@@ -57,11 +58,11 @@ import {
 
 type ChangesViewState = ReturnType<VirtualTreeModel<string, ScmTreeItem>['viewState']>;
 
-/** What one Workspace's Source Control keeps while the view is away. */
+/** What one Workspace's Source Control keeps for as long as the window, whichever model shows it. */
 export interface ScmViewMemory {
 	/** Where the Changes tree was: expansion, focus, selection and scroll. */
 	changes: ChangesViewState | null;
-	/** The repositories displayed, the ones discovered later after those before them. */
+	/** The repositories displayed last, the ones discovered later after those before them. */
 	discovered: readonly string[];
 	/** Each repository's commit input. */
 	readonly inputs: ScmCommitInputs;
@@ -104,6 +105,12 @@ const IDLE: ScmLocalActivity = {
 
 /** Everything the Source Control view draws from, apart from its two trees. */
 export interface SourceControlState {
+	/**
+	 * The repository last used, as VS Code's active repository: that of the file the overlay shows, or
+	 * of the row focused here, whichever changed last. Focus counts only in a repository that Changes
+	 * shows, and goes to the first of those once it shows that one no longer.
+	 */
+	readonly active: string | null;
 	/** What this window runs in each repository; a repository missing here runs nothing. */
 	readonly activity: ReadonlyMap<string, ScmLocalActivity>;
 	/** How many repositories are closed in the Workspace. */
@@ -142,6 +149,9 @@ interface SourceControlModelOptions {
 /** The repositories list's input; repository paths are never empty. */
 const REPOSITORIES_INPUT = '';
 
+/** About how many bytes a change takes with its row, as measured. */
+const CHANGE_BYTES = 750;
+
 function gitSettings(control: UserSettingsControl | undefined): ScmGitSettings {
 	const snapshot = control?.getSnapshot().snapshot ?? null;
 	return {
@@ -159,6 +169,21 @@ function sameSettings(one: ScmGitSettings, other: ScmGitSettings): boolean {
 	);
 }
 
+function sameRoot(one: FileRoot | null, other: FileRoot): boolean {
+	if (one === null || one.state === 'none' || other.state === 'none') {
+		return one?.state === other.state;
+	}
+	return one.state === other.state && one.path === other.path;
+}
+
+function sameRules(one: FilePathRules | null, other: FilePathRules | null): boolean {
+	return (
+		one?.caseSensitive === other?.caseSensitive &&
+		one?.os === other?.os &&
+		one?.separator === other?.separator
+	);
+}
+
 function repositoryPath({ summary }: ScmRepositoryState): string {
 	return summary.repository;
 }
@@ -167,18 +192,31 @@ function sameItems<Item>(one: readonly Item[], other: readonly Item[]): boolean 
 	return one.length === other.length && one.every((item, index) => item === other[index]);
 }
 
+function sameRemotes(one: readonly GitRemote[] | undefined, other: readonly GitRemote[]): boolean {
+	return (
+		one?.length === other.length &&
+		one.every(({ fetchUrl, name, pushUrl }, index) => {
+			const remote = other[index];
+			return name === remote?.name && fetchUrl === remote.fetchUrl && pushUrl === remote.pushUrl;
+		})
+	);
+}
+
 /** What a repository's remotes were read for: a new branch or upstream reads them again. */
 function remotesKey({ head, upstream }: GitRepositorySummary): string {
 	return `${head.branch ?? ''}\n${upstream?.name ?? ''}`;
 }
 
 /**
- * Source Control for one Workspace's session while its view shows: the root and its path rules,
- * the summary with each displayed repository's rows, each repository's remotes for its sync
- * control and what its commit input starts with, the view mode and sort the Workspace remembers,
- * which repositories it has Changes show, and the Changes and Repositories trees, which refresh in
- * the task their data changes. Changes shows the repositories the Repositories tree selects, where
- * submodules and linked worktrees stand below the repository they belong to.
+ * Source Control for one Workspace's session: the root and its path rules, the summary with each
+ * displayed repository's rows, each repository's remotes for its sync control and what its commit
+ * input starts with, the view mode and sort the Workspace remembers, which repositories it has
+ * Changes show, and the Changes and Repositories trees, which refresh in the task their data
+ * changes. Changes shows the repositories the Repositories tree selects, where submodules and linked
+ * worktrees stand below the repository they belong to.
+ *
+ * It follows the session while it is awake. Between, it asks nothing of the session's machine and
+ * keeps what it showed, which shows at once as it wakes and gives way only to what changed since.
  */
 export class SourceControlModel {
 	readonly changes: VirtualTreeModel<string, ScmTreeItem>;
@@ -204,7 +242,16 @@ export class SourceControlModel {
 		{ readonly abort: AbortController; readonly revision: number }
 	>();
 	readonly #workspace: ScmWorkspace;
+	#awake = false;
+	/** The repositories displayed, the ones discovered later after those before them. */
+	#discovered: readonly string[];
 	#disposed = false;
+	/** The repository of the row focused last; null before one was. */
+	#focused: string | null = null;
+	/** The file the overlay showed last and its repository, which count as used once. */
+	#followedFile: string | null = null;
+	/** What the overlay's tab showed as the Changes tree last followed it, and how the tree listed it. */
+	#followedTab: string | null = null;
 	/** The repository each is shown under in the Repositories tree; one missing here is at the top. */
 	#parents: ReadonlyMap<string, string> = new Map();
 	/** Whether the Repositories tree changes because of the model, not the person. */
@@ -218,20 +265,19 @@ export class SourceControlModel {
 	/** The repositories the Changes tree last refreshed with. */
 	#shownVisible: readonly string[] = [];
 	#state: SourceControlState;
-	readonly #unobserve: () => void;
-	readonly #unsubscribeRoot: () => void;
-	readonly #unsubscribeSettings: () => void;
 
 	constructor(options: SourceControlModelOptions) {
 		this.#closed = options.closed;
 		this.compareNames = options.compareNames;
 		this.#memory = options.memory;
+		this.#discovered = options.memory.discovered;
 		this.session = options.session;
 		this.#settings = options.settings;
 		this.statusText = options.statusText;
 		this.#storage = options.storage;
 		this.#workspace = scmWorkspaceOf(options.session.git);
 		this.#state = {
+			active: null,
 			activity: new Map(),
 			closed: options.closed.of(options.session.workspaceId).size,
 			remotes: new Map(),
@@ -265,19 +311,62 @@ export class SourceControlModel {
 			},
 		});
 		this.repositories.subscribe((event) => {
+			if (this.repositories.focus !== null) this.#onFocus(this.repositories.focus);
 			if (this.#selecting) return;
 			if (event.kind === 'selection') this.#onSelection();
 			// Rows that show again hold no selection of their own.
 			else if (event.kind === 'rows') this.#select();
 		});
+		this.changes.subscribe(() => {
+			const index = this.changes.focus === null ? -1 : this.changes.indexOf(this.changes.focus);
+			if (index < 0) return;
+			const { element } = this.changes.rowAt(index);
+			if (element.kind !== 'workspace') this.#onFocus(element.repository);
+		});
 		const remembered = this.#memory.changes;
 		if (remembered !== null) void this.changes.restoreViewState(remembered);
-		this.#unobserve = this.#workspace.observe(() => this.#onWorkspace(), { status: true });
-		this.#unsubscribeRoot = options.session.subscribe((event) => this.#onRoot(event));
-		this.#unsubscribeSettings =
-			options.settings?.subscribe(() => this.#onSettings()) ?? (() => undefined);
+		this.#onWorkspace();
+	}
+
+	/** Follows the session until the call it returns; one view at a time has it awake. */
+	wake(): () => void {
+		this.#awake = true;
+		const unsubscribes = [
+			this.#workspace.observe(() => this.#onWorkspace(), { status: true }),
+			this.session.subscribe((event) => this.#onRoot(event)),
+			this.#settings?.subscribe(() => this.#onSettings()) ?? (() => undefined),
+		];
+		this.#recall();
+		this.#onSettings();
 		// What another view already read changes nothing the observer is told of.
 		this.#onWorkspace();
+		return () => {
+			if (unsubscribes.length === 0) return;
+			for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
+			this.#awake = false;
+			for (const { abort } of this.#remoteReads.values()) abort.abort();
+			this.#remoteReads.clear();
+			for (const { abort } of this.#templateReads.values()) abort.abort();
+			this.#templateReads.clear();
+			this.#memory.changes = this.changes.viewState();
+			this.#memory.discovered = this.#discovered;
+			this.#memory.inputs.save();
+		};
+	}
+
+	/** Whether it follows the session, so that its state is of now. */
+	get awake(): boolean {
+		return this.#awake;
+	}
+
+	/** About how many bytes the changes it lists take. */
+	get weight(): number {
+		const changes = this.#state.repositories.reduce(
+			(sum, { groups }) =>
+				SCM_GROUP_IDS.reduce((rows, group) => rows + (groups?.[group].length ?? 0), sum),
+			0,
+		);
+		return changes * CHANGE_BYTES;
 	}
 
 	/** The repository's commit input, which outlasts the view. */
@@ -385,13 +474,29 @@ export class SourceControlModel {
 	}
 
 	/**
+	 * The overlay shows a file, whose repository is the one last used then; null for one in none. The
+	 * same file says nothing new as the view shows again.
+	 */
+	followFile(file: FileResource | null, repository: string | null): void {
+		const followed = `${file?.key ?? ''}\n${repository ?? ''}`;
+		if (followed === this.#followedFile) return;
+		this.#followedFile = followed;
+		if (repository !== null) this.#use(repository);
+	}
+
+	/**
 	 * Selects and focuses the change that a tab showing `side` shows, and scrolls to it, as VS Code's
 	 * `scm.autoReveal` does: the last group's of the first repository that lists one, with what holds it
-	 * expanded. Nothing moves while the focused and selected rows are of it already.
+	 * expanded. Nothing moves while the focused and selected rows are of it already, nor again for a
+	 * tab the tree followed as it lists the changes now, which leaves the tree where the person did.
 	 */
-	async revealChange(side: FileChangeSide, signal: AbortSignal): Promise<void> {
-		const { rules, visible } = this.#state;
+	async followTab(side: FileChangeSide, signal: AbortSignal): Promise<void> {
+		const { rules, view, visible } = this.#state;
 		if (rules === null) return;
+		const listed = visible.filter(({ groups }) => groups !== null).map(repositoryPath);
+		const followed = JSON.stringify([side, view.mode, listed]);
+		if (followed === this.#followedTab) return;
+		this.#followedTab = followed;
 		const shows = (repository: string, resource: ScmResource): boolean =>
 			showsScmChange(side, resource, repository, rules);
 		const isOfIt = (key: string): boolean => {
@@ -410,7 +515,10 @@ export class SourceControlModel {
 				const own = keys.pop();
 				for (const key of keys) {
 					await this.changes.expand(key).catch(() => undefined);
-					if (signal.aborted || this.#disposed) return;
+					if (signal.aborted || this.#disposed) {
+						this.#followedTab = null;
+						return;
+					}
 				}
 				if (own === undefined || this.changes.indexOf(own) < 0) return;
 				this.changes.reveal(own);
@@ -463,17 +571,39 @@ export class SourceControlModel {
 	dispose(): void {
 		if (this.#disposed) return;
 		this.#disposed = true;
-		this.#memory.changes = this.changes.viewState();
-		this.#unobserve();
-		this.#unsubscribeRoot();
-		this.#unsubscribeSettings();
-		for (const { abort } of this.#remoteReads.values()) abort.abort();
-		this.#remoteReads.clear();
-		for (const { abort } of this.#templateReads.values()) abort.abort();
-		this.#templateReads.clear();
 		this.changes.dispose();
 		this.repositories.dispose();
 		this.#listeners.clear();
+	}
+
+	/** Takes up what the Workspace remembers, which another of its sessions may have changed since. */
+	#recall(): void {
+		if (this.#storage === undefined) return;
+		const { workspaceId } = this.session;
+		const previous = this.#state.view;
+		const view = readSourceControlViewState(this.#storage, workspaceId);
+		this.#state = {
+			...this.#state,
+			repositoriesView: readSourceControlRepositories(this.#storage, workspaceId),
+			selectionMode: readSourceControlSelectionMode(this.#storage),
+			view,
+		};
+		if (previous.mode === view.mode && previous.sortKey === view.sortKey) return;
+		void this.changes.refresh(null, { recursive: true });
+	}
+
+	#shows(repository: string): boolean {
+		return this.#state.visible.some(({ summary }) => summary.repository === repository);
+	}
+
+	#onFocus(repository: string): void {
+		if (repository === this.#focused || !this.#shows(repository)) return;
+		this.#focused = repository;
+		this.#use(repository);
+	}
+
+	#use(repository: string): void {
+		if (repository !== this.#state.active) this.#publish({ ...this.#state, active: repository });
 	}
 
 	#setView(view: ScmViewState): void {
@@ -545,9 +675,12 @@ export class SourceControlModel {
 		// An update carries the root only when it moved, appeared or went missing.
 		const root = event.root;
 		if (root === null) return;
-		const rules = event.kind === 'snapshot' ? event.rules : this.#state.rules;
-		const separatorChanged = rules?.separator !== this.#state.rules?.separator;
-		const state = { ...this.#state, root, rules };
+		const before = this.#state;
+		const rules = event.kind === 'snapshot' ? event.rules : before.rules;
+		// The snapshot of a session that is followed again mostly says what is known.
+		if (sameRoot(before.root, root) && sameRules(before.rules, rules)) return;
+		const separatorChanged = rules?.separator !== before.rules?.separator;
+		const state = { ...before, root, rules };
 		if (!separatorChanged) {
 			this.#publish(state);
 			return;
@@ -563,11 +696,14 @@ export class SourceControlModel {
 			({ summary }) => !closed.has(summary.repository),
 		);
 		const listed = displayed.map(repositoryPath);
-		const known = this.#memory.discovered.filter((each) => listed.includes(each));
-		this.#memory.discovered = [...known, ...listed.filter((each) => !known.includes(each))];
-		this.#readRemotes(displayed);
+		const known = this.#discovered.filter((each) => listed.includes(each));
+		this.#discovered = [...known, ...listed.filter((each) => !known.includes(each))];
 		this.#clearRebased(displayed);
-		this.#readTemplates(displayed);
+		// What is known from before a gap is read again once a summary says what it is now.
+		if (this.#awake && !workspace.outdated) {
+			this.#readRemotes(displayed);
+			this.#readTemplates(displayed);
+		}
 		this.#showRepositories({
 			...this.#state,
 			closed: closed.size,
@@ -585,7 +721,7 @@ export class SourceControlModel {
 		const states = new Map(state.repositories.map((each) => [repositoryPath(each), each]));
 		const statesOf = (paths: readonly string[]): readonly ScmRepositoryState[] =>
 			paths.flatMap((path) => states.get(path) ?? []);
-		const discovered = this.#memory.discovered.filter((each) => states.has(each));
+		const discovered = this.#discovered.filter((each) => states.has(each));
 		const sorted = sortScmRepositories(discovered, {
 			compareNames: this.compareNames,
 			separator: rules?.separator ?? '/',
@@ -624,6 +760,10 @@ export class SourceControlModel {
 		}
 		if (listChanged || visibleChanged) this.#select();
 		if (visibleChanged || rowsChanged) void this.changes.refresh(null, { recursive: true });
+		const [first] = shown;
+		if (this.#focused !== null && !this.#shows(this.#focused) && first !== undefined) {
+			this.#onFocus(first);
+		}
 	}
 
 	#onSettings(): void {
@@ -647,6 +787,9 @@ export class SourceControlModel {
 				.refs({ repository: summary.repository }, abort.signal)
 				.then((result) => {
 					if (abort.signal.aborted || result.kind === 'error') return;
+					if (sameRemotes(this.#state.remotes.get(summary.repository), result.value.remotes)) {
+						return;
+					}
 					const remotes = new Map(this.#state.remotes);
 					remotes.set(summary.repository, result.value.remotes);
 					this.#publish({ ...this.#state, remotes });

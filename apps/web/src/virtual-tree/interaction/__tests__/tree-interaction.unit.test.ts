@@ -99,6 +99,37 @@ function selected(model: VirtualTreeModel<string, Item>): string[] {
 	return [...model.selection].sort();
 }
 
+describe('a list whose rows change', () => {
+	it('keeps what is in sight where it shows, and at its top shows what comes first', async () => {
+		const items = Array.from({ length: 60 }, (_, index) => file(`${index}`));
+		const { model, viewport } = await openTree(items);
+		/** The first row in sight, and how far it is scrolled out. */
+		const first = () => ({
+			key: model.rowAt(Math.floor(viewport.scrollTop / 22)).key,
+			out: viewport.scrollTop % 22,
+		});
+		items.unshift(file('new 1'));
+		await model.refresh(null);
+		expect(first()).toEqual({ key: 'new 1', out: 0 });
+
+		viewport.scrollTo(300);
+		const before = first();
+		items.unshift(file('new 3'), file('new 2'));
+		await model.refresh(null);
+		expect(first()).toEqual(before);
+		items.splice(0, 8);
+		await model.refresh(null);
+		expect(first()).toEqual(before);
+
+		// Without it, the next one that is still there.
+		const index = items.findIndex(({ key }) => key === before.key);
+		const next = items[index + 1]?.key;
+		items.splice(index, 1);
+		await model.refresh(null);
+		expect(model.indexOf(next ?? '') * 22 - viewport.scrollTop).toBe(22 - before.out);
+	});
+});
+
 describe('tree keys', () => {
 	it('moves a page at a time: to the edge of the view first, then a view further, below the sticky rows', async () => {
 		const { model, press, viewport } = await openTree(

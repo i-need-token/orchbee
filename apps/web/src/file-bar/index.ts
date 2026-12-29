@@ -18,3 +18,4 @@ export type {
 	FileBarRowMenuEntry,
 	FileBarTerminals,
 } from './file-bar-contract';
+export type { FileBarPlace } from './FileBarPlaces';

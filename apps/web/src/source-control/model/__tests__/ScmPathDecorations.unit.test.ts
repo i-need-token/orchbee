@@ -59,6 +59,7 @@ async function decorated(
 	port.git.setStatus(root, 1, entries);
 	port.git.setSummary(WORKSPACE, summary(root));
 	const decorations = new ScmPathDecorations(port.open(WORKSPACE));
+	decorations.wake();
 	await settle();
 	return decorations;
 }
@@ -119,6 +120,7 @@ describe('ScmPathDecorations', () => {
 		const repositories = [{ ...repository('/w'), submodules }];
 		port.git.setSummary(WORKSPACE, { ...summary('/w'), repositories });
 		const decorations = new ScmPathDecorations(port.open(WORKSPACE));
+		decorations.wake();
 		await settle();
 
 		expect(shown(decorations, '/w/libs/x', true)).toEqual({ descendant: null, own: 'submodule' });
@@ -158,6 +160,7 @@ describe('ScmPathDecorations', () => {
 				},
 			},
 		});
+		const rest = decorations.wake();
 		await settle();
 
 		decorations.show('/w/build');
@@ -189,6 +192,6 @@ describe('ScmPathDecorations', () => {
 			false,
 			false,
 		]);
-		decorations.dispose();
+		rest();
 	});
 });

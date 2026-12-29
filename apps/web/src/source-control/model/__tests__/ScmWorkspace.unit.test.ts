@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
 	MemoryFileSessionPort,
@@ -82,6 +82,42 @@ const run = (
 		| { readonly op: 'discard' | 'stage' | 'unstage'; readonly paths: readonly string[] }
 		| { readonly op: 'clean'; readonly mode: 'trash'; readonly paths: readonly string[] },
 ) => runScmChange(git, { ...mutation, repository: '/w' }, NEVER);
+
+describe('what was known before the link was lost', () => {
+	it('shows until a service that starts again found the repositories, or that there are none', async () => {
+		vi.useFakeTimers();
+		onTestFinished(() => void vi.useRealTimers());
+		const { port, rows, status, workspace } = machine();
+		const nothing: GitSummary = {
+			candidates: [],
+			git: { state: 'ok', version: '2.47.1' },
+			repositories: [],
+			repositoriesTruncated: false,
+			unsafe: [],
+		};
+		workspace.observe(() => undefined, { status: true });
+		status(1, [entry('/w/a', '.M')]);
+		await vi.advanceTimersByTimeAsync(0);
+		const before = workspace.state.repositories[0]?.groups;
+		expect(rows()).toEqual(['modified /w/a']);
+
+		port.disconnect();
+		port.git.setSummary(WORKSPACE, nothing);
+		port.reconnect();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(rows()).toEqual(['modified /w/a']);
+		status(1, [entry('/w/a', '.M')]);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(workspace.state.outdated).toBe(false);
+		expect(workspace.state.repositories[0]?.groups).toBe(before);
+
+		port.disconnect();
+		port.git.setSummary(WORKSPACE, nothing);
+		port.reconnect();
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(workspace.state.repositories).toEqual([]);
+	});
+});
 
 describe('the rows of a change that ran', () => {
 	it('show what it did at once, and then what the status after it says', async () => {

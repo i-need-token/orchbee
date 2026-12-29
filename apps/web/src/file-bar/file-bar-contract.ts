@@ -29,6 +29,7 @@ import type {
 } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { FileBarViewId } from './file-bar-layout';
+import type { FileBarPlace, FileBarPlaces, FileBarPlacesOptions } from './FileBarPlaces';
 
 /** One row of the toggles row's menu. */
 export type FileBarRowMenuEntry =
@@ -140,6 +141,8 @@ export interface FileBarColumnProps {
 	readonly findInFolders: FileExplorerProps['findInFolders'];
 	/** Opens a file in the shown Workspace's overlay, where the views open their files. */
 	readonly openFile: FileExplorerProps['openFile'];
+	/** What the views show of the active Workspace's files; null while there are none to show. */
+	readonly place: FileBarPlace | null;
 	/** Which platform's keys the views answer to, as VS Code's lists do on it. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** The window's modal dialog, where the views ask what VS Code asks in one. */
@@ -167,12 +170,7 @@ export interface FileBarColumnProps {
 	 * and hiding the File Bar.
 	 */
 	readonly rowMenu: (sections: readonly FileBarRowMenuEntry[]) => readonly FileBarRowMenuEntry[];
-	/** The active Workspace's file session the File Bar holds; null while it holds none. */
-	readonly session: FileWorkspaceSession | null;
-	/**
-	 * The user's settings, which the Explorer and Source Control read and answer into; without them
-	 * they keep defaults.
-	 */
+	/** The user's settings, which the Explorer reads and answers into; without them it keeps defaults. */
 	readonly settings: UserSettingsControl | undefined;
 	/** The keys that run an Action now, which the views' context menus show beside their commands. */
 	readonly shortcutLabelForAction: FileExplorerProps['shortcutLabelForAction'];
@@ -231,6 +229,8 @@ export interface FileBarGitSessionProps {
 export interface FileBarModule {
 	/** What Git's blame says of an editor's current line, which the overlay's info row starts with. */
 	readonly Blame: typeof ScmBlame;
+	/** What the views show and showed last, which the Workbench keeps for as long as the window. */
+	readonly createPlaces: (options: FileBarPlacesOptions) => FileBarPlaces;
 	/** A window's Search view, which the Workbench has follow the session the File Bar holds. */
 	readonly createSearchViews: (options: Omit<SearchViewsOptions, 'changedFiles'>) => SearchViews;
 	/** The column's content inside the Workbench's File Bar landmark, from its 36px row down. */

@@ -176,6 +176,7 @@ async function settle(): Promise<void> {
 
 /** The Workspace's files stay on this computer. */
 const HERE: ServerFilePlaces = {
+	folderOf: () => null,
 	machineOf: () => 'local',
 	returnsOf: () => 0,
 	subscribe: () => () => undefined,

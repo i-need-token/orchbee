@@ -99,6 +99,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		statusText: (status) => status,
 		storage: undefined,
 	});
+	model.wake();
 	await vi.waitFor(() => {
 		port.flush();
 		expect(model.state.repositories[0]?.groups?.workingTree).toHaveLength(2);

@@ -18,29 +18,37 @@ import type { ScmRemoteOperations } from '../model/ScmRemoteOperations';
 import { scmRemoteOperationsOf } from '../model/scmRemoteOperationsOf';
 import type { SourceControlModel } from '../model/SourceControlModel';
 import { scmGitHubRepositoryUrl } from '../utils/scmGitHubRepositoryUrl';
-import { layScmGraph, type ScmGraphColor, type ScmGraphRow } from './scm-graph-lanes';
 import {
-	scmGraphDecorations,
 	scmGraphHead,
 	scmGraphReference,
-	type ScmGraphDecoration,
 	type ScmGraphHead,
 	type ScmGraphReference,
 } from './scm-graph-references';
 import {
+	keepSameScmGraphRows,
 	SCM_GRAPH_INPUT,
 	scmGraphEntryKey,
 	scmGraphSource,
 	type ScmGraphEntry,
 	type ScmGraphItem,
 } from './scm-graph-tree';
+import { scmGraphEntries } from './scmGraphEntries';
 
 /** VS Code's `scm.graph.pageSize`. */
 const PAGE_SIZE = 50;
+/** The most commits a page holds, as the backend takes it. */
+const MAXIMUM_PAGE_SIZE = 1000;
 /** How many revisions one log walks from at most. */
 const MAXIMUM_REVISIONS = 256;
+/** How many repositories' graphs one Workspace keeps, the least recently shown going first. */
+const REMEMBERED_REPOSITORIES = 4;
 /** Where VS Code reveals the commit `HEAD` is on: in the middle. */
 const REVEALED_AT = 0.5;
+
+/** About how many bytes each takes with its row, as measured: a commit beside its message. */
+const COMMIT_BYTES = 1500;
+const FILE_BYTES = 800;
+const REFERENCE_BYTES = 200;
 
 /** What the Graph's section draws besides its rows. */
 export interface ScmGraphState {
@@ -60,15 +68,13 @@ export interface ScmGraphState {
 	readonly mode: ScmViewMode;
 	/** Whether the references moved without the rows following them. */
 	readonly outdated: boolean;
+	/** Whether nobody asked for the read that runs, which has rows to show meanwhile. */
+	readonly quiet: boolean;
 	/** The repository shown; null while there is none. */
 	readonly repository: string | null;
 }
 
 interface ScmGraphModelOptions {
-	/** The repository last used, which the Graph shows first. */
-	readonly active: string | null;
-	/** Hears a read of the history that failed. */
-	readonly onFailed: (error: FileError) => void;
 	readonly sourceControl: SourceControlModel;
 	readonly storage: FileRecordStorage | undefined;
 }
@@ -81,8 +87,12 @@ interface LoadedGraph {
 	/** The references it starts from. */
 	readonly filter: readonly ScmGraphReference[];
 	readonly head: ScmGraphHead;
+	/** The filter the Workspace keeps, which chose them; undefined for VS Code's Auto. */
+	readonly kept: ScmGraphFilter | undefined;
 	readonly mergeBase: string | null;
 	readonly query: ScmGraphQuery;
+	/** The repository's references as it was loaded for them. */
+	readonly references: ReadReferences;
 	readonly repository: string;
 }
 
@@ -94,6 +104,24 @@ interface ScmGraphQuery {
 
 interface ReadReferences extends GitRefs {
 	readonly head: ScmGraphHead;
+}
+
+/** What the Graph knows of one repository, with the list that shows it. */
+interface RepositoryGraph {
+	/** Whether it is from before the Graph last came to show it, so what moved since comes in place. */
+	away: boolean;
+	/** The files each opened commit or node changed, by the commits they are between. */
+	readonly changes: Map<string, readonly GitCommitChange[]>;
+	/** The status at which the history could not be read, which a newer one tries again. */
+	failed: GitRepositorySummary | null;
+	loaded: LoadedGraph | null;
+	/** The references as last read; null where the next load is to read them. */
+	references: ReadReferences | null;
+	rows: readonly ScmGraphItem[];
+	/** The status its references were last read at; null where they are to be read. */
+	seen: GitRepositorySummary | null;
+	state: ScmGraphState;
+	readonly tree: VirtualTreeModel<string, ScmGraphItem>;
 }
 
 const NO_HEAD: ScmGraphHead = { base: null, current: null, remote: null };
@@ -127,167 +155,80 @@ function sameStatus(one: GitRepositorySummary, other: GitRepositorySummary): boo
 	);
 }
 
-/** The entries of the history loaded, in the order and lanes VS Code's graph gives them. */
-function entriesOf({
-	commits,
-	filter,
-	head: { base, current, remote },
-	mergeBase,
-	repository,
-}: LoadedGraph): readonly ScmGraphEntry[] {
-	const colors = new Map<string, ScmGraphColor | null>();
-	if (current !== null) {
-		colors.set(current.id, 'current');
-		if (remote !== null) colors.set(remote.id, 'remote');
-		if (base !== null) colors.set(base.id, 'base');
-	}
-	for (const { id } of filter) if (!colors.has(id)) colors.set(id, null);
-	const tip = (
-		reference: ScmGraphReference | null,
-	): { readonly commit: string; readonly id: string } | null => {
-		if (reference === null || reference.commit === null) return null;
-		return { commit: reference.commit, id: reference.id };
-	};
-	const shown = (reference: ScmGraphReference | null): boolean =>
-		reference !== null && filter.some(({ id }) => id === reference.id);
-	const rows = layScmGraph<ScmGraphDecoration>({
-		base,
-		colors,
-		commits: commits.map(({ commit, parents, refs }) => ({
-			id: commit,
-			parents,
-			references: scmGraphDecorations(commit, refs),
-		})),
-		current: tip(current),
-		incoming: shown(remote),
-		mergeBase,
-		outgoing: shown(current),
-		remote: tip(remote),
-	});
-	const commitsById = new Map(commits.map((commit) => [commit.commit, commit]));
-	return rows.flatMap((row) =>
-		entryOf(row, commitsById, { current, mergeBase, remote, repository }),
-	);
+/** Commits with those after them, some of which history that moved between two pages may repeat. */
+function continued(
+	commits: readonly GitLogCommit[],
+	next: readonly GitLogCommit[],
+): readonly GitLogCommit[] {
+	const known = new Set(commits.map(({ commit }) => commit));
+	return [...commits, ...next.filter(({ commit }) => !known.has(commit))];
 }
 
-function entryOf(
-	row: ScmGraphRow<ScmGraphDecoration>,
-	commits: ReadonlyMap<string, GitLogCommit>,
-	{
-		current,
-		mergeBase,
-		remote,
-		repository,
-	}: Pick<ScmGraphHead, 'current' | 'remote'> & Pick<LoadedGraph, 'mergeBase' | 'repository'>,
-): readonly ScmGraphEntry[] {
-	if (row.kind === 'commit' || row.kind === 'head') {
-		const commit = commits.get(row.id);
-		if (commit === undefined) return [];
-		const comparison = { from: commit.parents[0] ?? null, to: commit.commit };
-		return [{ commit, comparison, names: null, repository, row }];
-	}
-	const [from, to] = row.kind === 'incoming' ? [current, remote] : [remote, current];
-	if (from === null || to === null || to.commit === null) return [];
-	return [
-		{
-			commit: null,
-			comparison: { from: mergeBase, to: to.commit },
-			names: { from: from.name, to: to.name },
-			repository,
-			row,
-		},
-	];
+/** What names the changes between an entry's commits. */
+function changesId({ comparison: { from, to } }: ScmGraphEntry): string {
+	return `${from ?? ''}\0${to}`;
 }
 
 /**
- * The Graph of one Workspace's Source Control while its section shows: the repository it shows, the
- * references it starts from, and the history loaded so far with the files each commit changed. It
- * loads the history again from its start when the references moved, and scrolls to the top, as VS
- * Code's graph does.
+ * The Graph of one Workspace's Source Control: the repository it shows, the references it starts
+ * from, and the history loaded so far with the files each commit changed. It loads the history again
+ * from its start when the references moved, and scrolls to the top, as VS Code's graph does.
+ *
+ * It follows Source Control while it is awake, as its section shows its rows. Between, and for the
+ * repositories it showed before, it keeps what it read and where its list was: that shows at once as
+ * it comes back, and what moved meanwhile then changes only the rows it moved, with the list where
+ * it is.
  */
 export class ScmGraphModel {
-	readonly tree: VirtualTreeModel<string, ScmGraphItem>;
-	readonly #changes = new Map<string, readonly GitCommitChange[]>();
+	readonly #graphs = new Map<string | null, RepositoryGraph>();
 	readonly #listeners = new Set<() => void>();
 	readonly #operations: ScmRemoteOperations;
 	readonly #options: ScmGraphModelOptions;
-	/** The repository last used, which the Graph shows unless the person chose another. */
-	#active: string | null;
+	#awake = false;
 	/** Whether a background fetch of the repository shown ended since the references were read. */
 	#background = false;
-	/** A look at the references runs, or should run again once it ends. */
-	#checking: 'again' | 'idle' | 'running' = 'idle';
 	/** The repository the person chose; null for the one last used. */
 	#chosen: string | null = null;
-	readonly #disposing = new AbortController();
-	/** The status at which the history could not be read, which a newer one tries again. */
-	#failed: GitRepositorySummary | null = null;
-	#loaded: LoadedGraph | null = null;
+	#disposed = false;
+	/** The graph shown. */
+	#graph: RepositoryGraph;
+	/** The look at the references that runs, and whether it should run again once it ends. */
+	#looking: { again: boolean; readonly controller: AbortController } | null = null;
+	/** Hears a read that failed, while awake. */
+	#onFailed: ((error: FileError) => void) | null = null;
 	/** Stops the read of the history that runs; null while none does. */
 	#read: AbortController | null = null;
 	/** Settles once the read that runs does. */
 	#reads: Promise<void> = Promise.resolve();
-	#references: ReadReferences | null = null;
-	#rows: readonly ScmGraphItem[] = NO_ROWS;
-	/** The status of the repository shown that its references were last read at. */
-	#seen: GitRepositorySummary | null = null;
-	#state: ScmGraphState;
-	readonly #unsubscribe: () => void;
 	#view: ScmGraphViewState;
 
 	constructor(options: ScmGraphModelOptions) {
 		const { sourceControl, storage } = options;
-		this.#active = options.active;
 		this.#options = options;
-		this.#view = readSourceControlGraphState(storage, sourceControl.session.workspaceId);
-		this.#state = {
-			busy: false,
-			currentShown: false,
-			empty: false,
-			filter: null,
-			gitHub: null,
-			head: NO_HEAD,
-			loadingMore: false,
-			mode: this.#view.mode,
-			outdated: false,
-			repository: null,
-		};
-		this.tree = new VirtualTreeModel({
-			expandedByDefault: ({ kind }) => kind === 'folder',
-			input: SCM_GRAPH_INPUT,
-			source: scmGraphSource({
-				changes: (entry, signal) => this.#changesOf(entry, signal),
-				options: () => ({
-					compareNames: sourceControl.compareNames,
-					mode: this.#state.mode,
-					separator: sourceControl.state.rules?.separator ?? '/',
-				}),
-				rows: () => this.#rows,
-			}),
-		});
 		this.#operations = scmRemoteOperationsOf(sourceControl.session.git);
-		const unsubscribe = [
-			sourceControl.subscribe(() => this.#follow()),
-			// What a background fetch moved is looked for as it ends, before anything else moves more.
-			this.#operations.subscribe((repository) => {
-				if (repository !== this.#state.repository) return;
-				this.#background = true;
-				void this.#check();
-			}),
-		];
-		this.#unsubscribe = () => {
-			for (const each of unsubscribe) each();
-		};
+		this.#view = readSourceControlGraphState(storage, sourceControl.session.workspaceId);
+		this.#graph = this.#graphOf(null);
 		this.#follow();
 	}
 
 	get state(): ScmGraphState {
-		return this.#state;
+		return this.#graph.state;
 	}
 
-	/** The repository the person chose; null while the Graph follows the one last used. */
-	get chosen(): string | null {
-		return this.#chosen;
+	/** The rows of the repository shown; each repository has a list of its own. */
+	get tree(): VirtualTreeModel<string, ScmGraphItem> {
+		return this.#graph.tree;
+	}
+
+	/** About how many bytes what it holds takes: commits, the files read of them, and references. */
+	get weight(): number {
+		let weight = 0;
+		for (const { changes, loaded } of this.#graphs.values()) {
+			for (const { message } of loaded?.commits ?? []) weight += COMMIT_BYTES + message.length;
+			weight += (loaded?.references.refs.length ?? 0) * REFERENCE_BYTES;
+			for (const files of changes.values()) weight += files.length * FILE_BYTES;
+		}
+		return weight;
 	}
 
 	readonly subscribe = (listener: () => void): (() => void) => {
@@ -297,18 +238,40 @@ export class ScmGraphModel {
 		};
 	};
 
+	/**
+	 * Follows Source Control until the call it returns, one section at a time; `onFailed` hears a read
+	 * that failed.
+	 */
+	wake(onFailed: (error: FileError) => void): () => void {
+		const { sourceControl } = this.#options;
+		const unsubscribes = [
+			sourceControl.subscribe(() => this.#follow()),
+			// What a background fetch moved is looked for as it ends, before anything else moves more.
+			this.#operations.subscribe((repository) => {
+				if (repository !== this.state.repository) return;
+				this.#background = true;
+				void this.#check();
+			}),
+		];
+		this.#awake = true;
+		this.#onFailed = onFailed;
+		this.#recall();
+		this.#follow();
+		return () => {
+			if (unsubscribes.length === 0) return;
+			for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
+			this.#awake = false;
+			this.#onFailed = null;
+			this.#stop();
+		};
+	}
+
 	/** The commit or node known by the key; null once it left the graph. */
 	entry(key: string): ScmGraphEntry | null {
-		for (const item of this.#rows) {
+		for (const item of this.#graph.rows) {
 			if (item.kind === 'entry' && scmGraphEntryKey(item.entry) === key) return item.entry;
 		}
 		return null;
-	}
-
-	/** The repository last used, as VS Code's active repository. */
-	setActive(repository: string | null): void {
-		this.#active = repository;
-		this.#follow();
 	}
 
 	/** Shows a repository; null for the one last used. */
@@ -319,7 +282,7 @@ export class ScmGraphModel {
 
 	/** Shows other references of the repository shown, which the Workspace remembers. */
 	setFilter(filter: ScmGraphFilter | 'auto'): void {
-		const { repository } = this.#state;
+		const { repository } = this.state;
 		if (repository === null) return;
 		this.#keepFilter(repository, filter);
 		void this.#load();
@@ -327,15 +290,14 @@ export class ScmGraphModel {
 
 	/** View as List or View as Tree, which the Workspace remembers. */
 	setMode(mode: ScmViewMode): void {
-		if (this.#state.mode === mode) return;
+		if (this.#view.mode === mode) return;
 		this.#keep({ ...this.#view, mode });
-		this.#publish({ mode });
-		void this.tree.refresh(null, { recursive: true });
+		this.#listAsKept();
 	}
 
 	/** Loads the history again from its start, as far as one page. */
 	refresh(): Promise<void> {
-		this.#references = null;
+		this.#graph.references = null;
 		return this.#load();
 	}
 
@@ -347,121 +309,224 @@ export class ScmGraphModel {
 	/** Shows the commit `HEAD` is on, loading the history as far as it. */
 	async revealCurrent(): Promise<void> {
 		await this.#reads;
-		const { current } = this.#state.head;
+		const { current } = this.state.head;
 		const commit = current?.commit ?? null;
-		if (commit === null || !this.#state.currentShown) return;
+		if (commit === null || !this.state.currentShown) return;
 		if (this.#reveal(commit)) return;
 		await this.#loadPages((commits) => commits.some((each) => each.commit === commit));
 		this.#reveal(commit);
 	}
 
 	dispose(): void {
-		if (this.#disposing.signal.aborted) return;
-		this.#disposing.abort();
-		this.#read?.abort();
-		this.#unsubscribe();
+		if (this.#disposed) return;
+		this.#disposed = true;
+		this.#stop();
 		this.#listeners.clear();
-		this.tree.dispose();
+		for (const { tree } of this.#graphs.values()) tree.dispose();
 	}
 
 	/** Follows Source Control: the repository shown, and its status, which its references move with. */
 	#follow(): void {
-		if (this.#disposing.signal.aborted) return;
-		const summaries = this.#options.sourceControl.state.repositories.map(({ summary }) => summary);
+		if (this.#disposed) return;
+		const { sourceControl } = this.#options;
+		const { active, workspace } = sourceControl.state;
+		const summaries = sourceControl.state.repositories.map(({ summary }) => summary);
 		const find = (repository: string | null): GitRepositorySummary | null =>
 			summaries.find((summary) => summary.repository === repository) ?? null;
 		if (this.#chosen !== null && find(this.#chosen) === null) {
 			this.#chosen = summaries[0]?.repository ?? null;
 		}
-		const shown = find(this.#chosen) ?? find(this.#active) ?? summaries[0] ?? null;
+		const shown = find(this.#chosen) ?? find(active) ?? summaries[0] ?? null;
 		const repository = shown?.repository ?? null;
-		if (repository !== this.#state.repository) this.#show(repository);
+		if (repository !== this.state.repository) this.#show(repository);
+		if (!this.#awake || !sourceControl.awake) return;
+		const graph = this.#graph;
+		if (workspace.outdated) {
+			// What it knows is from before records were lost, as if it came back now.
+			graph.away = true;
+			graph.seen = null;
+			return;
+		}
+		// A repository that closed would open again as another one.
+		for (const [kept, { tree }] of this.#graphs) {
+			if (kept === null || find(kept) !== null) continue;
+			this.#graphs.delete(kept);
+			tree.dispose();
+		}
 		// A repository's references are read once its status was.
 		if (shown === null || !shown.warm) return;
-		if (this.#seen === null) {
+		if (graph.seen === null && graph.loaded === null) {
 			void this.#load();
-		} else if (this.#failed !== null) {
-			if (this.#failed !== shown) void this.#load({ quiet: true });
-		} else if (!sameStatus(this.#seen, shown)) {
+		} else if (graph.failed !== null) {
+			if (graph.failed !== shown) void this.#load({ quiet: true });
+		} else if (graph.seen === null || !sameStatus(graph.seen, shown)) {
 			void this.#check();
 		}
 	}
 
-	/** Empties the Graph for another repository. */
+	/** Shows another repository's graph: as it was left where it is kept, and empty otherwise. */
 	#show(repository: string | null): void {
+		this.#stop();
+		this.#background = false;
+		this.#graph = this.#graphOf(repository);
+		this.#tell();
+		this.#listAsKept();
+	}
+
+	#graphOf(repository: string | null): RepositoryGraph {
+		const graph = this.#graphs.get(repository) ?? this.#emptyGraph(repository);
+		this.#graphs.delete(repository);
+		this.#graphs.set(repository, graph);
+		for (const [kept, { tree }] of this.#graphs) {
+			if (this.#graphs.size <= REMEMBERED_REPOSITORIES) break;
+			this.#graphs.delete(kept);
+			tree.dispose();
+		}
+		return graph;
+	}
+
+	#emptyGraph(repository: string | null): RepositoryGraph {
+		const { sourceControl } = this.#options;
+		const graph: RepositoryGraph = {
+			away: false,
+			changes: new Map(),
+			failed: null,
+			loaded: null,
+			references: null,
+			rows: NO_ROWS,
+			seen: null,
+			state: {
+				busy: false,
+				currentShown: false,
+				empty: false,
+				filter: null,
+				gitHub: null,
+				head: NO_HEAD,
+				loadingMore: false,
+				mode: this.#view.mode,
+				outdated: false,
+				quiet: false,
+				repository,
+			},
+			tree: new VirtualTreeModel({
+				expandedByDefault: ({ kind }) => kind === 'folder',
+				input: SCM_GRAPH_INPUT,
+				source: scmGraphSource({
+					changes: (entry, signal) => this.#changesOf(graph, entry, signal),
+					options: () => ({
+						compareNames: sourceControl.compareNames,
+						mode: graph.state.mode,
+						separator: sourceControl.state.rules?.separator ?? '/',
+					}),
+					rows: () => graph.rows,
+				}),
+			}),
+		};
+		return graph;
+	}
+
+	/** Takes up what the Workspace remembers, which another of its sessions may have changed since. */
+	#recall(): void {
+		const { sourceControl, storage } = this.#options;
+		if (storage === undefined) return;
+		this.#view = readSourceControlGraphState(storage, sourceControl.session.workspaceId);
+		this.#listAsKept();
+	}
+
+	/** Lists the changes below the entries the way the Workspace remembers. */
+	#listAsKept(): void {
+		const { mode } = this.#view;
+		if (this.state.mode === mode) return;
+		this.#publish({ mode });
+		void this.tree.refresh(null, { recursive: true });
+	}
+
+	/** Ends what is read of the repository shown, which is looked at again as it next shows. */
+	#stop(): void {
+		this.#looking?.controller.abort();
+		this.#looking = null;
 		this.#read?.abort();
 		this.#read = null;
-		this.#changes.clear();
-		this.#failed = null;
-		this.#loaded = null;
-		this.#references = null;
-		this.#seen = null;
-		this.#setRows(NO_ROWS);
-		this.#publish({
-			busy: false,
-			currentShown: false,
-			empty: false,
-			filter: null,
-			gitHub: null,
-			head: NO_HEAD,
-			loadingMore: false,
-			outdated: false,
-			repository,
-		});
+		const graph = this.#graph;
+		graph.away = true;
+		// The rows follow those they were loaded for, whichever were read since.
+		graph.references = graph.loaded?.references ?? null;
+		graph.seen = null;
+		if (graph.state.busy) this.#publish({ busy: false, loadingMore: false, quiet: false });
 	}
 
-	/** Reads the references again and loads the history anew when they moved. */
+	/** Looks whether the references moved, and once more where that was asked for while it did. */
 	async #check(): Promise<void> {
-		if (this.#checking !== 'idle') {
-			this.#checking = 'again';
+		if (this.#looking !== null) {
+			this.#looking.again = true;
 			return;
 		}
-		try {
-			do {
-				this.#checking = 'running';
-				const before = this.#references;
-				const { repository } = this.#state;
-				// A load that runs reads the references itself and looks again at its end.
-				if (before === null || repository === null) return;
-				const silent = this.#background || this.#operations.isFetching(repository);
-				this.#background = false;
-				const result = await this.#readReferences(this.#disposing.signal);
-				if (this.#disposing.signal.aborted || this.#references !== before) return;
-				if (result.kind === 'error') return;
-				const after = result.value;
-				const { head, remotes } = after;
-				const gitHub = scmGitHubRepositoryUrl(remotes);
-				this.#references = after;
-				if (before.head.current?.id !== head.current?.id) {
-					void this.#load({ quiet: true });
-				} else if (referencesMoved(before, after)) {
-					// VS Code parity: what a background fetch moved leaves a scrolled Graph as it is.
-					if (silent && this.tree.scrollTop > 0) this.#publish({ gitHub, head, outdated: true });
-					else void this.#load({ quiet: true });
-				} else if (
-					gitHub !== this.#state.gitHub ||
-					!sameReference(before.head.remote, head.remote) ||
-					!sameReference(before.head.base, head.base)
-				) {
-					this.#publish({ gitHub, head });
-				}
-			} while (this.#isChecking('again'));
-		} finally {
-			this.#checking = 'idle';
+		const looking = { again: true, controller: new AbortController() };
+		this.#looking = looking;
+		while (looking.again) {
+			looking.again = false;
+			if (!(await this.#look(looking.controller.signal))) break;
 		}
+		if (this.#looking === looking) this.#looking = null;
 	}
 
-	#isChecking(value: 'again' | 'running'): boolean {
-		return this.#checking === value;
+	/** Reads the references again and loads the history anew when they moved; false when it could not. */
+	async #look(signal: AbortSignal): Promise<boolean> {
+		const graph = this.#graph;
+		const { references: before } = graph;
+		const { repository } = graph.state;
+		// A load that runs reads the references itself and looks again at its end.
+		if (before === null || repository === null) return false;
+		const silent = this.#background || this.#operations.isFetching(repository);
+		this.#background = false;
+		const result = await this.#readReferences(signal);
+		if (signal.aborted || graph.references !== before || result.kind === 'error') return false;
+		const after = result.value;
+		const { head, remotes } = after;
+		const gitHub = scmGitHubRepositoryUrl(remotes);
+		graph.references = after;
+		const sameBranch = before.head.current?.id === head.current?.id;
+		if (
+			!sameBranch ||
+			referencesMoved(before, after) ||
+			(graph.away && !this.#filtersAsKept(graph))
+		) {
+			// VS Code parity: what a background fetch moved leaves a scrolled Graph as it is.
+			const stays = sameBranch && silent && !graph.away && graph.tree.scrollTop > 0;
+			if (stays) this.#publish({ gitHub, head, outdated: true });
+			else void this.#load({ quiet: true });
+			return true;
+		}
+		if (
+			gitHub !== graph.state.gitHub ||
+			!sameReference(before.head.remote, head.remote) ||
+			!sameReference(before.head.base, head.base)
+		) {
+			this.#publish({ gitHub, head });
+		}
+		if (graph.loaded !== null) graph.loaded = { ...graph.loaded, references: after };
+		this.#settle(graph);
+		return true;
+	}
+
+	/** The graph now shows what its repository has, once a whole status said so. */
+	#settle(graph: RepositoryGraph): void {
+		if (graph.seen?.stale === false) graph.away = false;
+	}
+
+	/** Whether the history loaded starts from the references the Workspace remembers. */
+	#filtersAsKept({ loaded }: RepositoryGraph): boolean {
+		if (loaded === null) return true;
+		return JSON.stringify(loaded.kept) === JSON.stringify(this.#keptFilter(loaded.repository));
 	}
 
 	async #readReferences(signal: AbortSignal): Promise<FileResult<ReadReferences>> {
-		const { repository } = this.#state;
+		const graph = this.#graph;
 		const summary = this.#options.sourceControl.state.repositories.find(
-			(each) => each.summary.repository === repository,
+			(each) => each.summary.repository === graph.state.repository,
 		)?.summary;
 		if (summary === undefined) return { error: { code: 'not-found' }, kind: 'error' };
-		this.#seen = summary;
+		graph.seen = summary;
 		const { git } = this.#options.sourceControl.session;
 		const result = await readGitRefs(git, { repository: summary.repository }, signal);
 		if (result.kind === 'error') return result;
@@ -471,32 +536,43 @@ export class ScmGraphModel {
 		};
 	}
 
-	/** Loads the first page of the history in place of a load that runs; quietly, without telling. */
+	/**
+	 * Loads the first page of the history in place of a load that runs; quietly, without telling. What
+	 * moved while the graph was away comes with as many commits as it had, and leaves the list where
+	 * it is.
+	 */
 	async #load({ quiet = false }: { readonly quiet?: boolean } = {}): Promise<void> {
-		const { repository } = this.#state;
+		const graph = this.#graph;
+		const { repository } = graph.state;
 		if (repository === null) return;
+		const inPlace = quiet && graph.away;
+		const held = inPlace ? (graph.loaded?.commits.length ?? 0) : 0;
 		await this.#reading({ more: false, quiet }, async (signal) => {
 			const references = await this.#currentReferences(signal);
 			if (signal.aborted) return null;
 			if (references.kind === 'error') return references.error;
 			const { head, remotes } = references.value;
 			const { filter, query } = this.#resolveFilter(repository, references.value);
+			// New commits push down those that a scrolled list has in sight.
+			const count = graph.tree.scrollTop > 0 ? held + PAGE_SIZE : Math.max(held, PAGE_SIZE);
 			const [page, mergeBase] = await Promise.all([
-				this.#readPage(repository, query, null, signal),
+				this.#readFirst(count, repository, query, signal),
 				this.#readMergeBase(repository, head, signal),
 			]);
 			if (signal.aborted) return null;
 			if (page.kind === 'error') return page.error;
-			this.#setLoaded({
+			const kept = this.#keptFilter(repository);
+			this.#setLoaded(graph, {
 				...page.value,
 				filter,
 				head,
+				kept,
 				mergeBase,
 				query,
+				references: references.value,
 				repository,
 			});
 			const { current } = head;
-			const kept = this.#keptFilter(repository);
 			const chosen = kept !== undefined && kept !== 'all';
 			this.#publish({
 				currentShown: current !== null && (!chosen || filter.some(({ id }) => id === current.id)),
@@ -506,28 +582,29 @@ export class ScmGraphModel {
 				head,
 				outdated: false,
 			});
-			this.tree.setScrollTop(0);
+			if (!inPlace) graph.tree.setScrollTop(0);
+			this.#settle(graph);
 			return null;
 		});
 	}
 
 	/** Loads pages after the history loaded, until what was loaded satisfies the check or it ends. */
-	async #loadPages(enough: (loaded: readonly GitLogCommit[]) => boolean): Promise<void> {
+	async #loadPages(enough: (commits: readonly GitLogCommit[]) => boolean): Promise<void> {
+		const graph = this.#graph;
 		await this.#reading({ more: true, quiet: false }, async (signal) => {
 			for (;;) {
-				const loaded = this.#loaded;
+				const { loaded } = graph;
 				if (loaded === null || loaded.cursor === null) return null;
-				const page = await this.#readPage(loaded.repository, loaded.query, loaded.cursor, signal);
+				const page = await this.#readPage(
+					loaded.repository,
+					loaded.query,
+					{ cursor: loaded.cursor, limit: PAGE_SIZE },
+					signal,
+				);
 				if (signal.aborted) return null;
 				if (page.kind === 'error') return page.error;
-				// History that moved between two pages may repeat commits.
-				const known = new Set(loaded.commits.map(({ commit }) => commit));
-				const commits = page.value.commits.filter(({ commit }) => !known.has(commit));
-				this.#setLoaded({
-					...loaded,
-					commits: [...loaded.commits, ...commits],
-					cursor: page.value.cursor,
-				});
+				const commits = continued(loaded.commits, page.value.commits);
+				this.#setLoaded(graph, { ...loaded, commits, cursor: page.value.cursor });
 				if (enough(commits)) return null;
 			}
 		});
@@ -547,35 +624,56 @@ export class ScmGraphModel {
 		read: (signal: AbortSignal) => Promise<FileError | null>,
 	): Promise<void> {
 		const running = new AbortController();
+		const graph = this.#graph;
 		this.#read?.abort();
 		this.#read = running;
-		this.#failed = null;
-		this.#publish({ busy: true, loadingMore: more });
+		graph.failed = null;
+		this.#publish({ busy: true, loadingMore: more, quiet: quiet && graph.loaded !== null });
 		const error = await read(running.signal);
 		if (this.#read !== running) return;
 		this.#read = null;
 		if (error !== null && error.code !== 'cancelled') {
 			if (!more) {
-				this.#failed = this.#seen;
-				this.#references = null;
+				graph.failed = graph.seen;
+				graph.references = null;
 			}
-			if (!quiet) this.#options.onFailed(error);
+			if (!quiet) this.#onFailed?.(error);
 		}
-		this.#publish({ busy: false, loadingMore: false });
+		this.#publish({ busy: false, loadingMore: false, quiet: false });
 		this.#follow();
 	}
 
 	async #currentReferences(signal: AbortSignal): Promise<FileResult<ReadReferences>> {
-		if (this.#references !== null) return { kind: 'ok', value: this.#references };
+		const graph = this.#graph;
+		if (graph.references !== null) return { kind: 'ok', value: graph.references };
 		const result = await this.#readReferences(signal);
-		if (result.kind === 'ok' && !signal.aborted) this.#references = result.value;
+		if (result.kind === 'ok' && !signal.aborted) graph.references = result.value;
 		return result;
+	}
+
+	/** Reads the history's first commits, at least `count` of them where it has as many. */
+	async #readFirst(
+		count: number,
+		repository: string,
+		query: ScmGraphQuery,
+		signal: AbortSignal,
+	): Promise<FileResult<Pick<LoadedGraph, 'commits' | 'cursor'>>> {
+		let commits: readonly GitLogCommit[] = [];
+		let cursor: string | null = null;
+		do {
+			const limit = Math.min(count - commits.length, MAXIMUM_PAGE_SIZE);
+			const page = await this.#readPage(repository, query, { cursor, limit }, signal);
+			if (page.kind === 'error') return page;
+			commits = continued(commits, page.value.commits);
+			({ cursor } = page.value);
+		} while (cursor !== null && commits.length < count);
+		return { kind: 'ok', value: { commits, cursor } };
 	}
 
 	async #readPage(
 		repository: string,
 		{ all, revisions }: ScmGraphQuery,
-		cursor: string | null,
+		{ cursor, limit }: { readonly cursor: string | null; readonly limit: number },
 		signal: AbortSignal,
 	): Promise<FileResult<Pick<LoadedGraph, 'commits' | 'cursor'>>> {
 		if (!all && revisions.length === 0) return { kind: 'ok', value: { commits: [], cursor: null } };
@@ -583,7 +681,7 @@ export class ScmGraphModel {
 			{
 				...(all ? { all } : { revisions }),
 				cursor: cursor ?? undefined,
-				limit: PAGE_SIZE,
+				limit,
 				repository,
 			},
 			signal,
@@ -641,59 +739,66 @@ export class ScmGraphModel {
 		writeSourceControlGraphState(storage, sourceControl.session.workspaceId, view);
 	}
 
-	#setLoaded(loaded: LoadedGraph): void {
-		this.#loaded = loaded;
-		const entries = entriesOf(loaded);
+	/** Shows a history as far as it was loaded, whose unchanged rows the list leaves alone. */
+	#setLoaded(graph: RepositoryGraph, loaded: LoadedGraph): void {
+		graph.loaded = loaded;
+		const entries = scmGraphEntries(loaded);
+		const listed = new Set(entries.map(changesId));
+		for (const id of graph.changes.keys()) if (!listed.has(id)) graph.changes.delete(id);
 		const rows: ScmGraphItem[] = entries.map((entry) => ({ entry, kind: 'entry' }));
 		if (loaded.cursor !== null) {
 			const lanes = entries.at(-1)?.row.output ?? [];
 			rows.push({ kind: 'more', lanes, repository: loaded.repository });
 		}
-		this.#setRows(rows);
-	}
-
-	#setRows(rows: readonly ScmGraphItem[]): void {
-		this.#rows = rows;
-		void this.tree.refresh(null, { recursive: true });
+		const kept = keepSameScmGraphRows(graph.rows, rows);
+		if (kept === graph.rows) return;
+		graph.rows = kept;
+		void graph.tree.refresh(null);
 	}
 
 	#changesOf(
+		graph: RepositoryGraph,
 		entry: ScmGraphEntry,
 		signal: AbortSignal,
 	): readonly GitCommitChange[] | Promise<readonly GitCommitChange[]> {
-		const { comparison, repository } = entry;
-		const id = `${comparison.from ?? ''}\0${comparison.to}`;
-		return this.#changes.get(id) ?? this.#readChanges(id, { ...comparison, repository }, signal);
+		return graph.changes.get(changesId(entry)) ?? this.#readChanges(graph, entry, signal);
 	}
 
 	async #readChanges(
-		id: string,
-		range: Parameters<typeof readGitChanges>[1],
+		graph: RepositoryGraph,
+		entry: ScmGraphEntry,
 		signal: AbortSignal,
 	): Promise<readonly GitCommitChange[]> {
-		const result = await readGitChanges(this.#options.sourceControl.session.git, range, signal);
+		const { comparison, repository } = entry;
+		const { git } = this.#options.sourceControl.session;
+		const result = await readGitChanges(git, { ...comparison, repository }, signal);
 		if (result.kind === 'ok') {
-			this.#changes.set(id, result.value);
+			graph.changes.set(changesId(entry), result.value);
 			return result.value;
 		}
-		if (!signal.aborted && result.error.code !== 'cancelled') this.#options.onFailed(result.error);
+		if (!signal.aborted && result.error.code !== 'cancelled') this.#onFailed?.(result.error);
 		// The row collapses, and asks again when it next expands.
 		throw new DOMException('The changes could not be read', 'AbortError');
 	}
 
 	#reveal(commit: string): boolean {
-		const row = this.#rows.find((item) => item.kind === 'entry' && item.entry.row.id === commit);
+		const { rows, tree } = this.#graph;
+		const row = rows.find((item) => item.kind === 'entry' && item.entry.row.id === commit);
 		if (row?.kind !== 'entry') return false;
 		const key = scmGraphEntryKey(row.entry);
-		this.tree.reveal(key, { relativeTop: REVEALED_AT });
-		this.tree.setSelection([key]);
-		this.tree.setFocus(key);
+		tree.reveal(key, { relativeTop: REVEALED_AT });
+		tree.setSelection([key]);
+		tree.setFocus(key);
 		return true;
 	}
 
 	#publish(change: Partial<ScmGraphState>): void {
-		if (this.#disposing.signal.aborted) return;
-		this.#state = { ...this.#state, ...change };
+		if (this.#disposed) return;
+		this.#graph.state = { ...this.#graph.state, ...change };
+		this.#tell();
+	}
+
+	#tell(): void {
 		for (const listener of this.#listeners) listener();
 	}
 }

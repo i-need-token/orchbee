@@ -224,6 +224,7 @@ export async function sourceControl(
 		statusText: (status) => status,
 		storage: undefined,
 	});
+	model.wake();
 	await vi.waitFor(() => {
 		port.flush();
 		if (model.state.remotes.get(REPOSITORY)?.length !== remotes.length) throw new Error('unread');

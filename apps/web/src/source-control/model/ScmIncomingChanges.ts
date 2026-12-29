@@ -88,10 +88,10 @@ export class ScmIncomingChanges {
 	};
 
 	#follow(): void {
-		const { summary } = this.#workspace.state;
-		if (summary === null) return;
+		// Without a summary, as once the workspace forgot another place's, nothing is marked.
+		const summaries = this.#workspace.state.summary?.repositories ?? [];
 		const ranges = new Map(
-			summary.repositories.map((each) => [each.repository, incomingRange(each)] as const),
+			summaries.map((each) => [each.repository, incomingRange(each)] as const),
 		);
 		let changed = false;
 		for (const [repository, { paths }] of this.#repositories) {

@@ -6,11 +6,11 @@ import { ViewProgress } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../../file-overlay';
-import type { FileRecordStorage } from '../../../file-session';
 import type { ViewSectionViews } from '../../../view-section';
 import type { VirtualTreeSurface } from '../../../virtual-tree';
 import type { ScmOpenTabInput } from '../../actions/openScmTab';
 import type { ScmGitCommands } from '../../actions/scmGitActions';
+import type { ScmGraphModel } from '../../graph/ScmGraphModel';
 import { useScmPathDecorations } from '../../hooks/useScmPathDecorations';
 import { useScmTreeMenu } from '../../hooks/useScmTreeMenu';
 import type { SourceControlModel, SourceControlState } from '../../model/SourceControlModel';
@@ -28,10 +28,10 @@ import styles from './ScmGraphSection.module.css';
 interface ScmGraphSectionProps {
 	/** Source Control's scope, which the Graph's own nests in. */
 	readonly actionScope: ActionScope;
-	/** The repository last used, whose graph shows unless the person chose another. */
-	readonly activeRepository: string | null;
 	readonly collapsed: boolean;
 	readonly gitCommands: ScmGitCommands;
+	/** The Graph of the repositories, which the section follows while it shows its rows. */
+	readonly graph: ScmGraphModel;
 	/** The tree's height in CSS pixels; null to take the room the other sections leave. */
 	readonly height: number | null;
 	readonly model: SourceControlModel;
@@ -46,7 +46,6 @@ interface ScmGraphSectionProps {
 	/** Whether the view around the section shows. */
 	readonly shown: boolean;
 	readonly state: SourceControlState;
-	readonly storage: FileRecordStorage | undefined;
 	/** The surface the list stands on, which its sticky rows paint. */
 	readonly surface: VirtualTreeSurface;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
@@ -60,9 +59,9 @@ interface ScmGraphSectionProps {
  */
 export function ScmGraphSection({
 	actionScope,
-	activeRepository,
 	collapsed,
 	gitCommands,
+	graph,
 	height,
 	model: sourceControl,
 	notifications,
@@ -74,7 +73,6 @@ export function ScmGraphSection({
 	runtime,
 	shown,
 	state: sourceControlState,
-	storage,
 	surface,
 	treeReference,
 	views,
@@ -85,11 +83,10 @@ export function ScmGraphSection({
 		[actionScope, runtime],
 	);
 	const { model, state } = useScmGraphModel({
-		activeRepository,
+		graph,
 		notifications,
+		session: sourceControl.session,
 		shown: shown && !collapsed,
-		sourceControl,
-		storage,
 	});
 	const commands = useScmGraphCommands({
 		model,
@@ -138,7 +135,7 @@ export function ScmGraphSection({
 			onFocus={onFocus}
 			onToggle={onToggle}
 		>
-			{state?.busy === true ? <ViewProgress label={title} /> : null}
+			{state?.busy === true ? <ViewProgress label={title} late={state.quiet} /> : null}
 			{state?.empty === true ? (
 				<p className={styles['empty']}>{intl.formatMessage(sourceControlMessages.graphEmpty)}</p>
 			) : null}

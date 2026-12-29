@@ -132,6 +132,11 @@ export interface FileSessionPort {
 	 * its files there.
 	 */
 	machineOf(id: string): string;
+	/**
+	 * The folder a Workspace's files stand in now, as the Session states it; null for one without a
+	 * folder, and for a terminal, whose folder only the machine that runs it knows.
+	 */
+	folderOf(id: string): string | null;
 	/** Whether the Session still has a Workspace, or a terminal given by its Presentation. */
 	has(id: string): boolean;
 	/**

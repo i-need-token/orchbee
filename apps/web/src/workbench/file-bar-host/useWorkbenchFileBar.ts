@@ -21,6 +21,7 @@ import {
 	type FileBarLayout,
 	type FileBarLayoutStorage,
 	type FileBarModule,
+	type FileBarPlace,
 	type FileBarPosition,
 	type FileBarRowMenuEntry,
 	type FileBarViewId,
@@ -59,6 +60,7 @@ import {
 	useWorkbenchFileBarMoveDrag,
 	type WorkbenchFileBarMoveCatcher,
 } from './useWorkbenchFileBarMoveDrag';
+import { useWorkbenchFileBarPlace } from './useWorkbenchFileBarPlace';
 import {
 	useWorkbenchFileBarSurface,
 	type WorkbenchFileBarSurface,
@@ -66,7 +68,6 @@ import {
 import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
 import { useWorkbenchTabRepositories } from './useWorkbenchTabRepositories';
 import type { WorkbenchTabRepositories } from './WorkbenchTabRepositories';
-import { FileBarWarmSessions } from './FileBarWarmSessions';
 import type { WorkbenchTabRepositoryPlace } from './WorkbenchTabRepository';
 
 /** The File Bar's panel in the Workbench's resizable group. */
@@ -128,6 +129,8 @@ interface WorkbenchFileBarContent {
 	readonly onSelectView: (view: FileBarViewId) => void;
 	/** The latest ask for the Explorer's Open Editors; null before the first. */
 	readonly openEditorsRequest: OpenEditorsRequest | null;
+	/** What the views show of the active Workspace's files; null while there are none to show. */
+	readonly place: FileBarPlace | null;
 	/** The toggles row's menu as it opens, after a checkbox for each of the active view's sections. */
 	readonly rowMenu: (sections: readonly FileBarRowMenuEntry[]) => readonly FileBarRowMenuEntry[];
 	/** Shows the Search view searching the folders given as files to include: Find in Folder. */
@@ -1067,19 +1070,17 @@ export function useWorkbenchFileBar({
 		workspaceId !== null &&
 		machineDeleted === null &&
 		(filesShown || shownWorkspaces.has(workspaceId));
-	const [session, setSession] = React.useState<FileWorkspaceSession | null>(null);
-	// The sessions of the terminals the File Bar showed last in the active Workspace stay open, so
-	// switching back to one shows its tree at once.
-	const [warm] = React.useState(() => new FileBarWarmSessions());
-	React.useEffect(() => {
-		if (sessions === null || !holding || workspaceId === null) return undefined;
-		setSession(warm.take(sessions, workspaceId, terminal));
-		return () => setSession(null);
-	}, [holding, sessions, terminal, warm, workspaceId]);
-	React.useEffect(() => {
-		if (sessions === null || !holding) return undefined;
-		return () => warm.clear();
-	}, [holding, sessions, warm, workspaceId]);
+	const loaded = load.kind === 'ready' ? load.module : null;
+	const { place, session } = useWorkbenchFileBarPlace({
+		holding,
+		loaded,
+		sessions,
+		settings: userSettings,
+		shown,
+		storage: workspaceStorage,
+		terminal,
+		workspaceId,
+	});
 	React.useEffect(() => {
 		if (!filesShown || load.kind !== 'idle') return undefined;
 		let current = true;
@@ -1120,7 +1121,6 @@ export function useWorkbenchFileBar({
 		onToggle: invokeToggle,
 		shown,
 	};
-	const loaded = load.kind === 'ready' ? load.module : null;
 	const repositories = useWorkbenchTabRepositories({
 		gitSessions,
 		intl,
@@ -1181,7 +1181,7 @@ export function useWorkbenchFileBar({
 		activeView: layout.activeView,
 		areaMenu,
 		attachElement,
-		content: load.kind === 'ready' ? load.module.FileBarColumn : null,
+		content: loaded?.FileBarColumn ?? null,
 		explorerRequest,
 		failure: load.kind === 'failed' ? intl.formatMessage(fileBarMessages.loadFailed) : null,
 		findInFolders,
@@ -1189,6 +1189,7 @@ export function useWorkbenchFileBar({
 		machineDeleted,
 		onSelectView: selectView,
 		openEditorsRequest,
+		place,
 		rowMenu,
 		searchFind,
 		session,

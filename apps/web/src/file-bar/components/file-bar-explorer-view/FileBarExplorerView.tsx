@@ -13,7 +13,7 @@ import {
 	type FileExplorerProps,
 } from '../../../file-explorer';
 import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../../file-overlay';
-import type { FileResource } from '../../../file-session';
+import type { FileResource, FileWorkspaceSession } from '../../../file-session';
 import { FileTimeline, type FileTimelineFocus } from '../../../file-timeline';
 import { GIT_GRAPH_ACTION_IDS } from '../../../git-graph-actions';
 import {
@@ -53,7 +53,6 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'platform'
 	| 'reportActionOutcome'
 	| 'returnToTerminal'
-	| 'session'
 	| 'settings'
 	| 'shortcutLabelForAction'
 	| 'storage'
@@ -65,6 +64,8 @@ interface FileBarExplorerViewProps extends Pick<
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	/** Receives what moves the keys into the view, and its sections. */
 	readonly ref?: React.Ref<FileBarExplorerFocus> | undefined;
+	/** The session of the files shown; null while there are none to show. */
+	readonly session: FileWorkspaceSession | null;
 	/** Whether the column shows this view. */
 	readonly shown: boolean;
 }

@@ -8,6 +8,7 @@ function recordingPort() {
 	const open: string[] = [];
 	const port: FileSessionPort = {
 		capabilities: new Set(),
+		folderOf: () => null,
 		has: () => true,
 		machineOf: () => 'local',
 		session: null,

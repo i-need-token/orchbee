@@ -1999,6 +1999,7 @@ export function Workbench({
 							openEditorsRequest={fileBarContent.openEditorsRequest}
 							openExternal={openExternal}
 							openFile={fileBarView.fileOverlay.openFile}
+							place={fileBarContent.place}
 							questions={fileBarView.questions}
 							platform={shortcutPlatform}
 							quickInput={fileBarView.quickInput}
@@ -2009,7 +2010,6 @@ export function Workbench({
 							searchEditors={fileBarView.searchEditors}
 							searchFind={fileBarContent.searchFind}
 							searchViews={fileBarView.searchViews}
-							session={fileBarContent.session}
 							settings={userSettings}
 							shortcutLabelForAction={shortcutLabelForAction}
 							storage={fileBarView.recordStorage}

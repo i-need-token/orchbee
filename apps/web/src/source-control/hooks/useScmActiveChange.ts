@@ -15,8 +15,8 @@ interface UseScmActiveChangeOptions {
 /**
  * Has the Changes tree follow the overlay's active tab while it shows, as VS Code's `scm.autoReveal`
  * does by default: the change is revealed whenever the tab changes, and whenever the tree comes to
- * show, to list another repository or to list another way. A file that changes later stays where it
- * is, as in VS Code.
+ * list another repository or to list another way. A file that changes later stays where it is, as in
+ * VS Code, and a tree that shows again is where the person left it.
  */
 export function useScmActiveChange({
 	activeSide,
@@ -31,7 +31,7 @@ export function useScmActiveChange({
 	React.useEffect(() => {
 		if (model === null || activeSide === null || !shown) return undefined;
 		const controller = new AbortController();
-		void model.revealChange(activeSide, controller.signal);
+		void model.followTab(activeSide, controller.signal);
 		return () => {
 			controller.abort();
 		};
