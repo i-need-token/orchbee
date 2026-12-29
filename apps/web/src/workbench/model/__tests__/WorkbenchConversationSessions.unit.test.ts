@@ -271,6 +271,8 @@ async function shownIn(
 		/** What the person typed on the page the terminal's Agent started from. */
 		handDraft: (text: string) => sessions.handDraft(TERMINAL, text),
 		keepConversation,
+		/** The Agent is gone, and its Panel shows the terminal. */
+		over: () => sessions.over(TERMINAL),
 		/** What a view that takes the conversation over shows first. */
 		peek: () => sessions.peek(TERMINAL),
 		/** The Panel no longer shows the conversation, as the person switched it to the terminal or not. */
@@ -672,6 +674,15 @@ describe('the conversation of an Agent that exited', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('leaves nothing for the next window to show once its Panel went to the terminal', async () => {
+		const { goTo, keepConversation, over } = await shownIn(located('first'));
+		expect(keepConversation).toHaveBeenCalled();
+		over();
+		keepConversation.mockClear();
+		goTo(located('first'), 'in the terminal');
+		expect(keepConversation).not.toHaveBeenCalled();
 	});
 
 	it('is named by the way on where the Panel comes to the terminal later', async () => {

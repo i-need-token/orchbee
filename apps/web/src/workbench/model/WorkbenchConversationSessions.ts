@@ -690,6 +690,8 @@ class WorkbenchConversationSession {
 		const provider = this.#provider;
 		if (conversationId === null) last.delete(this.#presentationId);
 		else last.set(this.#presentationId, { conversationId, provider });
+		// What the device kept of the Panel went with its Agent.
+		if (this.#over) return;
 		this.#records?.keepConversation(this.#presentationId, provider, conversationId);
 	}
 
