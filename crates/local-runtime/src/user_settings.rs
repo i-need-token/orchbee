@@ -697,7 +697,7 @@ fn parse_table(
     if let Some(keys) = table.get("keys") {
         settings.keys = KeySettings::parse_lenient(keys, &mut diagnostics);
     }
-    (settings.file_values, settings.file_keys) = snapshot::file_keys(table, &diagnostics);
+    (settings.file_values, settings.file_keys) = snapshot::file_keys(table, &mut diagnostics);
     UserSettingsLoad {
         settings,
         diagnostics: diagnostics.finish(),

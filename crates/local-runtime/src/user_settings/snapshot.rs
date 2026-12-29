@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// such as an Agent name with a hyphen, are left out.
 pub(super) fn file_keys(
     table: &toml::Table,
-    diagnostics: &DiagnosticsCollector,
+    diagnostics: &mut DiagnosticsCollector,
 ) -> (BTreeMap<String, Scalar>, BTreeSet<String>) {
     let mut values = BTreeMap::new();
     let mut set = BTreeSet::new();
@@ -37,7 +37,7 @@ pub(super) fn file_keys(
 fn walk<'a>(
     table: &'a toml::Table,
     parent: &mut Vec<&'a str>,
-    diagnostics: &DiagnosticsCollector,
+    diagnostics: &mut DiagnosticsCollector,
     values: &mut BTreeMap<String, Scalar>,
     set: &mut BTreeSet<String>,
 ) {
@@ -52,11 +52,18 @@ fn walk<'a>(
                 if SettingPath::parse(&path).is_ok() {
                     set.insert(path.clone());
                 }
-                if concrete(setting.path)
-                    && !diagnostics.reported(&path)
-                    && let Ok(scalar) = setting.admit(value)
-                {
-                    values.insert(path, scalar);
+                let scalar = !matches!(setting.value, SettingValue::Structured(_));
+                if scalar && concrete(setting.path) && !diagnostics.reported(&path) {
+                    match setting.admit(value) {
+                        Ok(scalar) => {
+                            values.insert(path, scalar);
+                        }
+                        // Nobody else reads some keys before they are used.
+                        Err(reason) => {
+                            let defaulted = SettingsDiagnosticDisposition::Defaulted;
+                            diagnostics.push(path, reason, defaulted);
+                        }
+                    }
                 }
             }
             None => {
