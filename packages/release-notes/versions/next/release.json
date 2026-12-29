@@ -1,8 +1,60 @@
 {
 	"entries": [
-		{ "id": "dated-versions", "kind": "improved" },
-		{ "id": "fresh-windows", "kind": "fixed" },
-		{ "id": "ended-agent", "kind": "fixed" },
-		{ "id": "seen-exit", "kind": "fixed" }
+		{
+			"id": "usage-page",
+			"kind": "new"
+		},
+		{
+			"id": "plan-limits",
+			"kind": "new"
+		},
+		{
+			"id": "machine-conversations",
+			"kind": "new"
+		},
+		{
+			"id": "workspace-moves",
+			"kind": "new"
+		},
+		{
+			"id": "html-pages",
+			"kind": "new"
+		},
+		{
+			"id": "child-terminal-key",
+			"kind": "new"
+		},
+		{
+			"id": "views-stay",
+			"kind": "improved"
+		},
+		{
+			"id": "clearer-updates",
+			"kind": "improved"
+		},
+		{
+			"id": "settings-file-editor",
+			"kind": "improved"
+		},
+		{
+			"id": "workspace-machine",
+			"kind": "improved"
+		},
+		{
+			"id": "dated-versions",
+			"kind": "improved"
+		},
+		{
+			"id": "fresh-windows",
+			"kind": "fixed"
+		},
+		{
+			"id": "ended-agent",
+			"kind": "fixed"
+		},
+		{
+			"id": "seen-exit",
+			"kind": "fixed"
+		}
 	]
 }
