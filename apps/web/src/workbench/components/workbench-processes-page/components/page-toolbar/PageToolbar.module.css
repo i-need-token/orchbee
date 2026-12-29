@@ -10,43 +10,6 @@
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
 }
 
-/* The switch between the two categories, as every switch of the window: a subtle track on which the
-   shown one is filled with the sheet's color. */
-.categories {
-	display: flex;
-	box-sizing: border-box;
-	height: var(--ob-ref-size-control-xs);
-	flex: none;
-	align-items: stretch;
-	padding: var(--ob-ref-space-0-5);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-subtle);
-}
-
-.category {
-	padding: 0 var(--ob-ref-space-2);
-	border: none;
-	border-radius: var(--ob-ref-radius-sm);
-	background: none;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-control-sm);
-	white-space: nowrap;
-}
-
-.category:hover {
-	color: var(--ob-sys-color-text-primary);
-}
-
-.category[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-canvas);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.category:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
-}
-
 .field {
 	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
 }

@@ -18,7 +18,7 @@ import type { ProcessesPageModel } from '../../model/ProcessesPageModel';
 import { notesByRow, processNotes } from '../../model/row-notes';
 import { formatMemory, formatProcessor } from '../../utils/page-figures';
 import { PageList } from '../page-list/PageList';
-import { PageMessage } from '../page-message/PageMessage';
+import { PageMessage } from '../../../page-message/PageMessage';
 import type { RowTools } from '../row-end/RowEnd';
 import { RunningTime } from '../running-time/RunningTime';
 import { ProcessRow } from './components/process-row/ProcessRow';

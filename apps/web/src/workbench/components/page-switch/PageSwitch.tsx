@@ -12,7 +12,7 @@ interface PageSwitchProps<Choice extends string> {
 	readonly onChoose: (value: Choice) => void;
 }
 
-/** A switch in one trough: what is chosen stands on it as a plate. */
+/** A switch between the few things a page, or a part of it, shows: all in sight, one press each. */
 export function PageSwitch<Choice extends string>({
 	choices,
 	label,

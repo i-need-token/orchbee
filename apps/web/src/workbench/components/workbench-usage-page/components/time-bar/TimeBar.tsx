@@ -19,7 +19,7 @@ import type { UsageFilters } from '../../model/usage-view';
 import { memberName } from '../../utils/memberName';
 import { formatCycle, formatSpan } from '../../utils/time-format';
 import { IconAction } from '../icon-action/IconAction';
-import { PageSwitch } from '../page-switch/PageSwitch';
+import { PageSwitch } from '../../../page-switch/PageSwitch';
 import { DayPicker } from './components/day-picker/DayPicker';
 import styles from './TimeBar.module.css';
 

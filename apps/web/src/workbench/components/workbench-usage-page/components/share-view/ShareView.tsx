@@ -4,7 +4,7 @@ import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { NAMED_SERIES } from '../../model/usage-series';
-import { PageSwitch } from '../page-switch/PageSwitch';
+import { PageSwitch } from '../../../page-switch/PageSwitch';
 import { usePictureCanvas } from './hooks/usePictureCanvas';
 import styles from './ShareView.module.css';
 import { PICTURE, type UsagePicture } from './utils/share-picture';

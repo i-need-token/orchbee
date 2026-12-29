@@ -7,7 +7,7 @@ import { WorkbenchRunningClock } from '../../model/WorkbenchRunningClock';
 import type { WorkbenchProcessesView } from '../../types/workbench-processes';
 import type { WorkbenchProcessesPageHost } from '../../types/workbench-processes-page';
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
-import { LateNotice } from './components/late-notice/LateNotice';
+import { LateNotice } from '../late-notice/LateNotice';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { PageToolbar } from './components/page-toolbar/PageToolbar';
 import { PortsList } from './components/ports-list/PortsList';

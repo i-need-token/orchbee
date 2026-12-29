@@ -5,8 +5,8 @@ import type { WorkbenchMachineConnections } from '../../../../types/workbench-ot
 import type { WorkbenchProcessesMachine } from '../../../../types/workbench-processes';
 import { subscribeToNothing } from '../../../../utils/subscribeToNothing';
 import { LOCAL_MACHINE } from '../../model/page-machines';
-import { LateNotice } from '../late-notice/LateNotice';
-import { PageNotice } from '../page-notice/PageNotice';
+import { LateNotice } from '../../../late-notice/LateNotice';
+import { PageNotice } from '../../../page-notice/PageNotice';
 
 interface PageNoticesProps {
 	readonly connections: WorkbenchMachineConnections | undefined;

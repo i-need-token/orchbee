@@ -1,4 +1,4 @@
-/* What the page has to say below its list: a block on the sheet, as wide as the rows' tiles, with
+/* What a page has to say below what it shows: a block on the sheet, as wide as the rows' tiles, with
    the same edge on all its sides. */
 .root {
 	display: flex;

@@ -1,4 +1,5 @@
-/* The same switch as on the pages of Ports and Git Graph, which may be the next Tab of the row. */
+/* The switch of a page's toolbar, as every switch of the window: a subtle track on which what is chosen
+   is filled with the sheet's color. */
 .root {
 	display: flex;
 	box-sizing: border-box;
@@ -6,8 +7,8 @@
 	flex: none;
 	align-items: stretch;
 	padding: var(--ob-ref-space-0-5);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 .lead {
@@ -33,8 +34,7 @@
 }
 
 .choice[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-raised);
-	box-shadow: var(--ob-sys-shadow-raised);
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 }
 

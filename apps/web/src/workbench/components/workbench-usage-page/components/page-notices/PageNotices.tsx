@@ -2,8 +2,9 @@ import { type MessageDescriptor, usagePageMessages, useOrchbeeIntl } from '@orch
 import type * as React from 'react';
 
 import type { WorkbenchPlacement } from '../../../../types/workbench-usage';
+import { LateNotice } from '../../../late-notice/LateNotice';
+import { PageNotice } from '../../../page-notice/PageNotice';
 import type { MachineReading } from '../../model/UsageReports';
-import styles from './PageNotices.module.css';
 
 interface PageNoticesProps {
 	readonly readings: readonly MachineReading[];
@@ -27,15 +28,11 @@ export function PageNotices({ machineName, readings }: PageNoticesProps): React.
 		let message: MessageDescriptor = usagePageMessages.machineUnread;
 		if (waiting) message = usagePageMessages.machineWaiting;
 		if (failure !== null) message = FAILURES[failure];
-		return (
-			<p
-				key={machine}
-				className={styles['root']}
-				data-waiting={waiting ? '' : undefined}
-				role='status'
-			>
-				{intl.formatMessage(message, { count: unread, machine: machineName(machine) })}
-			</p>
+		const text = intl.formatMessage(message, { count: unread, machine: machineName(machine) });
+		return waiting ? (
+			<LateNotice key={machine} text={text} />
+		) : (
+			<PageNotice key={machine} text={text} />
 		);
 	});
 }

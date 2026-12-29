@@ -15,14 +15,14 @@ interface PageNoticeProps {
 	readonly text: string;
 }
 
-/** A line below the list, where it moves no row, of what the rows cannot say. */
+/** A line at a page's lower end, where it moves nothing, of what the page itself cannot say. */
 export function PageNotice({
 	action = null,
 	reason = null,
 	text,
 }: PageNoticeProps): React.ReactNode {
 	return (
-		<div className={styles['root']} data-slot='processes-page-notice' role='status'>
+		<div className={styles['root']} data-slot='workbench-page-notice' role='status'>
 			<span className={styles['text']}>
 				{text}
 				{reason === null ? null : <span className={styles['reason']}>{reason}</span>}

@@ -7,7 +7,7 @@ import { AboutNumbers } from './components/about-numbers/AboutNumbers';
 import { DimensionList } from './components/dimension-list/DimensionList';
 import { KindList } from './components/kind-list/KindList';
 import { MetricTiles } from './components/metric-tiles/MetricTiles';
-import { PageMessage } from './components/page-message/PageMessage';
+import { PageMessage } from '../page-message/PageMessage';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { PageToolbar } from './components/page-toolbar/PageToolbar';
 import { QuotaList } from './components/quota-list/QuotaList';

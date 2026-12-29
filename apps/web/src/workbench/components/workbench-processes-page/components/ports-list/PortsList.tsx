@@ -22,7 +22,7 @@ import type { ProcessesPageModel } from '../../model/ProcessesPageModel';
 import { forwardedText, notesByRow, portNotes } from '../../model/row-notes';
 import { PageGroupRow } from '../page-group-row/PageGroupRow';
 import { PageList } from '../page-list/PageList';
-import { PageMessage } from '../page-message/PageMessage';
+import { PageMessage } from '../../../page-message/PageMessage';
 import type { RowTools } from '../row-end/RowEnd';
 import { RunningTime } from '../running-time/RunningTime';
 import { PortRow } from './components/port-row/PortRow';

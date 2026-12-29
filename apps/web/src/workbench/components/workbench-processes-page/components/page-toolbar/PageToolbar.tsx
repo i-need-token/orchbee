@@ -12,6 +12,7 @@ import {
 import * as React from 'react';
 
 import type { WorkbenchProcessesView } from '../../../../types/workbench-processes';
+import { PageSwitch } from '../../../page-switch/PageSwitch';
 import styles from './PageToolbar.module.css';
 
 interface PageToolbarProps {
@@ -34,33 +35,24 @@ export function PageToolbar({
 }: PageToolbarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const input = React.useRef<HTMLInputElement>(null);
-	const categories = [
-		{ label: intl.formatMessage(processesPageMessages.categoryPorts), view: 'ports' },
-		{ label: intl.formatMessage(processesPageMessages.categoryProcesses), view: 'processes' },
-	] as const;
 	const placeholder = intl.formatMessage(
 		view === 'ports' ? processesPageMessages.filterPorts : processesPageMessages.filterProcesses,
 	);
 	const clear = intl.formatMessage(processesPageMessages.filterClear);
 	return (
 		<div className={styles['root']} data-slot='processes-page-toolbar'>
-			<div
-				aria-label={intl.formatMessage(processesPageMessages.categoryLabel)}
-				className={styles['categories']}
-				role='group'
-			>
-				{categories.map((category) => (
-					<button
-						key={category.view}
-						aria-pressed={category.view === view}
-						className={styles['category']}
-						type='button'
-						onClick={() => onTurn(category.view)}
-					>
-						{category.label}
-					</button>
-				))}
-			</div>
+			<PageSwitch
+				choices={[
+					{ label: intl.formatMessage(processesPageMessages.categoryPorts), value: 'ports' },
+					{
+						label: intl.formatMessage(processesPageMessages.categoryProcesses),
+						value: 'processes',
+					},
+				]}
+				label={intl.formatMessage(processesPageMessages.categoryLabel)}
+				value={view}
+				onChoose={onTurn}
+			/>
 			<InputGroup className={styles['field']} size='xs'>
 				<InputGroupAddon>
 					<ProductIcon name='search' />
