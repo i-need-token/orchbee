@@ -1901,8 +1901,13 @@ directory answers.
 `workbench.agent-catalog` and its `.result`, OBWP kinds 75/76. The request's `action` is `current`
 or `refresh`, which also asks for a new lookup; both answer with the catalog as it stands, and only
 `current` opens a State stream, whose first frame is the current catalog and which sends one frame
-per later revision. An outcome is `current` with a `catalog` or `failed` with `denied` or
-`unavailable`. A catalog carries a nonzero `revision` that advances on any change of its other
+per later revision. The optional `machine`, a placement, names whose Agents are asked for, and
+without it they are the Session's own computer's; a Client sends it only after the Server's answer
+lists `agent-conversation-machines`. Each machine has a catalog with revisions of its own, but the
+list of `recent` Agents is the Session's. The first `current` for a machine whose Server has not
+looked for its Agents answers `unavailable` while the machine does not serve, and never connects it;
+`refresh` does, and reads as `running` meanwhile. An outcome is `current` with a `catalog` or
+`failed` with `denied` or `unavailable`. A catalog carries a nonzero `revision` that advances on any change of its other
 members; `startable`; `lookup` with `status` (`running`, `complete`, `failed`, `unsupported`) and a
 required-nullable `checkedAt` in Unix milliseconds, 1 to 2^53 − 1; `recent`, at most 8 distinct
 provider ids, newest first; and `agents`, one row per startable provider with `providerId`,

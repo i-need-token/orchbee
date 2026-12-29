@@ -575,7 +575,7 @@ pub(crate) fn antigravity_opened(
 /// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
 /// only one of the runs `among` counts.
 #[must_use]
-pub fn antigravity_taken(home: &Path, id: &str, among: &[RunAnchor]) -> bool {
+pub(crate) fn antigravity_taken(home: &Path, id: &str, among: &[RunAnchor]) -> bool {
     identity(id) && antigravity::taken(&antigravity_root(home), id, among)
 }
 

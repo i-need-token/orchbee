@@ -1,8 +1,8 @@
-//! The Session's Agent catalog: one row per startable provider saying whether this Session's
-//! machine has its command, kept current by the registered Worker's Agent probe job. It owns no
-//! Client answer and no Workbench state; the `workbench.agent-catalog` read and refresh call
-//! [`AgentCatalog::read`] and [`AgentCatalog::refresh`], and the probe pump owns the Worker
-//! exchange.
+//! The Agent catalog of one of the Session's machines: one row per startable provider saying whether
+//! that machine has its command, kept current by the Agent probe job of the Worker that serves it.
+//! `machines` holds them all. It owns no Client answer and no Workbench state; the
+//! `workbench.agent-catalog` read and refresh call [`AgentCatalog::read`] and
+//! [`AgentCatalog::refresh`], and the probe pump owns the Worker exchange.
 //!
 //! Rows follow the startable catalog's order. A provider whose start command the registry classes
 //! as generic ([`StartableAgent::checkable`]) is `CantCheck`, and its command is never sent; every
@@ -48,8 +48,10 @@
 //!   [`LOOK_AGAIN`]. A lookup that checked every command and `begin` start the pauses over; after
 //!   the last one only a refresh looks.
 //! - `refresh` in `Settled` at least [`REFRESH_FLOOR`] after the last end: `Due`. A refresh in
-//!   `Due` or `Running` is absorbed, one sooner in `Settled` is ignored, and one in `NoWorker` or
-//!   `Stopped` does nothing.
+//!   `Due` or `Running` is absorbed, one sooner in `Settled` is ignored, and one in `Stopped` does
+//!   nothing. In `NoWorker` it does nothing either, but for another machine the caller then reaches
+//!   that machine's node, one at a time ([`AgentCatalog::reaches`]), which reads as `Running` until a
+//!   Worker of it registers and as `Failed` once it was not reached ([`AgentCatalog::unreached`]).
 //! - `retire(the registered generation)`: `NoWorker`; a `Due` or `Running` lookup ends `Failed`.
 //! - `stop`: `Stopped`.
 //!
@@ -74,7 +76,8 @@ use orchbee_capability_node_protocol::{
     WorkerGeneration, WorkerId,
 };
 use orchbee_local_runtime::{LogLevel, LogValue, log_event};
-use orchbee_server::{SessionChangeSignal, SessionChangeSource};
+use orchbee_machine_protocol::MachineId;
+use orchbee_server::SessionChangeSource;
 use orchbee_workbench_protocol::AgentStartSelector;
 use recent::Recent;
 use std::{
@@ -84,10 +87,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod machines;
 mod probes;
 mod recent;
 #[cfg(test)]
 mod tests;
+pub(crate) use machines::AgentCatalogs;
 
 /// The pause between polls of a running lookup.
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
@@ -169,24 +174,36 @@ pub(crate) struct Ticket {
 /// and watchers are woken after it is released.
 #[derive(Debug)]
 pub(crate) struct AgentCatalog {
+    /// The other machine it is of; none for this computer.
+    machine: Option<MachineId>,
     state: Mutex<State>,
     pump: Condvar,
-    watchers: SessionChangeSource,
+    watchers: Arc<SessionChangeSource>,
     prober: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Default for AgentCatalog {
     fn default() -> Self {
-        Self {
-            state: Mutex::new(State::new()),
-            pump: Condvar::new(),
-            watchers: SessionChangeSource::default(),
-            prober: Mutex::new(None),
-        }
+        Self::new(None, Arc::default())
     }
 }
 
 impl AgentCatalog {
+    fn new(machine: Option<MachineId>, watchers: Arc<SessionChangeSource>) -> Self {
+        Self {
+            machine,
+            state: Mutex::new(State::new()),
+            pump: Condvar::new(),
+            watchers,
+            prober: Mutex::new(None),
+        }
+    }
+
+    /// The catalog of another machine, which wakes the same `watchers`.
+    fn on(machine: MachineId, watchers: Arc<SessionChangeSource>) -> Self {
+        Self::new(Some(machine), watchers)
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
@@ -210,11 +227,6 @@ impl AgentCatalog {
             self.watchers.notify_agent_catalog();
         }
         value
-    }
-
-    /// Wakes `signal` whenever what [`read`](Self::read) answers changes.
-    pub(crate) fn watch(&self, signal: &Arc<SessionChangeSignal>) {
-        self.watchers.watch(signal);
     }
 
     /// Records a lookup that ended. Only the pump records, so a caller holding the Worker
@@ -246,6 +258,28 @@ impl AgentCatalog {
     pub(crate) fn refresh(&self, now: Instant) -> Option<AgentCatalogSnapshot> {
         self.change(|state| state.refresh(now));
         self.read()
+    }
+
+    /// Whether the caller, who wants another machine's Agents looked up while no Worker serves it,
+    /// has that machine's node to reach now. It tells [`Self::unreached`] where that fails.
+    pub(crate) fn reaches(&self) -> bool {
+        self.machine.is_some() && self.change(State::reaches)
+    }
+
+    /// The node of its machine was not reached.
+    pub(crate) fn unreached(&self) {
+        self.change(State::unreached);
+    }
+
+    /// Whether it follows the Worker generation `generation` now.
+    fn follows(&self, generation: NonZeroU64) -> bool {
+        let generation = WorkerGeneration::new(generation);
+        (self.lock().worker).is_some_and(|(_, current)| current == generation)
+    }
+
+    /// Whether `worker` is the one it looks up.
+    fn looks_up(&self, worker: WorkerId) -> bool {
+        (self.lock().worker).is_some_and(|(looked_up, _)| looked_up == worker)
     }
 
     pub(crate) fn next(&self, now: Instant) -> Step {
@@ -488,8 +522,10 @@ struct State {
     start: Option<AgentProbeJobAction>,
     commands: usize,
     worker: Option<(WorkerId, WorkerGeneration)>,
-    /// A Worker generation has registered at least once.
+    /// A Worker generation has registered at least once, or somebody had its machine's node reached.
     begun: bool,
+    /// The node of its machine is being reached for a refresh.
+    reaching: bool,
     lookup: Lookup,
     lookups: u64,
     /// How many lookups in a row left a command unchecked.
@@ -545,6 +581,7 @@ impl State {
             commands: count,
             worker: None,
             begun: false,
+            reaching: false,
             lookup: Lookup::NoWorker,
             lookups: 0,
             unchecked: 0,
@@ -575,6 +612,7 @@ impl State {
         }
         self.worker = Some((worker, generation));
         self.begun = true;
+        self.reaching = false;
         self.ran.fill(false);
         self.owed = None;
         self.unchecked = 0;
@@ -608,6 +646,25 @@ impl State {
         {
             self.look();
             self.woken = true;
+        }
+    }
+
+    /// Whether the machine's node is to be reached, which from then on it is until a Worker of it
+    /// registers or it was not reached.
+    fn reaches(&mut self) -> bool {
+        let reaches = self.worker.is_none() && !self.reaching && !self.stopped;
+        if reaches {
+            self.reaching = true;
+            self.begun = true;
+            self.status = LookupStatus::Running;
+        }
+        reaches
+    }
+
+    fn unreached(&mut self) {
+        self.reaching = false;
+        if self.worker.is_none() {
+            self.status = LookupStatus::Failed;
         }
     }
 

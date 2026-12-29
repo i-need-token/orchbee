@@ -1,16 +1,14 @@
-//! Where the conversations of Agents are open now, for a Client that lists them or shows one two runs
-//! have open: in the terminals of this Session, as their runs' own files and what the Session found
-//! of them tell, else elsewhere on their machine, as the locks tell that Antigravity holds. A
-//! conversation is its machine's, so only the terminals there count. Read for each question and kept
-//! by nothing.
+//! In which terminals of this Session the conversations of Agents are open now, for a Client that
+//! lists them or shows one two runs have open, as their runs' own files and what the Session found of
+//! them tell. A conversation is its machine's, so only the terminals there count. Read for each
+//! question and kept by nothing.
 
 use super::LocalTerminalService;
 use crate::session_coordinator::{
-    ConversationAgent, ConversationHolder, antigravity_open, antigravity_taken, conversation_name,
+    ConversationAgent, ConversationHolder, antigravity_open, conversation_name,
 };
 use orchbee_workbench_protocol::{
-    AgentConversationName, AgentConversationPlace, AgentConversationProvider,
-    TerminalPresentationId, WorkbenchPlacement,
+    AgentConversationName, TerminalPresentationId, WorkbenchPlacement,
 };
 
 /// The conversations the Agents in the Session's terminals on one machine have open or come back to,
@@ -27,19 +25,6 @@ impl OpenConversations {
         (self.0.iter())
             .find(|(presentation, open)| open == conversation && Some(presentation) != besides)
             .map(|(presentation, _)| presentation.clone())
-    }
-
-    /// Where `conversation` is open on this computer.
-    pub(super) fn place(
-        &self,
-        conversation: &AgentConversationName,
-    ) -> Option<AgentConversationPlace> {
-        if let Some(presentation_id) = self.terminal_of(conversation, None) {
-            return Some(AgentConversationPlace::Presentation { presentation_id });
-        }
-        (conversation.provider == AgentConversationProvider::Antigravity
-            && antigravity_taken(&conversation.conversation_id, &[]))
-        .then_some(AgentConversationPlace::Outside {})
     }
 }
 

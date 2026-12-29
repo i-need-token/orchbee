@@ -76,7 +76,7 @@ import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type {
-	WorkbenchAgentStartElsewhere,
+	WorkbenchAgentStartMachine,
 	WorkbenchAgentStartPlace,
 } from '../types/workbench-agent-start';
 import type {
@@ -94,6 +94,7 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchSearchFilter } from '../types/workbench-search';
+import { agentCatalogOn, THIS_COMPUTER } from '../utils/agent-catalogs';
 import { resolveWorkbenchTabRowFocus } from '../utils/workbench-focus-dom';
 import { WORKBENCH_SHORTCUTS, type WorkbenchShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from './useWorkbenchAuthorityNotice';
@@ -103,7 +104,7 @@ interface UseWorkbenchActionsOptions {
 	/** What each Panel running an Agent shows, which the switch action changes. */
 	readonly agentPanelViews: WorkbenchAgentPanelViews;
 	/** Keep it stable across renders. */
-	readonly agentStartElsewhere: WorkbenchAgentStartElsewhere;
+	readonly agentStartMachine: WorkbenchAgentStartMachine;
 	readonly authority: WorkbenchAuthority;
 	/** Which content's Move to menu the keyboard opened. */
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
@@ -194,7 +195,7 @@ interface WorkbenchActions {
 export function useWorkbenchActions({
 	agentObservationSource,
 	agentPanelViews,
-	agentStartElsewhere,
+	agentStartMachine,
 	authority,
 	contentMoveMenu,
 	floatedAreas,
@@ -425,7 +426,7 @@ export function useWorkbenchActions({
 							authority.agentConversations !== undefined &&
 							agentPanelViews.next() === 'conversation',
 						beginTerminalHandover: focusRouting.beginTerminalHandover,
-						elsewhere: agentStartElsewhere,
+						machineOf: agentStartMachine,
 						navigation,
 						openAgentStart,
 						projectWorkspaceRuntime,
@@ -436,7 +437,12 @@ export function useWorkbenchActions({
 				? []
 				: [
 						registerWorkbenchTerminalAgentStartAction({
-							agentCatalog: authority.agentCatalog,
+							agentCatalogOf: (presentationId) =>
+								agentCatalogOn(
+									authority,
+									otherMachines?.getSnapshot().placement?.levels.terminals[presentationId] ??
+										THIS_COMPUTER,
+								),
 							scope,
 							startAgentInTerminal: authority.startAgentInTerminal,
 							typedRuntime,
@@ -676,7 +682,7 @@ export function useWorkbenchActions({
 	}, [
 		agentObservationSource,
 		agentPanelViews,
-		agentStartElsewhere,
+		agentStartMachine,
 		authority,
 		childTerminalTrail,
 		contentMoveMenu,

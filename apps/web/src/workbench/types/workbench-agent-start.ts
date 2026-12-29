@@ -5,10 +5,10 @@ import type {
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
-/** One Session Agent catalog as the Workbench reads it; the revision stays with the reader. */
+/** One machine's Agent catalog as the Workbench reads it; the revision stays with the reader. */
 export type WorkbenchAgentCatalogSnapshot = Omit<WorkbenchAgentCatalog, 'revision'>;
 
-/** The Session's Agent catalog, read from the Server; product names and commands come from it. */
+/** A machine's Agent catalog, read from the Server; product names and commands come from it. */
 export interface WorkbenchAgentCatalogSource {
 	/** Null until the first catalog arrives; the last catalog stays when the reading stops. */
 	getSnapshot(): WorkbenchAgentCatalogSnapshot | null;
@@ -16,6 +16,26 @@ export interface WorkbenchAgentCatalogSource {
 	/** Asks for a new lookup of installed Agents; its result arrives as a later catalog. */
 	refresh(): void;
 }
+
+/**
+ * The Agent catalogs of the Session's other machines. The Session looks for a machine's Agents only
+ * once a window asked for its catalog.
+ */
+export interface WorkbenchMachineAgentCatalogs {
+	/** The catalogs that arrived so far, by machine; a new map with every change of one. */
+	getSnapshot(): ReadonlyMap<string, WorkbenchAgentCatalogSnapshot>;
+	/** The catalog of a machine by its ID, which this window reads from the first call on. */
+	on(machine: string): WorkbenchAgentCatalogSource;
+	subscribe(listener: () => void): () => void;
+}
+
+/**
+ * The Agents of a machine, `local` for this computer: null until they are known, and undefined where
+ * the Session does not tell that machine's.
+ */
+export type WorkbenchAgentsOn = (
+	machine: string,
+) => WorkbenchAgentCatalogSnapshot | null | undefined;
 
 /** Where a started Agent opens, in the order the dialog offers them; New Tab is the default. */
 export const WORKBENCH_AGENT_START_PLACES = [
@@ -28,14 +48,13 @@ export const WORKBENCH_AGENT_START_PLACES = [
 export type WorkbenchAgentStartPlace = (typeof WORKBENCH_AGENT_START_PLACES)[number];
 
 /**
- * Whether a start in `place` opens on another machine than this computer, where remote nodes run,
- * which may not have this computer's Agents. `workspaceId` names the Workspace a new-Tab start opens
- * in, else the current one.
+ * The machine a start in `place` opens on, `local` for this computer, whose Agents it can start.
+ * `workspaceId` names the Workspace a new-Tab start opens in, else the current one.
  */
-export type WorkbenchAgentStartElsewhere = (
+export type WorkbenchAgentStartMachine = (
 	place: WorkbenchAgentStartPlace,
 	workspaceId?: string,
-) => boolean;
+) => string;
 
 /** The Workspace a sidebar start opens its new Tab in, and the name its row shows. */
 export interface WorkbenchAgentStartWorkspace {
@@ -43,14 +62,15 @@ export interface WorkbenchAgentStartWorkspace {
 	readonly name: string;
 }
 
-/** Sidebar entry points backed by the Session's own Agent catalog. */
+/** Sidebar entry points backed by the Agent catalogs of the machines the Workspaces are on. */
 export interface WorkbenchWorkspaceAgentLaunch {
-	readonly catalog: WorkbenchAgentCatalogSource;
 	/**
-	 * Whether a new Tab of the Workspace opens on another machine than this computer, which may not
-	 * have this computer's Agents.
+	 * The Agents of the machine a new Tab of the Workspace opens on: null until they are known, and
+	 * undefined where the Session does not tell that machine's.
 	 */
-	readonly elsewhere: (workspaceId: string) => boolean;
+	readonly agentsIn: (workspaceId: string) => WorkbenchAgentCatalogSnapshot | null | undefined;
+	/** Asks for a new lookup of the installed Agents of that machine. */
+	readonly refresh: (workspaceId: string) => void;
 	readonly start: (workspaceId: string, providerId: WorkbenchAgentStartProvider) => void;
 }
 

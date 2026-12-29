@@ -24,6 +24,7 @@ use crate::{
     terminal_coordinator::{BindingViewerTarget, WorkerPlacement},
 };
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only};
+use orchbee_capability_node_protocol::WorkerId;
 use orchbee_client_server_protocol::SendPromptState;
 use orchbee_terminal_protocol::{MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind};
 use orchbee_workbench_protocol::{
@@ -627,12 +628,14 @@ impl LocalTerminalService {
         if !returned && let Ok(mut coordinator) = self.coordinator.lock() {
             coordinator.publish_agent_start_failure(&candidate.launch, reason);
         }
+        let worker = u128::from_str_radix(candidate.launch.binding.worker_id.as_str(), 16)
+            .ok()
+            .and_then(|id| WorkerId::from_bytes(id.to_be_bytes()).ok());
         if reason == AgentStartFailureReason::NotFound
+            && let Some(worker) = worker
             && let Ok(workers) = self.workers.lock()
         {
-            workers
-                .agent_catalog()
-                .mark_not_found(candidate.launch.provider.agent());
+            (workers.agent_catalogs()).mark_not_found(candidate.launch.provider.agent(), worker);
         }
     }
 }

@@ -1,5 +1,5 @@
 //! The probe pump: one thread that exchanges the Agent probe Start, Poll and Cancel the catalog
-//! asks for with the registered Worker. Each exchange is admitted to the carrier's low lane under a
+//! asks for with the Worker that serves its machine. Each exchange is admitted to the carrier's low lane under a
 //! fresh operation ID; the pump keeps at most one outstanding and stops waiting for it when the
 //! lookup ends, its deadline passes or the Session stops, leaving the wire owner to consume a late
 //! reply.
@@ -108,7 +108,10 @@ impl AgentCatalog {
         let handle = {
             let workers = workers.upgrade()?;
             let workers = workers.lock().ok()?;
-            workers.request_handle()?
+            match &self.machine {
+                Some(machine) => workers.node_handle(machine)?,
+                None => workers.request_handle()?,
+            }
         };
         if handle.generation().get() != ticket.generation.get() {
             return None;

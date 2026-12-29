@@ -1,6 +1,7 @@
 import {
 	type TerminalPresentationId,
 	WorkbenchDirectoryPathSchema,
+	WorkbenchPlacementSchema,
 } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
@@ -31,9 +32,9 @@ const NONE: ConversationLookups = {
 
 /**
  * What the Agent in a Panel's main terminal offers its conversation, as the Session lists it for the
- * folder the terminal stands in: the commands its `/` takes, and its earlier conversations there. A
- * conversation shows only for an Agent on this machine, so the Session looks there. Each list is
- * asked for only when the conversation needs it, and nothing keeps the answers. A terminal reports
+ * folder the terminal stands in on its `machine`: the commands its `/` takes, and its earlier
+ * conversations there. Each list is asked for only when the conversation needs it, and nothing keeps
+ * the answers. A terminal reports
  * its folder only while it shows, so where `folder` is null, as for a conversation shown from the
  * start, `readFolder` asks the Session where the terminal stands. A conversation that is open in
  * another terminal of the Session than the Panel's own `presentationId` is gone to there, through
@@ -43,19 +44,27 @@ export function useConversationLookups(
 	lookups: WorkbenchAgentLookups | undefined,
 	presentationId: TerminalPresentationId,
 	provider: WorkbenchConversationProvider,
+	machine: string,
 	folder: string | null,
 	readFolder: (() => Promise<string | null>) | undefined,
 	showConversation: WorkbenchPanelAgentConversations['showConversation'],
 ): ConversationLookups {
 	return React.useMemo(() => {
 		const reported = WorkbenchDirectoryPathSchema.safeParse(folder);
-		if (lookups === undefined || (!reported.success && readFolder === undefined)) return NONE;
+		const placement = WorkbenchPlacementSchema.safeParse(machine);
+		if (
+			lookups === undefined ||
+			!placement.success ||
+			(!reported.success && readFolder === undefined)
+		) {
+			return NONE;
+		}
 		const where = async () => {
 			const directory = reported.success
 				? reported
 				: WorkbenchDirectoryPathSchema.safeParse(await readFolder?.());
 			return directory.success
-				? ({ folder: directory.data, machine: 'local', providerId: provider } as const)
+				? { folder: directory.data, machine: placement.data, providerId: provider }
 				: null;
 		};
 		return {
@@ -92,5 +101,5 @@ export function useConversationLookups(
 				: null,
 			folderNow: async () => (await where())?.folder ?? null,
 		};
-	}, [folder, lookups, presentationId, provider, readFolder, showConversation]);
+	}, [folder, lookups, machine, presentationId, provider, readFolder, showConversation]);
 }

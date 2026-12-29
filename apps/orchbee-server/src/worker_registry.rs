@@ -29,7 +29,7 @@ use crate::worker_obcn_carrier::{
     WorkerCarrier, WorkerCarrierShutdown, WorkerRequestHandle, WorkerWireEnd, WorkerWireOwner,
 };
 use crate::{
-    agent_catalog::AgentCatalog, terminal_titles::TerminalTitles, viewer_ready::ViewerReadyRoutes,
+    agent_catalog::AgentCatalogs, terminal_titles::TerminalTitles, viewer_ready::ViewerReadyRoutes,
 };
 
 #[derive(Debug)]
@@ -141,7 +141,7 @@ impl Drop for WorkerGenerationRegistration {
             // The generation check makes delayed guard destruction harmless to a replacement.
             let _retired = registry.retire_carrier(self.generation);
             registry.titles.retire(self.generation);
-            registry.catalog.retire(self.generation);
+            registry.catalogs.retire(self.generation);
         }
     }
 }
@@ -160,7 +160,7 @@ pub(crate) struct WorkerRegistry {
     next_generation: Option<NonZeroU64>,
     viewer_ready: Arc<ViewerReadyRoutes>,
     titles: Arc<TerminalTitles>,
-    catalog: Arc<AgentCatalog>,
+    catalogs: Arc<AgentCatalogs>,
     /// Whether a Server restart holds the Worker for its successor: no request or job reaches it,
     /// as while it is replaced, except the exact capture's observation.
     held: bool,
@@ -175,7 +175,7 @@ impl WorkerRegistry {
             next_generation: Some(NonZeroU64::MIN),
             viewer_ready: Arc::default(),
             titles: Arc::default(),
-            catalog: Arc::default(),
+            catalogs: Arc::default(),
             held: false,
         }
     }
@@ -194,9 +194,10 @@ impl WorkerRegistry {
         Arc::clone(&self.titles)
     }
 
-    /// The Session's Agent catalog, which looks up each registered generation.
-    pub(crate) fn agent_catalog(&self) -> Arc<AgentCatalog> {
-        Arc::clone(&self.catalog)
+    /// The Agent catalogs of the Session's machines, which look up each registered generation: the
+    /// local Worker's always, and a remote node's where somebody asked for its machine's Agents.
+    pub(crate) fn agent_catalogs(&self) -> Arc<AgentCatalogs> {
+        Arc::clone(&self.catalogs)
     }
 
     /// Admits the local Worker.
@@ -317,8 +318,8 @@ impl WorkerRegistry {
     }
 
     /// Registers the carrier of a remote node's Worker. A replacement serves no job until
-    /// [`Self::serve_adopted`]. Its terminals' titles are read as the local Worker's are; the
-    /// Agent catalog and the Agent leaf follow the local Worker only.
+    /// [`Self::serve_adopted`]. Its terminals' titles are read as the local Worker's are; the Agent
+    /// leaf follows the local Worker only.
     pub(crate) fn register_node_carrier(
         registry: &Arc<Mutex<Self>>,
         generation: NonZeroU64,
@@ -338,11 +339,14 @@ impl WorkerRegistry {
         let mut registry_guard = registry.lock().ok()?;
         let viewer_ready = registry_guard.viewer_ready_routes();
         let titles = registry_guard.terminal_titles();
-        let catalog = registry_guard.agent_catalog();
+        let catalogs = registry_guard.agent_catalogs();
         let local = registry_guard
             .active
             .as_ref()
             .is_some_and(|active| active.generation == generation);
+        let machine = (registry_guard.nodes.iter())
+            .find(|(_, node)| node.generation == generation)
+            .map(|(machine, _)| machine.clone());
         // The Agent leaf admits one carrier, the local Worker's.
         if agents.is_some() && !local {
             return None;
@@ -405,7 +409,9 @@ impl WorkerRegistry {
         if let Some(worker) = title_worker {
             titles.begin(worker, generation);
             if local {
-                catalog.begin(worker, generation);
+                catalogs.here().begin(worker, generation);
+            } else if let Some(machine) = machine {
+                catalogs.begin_node(&machine, worker, generation);
             }
         }
         Some(RegisteredWorkerWireOwner {

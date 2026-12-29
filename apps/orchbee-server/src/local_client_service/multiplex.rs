@@ -1,13 +1,13 @@
 //! Three-thread admitted carrier: bounded input, one dispatch/output owner, one owner of reads
 //! that wait on a Worker job, and event wakeups. Terminals that start again on another machine do so
 //! on threads of their own, a few at a time, which end once none waits. A file's chunk and a
-//! question of what a machine's Agents used are handed on and answered once that machine answered,
-//! while every other stream is served. A stream the connection cannot take now, or a request or read
-//! that fails, closes only its own stream; only the carrier's own input, output, and limits end the
-//! connection. File Bar streams, on a connection that negotiated `files`, go to the File Bar's
-//! relay, and their records go out only when no other record waits, but at least one every 100
-//! milliseconds. A request whose answer waits on the page host is asked again each time the page
-//! registry changes, until it answers.
+//! question of what a machine's Agents used or what one of them offers are handed on and answered
+//! once that machine answered, while every other stream is served. A stream the connection cannot
+//! take now, or a request or read that fails, closes only its own stream; only the carrier's own
+//! input, output, and limits end the connection. File Bar streams, on a connection that negotiated
+//! `files`, go to the File Bar's relay, and their records go out only when no other record waits, but
+//! at least one every 100 milliseconds. A request whose answer waits on the page host is asked again
+//! each time the page registry changes, until it answers.
 use super::application_connection::{ApplicationConnectionError, ApplicationRequest, Effect};
 use crate::file_bar::{Outbound, Relay};
 use orchbee_files_protocol::is_files_record;

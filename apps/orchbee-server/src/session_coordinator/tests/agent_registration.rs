@@ -463,8 +463,8 @@ mod process_samples {
         use orchbee_workbench_protocol::{AgentStartSelector, WorkbenchAction};
         let agent = |id: &str| AgentStartSelector::parse(id).unwrap();
         let (session, target, sample) = fixture();
-        let catalog = std::sync::Arc::new(crate::agent_catalog::AgentCatalog::default());
-        let mut session = session.with_agent_catalog(std::sync::Arc::clone(&catalog));
+        let catalog = std::sync::Arc::new(crate::agent_catalog::AgentCatalogs::default());
+        let mut session = session.with_agent_catalogs(std::sync::Arc::clone(&catalog));
         // Eight earlier starts, oldest first, so the list is full.
         let earlier: Vec<_> = STARTABLE_AGENT_PROVIDER_IDS
             .iter()

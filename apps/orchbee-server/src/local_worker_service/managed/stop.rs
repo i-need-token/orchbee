@@ -315,7 +315,7 @@ fn start(
     owners.terminals.bind_agent_names(&owners.agents)?;
     owners.terminals.start_close_maintenance()?;
     owners.terminals.start_title_reads()?;
-    owners.terminals.start_agent_catalog()?;
+    owners.terminals.start_agent_catalogs()?;
     owners.terminals.start_agent_start_delivery()?;
     owners
         .terminals
@@ -843,7 +843,7 @@ fn stop_background_jobs(owners: &mut Owners, deadline: Instant) -> io::Result<()
     // A Tab set waits on its members' Closes, so it stops before Close maintenance freezes them.
     owners.terminals.stop_tab_sets_before(deadline)?;
     owners.terminals.stop_title_reads_before(deadline)?;
-    owners.terminals.stop_agent_catalog_before(deadline)?;
+    owners.terminals.stop_agent_catalogs_before(deadline)?;
     owners.terminals.stop_close_before(deadline)?;
     owners.terminals.stop_graphics_before(deadline)
 }
@@ -1031,7 +1031,7 @@ fn abort_startup(mut owners: Owners, startup: io::Error) -> io::Error {
         owners.terminals.stop_processes();
         owners.terminals.stop_process_observer_before(deadline)?;
         owners.terminals.stop_title_reads_before(deadline)?;
-        owners.terminals.stop_agent_catalog_before(deadline)?;
+        owners.terminals.stop_agent_catalogs_before(deadline)?;
         owners.terminals.stop_close_before(deadline)?;
         owners.terminals.stop_graphics_before(deadline)?;
         let mut bytes = [0; 16];

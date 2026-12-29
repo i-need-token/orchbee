@@ -17,6 +17,7 @@ export {
 	WorkbenchDirectoryPathSchema,
 	WorkbenchLabelSchema,
 	WorkbenchMachineIdSchema,
+	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWebContentFileUrlSchema,

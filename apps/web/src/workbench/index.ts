@@ -23,7 +23,9 @@ export {
 export type { WorkbenchClientTarget, WorkbenchShownArea } from './model/workbench-client-selection';
 export type { WorkbenchWindowView } from './model/workbench-window-view';
 export type {
+	WorkbenchAgentCatalogSnapshot,
 	WorkbenchAgentCatalogSource,
+	WorkbenchMachineAgentCatalogs,
 	WorkbenchAgentDrafts,
 	WorkbenchAgentDraftStart,
 	WorkbenchAgentDraftUpdate,

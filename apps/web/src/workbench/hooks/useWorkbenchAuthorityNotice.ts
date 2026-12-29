@@ -500,6 +500,7 @@ export function useWorkbenchAuthorityNotice(
 			// What comes of each intent shows in the conversation that asked, so it needs no notice here.
 			actOnAgentInterface: authority.actOnAgentInterface,
 			agentCatalog: authority.agentCatalog,
+			machineAgentCatalogs: authority.machineAgentCatalogs,
 			agentConfirmations: authority.agentConfirmations,
 			agentConversations: authority.agentConversations,
 			// How a draft's start went shows on its own page, so it needs no notice here.

@@ -21,10 +21,11 @@ import type {
 import type { WorkbenchActionMenuCatalog } from '../types/workbench-action-menu';
 import type {
 	WorkbenchAgentCatalogSnapshot,
-	WorkbenchAgentCatalogSource,
 	WorkbenchAgentConversationStart,
+	WorkbenchAgentsOn,
 } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
+import { THIS_COMPUTER } from '../utils/agent-catalogs';
 import { newTabCatalog } from '../utils/new-tab-menu';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
@@ -36,17 +37,15 @@ interface WorkbenchNewTabChoices {
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	/**
-	 * Opens an earlier conversation of an Agent in a new Tab beside the one it is asked for in; absent
-	 * while the Session starts no Agent, and where a new Tab runs on another machine, which has none of
-	 * this computer's conversations.
+	 * Opens an earlier conversation of an Agent in a new Tab beside the one it is asked for in, for one
+	 * of the machine new Tabs run on; absent while the Session starts no Agent there.
 	 */
 	readonly conversationStart: WorkbenchAgentConversationStart | undefined;
 	/**
 	 * The Agents a terminal of a Panel can start while it already runs, each starting in it, as the
 	 * Start Agent in this terminal rows of the Panel menu and the terminal's right-click menu list
-	 * them. Absent where the Session starts no Agent in a running terminal, starts none now or found
-	 * none installed, and for a Panel whose terminals run on another machine, whose Agents nothing
-	 * reads yet.
+	 * them. Absent where the Session starts no Agent in a running terminal, starts none now, or found
+	 * none installed on the terminal's machine.
 	 */
 	readonly terminalAgentStart: (
 		panelId: string,
@@ -70,20 +69,19 @@ interface WorkbenchNewTabChoices {
 type WorkbenchRowViewChoice = (terminalContextId: string) => void;
 
 /**
- * Where a new terminal runs on another machine than this computer, which starts only that machine's
- * System shell: the saved profiles and Agents name programs of this computer.
+ * The machine a new terminal runs on, `local` for this computer. Another one starts its System shell
+ * and its Agents: the saved profiles name programs of this computer.
  */
-export interface WorkbenchNewTerminalsElsewhere {
-	/** Whether a new child terminal of the Panel runs elsewhere. */
-	readonly child: (panelId: string) => boolean;
-	/** Whether a new Tab of the current Workspace runs elsewhere. */
-	readonly tab: boolean;
+export interface WorkbenchNewTerminalMachines {
+	/** For a new child terminal of the Panel. */
+	readonly child: (panelId: string) => string;
+	/** For a new Tab of the current Workspace. */
+	readonly tab: string;
 }
 
 interface UseWorkbenchNewTabChoicesOptions {
 	readonly childTerminalActions: boolean;
-	/** Absent where no Server publishes the Session's Agent catalog. */
-	readonly agentCatalog: WorkbenchAgentCatalogSource | undefined;
+	readonly agentsOn: WorkbenchAgentsOn;
 	/**
 	 * Creates a child terminal of a Panel, as `workbench.panel.child-terminal.create` does: with the
 	 * default launch profile, or with the profile or Agent chosen.
@@ -100,7 +98,7 @@ interface UseWorkbenchNewTabChoicesOptions {
 	readonly createTabIn: (terminalContextId: string, profile: UserLaunchProfile | null) => void;
 	/** Opens New Web Page in a new Tab at the end of the Area of Tabs, where this window opens pages. */
 	readonly createWebPageIn: ((terminalContextId: string) => void) | undefined;
-	readonly elsewhere: WorkbenchNewTerminalsElsewhere;
+	readonly machines: WorkbenchNewTerminalMachines;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
 	/** Runs `workbench.agent.start-provider` with the new-Tab place in the Area of Tabs. */
@@ -127,16 +125,16 @@ interface UseWorkbenchNewTabChoicesOptions {
  * a question. Where this window opens pages, New Web Page follows in a section of its own, which goes
  * on with New File where the window has file views and ends with Git Graph where the Session draws
  * graphs. Without a Workspace there is nowhere to put that Tab, so the button offers no menu. Where the
- * new terminal runs on another machine than this computer, the list holds only that machine's System
- * shell.
+ * new terminal runs on another machine than this computer, that machine's System shell and its Agents
+ * take the place of the profiles and Agents here.
  */
 export function useWorkbenchNewTabChoices({
-	agentCatalog,
+	agentsOn,
 	childTerminalActions,
 	createChildTerminal,
 	createTabIn,
 	createWebPageIn,
-	elsewhere,
+	machines,
 	inWorkspace,
 	launchProfiles,
 	startAgentIn,
@@ -151,12 +149,8 @@ export function useWorkbenchNewTabChoices({
 		readProfiles,
 		readProfiles,
 	);
-	const readAgents = () => agentCatalog?.getSnapshot() ?? null;
-	const agents = React.useSyncExternalStore(
-		agentCatalog?.subscribe ?? subscribeToNothing,
-		readAgents,
-		readAgents,
-	);
+	const tabMachine = machines.tab;
+	const tabAgents = agentsOn(tabMachine) ?? null;
 	const createIn = useMemoizedFn(createTabIn);
 	const startIn = useMemoizedFn(startAgentIn);
 	const openPageIn = useMemoizedFn((terminalContextId: string) =>
@@ -183,7 +177,14 @@ export function useWorkbenchNewTabChoices({
 				return kept.sections;
 			}
 			const sections = buildNewTabSections(
-				{ agents, elsewhere: elsewhere.tab, inWorkspace, intl, markPrefix, profileCatalog },
+				{
+					agents: tabAgents,
+					elsewhere: tabMachine !== THIS_COMPUTER,
+					inWorkspace,
+					intl,
+					markPrefix,
+					profileCatalog,
+				},
 				{
 					chooseAgent: (providerId) => startIn(terminalContextId, providerId),
 					chooseDefault: () => createIn(terminalContextId, null),
@@ -201,9 +202,7 @@ export function useWorkbenchNewTabChoices({
 			return all;
 		};
 	}, [
-		agents,
 		createIn,
-		elsewhere.tab,
 		inWorkspace,
 		intl,
 		markPrefix,
@@ -211,6 +210,8 @@ export function useWorkbenchNewTabChoices({
 		pagesOpen,
 		profileCatalog,
 		startIn,
+		tabAgents,
+		tabMachine,
 	]);
 	const createChild = useMemoizedFn(createChildTerminal);
 	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that offer
@@ -218,10 +219,11 @@ export function useWorkbenchNewTabChoices({
 	const childTerminalCreation = React.useMemo(
 		() =>
 			(panelId: string): WorkbenchChildTerminalCreation | undefined => {
+				const machine = machines.child(panelId);
 				const sections = buildNewTabSections(
 					{
-						agents: childTerminalActions ? agents : null,
-						elsewhere: elsewhere.child(panelId),
+						agents: childTerminalActions ? (agentsOn(machine) ?? null) : null,
+						elsewhere: machine !== THIS_COMPUTER,
 						inWorkspace,
 						intl,
 						markPrefix,
@@ -243,12 +245,12 @@ export function useWorkbenchNewTabChoices({
 				return { catalog: newTabCatalog(sections, intl), create };
 			},
 		[
-			agents,
+			agentsOn,
 			childTerminalActions,
 			createChild,
-			elsewhere,
 			inWorkspace,
 			intl,
+			machines,
 			markPrefix,
 			profileCatalog,
 		],
@@ -263,18 +265,17 @@ export function useWorkbenchNewTabChoices({
 		() =>
 			(panelId: string, presentationId: string): WorkbenchActionMenuCatalog | undefined => {
 				// A Panel's terminals run where its main terminal runs.
-				if (!startsInTerminals || agents?.startable !== true || elsewhere.child(panelId)) {
-					return undefined;
-				}
+				const agents = agentsOn(machines.child(panelId));
+				if (!startsInTerminals || agents?.startable !== true) return undefined;
 				const choices = agentChoices(agents, markPrefix, (providerId) =>
 					startInTerminal(presentationId, providerId),
 				);
 				// As the New Tab menu leaves its Agents out while none is installed.
 				return choices.length === 0 ? undefined : newTabCatalog([{ choices, id: 'agents' }], intl);
 			},
-		[agents, elsewhere, intl, markPrefix, startInTerminal, startsInTerminals],
+		[agentsOn, intl, machines, markPrefix, startInTerminal, startsInTerminals],
 	);
-	const startsConversations = agents?.startable === true && inWorkspace && !elsewhere.tab;
+	const startsConversations = tabAgents?.startable === true && inWorkspace;
 	const conversationStart = startsConversations ? startConversation : undefined;
 	return React.useMemo(
 		() => ({ childTerminalCreation, conversationStart, newTabSections, terminalAgentStart }),
@@ -330,7 +331,8 @@ function withOtherChoices(
 }
 
 interface NewTabChoiceSources {
-	readonly agents: ReturnType<WorkbenchAgentCatalogSource['getSnapshot']> | null;
+	/** Those of the machine the new terminal runs on; null until they are known. */
+	readonly agents: WorkbenchAgentCatalogSnapshot | null;
 	/** The new terminal runs on another machine than this computer. */
 	readonly elsewhere: boolean;
 	readonly inWorkspace: boolean;
@@ -348,7 +350,7 @@ interface NewTabChoiceStarts {
 
 /**
  * The New Tab menu's sections, each choice starting what one of `starts` starts. On another machine
- * the only choice is that machine's System shell, its default there.
+ * the only profile is that machine's System shell, its default there.
  */
 function buildNewTabSections(
 	{ agents, elsewhere, inWorkspace, intl, markPrefix, profileCatalog }: NewTabChoiceSources,
@@ -356,16 +358,13 @@ function buildNewTabSections(
 ): TabStripNewTabSection[] | undefined {
 	if (profileCatalog === undefined || !inWorkspace) return undefined;
 	const { defaultProfileId, profiles } = profileCatalog;
-	if (elsewhere) {
-		const systemShell: TabStripNewTabChoice = {
-			icon: 'terminal',
-			id: defaultProfileId,
-			label: intl.formatMessage(workbenchTabMessages.newTabProfileSystemShell),
-			note: intl.formatMessage(workbenchTabMessages.newTabProfileDefault),
-			select: chooseDefault,
-		};
-		return [{ choices: [systemShell], id: 'profiles' }];
-	}
+	const systemShell: TabStripNewTabChoice = {
+		icon: 'terminal',
+		id: defaultProfileId,
+		label: intl.formatMessage(workbenchTabMessages.newTabProfileSystemShell),
+		note: intl.formatMessage(workbenchTabMessages.newTabProfileDefault),
+		select: chooseDefault,
+	};
 	const profileChoices = [
 		...profiles.filter((profile) => profile.id === defaultProfileId),
 		...profiles.filter((profile) => profile.id !== defaultProfileId),
@@ -387,7 +386,9 @@ function buildNewTabSections(
 			select: () => chooseProfile(profile),
 		}),
 	);
-	const sections: TabStripNewTabSection[] = [{ choices: profileChoices, id: 'profiles' }];
+	const sections: TabStripNewTabSection[] = [
+		{ choices: elsewhere ? [systemShell] : profileChoices, id: 'profiles' },
+	];
 	if (agents?.startable !== true) return sections;
 	sections.push({
 		choices: agentChoices(agents, markPrefix, chooseAgent),

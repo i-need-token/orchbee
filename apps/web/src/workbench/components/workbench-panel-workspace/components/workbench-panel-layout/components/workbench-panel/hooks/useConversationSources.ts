@@ -26,8 +26,8 @@ interface ConversationSources {
 
 /**
  * What the conversation of the Agent in a Panel takes from where that Agent runs, or, for one that
- * has not started, from where it is to: the files of its folder, `folder` or the one the Session says
- * its terminal stands in, its commands and its earlier conversations there, with the way to one in a
+ * has not started, from where it is to, on `machine`: the files of its folder, `folder` or the one the
+ * Session says its terminal stands in, its commands and its earlier conversations there, with the way to one in a
  * new Tab, and the place its machine keeps the files the person adds.
  */
 export function useConversationSources(
@@ -36,6 +36,7 @@ export function useConversationSources(
 	panelId: string,
 	presentationId: TerminalPresentationId,
 	provider: WorkbenchConversationProvider,
+	machine: string,
 	folder: string | null,
 ): ConversationSources {
 	const {
@@ -56,11 +57,13 @@ export function useConversationSources(
 		lookups,
 		presentationId,
 		provider,
+		machine,
 		folder,
 		readFolder,
 		showConversation,
 	);
-	const openConversation = starts?.openConversation;
+	// A new Tab on another machine has none of the conversations here.
+	const openConversation = starts?.newTabMachine === machine ? starts.openConversation : undefined;
 	const besideTabId = view.activeTab?.tabId;
 	const openInTab = React.useMemo((): ConversationSources['openInTab'] => {
 		if (

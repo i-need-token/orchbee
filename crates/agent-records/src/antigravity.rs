@@ -1,7 +1,8 @@
 //! Which conversation an Antigravity run has open, and where that conversation's transcripts lie,
 //! from what Antigravity keeps in `~/.gemini/antigravity-cli`. `run_files` reads what a run's files
 //! say of the run itself, `forks` finds what came before a conversation forked from another, and
-//! `written` the answer one writes now; both of these stand in the conversation's database.
+//! `written` the answer one writes now; both of these stand in the conversation's database. `commands`
+//! and `settings` read what a run finds there before it starts.
 //!
 //! Antigravity creates a conversation's presence lock, `presence/<id>.lock`, when the conversation
 //! starts, at its first message or at once on `/clear` and `/fork`, never removes or writes it, and
@@ -13,9 +14,11 @@
 use crate::{RunAnchor, Unnamed, is_conversation_id, locks};
 use std::path::{Path, PathBuf};
 
+pub(crate) mod commands;
 pub(crate) mod forks;
 mod protobuf;
 pub(crate) mod run_files;
+pub(crate) mod settings;
 pub(crate) mod written;
 
 /// The conversation whose presence lock in `root`, Antigravity's folder, one of `processes` holds

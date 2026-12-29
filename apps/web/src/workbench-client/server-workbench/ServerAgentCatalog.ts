@@ -15,14 +15,16 @@ import {
 import { notifyEachListener } from '../contained-client-fault';
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 
-interface ServerAgentCatalogOptions {
+export interface ServerAgentCatalogOptions {
 	readonly connection: Pick<ServerConnection, 'exchange' | 'subscribe'>;
+	/** The other machine whose Agents these are; absent for this computer. */
+	readonly machine?: string | undefined;
 	readonly sessionId: string;
 }
 
 /**
- * The Session's Agent catalog as the Server publishes it, read over one State stream that this
- * window holds while it is connected. Every frame is a whole catalog, parsed by the protocol's
+ * The Agent catalog of one of the Session's machines as the Server publishes it, read over one State
+ * stream that this window holds while it is connected. Every frame is a whole catalog, parsed by the protocol's
  * response union; a later revision replaces the one shown, and a failed or closed stream keeps the
  * last catalog. Nothing polls: `refresh` asks the Server for a new lookup, whose rows arrive as
  * frames.
@@ -30,13 +32,15 @@ interface ServerAgentCatalogOptions {
 export class ServerAgentCatalog implements WorkbenchAgentCatalogSource {
 	readonly #connection: ServerAgentCatalogOptions['connection'];
 	readonly #listeners = new Set<() => void>();
+	readonly #machine: string | undefined;
 	readonly #sessionId: string;
 	#catalog: WorkbenchAgentCatalog | null = null;
 	#disposed = false;
 	#observation: ServerSubscription | null = null;
 
-	constructor({ connection, sessionId }: ServerAgentCatalogOptions) {
+	constructor({ connection, machine, sessionId }: ServerAgentCatalogOptions) {
 		this.#connection = connection;
+		this.#machine = machine;
 		this.#sessionId = sessionId;
 		this.#observe();
 	}
@@ -73,6 +77,7 @@ export class ServerAgentCatalog implements WorkbenchAgentCatalogSource {
 				parseWorkbenchRequest({
 					action: { kind: action },
 					kind: 'workbench.agent-catalog',
+					...(this.#machine === undefined ? {} : { machine: this.#machine }),
 					protocolVersion: WORKBENCH_PROTOCOL_VERSION,
 					requestId,
 					sessionId: this.#sessionId,

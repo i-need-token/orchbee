@@ -355,7 +355,7 @@ export function WorkspaceNavigationRow(
 					onOpenChange={(open, details) => {
 						if (open) {
 							refreshWorktrees(workspace.id);
-							agentMenu?.refresh();
+							agentMenu?.refresh(workspace.id);
 						}
 						menuFocus.onOpenChange(workspace.id, open, details);
 					}}
@@ -488,7 +488,7 @@ export function WorkspaceNavigationRow(
 											onOpenChange={(open) => {
 												if (!open) return;
 												refreshWorktrees(workspace.id);
-												agentMenu?.refresh();
+												agentMenu?.refresh(workspace.id);
 											}}
 											entries={menuEntries}
 											trigger={

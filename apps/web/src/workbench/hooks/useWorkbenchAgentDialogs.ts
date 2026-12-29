@@ -10,14 +10,17 @@ import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
 interface UseWorkbenchAgentDialogsOptions {
-	/** Absent where the authority publishes no Agent catalog; Start Agent then never opens. */
+	/** This computer's; absent where the authority publishes none, and Start Agent then never opens. */
 	readonly agentCatalog: WorkbenchAgentCatalogSource | undefined;
+	/** The Agents a start in a place can choose; undefined where the Session does not tell them. */
+	readonly catalogOf: (place: WorkbenchAgentStartPlace) => WorkbenchAgentCatalogSource | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 }
 
 /** What Start Agent shows while it is open. */
 export interface WorkbenchAgentStartDialogModel {
-	readonly catalog: WorkbenchAgentCatalogSource;
+	/** The Agents of the machine a start in the place opens on. */
+	readonly catalogOf: (place: WorkbenchAgentStartPlace) => WorkbenchAgentCatalogSource;
 	readonly finalFocus: () => HTMLElement | false | null;
 	/** The places a start can use now, in the dialog's order; the first is the default. */
 	readonly places: readonly WorkbenchAgentStartPlace[];
@@ -51,6 +54,7 @@ const NONE: Shown = { kind: 'none' };
  */
 export function useWorkbenchAgentDialogs({
 	agentCatalog,
+	catalogOf,
 	projectWorkspaceRuntime,
 }: UseWorkbenchAgentDialogsOptions): WorkbenchAgentDialogs {
 	const [shown, setShown] = React.useState<Shown>(NONE);
@@ -99,7 +103,11 @@ export function useWorkbenchAgentDialogs({
 		openStart,
 		start:
 			shown.kind === 'start' && agentCatalog !== undefined
-				? { catalog: agentCatalog, finalFocus, places: shown.places }
+				? {
+						catalogOf: (place) => catalogOf(place) ?? agentCatalog,
+						finalFocus,
+						places: shown.places,
+					}
 				: undefined,
 		startOffered,
 	};

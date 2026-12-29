@@ -30,10 +30,7 @@ pub(super) use found::FoundConversations;
 pub(crate) use orchbee_agent_records::{
     Found as FoundConversation, RunProbe, TitleReader as ConversationTitleReader,
 };
-pub(crate) use process_sources::{
-    antigravity_open, antigravity_taken, earlier_conversations, qoder_program,
-    read as read_process_sources,
-};
+pub(crate) use process_sources::{antigravity_open, qoder_program, read as read_process_sources};
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, ConversationHolder, comes_back};
 

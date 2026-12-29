@@ -240,6 +240,7 @@ export function PanelConversation({
 		panelId,
 		presentationId,
 		agent.provider,
+		conversations.machineOf(presentationId),
 		presentation.currentCwd,
 	);
 	const line = (

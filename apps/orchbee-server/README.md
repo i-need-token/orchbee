@@ -1709,9 +1709,9 @@ that takes a Workspace's idle terminals along sends many, so up to three run at 
 threads of their own, which end once none waits.
 A chunk of a file (`TerminalFile`) takes as long as the link to its terminal's machine does, so the
 dispatcher only hands its pieces to that Worker's [carrier](docs/worker-carrier-model.md) and serves
-on, and the Worker's answer comes back to it the same way. So does the answer to a `Usage` request,
-which waits for its machine on a thread of its own, at most 32 of them for the Session; one more is
-answered `unavailable`.
+on, and the Worker's answer comes back to it the same way. So does the answer to a `Usage` or an
+`AgentLookup` request, which waits for its machine on a thread of its own, at most 32 of them for the
+Session; one more is answered `unavailable`.
 There are at most 64 active streams and 64 explicit lanes, plus root lane 1. After a `drain`, a
 request stream carrying an intent closes with `stopping` before the intent takes effect, and the
 Client reports that request as not submitted.
@@ -2110,10 +2110,12 @@ contract before answering; an undecodable report answers `malformed`.
 
 ## Agent catalog
 
-`agent_catalog::AgentCatalog` holds the Session's Agent catalog: one row per startable provider in
-catalog order with its product name, start command line and state, the lookup status, when the
-last lookup completed, the Recent list, and a revision that starts at 1 and advances whenever any
-of them changes. Recent holds at most 8 provider ids, newest first, each once. A provider moves to
+`agent_catalog::AgentCatalog` holds the Agent catalog of one of the Session's machines: one row per
+startable provider in catalog order with its product name, start command line and state, the lookup
+status, when the last lookup completed, the Recent list, and a revision that starts at 1 and advances
+whenever any of them changes. `AgentCatalogs` holds them all: this computer's from the start, and
+another machine's from the first time a Client asks for that machine's Agents, so that nothing is
+looked up on a machine nobody asked about. Recent is the Session's, the same in each. It holds at most 8 provider ids, newest first, each once. A provider moves to
 the front when the Session accepts a creation carrying `agentStart` (`tab.create`,
 `workspace.launch`, the Worktree driver's first shell, `panel.split`, `panel.create-terminal`), at
 the commit before the launch is dispatched, and when a run of a startable provider is first
@@ -2127,25 +2129,30 @@ Qoder CLI is looked up under the command of its edition for China as well; where
 found, the row names it and a start on that machine runs it.
 `startable` is true: every platform starts Agents.
 
-One pump thread, started by Session composition, keeps the catalog current through the registered
-Worker's [Agent probe job](../orchbee-worker/README.md#agent-probe-job), OBCN kinds 37 and 38. Each
+One pump thread for each catalog keeps it current through the
+[Agent probe job](../orchbee-worker/README.md#agent-probe-job) of the Worker that serves its machine,
+OBCN kinds 37 and 38. Session composition starts this computer's. Each
 exchange takes a fresh random operation ID and waits in the carrier's low lane with discardable
 completion. Each Worker generation is looked up as soon as it registers: a Start naming the
 checkable commands, then a Poll every 100 milliseconds. A refresh starts another lookup unless one
 is running or the last ended under two seconds ago. A lookup fails on any other answer, a lost
 exchange, the loss of its Worker, or after ten seconds; a failed lookup the Worker had accepted is
-cancelled once. A failed later lookup keeps the last completed rows, and a failed first lookup
+cancelled once. A refresh for another machine that no Worker serves reaches that machine's node
+first, as a new terminal there would, on a thread of its own; the lookup reads as `running` until a
+Worker of it registers, and as `failed` where the node was not reached. A failed later lookup keeps the last completed rows, and a failed first lookup
 leaves checkable rows `unknown`. A command a lookup could not check keeps the answer an earlier one
 had for it, and after a lookup that failed or left a command unchecked the pump looks again by
 itself, up to four times in a row with growing pauses. The module comment holds
-the schedule's states and transitions. A Windows Session stop joins the pump before Close
+the schedule's states and transitions. A Windows Session stop joins the pumps before Close
 maintenance stops, without waiting for a Worker job, which the Worker ends at its own deadline or
 exit.
 
-`workbench.agent-catalog` (OBWP 75/76) is a read-granted query of the catalog. `current` reads it
-and `refresh` asks for a lookup under the rule above; both answer at once with the catalog as it
-stands. A request naming another Session answers `denied`; before the first Worker registers and
-once the Session stops, it answers `unavailable`. It is not withheld elsewhere: a Linux Session
+`workbench.agent-catalog` (OBWP 75/76) is a read-granted query of the catalog of the machine it
+names, this computer without one. `current` reads it and `refresh` asks for a lookup under the rule
+above; both answer at once with the catalog as it stands, and `current` never reaches a machine. A
+request naming another Session answers `denied`; before the machine's first Worker registers and once
+the Session stops, it answers `unavailable`, as it does to a Client that names a machine without
+`agent-conversation-machines` in its handshake. It is not withheld elsewhere: a Linux Session
 answers `startable: false` with status `unsupported`, and a drained Server still answers it,
 `refresh` included. Only `current` opens a State stream, which follows the catalog's own change
 count rather than commits or terminal output. The catalog wakes its watching Client connections,

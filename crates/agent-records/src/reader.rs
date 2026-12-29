@@ -3,19 +3,22 @@
 //! nothing once nobody has asked about it for a while.
 
 use crate::{
-    Answer, Location, OpenConversation, Question, RunProbe, SideExchange,
+    Agent, Answer, Location, OpenConversation, Question, RunProbe, SideExchange,
     antigravity::{
+        commands,
         run_files::{RunReader, run_starting},
+        settings,
         written::AnswerReader,
     },
     antigravity_open, antigravity_opened, antigravity_taken,
-    conversations::SideReader,
+    conversations::{SideReader, earlier},
     locate, locate_known,
     records::RecordMemory,
 };
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence as Absence, AgentConversationPlace,
-    AgentConversationPresence as Presence, AgentConversationProvider,
+    AgentCommandList, AgentConversation, AgentConversationAbsence as Absence,
+    AgentConversationList, AgentConversationPlace, AgentConversationPresence as Presence,
+    AgentConversationProvider,
 };
 use std::{
     collections::HashMap,
@@ -188,6 +191,42 @@ fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
         Question::Side { probe, shown } => Answer::Side {
             exchange: memory.side.read(home, probe, shown),
         },
+        Question::Earlier { provider, folder } => {
+            let conversations = earlier(home, *provider, folder);
+            // Only Antigravity's locks tell which are open.
+            let open = if *provider == AgentConversationProvider::Antigravity {
+                (conversations.conversations.iter())
+                    .filter(|row| antigravity_taken(home, &row.id, &[]))
+                    .map(|row| row.id.clone())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            Answer::Earlier {
+                conversations,
+                open,
+            }
+        }
+        Question::Commands { agent, folder } => Answer::Commands {
+            commands: match agent {
+                Agent::Antigravity => commands::own(home, Path::new(folder)),
+                _ => no_commands(),
+            },
+        },
+        Question::Model { agent, settings } => Answer::Model {
+            model: match agent {
+                Agent::Antigravity => settings::model(home, settings.as_deref()),
+                _ => None,
+            },
+        },
+    }
+}
+
+/// The list of an Agent whose commands nothing here reads.
+const fn no_commands() -> AgentCommandList {
+    AgentCommandList {
+        commands: Vec::new(),
+        partial: true,
     }
 }
 
@@ -214,5 +253,16 @@ fn nothing(question: &Question) -> Answer {
         },
         Question::Written { .. } => Answer::Written { answer: None },
         Question::Side { .. } => Answer::Side { exchange: None },
+        Question::Earlier { .. } => Answer::Earlier {
+            conversations: AgentConversationList {
+                conversations: Vec::new(),
+                more: false,
+            },
+            open: Vec::new(),
+        },
+        Question::Commands { .. } => Answer::Commands {
+            commands: no_commands(),
+        },
+        Question::Model { .. } => Answer::Model { model: None },
     }
 }

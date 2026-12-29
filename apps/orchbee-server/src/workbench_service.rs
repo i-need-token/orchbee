@@ -4,9 +4,11 @@
 
 mod agent_conversations;
 mod agent_interfaces;
+mod agent_lookups;
 mod agent_view;
 mod configured_commands;
 mod events;
+mod late_answers;
 mod leave_checks;
 mod pages;
 mod pane_graphics;
@@ -28,9 +30,9 @@ use orchbee_workbench_protocol::{
 };
 use std::sync::Arc;
 mod subscription;
+pub(crate) use late_answers::LateResponse;
 pub(crate) use subscription::subscription_request;
 mod usage;
-pub(crate) use usage::LateResponse;
 
 pub(crate) struct WorkbenchPolicy {
     pub(crate) read: bool,
@@ -83,7 +85,7 @@ pub(crate) struct WorkbenchService {
     notifications: std::sync::Mutex<crate::notification_registry::Registry>,
     window_titles: std::sync::Mutex<crate::window_title_registry::Registry>,
     pages: pages::Pages,
-    usage_asks: usage::UsageAsks,
+    waits: late_answers::Waits,
 }
 
 impl WorkbenchService {
@@ -110,7 +112,7 @@ impl WorkbenchService {
             notifications: std::sync::Mutex::default(),
             window_titles: std::sync::Mutex::default(),
             pages,
-            usage_asks: usage::UsageAsks::default(),
+            waits: late_answers::Waits::default(),
         }
     }
 
@@ -1789,6 +1791,12 @@ impl WorkbenchClientConnection<'_> {
         {
             return WorkbenchExecution::Response(unavailable_or_denied(request, true));
         }
+        // Only a Client that knows that machines have Agent catalogs asks for one.
+        if matches!(&request, WorkbenchRequest::AgentCatalog(catalog) if catalog.machine.is_some())
+            && !self.named.agent_conversation_machines
+        {
+            return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+        }
         if let WorkbenchRequest::Processes(processes) = request {
             return WorkbenchExecution::Response(self.processes(processes));
         }
@@ -1893,26 +1901,7 @@ impl WorkbenchClientConnection<'_> {
             ));
         }
         if let WorkbenchRequest::AgentLookup(lookup) = &request {
-            if !self.service.policy.read {
-                return WorkbenchExecution::Response(unavailable_or_denied(request, true));
-            }
-            // A lookup runs only for a Client that reads its answer.
-            let offered = match lookup.lookup.kind {
-                orchbee_workbench_protocol::AgentLookupKind::StartOptions => {
-                    self.named.agent_start_choices
-                }
-                orchbee_workbench_protocol::AgentLookupKind::Commands => {
-                    self.named.agent_command_list
-                }
-                orchbee_workbench_protocol::AgentLookupKind::Conversations => {
-                    self.named.agent_earlier_conversations
-                }
-            };
-            return WorkbenchExecution::Response(WorkbenchResponse::AgentLookup(
-                self.service
-                    .terminals
-                    .execute_agent_lookup(lookup.clone(), offered),
-            ));
+            return WorkbenchExecution::Response(self.agent_lookup(lookup));
         }
         if let WorkbenchRequest::WorkspaceGit(read) = &request {
             if !self.service.policy.read {

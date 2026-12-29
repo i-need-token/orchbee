@@ -715,7 +715,7 @@ fn handle_candidate_control(
                 .or_insert_with(terminal_connection)
                 .store_file_chunk(request, answer);
         },
-        |request, answer| workbench_connection.ask_usage(request, answer),
+        |request, answer| workbench_connection.answer_later(request, answer),
         |lane, request| match request {
             // The lifecycle owner, not the Workbench, records a Session stop.
             orchbee_workbench_protocol::WorkbenchRequest::SessionStop(request) => {

@@ -15,7 +15,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchTerminalAgentStartActionOptions {
-	readonly agentCatalog: WorkbenchAgentCatalogSource;
+	/** The Agents of the machine a terminal runs on; undefined where the Session does not tell them. */
+	readonly agentCatalogOf: (presentationId: string) => WorkbenchAgentCatalogSource | undefined;
 	readonly scope: ActionScope;
 	readonly startAgentInTerminal: NonNullable<WorkbenchAuthority['startAgentInTerminal']>;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -27,10 +28,10 @@ interface RegisterWorkbenchTerminalAgentStartActionOptions {
  * start, with the person's launch settings, at an idle prompt of the terminal's shell and never into
  * a running program. It answers once it took the start, so a start it did not take fails here; one it
  * took that then typed nothing, or whose Agent did not run, says why in the notice every Agent
- * start's failure shows. Hidden while the Session starts no Agent.
+ * start's failure shows. Hidden while the Session starts no Agent on the terminal's machine.
  */
 export function registerWorkbenchTerminalAgentStartAction({
-	agentCatalog,
+	agentCatalogOf,
 	scope,
 	startAgentInTerminal,
 	typedRuntime,
@@ -45,8 +46,10 @@ export function registerWorkbenchTerminalAgentStartAction({
 				concurrencyKey: (input) => `agent-start-in-terminal:${input.presentationId}`,
 				mode: 'foreground',
 			},
-			getAvailability: () =>
-				agentCatalog.getSnapshot()?.startable === true ? { kind: 'enabled' } : { kind: 'hidden' },
+			getAvailability: (_context, { presentationId }) =>
+				agentCatalogOf(presentationId)?.getSnapshot()?.startable === true
+					? { kind: 'enabled' }
+					: { kind: 'hidden' },
 			handler: {
 				execute: async (context, { presentationId, providerId }) => {
 					if (context.signal.aborted) return { kind: 'cancelled' };

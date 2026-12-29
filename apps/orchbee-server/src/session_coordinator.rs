@@ -66,8 +66,8 @@ mod agent_resume;
 mod conversation_titles;
 pub(crate) use agent_resume::{
     ConversationAgent, ConversationHolder, ConversationTitleReader, FoundConversation,
-    ProcessSourceEntry, antigravity_open, antigravity_taken, comes_back, conversation_name,
-    earlier_conversations, qoder_program, read_process_sources, resume_arguments,
+    ProcessSourceEntry, antigravity_open, comes_back, conversation_name, qoder_program,
+    read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
@@ -109,7 +109,7 @@ pub(crate) struct SessionCoordinator {
     agents: Option<std::sync::Weak<crate::agent_service::AgentService>>,
     /// The Session's Agent catalog, whose Recent list accepted starts and first-published runs
     /// feed. Its lock is a leaf, so feeding it under this coordinator's lock is safe.
-    agent_catalog: Option<std::sync::Arc<crate::agent_catalog::AgentCatalog>>,
+    agent_catalogs: Option<std::sync::Arc<crate::agent_catalog::AgentCatalogs>>,
     /// Delivered Agent session references carried forward to later captures.
     carried_agent_sessions: agent_resume::CarriedSessions,
     /// Which Agent started which.
@@ -145,7 +145,7 @@ impl SessionCoordinator {
             followed_directories: directory_label::FollowedDirectories::new(),
             terminal_observations: semantic_events::Observations::new(),
             agents: None,
-            agent_catalog: None,
+            agent_catalogs: None,
             carried_agent_sessions: agent_resume::CarriedSessions::new(),
             agent_starts: agent_starts::Starts::new(),
             agent_messages: agent_messages::Messages::new(),
@@ -154,12 +154,12 @@ impl SessionCoordinator {
         }
     }
 
-    /// Feeds `catalog`'s Recent list from this Session's Agent starts.
-    pub(crate) fn with_agent_catalog(
+    /// Feeds the Recent list of `catalogs` from this Session's Agent starts.
+    pub(crate) fn with_agent_catalogs(
         mut self,
-        catalog: std::sync::Arc<crate::agent_catalog::AgentCatalog>,
+        catalogs: std::sync::Arc<crate::agent_catalog::AgentCatalogs>,
     ) -> Self {
-        self.agent_catalog = Some(catalog);
+        self.agent_catalogs = Some(catalogs);
         self
     }
 

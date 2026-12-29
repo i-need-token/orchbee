@@ -1,25 +1,24 @@
-//! agy's models for its start options. This computer's Worker runs `agy models` through the shell a
-//! new terminal starts, so the person's own `agy` alias or function applies, with the `--settings`
-//! values of the configured launch arguments; the Server reads each printed line as an id, a tab
-//! and a label. A list is kept a minute for the same settings.
-use std::sync::{Mutex, PoisonError};
+//! agy's models for its start options. The Worker of the machine asked about runs `agy models` through
+//! the shell a new terminal starts there, so the person's own `agy` alias or function applies, with
+//! the `--settings` values of the configured launch arguments; the Server reads each printed line as
+//! an id, a tab and a label. A list is kept a minute for the same machine and settings.
 use std::thread;
 use std::time::{Duration, Instant};
 
+use orchbee_agent_records::Agent;
 use orchbee_capability_node_protocol::{
     AgentProbeJobAction as Action, AgentProbeJobOutcome as Outcome,
     AgentProbeJobPollOutcome as Poll, AgentProbeJobRequest, AgentProbeJobStartOutcome as Start,
     OperationId, WorkerGeneration, WorkerId,
 };
 use orchbee_workbench_protocol::{
-    AgentEffort, AgentLookupModel, AgentModelId, AgentStartSelector, parse_agent_arguments,
+    AgentEffort, AgentLookupModel, AgentModelId, AgentStartSelector, WorkbenchPlacement,
+    parse_agent_arguments,
 };
 
-use super::super::LocalTerminalService;
+use super::{super::LocalTerminalService, READS_WITHIN};
 use crate::worker_obcn_carrier::{ExchangeWait, WorkerOperationResult};
 
-/// How long a list stands.
-const KEEP: Duration = Duration::from_secs(60);
 /// How long one lookup waits for the Worker, a busy probe included.
 const WAIT: Duration = Duration::from_secs(15);
 /// The pause between two polls of a running lookup, or two starts of a busy one.
@@ -27,17 +26,9 @@ const POLL: Duration = Duration::from_millis(250);
 /// The first line the Worker's run prints, before the kind of command the name resolved to.
 const MARKER: &str = "orchbee-agent-models ";
 
-#[derive(Default)]
-pub(super) struct ModelCache(Mutex<Option<Kept>>);
-
-struct Kept {
-    settings: Vec<String>,
-    at: Instant,
-    listed: Option<Listed>,
-}
-
+/// What agy printed.
 #[derive(Clone)]
-struct Listed {
+pub(super) struct Listed {
     /// The name resolved to the person's own alias or function, which may choose a model itself.
     wrapped: bool,
     /// Each printed id and label, in agy's order.
@@ -45,56 +36,32 @@ struct Listed {
 }
 
 impl LocalTerminalService {
-    /// agy's models in its own order, the default one marked where the Server can tell; none
-    /// when the list could not be read.
-    pub(super) fn agy_models(&self, provider: AgentStartSelector) -> Option<Vec<AgentLookupModel>> {
+    /// agy's models on `machine` in its own order, the default one marked where the Server can tell;
+    /// none when the list could not be read.
+    pub(super) fn agy_models(
+        &self,
+        machine: &WorkbenchPlacement,
+        provider: AgentStartSelector,
+    ) -> Option<Vec<AgentLookupModel>> {
         let configured = self
             .launch_capture()
             .agent_launch(provider)
             .and_then(|launch| parse_agent_arguments(&launch.arguments).ok())
             .unwrap_or_default();
         let settings = values(&configured, "settings");
-        let listed = {
-            let mut kept = self
-                .agent_lookups
-                .models
-                .0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            match kept.as_ref() {
-                Some(kept) if kept.settings == settings && kept.at.elapsed() < KEEP => {
-                    kept.listed.clone()
-                }
-                _ => {
-                    drop(kept.take());
-                    None
-                }
-            }
-        };
-        let listed = match listed {
-            Some(listed) => listed,
-            None => {
-                let listed = self.run_agy_models(provider.agent().executable(), &settings);
-                *self
-                    .agent_lookups
-                    .models
-                    .0
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner) = Some(Kept {
-                    settings,
-                    at: Instant::now(),
-                    listed: listed.clone(),
-                });
-                listed?
-            }
-        };
-        // A wrapper of the person's may name its own model, which no file here tells.
+        let key = (machine.clone(), settings.clone());
+        let listed = self.agent_lookups.models.read(key, || {
+            self.run_agy_models(machine, provider.agent().executable(), &settings)
+        })?;
+        // A wrapper of the person's may name its own model, which no file tells.
         let default = if listed.wrapped {
             None
         } else {
-            values(&configured, "model")
-                .pop()
-                .or_else(|| settings_model(&values(&configured, "settings")))
+            values(&configured, "model").pop().or_else(|| {
+                // The last `--settings` value replaces the settings file for the run.
+                let settings = settings.last().map(String::as_str);
+                (self.agent_files).model(machine, Agent::Antigravity, settings, READS_WITHIN)
+            })
         };
         // A model printed twice keeps its first line.
         let mut ids = std::collections::BTreeSet::new();
@@ -115,12 +82,17 @@ impl LocalTerminalService {
         Some(models)
     }
 
-    /// One run on the registered Worker, which must run on this computer.
-    fn run_agy_models(&self, command: &str, settings: &[String]) -> Option<Listed> {
+    /// One run on the Worker that serves `machine`.
+    fn run_agy_models(
+        &self,
+        machine: &WorkbenchPlacement,
+        command: &str,
+        settings: &[String],
+    ) -> Option<Listed> {
         let action = Action::start_models(command.to_owned(), settings.to_vec()).ok()?;
         let deadline = Instant::now() + WAIT;
         let started = loop {
-            match self.probe_exchange(action.clone(), deadline)? {
+            match self.probe_exchange(machine, action.clone(), deadline)? {
                 (job, Outcome::Start(Start::Accepted)) => break job,
                 // The catalog's own probe holds the one slot for a moment.
                 (_, Outcome::Start(Start::Busy)) if Instant::now() + POLL < deadline => {
@@ -131,12 +103,13 @@ impl LocalTerminalService {
         };
         loop {
             thread::sleep(POLL);
-            match self.probe_exchange(Action::Poll { job_id: started }, deadline) {
+            let poll = Action::Poll { job_id: started };
+            match self.probe_exchange(machine, poll, deadline) {
                 Some((_, Outcome::Poll(Poll::Pending))) if Instant::now() < deadline => {}
                 Some((_, Outcome::Poll(Poll::Listed { lines }))) => return listed(&lines),
                 Some((_, Outcome::Poll(Poll::Pending))) | None => {
-                    let _ =
-                        self.probe_exchange(Action::Cancel { job_id: started }, deadline + POLL);
+                    let cancel = Action::Cancel { job_id: started };
+                    let _ = self.probe_exchange(machine, cancel, deadline + POLL);
                     return None;
                 }
                 Some(_) => return None,
@@ -144,9 +117,14 @@ impl LocalTerminalService {
         }
     }
 
-    /// One exchange of `action` with the registered Worker, answered before `deadline`.
-    fn probe_exchange(&self, action: Action, deadline: Instant) -> Option<(OperationId, Outcome)> {
-        let handle = self.workers.lock().ok()?.request_handle()?;
+    /// One exchange of `action` with the Worker that serves `machine`, answered before `deadline`.
+    fn probe_exchange(
+        &self,
+        machine: &WorkbenchPlacement,
+        action: Action,
+        deadline: Instant,
+    ) -> Option<(OperationId, Outcome)> {
+        let handle = self.serving_carrier(machine)?;
         let operation_id = operation_id()?;
         let pending = handle
             .admit_agent_probe(AgentProbeJobRequest {
@@ -252,22 +230,6 @@ fn values(arguments: &[String], name: &str) -> Vec<String> {
         }
     }
     found
-}
-
-/// The `model` agy's settings name: the last `--settings` value's, inline or in its file, which
-/// replaces the settings file for the run, else the one in `settings.json` of agy's home.
-fn settings_model(settings: &[String]) -> Option<String> {
-    let text = match settings.last() {
-        Some(value) if value.trim_start().starts_with('{') => value.clone(),
-        Some(path) => std::fs::read_to_string(path).ok()?,
-        None => {
-            let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
-            let path = std::path::Path::new(&home).join(".gemini/antigravity-cli/settings.json");
-            std::fs::read_to_string(path).ok()?
-        }
-    };
-    let settings: serde_json::Value = serde_json::from_str(&text).ok()?;
-    settings.get("model")?.as_str().map(str::to_owned)
 }
 
 /// A fresh random operation identity.

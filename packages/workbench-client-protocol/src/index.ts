@@ -30,6 +30,7 @@ export {
 	WorkbenchLabelSchema,
 	WorkbenchLaunchSelectionSchema,
 	WorkbenchMachineIdSchema,
+	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
 	WorkbenchWebContentFileUrlSchema,

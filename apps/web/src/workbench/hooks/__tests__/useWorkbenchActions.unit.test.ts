@@ -54,7 +54,7 @@ const unavailableFocusRouting = {
 };
 const worktreeTestLabel = (ordinal: number) => `Worktree ${ordinal}`;
 const closeWarningTestText = () => 'Ends its terminals.';
-const startsHere = () => false;
+const startsHere = () => 'local';
 const takesNothingAlong: WorkbenchMachineMovePorts = {
 	ask: () => Promise.resolve(null),
 	change: () => Promise.resolve({ kind: 'unchanged' }),
@@ -124,7 +124,7 @@ function WorkbenchActionsHarness({
 	const [agentPanelViews] = React.useState(() => new WorkbenchAgentPanelViews(undefined, null));
 	const actions = useWorkbenchActions({
 		agentPanelViews,
-		agentStartElsewhere: startsHere,
+		agentStartMachine: startsHere,
 		authority,
 		configuredCommandCatalog: [],
 		contentMoveMenu,

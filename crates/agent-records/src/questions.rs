@@ -2,15 +2,16 @@
 //! told, as the JSON that both ends of one build exchange: `orchbee-server` asks for the Agents
 //! whose terminals run on another machine, and the `orchbee-files` process there answers. The
 //! Server puts the same questions to a [`Reader`](crate::Reader) of its own for the Agents of its
-//! computer. A question is about one run or one conversation, and what is told of a conversation's
-//! content goes only to who asked.
+//! computer. A question is about one run, one conversation or one folder, and what is told of a
+//! conversation's content goes only to who asked.
 
 use crate::{
     Agent, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, SideExchange, WrittenAnswer,
     run::identity,
 };
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationName, AgentConversationPlace, agent_written_answer,
+    AgentCommandList, AgentConversation, AgentConversationList, AgentConversationName,
+    AgentConversationPlace, AgentConversationProvider, agent_written_answer,
 };
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -72,6 +73,20 @@ pub enum Question {
     /// The question asked beside the conversation that the run of `probe` has open, where that is the
     /// one its screen shows as `shown`.
     Side { probe: Box<RunProbe>, shown: String },
+    /// The conversations `provider` held in `folder`.
+    Earlier {
+        provider: AgentConversationProvider,
+        folder: String,
+    },
+    /// The commands of the person's own that `agent` takes in `folder`.
+    Commands { agent: Agent, folder: String },
+    /// The model a run of `agent` starts with by its settings, or by `settings`, the value the
+    /// person has it started with in their place.
+    Model {
+        agent: Agent,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        settings: Option<String>,
+    },
 }
 
 /// What is told.
@@ -114,6 +129,20 @@ pub enum Answer {
     Side {
         exchange: Option<SideExchange>,
     },
+    Earlier {
+        /// Without where each is open.
+        conversations: AgentConversationList,
+        /// Those of them that a run on that machine has open, as far as its locks tell.
+        open: Vec<String>,
+    },
+    Commands {
+        /// Without those built into the Agent.
+        commands: AgentCommandList,
+    },
+    /// None where the settings name none.
+    Model {
+        model: Option<String>,
+    },
 }
 
 impl Question {
@@ -136,6 +165,13 @@ impl Question {
             Self::Open { probe, .. } => format!("open {}", run(probe.agent, probe.anchor)),
             Self::Written { conversation } => format!("written {}", named(conversation)),
             Self::Side { probe, .. } => format!("side {}", run(probe.agent, probe.anchor)),
+            Self::Earlier { provider, folder } => {
+                format!("earlier {} {folder}", Agent::of(*provider).id())
+            }
+            Self::Commands { agent, folder } => format!("commands {} {folder}", agent.id()),
+            Self::Model { agent, settings } => {
+                format!("model {} {}", agent.id(), of(settings))
+            }
         }
     }
 
@@ -143,7 +179,12 @@ impl Question {
     #[must_use]
     pub const fn pause(&self) -> Duration {
         Duration::from_millis(match self {
-            Self::Record { .. } | Self::Known { .. } | Self::Open { .. } => 1000,
+            Self::Record { .. }
+            | Self::Known { .. }
+            | Self::Open { .. }
+            | Self::Earlier { .. }
+            | Self::Commands { .. }
+            | Self::Model { .. } => 1000,
             Self::Run { .. } | Self::Side { .. } => 250,
             Self::Written { .. } => 100,
         })
@@ -200,8 +241,21 @@ impl Answer {
             (Question::Written { .. }, Self::Written { answer }) => {
                 (answer.as_ref()).is_none_or(|answer| agent_written_answer(&answer.text))
             }
+            (
+                Question::Earlier { .. },
+                Self::Earlier {
+                    conversations: list,
+                    open,
+                },
+            ) => {
+                list.valid()
+                    && list.conversations.iter().all(|row| row.open_in.is_none())
+                    && (open.iter()).all(|id| list.conversations.iter().any(|row| row.id == *id))
+            }
+            (Question::Commands { .. }, Self::Commands { commands }) => commands.valid(),
             (Question::Run { .. }, Self::Run { .. })
-            | (Question::Side { .. }, Self::Side { .. }) => true,
+            | (Question::Side { .. }, Self::Side { .. })
+            | (Question::Model { .. }, Self::Model { .. }) => true,
             _ => false,
         }
     }

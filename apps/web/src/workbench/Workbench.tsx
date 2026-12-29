@@ -181,6 +181,7 @@ import {
 	type WorkbenchScopedShortcutBinding,
 	type WorkbenchShortcutBindings,
 } from './utils/workbench-shortcuts';
+import { agentCatalogOn, THIS_COMPUTER } from './utils/agent-catalogs';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { captureDividerPointer } from './utils/captureDividerPointer';
 import { resolveWorkbenchFileBarFromTarget } from './utils/workbench-focus-dom';
@@ -221,8 +222,6 @@ function readNoReach(): null {
 
 /** Stands for the one Area the window shows while no Workspace is open. */
 const NO_WORKSPACE_AREA = '';
-/** The machine the Session names this computer. */
-const THIS_COMPUTER = 'local';
 /** A menu button, whose press opens its menu rather than starting a drag of the row it stands in. */
 const AREA_MENU = '[aria-haspopup="menu"]';
 /** A row's own control, which a press focuses wherever the row stands. */
@@ -428,9 +427,11 @@ export function Workbench({
 		[coveredByFrame, focusFront],
 	);
 	const webPagesSandboxed = useWebPagesSandboxed(webPages);
+	const terminalMachine = useMemoizedFn(
+		(presentationId: string): string => fileSessionPort?.machineOf(presentationId) ?? THIS_COMPUTER,
+	);
 	const terminalElsewhere = useMemoizedFn(
-		(presentationId: string): boolean =>
-			(fileSessionPort?.machineOf(presentationId) ?? THIS_COMPUTER) !== THIS_COMPUTER,
+		(presentationId: string): boolean => terminalMachine(presentationId) !== THIS_COMPUTER,
 	);
 	const view = useWorkbench({
 		actionRuntime,
@@ -885,20 +886,29 @@ export function Workbench({
 			),
 		[conversationReach, presentationConversationAgents],
 	);
-	const agentCatalog = view.authority.agentCatalog;
-	const openConversation = view.conversationStart;
+	const { agentCatalog, machineAgentCatalogs } = view.authority;
+	const { conversationStart: openConversation, newTabMachine } = view;
 	const panelAgentStarts = React.useMemo(
 		() =>
 			agentStarts === undefined
 				? undefined
 				: {
-						catalog: agentCatalog,
+						catalogOn: (machine: string) =>
+							agentCatalogOn({ agentCatalog, machineAgentCatalogs }, machine),
 						folderOf: (presentationId: TerminalPresentationId) =>
 							projectWorkspaceRuntime.getPresentationWorkspaceFolder(presentationId),
+						newTabMachine,
 						openConversation,
 						starts: agentStarts,
 					},
-		[agentCatalog, agentStarts, openConversation, projectWorkspaceRuntime],
+		[
+			agentCatalog,
+			agentStarts,
+			machineAgentCatalogs,
+			newTabMachine,
+			openConversation,
+			projectWorkspaceRuntime,
+		],
 	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
 	const [statusLineLook] = React.useState(() => new WorkbenchStatusLineLook(layoutStorage));
@@ -958,6 +968,7 @@ export function Workbench({
 						keepClear: noticePlace.keepClear,
 						openExternal,
 						lookups: agentLookups,
+						machineOf: terminalMachine,
 						recentCommands,
 						sessions: conversationSessions,
 						shortcutPlatform,
@@ -985,6 +996,7 @@ export function Workbench({
 			statusLineLook,
 			storeTerminalFile,
 			terminalFolder,
+			terminalMachine,
 			touchSizes,
 		],
 	);
@@ -2684,7 +2696,7 @@ export function Workbench({
 			)}
 			{view.agentStart === undefined ? null : (
 				<WorkbenchAgentStartDialog
-					catalog={view.agentStart.catalog}
+					catalogOf={view.agentStart.catalogOf}
 					finalFocus={view.agentStart.finalFocus}
 					onClose={view.closeAgentStart}
 					onStart={view.startAgent}

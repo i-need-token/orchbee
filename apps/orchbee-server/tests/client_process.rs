@@ -390,6 +390,7 @@ fn wait_for_worker_registration(server: &RunningServer) -> TestResult {
                 request_id: request_id(value)?,
                 session_id: snapshot.session_id.clone(),
                 action: AgentCatalogAction::Current {},
+                machine: None,
             }),
         )?;
         let WorkbenchResponse::AgentCatalog(result) = read_workbench_response(&mut client)? else {

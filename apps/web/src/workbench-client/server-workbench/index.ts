@@ -22,6 +22,7 @@ export type {
 	ServerConfiguredCommandSource,
 } from './ServerConfiguredCommands';
 export { ServerAgentCatalog } from './ServerAgentCatalog';
+export { ServerMachineAgentCatalogs } from './ServerMachineAgentCatalogs';
 export { ServerPagesConfirmingLeave } from './ServerPagesConfirmingLeave';
 export { acknowledgeServerAgentCompletion } from './acknowledgeServerAgentCompletion';
 export { actOnServerAgentInterface } from './actOnServerAgentInterface';

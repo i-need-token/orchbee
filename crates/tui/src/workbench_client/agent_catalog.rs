@@ -115,6 +115,7 @@ impl Lane {
             request_id,
             session_id: session.clone(),
             action: AgentCatalogAction::Refresh {},
+            machine: None,
         });
         self.refresh = origin
             .request(&request, clock.now() + REFRESH_DEADLINE)
@@ -176,6 +177,7 @@ fn open(origin: &dyn WorkbenchPort, session: &SessionId) -> Option<Open> {
         request_id: origin.request_id().ok()?,
         session_id: session.clone(),
         action: AgentCatalogAction::Current {},
+        machine: None,
     };
     let stream = origin
         .subscribe(

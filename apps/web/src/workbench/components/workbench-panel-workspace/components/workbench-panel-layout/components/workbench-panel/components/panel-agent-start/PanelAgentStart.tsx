@@ -178,7 +178,7 @@ export function PanelAgentStart({
 }: PanelAgentStartProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { presentationId } = presentation;
-	const { catalog, folderOf, starts: store } = starts;
+	const { catalogOn, folderOf, starts: store } = starts;
 	const version = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	const progress = store.view(presentationId);
 	const keep = React.useMemo(() => store.keep(presentationId), [presentationId, store]);
@@ -232,7 +232,9 @@ export function PanelAgentStart({
 	);
 	const late = lateText(intl, following, agentName);
 
-	// The Agents a new conversation can start: those found here that take a first message.
+	// The Agents a new conversation can start: those found on its machine that take a first message.
+	const machine = shownDraft?.machine ?? 'local';
+	const catalog = catalogOn(machine);
 	const readCatalog = () => catalog?.getSnapshot() ?? null;
 	const listed = React.useSyncExternalStore(
 		catalog?.subscribe ?? subscribeToNothing,
@@ -255,6 +257,7 @@ export function PanelAgentStart({
 		panelId,
 		presentationId,
 		source ?? 'antigravity',
+		machine,
 		workspaceFolder,
 	);
 	const runsCommands = input.commands !== null;

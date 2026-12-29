@@ -20,7 +20,11 @@ import type {
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentLookups,
 } from './workbench-agent-conversations';
-import type { WorkbenchAgentCatalogSource, WorkbenchAgentDrafts } from './workbench-agent-start';
+import type {
+	WorkbenchAgentCatalogSource,
+	WorkbenchAgentDrafts,
+	WorkbenchMachineAgentCatalogs,
+} from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
@@ -700,8 +704,13 @@ export interface WorkbenchAuthority {
 				known: readonly string[],
 		  ) => Promise<LiveInterfaceReply>)
 		| undefined;
-	/** Absent where no Server publishes the Session's Agent catalog, so no Agent can be started. */
+	/**
+	 * This computer's Agents; absent where no Server publishes the Session's Agent catalog, so no Agent
+	 * can be started.
+	 */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
+	/** Absent where the Session tells only this computer's Agents, so none starts on another machine. */
+	readonly machineAgentCatalogs?: WorkbenchMachineAgentCatalogs | undefined;
 	/** Absent where no Server answers Agent confirmations for the person. */
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
 	/** Absent where no Server reads the conversations of the Agents in its terminals. */

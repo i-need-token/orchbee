@@ -139,8 +139,9 @@ is, the Server decides before it asks.
 
 For an Agent in a terminal here, the Server on another computer needs again and again what that
 Agent's own files say, such as the conversation it has open, the record it writes, the answer it is
-writing now and what its log tells of the run. Its ask holds one
-[question](../../crates/agent-records/README.md) and never a path to read. This process answers it at
+writing now and what its log tells of the run, and before a start there the earlier conversations of
+a folder, the person's own commands and the model the settings name. Its ask holds one
+[question](../../crates/agent-records/README.md) and never the path of a record. This process answers it at
 once and then looks at the files by itself, telling the Server only when the answer changed, so that
 nothing is asked over the network again and again. An ask lasts a minute at most and the Server
 renews it while a Client still wants the answer, so a Server that went away costs one minute of

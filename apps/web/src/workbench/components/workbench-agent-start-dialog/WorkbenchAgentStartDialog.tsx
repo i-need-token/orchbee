@@ -28,7 +28,8 @@ import {
 import styles from './WorkbenchAgentStartDialog.module.css';
 
 interface WorkbenchAgentStartDialogProps {
-	readonly catalog: WorkbenchAgentCatalogSource;
+	/** The Agents of the machine a start in the place opens on. */
+	readonly catalogOf: (place: WorkbenchAgentStartPlace) => WorkbenchAgentCatalogSource;
 	readonly finalFocus: () => HTMLElement | false | null;
 	readonly onClose: () => void;
 	readonly onStart: (input: WorkbenchAgentStartInput) => void;
@@ -36,15 +37,15 @@ interface WorkbenchAgentStartDialogProps {
 	readonly places: readonly WorkbenchAgentStartPlace[];
 }
 
-/** Start Agent: the Session's Agents to start, one per row, and where the started Agent opens. */
+/** Start Agent: the Agents to start, one per row, and where the started Agent opens. */
 export function WorkbenchAgentStartDialog({
-	catalog,
+	catalogOf,
 	finalFocus,
 	onClose,
 	onStart,
 	places,
 }: WorkbenchAgentStartDialogProps): React.ReactNode {
-	const view = useWorkbenchAgentStartDialog({ catalog, onStart, places });
+	const view = useWorkbenchAgentStartDialog({ catalogOf, onStart, places });
 	const option = (row: WorkbenchAgentStartProviderRowView): React.ReactNode => (
 		<div
 			aria-selected={row.highlighted}

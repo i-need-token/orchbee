@@ -102,6 +102,6 @@ export const agentStartMessages = defineMessages({
 	),
 	unavailableOtherMachine: message(
 		'agentStart.unavailable.otherMachine',
-		'Why Start Agent is unavailable where its new terminal opens on another machine than this computer: the listed Agents are this computer’s, and nothing reads what that machine has installed yet.',
+		'Why Start Agent is unavailable where its new terminal opens on another machine than this computer and the Session is too old to tell what that machine has installed.',
 	),
 });

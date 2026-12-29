@@ -115,6 +115,10 @@
 							"enum": ["current", "refresh"]
 						}
 					}
+				},
+				"machine": {
+					"$comment": "The machine whose Agents are asked for; absent for the Session's own computer. A Client names one only after the Server's answer lists `agent-conversation-machines`.",
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
 				}
 			}
 		},

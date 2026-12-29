@@ -336,7 +336,9 @@ pub const AGENT_CONVERSATION_RECORD: &str = "agent-conversation-record";
 /// The `client-server` capability of a Client that shows the conversation of an Agent whose terminal
 /// runs on another machine of the Session as one of this computer's, and of a Server that reads it
 /// there. Where one of the two lacks it, the `conversation` read of such a terminal answers
-/// `other-machine`, so a Client shows the terminal there, as every one did before.
+/// `other-machine`, so a Client shows the terminal there, as every one did before. Such a Server also
+/// answers the Agent lookups about another machine and the Agent catalog of the `machine` a request
+/// names, which a Client names only to a Server that lists it.
 pub const AGENT_CONVERSATION_MACHINES: &str = "agent-conversation-machines";
 
 /// The name under which the Servers of 0.1.0-beta.35 serve the same read in an earlier shape, which

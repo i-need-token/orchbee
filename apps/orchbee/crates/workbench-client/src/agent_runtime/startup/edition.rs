@@ -37,6 +37,7 @@ pub(crate) fn other(
             request_id: workbench_request_id().ok()?,
             session_id: snapshot.session_id.clone(),
             action,
+            machine: None,
         };
         let AgentCatalogOutcome::Current { catalog } =
             client.agent_catalog(request, deadline, wake).ok()?.outcome

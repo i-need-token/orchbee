@@ -265,7 +265,9 @@ impl AgentStartOptions {
 }
 
 impl AgentCommandList {
-    fn valid(&self) -> bool {
+    /// Whether it keeps every bound of the contract.
+    #[must_use]
+    pub fn valid(&self) -> bool {
         let names: BTreeSet<_> = self.commands.iter().map(|command| &command.name).collect();
         self.commands.len() <= MAXIMUM_AGENT_LOOKUP_COMMANDS
             && names.len() == self.commands.len()
@@ -295,7 +297,9 @@ impl AgentLookupExchange {
 }
 
 impl AgentConversationList {
-    fn valid(&self) -> bool {
+    /// Whether it keeps every bound of the contract.
+    #[must_use]
+    pub fn valid(&self) -> bool {
         let ids: BTreeSet<_> = self.conversations.iter().map(|row| &row.id).collect();
         self.conversations.len() <= MAXIMUM_AGENT_LOOKUP_CONVERSATIONS
             && ids.len() == self.conversations.len()

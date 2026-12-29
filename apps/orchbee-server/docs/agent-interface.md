@@ -262,10 +262,14 @@ nowhere.
 
 A Panel's conversation view, and the page that starts a new one, asks an Agent what it offers with
 the Workbench `workbench.agent-lookup` request. Each answer comes from the Agent itself or from its
-own files, read only for that request.
+own files, read only for that request, on the machine the request names. A lookup for another machine
+connects it and starts its node where that is needed, as the start it looks ahead to would; what is
+read from files comes from that machine's `orchbee-files`, which has ten seconds for it, and the
+lookup is `unavailable` where the machine cannot be reached. Such an answer takes a while, so each
+lookup waits on a thread of its own, and two that ask the same share one reading.
 
-- **Start options.** agy's models come from `agy models`, which this computer's Worker runs through
-  the shell a new terminal starts, after its profile or startup files, so the person's own `agy`
+- **Start options.** agy's models come from `agy models`, which that machine's Worker runs through
+  the shell a new terminal starts there, after its profile or startup files, so the person's own `agy`
   alias or function applies as when they type it, with the `--settings` values of the configured
   launch arguments before the subcommand, since they can name other models; no other configured
   argument goes with it. Each line is an id, a tab and a label. The family is the label without a last word in parentheses,
@@ -273,9 +277,9 @@ own files, read only for that request.
   `:`, such as `:high`. An id the contract cannot carry is left out. The default model is the one
   the configured `--model` names, else the one `model` in agy's `settings.json` names, by id or
   label; none is marked when `agy` is the person's own alias or function, which may choose one of
-  its own. A list holds for a minute for the same settings, and a run that fails or takes more than
-  15 seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
-  `accept-edits`, `auto` and `plan`. For another machine the lookup is `unsupported`.
+  its own. A list holds for a minute for the same machine and settings, and a run that fails or takes
+  more than 15 seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
+  `accept-edits`, `auto` and `plan`.
 - **Commands.** The commands built into an agy release are data compiled into the Server beside its
   surfaces: what the release's `/` menu lists in a home without a skill, workflow or plugin of a
   person's, by name only, since the menu shows no argument hint. A release takes the newest table
@@ -289,16 +293,16 @@ own files, read only for that request.
   the end of its front matter, at most 8 KiB, for its `name`, else the file's or folder's name, its
   `description` and its `argument-hint`; one with `disable-slash-command: true` is left out, and no
   body is read. An entry that `skills.json`, `plugins.json` or `workflows.json` names elsewhere is
-  not followed, and where such a file exists the list is `partial`. The person's own commands are
-  read on this computer and kept for a minute; for another machine the list has only the built-in
-  commands and is `partial`.
-- **Earlier conversations.** The Server reads them on this computer for agy, Claude Code and Codex
-  from the records each Agent keeps, for each request, and keeps nothing; for another Agent or
-  machine the lookup is `unsupported`. A list holds the conversations the Agent's own files place in
+  not followed, and where such a file exists the list is `partial`. The person's own commands are kept
+  for a minute; where the machine does not tell them, the list has only the built-in commands and is
+  `partial`.
+- **Earlier conversations.** They are read for agy, Claude Code and Codex from the records each Agent
+  keeps, for each request, and nothing keeps them; for another Agent the lookup is `unsupported`, as it
+  is for a machine without an `orchbee-files` of this build. A list holds the conversations the Agent's own files place in
   the folder, the one a terminal runs now included, without a subagent's or one the Agent marks
   internal, newest first; each title follows the [conversation title](#conversation-titles) rule.
-  Where one is open now is what the Session knows of its own terminals' runs, else, for agy on
-  Windows, that another program holds its presence lock; macOS and Linux do not tell such a lock from
+  Where one is open now is what the Session knows of its own terminals' runs on that machine, else, for
+  agy on Windows, that another program holds its presence lock; macOS and Linux do not tell such a lock from
   one left behind, so there an agy outside Orchbee goes unmentioned.
   agy places a conversation by the last line of `~/.gemini/antigravity-cli/history.jsonl` that names
   it, else by `cache/last_conversations.json`, which names each folder's latest, and leaves out one

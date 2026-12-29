@@ -1,10 +1,10 @@
 //! Resolves a Workbench Agent start request into the first command of a new shell or the command a
 //! typed start types into a running one, names the start a settled creation leaves for the Server
 //! to deliver, publishes a start's failure fact or returns a draft's start to its draft, and
-//! records the Session's Agent starts in its catalog's Recent list. Whether and when anything is
+//! records the Session's Agent starts in its catalogs' Recent list. Whether and when anything is
 //! typed belongs to the start delivery.
 use super::{LaunchCapture, SessionCoordinator};
-use crate::agent_catalog::AgentCatalog;
+use crate::agent_catalog::AgentCatalogs;
 use orchbee_capability_node_protocol::{
     AgentStartCommand, CapabilityNodeMessage, ProtocolError, WorkerId,
 };
@@ -182,7 +182,7 @@ impl SessionCoordinator {
             selector,
             None,
             capture,
-            self.agent_catalog.as_deref(),
+            self.agent_catalogs.as_deref(),
             worker,
         )
     }
@@ -196,7 +196,7 @@ pub(super) fn unix_milliseconds() -> Option<u64> {
         .filter(|milliseconds| (1..=MAXIMUM_UNIX_MILLISECONDS).contains(milliseconds))
 }
 
-/// The command for `selector` on `worker`, as `catalog` names it, with a fresh conversation id for a
+/// The command for `selector` on `worker`, as its catalog names it, with a fresh conversation id for a
 /// provider that takes one at launch, so a later resume can name the conversation. Entropy failure starts without an
 /// id rather than with a predictable one. The person's `choices` for this run override the
 /// configured arguments they replace.
@@ -204,7 +204,7 @@ pub(super) fn agent_start_command(
     selector: &AgentStartSelector,
     choices: Option<&AgentChoices>,
     capture: &LaunchCapture,
-    catalog: Option<&AgentCatalog>,
+    catalogs: Option<&AgentCatalogs>,
     worker: WorkerId,
 ) -> Result<AgentStartCommand, ProtocolError> {
     let agent = selector.agent();
@@ -223,7 +223,7 @@ pub(super) fn agent_start_command(
         .and_then(|_| conversation_id());
     let mut arguments = agent.start_arguments(session.as_deref());
     arguments.extend(extra);
-    let program = catalog.map_or(agent.executable(), |catalog| catalog.program(agent, worker));
+    let program = catalogs.map_or(agent.executable(), |all| all.program(agent, worker));
     AgentStartCommand::new(program.to_owned(), arguments)
 }
 
@@ -231,17 +231,18 @@ impl SessionCoordinator {
     /// Moves `agent` to the front of Recent: a creation starting it was accepted. A Session without
     /// a catalog records nothing.
     pub(super) fn record_agent_start(&self, agent: AgentStartSelector) {
-        if let Some(catalog) = &self.agent_catalog {
-            catalog.started(agent);
+        if let Some(catalogs) = &self.agent_catalogs {
+            catalogs.started(agent);
         }
     }
 
-    /// A run of `agent` was first published, typed by hand or not: it moves to the front of Recent
-    /// and its catalog row reads found, since the run proves its command starts.
-    pub(super) fn record_agent_run(&self, agent: AgentStartSelector) {
-        if let Some(catalog) = &self.agent_catalog {
-            catalog.started(agent);
-            catalog.mark_found(agent.agent());
+    /// A run of `agent` was first published in a terminal of `worker`, typed by hand or not: it moves
+    /// to the front of Recent and its row in the catalog of that machine reads found, since the run
+    /// proves its command starts there.
+    pub(super) fn record_agent_run(&self, agent: AgentStartSelector, worker: WorkerId) {
+        if let Some(catalogs) = &self.agent_catalogs {
+            catalogs.started(agent);
+            catalogs.mark_found(agent.agent(), worker);
         }
     }
 }

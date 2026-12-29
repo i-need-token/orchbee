@@ -25,7 +25,7 @@ import {
 	WORKBENCH_AGENT_START_PLACES,
 	type WorkbenchAgentCatalogSource,
 	type WorkbenchAgentStartConversation,
-	type WorkbenchAgentStartElsewhere,
+	type WorkbenchAgentStartMachine,
 	type WorkbenchAgentStartPlace,
 } from '../types/workbench-agent-start';
 import type {
@@ -34,6 +34,7 @@ import type {
 } from '../types/workbench-authority';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
+import { agentCatalogOn } from '../utils/agent-catalogs';
 import { besideTab, createSharedTab } from './workbench-shared-tab-creation';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -42,12 +43,13 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchAgentStartActionsOptions {
+	/** This computer's, which says whether the Session starts Agents at all. */
 	readonly agentCatalog: WorkbenchAgentCatalogSource;
 	readonly authority: WorkbenchAuthority;
 	/** Whether a new Panel on this device shows an Agent's conversation rather than its terminal. */
 	readonly showsConversations: () => boolean;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
-	readonly elsewhere: WorkbenchAgentStartElsewhere;
+	readonly machineOf: WorkbenchAgentStartMachine;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	/** Opens the dialog offering the places a start can use now. */
 	readonly openAgentStart: (places: readonly WorkbenchAgentStartPlace[]) => void;
@@ -57,7 +59,7 @@ interface RegisterWorkbenchAgentStartActionsOptions {
 }
 
 const HIDDEN = { kind: 'hidden' } as const;
-/** The catalog lists this computer's Agents, which another machine may not have. */
+/** The Session tells only this computer's Agents, which another machine may not have. */
 const OTHER_MACHINE = {
 	kind: 'disabled',
 	reason: agentStartMessages.unavailableOtherMachine,
@@ -81,9 +83,10 @@ function withoutValue<Value>(result: ActionResult<Value>): ActionResult<void> {
  * splits create a terminal whose first command the Server delivers, and New Worktree… runs New
  * Worktree from the focused Panel: its form opens with a branch proposed for the Agent, and once it is
  * submitted the Server starts the Agent in the Workspace the Worktree opens; cancelling it starts
- * nothing. Each place keeps the availability and focus handover of the command it delegates to, and
- * one that opens on another machine than this computer is unavailable, so the dialog leaves it out.
- * While every place that could serve opens there, Start Agent is unavailable and says why. On a
+ * nothing. Each place keeps the availability and focus handover of the command it delegates to. Where
+ * the Session tells only this computer's Agents, one that opens on another machine is unavailable, so
+ * the dialog leaves it out, and while every place that could serve opens there, Start Agent is
+ * unavailable and says why. On a
  * device that shows conversations, a New Tab start of an Agent that takes a first message opens its
  * conversation's page first where the Session holds drafts, and the Agent starts with that message.
  * A start that names an earlier conversation opens a Tab whose draft names it too, on any device and
@@ -94,7 +97,7 @@ export function registerWorkbenchAgentStartActions({
 	authority,
 	showsConversations,
 	beginTerminalHandover,
-	elsewhere,
+	machineOf,
 	navigation,
 	openAgentStart,
 	projectWorkspaceRuntime,
@@ -133,7 +136,10 @@ export function registerWorkbenchAgentStartActions({
 		invocation: ActionInvocation,
 	): ActionAvailability => {
 		const availability = servingAvailability(place, invocation);
-		return availability.kind === 'enabled' && elsewhere(place) ? OTHER_MACHINE : availability;
+		return availability.kind === 'enabled' &&
+			agentCatalogOn(authority, machineOf(place)) === undefined
+			? OTHER_MACHINE
+			: availability;
 	};
 
 	const newTab = (
@@ -206,8 +212,7 @@ export function registerWorkbenchAgentStartActions({
 					mode: 'foreground',
 				},
 				getAvailability: (context, input) => {
-					const catalog = agentCatalog.getSnapshot();
-					if (catalog?.startable !== true) return HIDDEN;
+					if (!startable()) return HIDDEN;
 					if (
 						input.conversation !== undefined &&
 						(authority.agentDrafts === undefined ||
@@ -220,15 +225,15 @@ export function registerWorkbenchAgentStartActions({
 						projectWorkspaceRuntime.getSnapshot(),
 						input.workspaceId,
 					);
-					if (
-						workspace === undefined ||
-						!catalog.agents.some(
+					if (workspace === undefined) return { kind: 'disabled' };
+					const catalog = agentCatalogOn(authority, machineOf('new-tab', input.workspaceId));
+					if (catalog === undefined) return OTHER_MACHINE;
+					const found = catalog
+						.getSnapshot()
+						?.agents.some(
 							(agent) => agent.providerId === input.providerId && agent.state === 'found',
-						)
-					) {
-						return { kind: 'disabled' };
-					}
-					return elsewhere('new-tab', input.workspaceId) ? OTHER_MACHINE : { kind: 'enabled' };
+						);
+					return found === true ? { kind: 'enabled' } : { kind: 'disabled' };
 				},
 				handler: {
 					execute: async (

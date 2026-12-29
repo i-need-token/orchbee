@@ -9,6 +9,8 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 /** The Server gives up on an Agent's own list, such as `agy models`, after 15 seconds. */
 const REPLY_MILLISECONDS = 20_000;
+/** Another machine may have to be reached first, and its files read over the network. */
+const REMOTE_REPLY_MILLISECONDS = 60_000;
 
 /**
  * Asks the Server once what an Agent offers in a folder: its start options, its commands or its
@@ -29,7 +31,7 @@ export async function askServerAgentLookup(
 			requestId,
 			sessionId: session.snapshot.sessionId,
 		},
-		REPLY_MILLISECONDS,
+		lookup.machine === 'local' ? REPLY_MILLISECONDS : REMOTE_REPLY_MILLISECONDS,
 	);
 	if (
 		answer.kind !== 'answered' ||

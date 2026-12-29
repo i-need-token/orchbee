@@ -53,11 +53,12 @@ describe('WorkbenchAgentStartDialog', () => {
 			}),
 		);
 		const refresh = vi.fn<() => void>();
+		const catalog = { getSnapshot: () => CATALOG, refresh, subscribe: () => () => undefined };
 		const onClose = vi.fn<() => void>();
 		render(
 			<OrchbeeI18nProvider locale='en-US'>
 				<WorkbenchAgentStartDialog
-					catalog={{ getSnapshot: () => CATALOG, refresh, subscribe: () => () => undefined }}
+					catalogOf={() => catalog}
 					finalFocus={() => null}
 					places={['new-tab', 'split-right']}
 					onClose={onClose}

@@ -22,7 +22,7 @@ import {
 } from '../model/projectWorkbenchAgentStartRows';
 
 interface UseWorkbenchAgentStartDialogOptions {
-	readonly catalog: WorkbenchAgentCatalogSource;
+	readonly catalogOf: (place: WorkbenchAgentStartPlace) => WorkbenchAgentCatalogSource;
 	readonly onStart: (input: WorkbenchAgentStartInput) => void;
 	readonly places: readonly WorkbenchAgentStartPlace[];
 }
@@ -120,10 +120,11 @@ const NO_CATALOG_ROWS: WorkbenchAgentStartRows<WorkbenchAgentStartProvider> = {
 /**
  * Start Agent as the TUI's picker keeps it: the search field holds the keyboard, the highlight
  * follows its Agent as rows change and starts on the first row, Enter starts the highlighted Agent
- * or unfolds, and Escape clears a query before it closes. Opening asks the Server for a new lookup.
+ * or unfolds, and Escape clears a query before it closes. It lists the Agents of the machine the
+ * chosen place opens on, and asks the Server for a new lookup there as it first shows them.
  */
 export function useWorkbenchAgentStartDialog({
-	catalog,
+	catalogOf,
 	onStart,
 	places,
 }: UseWorkbenchAgentStartDialogOptions): WorkbenchAgentStartDialogView {
@@ -131,15 +132,18 @@ export function useWorkbenchAgentStartDialog({
 	const idPrefix = React.useId();
 	const searchRef = React.useRef<HTMLInputElement>(null);
 	const highlightedElement = React.useRef<HTMLDivElement>(null);
+	const [query, setQuery] = React.useState('');
+	const [expanded, setExpanded] = React.useState(false);
+	const [chosen, setChosen] = React.useState<Highlight | null>(null);
+	const [chosenPlace, setChosenPlace] = React.useState<WorkbenchAgentStartPlace | null>(null);
+	const place =
+		chosenPlace !== null && places.includes(chosenPlace) ? chosenPlace : (places[0] ?? null);
+	const catalog = catalogOf(place ?? 'new-tab');
 	const snapshot = React.useSyncExternalStore(
 		catalog.subscribe,
 		catalog.getSnapshot,
 		catalog.getSnapshot,
 	);
-	const [query, setQuery] = React.useState('');
-	const [expanded, setExpanded] = React.useState(false);
-	const [chosen, setChosen] = React.useState<Highlight | null>(null);
-	const [chosenPlace, setChosenPlace] = React.useState<WorkbenchAgentStartPlace | null>(null);
 
 	React.useEffect(() => {
 		catalog.refresh();
@@ -158,8 +162,6 @@ export function useWorkbenchAgentStartDialog({
 	});
 	const highlightedIndex = Math.max(0, chosen === null ? 0 : highlights.indexOf(chosen));
 	const highlighted = highlights[highlightedIndex] ?? null;
-	const place =
-		chosenPlace !== null && places.includes(chosenPlace) ? chosenPlace : (places[0] ?? null);
 	const startable = snapshot?.startable === true;
 	const canStart = startable && place !== null && highlighted !== null && highlighted !== 'fold';
 

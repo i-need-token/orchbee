@@ -28,12 +28,12 @@ pub use antigravity::{
     run_files::{Compaction, RunFiles},
     written::WrittenAnswer,
 };
-pub use conversations::{SideExchange, TitleReader, earlier as earlier_conversations};
+pub use conversations::{SideExchange, TitleReader};
 pub use files::{same_directory, system_milliseconds};
 pub use questions::{Answer, Ask, MAXIMUM_ANSWER_BYTES, Question};
 pub use reader::Reader;
-pub use records::{Location, OpenConversation, antigravity_open, antigravity_taken};
-pub(crate) use records::{antigravity_opened, locate, locate_known};
+pub use records::{Location, OpenConversation, antigravity_open};
+pub(crate) use records::{antigravity_opened, antigravity_taken, locate, locate_known};
 pub use run::{Agent, Found, Run, RunAnchor, RunProbe};
 pub(crate) use run::{Unnamed, is_conversation_id};
 pub use sessions::{SessionSource, qoder_program, session};

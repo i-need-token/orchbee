@@ -16,8 +16,8 @@ use orchbee_client_server_protocol::{
     write_server_message,
 };
 use orchbee_workbench_protocol::{
-    MultiplexLaneId, UsageRequest, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchResponse,
-    WorkbenchWireError, read_workbench_request, write_workbench_response,
+    MultiplexLaneId, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchResponse, WorkbenchWireError,
+    read_workbench_request, write_workbench_response,
 };
 
 use crate::agent_service::AgentReadFault;
@@ -161,13 +161,15 @@ impl ApplicationRequest {
         !matches!(self.workbench(), Some(WorkbenchRequest::Events(request)) if matches!(request.action, orchbee_workbench_protocol::SemanticEventsAction::Wait { .. }))
     }
     /// A request that is handed on and answered later: a chunk of a file, which takes as long as the
-    /// link to its terminal's machine does, or what a machine's Agents used, which takes as long as
-    /// that machine does.
+    /// link to its terminal's machine does, or what a machine's Agents used and what one of them
+    /// offers, which takes as long as that machine and that Agent do.
     pub(super) fn is_handed_on(&self) -> bool {
         matches!(
             self.kind,
             ApplicationRequestKind::Terminal(ClientMessage::TerminalFile(_))
-                | ApplicationRequestKind::Workbench(WorkbenchRequest::Usage(_))
+                | ApplicationRequestKind::Workbench(
+                    WorkbenchRequest::Usage(_) | WorkbenchRequest::AgentLookup(_)
+                )
         )
     }
     /// A read that waits on a Worker job or a terminal sample, whose duration belongs to an external
@@ -181,9 +183,7 @@ impl ApplicationRequest {
                 | WorkbenchRequest::WorktreeListRead(_)
                 | WorkbenchRequest::WorktreeRemovalFacts(_)
                 // It reads each terminal of a Workspace, on whichever machine it runs.
-                | WorkbenchRequest::WorkspaceIdle(_)
-                // It can wait for the Agent's own list.
-                | WorkbenchRequest::AgentLookup(_),
+                | WorkbenchRequest::WorkspaceIdle(_),
             ) => true,
             // Each waits for a reading of a machine; a stream answers from the last one.
             Some(WorkbenchRequest::Processes(request)) => !matches!(
@@ -456,7 +456,7 @@ pub(super) fn run_network<Permit>(
     files: Option<crate::file_bar::Relay>,
     mut execute: impl FnMut(MultiplexLaneId, ClientMessage) -> ServerMessage,
     mut store_file_chunk: impl FnMut(MultiplexLaneId, TerminalFileRequest, FileAnswer),
-    mut ask_usage: impl FnMut(UsageRequest, LateResponse),
+    mut answer_later: impl FnMut(WorkbenchRequest, LateResponse),
     mut execute_workbench: impl FnMut(MultiplexLaneId, WorkbenchRequest) -> WorkbenchExecution,
     execute_job_read: impl Fn(WorkbenchRequest) -> WorkbenchExecution + Sync,
     mut execute_agent: impl FnMut(AgentRequest) -> Result<AgentResult, AgentReadFault>,
@@ -605,7 +605,9 @@ pub(super) fn run_network<Permit>(
                     };
                     store_file_chunk(lane, chunk, Box::new(write));
                 }
-                ApplicationRequestKind::Workbench(WorkbenchRequest::Usage(request)) => {
+                ApplicationRequestKind::Workbench(
+                    request @ (WorkbenchRequest::Usage(_) | WorkbenchRequest::AgentLookup(_)),
+                ) => {
                     let write = move |response: WorkbenchResponse| {
                         let mut bytes = Vec::new();
                         answer.give(
@@ -614,7 +616,7 @@ pub(super) fn run_network<Permit>(
                                 .map_err(ApplicationConnectionError::Workbench),
                         );
                     };
-                    ask_usage(request, Box::new(write));
+                    answer_later(request, Box::new(write));
                 }
                 _ => answer.give(Err(ApplicationConnectionError::UnknownProtocol)),
             }

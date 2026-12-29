@@ -4,11 +4,9 @@
 //! entry is worth.
 
 use super::{ProcessSourceEntry, RunProbe};
-use orchbee_agent_records::{self as files, Found, RunAnchor};
+use orchbee_agent_records::{self as files, Found};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
-use orchbee_workbench_protocol::{
-    AgentConversationAbsence as Absence, AgentConversationList, AgentConversationProvider,
-};
+use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
 
 /// The entry each probe's own files give, if any, whose id is one its Agent takes.
 pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
@@ -33,26 +31,6 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
 /// before its first or where nothing names it.
 pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absence> {
     files::antigravity_open(&std::env::home_dir().ok_or(Absence::NotFound)?, probe)
-}
-
-/// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
-/// only one of the runs `among` counts.
-pub(crate) fn antigravity_taken(id: &str, among: &[RunAnchor]) -> bool {
-    std::env::home_dir().is_some_and(|home| files::antigravity_taken(&home, id, among))
-}
-
-/// The conversations `provider` held in `folder` on this machine, the most recently active first.
-pub(crate) fn earlier_conversations(
-    provider: AgentConversationProvider,
-    folder: &str,
-) -> AgentConversationList {
-    std::env::home_dir().map_or_else(
-        || AgentConversationList {
-            conversations: Vec::new(),
-            more: false,
-        },
-        |home| files::earlier_conversations(&home, provider, folder),
-    )
 }
 
 /// The program of the edition of Qoder CLI that holds the conversation `id`.

@@ -193,10 +193,10 @@ impl LocalTerminalService {
         workers: Arc<Mutex<WorkerRegistry>>,
         workbench: Option<orchbee_server::WorkbenchAuthority>,
     ) -> Self {
-        let catalog = workers
+        let catalogs = workers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .agent_catalog();
+            .agent_catalogs();
         Self {
             controller_focus: Mutex::default(),
             configuration: configuration::Registry::default(),
@@ -249,7 +249,7 @@ impl LocalTerminalService {
             navigation_icon_watchers: orchbee_server::SessionChangeSource::default(),
             workers,
             coordinator: RecordedLock::new(
-                SessionCoordinator::new(workbench).with_agent_catalog(catalog),
+                SessionCoordinator::new(workbench).with_agent_catalogs(catalogs),
                 GuardedLock::Coordinator,
             ),
             controllers: Mutex::new(std::collections::BTreeMap::new()),

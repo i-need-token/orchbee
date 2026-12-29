@@ -332,7 +332,7 @@ impl LocalTerminalService {
                 .workers
                 .lock()
                 .map_err(|_| io::Error::other("Worker registry failed"))?
-                .agent_catalog()
+                .agent_catalogs()
                 .restore_recent(recent);
         }
         let values = &configuration.settings.values;

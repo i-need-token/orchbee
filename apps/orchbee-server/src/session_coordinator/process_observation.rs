@@ -644,7 +644,7 @@ impl SessionCoordinator {
         if let Some(agent) = first_published.and_then(|run| {
             orchbee_workbench_protocol::AgentStartSelector::parse(run.provider.native_provider_id())
         }) {
-            self.record_agent_run(agent);
+            self.record_agent_run(agent, target.worker.worker_id);
         }
         if let Some(directory) = &directory {
             self.follow_first_terminal_directory(&physical.binding, directory);

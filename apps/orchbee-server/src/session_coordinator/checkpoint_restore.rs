@@ -135,9 +135,9 @@ impl SessionCoordinator {
         outputs: Option<&[(orchbee_workbench_protocol::PresentationBinding, u64)]>,
     ) -> io::Result<Vec<u8>> {
         let recent = self
-            .agent_catalog
+            .agent_catalogs
             .as_ref()
-            .map(|catalog| catalog.recent())
+            .map(|catalogs| catalogs.recent())
             .unwrap_or_default();
         let workbench = self
             .workbench

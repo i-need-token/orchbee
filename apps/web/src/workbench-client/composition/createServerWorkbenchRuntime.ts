@@ -72,6 +72,7 @@ import {
 	ServerAgentInterfaces,
 	ServerAgentNameSource,
 	ServerAgentCatalog,
+	ServerMachineAgentCatalogs,
 	ServerLeaving,
 	ServerNavigationIcons,
 	ServerPagesConfirmingLeave,
@@ -535,6 +536,10 @@ export function createServerWorkbenchRuntime({
 		connection,
 		sessionId: session.snapshot.sessionId,
 	});
+	const machineAgentCatalogs =
+		agentConversations?.machines === true
+			? new ServerMachineAgentCatalogs({ connection, sessionId: session.snapshot.sessionId })
+			: undefined;
 	const configuredCommands = bindServerConfiguredCommands({
 		clientView,
 		connection,
@@ -601,6 +606,7 @@ export function createServerWorkbenchRuntime({
 					startServerAgentInTerminal(session, presentationId, providerId)
 			: undefined,
 		agentCatalog,
+		machineAgentCatalogs,
 		agentConfirmations: confirmations,
 		agentConversations: conversations,
 		// The Session lists drafts only beside a start's choices and first message, which drafts use, and
@@ -934,6 +940,7 @@ export function createServerWorkbenchRuntime({
 					() => stopPublication(),
 					() => fileSessionPort?.dispose(),
 					() => agentCatalog.dispose(),
+					() => machineAgentCatalogs?.dispose(),
 					() => pagesConfirmingLeave?.dispose(),
 					() => configuredCommands.dispose(),
 					() => clientView?.dispose(),

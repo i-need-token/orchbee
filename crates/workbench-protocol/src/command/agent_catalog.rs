@@ -1,10 +1,10 @@
-//! Reads the Session's startable Agent catalog: whether its machine can start Agents, the state of
-//! the installed-Agent lookup its Worker runs, the providers started most recently, and one row per
-//! startable provider with the name and command a Client shows. The read changes no Workbench
-//! state; `refresh` only asks the Server for a new lookup.
+//! Reads the startable Agent catalog of one of the Session's machines: whether that machine can start
+//! Agents, the state of the installed-Agent lookup its Worker runs, the providers the Session started
+//! most recently, and one row per startable provider with the name and command a Client shows. The
+//! read changes no Workbench state; `refresh` only asks the Server for a new lookup.
 use crate::{
-    AgentStartSelector, ContractError, ProtocolVersion, SessionId, WorkbenchRequestId,
-    WorkbenchRevision,
+    AgentStartSelector, ContractError, ProtocolVersion, SessionId, WorkbenchPlacement,
+    WorkbenchRequestId, WorkbenchRevision,
 };
 use orchbee_agent_observation_protocol::STARTABLE_AGENT_PROVIDER_IDS;
 use serde::{Deserialize, Serialize};
@@ -40,6 +40,10 @@ pub struct AgentCatalogRequest {
     pub request_id: WorkbenchRequestId,
     pub session_id: SessionId,
     pub action: AgentCatalogAction,
+    /// The machine whose Agents are asked for; absent for this computer. A Client names one only to a
+    /// Server whose answer lists `agent-conversation-machines`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<WorkbenchPlacement>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -95,7 +99,7 @@ pub struct AgentCatalogEntry {
 pub struct WorkbenchAgentCatalog {
     /// Starts at 1 and advances on any change of the other fields.
     pub revision: WorkbenchRevision,
-    /// Whether this Session's machine can start Agents at all.
+    /// Whether the machine can start Agents at all.
     pub startable: bool,
     pub lookup: AgentCatalogLookup,
     /// The providers started most recently, newest first, one each.
@@ -156,7 +160,7 @@ fn command(text: &str) -> bool {
 #[serde(rename_all = "kebab-case")]
 pub enum AgentCatalogFailure {
     Denied,
-    /// The Session has no Worker yet, or the Server is stopping.
+    /// The machine has no Worker of the Session yet, or the Server is stopping.
     Unavailable,
 }
 

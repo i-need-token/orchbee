@@ -16,7 +16,8 @@ use orchbee_agent_records::{
 };
 use orchbee_files_protocol::CallId;
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence, AgentConversationName, AgentConversationPresence,
+    AgentCommandList, AgentConversation, AgentConversationAbsence, AgentConversationList,
+    AgentConversationName, AgentConversationPresence, AgentConversationProvider,
     WorkbenchPlacement,
 };
 use std::{
@@ -356,6 +357,66 @@ impl AgentFiles {
             Ok((Question::Side { shown: asked, .. }, Answer::Side { exchange })) => {
                 exchange.filter(|_| asked == shown)
             }
+            _ => None,
+        }
+    }
+
+    /// The conversations `provider` held in `folder` on `machine`, the most recently active first, and
+    /// those of them that a run there has open as far as its locks tell.
+    pub(crate) fn earlier(
+        &self,
+        machine: &WorkbenchPlacement,
+        provider: AgentConversationProvider,
+        folder: &str,
+        within: Duration,
+    ) -> Result<(AgentConversationList, Vec<String>), Unsaid> {
+        let question = Question::Earlier {
+            provider,
+            folder: folder.to_owned(),
+        };
+        match self.asked(machine, question, within)? {
+            Answer::Earlier {
+                conversations,
+                open,
+            } => Ok((conversations, open)),
+            _ => Err(Unsaid::Failed),
+        }
+    }
+
+    /// The commands of the person's own that `agent` takes in `folder` on `machine`; none where that
+    /// machine does not say.
+    pub(crate) fn commands(
+        &self,
+        machine: &WorkbenchPlacement,
+        agent: Agent,
+        folder: &str,
+        within: Duration,
+    ) -> Option<AgentCommandList> {
+        let question = Question::Commands {
+            agent,
+            folder: folder.to_owned(),
+        };
+        match self.asked(machine, question, within) {
+            Ok(Answer::Commands { commands }) => Some(commands),
+            _ => None,
+        }
+    }
+
+    /// The model a run of `agent` on `machine` starts with by its settings there, or by `settings`, the
+    /// value the person has it started with in their place, as far as that machine says.
+    pub(crate) fn model(
+        &self,
+        machine: &WorkbenchPlacement,
+        agent: Agent,
+        settings: Option<&str>,
+        within: Duration,
+    ) -> Option<String> {
+        let question = Question::Model {
+            agent,
+            settings: settings.map(str::to_owned),
+        };
+        match self.asked(machine, question, within) {
+            Ok(Answer::Model { model }) => model,
             _ => None,
         }
     }

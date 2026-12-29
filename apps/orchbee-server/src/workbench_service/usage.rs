@@ -1,51 +1,11 @@
-//! The `workbench.usage` requests of one Client connection. An answer takes as long as the machine
-//! asked does, so a multiplexed connection hands each request to a thread of its own: a slow
-//! machine then holds up neither the answer of another nor any other request.
+//! The `workbench.usage` requests of one Client connection, whose answers wait for the machine asked.
 
-use super::{WorkbenchClientConnection, unavailable_or_denied};
+use super::{WorkbenchClientConnection, late_answers::Admitted, unavailable_or_denied};
 use crate::local_terminal_service::LocalTerminalService;
 use orchbee_workbench_protocol::{
     ProtocolVersion, UsageRequest, UsageResult, WorkbenchRequest, WorkbenchResponse,
 };
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-        mpsc,
-    },
-    thread,
-};
-
-/// How many threads of the Session wait for a machine's answer at once. A request past them is
-/// answered `unavailable`.
-const MAXIMUM_ASKS: usize = 32;
-
-/// Takes the one answer to a request, from whichever thread learns it.
-pub(crate) type LateResponse = Box<dyn FnOnce(WorkbenchResponse) + Send>;
-
-/// The Session's threads that wait for a machine's answer.
-#[derive(Default)]
-pub(super) struct UsageAsks(Arc<AtomicUsize>);
-
-/// One of those threads, counted until it is dropped.
-struct UsageAsk(Arc<AtomicUsize>);
-
-impl UsageAsks {
-    fn admit(&self) -> Option<UsageAsk> {
-        self.0
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |asks| {
-                (asks < MAXIMUM_ASKS).then_some(asks + 1)
-            })
-            .ok()
-            .map(|_| UsageAsk(Arc::clone(&self.0)))
-    }
-}
-
-impl Drop for UsageAsk {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
-    }
-}
+use std::sync::Arc;
 
 impl WorkbenchClientConnection<'_> {
     /// Answers `request`, waiting for the machine it asks.
@@ -56,34 +16,13 @@ impl WorkbenchClientConnection<'_> {
         }
     }
 
-    /// Gives the answer to `request` to `answer`, from a thread of its own when it waits for a
-    /// machine.
-    pub(crate) fn ask_usage(&self, request: UsageRequest, answer: LateResponse) {
-        if let Some(refused) = self.refused_usage(&request) {
-            return answer(refused);
+    /// What answers `request` once its machine did, or the answer that refuses it before.
+    pub(super) fn usage_work(&self, request: &UsageRequest) -> Admitted {
+        if let Some(refused) = self.refused_usage(request) {
+            return Err(Box::new(refused));
         }
-        let terminals = Arc::clone(&self.service.terminals);
-        // The thread takes the request once it runs, so one that does not start loses no answer.
-        let (hand, handed) = mpsc::channel::<(UsageRequest, LateResponse)>();
-        let started = self.service.usage_asks.admit().is_some_and(|ask| {
-            thread::Builder::new()
-                .name("orchbee-usage-ask".into())
-                .spawn(move || {
-                    let _ask = ask;
-                    if let Ok((request, answer)) = handed.recv() {
-                        answer(answered(&terminals, request));
-                    }
-                })
-                .is_ok()
-        });
-        if started {
-            let _ = hand.send((request, answer));
-        } else {
-            answer(unavailable_or_denied(
-                WorkbenchRequest::Usage(request),
-                false,
-            ));
-        }
+        let (terminals, request) = (Arc::clone(&self.service.terminals), request.clone());
+        Ok(Box::new(move || answered(&terminals, request)))
     }
 
     /// The answer that refuses `request` before any machine is asked.

@@ -1,6 +1,7 @@
 import type { ActionResult } from '@orchbee/actions';
 import type {
 	WorkbenchAgentCatalogSource,
+	WorkbenchMachineAgentCatalogs,
 	WorkbenchAgentConfirmations,
 	WorkbenchAgentConversations,
 	WorkbenchAgentInterfaces,
@@ -121,8 +122,10 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly actOnAgentInterface?: WorkbenchAuthority['actOnAgentInterface'];
 	/** Absent where the Session starts no Agent in a terminal that already runs. */
 	readonly startAgentInTerminal?: WorkbenchAuthority['startAgentInTerminal'];
-	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
+	/** This computer's Agent catalog, which Start Agent reads over this window's connection. */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
+	/** Absent where the Session tells only this computer's Agents. */
+	readonly machineAgentCatalogs?: WorkbenchMachineAgentCatalogs | undefined;
 	/** Absent where the Session does not answer Agent confirmations. */
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
 	/** Absent where the Session does not read the conversations of its Agents. */
@@ -417,6 +420,7 @@ export function createServerWorkbenchAuthority({
 	actOnAgentInterface,
 	startAgentInTerminal,
 	agentCatalog,
+	machineAgentCatalogs,
 	agentConfirmations,
 	agentConversations,
 	agentDrafts = false,
@@ -525,6 +529,7 @@ export function createServerWorkbenchAuthority({
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(startAgentInTerminal === undefined ? {} : { startAgentInTerminal }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
+		...(machineAgentCatalogs === undefined ? {} : { machineAgentCatalogs }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),
 		...(agentDrafts ? { agentDrafts: createServerAgentDrafts(session) } : {}),

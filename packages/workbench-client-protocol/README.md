@@ -454,7 +454,8 @@ and the 32 KiB result budget. Row provider ids use `WorkbenchAgentStartProviderS
 is the catalog order every result's rows must follow, one row per provider; a provider that joined
 the catalog after a release sealed it, which a Server names only to a Client that negotiated its
 capability, may have none, so an earlier Server's catalog parses too. Product names, commands and
-states come from the wire, so the package holds no Agent table. The entry exports the
+states come from the wire, so the package holds no Agent table. A request names another machine than the
+Session's own computer in its optional `machine`. The entry exports the
 `WorkbenchAgentCatalog` type, `WorkbenchAgentStartProviderSchema` and its
 `WorkbenchAgentStartProvider` type for the GUI's Start Agent dialog, which reads the catalog
 through the parsed response union. It consumes the

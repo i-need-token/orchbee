@@ -28,7 +28,7 @@ interface WorkspaceAgentLaunchMenuProps {
 }
 
 /**
- * A Workspace row's +: it lists the installed Agents below it, the Recent first, under a search field
+ * A Workspace row's +: it lists the Agents installed on its machine below it, the Recent first, under a search field
  * that keeps the keyboard. Enter or a click starts the Agent in a new Tab of the Workspace. Every
  * close clears the search, so the list opens whole.
  */
@@ -41,7 +41,7 @@ export function WorkspaceAgentLaunchMenu({
 	const trigger = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState('');
-	const choices = menu.choices(query);
+	const choices = menu.choices(workspace.id, query);
 	// As the row's other menus return focus: to the + while the pointer holds the row, else to the
 	// row after a keyboard close.
 	const finalFocus = (closeType: string): HTMLElement | false => {
@@ -69,7 +69,7 @@ export function WorkspaceAgentLaunchMenu({
 			value={null}
 			onInputValueChange={setQuery}
 			onOpenChange={(next) => {
-				if (next) menu.refresh();
+				if (next) menu.refresh(workspace.id);
 				else setQuery('');
 				setOpen(next);
 			}}
@@ -98,7 +98,9 @@ export function WorkspaceAgentLaunchMenu({
 					placeholder={menu.searchLabel}
 					spellCheck={false}
 				/>
-				{choices.length === 0 ? <p className={styles['empty']}>{menu.emptyLabel(query)}</p> : null}
+				{choices.length === 0 ? (
+					<p className={styles['empty']}>{menu.emptyLabel(workspace.id, query)}</p>
+				) : null}
 				<ComboboxList className={styles['list']}>
 					{(choice: WorkspaceAgentChoice) => (
 						<ComboboxItem key={choice.providerId} value={choice}>

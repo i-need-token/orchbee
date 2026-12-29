@@ -33,6 +33,8 @@ export interface WorkbenchPanelAgentConversations {
 	readonly keepClear: (controls: HTMLElement) => () => void;
 	/** Asks the Session what an Agent offers, as its commands; absent where it answers nothing of it. */
 	readonly lookups: WorkbenchAgentLookups | undefined;
+	/** The machine the terminal, given by its Presentation, runs on, `local` for this computer. */
+	readonly machineOf: (presentationId: TerminalPresentationId) => string;
 	/**
 	 * Opens an address in the person's browser or mail program, as a link of a message to mail, or to
 	 * the web in a window that shows no pages itself; absent where nothing does.
@@ -98,15 +100,17 @@ export interface WorkbenchConversationFilePicker {
 
 /** What a Panel needs to show the page of a new conversation before its Agent starts. */
 export interface WorkbenchPanelAgentStarts {
-	/** The Session's Agents, for those a new conversation can start; absent where it lists none. */
-	readonly catalog: WorkbenchAgentCatalogSource | undefined;
+	/** The Agents of a machine, for those a new conversation there can start; undefined where none tells. */
+	readonly catalogOn: (machine: string) => WorkbenchAgentCatalogSource | undefined;
 	/** The folder a new Tab of the Workspace holding the Presentation starts in; null where unknown. */
 	readonly folderOf: (presentationId: TerminalPresentationId) => string | null;
 	/**
-	 * Opens an earlier conversation of an Agent in a new Tab, where the Agent starts in it; absent while
-	 * none can start in one, as where a new Tab runs on another machine.
+	 * Opens an earlier conversation of an Agent in a new Tab, where the Agent starts in it, for one of
+	 * the machine new Tabs run on; absent while none can start there.
 	 */
 	readonly openConversation: WorkbenchAgentConversationStart | undefined;
+	/** The machine a new Tab runs on, `local` for this computer. */
+	readonly newTabMachine: string;
 	/** Each draft's input box and start in this window. */
 	readonly starts: WorkbenchAgentStarts;
 }

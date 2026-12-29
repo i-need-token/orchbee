@@ -147,7 +147,7 @@ impl SessionCoordinator {
         let (candidate, expiry, worker, capture) = inputs.into_parts();
         let capture = &capture;
         let Self {
-            agent_catalog,
+            agent_catalogs,
             terminals,
             workbench,
             ..
@@ -351,7 +351,7 @@ impl SessionCoordinator {
                 selector,
                 options.agent_choices.as_ref(),
                 capture,
-                agent_catalog.as_deref(),
+                agent_catalogs.as_deref(),
                 worker.worker_id,
             )
             .and_then(|start| terminal.set_agent_start(start))

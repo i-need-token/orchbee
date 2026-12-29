@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
 	SessionIdSchema,
 	WorkbenchAgentStartProviderSchema,
+	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WORKBENCH_PROTOCOL_VERSION,
@@ -37,7 +38,7 @@ const WorkbenchAgentCatalogSchema = z
 	.strictObject({
 		/** Starts at 1 and advances on any change of the other members. */
 		revision: WorkbenchRevisionSchema.refine((revision) => revision !== '0'),
-		/** Whether this Session's machine can start Agents at all. */
+		/** Whether the machine can start Agents at all. */
 		startable: z.boolean(),
 		lookup: z
 			.strictObject({
@@ -67,7 +68,7 @@ const WorkbenchAgentCatalogSchema = z
 			.readonly(),
 	})
 	.readonly();
-/** One Session's Agent catalog as the Server publishes it. */
+/** The Agent catalog of one of the Session's machines as the Server publishes it. */
 export type WorkbenchAgentCatalog = z.output<typeof WorkbenchAgentCatalogSchema>;
 
 const identity = {
@@ -84,6 +85,11 @@ export const AgentCatalogRequestSchema = z
 			z.strictObject({ kind: z.literal('current') }).readonly(),
 			z.strictObject({ kind: z.literal('refresh') }).readonly(),
 		]),
+		/**
+		 * The machine whose Agents are asked for; absent for the Session's own computer. Sent only to a
+		 * Server whose answer lists `agent-conversation-machines`.
+		 */
+		machine: WorkbenchPlacementSchema.optional(),
 	})
 	.readonly();
 export const AgentCatalogResultSchema = z
