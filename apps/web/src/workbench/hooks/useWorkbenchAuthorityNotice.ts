@@ -11,6 +11,7 @@ import * as React from 'react';
 import {
 	clientUpdateWaitMessage,
 	SESSION_UPDATE_WAIT_MESSAGES,
+	WINDOW_UPDATE_WAIT_MESSAGES,
 } from '../../client-update-progress';
 import {
 	isWorkbenchDirectoryRefusalNotice,
@@ -85,7 +86,12 @@ export interface WorkbenchAuthorityNoticeView {
 	readonly track: ReturnType<typeof useWorkbenchProgress>['track'];
 	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
 	readonly machineName: (machine: string) => string;
-	readonly notice: { readonly message: string; readonly persistent: boolean } | null;
+	readonly notice: {
+		readonly message: string;
+		readonly persistent: boolean;
+		/** Set where it says which step an update is at or why it stands still, as Update's signs do. */
+		readonly updateStanding?: boolean | undefined;
+	} | null;
 	/**
 	 * Runs an Action invoked from a control, menu, or shortcut, and says its refusal or failure when no
 	 * surface did while it ran.
@@ -857,6 +863,7 @@ export function useWorkbenchAuthorityNotice(
 				: {
 						message: intl.formatMessage(notice.descriptor, notice.values),
 						persistent: notice.lifetime === 'until-press',
+						updateStanding: UPDATE_STANDING_DESCRIPTORS.has(notice.descriptor) || undefined,
 					},
 		machineName,
 		reportActionOutcome,
@@ -878,6 +885,15 @@ export function useWorkbenchAuthorityNotice(
 const SESSION_UPDATE_DESCRIPTORS: ReadonlySet<WorkbenchAuthorityNotice['descriptor']> = new Set([
 	workbenchMessages.updateSessionUpdating,
 	...SESSION_UPDATE_WAIT_MESSAGES,
+]);
+
+const UPDATE_STANDING_DESCRIPTORS: ReadonlySet<WorkbenchAuthorityNotice['descriptor']> = new Set([
+	workbenchMessages.updateFailed,
+	workbenchMessages.updateInstallFailed,
+	workbenchMessages.updateInstalling,
+	workbenchMessages.updateMachines,
+	...SESSION_UPDATE_DESCRIPTORS,
+	...WINDOW_UPDATE_WAIT_MESSAGES,
 ]);
 
 function isSessionUpdateNotice(notice: WorkbenchAuthorityNotice | null): boolean {

@@ -14,6 +14,11 @@ interface HoverCardProps<Payload> {
 	readonly children: (payload: Payload) => ReactNode;
 	/** The triggers that show the card. */
 	readonly handle: HoverCardHandle<Payload>;
+	/**
+	 * A `card` that keeps its content from its edges and scrolls it, or a `sheet` whose content reaches
+	 * them, sets the size and scrolls by itself.
+	 */
+	readonly kind?: 'card' | 'sheet' | undefined;
 	/** The side of the trigger the card shows on while there is room. */
 	readonly side: 'bottom' | 'left' | 'right' | 'top';
 }
@@ -23,7 +28,12 @@ interface HoverCardProps<Payload> {
  * while the pointer is on it, so its links and buttons are in reach. As it goes it gives the keys a
  * press in it took back to what had them.
  */
-export function HoverCard<Payload>({ children, handle, side }: HoverCardProps<Payload>): ReactNode {
+export function HoverCard<Payload>({
+	children,
+	handle,
+	kind = 'card',
+	side,
+}: HoverCardProps<Payload>): ReactNode {
 	const container = usePopupContainer();
 	const popupReference = useRef<HTMLDivElement>(null);
 	const focusedBefore = useRef<HTMLElement | null>(null);
@@ -51,6 +61,7 @@ export function HoverCard<Payload>({ children, handle, side }: HoverCardProps<Pa
 						>
 							<PreviewCard.Popup
 								className={styles['popup']}
+								data-kind={kind}
 								data-slot='hover-card'
 								onFocus={onFocus}
 								onMouseDown={keepFocusFromButtons}

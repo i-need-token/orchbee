@@ -1586,6 +1586,24 @@ export const workbenchMessages = defineMessages({
 		description:
 			'The same once it is known; progress is the part of the download that has arrived, from 0 to 1.',
 	},
+	updateKeepsRunning: {
+		id: 'workbench.update.keepsRunning',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.keepsRunning'],
+		description:
+			'Quiet line beside Update at the foot of the card that shows what an update brings: updating ends no terminal and no Agent.',
+	},
+	updateNoticeSession: {
+		id: 'workbench.update.notice.session',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.notice.session'],
+		description:
+			"Title of the notice at the sidebar's foot while the Session's Server runs an older Orchbee than the window and could not move by itself; why stands under it, and an Update button beside it.",
+	},
+	updateNoticeTitle: {
+		id: 'workbench.update.notice.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.notice.title'],
+		description:
+			"Title of the notice at the sidebar's foot while a newer Orchbee is ready; the first new thing it brings stands under it, and an Update button beside it. The sidebar may be as narrow as 200 pixels.",
+	},
 	updateName: {
 		id: 'workbench.update.name',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.name'],

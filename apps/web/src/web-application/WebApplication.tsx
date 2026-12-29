@@ -236,6 +236,7 @@ export const WebApplication = React.memo(function WebApplication({
 					onUnavailable: () => setAboutUpdateFailureCount((count) => count + 1),
 				}),
 			updateFailureCount: aboutUpdateFailureCount,
+			updatedFrom: updatedVersion?.since,
 			version: clientBuild?.version ?? null,
 		}),
 		[
@@ -246,6 +247,7 @@ export const WebApplication = React.memo(function WebApplication({
 			hostActionScope,
 			openExternal,
 			terminalsLeft,
+			updatedVersion,
 		],
 	);
 	const settingsFile = React.useSyncExternalStore(

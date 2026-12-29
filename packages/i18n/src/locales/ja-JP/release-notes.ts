@@ -1,7 +1,6 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const jaJPReleaseNotesMessages = {
-	'releaseNotes.about.description': '各バージョンで追加、改善、修正された内容です。',
 	'releaseNotes.about.open': '表示',
 	'releaseNotes.close': '閉じる',
 	'releaseNotes.kind.fixed': '修正',
@@ -12,5 +11,4 @@ export const jaJPReleaseNotesMessages = {
 	'releaseNotes.updated': '{version}に更新しました',
 	'releaseNotes.version.running': '現在のバージョン',
 	'releaseNotes.version.waiting': '新しいバージョン',
-	'releaseNotes.viewAll': 'すべて表示',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;

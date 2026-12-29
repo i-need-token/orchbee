@@ -104,8 +104,11 @@ export const enUSWorkbenchMessages = {
 	'workbench.update.downloading': 'Downloading Orchbee {version}…',
 	'workbench.update.downloadingProgress':
 		'Downloading Orchbee {version}… {progress, number, percent}',
+	'workbench.update.keepsRunning': 'Terminals and Agents keep running.',
 	'workbench.update.name': 'Update to Orchbee {version}',
 	'workbench.update.newVersionAt': '{place}, new version available',
+	'workbench.update.notice.session': 'The Session needs an update',
+	'workbench.update.notice.title': 'New version available',
 	'workbench.update.stopped.backgroundPrograms':
 		'Waiting for a configured command or plugin job to end.',
 	'workbench.update.stopped.busy': 'Waiting for another update of the Session to end.',

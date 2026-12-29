@@ -21,7 +21,7 @@ interface AboutSettingsProps {
 }
 
 /**
- * About: the version, Updates, whether new versions download by themselves, the way to what each
+ * About: the version, Updates, whether new versions download by themselves, the way to what the
  * version changed and Orchbee's repository in one card. A search lists only that setting, since the
  * others are information rather than settings.
  */

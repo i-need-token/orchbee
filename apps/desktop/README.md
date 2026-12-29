@@ -369,7 +369,8 @@ open to quit, and not by copying from the `.dmg`, which needs the app to quit.
    window quits and opens again running it, with no press: About's version row shows it, and the
    terminal and its command still run.
 2. Change a file in the File Bar without saving it, then install the newest build. The window keeps
-   running, and its rail shows the update sign above the doors, with the sidebar hidden too.
+   running, and the foot of its sidebar says that a new version is available, or, with the sidebar
+   hidden, the update sign above the rail's doors does.
 3. Refusal: move the newest version's bundled Client aside (`<stem>.exe` in its
    `resources\cohort\` folder; on macOS `<stem>` in `Contents/Resources/cohort/`). Press Update,
    leave the change unsaved at the save question, and check that the waiting notice appears, the

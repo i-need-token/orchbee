@@ -11,7 +11,7 @@ import type * as React from 'react';
 import styles from './RailDoor.module.css';
 
 interface RailDoorProps {
-	/** Whether a card says what the door leads to under the pointer; the keys then have the tooltip. */
+	/** Whether a card says what the door leads to, in the tooltip's place. */
 	readonly hasCard?: boolean | undefined;
 	readonly icon: ProductIconName;
 	readonly label: string;
@@ -41,7 +41,7 @@ export function RailDoor({
 	return (
 		<Tooltip
 			onOpenChange={(open, details) => {
-				if (open && hasCard && details.reason === 'trigger-hover') details.cancel();
+				if (open && hasCard) details.cancel();
 			}}
 		>
 			<TooltipTrigger

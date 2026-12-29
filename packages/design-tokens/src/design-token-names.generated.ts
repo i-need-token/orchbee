@@ -285,6 +285,8 @@ export const designTokenNames = [
 	'--ob-comp-workbench-terminal-ansi-8',
 	'--ob-comp-workbench-terminal-ansi-9',
 	'--ob-comp-workbench-terminal-surface',
+	'--ob-comp-workbench-update-border',
+	'--ob-comp-workbench-update-surface',
 	'--ob-comp-workbench-window-inline-size',
 	'--ob-ref-animation-bounce',
 	'--ob-ref-animation-ping',

@@ -6,6 +6,7 @@ import { marksNewVersion } from '../../client-update-progress';
 import { invokeWorkbenchClientUpdate } from '../actions/invokeWorkbenchClientUpdate';
 import { registerWorkbenchClientUpdateAction } from '../actions/registerWorkbenchClientUpdateAction';
 import type { WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import { readUpdateStanding } from '../model/readUpdateStanding';
 import { requestableUpdateOffer } from '../model/requestableUpdateOffer';
 import type {
 	WorkbenchClientUpdate,
@@ -25,6 +26,8 @@ export type WorkbenchSessionUpdateOffer = Extract<WorkbenchUpdateOffer, { kind: 
  */
 export interface WorkbenchClientUpdateView {
 	readonly onUpdate: () => void;
+	/** Whether a sign of it says a step or why it stands still, and not only that it is there. */
+	readonly saysStanding: boolean;
 	readonly shows: 'mark' | 'sign';
 	readonly source: Pick<
 		WorkbenchClientUpdate,
@@ -113,6 +116,14 @@ export function useWorkbenchClientUpdate({
 	const requestable = React.useSyncExternalStore(subscribe, readRequestable, readRequestable);
 	const readShown = (): WorkbenchClientUpdateView['shows'] | null => shownUpdate(clientUpdate);
 	const shows = React.useSyncExternalStore(subscribe, readShown, readShown);
+	const readSaysStanding = (): boolean => {
+		const { running, stopped } = readUpdateStanding(
+			readOffer(),
+			clientUpdate?.getProgress?.() ?? null,
+		);
+		return running !== null || stopped !== null;
+	};
+	const saysStanding = React.useSyncExternalStore(subscribe, readSaysStanding, readSaysStanding);
 	const typedRuntime = React.useMemo(
 		() => createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
 		[runtime],
@@ -168,7 +179,7 @@ export function useWorkbenchClientUpdate({
 		() =>
 			clientUpdate === undefined || shows === null
 				? undefined
-				: { onUpdate, shows, source: clientUpdate },
-		[clientUpdate, onUpdate, shows],
+				: { onUpdate, saysStanding, shows, source: clientUpdate },
+		[clientUpdate, onUpdate, saysStanding, shows],
 	);
 }

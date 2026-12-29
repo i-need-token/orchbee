@@ -85,6 +85,11 @@ describe('WebApplication', () => {
 
 const inertAuthority = inertWorkbenchAuthority();
 
+/** Update where the window offers it beside the work, which is at the foot of the shown Sidebar. */
+function updateBesideWork(container: HTMLElement): HTMLButtonElement | null {
+	return container.querySelector('[data-slot="workbench-sidebar-update"] button');
+}
+
 /** What mounting needs and jsdom lacks. */
 function stubBrowserLayout(): void {
 	class TestResizeObserver {
@@ -284,7 +289,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 			),
 		);
 
-		expect(container.querySelector('[data-slot="workbench-rail-update"]')).toBeNull();
+		expect(updateBesideWork(container)).toBeNull();
 
 		// Open Settings -> About while no update is offered.
 		await React.act(async () =>
@@ -334,13 +339,11 @@ it.each(['en-US', 'zh-CN'] as const)(
 		});
 		expect(request.mock.calls).toEqual([['0.1.0-beta.17']]);
 
-		// Close Settings -> the rail's sign invokes the same ActionRuntime registration.
+		// Close Settings -> the sidebar's notice invokes the same ActionRuntime registration.
 		await React.act(async () =>
 			container.querySelector<HTMLButtonElement>('[data-settings-close]')?.click(),
 		);
-		const updateSign = container.querySelector<HTMLButtonElement>(
-			'[data-slot="workbench-rail-update"]',
-		);
+		const updateSign = updateBesideWork(container);
 		expect(updateSign).not.toBeNull();
 		await React.act(async () => {
 			updateSign?.click();
@@ -466,7 +469,7 @@ const EXPECTED_UPDATE_UNAVAILABLE = {
 
 describe('WebApplication update wiring and refusals', () => {
 	it.each(['en-US', 'zh-CN'] as const)(
-		"routes pressing Update from both the rail's sign and About to clientUpdate.request and reports failed launches in %s",
+		"routes pressing Update from both the sidebar's notice and About to clientUpdate.request and reports failed launches in %s",
 		async (locale) => {
 			const updatePort = createFakeClientUpdate('0.3.0');
 			const { container } = await mountWebApplication({
@@ -475,9 +478,7 @@ describe('WebApplication update wiring and refusals', () => {
 				locale,
 			});
 
-			const updateSign = container.querySelector<HTMLButtonElement>(
-				'[data-slot="workbench-rail-update"]',
-			);
+			const updateSign = updateBesideWork(container);
 			expect(updateSign).not.toBeNull();
 			await React.act(async () => updateSign?.click());
 			expect(updatePort.request).toHaveBeenNthCalledWith(1, '0.3.0');
@@ -520,7 +521,7 @@ describe('WebApplication update wiring and refusals', () => {
 	);
 
 	it.each(['en-US', 'zh-CN'] as const)(
-		"reports a refused Update on the rail's sign and Settings About when offer vanishes before invoke in %s",
+		"reports a refused Update on the sidebar's notice and Settings About when offer vanishes before invoke in %s",
 		async (locale) => {
 			const updatePort = createFakeClientUpdate('0.3.0');
 			const { container } = await mountWebApplication({
@@ -531,9 +532,7 @@ describe('WebApplication update wiring and refusals', () => {
 
 			// Drop the offered version right before pressing Update so the Action refuses with client-update-unavailable.
 			updatePort.setOfferSilently(null);
-			await React.act(async () =>
-				container.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-update"]')?.click(),
-			);
+			await React.act(async () => updateBesideWork(container)?.click());
 			expect(updatePort.request).not.toHaveBeenCalled();
 			expect(
 				container.querySelector('[data-slot="workbench-status-notice"] span')?.textContent,
@@ -561,15 +560,14 @@ describe('WebApplication update wiring and refusals', () => {
 		},
 	);
 
-	it('keeps Update in the rail and About from a press until the window switched, taking no second press unless it stopped', async () => {
+	it('keeps Update beside the work and in About from a press until the window switched, taking no second press unless it stopped', async () => {
 		const updatePort = createFakeClientUpdate(null);
 		const { container } = await mountWebApplication({
 			clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 			clientUpdate: updatePort.clientUpdate,
 			locale: 'en-US',
 		});
-		const sign = (): HTMLButtonElement | null =>
-			container.querySelector('[data-slot="workbench-rail-update"]');
+		const sign = (): HTMLButtonElement | null => updateBesideWork(container);
 		const aboutUpdate = (): HTMLButtonElement | null =>
 			container.querySelector('[data-client-update]');
 		const offer: WorkbenchUpdateOffer = { kind: 'client', version: '0.3.0' };
@@ -613,7 +611,7 @@ describe('WebApplication update wiring and refusals', () => {
 			container.querySelector('[data-slot="workbench-rail-settings"]');
 		const nameBefore = settings()?.getAttribute('aria-label');
 		await React.act(async () => updatePort.show({ kind: 'available', version: '0.3.0' }, null));
-		expect(container.querySelector('[data-slot="workbench-rail-update"]')).toBeNull();
+		expect(updateBesideWork(container)).toBeNull();
 		expect(settings()?.getAttribute('aria-label')).not.toBe(nameBefore);
 
 		await React.act(async () => settings()?.click());

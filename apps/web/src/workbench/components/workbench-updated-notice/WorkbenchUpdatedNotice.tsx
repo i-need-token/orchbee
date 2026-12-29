@@ -7,7 +7,7 @@ import { useLeavingNotice } from './hooks/useLeavingNotice';
 interface WorkbenchUpdatedNoticeProps {
 	/** The line has been read or followed. */
 	readonly onEnd: () => void;
-	/** Opens what each version changed; absent where nothing shows it. */
+	/** Opens what the version changed; absent where nothing shows it. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
 	readonly version: string;
 }

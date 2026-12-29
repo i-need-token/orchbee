@@ -1,26 +1,27 @@
-/* A 28 px tile in the middle of a 36 px slot, as the doors below it have. */
+/* A tile as large as a Project's slot, the largest thing on the rail. */
 .root {
+	position: relative;
 	display: flex;
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	width: var(--ob-ref-size-control-sm);
-	height: var(--ob-ref-size-control-sm);
-	margin: var(--ob-ref-space-1);
+	width: var(--ob-ref-size-control-lg);
+	height: var(--ob-ref-size-control-lg);
 	padding: var(--ob-ref-space-0);
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-comp-workbench-sheet-radius);
 	background: none;
 }
 
 .tile {
+	position: relative;
 	display: flex;
+	width: var(--ob-ref-size-control-lg);
+	height: var(--ob-ref-size-control-lg);
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	width: var(--ob-ref-size-control-sm);
-	height: var(--ob-ref-size-control-sm);
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-comp-workbench-sheet-radius);
 	background: var(--ob-sys-color-action-primary);
 	color: var(--ob-sys-color-action-primary-text);
 }
@@ -43,49 +44,34 @@
 	outline-offset: var(--ob-ref-space-0-5);
 }
 
-/* The product's spinner, in the arrow's place: the tile a person pressed stays as it was. */
-.spinner {
-	display: inline-flex;
-	flex: none;
-	animation: rail-update-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
-		infinite;
+/* As it arrives, or as the Sidebar hides and leaves it to say so, a ring runs out from it, three
+   times and no more. */
+.root:not([data-running])::before {
+	position: absolute;
+	inset: var(--ob-ref-space-0);
+	border-radius: inherit;
+	background: var(--ob-sys-color-action-primary);
+	content: '';
+	opacity: 0;
+	animation: rail-update-calls var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-enter)
+		3;
 }
 
-@keyframes rail-update-spin {
-	to {
-		transform: rotate(360deg);
+@keyframes rail-update-calls {
+	from {
+		opacity: var(--ob-sys-opacity-disabled);
+		transform: scale(1);
 	}
-}
 
-/* The loading sign's size and line. */
-.ring {
-	display: block;
-	flex: none;
-	width: var(--ob-ref-size-icon-md);
-	height: var(--ob-ref-size-icon-md);
-	fill: none;
-	stroke: currentcolor;
-	stroke-linecap: round;
-	stroke-width: 1.5;
-	transform: rotate(-90deg);
-}
-
-.ringTrack {
-	opacity: var(--ob-sys-opacity-disabled);
-}
-
-.ringArrived {
-	transition: stroke-dasharray var(--ob-sys-motion-duration-normal)
-		var(--ob-sys-motion-easing-standard);
+	to {
+		opacity: 0;
+		transform: scale(1.35);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.spinner {
+	.root::before {
 		animation: none;
-	}
-
-	.ringArrived {
-		transition: none;
 	}
 }
 
@@ -93,5 +79,4 @@
 :global([data-workbench-touch]) .root {
 	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
-	margin: var(--ob-ref-space-0);
 }

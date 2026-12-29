@@ -1,0 +1,44 @@
+.spinner {
+	display: inline-flex;
+	flex: none;
+	animation: update-progress-spin var(--ob-sys-motion-duration-spin)
+		var(--ob-sys-motion-easing-spin) infinite;
+}
+
+@keyframes update-progress-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* The loading sign's size and line. */
+.ring {
+	display: block;
+	flex: none;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-width: 1.5;
+	transform: rotate(-90deg);
+}
+
+.track {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.arrived {
+	transition: stroke-dasharray var(--ob-sys-motion-duration-normal)
+		var(--ob-sys-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation: none;
+	}
+
+	.arrived {
+		transition: none;
+	}
+}

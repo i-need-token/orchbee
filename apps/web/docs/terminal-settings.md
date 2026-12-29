@@ -486,9 +486,9 @@ in the TUI's words:
 - **Updates** has one control, except on a failed check, download or install, or on a Session too
   old to check, where Get installer sits beside it. While Main offers a newer window version, or the
   Session's Server knows one that nothing has downloaded, it is Update: the same
-  `workbench.client.update` Action as the [rail's sign](workbench.md#updates-sign), registered in a
-  `WebApplication` scope above the Workbench's so both surfaces reach it. Its description is the
-  sign's tooltip sentence, or names the version that is not downloaded yet, whose press downloads,
+  `workbench.client.update` Action as [Update's sign](workbench.md#updates-sign), registered in a
+  `WebApplication` scope above the Workbench's so both surfaces reach it. Its description says that
+  terminals keep running, or names the version that is not downloaded yet, whose press downloads,
   installs and switches in one go. From the press until the window has switched, Update keeps its
   place, disabled, and the description says the step, a download's with its percentage; once the
   update waits or fails, it says why, and Update tries again. A failure, and a press with nothing
@@ -511,7 +511,7 @@ in the TUI's words:
   running.” in a neutral tone, with the same Get installer.
 - **Download updates automatically** is the `update.automatic` switch of the
   [Automatic download preference](#automatic-download-preference).
-- **What's new** opens the page of [what each version changed](#whats-new).
+- **What's new** opens the page of [what the version changed](#whats-new).
 - **GitHub** asks for a star and runs `workbench.repository.star`, which Search lists too. Only a
   composition that supplies `openExternal` shows either.
 
@@ -557,12 +557,12 @@ so a background run shows nothing but its offer.
 
 ### What's new
 
-The page lists the versions of [`@orchbee/release-notes`](../../../packages/release-notes/README.md),
-newest first, each on one line with its number, the title of its first entry and its day. A press on
-a line opens what the version added, improved and fixed, and the version that runs is open. While a
-newer version waits, downloaded or not, it stands above the others, open, with About's Update, and
-its line says where that stands from the press on. The versions skipped on the way to it follow,
-folded.
+The page says what the version that runs added, improved and fixed, in whole words, from
+[`@orchbee/release-notes`](../../../packages/release-notes/README.md), under its number and its day.
+In the window an update opened, that includes the versions skipped on the way to it. While a newer
+version waits, downloaded or not, it stands above, with what it brings and About's Update, and its
+line says where that stands from the press on. Earlier versions are not listed. A build whose own
+version has no notes, as between two releases, shows the newest there are.
 
 The notes of the version that runs and of those before it are part of the renderer, so the page needs
 no connection. Those of newer versions are the document that the store's updater keeps and Main hands

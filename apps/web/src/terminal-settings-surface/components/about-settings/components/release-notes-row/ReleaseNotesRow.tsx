@@ -8,7 +8,7 @@ interface ReleaseNotesRowProps {
 	readonly onOpen: () => void;
 }
 
-/** What's new, whose button opens the page that lists what each version changed. */
+/** What's new, whose button opens the page of what the version that runs changed. */
 export function ReleaseNotesRow({ onOpen }: ReleaseNotesRowProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const label = intl.formatMessage(releaseNotesMessages.title);

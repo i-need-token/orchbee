@@ -1,7 +1,6 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const esESReleaseNotesMessages = {
-	'releaseNotes.about.description': 'Lo que cada versión añadió, mejoró y corrigió.',
 	'releaseNotes.about.open': 'Ver',
 	'releaseNotes.close': 'Cerrar',
 	'releaseNotes.kind.fixed': 'Corregido',
@@ -12,5 +11,4 @@ export const esESReleaseNotesMessages = {
 	'releaseNotes.updated': 'Actualizado a {version}',
 	'releaseNotes.version.running': 'Versión actual',
 	'releaseNotes.version.waiting': 'Nueva versión',
-	'releaseNotes.viewAll': 'Ver todo',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;

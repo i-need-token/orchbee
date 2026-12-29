@@ -134,11 +134,16 @@ export interface TerminalSettingsAbout {
 	readonly update: () => void;
 	/** Increments each time Update refuses synchronously or before launch; About re-shows its notice. */
 	readonly updateFailureCount?: number | undefined;
+	/**
+	 * The version that ran before the update this window told of, so that What's new covers those
+	 * skipped between them; null or absent where no update was, or nothing says from which version.
+	 */
+	readonly updatedFrom?: string | null | undefined;
 	/** The version this window runs; null leaves the Version row out. */
 	readonly version: string | null;
 }
 
-/** About's page of what each version changed, which a landing opens as well as its row. */
+/** About's page of what the version changed, which a landing opens as well as its row. */
 export interface SettingsReleaseNotesPage {
 	readonly leave: () => void;
 	readonly open: () => void;

@@ -323,7 +323,7 @@ interface WorkbenchProps {
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	/** Change machine's Manage machines…: Settings on Machines. */
 	readonly onManageMachines?: (() => void) | undefined;
-	/** Settings on what each version changed. */
+	/** Settings on what the version changed. */
 	readonly onShowReleaseNotes?: (() => void) | undefined;
 	/** The version this device was just updated to, which the window says once. */
 	readonly updatedVersion?: WorkbenchUpdatedVersion | undefined;
@@ -1357,9 +1357,16 @@ export function Workbench({
 		),
 	);
 	const sequenceNotice = view.shortcutSequenceNotice;
+	// Where an update stands is said once: by the notice at the Sidebar's foot while that shows.
+	const updateStandingSaid =
+		view.isSidebarVisible && view.update?.shows === 'sign' && view.update.saysStanding;
+	const authorityNotice =
+		updateStandingSaid && view.authorityNotice?.updateStanding === true
+			? null
+			: view.authorityNotice;
 	// An offer never covers what just happened: it shows once the line is free.
 	const statusLineFree =
-		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
+		!preferencesUnreadable && sequenceNotice === null && authorityNotice === null;
 	const terminalsLeftNotice = terminalsLeft.notice;
 	const referenceOffer = webPageReferences.offer;
 	const [versionTold, setVersionTold] = React.useState(false);
@@ -1551,6 +1558,8 @@ export function Workbench({
 					focusRequest={view.sidebarFocusRequest}
 					sidebarMenu={sidebarMenu}
 					starHint={starHintShown ? starHintCard : undefined}
+					update={view.update}
+					onShowReleaseNotes={onShowReleaseNotes}
 					toggleProjectExpansion={view.toggleProjectExpansion}
 					toggleRecentsExpansion={view.toggleRecentsExpansion}
 					toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
@@ -2115,12 +2124,12 @@ export function Workbench({
 					{intl.formatMessage(terminalSettingsMessages.sharedUnreadable)}
 				</button>
 			) : null}
-			{view.authorityNotice === null ? null : (
+			{authorityNotice === null ? null : (
 				<span
 					className={styles['statusNoticeText']}
-					data-persistent={view.authorityNotice.persistent || undefined}
+					data-persistent={authorityNotice.persistent || undefined}
 				>
-					{view.authorityNotice.message}
+					{authorityNotice.message}
 				</span>
 			)}
 			{/* What the person just did comes first: a reference that did not go to its Agent. */}

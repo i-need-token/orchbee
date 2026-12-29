@@ -1,0 +1,98 @@
+/* The one place of the Sidebar in the theme color: a pale plate, as round as the sheets beside it
+   and as far from the window's foot. */
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-2)
+		calc(var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset));
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-comp-workbench-update-border);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-comp-workbench-update-surface);
+	animation: sidebar-update-arrives var(--ob-sys-motion-duration-slow)
+		var(--ob-sys-motion-easing-enter);
+}
+
+/* It comes up from the Sidebar's foot once, which the eye notices beside the work. */
+@keyframes sidebar-update-arrives {
+	from {
+		opacity: 0;
+		transform: translateY(var(--ob-ref-space-2));
+	}
+}
+
+/* As wide as the button leaves them; where that is too little to read, the button takes a line of its
+   own beneath. Two lines tall whatever they say, so the list above stays where it is. */
+.words {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	min-height: 2lh;
+	flex: 999 1 calc(var(--ob-ref-container-3xs) / 2);
+	flex-direction: column;
+	justify-content: center;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+button.words:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+
+.about,
+.reason {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.reason {
+	text-wrap: balance;
+}
+
+.about {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* It keeps its place, its size, its fill and the focus while the update goes on. */
+.action {
+	position: relative;
+	flex: 1 0 auto;
+}
+
+.action[data-disabled] {
+	pointer-events: none;
+}
+
+.action[data-disabled] .name {
+	visibility: hidden;
+}
+
+.mark {
+	position: absolute;
+	inset: var(--ob-ref-space-0);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.root {
+		animation: none;
+	}
+}

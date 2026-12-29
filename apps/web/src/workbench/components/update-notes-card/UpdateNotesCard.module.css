@@ -1,0 +1,45 @@
+.root {
+	display: flex;
+	width: var(--ob-ref-container-md);
+	max-width: 100%;
+	max-height: var(--ob-ref-size-dialog);
+	flex-direction: column;
+}
+
+.scroll {
+	min-height: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-4) var(--ob-ref-space-4) var(--ob-ref-space-5);
+	overflow-y: auto;
+}
+
+.head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-3);
+	margin-block-end: var(--ob-ref-space-4);
+}
+
+.title {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-heading);
+	font: var(--ob-sys-typography-label-lg);
+}
+
+/* What scrolls goes under the foot. */
+.foot {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-4);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.standing {
+	min-width: var(--ob-ref-space-0);
+	flex: 1;
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

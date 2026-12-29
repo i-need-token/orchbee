@@ -1,0 +1,41 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-5);
+}
+
+/* A line parts a version that waits from the one that runs. */
+.root + .root {
+	margin-block-start: var(--ob-ref-space-8);
+	padding-block-start: var(--ob-ref-space-6);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.head {
+	display: flex;
+	min-height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+}
+
+.number {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-heading);
+	font: var(--ob-sys-typography-label-lg);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.mark {
+	min-width: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.end {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	margin-inline-start: auto;
+}

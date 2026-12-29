@@ -1,0 +1,58 @@
+.root {
+	container-type: inline-size;
+}
+
+.kinds {
+	display: grid;
+	grid-template-columns: minmax(var(--ob-ref-space-0), 1fr);
+	row-gap: var(--ob-ref-space-6);
+}
+
+.kind {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	row-gap: var(--ob-ref-space-2);
+}
+
+.label {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.entries {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	list-style: none;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.title,
+.text {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* The ink alone sets a title apart from what follows it. */
+.title {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* Room for the kinds beside their entries, all of them in one column. */
+@container (width >= 40rem) {
+	.kinds {
+		grid-template-columns: auto minmax(var(--ob-ref-space-0), 1fr);
+		column-gap: var(--ob-ref-space-8);
+	}
+
+	.label {
+		font: var(--ob-sys-typography-body-sm);
+	}
+}

@@ -7,12 +7,13 @@ import {
 	describeClientUpdateStop,
 	type ClientUpdateProgress,
 } from '../../../../../client-update-progress';
-import { ReleaseNotesList, useReleaseNotes, useUpdateNotes } from '../../../../../release-notes';
+import { selectUpdatedNotes, useReleaseNotes, useUpdateNotes } from '../../../../../release-notes';
 import type {
 	TerminalSettingsAbout,
 	TerminalSettingsUpdateOffer,
 } from '../../../../types/terminal-settings-surface';
 import { SettingsChildPage } from '../../../settings-child-page/SettingsChildPage';
+import { ReleaseVersion } from './components/release-version/ReleaseVersion';
 import styles from './ReleaseNotesPage.module.css';
 
 interface ReleaseNotesPageProps {
@@ -37,9 +38,8 @@ function describeProgress(
 }
 
 /**
- * What each version changed, a page of About. A newer version that waits stands first, whether or
- * not it is downloaded, with the same Update as About's and where that stands, and those skipped on
- * the way to it follow.
+ * What the version that runs changed, a page of About. A newer version that waits stands before it,
+ * downloaded or not, with what it brings, the same Update as About's and where that stands.
  */
 export function ReleaseNotesPage({ about, onBack }: ReleaseNotesPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -49,26 +49,40 @@ export function ReleaseNotesPage({ about, onBack }: ReleaseNotesPageProps): Reac
 	const progress = React.useSyncExternalStore(subscribe, about.offer?.getProgress ?? NO_PROGRESS);
 	const waiting = offer?.kind === 'available' || offer?.kind === 'client' ? offer : null;
 	const updateNotes = useUpdateNotes(about.offer, about.version, waiting?.version);
+	const versions = notes.kind === 'read' ? notes.versions : [];
+	const running =
+		about.version === null
+			? []
+			: selectUpdatedNotes(versions, { since: about.updatedFrom ?? null, version: about.version });
+	// A build whose own version has no notes, as one between two releases, shows the newest there are.
+	const shown = running.length > 0 ? running : versions.slice(0, 1);
+	const number = shown[0]?.version;
 	return (
 		<SettingsChildPage title={intl.formatMessage(releaseNotesMessages.title)} onBack={onBack}>
-			<ReleaseNotesList
-				running={about.version}
-				versions={[...updateNotes, ...(notes.kind === 'read' ? notes.versions : [])]}
-				waiting={
-					waiting === null
-						? undefined
-						: {
-								control: (
-									<ClientUpdateButton
-										updating={progress?.kind === 'running'}
-										onUpdate={about.update}
-									/>
-								),
-								progress: describeProgress(intl, progress, waiting),
-								version: waiting.version,
-							}
-				}
-			/>
+			{waiting === null ? null : (
+				<ReleaseVersion
+					control={
+						<ClientUpdateButton updating={progress?.kind === 'running'} onUpdate={about.update} />
+					}
+					mark={
+						describeProgress(intl, progress, waiting) ??
+						intl.formatMessage(releaseNotesMessages.versionWaiting)
+					}
+					notes={updateNotes}
+					version={waiting.version}
+				/>
+			)}
+			{number === undefined ? null : (
+				<ReleaseVersion
+					mark={
+						number === about.version
+							? intl.formatMessage(releaseNotesMessages.versionRunning)
+							: undefined
+					}
+					notes={shown}
+					version={number}
+				/>
+			)}
 			{waiting === null ? null : (
 				<span className={styles['spoken']} role='status'>
 					{/* The percentage is seen; said, it would interrupt at every step of it. */}

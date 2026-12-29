@@ -9,6 +9,7 @@ import * as React from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { ProjectWorkspaceState } from '../../../project-workspace';
+import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import type { WorkbenchProgress } from '../../hooks/useWorkbenchProgress';
 import { listedNavigation, sidebarGroupKey } from './model/sidebar-listed-group';
 import { sidebarNavigationGroups } from './model/sidebarNavigationGroups';
@@ -25,6 +26,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { SidebarNavigationIconChooser } from './components/sidebar-navigation-icon-chooser/SidebarNavigationIconChooser';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
 import { SidebarRowCard } from './components/sidebar-row-card/SidebarRowCard';
+import { SidebarUpdateNotice } from './components/sidebar-update-notice/SidebarUpdateNotice';
 import { StarHintCard } from './components/star-hint-card/StarHintCard';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import type { WorkbenchDragHover } from '../../model/WorkbenchDragHover';
@@ -91,6 +93,8 @@ interface WorkbenchSidebarProps {
 	readonly label: string;
 	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onShortcuts?: (() => void) | undefined;
+	/** Opens the page of what an update brings; absent where the host has none. */
+	readonly onShowReleaseNotes?: (() => void) | undefined;
 	/** Each level's machine where remote nodes run and the Session has saved a machine. */
 	readonly machineMarks?: WorkbenchMachineMarks | null | undefined;
 	/** Change machine at every level, where the Session offers it. */
@@ -121,6 +125,8 @@ interface WorkbenchSidebarProps {
 	readonly toggleRecentsExpansion: () => void;
 	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
+	/** What the host offers to update to, which the notice above the footer says while it is ready. */
+	readonly update?: WorkbenchClientUpdateView | undefined;
 	readonly updateWorkspace: (workspaceId: string, name: string) => void;
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly workspaceAgentLaunch?: WorkbenchWorkspaceAgentLaunch | undefined;
@@ -149,6 +155,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	label,
 	onSearch,
 	onShortcuts,
+	onShowReleaseNotes,
 	machineMarks = null,
 	machineMenu,
 	navigationIcons,
@@ -168,6 +175,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	toggleRecentsExpansion,
 	toggleMainAgentRow,
 	toggleWorkspaceAgents,
+	update,
 	updateWorkspace,
 	workspaceAgentOverviews,
 	workspaceAgentLaunch,
@@ -375,6 +383,13 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				</div>
 				{/* Holds the raised copy of a dragged row, so it outlives the row's move between lists. */}
 				<div aria-hidden='true' className={styles['dragLayer']} data-sidebar-drag-layer='true' />
+				{update?.shows === 'sign' ? (
+					<SidebarUpdateNotice
+						source={update.source}
+						onShowReleaseNotes={onShowReleaseNotes}
+						onUpdate={update.onUpdate}
+					/>
+				) : null}
 				{starHint === undefined ? null : (
 					<StarHintCard
 						onClose={starHint.onClose}

@@ -45,7 +45,7 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly onScope: (scope: WorkbenchSidebarScope) => void;
 	readonly onSearch: (returnFocus: HTMLElement) => void;
 	readonly onSettings: (() => void) | undefined;
-	/** Opens the page of what each version changed; absent where the host has none. */
+	/** Opens the page of what the version changed; absent where the host has none. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
 	/** Opens the usage page; absent where the Session has none. */
 	readonly onUsagePage: ((source: 'button' | 'keyboard') => void) | undefined;
@@ -111,8 +111,9 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for each
  * Project, which has the list show that one, after them one for the Workspaces in no Project where
- * there are others, and at the foot what belongs to no Workspace, Update's sign above the doors while
- * a newer version waits for the person, or in its place the one that says a version installed itself.
+ * there are others, and at the foot what belongs to no Workspace. Above the doors there stands
+ * Update's sign while a newer version waits for the person and the Sidebar, whose foot says so in
+ * words, is hidden; in its place the one that says a version installed itself.
  * The raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
  * the list shows, never what the window does. A Project's has the menu of its heading in the list,
  * and everything else the list's own.
@@ -292,12 +293,8 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						) : null}
 					</div>
 					<div className={styles['foot']}>
-						{update?.shows === 'sign' ? (
-							<RailUpdateSign
-								source={update.source}
-								onShowReleaseNotes={onShowReleaseNotes}
-								onUpdate={update.onUpdate}
-							/>
+						{update?.shows === 'sign' && listOpen === false ? (
+							<RailUpdateSign source={update.source} onUpdate={update.onUpdate} />
 						) : null}
 						{updatedVersion === undefined || update?.shows === 'sign' ? null : (
 							<RailUpdatedSign

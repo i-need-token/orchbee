@@ -45,6 +45,12 @@ export const SESSION_UPDATE_WAIT_MESSAGES: readonly WorkbenchMessage[] = [
 	...Object.values(SESSION_WAITS_BY_ITSELF),
 ];
 
+/** Every message it has for the switch of a window. */
+export const WINDOW_UPDATE_WAIT_MESSAGES: readonly WorkbenchMessage[] = [
+	...Object.values(WINDOW_WAITS),
+	...Object.values(WINDOW_WAITS_BY_ITSELF),
+];
+
 /**
  * Why an update waits and what ends the wait, as the window's notice and About say it: the switch of
  * this window to a newer version, or the move of an older Session onto this window's.

@@ -21,6 +21,8 @@ A list may instead show one hover card for all its rows, as the [sidebar](../../
 
 A link to a file, in a terminal or a conversation, shows [a card with what is in the file](../../apps/web/docs/workbench.md#links) 350 ms after the pointer came to rest on it, and the next such link at once. It has no tooltip either.
 
+[Update's sign](../../apps/web/docs/workbench.md#updates-sign) shows a card with what the new version changes, whose words are too many for the window's chrome. The same is a page in Settings, for the keys and touch.
+
 ## Content contract
 
 - Required instructions, state, validation, or error recovery remain visible without hover.

@@ -6,21 +6,21 @@ import { createMessageDescriptorFactory } from './createMessageDescriptorFactory
 const message = createMessageDescriptorFactory(enUSReleaseNotesMessages);
 
 /**
- * What each version changed: its page in About, the line that says an update is done, and the card
- * of a version that waits or installed itself.
+ * What a version changed: its page in About, the line that says an update is done, and the card of
+ * a version that waits or installed itself.
  */
 export const releaseNotesMessages = defineMessages({
 	aboutDescription: message(
 		'releaseNotes.about.description',
-		'Description of the row in Settings › About whose button opens the page that lists every version.',
+		'Description of the row in Settings › About whose button opens the page of what the version that runs changed.',
 	),
 	aboutOpen: message(
 		'releaseNotes.about.open',
-		'Button of the row in Settings › About that opens the page of what each version changed.',
+		'Button of the row in Settings › About that opens the page of what the version changed.',
 	),
 	close: message(
 		'releaseNotes.close',
-		'Button beside “View all” on the card that says Orchbee was updated as it was opened and what is new; the card and its sign go for good.',
+		'Button on the card that says Orchbee was updated as it was opened and what is new; the card and its sign go for good.',
 	),
 	kindFixed: message(
 		'releaseNotes.kind.fixed',
@@ -36,11 +36,11 @@ export const releaseNotesMessages = defineMessages({
 	),
 	title: message(
 		'releaseNotes.title',
-		'Name of the page that lists what each version changed, of its row in Settings › About, and of the button that opens it after an update.',
+		'Name of the page that says what the version changed, of its row in Settings › About, and of the button that opens it after an update.',
 	),
 	unreadable: message(
 		'releaseNotes.unreadable',
-		'Stands on the page of what each version changed when its text could not be loaded.',
+		'Stands on the page of what the version changed when its text could not be loaded.',
 	),
 	updated: message(
 		'releaseNotes.updated',
@@ -48,14 +48,10 @@ export const releaseNotesMessages = defineMessages({
 	),
 	versionRunning: message(
 		'releaseNotes.version.running',
-		'Quiet mark after the number of the version that runs, in the list of versions.',
+		'Quiet mark after the number of the version that runs, over what it changed.',
 	),
 	versionWaiting: message(
 		'releaseNotes.version.waiting',
-		'Quiet mark after the number of a newer version that waits to be taken, in the list of versions; an Update button ends its line.',
-	),
-	viewAll: message(
-		'releaseNotes.viewAll',
-		'Button beside Update on the card of a newer version that waits, or beside Close on the card of one that installed itself, which names up to eight of its changes; it opens the page of everything each version changed.',
+		'Quiet mark after the number of a newer version that waits to be taken, over what it changes; an Update button ends its line.',
 	),
 });
