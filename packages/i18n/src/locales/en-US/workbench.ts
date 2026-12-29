@@ -382,6 +382,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.showMainTerminal': 'Show main terminal',
 	'workbench.panels.actions.selectNextChildTerminal': 'Select next child terminal',
 	'workbench.panels.actions.selectPreviousChildTerminal': 'Select previous child terminal',
+	'workbench.panels.actions.toggleChildTerminal': 'Toggle child terminal',
 	'workbench.panels.actions.focus': 'Focus panel',
 	'workbench.panels.actions.focusDown': 'Focus Panel Below',
 	'workbench.panels.actions.focusLeft': 'Focus Panel Left',

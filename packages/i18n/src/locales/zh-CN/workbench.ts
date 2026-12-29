@@ -357,6 +357,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.actions.showMainTerminal': '显示主终端',
 	'workbench.panels.actions.selectNextChildTerminal': '选择下一个子终端',
 	'workbench.panels.actions.selectPreviousChildTerminal': '选择上一个子终端',
+	'workbench.panels.actions.toggleChildTerminal': '打开或收起子终端',
 	'workbench.panels.actions.focus': '聚焦面板',
 	'workbench.panels.actions.focusDown': '聚焦下方面板',
 	'workbench.panels.actions.focusLeft': '聚焦左侧面板',

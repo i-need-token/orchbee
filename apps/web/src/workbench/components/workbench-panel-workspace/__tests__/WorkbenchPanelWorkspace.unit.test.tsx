@@ -26,6 +26,7 @@ import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
 } from '../../../actions/workbench-action-ids';
+import { WorkbenchChildTerminalTrail } from '../../../model/WorkbenchChildTerminalTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../../model/WorkbenchProjectWorkspaceRuntime';
 import { WorkbenchPanelWorkspace } from '../WorkbenchPanelWorkspace';
 import { inertWorkbenchAuthority } from '../../../../__tests__/inertWorkbenchAuthority';
@@ -96,6 +97,7 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 	const change = vi.fn<WorkbenchAuthority['change']>(() => Promise.resolve({ kind: 'completed' }));
 	const authority = inertWorkbenchAuthority({ change });
 	registerWorkbenchActiveTerminalActions({
+		childTerminalTrail: new WorkbenchChildTerminalTrail(projectWorkspaceRuntime),
 		projectWorkspaceRuntime,
 		runtime: actionRuntime,
 		scope: parentActionScope,

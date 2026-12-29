@@ -31,6 +31,7 @@ import {
 	type PanelTargetInput,
 	type PanelVisualSelectionInput,
 } from '../../components/workbench-panel-workspace/actions/panel-action-contracts';
+import { WorkbenchChildTerminalTrail } from '../../model/WorkbenchChildTerminalTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { registerWorkbenchActiveTerminalActions } from '../registerWorkbenchActiveTerminalActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../workbench-action-ids';
@@ -470,6 +471,7 @@ function createHarness(panelCount: 1 | 2 | 3 = 1, confirm?: () => boolean): Harn
 		type: 'panel-focused',
 	});
 	registerWorkbenchActiveTerminalActions({
+		childTerminalTrail: new WorkbenchChildTerminalTrail(projectWorkspaceRuntime),
 		projectWorkspaceRuntime,
 		runtime,
 		scope,

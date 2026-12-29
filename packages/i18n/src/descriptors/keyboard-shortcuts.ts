@@ -105,6 +105,7 @@ export const keyboardShortcutMessages = defineMessages({
 		'keyboard.shortcuts.takesWiderShortcut',
 		'Inline note on a shortcut that applies only in part of the window and uses the keys of a shortcut that applies more widely. shortcut is a localized key combination; action is the action name of the wider shortcut.',
 	),
+	toggleChildTerminal: message('keyboard.shortcuts.actions.toggleChildTerminal'),
 	toggleSidebar: message('keyboard.shortcuts.actions.toggleSidebar'),
 	availabilityActivePanel: message('keyboard.shortcuts.availability.activePanel'),
 	availabilityAgentPanel: message('keyboard.shortcuts.availability.agentPanel'),

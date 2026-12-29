@@ -384,6 +384,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Action that shows the focused Panel's previous terminal in its bottom bar's order, from the main terminal back to the last child terminal.",
 	},
+	panelChildTerminalToggle: {
+		id: 'workbench.panels.actions.toggleChildTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.toggleChildTerminal'],
+		description:
+			"Action that collapses the focused Panel's child terminal, or opens the child terminal the Panel showed last.",
+	},
 	panelChildTerminalsLabel: {
 		id: 'workbench.panels.childTerminals.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.label'],

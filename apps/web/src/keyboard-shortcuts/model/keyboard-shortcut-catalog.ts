@@ -123,6 +123,7 @@ type KeyboardShortcutName =
 	| 'split-right'
 	| 'start-agent'
 	| 'swap-panel-visible'
+	| 'toggle-child-terminal'
 	| 'toggle-sidebar';
 
 export type KeyboardShortcutDeclaration = KeyboardShortcutDeclarationBase &
@@ -453,6 +454,16 @@ export const KEYBOARD_SHORTCUT_CATALOG = Object.freeze([
 		name: 'previous-child-terminal',
 		scope: 'active-panel',
 		shortcutId: WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId,
+	}),
+	Object.freeze({
+		actionId: WORKBENCH_SHORTCUTS.toggleChildTerminal.id,
+		actionInput: WORKBENCH_SHORTCUTS.toggleChildTerminal.input,
+		availability: 'child-terminals',
+		defaults: WORKBENCH_SHORTCUTS.toggleChildTerminal.defaults,
+		feature: 'workbench',
+		name: 'toggle-child-terminal',
+		scope: 'active-panel',
+		shortcutId: WORKBENCH_SHORTCUTS.toggleChildTerminal.shortcutId,
 	}),
 	Object.freeze({
 		actionId: WORKBENCH_SHORTCUTS.moveActiveContent.id,

@@ -173,6 +173,9 @@ export function mapKeyboardShortcutBindings<Value>(
 		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId,
 		),
+		[WORKBENCH_SHORTCUTS.toggleChildTerminal.shortcutId]: bindingFor(
+			WORKBENCH_SHORTCUTS.toggleChildTerminal.shortcutId,
+		),
 		[WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId]: bindingFor(
 			WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId,
 		),

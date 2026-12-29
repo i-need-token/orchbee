@@ -1,3 +1,5 @@
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchChildTerminalTargetInput,
@@ -42,6 +44,7 @@ import {
 export type ActiveTerminalCommand =
 	| 'child-terminal-next'
 	| 'child-terminal-previous'
+	| 'child-terminal-toggle'
 	| 'close'
 	| 'equalize'
 	| 'focus-down'
@@ -122,6 +125,8 @@ const PANEL_VISUAL_SELECTION_UNAVAILABLE_REASON_BY_REASON = {
 interface ResolveActiveTerminalCommandOptions {
 	readonly activeTabId: string | null;
 	readonly command: ActiveTerminalCommand;
+	/** The child terminals this window has shown, the most recent first; none when absent. */
+	readonly recentChildPresentationIds?: readonly TerminalPresentationId[] | undefined;
 	readonly state: PanelWorkspaceState;
 	readonly targetPanelId: string | null;
 	/** The terminal context `state` belongs to, which a child terminal's close names. */
@@ -221,6 +226,7 @@ export type ActiveTerminalCommandResolution =
 export function resolveActiveTerminalCommand({
 	activeTabId,
 	command,
+	recentChildPresentationIds = [],
 	state,
 	targetPanelId,
 	terminalContextId,
@@ -264,6 +270,30 @@ export function resolveActiveTerminalCommand({
 				: {
 						actionId: PANEL_ACTION_IDS.activateChildTerminal,
 						input: { childPresentationId, panelId },
+						kind: 'ready',
+						panelId,
+					};
+		}
+		// The drawer collapses, or opens on the child terminal it showed last, the first one before it
+		// has shown any.
+		case 'child-terminal-toggle': {
+			const content = panelTerminal(panel);
+			const children = (content?.childPresentations ?? []).map((child) => child.presentationId);
+			const childPresentationId =
+				recentChildPresentationIds.find((recent) => children.includes(recent)) ?? children[0];
+			if (content === null || childPresentationId === undefined) {
+				return { kind: 'unavailable', reason: 'requires-child-terminals' };
+			}
+			return content.activeChildPresentationId === null
+				? {
+						actionId: PANEL_ACTION_IDS.activateChildTerminal,
+						input: { childPresentationId, panelId },
+						kind: 'ready',
+						panelId,
+					}
+				: {
+						actionId: PANEL_ACTION_IDS.showPrimaryTerminal,
+						input: { panelId },
 						kind: 'ready',
 						panelId,
 					};

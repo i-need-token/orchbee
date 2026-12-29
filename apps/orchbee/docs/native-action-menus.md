@@ -53,7 +53,8 @@ holds **Select next child terminal** and **Select previous child terminal** (`Ct
 Workbench identities `workbench.panel.child-terminal.select-next` and
 `workbench.panel.child-terminal.select-previous`. They show the focused Panel's next or previous
 terminal, the main terminal and then each child terminal, wrapping at both ends, and stay grey while
-that Panel has no child terminal.
+that Panel has no child terminal. The GUI's `workbench.panel.child-terminal.toggle` has no TUI
+counterpart.
 
 **Move to… ▸** (`Ctrl+b .`, `workbench.panel.content.move`, the GUI's) lists where the focused Panel's
 content can go, under that content's name, as the GUI's list does: **Move to new Tab** and **Move to

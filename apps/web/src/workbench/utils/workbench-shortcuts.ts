@@ -64,6 +64,7 @@ interface WorkbenchShortcutDefinition {
 		| typeof WORKBENCH_ACTION_IDS.swapActivePanelVisible
 		| typeof WORKBENCH_ACTION_IDS.toggleActiveAgentPanelView
 		| typeof WORKBENCH_ACTION_IDS.toggleActivePanelMaximization
+		| typeof WORKBENCH_ACTION_IDS.toggleChildTerminal
 		| typeof WORKBENCH_ACTION_IDS.toggleSidebar;
 	readonly input:
 		| { readonly filter: 'actions' | 'all' }
@@ -443,6 +444,16 @@ export const WORKBENCH_SHORTCUTS = {
 		input: undefined,
 		shortcutId: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
 	},
+	// VS Code's key for its terminal; the TUI's counterpart is Ctrl+B `.
+	toggleChildTerminal: {
+		defaults: {
+			apple: chord('Backquote', ['control']),
+			standard: chord('Backquote', ['control']),
+		},
+		id: WORKBENCH_ACTION_IDS.toggleChildTerminal,
+		input: undefined,
+		shortcutId: WORKBENCH_ACTION_IDS.toggleChildTerminal,
+	},
 	selectPreviousTab: {
 		defaults: {
 			apple: chord('BracketLeft', ['mod', 'shift']),
@@ -727,6 +738,7 @@ const WORKBENCH_SHORTCUT_ACTIONS = Object.freeze([
 	'splitActivePanelRight',
 	'startAgent',
 	'swapActivePanelVisible',
+	'toggleChildTerminal',
 	'toggleSidebar',
 ] as const satisfies readonly WorkbenchShortcutAction[]);
 
@@ -858,6 +870,8 @@ export function formatWorkbenchActionShortcut(
 			return formatWorkbenchShortcut('selectNextChildTerminal', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectPreviousChildTerminal:
 			return formatWorkbenchShortcut('selectPreviousChildTerminal', platform, bindings);
+		case WORKBENCH_ACTION_IDS.toggleChildTerminal:
+			return formatWorkbenchShortcut('toggleChildTerminal', platform, bindings);
 		case WORKBENCH_ACTION_IDS.moveActiveContent:
 			return formatWorkbenchShortcut('moveActiveContent', platform, bindings);
 		case WORKBENCH_ACTION_IDS.selectNextTab:
@@ -1021,6 +1035,8 @@ function defaultBindingsFor(platform: WorkbenchShortcutPlatform): WorkbenchShort
 			WORKBENCH_SHORTCUTS.selectNextChildTerminal.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.shortcutId]:
 			WORKBENCH_SHORTCUTS.selectPreviousChildTerminal.defaults[platform],
+		[WORKBENCH_SHORTCUTS.toggleChildTerminal.shortcutId]:
+			WORKBENCH_SHORTCUTS.toggleChildTerminal.defaults[platform],
 		[WORKBENCH_SHORTCUTS.moveActiveContent.shortcutId]:
 			WORKBENCH_SHORTCUTS.moveActiveContent.defaults[platform],
 		[WORKBENCH_SHORTCUTS.selectNextTab.shortcutId]:

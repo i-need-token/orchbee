@@ -1,12 +1,10 @@
-/* The drawer's layer over the Panel's terminal area: the main terminal's rows it leaves showing, then
-   the sheet, which it clips as the sheet slides down behind the bottom bar's edge. Collapsed, it
-   stays laid out but hidden, so the children it keeps mounted keep the content area's size. */
+/* The drawer's layer over the Panel's terminal area, which clips the drawer as it slides down behind
+   the bottom bar's edge. Collapsed, it stays laid out but hidden, so the children it keeps mounted
+   keep the content area's size. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
 	inset: 0;
-	display: flex;
-	flex-direction: column;
 	overflow: hidden;
 	pointer-events: none;
 	visibility: hidden;
@@ -20,12 +18,40 @@
 	transition: none;
 }
 
-/* The main terminal's first rows under the subtle scrim, as the File Bar's overlay dims what it
-   covers, so the drawer reads as a layer over them in either polarity: the inactive tint alone
-   left the dark drawer level with them. The scrim runs on under the sheet's rounded top corners,
-   so the rows beside them are dimmed too. The drawer starts where its top edge was dragged to, but
-   leaves the main terminal at least a row and its child at least its header and five rows; a Panel
-   too short for both gives up the main terminal's rows first, down to none. */
+/* What slides: the rows' fade and the sheet it runs into, as one. */
+.lift {
+	position: relative;
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+	transform: translateY(100%);
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+}
+
+.root[data-open] .lift {
+	transform: none;
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+}
+
+@starting-style {
+	.root[data-open] .lift {
+		transform: translateY(100%);
+	}
+}
+
+/* A shown child that closes takes the drawer away at once. */
+.root[data-closed],
+.root[data-closed] .lift {
+	transition: none;
+}
+
+/* The main terminal's first rows fade into their own surface toward the drawer, so they read as
+   what lies behind it and keep their colors, where a scrim would lay a gray band across the Panel.
+   Under the pointer they come forward, since a press there goes back to them. The fade runs on
+   under the sheet's rounded top corners, and only its last stretch shows over a drawer moved far
+   down. The drawer starts where its top edge was dragged to, but leaves the main terminal at least
+   a row and its child at least its header and five rows; a Panel too short for both gives up the
+   main terminal's rows first, down to none. */
 .gap {
 	flex: none;
 	height: calc(
@@ -37,17 +63,25 @@
 	);
 	min-height: var(--ob-ref-radius-xl);
 	margin-block-end: calc(var(--ob-ref-radius-xl) * -1);
-	background: var(--ob-sys-color-surface-scrim-subtle);
-	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+	background: linear-gradient(to bottom, transparent, var(--ob-comp-workbench-terminal-surface))
+		bottom / 100% min(100%, var(--ob-ref-space-24)) no-repeat;
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.root[data-over='conversation'] .gap {
+	background-image: linear-gradient(
+		to bottom,
+		transparent,
+		var(--ob-sys-color-surface-conversation)
+	);
 }
 
 .root[data-open] .gap {
 	pointer-events: auto;
-	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
 }
 
-.root:not([data-open]) .gap {
-	opacity: 0;
+.gap:hover {
+	opacity: var(--ob-comp-workbench-child-terminal-drawer-fade-hover-opacity);
 }
 
 /* The drawer's top edge, where a drag moves the drawer up or down: along the sheet's straight edge,
@@ -65,9 +99,11 @@
 
 /* Rounded at the top only and square where it meets the bottom bar, as a drawer pulled out of it.
    The Panel's own corners stay square: the sheet is a layer over the main terminal rather than a
-   surface set into the Panel's frame. */
+   surface set into the Panel's frame. It is the color of the terminal it shows throughout, its
+   header included, as a Panel is, and its shadow falls upward, onto the rows it covers. */
 .sheet {
-	/* Positioned, so it stays over the scrim beneath its corners while the scrim fades. */
+	/* Positioned, so it stays over the fade beneath its corners, which is a layer of its own while it
+	   lightens. */
 	position: relative;
 	display: flex;
 	min-height: 0;
@@ -78,107 +114,77 @@
 	border-block-end: none;
 	border-start-start-radius: var(--ob-ref-radius-xl);
 	border-start-end-radius: var(--ob-ref-radius-xl);
-	background: var(--ob-sys-color-surface-raised);
-	box-shadow: var(--ob-sys-shadow-raised);
-	transform: translateY(100%);
-	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-exit);
+	background: var(--ob-comp-workbench-terminal-surface);
+	box-shadow: var(--ob-comp-workbench-child-terminal-drawer-shadow);
 }
 
 .root[data-open] .sheet {
 	pointer-events: auto;
-	transform: none;
-	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
 }
 
-@starting-style {
-	.root[data-open] .gap {
-		opacity: 0;
-	}
-
-	.root[data-open] .sheet {
-		transform: translateY(100%);
-	}
-}
-
-/* A shown child that closes takes the drawer away at once. */
-.root[data-closed],
-.root[data-closed] .gap,
-.root[data-closed] .sheet {
-	transition: none;
-}
-
-/* As a Panel's header: the child's name centered, the collapse button at the end. */
+/* As a Panel's header: the title leads, the action ends the row, and both stand under the Panel
+   header's own, whose insets the sheet's border takes its width from. */
 .header {
 	box-sizing: border-box;
-	display: grid;
+	display: flex;
 	height: var(--ob-comp-workbench-panel-header-height);
 	min-height: var(--ob-comp-workbench-panel-header-height);
 	flex: none;
-	grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
 	align-items: center;
-	color: var(--ob-sys-color-text-primary);
 	cursor: default;
 	user-select: none;
 }
 
-.start,
 .actions {
 	display: flex;
-	min-width: 0;
+	flex: none;
 	align-items: center;
-	padding-inline: var(--ob-ref-space-1);
-}
-
-.actions {
-	justify-content: flex-end;
+	padding-inline: var(--ob-ref-space-1)
+		calc(var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
 }
 
 .titleGroup {
 	display: flex;
 	min-width: 0;
-	max-width: 100%;
+	flex: 1;
 	align-items: center;
-	gap: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-2);
+	padding-inline: calc(
+			var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-border-width-default)
+		)
+		var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
 }
 
-/* The glyph takes its slot and the 4 px gap ahead of the title. The trailing side reserves the same
-   width, so the title keeps the header's center whether or not an Agent reports. */
-.titleGroup:has(> .agentGlyph) {
-	padding-inline-end: calc(
-		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
-	);
+.header[data-focused] .titleGroup {
+	color: var(--ob-sys-color-text-primary);
 }
 
-.agentGlyph {
+/* What leads the title stands centered in the box the Panel header gives it. */
+.agentGlyph,
+.kindIcon {
 	display: flex;
+	width: var(--ob-ref-size-icon-md);
 	flex: none;
+	align-items: center;
+	justify-content: center;
 }
 
-.title {
-	min-width: 0;
-	overflow: hidden;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.kindIcon {
+	color: var(--ob-sys-color-icon-secondary);
 }
 
 /* Text beside the glyph sits on its center line (G19): trimmed to cap height, raised by the shared
    shift, and padded so ascenders and descenders stay inside the truncation clip. */
-.titleGroup:has(> .agentGlyph) .title {
+.title {
+	min-width: 0;
+	overflow: hidden;
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
-}
-
-/* The machine's mark follows the title in its type, and a plain mark in its color. */
-.titleGroup > [data-slot='workbench-machine-mark'] {
-	font: var(--ob-sys-typography-label-xs);
-}
-
-.titleGroup > [data-slot='workbench-machine-mark'][data-plain] {
-	color: var(--ob-sys-color-text-muted);
+	white-space: nowrap;
 }
 
 .mutedAction {
@@ -188,6 +194,14 @@
 .mutedAction:hover,
 .mutedAction:focus-visible {
 	color: var(--ob-sys-color-icon-hover);
+}
+
+/* A finger gets a button as large as the header is high. */
+@media (pointer: coarse) {
+	.mutedAction {
+		width: var(--ob-comp-workbench-panel-header-height);
+		height: var(--ob-comp-workbench-panel-header-height);
+	}
 }
 
 /* Every mounted child takes the whole content area; only the shown one is visible. */

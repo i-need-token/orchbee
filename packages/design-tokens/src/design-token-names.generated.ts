@@ -222,6 +222,8 @@ export const designTokenNames = [
 	'--ob-comp-virtual-tree-thumb-start',
 	'--ob-comp-website-window-room',
 	'--ob-comp-workbench-child-terminal-drawer-block-start',
+	'--ob-comp-workbench-child-terminal-drawer-fade-hover-opacity',
+	'--ob-comp-workbench-child-terminal-drawer-shadow',
 	'--ob-comp-workbench-child-terminal-strip-height',
 	'--ob-comp-workbench-drop-tab-inline-size',
 	'--ob-comp-workbench-file-bar-move-zone-inline-size',

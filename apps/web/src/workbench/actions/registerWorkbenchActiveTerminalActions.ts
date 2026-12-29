@@ -24,6 +24,7 @@ import {
 	type ActiveTerminalCommand,
 	type ActiveTerminalCommandResolution,
 } from '../model/resolveActiveTerminalCommand';
+import type { WorkbenchChildTerminalTrail } from '../model/WorkbenchChildTerminalTrail';
 import { dockedAreaBeside, readWorkbenchDockedLayout } from '../model/workbench-docked-layout';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -39,6 +40,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchActiveTerminalActionsOptions {
+	/** The child terminals this window has shown, which the toggle opens a drawer on again. */
+	readonly childTerminalTrail: WorkbenchChildTerminalTrail;
 	/**
 	 * The docked Areas this window keeps out of view, where it lays Areas out side by side: a Panel
 	 * focus key at its Tab's edge then crosses into the Area beside in view. Without it the keys stay.
@@ -51,6 +54,7 @@ interface RegisterWorkbenchActiveTerminalActionsOptions {
 }
 
 export function registerWorkbenchActiveTerminalActions({
+	childTerminalTrail,
 	hiddenDockedAreas,
 	projectWorkspaceRuntime,
 	runtime,
@@ -65,21 +69,16 @@ export function registerWorkbenchActiveTerminalActions({
 		id: 'panels',
 		title: workbenchMessages.actionCategoryPanels,
 	};
+	const sources = { childTerminalTrail, projectWorkspaceRuntime };
 	const availabilityFor =
 		(command: ActiveTerminalCommand) => (context: ActionAvailabilityContext) => {
-			const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
+			const resolution = resolveForContext(sources, command, context);
 			return resolution.kind === 'ready'
 				? ({ kind: 'enabled' } as const)
 				: ({ kind: 'disabled' } as const);
 		};
 	const execute = (command: ActiveTerminalCommand) => async (context: ActionExecutionContext) =>
-		await executeResolvedCommand({
-			command,
-			context,
-			projectWorkspaceRuntime,
-			runtime,
-			scope,
-		});
+		await executeResolvedCommand({ command, context, runtime, scope, sources });
 	/**
 	 * The docked Area of Tabs a Panel focus key crosses into from its Tab's edge: the one beside the
 	 * keys' docked Area on that side of the layout as this window shows it, and from a maximized Area
@@ -113,14 +112,14 @@ export function registerWorkbenchActiveTerminalActions({
 	/** Moves the keys to the Panel on that side, or at the Tab's edge into the Area beside. */
 	const focusToward = (command: 'focus-down' | 'focus-left' | 'focus-right' | 'focus-up') => ({
 		getAvailability: (context: ActionAvailabilityContext) => {
-			const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
+			const resolution = resolveForContext(sources, command, context);
 			return resolution.kind === 'ready' || areaBeside(resolution) !== null
 				? ({ kind: 'enabled' } as const)
 				: ({ kind: 'disabled' } as const);
 		},
 		handler: {
 			execute: async (context: ActionExecutionContext): Promise<ActionResult<void>> => {
-				const beside = areaBeside(resolveForContext(projectWorkspaceRuntime, command, context));
+				const beside = areaBeside(resolveForContext(sources, command, context));
 				if (beside === null) return await execute(command)(context);
 				// Its focused Panel's terminal or file then takes the keys, as a Panel focused in a Tab does.
 				projectWorkspaceRuntime.focusArea(beside);
@@ -136,9 +135,9 @@ export function registerWorkbenchActiveTerminalActions({
 				agentStart: input?.agentStart,
 				command,
 				context,
-				projectWorkspaceRuntime,
 				runtime,
 				scope,
+				sources,
 			});
 
 	return [
@@ -304,6 +303,22 @@ export function registerWorkbenchActiveTerminalActions({
 				id: WORKBENCH_ACTION_IDS.selectPreviousChildTerminal,
 				input: noActionInput,
 				title: workbenchMessages.panelChildTerminalSelectPrevious,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: panelCategory,
+				execution: {
+					concurrency: 'parallel',
+					concurrencyKey: () => 'active-panel-child-terminal-toggle',
+					mode: 'foreground',
+				},
+				getAvailability: availabilityFor('child-terminal-toggle'),
+				handler: { execute: execute('child-terminal-toggle') },
+				id: WORKBENCH_ACTION_IDS.toggleChildTerminal,
+				input: noActionInput,
+				title: workbenchMessages.panelChildTerminalToggle,
 			}),
 		),
 		typedRuntime.register(
@@ -689,8 +704,14 @@ function resolvePanelPositionForContext(
 	});
 }
 
+/** What this window shows, and has shown, that a command acts on. */
+type ActiveTerminalCommandSources = Pick<
+	RegisterWorkbenchActiveTerminalActionsOptions,
+	'childTerminalTrail' | 'projectWorkspaceRuntime'
+>;
+
 function resolveForContext(
-	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
+	{ childTerminalTrail, projectWorkspaceRuntime }: ActiveTerminalCommandSources,
 	command: ActiveTerminalCommand,
 	context: ActionAvailabilityContext,
 ): ActiveTerminalCommandResolution {
@@ -702,6 +723,7 @@ function resolveForContext(
 	return resolveActiveTerminalCommand({
 		activeTabId: terminalContext.panelWorkspaceStore.getActiveTabId(),
 		command,
+		recentChildPresentationIds: childTerminalTrail.recent(),
 		state: terminalContext.panelWorkspaceStore.getSnapshot(),
 		targetPanelId: context.target?.id ?? null,
 		terminalContextId: terminalContext.terminalContextId,
@@ -712,19 +734,19 @@ async function executeResolvedCommand({
 	agentStart,
 	command,
 	context,
-	projectWorkspaceRuntime,
 	runtime,
 	scope,
+	sources,
 }: {
 	/** The Agent a split's new terminal runs first. */
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
 	readonly command: ActiveTerminalCommand;
 	readonly context: ActionExecutionContext;
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
+	readonly sources: ActiveTerminalCommandSources;
 }): Promise<ActionResult<void>> {
-	const resolution = resolveForContext(projectWorkspaceRuntime, command, context);
+	const resolution = resolveForContext(sources, command, context);
 	if (resolution.kind === 'unavailable') {
 		return { code: resolution.reason, kind: 'blocked' };
 	}

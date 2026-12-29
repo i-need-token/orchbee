@@ -1131,7 +1131,15 @@
 	/* How much of an unfocused Panel's own color lies over what it shows. */
 	--ob-comp-workbench-panel-veil-opacity: 0.3;
 	--ob-comp-workbench-child-terminal-strip-height: 36px;
-	--ob-comp-workbench-child-terminal-drawer-block-start: var(--ob-ref-space-12);
+	/* Where a drawer starts until a person moves one: an eighth of the way down its Panel's terminal
+	   area, so a short Panel leaves its child more of itself, and no further than this. */
+	--ob-comp-workbench-child-terminal-drawer-block-start: min(var(--ob-ref-space-12), 12.5%);
+	/* How much of the fade over the rows above a drawer stays under the pointer. */
+	--ob-comp-workbench-child-terminal-drawer-fade-hover-opacity: 0.45;
+	/* A drawer stands at the foot of what it covers, so its shadow falls upward. */
+	--ob-comp-workbench-child-terminal-drawer-shadow:
+		0 -1px 2px 0 color-mix(in oklch, var(--ob-sys-color-surface-scrim-subtle) 25%, transparent),
+		0 -10px 24px -10px var(--ob-sys-color-surface-scrim-subtle);
 	--ob-comp-workbench-panel-bottom-bar-item-inline-size: 164px;
 	--ob-comp-workbench-horizontal-chrome-height: 36px;
 	--ob-comp-workbench-window-inline-size: 100vw;

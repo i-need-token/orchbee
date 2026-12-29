@@ -31,6 +31,8 @@ export function formatKeyboardShortcutActionName(
 			return intl.formatMessage(keyboardShortcutMessages.nextChildTerminal);
 		case 'previous-child-terminal':
 			return intl.formatMessage(keyboardShortcutMessages.previousChildTerminal);
+		case 'toggle-child-terminal':
+			return intl.formatMessage(keyboardShortcutMessages.toggleChildTerminal);
 		case 'move-content':
 			return intl.formatMessage(keyboardShortcutMessages.moveContent);
 		case 'move-tab-backward':

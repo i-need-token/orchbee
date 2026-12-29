@@ -468,6 +468,7 @@ export function WorkbenchPanel({
 						{warmChildren.length === 0 ? null : (
 							<WorkbenchChildTerminalDrawer
 								content={content}
+								over={surface ?? 'terminal'}
 								panelId={panel.id}
 								renderTerminal={(child, displayed) => renderTerminal(child, 'child', displayed)}
 								view={view}

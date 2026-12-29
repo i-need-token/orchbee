@@ -63,6 +63,7 @@ export const zhCNKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': '向下拆分',
 	'keyboard.shortcuts.actions.splitRight': '向右拆分',
 	'keyboard.shortcuts.actions.swapPanelVisible': '可视交换面板',
+	'keyboard.shortcuts.actions.toggleChildTerminal': '打开或收起子终端',
 	'keyboard.shortcuts.actions.toggleSidebar': '切换边栏',
 	'keyboard.shortcuts.availability.activePanel': '存在活动终端面板时可用',
 	'keyboard.shortcuts.availability.agentPanel':

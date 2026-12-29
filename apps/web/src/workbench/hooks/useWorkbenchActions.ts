@@ -70,6 +70,7 @@ import {
 import type { TerminalCloseImpact } from '../model/terminal-close-impact';
 import { readDockedOwnViewInFront } from '../model/readDockedOwnViewInFront';
 import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
+import { WorkbenchChildTerminalTrail } from '../model/WorkbenchChildTerminalTrail';
 import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -243,6 +244,11 @@ export function useWorkbenchActions({
 		[projectWorkspaceRuntime],
 	);
 	React.useEffect(() => panelFocusTrail.observe(), [panelFocusTrail]);
+	const childTerminalTrail = React.useMemo(
+		() => new WorkbenchChildTerminalTrail(projectWorkspaceRuntime),
+		[projectWorkspaceRuntime],
+	);
+	React.useEffect(() => childTerminalTrail.observe(), [childTerminalTrail]);
 	const focusAfterTabClose = React.useMemo(
 		() =>
 			createWorkbenchFocusAfterTabClose({
@@ -368,6 +374,7 @@ export function useWorkbenchActions({
 				typedRuntime,
 			}),
 			...registerWorkbenchActiveTerminalActions({
+				childTerminalTrail,
 				hiddenDockedAreas,
 				projectWorkspaceRuntime,
 				runtime,
@@ -665,6 +672,7 @@ export function useWorkbenchActions({
 		agentPanelViews,
 		agentStartElsewhere,
 		authority,
+		childTerminalTrail,
 		contentMoveMenu,
 		floatedAreas,
 		floatingWindows,
@@ -899,6 +907,7 @@ export function useWorkbenchActions({
 				case 'selectNextChildTerminal':
 				case 'selectNextTab':
 				case 'selectPreviousChildTerminal':
+				case 'toggleChildTerminal':
 				case 'selectPreviousTab':
 				case 'resetTerminalFontSize':
 				case 'resizeActivePanelDown':
