@@ -2,7 +2,7 @@
 //! small-window degradation, the right-aligned action row and the field band. Feature owners
 //! supply localized rows and their typed targets; they keep every effect.
 
-use super::{ModalAction, paint_modal_action, paint_modal_close, paint_modal_frame};
+use super::{ChoiceBox, ModalAction, paint_modal_action, paint_modal_close, paint_modal_frame};
 use crate::terminal_text::{
     display_width, sanitize_terminal_text, truncate_display, truncate_display_middle, wrap_text,
 };
@@ -68,6 +68,9 @@ pub(in crate::tui_render) enum DialogRow<'a> {
         role: Role,
         widen: bool,
     },
+    /// The box a confirmation holds above its buttons, truncated at the end; its label widens the
+    /// dialog.
+    Choice(Box<ChoiceBox<'a>>),
     /// A field label; `accent-focus` marks the focused field of a multi-field form.
     Label(Cow<'a, str>, bool),
     /// One field row. The owner paints its value with [`paint_field`] inside the resolved row.
@@ -154,6 +157,7 @@ impl DialogRow<'_> {
             Self::Target(text) | Self::Label(text, _) => {
                 display_width(&sanitize_terminal_text(text))
             }
+            Self::Choice(choice) => choice.width(),
             Self::Field { minimum } | Self::List { width: minimum, .. } => usize::from(*minimum),
             _ => 0,
         }
@@ -165,7 +169,11 @@ impl DialogRow<'_> {
         let ellipsis = theme.glyphs.ellipsis;
         let plain = |text: String, role: Role| vec![Line::styled(text, theme.style(role))];
         match self {
-            Self::Blank | Self::Field { .. } | Self::Help(None) | Self::List { .. } => {
+            Self::Blank
+            | Self::Choice(_)
+            | Self::Field { .. }
+            | Self::Help(None)
+            | Self::List { .. } => {
                 vec![Line::from("")]
             }
             Self::Target(text) => plain(
@@ -531,8 +539,13 @@ pub(in crate::tui_render) fn paint_dialog(
 ) {
     hits.start_modal();
     paint_modal_frame(frame, layout.area, dialog.title, theme);
-    for (rect, lines) in layout.rows.iter().flatten() {
-        if !lines.is_empty() {
+    for (row, resolved) in dialog.rows.iter().zip(&layout.rows) {
+        let Some((rect, lines)) = resolved else {
+            continue;
+        };
+        if let DialogRow::Choice(choice) = row {
+            choice.paint(frame, *rect, theme, hits);
+        } else if !lines.is_empty() {
             frame.render_widget(Paragraph::new(Text::from(lines.clone())), *rect);
         }
     }

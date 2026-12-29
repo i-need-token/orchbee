@@ -344,7 +344,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
             .is_some_and(|native| native.observe_machine_change(facts))
     }
 
-    /// The question a terminal's restart on another machine asks before it stops a program, once.
+    /// The question a change of machine asks, once: before a terminal's restart stops a program, and
+    /// before a Workspace goes with what is open in it.
     pub fn take_machine_question(&mut self) -> Option<crate::machine_change::Question> {
         self.backend
             .native_mut()
@@ -359,10 +360,10 @@ impl<H: ClientHost> WorkbenchClient<H> {
             .and_then(|native| native.take_machine_refusal())
     }
 
-    /// The person's answer to the question last taken: whether to restart the terminal.
-    pub fn answer_machine_question(&mut self, confirm: bool) {
+    /// The person's answer to the question last taken.
+    pub fn answer_machine_question(&mut self, answer: crate::machine_change::Answer) {
         if let Some(native) = self.backend.native_mut() {
-            native.answer_machine_question(confirm);
+            native.answer_machine_question(answer);
         }
     }
 

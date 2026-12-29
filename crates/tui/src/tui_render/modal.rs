@@ -331,6 +331,8 @@ pub(super) fn overlay_block(title: &str, width: u16, theme: &Theme) -> OverlayFr
     titled_overlay(theme, Padding::horizontal(2), title, width)
 }
 
+mod choice_box;
+pub(super) use choice_box::ChoiceBox;
 mod dialog;
 pub(super) use dialog::{
     Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, NAME_FIELD_WIDTH,

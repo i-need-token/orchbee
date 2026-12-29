@@ -196,7 +196,7 @@ impl Placed<'_> {
             Detail::Folder(folder) => folder.clone(),
             Detail::Machines(machines) => {
                 let names: Vec<String> = machines.iter().map(|on| shows.machine(on)).collect();
-                locale.usage_names(&names)
+                locale.listed(&names)
             }
         });
         write_name(&mut written, names, &name, (detail.as_deref(), cut), role);

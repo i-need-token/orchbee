@@ -63,6 +63,12 @@ pub(crate) enum WorkbenchClientNotice {
     /// the store's active version, and none of them restarts now; its context names the first of
     /// them in the sidebar's order.
     TerminalsLeft(u32),
+    /// A Workspace went to another machine, and this many of the terminals and web pages that were
+    /// to go along stayed where they were; its context names them.
+    WorkspaceStayedBehind {
+        terminals: u16,
+        pages: u16,
+    },
     DuplicatePending,
     DuplicateNotStarted,
     DuplicateOutcomeUnknown,
@@ -250,6 +256,8 @@ pub(crate) enum NoticeContext {
         name: String,
         workspace: String,
     },
+    /// What stayed on its machine although its Workspace was to take it along.
+    StayedBehind(super::super::StayedBehind),
 }
 
 /// Bounded launch facts for a failed member; no command arguments or environment.

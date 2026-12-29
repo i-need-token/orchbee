@@ -33,6 +33,10 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::TerminalLimitReached,
         N::MachineChangeFailed,
         N::TerminalsLeft(u32::MAX),
+        N::WorkspaceStayedBehind {
+            terminals: u16::MAX,
+            pages: u16::MAX,
+        },
         N::DuplicatePending,
         N::DuplicateNotStarted,
         N::DuplicateOutcomeUnknown,
@@ -241,6 +245,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::TerminalLimitReached
             | N::MachineChangeFailed
             | N::TerminalsLeft(_)
+            | N::WorkspaceStayedBehind { .. }
             | N::DuplicatePending
             | N::DuplicateNotStarted
             | N::DuplicateOutcomeUnknown

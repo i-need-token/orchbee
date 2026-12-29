@@ -179,10 +179,10 @@ content within the range of their class:
 - Content width excludes the frame and the two padding cells on each side, so the outer width is
   the content width plus 6.
 - The content width is the widest required line, clamped to the class range. Required lines are the
-  title row with its controls, the footer (the action row with its gaps, or a
-  picker's hint row), the target line, and each field's minimum: 24 cells for a name and the class
-  maximum for a path. Prose, help, and
-  errors wrap at that width and never widen it. A target wider than the maximum truncates.
+  title row with its controls, the footer (the action row with its gaps, or a picker's hint row), the
+  target line, a confirmation's box, and each field's minimum: 24 cells for a name and the class
+  maximum for a path. Prose, help, and errors wrap at that width and never widen it. A target or a
+  box wider than the maximum truncates.
 - A CLI command that is the only recovery is never cut: its line widens the dialog past the class
   maximum, up to the wide maximum of 88 cells.
 - Height is the number of rows the content needs, at most the viewport height minus 2. Content
@@ -200,7 +200,8 @@ A dialog that does not fit gives up space in a fixed order, only along the axis 
    `[ Cancel ]  [ Rename ]` (filled blocks where the terminal has color); the keys keep working.
 3. Height: blank rows go, then help lines, then a form's context line and suggestion-list
    headings; errors and a confirmation's target line stay. Then prose truncates to one line with
-   `…`.
+   `…`. A sentence that a confirmation shows whole is never cut: where such sentences name several
+   objects, each names the first alone, and then those about what the action leaves untouched go.
 
 The minimum is the frame, the target line or the focused field, the error row of an invalid field,
 and the complete action row. Below it, a new dialog is refused with a status notice and an open

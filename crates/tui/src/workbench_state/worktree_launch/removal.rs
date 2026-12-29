@@ -3,6 +3,7 @@ use super::addressed::{SidebarDiscovery, SidebarWorktreeTarget};
 use super::{
     Launcher, Operation, Phase, Plan, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
+use crate::confirmation_control::ConfirmationControl;
 use crate::localization::WorktreeDiscarded;
 use orchbee_workbench_protocol::{
     MAXIMUM_WORKTREE_OPERATION_ATTEMPTS, SessionId, WorkbenchDirectoryPath, WorkbenchRequestId,
@@ -88,16 +89,6 @@ pub(crate) enum RemovalFacts {
     },
 }
 
-/// A control of the removal decision that its keys act on, in reading order.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum RemoveControl {
-    /// The box that also deletes the branch.
-    Branch,
-    Cancel,
-    #[default]
-    Remove,
-}
-
 /// What the removal decision reads from the draft's edits.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum DecisionKey {
@@ -116,7 +107,8 @@ pub(super) enum DecisionKey {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Decision {
     pub(super) facts: RemovalFacts,
-    focus: RemoveControl,
+    /// Where the keys are; its box also deletes the branch.
+    focus: ConfirmationControl,
     /// The person moved the focus, or the facts placed it; it no longer follows them.
     focus_settled: bool,
     /// The person's own answer to the box; until they give one it follows whether the branch is
@@ -132,7 +124,7 @@ impl Decision {
     pub(super) fn asked_again(deleted_branch: bool) -> Self {
         Self {
             facts: RemovalFacts::Unasked,
-            focus: RemoveControl::Cancel,
+            focus: ConfirmationControl::Cancel,
             focus_settled: true,
             delete_branch: Some(deleted_branch),
             refused: true,
@@ -190,35 +182,21 @@ impl Decision {
     /// Tab moves through the box and the buttons, `←` and `→` between the buttons, and Space or a
     /// press turns the box over.
     pub(super) fn edit(&mut self, key: DecisionKey) -> bool {
-        let stops: &[RemoveControl] = if self.offered().is_some() {
-            &[
-                RemoveControl::Branch,
-                RemoveControl::Cancel,
-                RemoveControl::Remove,
-            ]
-        } else {
-            &[RemoveControl::Cancel, RemoveControl::Remove]
-        };
         let focus = match key {
-            DecisionKey::Next => stops
-                .iter()
-                .position(|stop| *stop == self.focus)
-                .and_then(|index| stops.get(index + 1))
-                .or(stops.first())
-                .copied()
-                .unwrap_or_default(),
-            DecisionKey::Left if self.focus == RemoveControl::Remove => RemoveControl::Cancel,
-            DecisionKey::Right if self.focus == RemoveControl::Cancel => RemoveControl::Remove,
-            DecisionKey::Press | DecisionKey::Space
-                if key == DecisionKey::Press || self.focus == RemoveControl::Branch =>
-            {
+            DecisionKey::Next => Some(self.focus.next(self.offered().is_some())),
+            DecisionKey::Left => self.focus.left(),
+            DecisionKey::Right => self.focus.right(),
+            DecisionKey::Space if self.focus != ConfirmationControl::Choice => None,
+            DecisionKey::Press | DecisionKey::Space => {
                 let Some(branch) = self.offered() else {
                     return false;
                 };
                 self.delete_branch = Some(!self.delete_branch.unwrap_or(branch.merged));
                 return true;
             }
-            _ => return false,
+        };
+        let Some(focus) = focus else {
+            return false;
         };
         self.focus_settled = true;
         let changed = focus != self.focus;
@@ -238,7 +216,7 @@ pub(crate) struct RemovalDecision<'a> {
     /// more, the branch Git read where it cannot be deleted. None while reading or where the box
     /// asks.
     pub(crate) kept: Option<Option<&'a str>>,
-    pub(crate) focus: RemoveControl,
+    pub(crate) focus: ConfirmationControl,
     pub(crate) refused: bool,
 }
 
@@ -292,7 +270,7 @@ impl Launcher {
         }
         draft.decision.facts = RemovalFacts::Reading;
         if !draft.decision.focus_settled {
-            draft.decision.focus = RemoveControl::Cancel;
+            draft.decision.focus = ConfirmationControl::Cancel;
         }
         self.revise_draft();
         true
@@ -334,9 +312,9 @@ impl Launcher {
         if !decision.focus_settled {
             if promptly {
                 decision.focus = if decision.force() {
-                    RemoveControl::Cancel
+                    ConfirmationControl::Cancel
                 } else {
-                    RemoveControl::Remove
+                    ConfirmationControl::Confirm
                 };
             }
             decision.focus_settled = true;

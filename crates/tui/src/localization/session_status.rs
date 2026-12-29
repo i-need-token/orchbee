@@ -211,6 +211,10 @@ impl Locale {
                     self.terminals_left_counted(count),
                 ];
             }
+            (
+                N::WorkspaceStayedBehind { terminals, pages },
+                Some(NoticeContext::StayedBehind(stayed)),
+            ) => return self.workspace_stayed_forms(stayed, (terminals, pages)),
             _ => {}
         }
         let full = self.native_notice(notice);
@@ -235,11 +239,12 @@ impl Locale {
                 "{} · {message}",
                 crate::terminal_text::sanitize_terminal_text(id)
             ),
-            // Only their own notices name them: a confirmation's has one form, and the one about
-            // terminals left on older Hosts names its terminal in its own words.
-            NoticeContext::Confirmation(_) | NoticeContext::LeftTerminal { .. } => {
-                message.to_owned()
-            }
+            // Only their own notices name them: a confirmation's has one form, and those about
+            // terminals left on older Hosts and about what stayed behind its Workspace name them in
+            // their own words.
+            NoticeContext::Confirmation(_)
+            | NoticeContext::LeftTerminal { .. }
+            | NoticeContext::StayedBehind(_) => message.to_owned(),
         }
     }
 
@@ -368,8 +373,11 @@ impl Locale {
                 "此会话已达到 1,024 个终端的上限，请关闭一些终端后再打开新终端。",
             ),
             N::MachineChangeFailed => say("Couldn't change the machine.", "没能更换机器。"),
-            // Without the terminal its context names, the count stands alone.
+            // Without the terminals its context names, the count stands alone.
             N::TerminalsLeft(count) => self.terminals_left_counted(count),
+            N::WorkspaceStayedBehind { terminals, pages } => {
+                self.workspace_stayed_counted(terminals, pages)
+            }
             N::CreateOrderConflict => {
                 say("Couldn't create the Tab there.", "没能在这里创建标签页。")
             }

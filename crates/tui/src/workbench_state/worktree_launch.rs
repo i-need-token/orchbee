@@ -18,7 +18,6 @@ use orchbee_workbench_protocol::{
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
 pub use removal::Removal;
-pub(crate) use removal::RemoveControl;
 
 use crate::localization::WorktreeDefaultBase;
 pub(crate) use crate::localization::WorktreeMode;

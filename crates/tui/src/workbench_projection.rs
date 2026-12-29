@@ -23,11 +23,11 @@ mod presentations;
 pub(crate) mod renamed;
 mod tab_metadata;
 pub(crate) use closed::{ClosedTabExpectation, validate_closed_tab};
-pub(crate) use presentations::PanelHold;
 pub use presentations::{
     ClientContent, ClientFile, ClientPanel, ClientPresentation, ClientProcesses, ClientTerminal,
     ClientWebPage, ShownContent,
 };
+pub(crate) use presentations::{PanelHold, web_page_label};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientContextTabs {

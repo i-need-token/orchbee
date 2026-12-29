@@ -30,4 +30,17 @@ impl Locale {
             Self::ZhCn => words.zh_cn,
         }
     }
+
+    /// `names` in a sentence. Chinese parts them by "、": its "和" would stand right against a Latin
+    /// name.
+    pub(crate) fn listed(self, names: &[String]) -> String {
+        match (self, names) {
+            (Self::EnUs, [first, second]) => format!("{first} and {second}"),
+            (Self::EnUs, [first @ .., last]) if !first.is_empty() => {
+                format!("{}, and {last}", first.join(", "))
+            }
+            (Self::EnUs, _) => names.concat(),
+            (Self::ZhCn, _) => names.join("、"),
+        }
+    }
 }

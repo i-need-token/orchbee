@@ -1,4 +1,5 @@
 use super::*;
+use crate::confirmation_control::ConfirmationControl;
 use crate::workbench_state::worktree_launch::test_support::removal::{failure, fixture};
 use orchbee_workbench_protocol::{WorkbenchWorkspaceId, WorktreeOperationFailure};
 
@@ -399,7 +400,7 @@ fn a_removal_forces_or_deletes_its_branch_only_as_far_as_its_decision_showed() {
     let view = launcher.view().unwrap();
     assert_eq!(
         view.removal_decision().unwrap().focus,
-        RemoveControl::Cancel
+        ConfirmationControl::Cancel
     );
     let (force, deleted, _) = confirmed(&mut launcher, &origin, 91);
     assert!(force);
@@ -432,7 +433,7 @@ fn a_removal_forces_or_deletes_its_branch_only_as_far_as_its_decision_showed() {
     assert!(launcher.settle_removal_facts(&workspace, Some((clean, None)), true));
     let decision = launcher.view().unwrap().removal_decision().unwrap();
     assert!(decision.refused);
-    assert_eq!(decision.focus, RemoveControl::Cancel);
+    assert_eq!(decision.focus, ConfirmationControl::Cancel);
     let (force, deleted, _) = confirmed(&mut launcher, &origin, 95);
     assert_eq!((force, deleted), (true, None));
 }

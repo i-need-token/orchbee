@@ -1,24 +1,21 @@
 //! Draw the complete Worktree decision before arming its input token.
-use super::controls::{
-    self, ActionKind, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
-    InteractionState, KeyHint, NavigationState, OperationState, PointerPresentation,
-    RowContentBand, RowFocusCue, RowTracks, paint_row_interaction,
-};
+use super::controls::{self, ActionKind, KeyHint};
 use super::modal::{
-    Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, ModalAction,
+    ChoiceBox, Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, ModalAction,
     NAME_FIELD_WIDTH, dialog_layout, field_value_area, modal_key_label, paint_dialog, paint_field,
     pointer_presentation,
 };
 use super::{Frame, Locale, ModalPresentation, Rect, Theme, display_width, truncate_display};
 use crate::action_projection::ActionTone;
 use crate::client_view::{Binding, KeyCode, Modifiers};
+use crate::confirmation_control::ConfirmationControl;
 use crate::terminal_text::{sanitize_terminal_text, truncate_display_middle};
 use crate::tui_hit_map::{
-    HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ModalControl, ProjectedPointer,
+    HitLayer, HitMapBuilder, HitTarget, InteractionAvailability, ModalControl,
 };
 use crate::tui_theme::Role;
 use crate::workbench_state::worktree_launch::{
-    RemoveControl, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
+    WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
 use orchbee_workbench_protocol::{WorktreeBranchOutcome, WorktreeOperationFailure};
 use std::borrow::Cow;
@@ -268,8 +265,6 @@ fn render_task(
     let stage = view.stage();
     let removal = view.removal_target();
     let asking = view.removal_decision();
-    // The row of the box that also deletes the branch, painted over once the dialog is laid out.
-    let mut branch_box = None;
     let decision = matches!(
         stage,
         WorktreeStage::Remove | WorktreeStage::ResumeRemove | WorktreeStage::AbandonRemove
@@ -308,19 +303,16 @@ fn render_task(
                         widen: false,
                     });
                 }
-                if let Some((branch, _)) = asking.offered {
+                if let Some((branch, ticked)) = asking.offered {
                     rows.push(DialogRow::Blank);
-                    branch_box = Some(rows.len());
-                    rows.push(DialogRow::Item(
-                        format!(
-                            "[ ] {}",
-                            locale.worktree_remove_delete_branch(&sanitize_terminal_text(
-                                branch.name.as_str()
-                            ))
-                        )
-                        .into(),
-                        Role::TextPrimary,
-                    ));
+                    rows.push(DialogRow::Choice(Box::new(ChoiceBox {
+                        label: locale
+                            .worktree_remove_delete_branch(branch.name.as_str())
+                            .into(),
+                        ticked,
+                        focused: asking.focus == ConfirmationControl::Choice,
+                        target: worktree_target(view, ModalControl::Toggle),
+                    })));
                     rows.push(DialogRow::Whole {
                         text: locale
                             .worktree_remove_branch_state(
@@ -425,14 +417,14 @@ fn render_task(
     // holds them.
     let focus = asking
         .as_ref()
-        .map_or(RemoveControl::Remove, |asking| asking.focus);
+        .map_or(ConfirmationControl::Confirm, |asking| asking.focus);
     let cancel = ModalAction::new(
         locale.worktree_cancel_label(stage),
         ActionKind::Secondary,
         true,
     )
     .with_shortcut(&escape)
-    .focused(asking.is_some() && focus == RemoveControl::Cancel);
+    .focused(asking.is_some() && focus == ConfirmationControl::Cancel);
     let mut actions = vec![cancel];
     let mut controls = vec![ModalControl::Cancel];
     match stage {
@@ -447,8 +439,8 @@ fn render_task(
                 true,
             )
             .with_tone(ActionTone::Destructive)
-            .focused(focus == RemoveControl::Remove);
-            actions.push(if focus == RemoveControl::Remove {
+            .focused(focus == ConfirmationControl::Confirm);
+            actions.push(if focus == ConfirmationControl::Confirm {
                 remove.with_shortcut(&enter)
             } else {
                 remove
@@ -545,103 +537,7 @@ fn render_task(
         theme,
         hits,
     );
-    if let (Some(index), Some(asking)) = (branch_box, &asking)
-        && let Some((branch, ticked)) = asking.offered
-        && let Some(area) = layout.row(index)
-        && let Some(cursor) = paint_branch_box(
-            frame,
-            view,
-            area,
-            &locale.worktree_remove_delete_branch(&sanitize_terminal_text(branch.name.as_str())),
-            ticked,
-            focus == RemoveControl::Branch,
-            theme,
-            hits,
-        )
-    {
-        frame.set_cursor_position(cursor);
-    }
     (layout.area, ModalPresentation::Presented(view.token()))
-}
-
-/// Paints the removal decision's box over its row `area` as a boolean control whose target is its
-/// marker and whole label; the marker's cell while it holds the keys, where the cursor goes.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one paint step of the dialog's own row, beside its layout"
-)]
-fn paint_branch_box(
-    frame: &mut Frame<'_>,
-    view: &WorktreeView<'_>,
-    area: Rect,
-    label: &str,
-    ticked: bool,
-    focused: bool,
-    theme: &Theme,
-    hits: &mut HitMapBuilder,
-) -> Option<(u16, u16)> {
-    let room = usize::from(area.width.checked_sub(4)?);
-    if area.height == 0 || room == 0 {
-        return None;
-    }
-    let label = truncate_display(label, room, theme.glyphs.ellipsis);
-    let width = u16::try_from(display_width(&label).checked_add(4)?).ok()?;
-    let rect = Rect::new(area.x, area.y, width.min(area.width), 1);
-    let target = worktree_target(view, ModalControl::Toggle);
-    let availability = InteractionAvailability::Enabled;
-    let pointer = match hits.projected_modal_pointer(HitLayer::Overlay, rect, &target, availability)
-    {
-        ProjectedPointer::Rest => PointerPresentation::Rest,
-        ProjectedPointer::Hovered => PointerPresentation::Hovered,
-        ProjectedPointer::Pressed => PointerPresentation::Pressed,
-    };
-    frame.buffer_mut().set_string(
-        rect.x,
-        rect.y,
-        format!("[ ] {label}"),
-        theme.style(Role::TextPrimary),
-    );
-    let tracks = RowTracks::new(
-        RowFocusCue::EnclosingFrame,
-        Rect::new(rect.x + 4, rect.y, rect.width.saturating_sub(4), 1),
-    )
-    .with_primary_role(Role::TextPrimary)
-    .with_checked(Rect::new(rect.x + 1, rect.y, 1, 1), "x");
-    let bands = [
-        RowContentBand::semantic(Rect::new(rect.x, rect.y, 1, 1), Role::TextSecondary),
-        RowContentBand::semantic(Rect::new(rect.x + 2, rect.y, 2, 1), Role::TextSecondary),
-    ];
-    let state = InteractionState::new(
-        if focused {
-            FocusState::Focused
-        } else {
-            FocusState::Unfocused
-        },
-        pointer,
-        NavigationState::None,
-        CurrentState::NotCurrent,
-        if ticked {
-            CheckedState::Checked
-        } else {
-            CheckedState::Unchecked
-        },
-        Availability::Enabled,
-        OperationState::Idle,
-    );
-    let painted = paint_row_interaction(
-        frame,
-        rect,
-        tracks,
-        &bands,
-        ControlSurface::Overlay,
-        state,
-        theme,
-    )?;
-    if painted != rect {
-        return None;
-    }
-    hits.record_modal_control(HitLayer::Overlay, rect, target, availability);
-    focused.then_some((rect.x + 1, rect.y))
 }
 
 struct CheckoutPicker<'a> {

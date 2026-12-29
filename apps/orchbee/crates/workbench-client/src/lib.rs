@@ -276,7 +276,7 @@ pub mod application {
     }
 
     pub mod machine_change {
-        pub use crate::machine_change::{Facts, LeftIntent, LeftList, Question};
+        pub use crate::machine_change::{Answer, Facts, LeftIntent, LeftList, Question};
     }
 
     pub mod machine_refusal {

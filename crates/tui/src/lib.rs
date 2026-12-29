@@ -19,6 +19,7 @@ pub mod client_actions;
 pub mod client_context;
 pub mod client_version;
 pub mod client_view;
+pub mod confirmation_control;
 pub mod environment_marker;
 pub mod frame;
 pub mod graphics_surface_port;

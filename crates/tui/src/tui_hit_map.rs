@@ -189,10 +189,10 @@ pub enum HitTarget {
     SessionsButton,
     /// Start on the stopped Session's page.
     SessionStartButton,
-    /// Cancel or Move of the question painted for one move of a Workspace.
+    /// The box or a button of the question painted for a change of machine.
     MachineMove {
         token: u64,
-        confirm: bool,
+        control: crate::confirmation_control::ConfirmationControl,
     },
     /// Cancel or Restart of the question painted before a Terminal Host replacement.
     HostReplacement {

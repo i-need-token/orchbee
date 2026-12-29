@@ -41,7 +41,7 @@ pub(crate) enum ControlTarget {
         orchbee_machine_protocol::Id,
         crate::machine_picker::WaitingControl,
     ),
-    Move(u64, bool),
+    Move(u64, crate::confirmation_control::ConfirmationControl),
     Sessions(u64, crate::client_view::sessions::Control),
     HostReplacement(u64, bool),
     Refusal(u64),
@@ -63,7 +63,7 @@ impl ControlTarget {
             HitTarget::WorkspaceClose { token, confirm } => Self::Close(*token, *confirm),
             HitTarget::MachineLogin { token, control } => Self::Login(*token, *control),
             HitTarget::MachineWaiting { login, control } => Self::Waiting(*login, *control),
-            HitTarget::MachineMove { token, confirm } => Self::Move(*token, *confirm),
+            HitTarget::MachineMove { token, control } => Self::Move(*token, *control),
             HitTarget::Sessions { token, control } => Self::Sessions(*token, *control),
             HitTarget::HostReplacement { token, confirm } => {
                 Self::HostReplacement(*token, *confirm)

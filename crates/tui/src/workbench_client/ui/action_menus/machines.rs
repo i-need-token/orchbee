@@ -10,7 +10,7 @@ use super::{
     ClientContextLocation, MenuAction, MenuTarget, MenuUnavailable, WorkbenchClientUi,
     intent_availability, visible_unavailable,
 };
-use crate::machine_change::{Facts, Name, Row};
+use crate::machine_change::{Band, Facts, Name, Row};
 use crate::machine_color::MachineColor;
 use crate::machine_marks::{Placements, terminal_counts};
 use crate::terminal_title::ChromeName;
@@ -189,6 +189,7 @@ impl WorkbenchClientUi {
         Some(Choice {
             level: self.level(intent.target())?,
             machine: row.placement()?,
+            takes_terminals: matches!(row.band, Band::Room | Band::Low),
             label: row_label(row),
             name: self.terminal_name(intent),
         })

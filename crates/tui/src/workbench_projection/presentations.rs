@@ -474,8 +474,7 @@ impl ClientProcesses {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientWebPage {
     pub(super) content_id: WorkbenchContentId,
-    /// What it goes by: its title, else its address without query and fragment, each cut to a
-    /// label's length.
+    /// What it goes by, as [`web_page_label`] tells.
     pub(super) label: WorkbenchLabel,
     pub(super) machine: WorkbenchPlacement,
     pub(super) profile: WebContentProfile,
@@ -483,20 +482,24 @@ pub struct ClientWebPage {
     pub(super) url: Option<WebContentUrl>,
 }
 
+/// What the web page `value` goes by: its title, else its address without query and fragment, each
+/// cut to a label's length.
+pub(crate) fn web_page_label(value: &WebContent) -> Option<WorkbenchLabel> {
+    let address = value
+        .url
+        .as_ref()
+        .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query);
+    let cut = |text: &str| {
+        WorkbenchLabel::parse(&text.chars().take(MAXIMUM_LABEL_LENGTH).collect::<String>()).ok()
+    };
+    cut(value.title.as_str()).or_else(|| cut(address))
+}
+
 impl ClientWebPage {
     fn project(value: &WebContent) -> Result<Self, ClientProjectionError> {
-        let address = value
-            .url
-            .as_ref()
-            .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query);
-        let cut = |text: &str| {
-            WorkbenchLabel::parse(&text.chars().take(MAXIMUM_LABEL_LENGTH).collect::<String>())
-        };
         Ok(Self {
             content_id: value.content_id.clone(),
-            label: cut(value.title.as_str())
-                .or_else(|_| cut(address))
-                .map_err(|_| ClientProjectionError)?,
+            label: web_page_label(value).ok_or(ClientProjectionError)?,
             machine: value.machine.clone(),
             profile: value.profile.clone(),
             title: value.title.clone(),

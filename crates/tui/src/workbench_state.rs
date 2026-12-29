@@ -744,6 +744,8 @@ impl WorkbenchClientNotice {
                 | Self::AgentStart(AgentStartStatus::Unknown)
                 // Terminals left on an older Host keep running there until the person acts.
                 | Self::TerminalsLeft(_)
+                // It names what stayed, so it waits to be read.
+                | Self::WorkspaceStayedBehind { .. }
         )
     }
 }
@@ -1947,9 +1949,16 @@ impl WorkbenchClientState {
         self.machine_refusal.take()
     }
 
-    /// A Client action is the key event that ends the persistent record notice.
-    pub(crate) fn dismiss_record_notice(&mut self) {
-        if matches!(self.notice, Some(WorkbenchClientNotice::RecordUnusable(..))) {
+    /// A Client action is the key event that ends the persistent notices of an unusable record and
+    /// of what stayed behind its Workspace.
+    pub(crate) fn dismiss_read_notice(&mut self) {
+        if matches!(
+            self.notice,
+            Some(
+                WorkbenchClientNotice::RecordUnusable(..)
+                    | WorkbenchClientNotice::WorkspaceStayedBehind { .. }
+            )
+        ) {
             self.notice = None;
         }
     }

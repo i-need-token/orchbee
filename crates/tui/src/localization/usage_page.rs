@@ -191,7 +191,7 @@ impl Locale {
     }
 
     pub(crate) fn usage_note_unpriced(self, models: &[String], amount: &str) -> String {
-        let models = self.usage_names(models);
+        let models = self.listed(models);
         match self {
             Self::EnUs => {
                 format!("No price is known for {models} ({amount} tokens), hence the +.")
@@ -222,19 +222,6 @@ impl Locale {
         }
     }
 
-    /// `names` in a sentence. Chinese parts them by "、": its "和" would stand right against a Latin
-    /// name.
-    pub(crate) fn usage_names(self, names: &[String]) -> String {
-        match (self, names) {
-            (Self::EnUs, [first, second]) => format!("{first} and {second}"),
-            (Self::EnUs, [first @ .., last]) if !first.is_empty() => {
-                format!("{}, and {last}", first.join(", "))
-            }
-            (Self::EnUs, _) => names.concat(),
-            (Self::ZhCn, _) => names.join("、"),
-        }
-    }
-
     // The records.
 
     /// How far the older records are read, until when the amounts still grow.
@@ -255,7 +242,7 @@ impl Locale {
 
     /// The machines `names` did not answer yet.
     pub(crate) fn usage_waiting(self, names: &[String]) -> String {
-        let names = self.usage_names(names);
+        let names = self.listed(names);
         match self {
             Self::EnUs => format!("Waiting for {names}…"),
             Self::ZhCn => format!("正在等待 {names}…"),
@@ -362,7 +349,7 @@ impl Locale {
     }
 
     pub(crate) fn usage_quota_estimates(self, agents: &[String]) -> String {
-        let agents = self.usage_names(agents);
+        let agents = self.listed(agents);
         match self {
             Self::EnUs => format!(
                 "{agents} records its share only once it is used up: ~ marks an estimate from the \
@@ -376,7 +363,7 @@ impl Locale {
 
     /// The Agents that show their limits and keep no record of them.
     pub(crate) fn usage_quota_unknown(self, agents: &[String]) -> String {
-        let agents = self.usage_names(agents);
+        let agents = self.listed(agents);
         match self {
             Self::EnUs => format!("Not recorded by {agents}: type /usage there to see it."),
             Self::ZhCn => format!("{agents} 不在本机记录额度，在其中输入 /usage 可以查看。"),
@@ -442,7 +429,7 @@ impl Locale {
     /// `YYYY-MM-DD`.
     pub(crate) fn usage_about_lines(self, priced: &str, agents: &[String]) -> [String; 3] {
         let priced = self.usage_long_date(priced);
-        let agents = self.usage_names(agents);
+        let agents = self.listed(agents);
         match self {
             Self::EnUs => [
                 format!(

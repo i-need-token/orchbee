@@ -1,13 +1,16 @@
 //! Change machine, the machine manager's side: hands the action menu the facts its list shows,
-//! asks the question the Client hands over before it restarts a terminal on another machine,
-//! shows the notice of a task the Client hands over as refused for a disconnected machine, and
-//! shows the list of the terminals the Session's moves left on older Hosts while the Client has it
-//! open, handing back what the person chose there. The Client changes a level's machine and
-//! restarts a left terminal itself. `apps/orchbee/docs/machines.md#change-machine` owns the
-//! rules.
+//! asks the question the Client hands over before it restarts a terminal on another machine or
+//! moves a Workspace with what is open in it, shows the notice of a task the Client hands over as
+//! refused for a disconnected machine, and shows the list of the terminals the Session's moves left
+//! on older Hosts while the Client has it open, handing back what the person chose there. The Client
+//! changes a level's machine and restarts a left terminal itself.
+//! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
 use super::{Manager, SurfaceSlot};
-use crate::{client_view::ClientView, machine_change::Facts};
+use crate::{
+    client_view::ClientView,
+    machine_change::{Answer, Facts},
+};
 use std::time::{Duration, Instant};
 
 /// How often the list's facts refresh while no menu offers Change machine.
@@ -15,15 +18,15 @@ const FACTS: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(super) struct Mover {
-    /// The token of the question the picker asks for the Client's restart of a terminal.
-    restart: Option<u64>,
+    /// The token of the question the picker asks for the Client's change.
+    asked: Option<u64>,
     /// When the list's facts next refresh while no menu wants them.
     due: Option<Instant>,
 }
 
 impl Manager {
     /// One tick of Change machine: the facts an open list shows, and the question the Client asks
-    /// before a terminal restarts.
+    /// before a change.
     pub(super) fn exchange_moves(
         &mut self,
         surface: &mut SurfaceSlot<'_>,
@@ -46,7 +49,7 @@ impl Manager {
             };
             redraw |= surface.active().observe_machine_change(facts);
         }
-        redraw |= self.drive_restart(surface, view);
+        redraw |= self.exchange_question(surface, view);
         view.machines.tick_move(now);
         // A task refused for a disconnected machine says so in the picker's notice.
         if let Some(refusal) = surface.active().take_machine_refusal() {
@@ -77,33 +80,31 @@ impl Manager {
         redraw
     }
 
-    /// Asks the question the Client hands over before it restarts a terminal on another machine,
-    /// and hands the person's answer back.
-    fn drive_restart(&mut self, surface: &mut SurfaceSlot<'_>, view: &mut ClientView) -> bool {
+    /// Hands the person's answer back to the Client, then asks the question it hands over, or says
+    /// in the one that shows what the Client learned since. The answer goes first: the Client then
+    /// has nothing more to say about its question.
+    fn exchange_question(&mut self, surface: &mut SurfaceSlot<'_>, view: &mut ClientView) -> bool {
         let mut redraw = false;
+        if let Some(token) = self.moves.asked {
+            let answer = match view.machines.take_move_answer() {
+                Some((answered, answer)) if answered == token => Some(answer),
+                // The question went without an answer, as when its view was let go.
+                _ if !view.machines.move_shown() => Some(Answer::Cancel),
+                _ => None,
+            };
+            if let Some(answer) = answer {
+                self.moves.asked = None;
+                surface.active().answer_machine_question(answer);
+                redraw = true;
+            }
+        }
         if let Some(question) = surface.active().take_machine_question() {
             redraw = true;
-            match view.machines.ask_move(question) {
-                Some(token) => self.moves.restart = Some(token),
-                None => surface.active().answer_machine_question(false),
+            self.moves.asked = view.machines.ask_move(question);
+            if self.moves.asked.is_none() {
+                surface.active().answer_machine_question(Answer::Cancel);
             }
         }
-        let Some(token) = self.moves.restart else {
-            return redraw;
-        };
-        match view.machines.take_move_answer() {
-            Some((answered, confirm)) if answered == token => {
-                self.moves.restart = None;
-                surface.active().answer_machine_question(confirm);
-                true
-            }
-            // The question went without an answer, as when its view was let go.
-            _ if !view.machines.move_shown() => {
-                self.moves.restart = None;
-                surface.active().answer_machine_question(false);
-                true
-            }
-            _ => redraw,
-        }
+        redraw
     }
 }

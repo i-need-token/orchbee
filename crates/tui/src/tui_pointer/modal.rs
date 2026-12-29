@@ -469,8 +469,8 @@ impl PointerState {
             Some(ControlTarget::Waiting(login, control)) => {
                 view.machines.waiting_control(login, control);
             }
-            Some(ControlTarget::Move(token, confirm)) => {
-                view.machines.move_control(token, confirm);
+            Some(ControlTarget::Move(token, control)) => {
+                view.machines.move_control(token, control);
             }
             Some(ControlTarget::HostReplacement(token, confirm)) => {
                 view.machines.host_replacement_control(token, confirm);

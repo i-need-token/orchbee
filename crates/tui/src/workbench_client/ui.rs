@@ -1220,6 +1220,10 @@ impl<'a> WorkbenchClientView<'a> {
             | (
                 WorkbenchClientNotice::TerminalsLeft(_),
                 context @ NoticeContext::LeftTerminal { .. },
+            )
+            | (
+                WorkbenchClientNotice::WorkspaceStayedBehind { .. },
+                context @ NoticeContext::StayedBehind(_),
             ) => Some(context),
             _ => None,
         }
@@ -4007,7 +4011,7 @@ impl WorkbenchClientUi {
         if let Some(state) = self.state.as_mut() {
             state.dismiss_close_set_summary();
             state.clear_settled_setup_status();
-            state.dismiss_record_notice();
+            state.dismiss_read_notice();
             state.dismiss_unknown_outcome_notices();
         }
         // The picker and every other surface are mutually exclusive: any

@@ -206,8 +206,9 @@ fields follow [`components.md`](components.md).
   runs immediately and reports its result through a status notice, unless the result is
   [already visible](#pending-completion-and-attention) where the person acted.
 - Confirm only what is lost: a running program, files or a checkout on disk, an unsent draft,
-  terminals while another Client is attached, or the terminals of more than one Tab at once, as
-  when closing a Workspace. Decide per invocation from the actual state.
+  terminals while another Client is attached, the terminals of more than one Tab at once, as when
+  closing a Workspace, or the output of idle terminals that start again elsewhere, as when a
+  Workspace takes them to another machine. Decide per invocation from the actual state.
 - A shell that is known to be idle at its prompt is not a running program. Closing one Tab or Panel
   whose terminals run no program, while no other Client is attached, closes it at once; its leaving
   the screen reports the close.
@@ -251,7 +252,8 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 - The title names the task in a few words: `Rename Project`, `New Workspace`,
   `Move Workspace to Project`. A confirmation title is a question that names the action and the kind
   of object: `Close Workspace?`, `Remove Worktree?`. A title may carry a count, as in
-  `Close 3 Tabs?`, but never a name or path.
+  `Close 3 Tabs?`, or the machine something goes to, as in `Move Workspace to MacBook?`, but never
+  the object's own name or a path.
 - The target line names the exact object in `text-primary`: the Workspace name, the Tab label, or
   the checkout path. Names truncate at the end and paths in the middle.
 - A context line names what the task acts within when neither the title nor a field shows it, as
@@ -296,17 +298,17 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 - Each button carries its key inside its block, or inside its brackets in monochrome and NO_COLOR:
   `Esc` on the cancel or close action, `Enter` on
   the primary, and a lowercase letter on any other button. These keys never appear again in a hint
-  row. A primary shows `Enter` only while it holds the focus in a confirmation that can open
-  elsewhere.
+  row. A primary shows `Enter` only while it holds the focus in a confirmation whose focus moves.
 - A confirmation that ends programs, deletes files or a checkout, or discards a draft gives its
   primary button the destructive tone. The title, frame, and prose keep their ordinary roles.
 - A picker's hint row lists the exit key, the choice key, and then navigation, as in
   `Esc close  │  Enter choose  │  ↑↓ select`.
 - Unmodified `Enter` takes the focused button's action and `Esc` cancels. A confirmation interprets
   no other key, and its decision packet is captured as described in
-  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). A Worktree removal confirmation also
-  holds one box that deletes the checkout's branch: `Tab` moves through the box and the buttons,
-  `←` and `→` between the buttons, and `Space` on the box or a click on it turns it over.
+  [`keyboard-input.md`](keyboard-input.md#editing-and-drafts). Two confirmations may also hold one
+  box: a Worktree removal's deletes the checkout's branch, and a Workspace move's, ticked at first,
+  takes along its idle terminals and web pages. There `Tab` moves through the box and the buttons,
+  `←` and `→` between the buttons, and `Space` or `Enter` on the box or a click on it turns it over.
 - A confirmed decision that must wait for work holding its resource keeps the confirmation open
   and armed, with no notice of its own, until the decision goes out. `Esc` withdraws it, a drifted
   target closes the confirmation with the changed-target notice, and a wait past its bound ends

@@ -2,9 +2,10 @@
 //! saved machines in bands, usable ones with room first, then usable ones low on something, ones
 //! that need a login, and ones that cannot take a Workspace now; inside a band by name in natural
 //! order. Its order is taken once, when it opens. Each level changes its machine within the
-//! Session, and a terminal's change asks before it restarts a terminal that runs a program. The
-//! terminals the Session's moves left on older Terminal Hosts restart through the same change, from
-//! the list the Client hands the machine picker.
+//! Session. A terminal's change asks before it restarts a terminal that runs a program, and a
+//! Workspace's asks whether what is open in it goes along. The terminals the Session's moves left on
+//! older Terminal Hosts restart through the same change, from the list the Client hands the machine
+//! picker.
 //! Drawing-free: the action menu lays the rows out, the Client runs a change, and `localization`
 //! words both. `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 
@@ -187,21 +188,67 @@ pub fn level_rows(
     rows
 }
 
-/// What a terminal's change asks before it restarts a terminal that runs a program.
+/// What a change asks before it goes on.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Question {
-    /// Where it goes: that machine's name, empty for this computer.
-    pub to: String,
-    pub stops: Stops,
+pub enum Question {
+    /// Whether a terminal that runs a program restarts on another machine, which stops that program.
+    Restart {
+        /// Where it goes: that machine's name, empty for this computer.
+        to: String,
+        /// The program, as its terminal is named; `None` where nothing names it.
+        name: Option<Name>,
+    },
+    /// Whether what is open in a Workspace goes along to its new machine.
+    Workspace(WorkspaceMove),
 }
 
-/// What a change would stop.
+/// A Workspace's change of machine, as its question tells it: names as the person finds them.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Stops {
-    /// `count` terminals may run a program; `names` names those it can, in order.
-    Busy { count: usize, names: Vec<Name> },
-    /// What runs in them could not be read.
-    Unread,
+pub struct WorkspaceMove {
+    pub workspace: String,
+    /// Where it goes: that machine's name, empty for this computer.
+    pub to: String,
+    /// The web pages that can go along.
+    pub pages: Vec<String>,
+    pub terminals: MovedTerminals,
+}
+
+/// The terminals on the machine a Workspace leaves, as far as the Session tells of them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MovedTerminals {
+    /// It still reads what runs in them.
+    Reading,
+    /// It does not tell, so each is asked as its turn comes.
+    Untold,
+    Told {
+        /// They run nothing or have ended, so they can go along.
+        idle: Vec<String>,
+        /// They run something and stay.
+        running: Vec<String>,
+        /// It could not tell about them in time, so they stay.
+        unknown: Vec<String>,
+    },
+}
+
+impl WorkspaceMove {
+    /// Whether anything can go along, so that the question has something to offer.
+    #[must_use]
+    pub fn offers(&self) -> bool {
+        match &self.terminals {
+            MovedTerminals::Reading | MovedTerminals::Untold => true,
+            MovedTerminals::Told { idle, .. } => !idle.is_empty() || !self.pages.is_empty(),
+        }
+    }
+}
+
+/// The person's answer to a [`Question`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Answer {
+    Cancel,
+    Confirm {
+        /// What is open in the Workspace goes along; a terminal's restart takes nothing along.
+        along: bool,
+    },
 }
 
 /// The terminals the Session's moves left on older Terminal Hosts, as the Client hands them to the

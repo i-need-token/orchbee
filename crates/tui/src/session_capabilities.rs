@@ -200,7 +200,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // and its sidebar row shows none.
     (WORKSPACE_GIT_CHANGES, &[]),
     // The command line reads it for a Workspace's close or move: without it, the move says it
-    // could not check what runs in the Workspace and asks.
+    // could not check what runs in the Workspace and asks. The TUI reads it itself before a
+    // Workspace's change of machine: without it, its question says which terminals go along by their
+    // rule instead of by name.
     (WORKSPACE_IDLE, &[]),
     // The Worktree removal decision reads it itself: without it, the decision names no
     // uncommitted files, offers no branch to delete and keeps the branch, as it always did.

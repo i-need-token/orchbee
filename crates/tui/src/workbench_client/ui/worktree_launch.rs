@@ -3,11 +3,12 @@ use super::{
     ClientActionDisposition, CommandMailbox, ModalPresentation, OperationDeadlines,
     WorkbenchClientNotice, WorkbenchClientUi, WorkbenchClientView,
 };
+use crate::confirmation_control::ConfirmationControl;
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::worktree_port::{Action, Exchange, Job, Reply, WorktreeLane};
 use crate::workbench_port::{ChangeWatch, PendingReply};
 use crate::workbench_state::worktree_launch::addressed::SidebarDiscovery;
-use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation, RemoveControl};
+use crate::workbench_state::worktree_launch::{Launcher, Origin, Plan, Preparation};
 pub(crate) use crate::workbench_state::worktree_launch::{
     WorktreeEdit, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
@@ -549,11 +550,11 @@ impl WorkbenchClientUi {
             .and_then(|view| view.removal_decision())
             .map(|decision| decision.focus);
         match focus {
-            Some(RemoveControl::Cancel) => self.dismiss_worktree(token),
-            Some(RemoveControl::Branch) => {
+            Some(ConfirmationControl::Cancel) => self.dismiss_worktree(token),
+            Some(ConfirmationControl::Choice) => {
                 self.worktrees.launcher.edit(token, WorktreeEdit::Toggle);
             }
-            Some(RemoveControl::Remove) | None => self.submit_worktree(token),
+            Some(ConfirmationControl::Confirm) | None => self.submit_worktree(token),
         }
     }
     pub(in crate::workbench_client) fn dismiss_worktree(&mut self, token: WorktreeToken) {

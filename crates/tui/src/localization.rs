@@ -116,6 +116,8 @@ mod usage_page;
 pub(crate) use usage_page::{Change as UsageChange, Naming as UsageNaming, usage_act};
 mod workspace_close;
 pub(crate) use workspace_close::{WorkspaceCloseStatus, WorkspaceCloseText};
+mod workspace_move;
+pub(crate) use workspace_move::{MOVED_NAMES, StayedBehind, StayedReason};
 mod workspace_setup;
 pub(crate) use workspace_setup::{FieldError, SetupStage, SetupStatus, WorkspaceCreationPhase};
 mod worktree_launch;

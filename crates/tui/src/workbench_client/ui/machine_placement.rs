@@ -1,7 +1,8 @@
 //! Change machine at every level of a Workspace: a Workspace or a Tab places its later terminals
 //! on the chosen machine, and a terminal starts again there in the same folder
-//! under that machine's home, else in that home, asking first while it runs a program. One change
-//! runs at a time; the Server decides each, and this Client says only when one did not land.
+//! under that machine's home, else in that home, asking first while it runs a program. A Workspace's
+//! change also asks whether what is open in it goes along, which `workspace_move` takes along. One
+//! change runs at a time; the Server decides each, and this Client says only when one did not land.
 //! `apps/orchbee/docs/machines.md#change-machine` owns the rules.
 //!
 //! The terminals the Session's moves left on older Terminal Hosts restart through the same changes.
@@ -15,7 +16,7 @@ use super::WorkbenchClientUi;
 use crate::{
     localization::{NoticeContext, WorkbenchClientNotice},
     machine_change::{
-        LeftAgent, LeftIntent, LeftList, LeftRestart, LeftRow, Name, Question, Stops,
+        Answer, LeftAgent, LeftIntent, LeftList, LeftRestart, LeftRow, Name, Question,
     },
     machine_refusal::{Refusal, Refused},
     session_capabilities::{SessionAction, serves},
@@ -33,6 +34,9 @@ use orchbee_workbench_protocol::{
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Duration;
+
+mod workspace_move;
+use workspace_move::TakeAlong;
 
 /// How long one change waits for its reply: a Workspace's finds its folder on that machine, and a
 /// terminal's starts the new terminal there.
@@ -61,9 +65,12 @@ pub(super) enum Level {
 }
 
 /// The change a person chose in a level's list.
+#[derive(Clone)]
 pub(super) struct Choice {
     pub(super) level: Level,
     pub(super) machine: WorkbenchPlacement,
+    /// Terminals start there now; one that is not connected, or of another version, starts none.
+    pub(super) takes_terminals: bool,
     /// The machine's name; empty for this computer.
     pub(super) label: String,
     /// What the terminal runs, for the question a busy terminal asks.
@@ -74,11 +81,20 @@ pub(super) struct Choice {
 pub(super) struct MachinePlacement {
     origin: Option<Rc<dyn WorkbenchPort>>,
     change: Option<Change>,
+    /// A Workspace's change that may take along what is open in it, from the choice until all of
+    /// that has moved.
+    along: Option<TakeAlong>,
     /// The question for the machine manager, until it takes it.
     question: Option<Question>,
     /// The terminals the Session's moves left on older Terminal Hosts.
     left: Option<Left>,
 }
+
+/// The Tabs of other Areas than the current one, each projected once while terminals are named.
+type Projections = Vec<(
+    WorkbenchTerminalContextId,
+    Option<crate::workbench_projection::ClientContextTabs>,
+)>;
 
 /// The terminals the Session's moves left on older Terminal Hosts, and what a person asked of them
 /// in their list.
@@ -160,6 +176,7 @@ impl MachinePlacement {
     /// offers another change.
     pub(super) fn busy(&self) -> bool {
         self.change.is_some()
+            || self.along.is_some()
             || self
                 .left
                 .as_ref()
@@ -167,13 +184,15 @@ impl MachinePlacement {
     }
 
     pub(super) fn wake(&self) -> Option<Instant> {
-        match &self.change {
+        let change = match &self.change {
             Some(Change {
                 stage: Stage::Flight { deadline, .. },
                 ..
             }) => Some(*deadline),
             _ => None,
-        }
+        };
+        let along = self.along.as_ref().and_then(TakeAlong::wake);
+        change.into_iter().chain(along).min()
     }
 }
 
@@ -365,17 +384,32 @@ impl WorkbenchClientUi {
     }
 
     /// Starts the change the person chose; one already under way keeps the lists from offering it.
+    /// Before a Workspace's, they are asked whether what is open in it goes along, if anything can.
     pub(super) fn change_machine(&mut self, choice: Choice) {
         if self.machine_placement.busy() {
             return;
         }
+        match self.take_along(&choice) {
+            Some(along) => {
+                self.machine_placement.along = Some(along);
+                self.drive_take_along();
+            }
+            None => {
+                self.place(choice);
+            }
+        }
+    }
+
+    /// Changes the machine of the level alone; false when that could not go out, which the notice
+    /// says.
+    fn place(&mut self, choice: Choice) -> bool {
         let action = action(
             &choice.level,
             &choice.machine,
             self.window_geometry(),
             (true, self.names_member(&choice.level)),
         );
-        self.submit_machine_change(choice, action, None, 0);
+        self.submit_machine_change(choice, action, None, 0)
     }
 
     /// Whether a change of `level` names its terminal by its Presentation, in the layout this
@@ -463,11 +497,12 @@ impl WorkbenchClientUi {
         }
     }
 
-    /// Settles the change's reply, and keeps the notice about the terminals left in step with
-    /// them; true when what shows changed.
+    /// Settles the change's reply, goes on with what a Workspace takes along, and keeps the notice
+    /// about the terminals left in step with them; true when what shows changed.
     pub(super) fn drive_machine_placement(&mut self) -> bool {
         let refreshed = self.refresh_left_notice();
-        self.settle_machine_change() || refreshed
+        let settled = self.settle_machine_change();
+        self.drive_take_along() || settled || refreshed
     }
 
     /// Settles the change's reply; true when what shows changed.
@@ -501,15 +536,13 @@ impl WorkbenchClientUi {
             self.settle_left_restart(terminal, choice, *command, resends, settled);
             return true;
         }
+        let landed = matches!(settled, Settled::Done);
         match settled {
             Settled::Done => {}
             Settled::Ask => {
-                self.machine_placement.question = Some(Question {
+                self.machine_placement.question = Some(Question::Restart {
                     to: choice.label.clone(),
-                    stops: Stops::Busy {
-                        count: 1,
-                        names: choice.name.iter().cloned().collect(),
-                    },
+                    name: choice.name.clone(),
                 });
                 self.machine_placement.change = Some(Change {
                     choice,
@@ -539,12 +572,17 @@ impl WorkbenchClientUi {
             }
             Settled::Notice(notice) => self.note_machine_change(notice, now),
         }
+        // One that goes again is still under way.
+        if self.machine_placement.change.is_none() {
+            self.follow_workspace(landed);
+        }
         // Restarts of terminals left on older Hosts wait for the change before them.
         self.restart_next_left(false);
         true
     }
 
-    /// The question a busy terminal's restart asks, once.
+    /// The question a change asks, once: before a busy terminal restarts, and before a Workspace
+    /// goes with what is open in it. A Workspace's comes again with what the Session told since.
     pub fn take_machine_question(&mut self) -> Option<Question> {
         self.machine_placement.question.take()
     }
@@ -556,17 +594,30 @@ impl WorkbenchClientUi {
             .and_then(super::WorkbenchClientState::take_machine_refusal)
     }
 
-    /// The person's answer to the question last taken: whether to restart the terminal.
-    pub fn answer_machine_question(&mut self, confirm: bool) {
+    /// The person's answer to the question last taken.
+    pub fn answer_machine_question(&mut self, answer: Answer) {
+        // What the question would have said next goes with it.
+        let read = self.machine_placement.question.take().is_none();
+        if self.answer_take_along(answer, read) {
+            self.restart_next_left(false);
+            return;
+        }
         let Some(Change {
             choice,
             stage: Stage::Asking,
             ..
         }) = self.machine_placement.change.take()
         else {
+            // The connection that asked ended, and with it the change.
+            if answer != Answer::Cancel {
+                self.note_machine_change(
+                    WorkbenchClientNotice::MachineChangeFailed,
+                    self.clock.now(),
+                );
+            }
             return;
         };
-        if confirm {
+        if answer != Answer::Cancel {
             let action = action(
                 &choice.level,
                 &choice.machine,
@@ -743,19 +794,12 @@ impl WorkbenchClientUi {
     fn left_names(
         &self,
         entry: &LeftEntry,
-        projections: &mut Vec<(
-            WorkbenchTerminalContextId,
-            Option<crate::workbench_projection::ClientContextTabs>,
-        )>,
+        projections: &mut Projections,
     ) -> (String, String, Option<LeftAgent>) {
         let locale = self.authored_locale();
-        let places = self.search.places();
         let workspace_name = |name: &str| locale.workspace_display_label(name).to_owned();
-        if let Some(place) = places
-            .agents
-            .iter()
-            .find(|place| place.target.terminal.terminal_id == entry.terminal)
-        {
+        let name = self.found_name(&entry.level, Some(&entry.terminal), projections);
+        if let Some(place) = self.agent_place(&entry.terminal) {
             let agent = LeftAgent {
                 name: place.provider.clone(),
                 state: place.state,
@@ -764,23 +808,14 @@ impl WorkbenchClientUi {
                     .clone()
                     .unwrap_or_else(|| locale.machine_picker_text(place.state_key).to_owned()),
             };
-            let name = place
-                .title
-                .clone()
-                .unwrap_or_else(|| place.provider.clone());
             return (name, workspace_name(&place.workspace), Some(agent));
         }
-        let Level::Terminal {
-            context,
-            tab,
-            panel,
-            member,
-            ..
-        } = &entry.level
-        else {
-            return (String::new(), String::new(), None);
+        let Level::Terminal { context, .. } = &entry.level else {
+            return (name, String::new(), None);
         };
-        let workspace = places
+        let workspace = self
+            .search
+            .places()
             .workspaces
             .iter()
             .find(|workspace| workspace.target.location.terminal_context_id() == Some(context))
@@ -798,29 +833,63 @@ impl WorkbenchClientUi {
                 })
             })
             .unwrap_or_default();
-        let name = self
-            .left_terminal_name(context, tab, panel, member, projections)
-            .unwrap_or_else(|| locale.panel_terminal_label(0).into_owned());
         (
-            crate::machine_overview::display_label(&name),
+            name,
             workspace_name(&crate::machine_overview::display_label(&workspace)),
             None,
         )
     }
 
+    /// The Agent in `terminal`, as the sidebar lists it.
+    fn agent_place(&self, terminal: &TerminalId) -> Option<&crate::machine_picker::AgentPlace> {
+        self.search
+            .places()
+            .agents
+            .iter()
+            .find(|place| place.target.terminal.terminal_id == *terminal)
+    }
+
+    /// The name the person finds the terminal at `level` by, whose terminal bound there now is
+    /// `bound`: an Agent by its title, else its Agent; another terminal by its Tab's name when it is
+    /// the Tab's only one, else by the name its Panel shows for it.
+    fn found_name(
+        &self,
+        level: &Level,
+        bound: Option<&TerminalId>,
+        projections: &mut Projections,
+    ) -> String {
+        if let Some(place) = bound.and_then(|terminal| self.agent_place(terminal)) {
+            return place
+                .title
+                .clone()
+                .unwrap_or_else(|| place.provider.clone());
+        }
+        let Level::Terminal {
+            context,
+            tab,
+            panel,
+            member,
+            ..
+        } = level
+        else {
+            return String::new();
+        };
+        let name = self
+            .panel_terminal_name(context, tab, panel, member, projections)
+            .unwrap_or_else(|| self.authored_locale().panel_terminal_label(0).into_owned());
+        crate::machine_overview::display_label(&name)
+    }
+
     /// The name the Tab strip shows for the Tab `tab` in `context` when its terminal `member` is
     /// the Tab's only one and the Tab has a name of its own; else the name the Panel `panel` shows
     /// for that terminal: its custom label, the title its program set, or the program it launched.
-    fn left_terminal_name(
+    fn panel_terminal_name(
         &self,
         context: &WorkbenchTerminalContextId,
         tab: &WorkbenchTabId,
         panel: &WorkbenchPanelId,
         member: &TerminalPresentationId,
-        projections: &mut Vec<(
-            WorkbenchTerminalContextId,
-            Option<crate::workbench_projection::ClientContextTabs>,
-        )>,
+        projections: &mut Projections,
     ) -> Option<String> {
         let state = self.state.as_ref()?;
         let current = state.cache().terminal_context_id() == Some(context);
@@ -866,14 +935,7 @@ impl WorkbenchClientUi {
         else {
             return;
         };
-        if let Some(target) = self
-            .search
-            .places()
-            .agents
-            .iter()
-            .find(|place| place.target.terminal.terminal_id == *terminal)
-            .map(|place| place.target.clone())
-        {
+        if let Some(target) = self.agent_place(terminal).map(|place| place.target.clone()) {
             let _admission = self.navigate_agent(&target);
             return;
         }
@@ -926,7 +988,7 @@ impl WorkbenchClientUi {
     /// to this computer that does not ask. Once the last one settles, `ended` among them, the
     /// notice names the terminals still left while their list is closed.
     fn restart_next_left(&mut self, mut ended: bool) {
-        while self.machine_placement.change.is_none() {
+        while self.machine_placement.change.is_none() && self.machine_placement.along.is_none() {
             let Some(terminal) = self
                 .machine_placement
                 .left
@@ -947,6 +1009,7 @@ impl WorkbenchClientUi {
             let choice = Choice {
                 level: entry.level,
                 machine: WorkbenchPlacement::Local,
+                takes_terminals: true,
                 label: String::new(),
                 name: None,
             };
