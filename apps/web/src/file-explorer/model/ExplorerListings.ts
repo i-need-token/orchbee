@@ -116,6 +116,8 @@ export class ExplorerListings {
 	/** How often each folder was made out of date, so a listing that overlapped a change stays so. */
 	readonly #invalidations = new Map<string, number>();
 	readonly #onBusy: (busy: boolean) => void;
+	/** Whether the Server keeps no folder loaded, as while no view shows the tree. */
+	#resting = false;
 	readonly #rules: FilePathRules;
 	readonly #runs = new Set<RunningListing>();
 	readonly #tree: FileTreePort;
@@ -125,6 +127,13 @@ export class ExplorerListings {
 		this.#onBusy = options.onBusy;
 		this.#rules = options.rules;
 		this.#tree = options.tree;
+	}
+
+	/** How many entries the listings kept hold, those they hide among them. */
+	get entries(): number {
+		let entries = 0;
+		for (const { byName } of this.#kept.values()) entries += byName.size;
+		return entries;
 	}
 
 	/**
@@ -222,6 +231,7 @@ export class ExplorerListings {
 		const changed = run.changed || (this.#invalidations.get(key) ?? 0) !== invalidations;
 		const listing = this.#keep(folder, key, entries.values(), ignoreRoot, changed);
 		const kept = this.#keepChain(listing, chain, run.changedBelow);
+		if (this.#resting) this.release([key, ...kept]);
 		this.#evict();
 		return { chain: kept, listing };
 	}
@@ -364,6 +374,25 @@ export class ExplorerListings {
 		if (folders.length === 0) return;
 		this.#tree.release(folders);
 		this.#evict();
+	}
+
+	/**
+	 * Has the Server keep no folder loaded until `wake`, not even one listing now, and forgets the
+	 * listings that `shows` leaves out, which only a root move back to them would show.
+	 */
+	rest(shows: (key: string) => boolean): void {
+		this.#resting = true;
+		this.release([...this.#kept.keys()]);
+		for (const key of this.#kept.keys()) {
+			if (shows(key)) continue;
+			this.#kept.delete(key);
+			this.#invalidations.delete(key);
+		}
+	}
+
+	/** Has the Server keep the folders loaded that list from now on. */
+	wake(): void {
+		this.#resting = false;
 	}
 
 	/** Releases every folder the Server keeps loaded, once the Explorer goes. */

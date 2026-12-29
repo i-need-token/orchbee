@@ -455,7 +455,8 @@ export function SearchView({
 						searchBoxReference={searchBoxReference}
 					/>
 				</div>
-				{state === null ? null : (
+				{/* What was found shows only once the files are known to be where they were. */}
+				{state === null || session === null ? null : (
 					<SearchMessages
 						onEnableExcludes={enableExcludes}
 						onOpenInEditor={editors.openResults}
@@ -467,7 +468,7 @@ export function SearchView({
 					/>
 				)}
 				<div className={styles['results']} onFocus={focus.onResultsFocus}>
-					{resultsTree.model === null ? null : (
+					{resultsTree.model === null || session === null ? null : (
 						<VirtualTreeMenu menu={menu}>
 							<VirtualTree
 								dragAndDrop={dragAndDrop}

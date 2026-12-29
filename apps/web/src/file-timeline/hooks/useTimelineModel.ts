@@ -1,21 +1,20 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import type { FileWorkspaceSession } from '../../file-session';
 import {
 	readExcludedTimelineSources,
 	writeExcludedTimelineSources,
 	type TimelineFilterStorage,
 } from '../model/timeline-filter-storage';
-import { timelineMemoryOf } from '../model/timelineMemoryOf';
+import type { TimelineMemory } from '../model/TimelineMemory';
 import { TimelineModel, type TimelineState } from '../model/TimelineModel';
 import type { TimelineFollowing, TimelineSource } from '../types/timeline';
 
 interface TimelineModelOptions {
 	/** What the overlay's active tab is of. */
 	readonly following: TimelineFollowing;
-	/** The active Workspace's file session; null while there is none to show. */
-	readonly session: FileWorkspaceSession | null;
+	/** What the timeline of the files shown keeps; null while there are none to show. */
+	readonly memory: TimelineMemory | null;
 	/** Whether the section shows its items. */
 	readonly shown: boolean;
 	/** The session's sources. */
@@ -24,7 +23,7 @@ interface TimelineModelOptions {
 }
 
 interface TimelineModelView {
-	/** The model over the session; null without a session and before the first one is built. */
+	/** The timeline of the files shown; null without any and before the first one is built. */
 	readonly model: TimelineModel | null;
 	readonly state: TimelineState | null;
 	/** Leaves a source out of the timeline, or takes it back in, in every Workspace. */
@@ -36,33 +35,31 @@ function subscribeToNothing(): () => void {
 }
 
 /**
- * The timeline over the session it is given. Another session or other sources build another model;
- * the timeline a Workspace has pinned and the filter stay.
+ * The timeline of the files it is given, built before the browser paints so that one shown again is
+ * there in its first frame. Other files or other sources build another model; what the files' memory
+ * keeps and the filter stay.
  */
 export function useTimelineModel({
 	following,
-	session,
+	memory,
 	shown,
 	sources,
 	storage,
 }: TimelineModelOptions): TimelineModelView {
 	const [filter] = React.useState(() => ({ excluded: readExcludedTimelineSources(storage) }));
 	const [model, setModel] = React.useState<TimelineModel | null>(null);
-	React.useEffect(() => {
-		if (session === null) return undefined;
-		const built = new TimelineModel({
-			excluded: filter.excluded,
-			memory: timelineMemoryOf(session),
-		});
+	React.useLayoutEffect(() => {
+		if (memory === null) return undefined;
+		const built = new TimelineModel({ excluded: filter.excluded, memory });
 		built.setSources(sources);
 		setModel(built);
 		return () => {
 			setModel(null);
 			built.dispose();
 		};
-	}, [filter, session, sources]);
-	React.useEffect(() => model?.follow(following), [following, model]);
-	React.useEffect(() => model?.setShown(shown), [model, shown]);
+	}, [filter, memory, sources]);
+	React.useLayoutEffect(() => model?.follow(following), [following, model]);
+	React.useLayoutEffect(() => model?.setShown(shown), [model, shown]);
 	const toggleSource = useMemoizedFn((source: string) => {
 		const excluded = new Set(filter.excluded);
 		if (!excluded.delete(source)) excluded.add(source);

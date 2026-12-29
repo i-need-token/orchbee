@@ -1,5 +1,17 @@
 import type { TimelineFollowing, TimelineTarget } from '../types/timeline';
 
+/** What names a target among those of one session's files. */
+export function timelineTargetKey(target: TimelineTarget): string {
+	switch (target.kind) {
+		case 'file':
+			return `${target.directory ? 'folder' : 'file'} ${target.resource.key}`;
+		case 'unsaved':
+			return `unsaved ${target.name}`;
+		case 'workspace':
+			return 'workspace';
+	}
+}
+
 /** Whether two targets are the same, whose loaded items then stay. */
 export function sameTimelineTarget(
 	one: TimelineTarget | null,

@@ -79,7 +79,8 @@ export function useExplorerFileCommands({
 		notifications.notify(request),
 	);
 	const open = useMemoizedFn((...args: Parameters<FileOverlayOpenFile>) => openFile(...args));
-	React.useEffect(() => {
+	// Before the browser paints, so that a tree shown again offers its commands with its rows.
+	React.useLayoutEffect(() => {
 		if (tree === null) return undefined;
 		const context = new ExplorerFileContext({
 			formatMessage,

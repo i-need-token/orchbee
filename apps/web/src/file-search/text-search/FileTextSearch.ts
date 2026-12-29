@@ -211,7 +211,6 @@ export class FileTextSearch {
 	readonly #openTexts: FileSearchOpenTexts;
 	readonly #session: FileWorkspaceSession;
 	readonly #undo: TextSearchUndo | null;
-	readonly #unsubscribe: () => void;
 	#asked: ReturnType<typeof setTimeout> | null = null;
 	/** Ends the look at whether the folders of the search asked for exist. */
 	#checking: AbortController | null = null;
@@ -245,6 +244,8 @@ export class FileTextSearch {
 	#state: TextSearchState;
 	/** Stops following the changed files; null while they are not followed. */
 	#stopChanges: (() => void) | null = null;
+	/** Stops following the root; null while the search rests. */
+	#unsubscribe: (() => void) | null;
 	/** A search asked before the root or the changed files came, and whether it was typed. */
 	#waiting: { readonly typed: boolean } | null = null;
 
@@ -302,6 +303,11 @@ export class FileTextSearch {
 	/** The Workspace's path rules, once its root stream has told them. */
 	get rules(): FilePathRules | null {
 		return this.#rules;
+	}
+
+	/** The root as the session last told it; null before the first. */
+	get root(): FileRoot | null {
+		return this.#root;
 	}
 
 	/** Whether the search replaces, which writing the Workspace's files allows. */
@@ -496,17 +502,44 @@ export class FileTextSearch {
 		}
 	}
 
-	/** Stops searching, replacing and following the root. */
-	dispose(): void {
-		this.#disposed = true;
+	/**
+	 * Stands still until `wake`, as while the window follows another session: the results stay, and a
+	 * search that had not ended starts again as the view shows.
+	 */
+	rest(): void {
+		if (this.#disposed || this.#unsubscribe === null) return;
 		this.#unsubscribe();
-		this.#followChanges();
+		this.#unsubscribe = null;
+		this.setShown(false);
+		this.#rerunWhenShown ||=
+			this.#asked !== null ||
+			this.#checking !== null ||
+			this.#rootSettling !== null ||
+			this.#run !== null ||
+			this.#waiting !== null;
 		this.#cancelAsked();
 		if (this.#rootSettling !== null) clearTimeout(this.#rootSettling);
+		this.#rootSettling = null;
+		this.#waiting = null;
 		this.#stop();
+		this.#follower.follow(null);
+	}
+
+	/** Follows the root and the open tabs again, with the results the last search found. */
+	wake(): void {
+		if (this.#disposed || this.#unsubscribe !== null) return;
+		this.#follower.follow(this.#found);
+		this.#followNewFiles();
+		this.#unsubscribe = this.#session.subscribe((event) => this.#follow(event));
+	}
+
+	/** Stops searching, replacing and following the root. */
+	dispose(): void {
+		if (this.#disposed) return;
+		this.rest();
+		this.#disposed = true;
 		this.#replacing?.abort();
 		this.#found = null;
-		this.#follower.follow(null);
 		this.#listeners.clear();
 	}
 
@@ -944,7 +977,8 @@ export class FileTextSearch {
 		if (this.#disposed) return;
 		const { groups } = this.#state;
 		this.#state = { ...state, replacement: this.#replacement(state.replace) };
-		if (state.groups !== groups) this.#follower.follow(this.#found);
+		// A replace that ends while the search rests follows nothing.
+		if (state.groups !== groups && this.#unsubscribe !== null) this.#follower.follow(this.#found);
 		for (const listener of this.#listeners) listener();
 	}
 }

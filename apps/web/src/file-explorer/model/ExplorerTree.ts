@@ -89,6 +89,11 @@ interface RootTree {
 	filtered: ExplorerTreeViewState | null;
 	/** A filtering find began and has not ended. */
 	finding: boolean;
+	/**
+	 * The key of the overlay's file last revealed here, which is not again as the Explorer comes back
+	 * to show: the person finds the tree where they left it.
+	 */
+	revealed: string | null;
 	/** Stops following the model, once the tree shows. */
 	unsubscribe: (() => void) | null;
 }
@@ -101,6 +106,8 @@ const CHANGE_DELAY_MILLISECONDS = 500;
  */
 const PROGRESS_DELAY_MILLISECONDS = 800;
 const RESTORE_PROGRESS_DELAY_MILLISECONDS = 1500;
+/** About what an entry listed takes of the window's memory, with its row. */
+const ENTRY_BYTES = 600;
 const LOADING: ExplorerTreeState = { kind: 'loading' };
 const NONE: ExplorerTreeState = { kind: 'none' };
 const RESOLVED: Promise<void> = Promise.resolve();
@@ -239,7 +246,10 @@ export class ExplorerTree implements ExplorerFindTree {
 	#progress = false;
 	#progressTimer: ReturnType<typeof setTimeout> | null = null;
 	readonly #reportUnreadable: (name: string, error: FileError) => void;
-	/** Whether the Explorer has shown its root's tree, an error or no directory since it opened. */
+	/**
+	 * Whether the Explorer has shown its root's tree as it is now, an error or no directory since it
+	 * opened or came back.
+	 */
 	#settled = false;
 	/**
 	 * The machine's first snapshot's, which hold for its listings until the session follows the
@@ -253,7 +263,8 @@ export class ExplorerTree implements ExplorerFindTree {
 	#stale = false;
 	#state: ExplorerTreeState = LOADING;
 	#timer: ReturnType<typeof setTimeout> | null = null;
-	readonly #unsubscribe: () => void;
+	/** Ends following the session; null while the tree rests. */
+	#unsubscribe: (() => void) | null;
 
 	constructor(options: ExplorerTreeOptions) {
 		this.#excludesGitIgnore = options.excludesGitIgnore ?? false;
@@ -289,6 +300,19 @@ export class ExplorerTree implements ExplorerFindTree {
 		}
 		const current = this.#current;
 		if (current !== null && current.filtered === null) this.#reload(current);
+	}
+
+	/** About how many bytes what it holds takes. */
+	get weight(): number {
+		return (this.#listings?.entries ?? 0) * ENTRY_BYTES;
+	}
+
+	/** Whether the folder it shows, if it shows any, is this root. */
+	isOf(root: FileRoot, rules: FilePathRules): boolean {
+		const state = this.#state;
+		if (state.kind === 'loading') return true;
+		if (state.kind === 'none' || root.state === 'none') return state.kind === root.state;
+		return filePathKey(state.root, rules) === filePathKey(root.path, rules);
 	}
 
 	/** Whether a filtering find runs in the shown tree, which Refresh Explorer waits for. */
@@ -391,6 +415,8 @@ export class ExplorerTree implements ExplorerFindTree {
 	 * through lists again.
 	 */
 	setActiveFile(path: string | null): void {
+		// A file opened anew after its tab closed is revealed anew.
+		if (path === null && this.#current !== null) this.#current.revealed = null;
 		const previous = this.#activeFile;
 		this.#activeFile = path;
 		const listings = this.#listings;
@@ -428,8 +454,9 @@ export class ExplorerTree implements ExplorerFindTree {
 	 * row holds the focus and the only selection already, the folders above it expand one after
 	 * another, the view scrolls the row to its middle unless it shows already, and the row takes the
 	 * focus and the selection. A file at or below a folder `explorer.autoRevealExclude` names stays as
-	 * it is. A reveal asked while no tree shows waits for one; another root ends it, and so does the
-	 * next reveal.
+	 * it is, and so does the file revealed last, which leaves the person where they went since. A
+	 * reveal asked while no tree shows waits for one; another root ends it, and so does the next
+	 * reveal.
 	 */
 	revealFile(path: string, signal: AbortSignal): void {
 		this.#askReveal({ automatic: true, path, signal });
@@ -582,27 +609,50 @@ export class ExplorerTree implements ExplorerFindTree {
 		model.setSelection([key]);
 	}
 
-	dispose(): void {
-		if (this.#disposed) return;
-		this.#disposed = true;
-		this.#saveExpansion();
+	/**
+	 * Stands still until `wake`, as while no view shows it: what it shows stays as it is, and it
+	 * follows nothing and has the machine keep no folder loaded.
+	 */
+	rest(): void {
+		if (this.#disposed || this.#unsubscribe === null) return;
 		this.#unsubscribe();
+		this.#unsubscribe = null;
+		this.#saveExpansion();
 		if (this.#timer !== null) clearTimeout(this.#timer);
 		this.#timer = null;
-		if (this.#progressTimer !== null) clearTimeout(this.#progressTimer);
-		this.#progressTimer = null;
 		this.#due.clear();
+		if (this.#pending !== null) {
+			// The root moved, and the rows shown meanwhile are of the folder it left.
+			this.#cancelPending();
+			this.#drop();
+			this.#setState(LOADING);
+		}
+		this.#noteBusy(false);
+		const current = this.#current;
+		if (current !== null) this.#memory.rememberView(current.key, viewOf(current));
+		this.#listings?.rest((key) => current?.source.reads(key) === true);
+	}
+
+	/** Follows the files again, and lists every loaded folder again behind what it shows of them. */
+	wake(): void {
+		if (this.#disposed || this.#unsubscribe !== null) return;
+		// Nothing told it what changed meanwhile.
+		this.#stale = true;
+		this.#settled = false;
+		this.#listings?.wake();
+		this.#unsubscribe = this.#session.subscribe((event) => this.#follow(event));
+	}
+
+	dispose(): void {
+		if (this.#disposed) return;
+		this.rest();
+		this.#disposed = true;
 		this.#listeners.clear();
 		this.#pendingReveal = null;
 		const current = this.#current;
-		if (current !== null) this.#memory.rememberView(current.key, viewOf(current));
-		for (const tree of [this.#current, this.#pending]) {
-			if (tree === null) continue;
-			tree.unsubscribe?.();
-			tree.model.dispose();
-		}
 		this.#current = null;
-		this.#pending = null;
+		current?.unsubscribe?.();
+		current?.model.dispose();
 		this.#listings?.releaseAll();
 	}
 
@@ -708,6 +758,7 @@ export class ExplorerTree implements ExplorerFindTree {
 			key,
 			model,
 			previousRoot: restore.previousRoot,
+			revealed: null,
 			root,
 			rules,
 			source,
@@ -773,6 +824,8 @@ export class ExplorerTree implements ExplorerFindTree {
 
 	/** Lists again the folders a tree drew from listings that may lack changes. */
 	#relistOutdated(tree: RootTree): void {
+		// A tree at rest lists them all again as it wakes.
+		if (this.#unsubscribe === null) return;
 		const listings = this.#listings;
 		const outdated = tree.source.takeOutdated();
 		if (listings === null || outdated.length === 0) return;
@@ -794,11 +847,14 @@ export class ExplorerTree implements ExplorerFindTree {
 	#reload(tree: RootTree): void {
 		const listings = this.#listings;
 		if (listings !== null) {
+			// The folders that waited to list again do with the others.
+			tree.source.takeOutdated();
 			for (const key of tree.source.readFolders()) listings.invalidate(key);
 		}
 		tree.model.refresh(null, { recursive: true }).then(
 			() => {
 				if (this.#current !== tree) return;
+				this.#settled = true;
 				if (this.#state.kind === 'tree' && this.#state.model === tree.model) return;
 				this.#setState(shownTree(tree));
 			},
@@ -914,7 +970,7 @@ export class ExplorerTree implements ExplorerFindTree {
 
 	/** Lists a folder the shown tree read again, once changes have gathered. */
 	#schedule(key: string): void {
-		if (this.#current?.source.reads(key) !== true) return;
+		if (this.#unsubscribe === null || this.#current?.source.reads(key) !== true) return;
 		this.#due.add(key);
 		this.#timer ??= setTimeout(() => this.#flush(), CHANGE_DELAY_MILLISECONDS);
 	}
@@ -986,7 +1042,11 @@ export class ExplorerTree implements ExplorerFindTree {
 		if (signal?.aborted === true || !isBelow(root, path, rules)) return;
 		const folders = foldersBetween(root, path, rules);
 		if (automatic) {
-			if (model.focus === key && model.selection.size === 1 && model.selection.has(key)) return;
+			if (tree.revealed === key) return;
+			if (model.focus === key && model.selection.size === 1 && model.selection.has(key)) {
+				tree.revealed = key;
+				return;
+			}
 			if ([...folders, path].some((each) => AUTO_REVEAL_EXCLUDED.has(filePathName(each, rules)))) {
 				return;
 			}
@@ -998,6 +1058,7 @@ export class ExplorerTree implements ExplorerFindTree {
 			await model.expand(filePathKey(folder, rules)).catch(() => undefined);
 		}
 		if (over() || model.indexOf(key) < 0) return;
+		if (automatic) tree.revealed = key;
 		model.reveal(key, { onlyOutOfSight: true, relativeTop: 0.5 });
 		model.setFocus(key);
 		model.setSelection([key]);

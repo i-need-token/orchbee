@@ -215,6 +215,8 @@ interface WorkbenchFileBarGitSession {
 /** The Search view's part of the window, from the File Bar's chunk. */
 interface WorkbenchFileBarSearch {
 	readonly createViews: FileBarModule['createSearchViews'];
+	/** The session's files; null while nothing says that they are where they were. */
+	readonly files: FileBarPlace['files'] | null;
 	/** The session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
 }
@@ -1172,7 +1174,10 @@ export function useWorkbenchFileBar({
 		onLayoutChanged,
 		position,
 		revealInExplorer,
-		search: loaded === null ? null : { createViews: loaded.createSearchViews, session },
+		search:
+			loaded === null
+				? null
+				: { createViews: loaded.createSearchViews, files: place?.files ?? null, session },
 		showSourceControl,
 		surface: { element, standIn },
 		toggle: toggleView,

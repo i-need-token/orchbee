@@ -21,6 +21,7 @@ import { useTimelineModel } from './hooks/useTimelineModel';
 import { useTimelineSources } from './hooks/useTimelineSources';
 import type { LocalHistoryCommands } from './local-history/LocalHistoryCommands';
 import type { TimelineFilterStorage } from './model/timeline-filter-storage';
+import type { TimelineMemory } from './model/TimelineMemory';
 import type { FileTimelineFocus } from './types/file-timeline-focus';
 import type { TimelineFollowing, TimelineSource } from './types/timeline';
 import { timelineMessageText } from './utils/timelineMessageText';
@@ -39,6 +40,8 @@ interface FileTimelineProps {
 	readonly hasRepositories: boolean;
 	/** The window's commands on local history entries. */
 	readonly localHistory: LocalHistoryCommands;
+	/** What the timeline of the session's files keeps while no view shows it; null without a session. */
+	readonly memory: TimelineMemory | null;
 	/** Opens a file or a change in the file overlay, where the items open. */
 	readonly openFile: FileOverlayOpenFile;
 	/** Which platform's keys the list answers to. */
@@ -78,6 +81,7 @@ export function FileTimeline({
 	following,
 	hasRepositories,
 	localHistory,
+	memory,
 	openFile,
 	platform,
 	ref,
@@ -97,7 +101,7 @@ export function FileTimeline({
 	const sources = useTimelineSources(session, localHistory, others);
 	const { model, state, toggleSource } = useTimelineModel({
 		following,
-		session,
+		memory,
 		shown: shown && !collapsed,
 		sources,
 		storage,
@@ -173,7 +177,7 @@ export function FileTimeline({
 			</ViewSectionHeader>
 			{collapsed || model === null || state === null || session === null ? null : (
 				<div className={styles['body']}>
-					{state.loading ? <ViewProgress label={title} /> : null}
+					{state.loading ? <ViewProgress label={title} late={message === null} /> : null}
 					<TimelineTree
 						commands={commands}
 						model={model}

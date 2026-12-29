@@ -1,5 +1,6 @@
 import type { IntlShape } from '@orchbee/i18n';
 
+import { ExplorerPlaces, type ExplorerPlace } from '../file-explorer';
 import {
 	filePathKey,
 	type FilePathRules,
@@ -10,13 +11,24 @@ import {
 	type FileSessionRegistry,
 	type FileWorkspaceSession,
 } from '../file-session';
+import { TimelineMemory } from '../file-timeline';
 import { SourceControlPlaces, type SourceControlPlace } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 
+/** A session's files in one place; others stand for them once they are found in another. */
+interface FileBarFiles {
+	/** Their root as it was last told; null before the first. */
+	readonly root: () => FileRoot | null;
+}
+
 /** What the File Bar's views show of one session's files. */
 export interface FileBarPlace {
+	readonly explorer: ExplorerPlace;
+	/** The files, by which the Search view knows whether its results are of them. */
+	readonly files: FileBarFiles;
 	readonly session: FileWorkspaceSession;
 	readonly sourceControl: SourceControlPlace;
+	readonly timeline: TimelineMemory;
 }
 
 export interface FileBarPlacesOptions {
@@ -71,6 +83,11 @@ function sameRoot(ground: FileBarGround, root: FileRoot): boolean {
 	return standsAt(ground, root.path);
 }
 
+/** About how many bytes what a place's views hold takes. */
+function weightOf({ explorer, sourceControl }: FileBarPlace): number {
+	return explorer.weight + sourceControl.weight;
+}
+
 /** Whether the ground's root is this folder. */
 function standsAt({ root, rules }: FileBarGround, folder: string): boolean {
 	return root.state !== 'none' && filePathKey(root.path, rules) === filePathKey(folder, rules);
@@ -91,6 +108,7 @@ function standsAt({ root, rules }: FileBarGround, folder: string): boolean {
  * terminal shown again after that waits until its root is told.
  */
 export class FileBarPlaces {
+	readonly #explorers: ExplorerPlaces;
 	/** By the terminal or the Workspace, the one shown longest ago first. */
 	readonly #kept = new Map<string, KeptPlace>();
 	readonly #listeners = new Set<() => void>();
@@ -100,6 +118,7 @@ export class FileBarPlaces {
 	#unsubscribe: (() => void) | null = null;
 
 	constructor({ intl, sessions, settings, storage }: FileBarPlacesOptions) {
+		this.#explorers = new ExplorerPlaces({ intl, settings, storage });
 		this.#sessions = sessions;
 		this.#sourceControl = new SourceControlPlaces({ intl, settings, storage });
 	}
@@ -184,7 +203,14 @@ export class FileBarPlaces {
 	}
 
 	#placeOver(session: FileWorkspaceSession): FileBarPlace {
-		return { session, sourceControl: this.#sourceControl.open(session) };
+		const id = session.terminal ?? session.workspaceId;
+		return {
+			explorer: this.#explorers.open(session),
+			files: { root: () => this.#kept.get(id)?.ground?.root ?? null },
+			session,
+			sourceControl: this.#sourceControl.open(session),
+			timeline: new TimelineMemory(),
+		};
 	}
 
 	/** Whether the files a place shows are those of its session, as far as anything says. */
@@ -249,13 +275,24 @@ export class FileBarPlaces {
 		if (event.root === null || rules === undefined) return;
 		if (kept.ground !== null && !sameRoot(kept.ground, event.root)) {
 			// A root that moves below the views takes them along, and one that moved unseen does not.
-			if (event.kind === 'update') kept.moved = true;
+			if (event.kind === 'update') this.#followRoot(kept, event.root, rules);
 			else this.#forget(kept);
 		}
 		kept.ground = { folder: this.#sessions.folderOf(kept.id), root: event.root, rules };
 		kept.told = true;
 		this.#endDoubt(kept);
 		this.#tell();
+	}
+
+	/** Has what no view shows start afresh, which would take the folder the root left for this one. */
+	#followRoot(kept: KeptPlace, root: FileRoot, rules: FilePathRules): void {
+		kept.moved = true;
+		const { explorer, sourceControl, timeline } = kept.place;
+		explorer.follow(root, rules);
+		timeline.forget();
+		if (sourceControl.model.awake || sourceControl.isOf(root, rules)) return;
+		sourceControl.forget(false);
+		kept.place = { ...kept.place, sourceControl: this.#sourceControl.open(kept.hold.session) };
 	}
 
 	/** The Session's Workspaces or terminals may have moved or gone. */
@@ -270,6 +307,7 @@ export class FileBarPlaces {
 	#forget(kept: KeptPlace): void {
 		const { session } = kept.hold;
 		this.#endDoubt(kept);
+		kept.place.explorer.dispose();
 		kept.place.sourceControl.forget(session.machine !== kept.machine);
 		kept.ground = null;
 		kept.machine = session.machine;
@@ -284,7 +322,7 @@ export class FileBarPlaces {
 		let bytes = 0;
 		for (const kept of [...this.#kept.values()].reverse()) {
 			if (kept === this.#shown) continue;
-			const { weight } = kept.place.sourceControl;
+			const weight = weightOf(kept.place);
 			const fits = places < REMEMBERED_PLACES && bytes + weight <= REMEMBERED_BYTES;
 			if (!fits || !this.#sessions.has(kept.id)) {
 				this.#drop(kept);
@@ -298,6 +336,7 @@ export class FileBarPlaces {
 	#drop(kept: KeptPlace): void {
 		this.#unfollow(kept);
 		this.#kept.delete(kept.id);
+		kept.place.explorer.dispose();
 		kept.place.sourceControl.dispose();
 		kept.hold.release();
 	}

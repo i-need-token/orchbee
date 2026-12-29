@@ -14,13 +14,7 @@ import {
 } from 'react';
 
 import type { FileOverlayOpenFile } from '../file-overlay';
-import type {
-	DesktopFileDownloads,
-	DesktopLocalFileHost,
-	FileRecordStorage,
-	FileResource,
-	FileWorkspaceSession,
-} from '../file-session';
+import type { DesktopFileDownloads, DesktopLocalFileHost, FileResource } from '../file-session';
 import { useScmPathDecorations } from '../source-control';
 import type { UserSettingsControl } from '../user-settings';
 import type { ViewSectionDisclosure, ViewSectionViews } from '../view-section';
@@ -55,6 +49,7 @@ import { ExplorerEdit } from './model/ExplorerEdit';
 import { ExplorerFileProgress } from './model/ExplorerFileProgress';
 import type { ExplorerItem } from './model/explorer-item';
 import type { ExplorerMenuTarget } from './model/explorer-menus';
+import type { ExplorerPlace } from './model/ExplorerPlace';
 import { ExplorerQuestions } from './model/ExplorerQuestions';
 import type { ExplorerFileEditors } from './types/explorer-file-editors';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
@@ -113,6 +108,8 @@ export interface FileExplorerProps {
 	readonly openGitGraph: ExplorerOpenGitGraph | null;
 	/** Shows and pins an item's timeline; null without one, which hides the command. */
 	readonly openTimeline: ExplorerOpenTimeline | null;
+	/** The files shown, with what the Explorer showed of them last; null while there are none. */
+	readonly place: ExplorerPlace | null;
 	/** Which platform's keys the tree answers to. */
 	readonly platform: KeyboardShortcutPlatform;
 	/** Receives what moves focus into the Explorer. */
@@ -126,8 +123,6 @@ export interface FileExplorerProps {
 	readonly returnToTerminal: () => void;
 	/** The latest ask of a command outside the Explorer, which takes it once; null before the first. */
 	readonly request: ExplorerRequest | null;
-	/** The active Workspace's file session; null while there is none to show. */
-	readonly session: FileWorkspaceSession | null;
 	/**
 	 * The user's settings, where Do not ask me again turns the trash's confirmation off; without them
 	 * each keeps its default.
@@ -135,8 +130,6 @@ export interface FileExplorerProps {
 	readonly settings: UserSettingsControl | undefined;
 	/** The keys that run an Action now, which the context menu shows beside its command. */
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
-	/** Where each Workspace's expanded folders are saved between runs; without it they are not. */
-	readonly storage?: FileRecordStorage | undefined;
 	/** The surface the tree stands on, which its sticky rows paint. */
 	readonly surface: VirtualTreeSurface;
 	/** Where the context menu's terminal commands open Tabs and type paths. */
@@ -197,20 +190,20 @@ export function FileExplorer({
 	openGitGraph,
 	openPressedFile,
 	openTimeline,
+	place,
 	platform,
 	ref,
 	reportActionOutcome,
 	request,
 	returnToTerminal,
-	session,
 	settings,
 	shortcutLabelForAction,
-	storage,
 	surface,
 	terminals,
 	views,
 }: FileExplorerProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const session = place?.session ?? null;
 	const rootReference = useRef<HTMLDivElement>(null);
 	const treeReference = useRef<HTMLDivElement>(null);
 	const [edit] = useState(() => new ExplorerEdit());
@@ -218,9 +211,8 @@ export function FileExplorer({
 	const [running] = useState(() => new ExplorerFileProgress());
 	const { filtering, progress, state, tree } = useExplorerTree({
 		notifications,
-		session,
+		place,
 		settings,
-		storage,
 	});
 	const find = useExplorerFind(tree, state, session);
 	const findOptions = useMemo(() => (find === null ? undefined : { provider: find }), [find]);

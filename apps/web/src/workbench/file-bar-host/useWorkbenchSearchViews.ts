@@ -17,17 +17,17 @@ export function useWorkbenchSearchViews(
 	{ fileOperations, openTexts, storage, workspaceIds }: UseWorkbenchSearchViewsOptions,
 ): SearchViews | null {
 	const create: FileBarModule['createSearchViews'] | null = search?.createViews ?? null;
+	const files = search?.files ?? null;
 	const session = search?.session ?? null;
 	const views = React.useMemo(
 		() => (create === null ? null : create({ fileOperations, openTexts, storage })),
 		[create, fileOperations, openTexts, storage],
 	);
-	// Before the paint, so the view never shows without its session's boxes.
+	// Before the paint, so the view never shows another session's boxes and results.
 	React.useLayoutEffect(() => {
-		if (views === null) return undefined;
-		views.follow(session);
-		return () => views.follow(null);
-	}, [session, views]);
+		views?.follow(session, files);
+	}, [files, session, views]);
+	React.useLayoutEffect(() => () => views?.clear(), [views]);
 	React.useEffect(() => {
 		views?.retain(workspaceIds);
 	}, [views, workspaceIds]);

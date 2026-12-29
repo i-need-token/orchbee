@@ -10,6 +10,7 @@ import type {
 } from '../types/timeline';
 import { timelineRows, type TimelineRow } from './timeline-rows';
 import { followedTimelineTarget, sameTimelineTarget } from './timeline-target';
+import type { TimelineMemory } from './TimelineMemory';
 import { TimelinePages } from './TimelinePages';
 
 /** VS Code's `timeline.pageSize`, which the pane's height and 22px rows set. */
@@ -43,12 +44,6 @@ export interface TimelineState {
 	readonly target: TimelineTarget | null;
 }
 
-/** What a Workspace's timeline keeps while the view shows another's. */
-export interface TimelineMemory {
-	/** The timeline pinned; null while it follows the active tab. */
-	pinned: TimelineTarget | null;
-}
-
 interface TimelineModelOptions {
 	readonly excluded: ReadonlySet<string>;
 	readonly memory: TimelineMemory;
@@ -58,13 +53,16 @@ interface TimelineRequest {
 	readonly controller: AbortController;
 	readonly limit: number;
 	readonly load: TimelineLoad;
+	/** Whether its answer takes the place of what the source has, which shows until then. */
+	readonly renews: boolean;
 }
 
 /**
  * VS Code's timeline pane without its drawing: the timeline of the active tab's file, or of a pinned
  * target, merged from its sources page by page. A source whose items change loads them again, at
- * least as many as show; while the section hides, nothing loads, and what changed meanwhile loads as
- * it shows again.
+ * least as many as show, which stay until then; while the section hides, nothing loads, and what
+ * changed meanwhile loads as it shows again. A timeline that was left shows again as it was, and
+ * loads again behind that.
  */
 export class TimelineModel {
 	readonly tree: VirtualTreeModel<string, TimelineTreeItem>;
@@ -76,6 +74,7 @@ export class TimelineModel {
 	#empty = true;
 	#excluded: ReadonlySet<string>;
 	#following: TimelineFollowing = { kind: 'none' };
+	readonly #left: TimelineMemory['left'];
 	readonly #listeners = new Set<() => void>();
 	#maximum = PAGE_SIZE;
 	readonly #memory: TimelineMemory;
@@ -94,6 +93,7 @@ export class TimelineModel {
 
 	constructor({ excluded, memory }: TimelineModelOptions) {
 		this.#excluded = excluded;
+		this.#left = memory.left;
 		this.#memory = memory;
 		this.#pinned = memory.pinned !== null;
 		this.#target = memory.pinned;
@@ -138,8 +138,8 @@ export class TimelineModel {
 		if (this.#disposed || shown === this.#shown) return;
 		this.#shown = shown;
 		if (!shown) return;
-		if (this.#pinned) this.#fill();
-		else this.#refollow();
+		if (!this.#pinned) this.#refollow();
+		else if (this.#pages.size > 0 || !this.#takeUp()) this.#fill();
 		this.#refresh();
 	}
 
@@ -195,6 +195,7 @@ export class TimelineModel {
 			(id) => !excluded.has(id) && !this.#pages.has(id) && !this.#pending.has(id),
 		);
 		if (missing.length > 0) this.#load(true, missing);
+		this.#fill();
 		this.#publish();
 	}
 
@@ -218,6 +219,7 @@ export class TimelineModel {
 
 	/** Ends its subscriptions and loads, after which it ignores what it is told. */
 	dispose(): void {
+		if (!this.#disposed) this.#keep();
 		this.#disposed = true;
 		for (const unsubscribe of this.#unsubscribe) unsubscribe();
 		this.#unsubscribe = [];
@@ -249,7 +251,10 @@ export class TimelineModel {
 			return;
 		}
 		if (this.#shown) this.#reload(source.id, pages);
-		else pages.stale = true;
+		else {
+			this.#cancel(source.id);
+			pages.stale = true;
+		}
 		this.#publish();
 	}
 
@@ -285,8 +290,39 @@ export class TimelineModel {
 	}
 
 	#setTarget(target: TimelineTarget | null): void {
+		this.#keep();
 		this.#target = target;
-		this.#load(true);
+		this.#clear(true);
+		if (!this.#shown || !this.#takeUp()) this.#load(true);
+	}
+
+	/** Keeps what was read of the target for the way back to it. */
+	#keep(): void {
+		if (this.#target === null || this.#count === 0) return;
+		this.#left.keep(this.#target, {
+			maximum: this.#maximum,
+			pages: new Map(this.#pages),
+			view: this.tree.viewState(),
+		});
+	}
+
+	/**
+	 * Shows what was read of the target as it was left, where the list was, and loads it again behind
+	 * that; false where nothing was.
+	 */
+	#takeUp(): boolean {
+		const left = this.#target === null ? null : this.#left.take(this.#target);
+		if (left === null) return false;
+		for (const [id, pages] of left.pages) {
+			if (!this.#available.has(id)) continue;
+			pages.stale = true;
+			this.#pages.set(id, pages);
+		}
+		this.#maximum = left.maximum;
+		this.#fill();
+		this.#refresh();
+		void this.tree.restoreViewState(left.view);
+		return true;
 	}
 
 	/** Loads the sources whose items are missing or stale. */
@@ -343,25 +379,34 @@ export class TimelineModel {
 		const load = next ?? source.load(target);
 		if (load === null) return false;
 		this.#cancel(id);
+		const asked = pending?.limit ?? 0;
 		const request: TimelineRequest = {
 			controller: new AbortController(),
-			limit: limit + (pending?.limit ?? 0),
+			// What the request before was to add comes too, or as much as it was to bring again.
+			limit: pending?.renews === true ? Math.max(limit, asked) : limit + asked,
 			load,
+			renews: reset && pages !== undefined,
 		};
 		this.#pending.set(id, request);
 		void this.#run(id, request);
 		return true;
 	}
 
-	/** Asks a source for its first items again, at least as many as it has shown. */
+	/**
+	 * Asks a source for its first items again, at least as many as it has shown, which stay until the
+	 * answer takes their place.
+	 */
 	#reload(id: string, pages: TimelinePages): void {
-		this.#pages.delete(id);
-		this.#loadSource(id, true, Math.max(pages.items.length, PAGE_SIZE));
+		pages.stale = !this.#loadSource(id, true, Math.max(pages.items.length, PAGE_SIZE));
 	}
 
 	#cancel(id: string): void {
-		this.#pending.get(id)?.controller.abort();
+		const pending = this.#pending.get(id);
+		if (pending === undefined) return;
+		pending.controller.abort();
 		this.#pending.delete(id);
+		const pages = this.#pages.get(id);
+		if (pending.renews && pages !== undefined) pages.stale = true;
 	}
 
 	#cancelAll(): void {
@@ -380,12 +425,13 @@ export class TimelineModel {
 		this.#pending.delete(id);
 		if (page === null) {
 			// What it had before a change goes, and nothing shows as loading any more.
+			if (request.renews) this.#pages.delete(id);
 			this.#pendingRefresh = true;
 			if (this.#pending.size === 0) this.#refresh();
 			this.#publish();
 			return;
 		}
-		const pages = this.#pages.get(id);
+		const pages = request.renews ? undefined : this.#pages.get(id);
 		if (pages === undefined) this.#pages.set(id, new TimelinePages(page));
 		const updated = pages === undefined || pages.add(page);
 		if (updated) this.#pendingRefresh = true;
@@ -406,7 +452,7 @@ export class TimelineModel {
 		}
 		const { count, rows } = timelineRows({
 			excluded: this.#excluded,
-			loading: this.#pending.size > 0,
+			loading: [...this.#pending.values()].some(({ renews }) => !renews),
 			maximum: this.#maximum,
 			now: Date.now(),
 			pages: this.#target === null ? new Map() : this.#pages,

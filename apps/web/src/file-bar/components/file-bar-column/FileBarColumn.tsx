@@ -212,11 +212,11 @@ export function FileBarColumn({
 							openEditorsRequest={openEditorsRequest}
 							openExternal={openExternal}
 							openFile={openFile}
+							place={place}
 							platform={platform}
 							ref={explorerReference}
 							reportActionOutcome={reportActionOutcome}
 							returnToTerminal={returnToTerminal}
-							session={session}
 							settings={settings}
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'explorer'}

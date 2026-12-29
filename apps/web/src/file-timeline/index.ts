@@ -3,6 +3,7 @@ export { registerLocalHistoryActions } from './actions/registerLocalHistoryActio
 export { GIT_HISTORY_SOURCE_ID } from './constants/timeline-sources';
 export { LocalHistoryCommands } from './local-history/LocalHistoryCommands';
 export { timelineTime } from './model/timeline-time';
+export { TimelineMemory } from './model/TimelineMemory';
 export type { FileTimelineFocus } from './types/file-timeline-focus';
 export type {
 	LocalHistoryNotifications,

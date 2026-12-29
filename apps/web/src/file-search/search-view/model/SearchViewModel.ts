@@ -83,8 +83,8 @@ function provideReplacePreviews(
 /**
  * What the Search view shows of one Workspace's session: its search, the results' tree and its layout,
  * whether the details show and what its boxes held before, with the replace previews its replacements
- * reach. It lives as long as the File Bar holds the session, so hiding the File Bar keeps all of it, as VS Code
- * keeps its view. What the boxes hold joins their histories as VS Code's does: the replace box's once
+ * reach. Hiding the File Bar keeps all of it, as VS Code keeps its view, and so does showing another
+ * session's files, while which it rests. What the boxes hold joins their histories as VS Code's does: the replace box's once
  * it stays as it is, the others' once no search has started for a while.
  */
 export class SearchViewModel {
@@ -94,12 +94,14 @@ export class SearchViewModel {
 	readonly tree: SearchResultsTree;
 	readonly #changed: () => void;
 	readonly #listeners = new Set<() => void>();
-	readonly #stopPreviews: (() => void) | null;
+	/** Gives the replace previews what it would replace, until the returned function is called. */
+	readonly #preview: () => () => void;
 	#detailsShown: boolean;
 	/** The search as it was last followed. */
 	#followed: TextSearchState;
 	#replaced: ReturnType<typeof setTimeout> | undefined;
 	#searched: ReturnType<typeof setTimeout> | undefined;
+	#stopPreviews: () => void;
 
 	constructor({
 		changed,
@@ -130,9 +132,11 @@ export class SearchViewModel {
 		this.#followed = this.search.state;
 		this.search.subscribe(() => this.#follow());
 		this.tree = new SearchResultsTree(this.search, boxes.layout);
-		this.#stopPreviews = this.search.replaces
-			? provideReplacePreviews(this.search, fileOperations.previews(workspaceId))
-			: null;
+		this.#preview = () =>
+			this.search.replaces
+				? provideReplacePreviews(this.search, fileOperations.previews(workspaceId))
+				: () => undefined;
+		this.#stopPreviews = this.#preview();
 	}
 
 	get boxes(): SearchViewBoxes {
@@ -177,10 +181,24 @@ export class SearchViewModel {
 		};
 	};
 
+	/** Stands still until `wake`, with its results as they are. */
+	rest(): void {
+		clearTimeout(this.#replaced);
+		clearTimeout(this.#searched);
+		this.#stopPreviews();
+		this.search.rest();
+	}
+
+	/** Follows its session again. */
+	wake(): void {
+		this.search.wake();
+		this.#stopPreviews = this.#preview();
+	}
+
 	dispose(): void {
 		clearTimeout(this.#replaced);
 		clearTimeout(this.#searched);
-		this.#stopPreviews?.();
+		this.#stopPreviews();
 		this.tree.dispose();
 		this.search.dispose();
 		this.#listeners.clear();

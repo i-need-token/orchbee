@@ -13,7 +13,7 @@ import {
 	type FileExplorerProps,
 } from '../../../file-explorer';
 import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../../file-overlay';
-import type { FileResource, FileWorkspaceSession } from '../../../file-session';
+import type { FileResource } from '../../../file-session';
 import { FileTimeline, type FileTimelineFocus } from '../../../file-timeline';
 import { GIT_GRAPH_ACTION_IDS } from '../../../git-graph-actions';
 import {
@@ -27,6 +27,7 @@ import { useScmTimeline } from '../../../source-control';
 import { ViewSectionSash, type ViewSectionToggle } from '../../../view-section';
 import type { FileBarColumnProps } from '../../file-bar-contract';
 import type { ExplorerSectionsState } from '../../file-bar-explorer-sections-storage';
+import type { FileBarPlace } from '../../FileBarPlaces';
 import { useAfterRender } from './hooks/useAfterRender';
 import { useExplorerSections } from './hooks/useExplorerSections';
 import { useSectionResize } from './hooks/useSectionResize';
@@ -62,10 +63,10 @@ interface FileBarExplorerViewProps extends Pick<
 > {
 	/** Git's decorations of the session's files, which the open editors show; null without a session. */
 	readonly gitDecorations: FileOverlayGitDecorations | null;
+	/** What the view shows of the files; null while there are none to show. */
+	readonly place: FileBarPlace | null;
 	/** Receives what moves the keys into the view, and its sections. */
 	readonly ref?: React.Ref<FileBarExplorerFocus> | undefined;
-	/** The session of the files shown; null while there are none to show. */
-	readonly session: FileWorkspaceSession | null;
 	/** Whether the column shows this view. */
 	readonly shown: boolean;
 }
@@ -100,11 +101,11 @@ export function FileBarExplorerView({
 	openEditorsRequest,
 	openExternal,
 	openFile,
+	place,
 	platform,
 	ref,
 	reportActionOutcome,
 	returnToTerminal,
-	session,
 	settings,
 	shortcutLabelForAction,
 	shown,
@@ -114,6 +115,7 @@ export function FileBarExplorerView({
 	timelineFollowing,
 }: FileBarExplorerViewProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const session = place?.session ?? null;
 	const rootReference = React.useRef<HTMLDivElement>(null);
 	const openEditorsReference = React.useRef<OpenEditorsFocus>(null);
 	const explorerReference = React.useRef<FileExplorerFocus>(null);
@@ -321,15 +323,14 @@ export function FileBarExplorerView({
 					openGitGraph={session?.capabilities.has('files-graph') === true ? openGitGraph : null}
 					openPressedFile={openPressedFile}
 					openTimeline={hasTimeline ? openTimeline : null}
+					place={place?.explorer ?? null}
 					platform={platform}
 					ref={explorerReference}
 					reportActionOutcome={reportActionOutcome}
 					request={explorerRequest}
 					returnToTerminal={returnToTerminal}
-					session={session}
 					settings={settings}
 					shortcutLabelForAction={shortcutLabelForAction}
-					storage={storage}
 					surface={surface}
 					terminals={terminals}
 					views={viewsOf('folders')}
@@ -364,6 +365,7 @@ export function FileBarExplorerView({
 						following={timelineFollowing}
 						hasRepositories={git.hasRepositories}
 						localHistory={localHistory}
+						memory={place?.timeline ?? null}
 						openFile={openFile}
 						platform={platform}
 						ref={timelineReference}
