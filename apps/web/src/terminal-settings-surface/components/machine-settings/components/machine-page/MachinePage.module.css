@@ -7,6 +7,7 @@
 .name {
 	inline-size: var(--ob-ref-container-3xs);
 	max-inline-size: 100%;
+	color: var(--ob-comp-machine-color);
 }
 
 .confirm {

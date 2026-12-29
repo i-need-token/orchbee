@@ -175,8 +175,6 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.machines.manage': 'Manage',
 	'terminal.settings.page.machines.name.label': 'Name',
 	'terminal.settings.page.machines.name.description': 'Shown on its Workspaces and in commands.',
-	'terminal.settings.page.machines.color.label': 'Color',
-	'terminal.settings.page.machines.color.description': 'Its name is shown in this color.',
 	'terminal.settings.page.machines.updates.label': 'Updates',
 	'terminal.settings.page.machines.updates.managed': 'Automatic',
 	'terminal.settings.page.machines.updates.manual': 'Manual',

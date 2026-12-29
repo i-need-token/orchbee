@@ -180,8 +180,6 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.machines.name.label': '名前',
 	'terminal.settings.page.machines.name.description':
 		'このマシンのワークスペースとコマンドに表示されます。',
-	'terminal.settings.page.machines.color.label': '色',
-	'terminal.settings.page.machines.color.description': 'マシン名はこの色で表示されます。',
 	'terminal.settings.page.machines.updates.label': '更新',
 	'terminal.settings.page.machines.updates.managed': '自動',
 	'terminal.settings.page.machines.updates.manual': '手動',

@@ -3,7 +3,12 @@ import { Button, Input } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { ColorPickerButton, useColorPickerMessages } from '../../../../../color-picker';
-import { machineSwatchColor, parseMachineCustomColor } from '../../../../../machine-color';
+import {
+	machineColorValue,
+	machineSwatchColor,
+	parseMachineCustomColor,
+	type MachineColor,
+} from '../../../../../machine-color';
 import type {
 	TerminalSettingsMachine,
 	TerminalSettingsMachineUpdates,
@@ -28,7 +33,7 @@ interface MachinePageProps {
 }
 
 /**
- * A saved machine's page, as the TUI's: its name, color, updates, address, status with its one
+ * A saved machine's page, as the TUI's: its name and color, updates, address, status with its one
  * action, what it has free while connected, its saved password, then removing it. Nothing changes
  * on a machine that the Session releases for its removal.
  */
@@ -39,7 +44,6 @@ export function MachinePage({
 	passwords,
 }: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const colorMessages = useColorPickerMessages();
 	const idle = machine.removing !== true;
 	const id = machine.machine;
 	const action =
@@ -50,22 +54,6 @@ export function MachinePage({
 		<>
 			<SettingsGroup>
 				<NameRow machine={machine} machines={machines} />
-				<SettingsRow
-					description={intl.formatMessage(messages.pageMachinesColorDescription)}
-					label={intl.formatMessage(messages.pageMachinesColorLabel)}
-					query=''
-				>
-					<ColorPickerButton
-						color={machineSwatchColor(machine.color)}
-						disabled={!idle}
-						messages={colorMessages}
-						onSettledColor={(picked) => {
-							const color = parseMachineCustomColor(picked);
-							if (color === null || color === machine.color) return;
-							machines.request({ act: 'set-color', color, machine: id });
-						}}
-					/>
-				</SettingsRow>
 				<UpdatesRow disabled={!idle} machine={machine} machines={machines} />
 				<SettingsRow
 					description={intl.formatMessage(messages.pageMachinesAddressDescription)}
@@ -174,9 +162,20 @@ function UpdatesRow({
 	);
 }
 
-/** The name field: Enter or leaving it renames the machine; Escape puts the saved name back. */
+/**
+ * The name with its color before it, in which the field writes it, as every place that shows the
+ * machine does; a color being picked shows there at once. Enter or leaving the field renames the
+ * machine; Escape puts the saved name back.
+ */
 function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const colorMessages = useColorPickerMessages();
+	// A color being picked shows until the machine's own moves on from the one it was picked over.
+	const [picked, setPicked] = React.useState<{
+		readonly color: MachineColor;
+		readonly over: MachineColor;
+	} | null>(null);
+	const color = picked !== null && picked.over === machine.color ? picked.color : machine.color;
 	const label = intl.formatMessage(messages.pageMachinesNameLabel);
 	const [draft, setDraft] = React.useState(machine.label);
 	const [saved, setSaved] = React.useState(machine.label);
@@ -199,12 +198,27 @@ function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): Re
 			label={label}
 			query=''
 		>
+			<ColorPickerButton
+				color={machineSwatchColor(machine.color)}
+				disabled={machine.removing === true}
+				messages={colorMessages}
+				onColor={(next) => {
+					const shown = parseMachineCustomColor(next);
+					if (shown !== null) setPicked({ color: shown, over: machine.color });
+				}}
+				onSettledColor={(next) => {
+					const settled = parseMachineCustomColor(next);
+					if (settled === null || settled === machine.color) return;
+					machines.request({ act: 'set-color', color: settled, machine: machine.machine });
+				}}
+			/>
 			<Input
 				aria-label={label}
 				className={styles['name']}
 				disabled={machine.removing === true}
 				size='sm'
 				spellCheck={false}
+				style={{ '--ob-comp-machine-color': machineColorValue(color) }}
 				value={draft}
 				onBlur={commit}
 				onChange={(event) => {

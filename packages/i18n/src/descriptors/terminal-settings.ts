@@ -189,8 +189,6 @@ export const terminalSettingsMessages = defineMessages({
 	pageMachinesManage: message('terminal.settings.page.machines.manage'),
 	pageMachinesNameLabel: message('terminal.settings.page.machines.name.label'),
 	pageMachinesNameDescription: message('terminal.settings.page.machines.name.description'),
-	pageMachinesColorLabel: message('terminal.settings.page.machines.color.label'),
-	pageMachinesColorDescription: message('terminal.settings.page.machines.color.description'),
 	pageMachinesUpdatesLabel: message('terminal.settings.page.machines.updates.label'),
 	pageMachinesUpdatesManaged: message('terminal.settings.page.machines.updates.managed'),
 	pageMachinesUpdatesManual: message('terminal.settings.page.machines.updates.manual'),

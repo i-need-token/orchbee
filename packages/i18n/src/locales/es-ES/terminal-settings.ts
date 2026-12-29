@@ -180,8 +180,6 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.machines.name.label': 'Nombre',
 	'terminal.settings.page.machines.name.description':
 		'Se muestra en sus espacios de trabajo y en los comandos.',
-	'terminal.settings.page.machines.color.label': 'Color',
-	'terminal.settings.page.machines.color.description': 'Su nombre se muestra en este color.',
 	'terminal.settings.page.machines.updates.label': 'Actualizaciones',
 	'terminal.settings.page.machines.updates.managed': 'Automáticas',
 	'terminal.settings.page.machines.updates.manual': 'Manuales',

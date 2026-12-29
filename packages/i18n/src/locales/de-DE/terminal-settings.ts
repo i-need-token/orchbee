@@ -182,8 +182,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.machines.name.label': 'Name',
 	'terminal.settings.page.machines.name.description':
 		'Wird an ihren Arbeitsbereichen und in Befehlen angezeigt.',
-	'terminal.settings.page.machines.color.label': 'Farbe',
-	'terminal.settings.page.machines.color.description': 'Ihr Name wird in dieser Farbe angezeigt.',
 	'terminal.settings.page.machines.updates.label': 'Updates',
 	'terminal.settings.page.machines.updates.managed': 'Automatisch',
 	'terminal.settings.page.machines.updates.manual': 'Manuell',

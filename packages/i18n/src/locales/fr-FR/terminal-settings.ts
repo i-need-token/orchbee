@@ -181,8 +181,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.machines.name.label': 'Nom',
 	'terminal.settings.page.machines.name.description':
 		'Affiché sur ses espaces de travail et dans les commandes.',
-	'terminal.settings.page.machines.color.label': 'Couleur',
-	'terminal.settings.page.machines.color.description': 'Son nom s’affiche dans cette couleur.',
 	'terminal.settings.page.machines.updates.label': 'Mises à jour',
 	'terminal.settings.page.machines.updates.managed': 'Automatiques',
 	'terminal.settings.page.machines.updates.manual': 'Manuelles',

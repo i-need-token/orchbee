@@ -170,8 +170,6 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.machines.manage': '管理',
 	'terminal.settings.page.machines.name.label': '名称',
 	'terminal.settings.page.machines.name.description': '显示在它的工作区上和命令里。',
-	'terminal.settings.page.machines.color.label': '颜色',
-	'terminal.settings.page.machines.color.description': '机器名称以该颜色显示。',
 	'terminal.settings.page.machines.updates.label': '更新',
 	'terminal.settings.page.machines.updates.managed': '自动',
 	'terminal.settings.page.machines.updates.manual': '手动',

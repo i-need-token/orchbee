@@ -180,8 +180,6 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.machines.name.label': 'Nome',
 	'terminal.settings.page.machines.name.description':
 		'Mostrado nos respetivos espaços de trabalho e nos comandos.',
-	'terminal.settings.page.machines.color.label': 'Cor',
-	'terminal.settings.page.machines.color.description': 'O nome é mostrado nesta cor.',
 	'terminal.settings.page.machines.updates.label': 'Atualizações',
 	'terminal.settings.page.machines.updates.managed': 'Automáticas',
 	'terminal.settings.page.machines.updates.manual': 'Manuais',

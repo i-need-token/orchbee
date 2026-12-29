@@ -176,8 +176,6 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.machines.manage': '관리',
 	'terminal.settings.page.machines.name.label': '이름',
 	'terminal.settings.page.machines.name.description': '이 머신의 작업 영역과 명령에 표시됩니다.',
-	'terminal.settings.page.machines.color.label': '색',
-	'terminal.settings.page.machines.color.description': '이름이 이 색으로 표시됩니다.',
 	'terminal.settings.page.machines.updates.label': '업데이트',
 	'terminal.settings.page.machines.updates.managed': '자동',
 	'terminal.settings.page.machines.updates.manual': '수동',

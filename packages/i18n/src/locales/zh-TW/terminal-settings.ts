@@ -169,8 +169,6 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.machines.manage': '管理',
 	'terminal.settings.page.machines.name.label': '名稱',
 	'terminal.settings.page.machines.name.description': '顯示在它的工作區上和命令中。',
-	'terminal.settings.page.machines.color.label': '色彩',
-	'terminal.settings.page.machines.color.description': '它的名稱會以此色彩顯示。',
 	'terminal.settings.page.machines.updates.label': '更新',
 	'terminal.settings.page.machines.updates.managed': '自動',
 	'terminal.settings.page.machines.updates.manual': '手動',
