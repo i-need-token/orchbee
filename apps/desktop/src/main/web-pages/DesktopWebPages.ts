@@ -35,6 +35,8 @@ import {
 	pagePartition,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { openFileOutside } from './openFileOutside';
+import { isFileAddress } from './page-files';
 import { pageMenuRows } from './pageMenuRows';
 
 type LayoutMessage = Extract<
@@ -238,7 +240,10 @@ export class DesktopWebPages {
 				menus.open(
 					pageMenuRows(menus, surface, params, {
 						...addresses,
-						openInSystemBrowser: openExternal,
+						openInSystemBrowser: (url) => {
+							if (isFileAddress(url)) void openFileOutside(url, recordEvent);
+							else openExternal(url);
+						},
 					}),
 					params,
 					surface.view.getBounds(),
@@ -564,6 +569,9 @@ export class DesktopWebPages {
 				return;
 			case 'desktop-web-page-navigation-requested':
 				page.navigate(message.navigation);
+				return;
+			case 'desktop-web-page-file-open-requested':
+				page.openFileOutside();
 				return;
 			case 'desktop-web-page-zoom-requested':
 				page.zoom(message.zoom);

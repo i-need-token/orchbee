@@ -1,6 +1,7 @@
 import type { Input, MouseInputEvent, WebContents } from 'electron';
 import { z } from 'zod';
 
+import { keptFileAddress } from './page-files';
 import type { PageDebugger } from './PageDebugger';
 
 /** What a selection holds in the page, let go of once it ends. */
@@ -218,6 +219,7 @@ function oneLine(text: string, limit: number): string {
 function pickAddress(url: string): string | null {
 	if (!URL.canParse(url)) return null;
 	const parsed = new URL(url);
+	if (parsed.protocol === 'file:') return keptFileAddress(`file://${parsed.pathname}`) ?? null;
 	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
 	const address = `${parsed.origin}${parsed.pathname}`;
 	return address.length <= MAXIMUM_ADDRESS_LENGTH ? address : parsed.origin;

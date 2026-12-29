@@ -13,10 +13,6 @@ export interface PageMenuAddresses {
 	readonly reachableHere: (url: string) => boolean;
 }
 
-function isWebAddress(address: string): boolean {
-	return /^https?:/u.test(address);
-}
-
 /**
  * What a right click in a page offers, as a browser does: for the link, the image or the text it was
  * on, else for the page itself, and always to inspect what is there.
@@ -28,7 +24,9 @@ export function pageMenuRows(
 	{ openInNewTab, openInSystemBrowser, reachableHere }: PageMenuAddresses,
 ): readonly ContextMenuRows[] {
 	const { hasImageContents, linkURL, srcURL, x, y } = params;
-	const link = isWebAddress(linkURL)
+	const opens = (address: string): boolean =>
+		/^https?:/u.test(address) || surface.linked(address) !== undefined;
+	const link = opens(linkURL)
 		? [
 				menus.row(webPageMessages.openLinkInNewTab, () => openInNewTab(linkURL)),
 				menus.row(webPageMessages.openLinkInSystemBrowser, () => openInSystemBrowser(linkURL), {
@@ -39,11 +37,11 @@ export function pageMenuRows(
 		: [];
 	const image = hasImageContents
 		? [
-				...(isWebAddress(srcURL)
+				...(opens(srcURL)
 					? [menus.row(webPageMessages.openImageInNewTab, () => openInNewTab(srcURL))]
 					: []),
 				menus.row(webPageMessages.copyImage, () => surface.contents.copyImageAt(x, y)),
-				...(isWebAddress(srcURL)
+				...(opens(srcURL)
 					? [menus.row(webPageMessages.copyImageUrl, () => clipboard.writeText(srcURL))]
 					: []),
 			]

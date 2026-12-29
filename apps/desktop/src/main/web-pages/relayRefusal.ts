@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { mayNavigate } from './mayNavigate';
+import type { PageFrame } from './page-files';
 
 /**
  * The protocol domains a debug connection's program uses on its page: the page's documents, scripts,
@@ -81,6 +82,7 @@ const PAGE_TARGET_COMMANDS = new Set([
 	'Target.setAutoAttach',
 ]);
 
+const ContinueSchema = z.object({ url: z.string().optional() });
 const CookiesSchema = z.object({ urls: z.unknown().optional() });
 const DragSchema = z.object({
 	data: z.object({ files: z.array(z.unknown()).optional() }).optional(),
@@ -90,13 +92,15 @@ const AuthSchema = z.object({ authChallengeResponse: z.object({ response: z.stri
 const AutoAttachSchema = z.object({ flatten: z.boolean().optional() });
 
 /**
- * Why a debug connection refuses to run `method` with `params` on its page's sessions, or null when
- * the page runs it: what reaches the storage of other sites, other targets, the browser, this
- * computer's files, or what only a person answers, stays out.
+ * Why a debug connection refuses to run `method` with `params` on the sessions of the page of
+ * `mainFrame`, or null when the page runs it: what reaches the storage of other sites, other targets,
+ * the browser, or what only a person answers, stays out, and so do this computer's files, except
+ * those a page that shows one goes to.
  */
 export function relayRefusal(
 	method: string,
 	params: Readonly<Record<string, unknown>>,
+	mainFrame: PageFrame,
 ): string | null {
 	const domain = method.slice(0, Math.max(0, method.indexOf('.')));
 	if (method === 'Target.closeTarget') return CLOSES;
@@ -121,9 +125,14 @@ export function relayRefusal(
 		case 'Page.navigate': {
 			const navigation = NavigateSchema.safeParse(params);
 			if (!navigation.success) return null;
-			return mayNavigate(navigation.data.url, navigation.data.frameId === undefined)
+			return mayNavigate(navigation.data.url, navigation.data.frameId === undefined, mainFrame)
 				? null
 				: PAST_THE_PAGE;
+		}
+		case 'Fetch.continueRequest': {
+			// Chromium asks nobody about an address given in the request's place, such as a file's.
+			const url = ContinueSchema.safeParse(params).data?.url;
+			return url === undefined || /^https?:\/\//iu.test(url) ? null : PAST_THE_PAGE;
 		}
 		case 'Fetch.continueWithAuth':
 			return AuthSchema.safeParse(params).data?.authChallengeResponse.response ===

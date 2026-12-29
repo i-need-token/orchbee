@@ -1,3 +1,4 @@
+import { WorkbenchWebContentFileUrlSchema } from '@orchbee/workbench-client-protocol';
 import { z } from 'zod';
 
 /** An identity as the Workbench writes one: 32 lowercase hexadecimal digits, never all zero. */
@@ -16,6 +17,23 @@ export const DesktopWebPageIdSchema = DesktopWebIdentitySchema;
 const DesktopWebPageNumberSchema = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
 /**
+ * The address of a file of the page's machine, as the Workbench bounds one: `file:///` and its path,
+ * never a network host.
+ */
+export const DesktopWebPageFileUrlSchema = WorkbenchWebContentFileUrlSchema;
+
+/**
+ * The files a page shows that this computer's own program for them only shows too, never runs, as
+ * Windows runs a script that it opens.
+ */
+const SHOWN_OUTSIDE = /\.(?:avif|gif|html?|jpe?g|pdf|png|svg|txt|webp|xhtml)$/iu;
+
+/** Whether the person's own program for the file at `fileUrl` may open it from a page. */
+export function opensDesktopWebPageFileOutside(fileUrl: string): boolean {
+	return SHOWN_OUTSIDE.test(fileUrl.replace(/[?#].*$/u, ''));
+}
+
+/**
  * An element the person picked in a page, named for a reference, made of the page's untrusted text
  * made safe to type into a terminal: the page's address without its query, fragment or
  * credentials, or its site alone; the element's role, else its tag; its accessible name, else its
@@ -24,10 +42,13 @@ const DesktopWebPageNumberSchema = z.number().int().min(1).max(Number.MAX_SAFE_I
  * its tag, joined by ` > `.
  */
 const DesktopWebPagePickedSchema = z.strictObject({
-	address: z
-		.string()
-		.max(512)
-		.regex(/^https?:\/\/[!-~]+$/u),
+	address: z.union([
+		z
+			.string()
+			.max(512)
+			.regex(/^https?:\/\/[!-~]+$/u),
+		DesktopWebPageFileUrlSchema,
+	]),
 	name: z
 		.string()
 		.max(160)
@@ -41,22 +62,29 @@ const DesktopWebPagePickedSchema = z.strictObject({
 });
 
 /**
- * An absolute `http` or `https` address as a browser serializes it, as the Workbench bounds a web
- * content's: printable ASCII, a lowercase scheme, then a host, at most 8 KiB.
+ * An address a page opens, as the Workbench bounds a web content's: a file's, or an absolute `http`
+ * or `https` address as a browser serializes it, printable ASCII, a lowercase scheme, then a host, at
+ * most 8 KiB.
  */
-const DesktopWebPageUrlSchema = z
-	.string()
-	.max(8 * 1024)
-	.regex(/^https?:\/\/[!"$-.0->@-~][!-~]*$/u);
+const DesktopWebPageUrlSchema = z.union([
+	z
+		.string()
+		.max(8 * 1024)
+		.regex(/^https?:\/\/[!"$-.0->@-~][!-~]*$/u),
+	DesktopWebPageFileUrlSchema,
+]);
 
 /**
- * The address a page shows, which a page can make longer than the Workbench keeps: an `http` or
- * `https` address of printable ASCII, at most the 2 MiB a browser's address bar takes.
+ * The address a page shows: a file's, or an `http` or `https` address of printable ASCII, which a
+ * page can make longer than the Workbench keeps, at most the 2 MiB a browser's address bar takes.
  */
-const DesktopWebPageShownUrlSchema = z
-	.string()
-	.max(2 * 1024 * 1024)
-	.regex(/^https?:\/\/[!-~]+$/u);
+const DesktopWebPageShownUrlSchema = z.union([
+	z
+		.string()
+		.max(2 * 1024 * 1024)
+		.regex(/^https?:\/\/[!-~]+$/u),
+	DesktopWebPageFileUrlSchema,
+]);
 
 /** Where a question comes from: a scheme, a host and a port, as `URL.origin` writes them. */
 const DesktopWebPageOriginSchema = z
@@ -172,6 +200,8 @@ function uniqueContents(items: readonly { readonly contentId: string }[]): boole
  * - That the document shows the still Main sent for a covered page.
  * - The person's navigation requests for a page, and their zoom, find and DevTools requests for what
  *   the page shows: its popup while it shows one.
+ * - The person opening the file a page of this computer shows in their own program for it, where
+ *   `opensDesktopWebPageFileOutside` lets them.
  * - The person closing a page's popup from its header, or its debug connection from its address bar.
  * - The person's answers to a page's questions: a permission, a certificate the person accepts, the
  *   credentials a site asks for, or none, and a JavaScript dialog.
@@ -212,6 +242,10 @@ export const DesktopWebPagesRendererMessageSchema = z.discriminatedUnion('type',
 		contentId: DesktopWebPageIdSchema,
 		navigation: DesktopWebPageNavigationSchema,
 		type: z.literal('desktop-web-page-navigation-requested'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
+		type: z.literal('desktop-web-page-file-open-requested'),
 	}),
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
@@ -414,7 +448,8 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   none, a null image, once the page shows again. The image is PNG at the page's device pixels.
  * - A key of the document's that the person pressed while a page had the keyboard.
  * - A page's request to open an address as a new page beside it, with its machine and profile: a
- *   link or a window without a size of its own; a window with one is the page's popup.
+ *   link or a window without a size of its own; a window with one is the page's popup. Only a page
+ *   that shows a file asks for a file's address.
  * - The result of a find.
  * - How clearing a profile's logins ended: cleared, the pages that use it loaded again; not cleared,
  *   as the pages it names ask before they are left, while the others load again; or failed.

@@ -574,7 +574,9 @@ and the stay that follows, for the document to run before it shows another Sessi
 
 A page is sandboxed and context-isolated, with no preload, Node or `<webview>`, and holds no bridge
 into Orchbee. Its frames navigate only to `http`, `https`, `blob`, `about:blank` and `about:srcdoc`,
-and its subframes also to `data`; no page opens another program through its protocol. A link that opens a window, and a script's window without a size of its own, open no window: the document hears the request and opens the address as a new page beside it. A script's window at a size of its own, as a sign-in opens, is the page's popup instead, made from the contents Chromium created for it, so `window.opener`, its messages and `popup.closed` work as in Chrome; it shows over the page's place, below a header the document draws at the height each layout slot gives, in the page's partition under the same rules, and only the last popup a page opened shows. A popup ends when it closes itself or the person closes it from the header, taking the popups it opened with it, and the one beneath shows again. The page beneath keeps running at full speed, though it reads as hidden, so it answers its popup at once; the keyboard moves into a popup that opens while the person is in its page, and back once it closes. A hidden page asks for neither, and a page asks for at most five at once, one more every two seconds, and holds four popups at most. The document's zoom, find and DevTools requests act on the popup while one shows, and its navigation on the page. A page asks the person through the document for the camera, the microphone,
+its subframes also to `data`, and the frame Chromium's PDF viewer shows a PDF in to an address of that
+viewer; only the page of a file goes to files ([Pages of files](#pages-of-files)), and no page opens
+another program through its protocol. A link that opens a window, and a script's window without a size of its own, open no window: the document hears the request and opens the address as a new page beside it. A script's window at a size of its own, as a sign-in opens, is the page's popup instead, made from the contents Chromium created for it, so `window.opener`, its messages and `popup.closed` work as in Chrome; it shows over the page's place, below a header the document draws at the height each layout slot gives, in the page's partition under the same rules, and only the last popup a page opened shows. A popup ends when it closes itself or the person closes it from the header, taking the popups it opened with it, and the one beneath shows again. The page beneath keeps running at full speed, though it reads as hidden, so it answers its popup at once; the keyboard moves into a popup that opens while the person is in its page, and back once it closes. A hidden page asks for neither, and a page asks for at most five at once, one more every two seconds, and holds four popups at most. The document's zoom, find and DevTools requests act on the popup while one shows, and its navigation on the page. A page asks the person through the document for the camera, the microphone,
 notifications, its location or reading the clipboard, only while it shows; the answers hold for that
 page instance and site, for its notifications also while it is hidden, and a navigation withdraws
 what is still asked. A page that shows may write
@@ -595,7 +597,8 @@ leaves it the keyboard: what the link, image, text field or selected text under 
 else Back, Forward and Reload, and last Inspect, which opens the page's developer tools at that
 element. A link or an image opens in a new Tab, which leaves this page shown. An address in the
 machine's own loopback cannot open in the person's browser from a remote machine's page, since that
-browser would reach this computer's.
+browser would reach this computer's. For a file, Open in System Browser runs this computer's own program
+for it, so it takes only a file of this computer of a kind such a program shows and never runs.
 
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
 certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a
@@ -707,6 +710,28 @@ reports its state with the id of each load, and one whose process ended as crash
 only of a page that shows that it stopped answering, so a page that leaves an operation unanswered
 until its deadline and then a check for five more seconds shows so too; reloading such a page ends
 its process and reloads it once that process is gone.
+
+### Pages of files
+
+A page also shows a file of its machine, at a `file:///` address: one the person or a command of the
+Session opens, or a page that shows a file itself. No page of the web reaches a file, by a link, a
+frame, a window, a redirect or anything it loads. Chromium refuses that first; Main refuses it again
+where a page or a frame navigates, opens a window or is redirected, and, once a session has opened a
+file, at every request of it for one, with one rule (`mayReadFile`) that takes a file's own document or
+an address Orchbee opens itself, and only a file of this computer. On Windows an address with a host is
+a network share, and merely asking for one hands the person's sign-in to whoever owns that host, so no
+address but one on a drive passes, and no `.lnk` shortcut, which Chromium follows wherever it leads.
+Chromium also downloads a link pressed with Alt past every check, so a file's page on Windows takes no
+click or `Enter` with Alt. A debug connection takes a page to a file only from a file, and never puts another
+address than one of the web in place of what a page asked for. A page that shows a file keeps every
+other refusal of a page, and has no site a permission could be asked for.
+
+A file's page reads no other file by script, as in Chrome. Electron grants its own pages that by the
+`grant_file_protocol_extra_privileges` fuse of its program, which is on as Electron ships it, so the
+packages and the development shells of Windows and macOS turn it off in theirs
+(`electron-file-privileges.ts`), before macOS signs the application. Main reads the fuse of the program
+it runs as before the first such page loads, and loads none where it is on, as in any shell that runs
+Electron's own program, the development shell of Linux among them.
 
 ## Window
 
@@ -915,8 +940,8 @@ Any local program can then drive the window with the Session's Client authority,
 automation.
 
 On Windows, the command mirrors Electron's distribution, by hard links where the volume allows,
-into a content-addressed directory beneath `apps/desktop/out/development-runtime/` with the
-executable renamed `ob-dev-<scope-digest>-desktop.exe`, and launches that. Task Manager then tells
+into a content-addressed directory beneath `apps/desktop/out/development-runtime/`, with a copy of
+the executable named `ob-dev-<scope-digest>-desktop.exe`, and launches that. Task Manager then tells
 the development shell apart from its own `ob-dev-<scope-digest>.exe` Client, another checkout's
 shell, and an installed `orchbee-desktop.exe`.
 

@@ -32,6 +32,7 @@ export {
 	WorkbenchMachineIdSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchStopIdSchema,
+	WorkbenchWebContentFileUrlSchema,
 	WorkbenchWorkspaceIdSchema,
 	panelContent,
 	panelPresentations,

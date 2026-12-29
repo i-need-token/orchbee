@@ -472,6 +472,7 @@ function projectPanelContent(
 			};
 		case 'web': {
 			const { profile } = content;
+			const url = content.url ?? content.fileUrl ?? null;
 			return {
 				contentId: content.contentId,
 				kind: 'web',
@@ -486,10 +487,10 @@ function projectPanelContent(
 							}
 						: profile,
 				title:
-					content.title === '' && content.url === undefined
+					content.title === '' && url === null
 						? projection.intl.formatMessage(webPageMessages.newWebPageTitle)
 						: content.title,
-				url: content.url ?? null,
+				url,
 			};
 		}
 		case 'processes':

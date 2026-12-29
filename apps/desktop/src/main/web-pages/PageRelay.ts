@@ -498,7 +498,7 @@ export class PageRelay {
 			default:
 				break;
 		}
-		const refusal = relayRefusal(method, params);
+		const refusal = relayRefusal(method, params, this.#host.contents.mainFrame);
 		if (refusal !== null) return Promise.reject(refused(method, refusal));
 		return this.#host.debug.sendTo(sessionId, method, params);
 	}
@@ -576,6 +576,7 @@ export class PageRelay {
 			default:
 				break;
 		}
-		throw refused(method, relayRefusal(method, params) ?? 'it reaches past this page');
+		const refusal = relayRefusal(method, params, this.#host.contents.mainFrame);
+		throw refused(method, refusal ?? 'it reaches past this page');
 	}
 }

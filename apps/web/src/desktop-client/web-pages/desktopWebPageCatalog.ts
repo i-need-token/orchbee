@@ -13,7 +13,8 @@ function collectPages(node: WorkbenchPanelNode, pages: DesktopWebPageCatalogEntr
 	}
 	const content = panelContent(node);
 	if (content.kind !== 'web') return;
-	const { contentId, machine, profile, url } = content;
+	const { contentId, machine, profile } = content;
+	const url = content.url ?? content.fileUrl;
 	pages.push({
 		contentId,
 		machine,

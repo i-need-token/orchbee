@@ -33,6 +33,8 @@ import {
 	type DesktopWebPageProfile,
 } from './page-partitions';
 import { isLoopbackAddress } from './isLoopbackAddress';
+import { openFileOutside } from './openFileOutside';
+import { isFileAddress, opensFileOutside } from './page-files';
 import type { PageMenuAddresses } from './pageMenuRows';
 import { routePartition } from './routePartition';
 import { PageOperations } from './PageOperations';
@@ -352,7 +354,9 @@ export class DesktopWebPage {
 					if (target.kind === 'reload' && (card === 'crashed' || card === 'unresponsive')) {
 						this.#refusesKeyboard = true;
 					}
-					this.navigate(target.kind === 'url' ? { kind: 'open', url: target.url } : target);
+					if (target.kind === 'url') this.navigate({ kind: 'open', url: target.url });
+					else if (target.kind === 'file') this.navigate({ kind: 'open', url: target.fileUrl });
+					else this.navigate(target);
 				},
 			},
 			this.#surface,
@@ -476,6 +480,13 @@ export class DesktopWebPage {
 		// A page that closed itself opens again at the address it had.
 		const address = this.#surface.address;
 		if (navigation.kind === 'reload' && address !== undefined) this.#open(address);
+	}
+
+	/** Opens the file the page shows in the person's own program for it, when it is of this computer. */
+	openFileOutside(): void {
+		const { address } = this;
+		if (this.#closed || this.machine !== 'local' || address === undefined) return;
+		if (isFileAddress(address)) void openFileOutside(address, this.#host.recordEvent);
 	}
 
 	zoom(change: 'in' | 'out' | 'reset'): void {
@@ -682,8 +693,11 @@ export class DesktopWebPage {
 			menuRequested: (surface, params) => {
 				if (!this.shown) return;
 				this.#host.openMenu(surface, params, {
-					openInNewTab: (url) => this.#requestPage(url, true),
-					reachableHere: (url) => this.machine === 'local' || !isLoopbackAddress(url),
+					openInNewTab: (url) => this.#requestPage(surface.linked(url) ?? url, true),
+					reachableHere: (url) =>
+						isFileAddress(url)
+							? this.machine === 'local' && opensFileOutside(url)
+							: this.machine === 'local' || !isLoopbackAddress(url),
 				});
 			},
 			navigationStarted: (surface) => {

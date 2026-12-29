@@ -35,6 +35,10 @@ import {
 	resolveDesktopDistributionProfile,
 } from '../src/distribution/desktop-distribution-profile.ts';
 import {
+	electronProgramPath,
+	withdrawElectronFilePrivileges,
+} from '../src/distribution/electron-file-privileges.ts';
+import {
 	createDesktopTestArtifactStem,
 	encodeDesktopDistributionDescriptor,
 	parseDesktopPackagingArguments,
@@ -291,6 +295,7 @@ try {
 						process.platform === 'win32' ? `${packagedExecutableName}.exe` : packagedExecutableName,
 					);
 		await access(executablePath);
+		await withdrawElectronFilePrivileges(electronProgramPath(executablePath, process.platform));
 		if (process.platform === 'darwin') {
 			const application = path.join(output, applicationFileName);
 			// The disk image carries only the bundle, so the notices of what it contains travel in its

@@ -1,3 +1,4 @@
+import { DesktopWebPageFileUrlSchema } from '@orchbee/desktop-client-protocol';
 import { z } from 'zod';
 
 /**
@@ -48,6 +49,7 @@ const PageOperationSchema = z.discriminatedUnion('kind', [
 		kind: z.literal('navigate'),
 		to: z.discriminatedUnion('kind', [
 			z.strictObject({ kind: z.literal('back') }),
+			z.strictObject({ fileUrl: DesktopWebPageFileUrlSchema, kind: z.literal('file') }),
 			z.strictObject({ kind: z.literal('forward') }),
 			z.strictObject({ kind: z.literal('reload') }),
 			z.strictObject({ kind: z.literal('url'), url: z.string() }),

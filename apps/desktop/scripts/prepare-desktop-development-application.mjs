@@ -23,11 +23,15 @@ import {
 	resolveDesktopDevelopmentApplicationName,
 	resolveDesktopDistributionProfile,
 } from '../src/distribution/desktop-distribution-profile.ts';
+import {
+	electronProgramPath,
+	withdrawElectronFilePrivileges,
+} from '../src/distribution/electron-file-privileges.ts';
 
 const executeFile = promisify(execFile);
-const DEVELOPMENT_APPLICATION_IDENTITY_SCHEMA_VERSION = 1;
+const DEVELOPMENT_APPLICATION_IDENTITY_SCHEMA_VERSION = 2;
 const DEVELOPMENT_APPLICATION_MARKER_FILE_NAME = 'desktop-development-application-v1.json';
-const DEVELOPMENT_SHELL_IDENTITY_SCHEMA_VERSION = 1;
+const DEVELOPMENT_SHELL_IDENTITY_SCHEMA_VERSION = 2;
 const DEVELOPMENT_SHELL_MARKER_FILE_NAME = 'desktop-development-shell-v1.json';
 const ELECTRON_HELPER_NAMES = [
 	'Electron Helper',
@@ -82,6 +86,12 @@ export async function prepareDesktopDevelopmentExecutable(options) {
 	try {
 		const stagedApplicationPath = path.join(stagingDirectory, `${profile.applicationName}.app`);
 		await cloneApplicationBundle(sourceApplicationPath, stagedApplicationPath);
+		await withdrawElectronFilePrivileges(
+			electronProgramPath(
+				path.join(stagedApplicationPath, 'Contents', 'MacOS', 'Electron'),
+				process.platform,
+			),
+		);
 		await applyApplicationIdentity({
 			applicationPath: stagedApplicationPath,
 			iconPath,
@@ -112,7 +122,8 @@ export async function prepareDesktopDevelopmentExecutable(options) {
  * Electron's distribution with its executable named `<stem>-desktop.exe`, as a packaged Windows
  * Desktop is, so a checkout's shell never shares an image name with its Client, another checkout's
  * shell, or an installed Orchbee (ORC-382). Files are hard links to the installed distribution where
- * the volume allows, and copies otherwise; the directory is named by its identity and reused.
+ * the volume allows, and copies otherwise; the executable is always a copy, with Electron's privileges
+ * for pages of files turned off. The directory is named by its identity and reused.
  */
 async function prepareWindowsDevelopmentShell(options) {
 	const [sourceRoot, sourceExecutable] = await Promise.all([
@@ -149,9 +160,11 @@ async function prepareWindowsDevelopmentShell(options) {
 	const stagingDirectory = await mkdtemp(path.join(outputRoot, '.development-shell-'));
 	let stagingOwned = true;
 	try {
-		await linkDirectory(sourceDirectory, stagingDirectory, (name) =>
-			name === path.basename(sourceExecutable) ? executableName : name,
-		);
+		const sourceName = path.basename(sourceExecutable);
+		await linkDirectory(sourceDirectory, stagingDirectory, new Set([sourceName]));
+		const stagedExecutable = path.join(stagingDirectory, executableName);
+		await copyFile(sourceExecutable, stagedExecutable);
+		await withdrawElectronFilePrivileges(electronProgramPath(stagedExecutable, process.platform));
 		await writeFile(path.join(stagingDirectory, DEVELOPMENT_SHELL_MARKER_FILE_NAME), marker, {
 			encoding: 'utf8',
 		});
@@ -172,11 +185,12 @@ async function prepareWindowsDevelopmentShell(options) {
 	}
 }
 
-/** Mirrors `source` into the empty `destination`, renaming its top-level entries by `rename`. */
-async function linkDirectory(source, destination, renameEntry = (name) => name) {
+/** Mirrors `source` into the empty `destination` but for its top-level entries named in `left`. */
+async function linkDirectory(source, destination, left = new Set()) {
 	for (const entry of await readdir(source, { withFileTypes: true })) {
+		if (left.has(entry.name)) continue;
 		const from = path.join(source, entry.name);
-		const to = path.join(destination, renameEntry(entry.name));
+		const to = path.join(destination, entry.name);
 		if (entry.isDirectory()) {
 			await mkdir(to);
 			await linkDirectory(from, to);

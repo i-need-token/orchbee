@@ -35,6 +35,7 @@ export type PageInput =
 
 export type PageNavigationTarget =
 	| { readonly kind: 'back' }
+	| { readonly fileUrl: string; readonly kind: 'file' }
 	| { readonly kind: 'forward' }
 	| { readonly kind: 'reload' }
 	| { readonly kind: 'url'; readonly url: string };

@@ -69,8 +69,10 @@ export {
 
 export {
 	DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH,
+	DesktopWebPageFileUrlSchema,
 	DesktopWebPagesMainMessageSchema,
 	DesktopWebPagesRendererMessageSchema,
+	opensDesktopWebPageFileOutside,
 	type DesktopWebPagesMainMessage,
 	type DesktopWebPagesRendererMessage,
 } from './desktop-web-pages-contract';

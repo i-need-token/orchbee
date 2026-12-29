@@ -6,7 +6,7 @@ export function identifyServerWorkbenchParts(parts: unknown): string {
 	return (
 		JSON.stringify(parts, (_key, value: unknown) =>
 			typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'web'
-				? { ...value, title: undefined, url: undefined }
+				? { ...value, fileUrl: undefined, title: undefined, url: undefined }
 				: value,
 		) ?? ''
 	);

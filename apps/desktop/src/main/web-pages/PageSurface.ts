@@ -15,6 +15,7 @@ import {
 	type HandlerDetails,
 	type Input,
 	type InputEvent,
+	type MouseInputEvent,
 	type NativeImage,
 	type Rectangle,
 	type Session,
@@ -26,6 +27,8 @@ import {
 import { z } from 'zod';
 
 import type { DesktopDiagnosticRecorder } from '../diagnostics';
+import { guardFiles } from './guardFiles';
+import { isFileAddress, keptFileAddress, mayShowFile, showsFile } from './page-files';
 import {
 	acceptCertificate,
 	acceptsCertificate,
@@ -174,14 +177,28 @@ const SURFACE_PREFERENCES: WebPreferences = {
 	webviewTag: false,
 };
 
-/** An address the Workbench keeps for a web content, when `address` is one. */
+/** The address the Workbench keeps for a web content that shows `address`, when it keeps one. */
 function workbenchAddress(address: string): string | undefined {
+	if (isFileAddress(address)) return keptFileAddress(address);
 	return WORKBENCH_URL.test(address) && address.length <= WORKBENCH_URL_BYTES ? address : undefined;
 }
 
-/** The address a page shows, when it is one the document can show. */
+/** The address the document shows for a page at `address`, when there is one. */
 function shownUrl(address: string): string | null {
+	if (isFileAddress(address)) return keptFileAddress(address) ?? null;
 	return /^https?:\/\/[!-~]+$/u.test(address) && address.length <= SHOWN_URL_BYTES ? address : null;
+}
+
+/**
+ * Whether what the person does has Chromium download the link they are at, as Alt with a click or
+ * Enter does. Chromium then reads a file's address past everything that checks one, so on Windows a
+ * file's page could have it ask a network share, which hands whoever owns that the person's sign-in.
+ */
+function downloadsLink(input: Input | MouseInputEvent): boolean {
+	if (process.platform !== 'win32') return false;
+	return 'key' in input
+		? input.alt && input.key === 'Enter'
+		: input.button === 'left' && input.modifiers?.includes('alt') === true;
 }
 
 /** A page's title in one line, as the Workbench bounds a web content's title. */
@@ -361,6 +378,20 @@ export class PageSurface {
 		return ORIGIN.test(origin) && origin.length <= ORIGIN_BYTES ? origin : null;
 	}
 
+	/** Whether the page shows a file of its machine. */
+	get #showsFile(): boolean {
+		return this.#live && showsFile(this.#contents.mainFrame);
+	}
+
+	/**
+	 * The address of a page that a link of this one to `url` may open beside it, when the Workbench
+	 * keeps one: another file's only from the page of a file.
+	 */
+	linked(url: string): string | undefined {
+		if (isFileAddress(url) && !(this.#showsFile && mayShowFile(url))) return undefined;
+		return workbenchAddress(url);
+	}
+
 	get loading(): boolean {
 		return this.#live && this.#contents.isLoading();
 	}
@@ -422,7 +453,14 @@ export class PageSurface {
 			// A load that fails shows its card through `did-fail-load`; one another replaced needs none.
 			if (this.#opening === opening) this.#openingEnded();
 		};
-		this.#contents.loadURL(url).then(ended, ended);
+		if (!isFileAddress(url)) {
+			this.#contents.loadURL(url).then(ended, ended);
+			return;
+		}
+		const { proxied, recordEvent } = this.#owner;
+		void guardFiles(this.#contents.session, !proxied, recordEvent).then(() => {
+			if (this.#live && this.#opening === opening) this.#contents.loadURL(url).then(ended, ended);
+		});
 	}
 
 	/** The page shows the address it is at again, rather than one it opened. */
@@ -593,7 +631,9 @@ export class PageSurface {
 		// A script that asks for a window at a size of its own, as a sign-in does, gets one over the
 		// page that keeps the two connected; a link, or a window without a size, asks for a new page.
 		if (disposition === 'new-window' && features.trim() !== '') {
-			const make = mayNavigate(url, true) ? this.#owner.popupRequested(this, url) : null;
+			const make = mayNavigate(url, true, this.#contents.mainFrame)
+				? this.#owner.popupRequested(this, url)
+				: null;
 			if (make === null) return { action: 'deny' };
 			return {
 				action: 'allow',
@@ -601,7 +641,7 @@ export class PageSurface {
 				overrideBrowserWindowOptions: { webPreferences: SURFACE_PREFERENCES },
 			};
 		}
-		const address = workbenchAddress(url);
+		const address = this.linked(url);
 		if (address !== undefined) {
 			this.#owner.newPageRequested(address, disposition === 'background-tab');
 		}
@@ -664,7 +704,12 @@ export class PageSurface {
 		});
 		contents.on('before-input-event', (event, input) => {
 			if (input.type !== 'keyDown' || input.isComposing) return;
-			if (this.#owner.keyPressed(input)) event.preventDefault();
+			if (this.#owner.keyPressed(input) || (downloadsLink(input) && this.#showsFile)) {
+				event.preventDefault();
+			}
+		});
+		contents.on('before-mouse-event', (event, input) => {
+			if (downloadsLink(input) && this.#showsFile) event.preventDefault();
 		});
 		contents.on('input-event', (_event, input) => {
 			if (PRESSES.has(input.type)) this.#owner.pressed();
@@ -672,12 +717,23 @@ export class PageSurface {
 		contents.on('context-menu', (_event, params) => this.#owner.menuRequested(this, params));
 		contents.setWindowOpenHandler((details) => this.#windowOpen(details));
 		contents.on('will-frame-navigate', (details) => {
-			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();
+			if (!mayNavigate(details.url, details.isMainFrame, details.initiator)) {
+				details.preventDefault();
+			}
 		});
+		// The frames whose navigation began at a file: only that may answer with another file, as a
+		// folder does with its own address and a slash. A site's answer leads nowhere but to the web.
+		const atFiles = new Set<number>();
 		contents.on('will-redirect', (details) => {
-			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();
+			const { frame, isMainFrame, url } = details;
+			if (frame !== null && atFiles.has(frame.frameTreeNodeId) && mayShowFile(url)) return;
+			if (!mayNavigate(url, isMainFrame, null)) details.preventDefault();
 		});
 		contents.on('did-start-navigation', (details) => {
+			if (details.isMainFrame) atFiles.clear();
+			const node = details.frame?.frameTreeNodeId;
+			if (node !== undefined && isFileAddress(details.url)) atFiles.add(node);
+			else if (node !== undefined) atFiles.delete(node);
 			if (!details.isMainFrame) return;
 			this.#requested = null;
 			if (details.isSameDocument) return;
