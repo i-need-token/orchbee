@@ -111,10 +111,14 @@ impl OwnCommand {
         }
     }
 
-    /// What the question's output `printed` says, `at` that time in Unix milliseconds.
+    /// What the question's output `printed` says, `at` that time in Unix milliseconds, or else what
+    /// it `complained` of on the standard error.
     #[must_use]
-    pub fn answer(&self, printed: &str, at: u64) -> Said {
-        (self.read)(printed, at)
+    pub fn answer(&self, printed: &str, complained: &str, at: u64) -> Said {
+        match (self.read)(printed, at) {
+            Said::Nothing => complaint(complained),
+            said => said,
+        }
     }
 }
 
@@ -304,17 +308,7 @@ fn antigravity(printed: &str, at: u64) -> Said {
         return Said::Nothing;
     };
     if let Some(error) = error {
-        let words = error.to_lowercase();
-        let says = |any: &[&str]| any.iter().any(|word| words.contains(word));
-        return if says(&["api key"]) {
-            Said::NoPlan
-        } else if says(&["sign in", "signed in", "log in", "logged in", "login"]) {
-            Said::SignedOut
-        } else if too_often(&words) {
-            Said::TooOften
-        } else {
-            Said::Nothing
-        };
+        return refused(&error);
     }
     let Some(quota) = command.and_then(|command| command.data) else {
         return Said::Nothing;
@@ -384,6 +378,30 @@ fn gathered(rows: impl Iterator<Item = Row>, at: u64) -> Vec<Limits> {
         });
     }
     gathered
+}
+
+/// What the last error in `complained`, an Agent's standard error, comes to.
+fn complaint(complained: &str) -> Said {
+    let mut errors = complained.lines().filter_map(|line| {
+        let (head, error) = line.split_once(':')?;
+        head.trim().eq_ignore_ascii_case("error").then_some(error)
+    });
+    errors.next_back().map_or(Said::Nothing, refused)
+}
+
+/// What an Agent's own words for a failure come to.
+fn refused(error: &str) -> Said {
+    let words = error.to_lowercase();
+    let says = |any: &[&str]| any.iter().any(|word| words.contains(word));
+    if says(&["api key", "not available with", "no plan"]) {
+        Said::NoPlan
+    } else if says(&["sign in", "signed in", "log in", "logged in", "login"]) {
+        Said::SignedOut
+    } else if too_often(&words) {
+        Said::TooOften
+    } else {
+        Said::Nothing
+    }
 }
 
 /// Whether `failure` says that the provider wants to be left alone for a while.

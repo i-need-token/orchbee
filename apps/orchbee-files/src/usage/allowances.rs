@@ -5,14 +5,14 @@
 //! asked, unless a person's press has an Agent ask (`press`).
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
     time::Duration,
 };
 
 use orchbee_agent_records::usage::{
-    HandedOver, Record, UsageAgent, homes, last_used, newest_codex_records,
+    HandedOver, Record, UsageAgent, homes, last_used, named_home, newest_codex_records,
 };
 use orchbee_files_protocol::{UsageAllowances, UsageAnswer, UsageRefusal};
 use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
@@ -135,7 +135,11 @@ impl Allowances {
         let (Some(folder), Some(empty)) = (&self.folder, &self.empty) else {
             return Err(UsageRefusal::Failed.into());
         };
-        let told = press::ask(pressed.agent, &pressed.home, folder, empty)?;
+        let home = Path::new(&pressed.home);
+        let named = self.lock().handed_over.named(home).map(Path::to_owned);
+        let named = named.or_else(|| named_home(pressed.agent, home));
+        let named = named.ok_or(UsageRefusal::SignedOut)?;
+        let told = press::ask(pressed.agent, &pressed.home, &named, folder, empty)?;
         let mut state = self.look();
         let own = state.register.told_all(pressed, told);
         self.save(&mut state);

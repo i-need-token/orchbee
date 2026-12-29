@@ -36,6 +36,8 @@ export interface WorkbenchLimitsSnapshot {
 export interface WorkbenchLimits {
 	readonly getSnapshot: () => WorkbenchLimitsSnapshot;
 	readonly subscribe: (listener: () => void) => () => void;
+	/** Reads what the machines know by now, for a person who looks at all of it. */
+	readonly look: () => void;
 	/** Has the Agent's own command say it once, for a press of the person's. */
 	readonly ask: (machine: WorkbenchPlacement, account: LimitsAccount) => void;
 }

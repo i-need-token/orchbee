@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use orchbee_agent_records::usage::{Limits, OwnCommand, Said, UsageAgent, named_home};
+use orchbee_agent_records::usage::{Limits, OwnCommand, Said, UsageAgent};
 use orchbee_files_protocol::UsageRefusal;
 use orchbee_local_runtime::{LogLevel, LogValue, PrivateCache, TypedCommand, log_event};
 
@@ -57,17 +57,17 @@ const fn pause(agent: UsageAgent) -> u64 {
     }
 }
 
-/// Asks what the account that `agent` is signed in to in its folder `home` may still use. The time
-/// before which nobody asks again is noted in `notes`, and the command runs in `empty`, a folder
-/// with nothing for an Agent to read.
+/// Asks what the account that `agent` is signed in to in its folder `home` may still use; `named` is
+/// that folder by the path the Agent has for it. The time before which nobody asks again is noted in
+/// `notes`, and the command runs in `empty`, a folder with nothing for an Agent to read.
 pub(super) fn ask(
     agent: UsageAgent,
     home: &str,
+    named: &Path,
     notes: &Path,
     empty: &Path,
 ) -> Result<Vec<Limits>, Refusal> {
     let command = agent.own_command().ok_or(UsageRefusal::Failed)?;
-    let named = named_home(agent, Path::new(home)).ok_or(UsageRefusal::SignedOut)?;
     let failed = |step: &'static str| {
         let fields = [("agent", agent.id()), ("step", step)];
         let fields = fields.map(|(name, value)| (name, LogValue::Token(value)));
@@ -104,7 +104,7 @@ pub(super) fn ask(
         let typed = TypedCommand {
             name: command.program,
             arguments,
-            variable: folder_of(agent, &named),
+            variable: folder_of(agent, named),
             folder: Some(empty),
         };
         typed.run(Instant::now() + lasts, || Ok(false))
@@ -118,7 +118,7 @@ pub(super) fn ask(
     }
     if let Some(sign_in) = command.sign_in {
         let printed = run(sign_in, LOCAL).map_or_else(String::new, |status| status.printed);
-        OwnCommand::signed_in(&printed, &named).map_err(|said| match said {
+        OwnCommand::signed_in(&printed, named).map_err(|said| match said {
             Said::SignedOut => UsageRefusal::SignedOut.into(),
             Said::NoPlan => UsageRefusal::NoPlan.into(),
             Said::Limits(_) | Said::TooOften | Said::Nothing => failed("sign-in"),
@@ -131,7 +131,9 @@ pub(super) fn ask(
     };
     let until = wait(pause(agent))?;
     let said = run(command.question, HANGS);
-    let said = said.map_or(Said::Nothing, |said| command.answer(&said.printed, now()));
+    let said = said.map_or(Said::Nothing, |said| {
+        command.answer(&said.printed, &said.complained, now())
+    });
     let refused = |reason| Refusal {
         reason,
         until: Some(until),

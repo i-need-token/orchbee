@@ -150,7 +150,13 @@ export function SidebarLimits({ machineMarks, menu, view }: SidebarLimitsProps):
 		);
 	};
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover
+			open={open}
+			onOpenChange={(opens) => {
+				setOpen(opens);
+				if (opens) limits.look();
+			}}
+		>
 			<ContextMenu>
 				<ContextMenuTrigger
 					render={

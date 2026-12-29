@@ -45,6 +45,10 @@ pub struct Word {
 struct Taken {
     size: u64,
     modified: u64,
+    /// The folder, by its canonical path.
+    home: PathBuf,
+    /// The same as Claude Code was told it, unless it is the one it uses by itself.
+    named: Option<PathBuf>,
     conversation: Conversation,
 }
 
@@ -106,7 +110,7 @@ impl HandedOver {
             let windows = told.windows();
             if !windows.is_empty() {
                 news.push(Word {
-                    home,
+                    home: home.clone(),
                     account: conversation.account(),
                     limits: Limits {
                         id: ALL_MODELS.to_owned(),
@@ -121,11 +125,22 @@ impl HandedOver {
             let taken = Taken {
                 size,
                 modified,
+                home,
+                named: told.home,
                 conversation,
             };
             self.files.insert(name, taken);
         }
         news
+    }
+
+    /// The folder `home` of a [`Word`], by the path that its person gives Claude Code. It may lie
+    /// anywhere, and Claude Code looks for the sign-in by that very path. None for the folder that
+    /// needs no naming.
+    #[must_use]
+    pub fn named(&self, home: &Path) -> Option<&Path> {
+        let mut taken = self.files.values();
+        taken.find(|taken| taken.home == home)?.named.as_deref()
     }
 }
 

@@ -47,6 +47,8 @@ pub struct TypedOutput {
     pub kind: String,
     /// What the command printed on its standard output.
     pub printed: String,
+    /// What the startup files and the command printed on the standard error.
+    pub complained: String,
     pub exit_code: Option<i32>,
     pub failure: Option<CommandFailure>,
 }
@@ -79,6 +81,7 @@ impl TypedCommand<'_> {
         Some(TypedOutput {
             kind: kind.to_owned(),
             printed: printed.to_owned(),
+            complained: String::from_utf8_lossy(&output.stderr).into_owned(),
             exit_code: output.exit_code,
             failure: output.failure,
         })

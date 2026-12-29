@@ -63,6 +63,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		this.#plan(WRITES_FOR);
 	};
 
+	readonly look = (): void => this.#plan(0);
+
 	readonly ask = (machine: WorkbenchPlacement, account: LimitsAccount): void => {
 		const key = accountKey(machine, account);
 		if (this.#snapshot.asked.get(key)?.kind !== 'asking')
@@ -78,7 +80,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 			clearTimeout(this.#timer);
 		}
 		this.#due = due;
-		this.#timer = setTimeout(this.#look, due - Date.now());
+		this.#timer = setTimeout(this.#readAll, due - Date.now());
 	}
 
 	#rest(): void {
@@ -86,7 +88,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		this.#timer = null;
 	}
 
-	readonly #look = (): void => {
+	readonly #readAll = (): void => {
 		this.#timer = null;
 		this.#lookedAt = Date.now();
 		void this.#read(HERE);

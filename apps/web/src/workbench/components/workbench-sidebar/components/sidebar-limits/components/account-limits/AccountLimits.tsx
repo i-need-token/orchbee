@@ -87,6 +87,10 @@ export function AccountLimits({
 	const showWords = intl.formatMessage(
 		shown ? workbenchMessages.sidebarLimitsHide : workbenchMessages.sidebarLimitsShow,
 	);
+	const untold = isAsking
+		? refreshWords
+		: intl.formatMessage(workbenchMessages.sidebarLimitsUntold);
+	const note = refusal ?? (parts.length === 0 ? untold : null);
 	return (
 		<section aria-label={`${product} ${name}`} className={styles['root']}>
 			<div className={styles['head']}>
@@ -146,11 +150,7 @@ export function AccountLimits({
 					<span className={styles['tag']}>{plan.charAt(0).toUpperCase() + plan.slice(1)}</span>
 				)}
 			</div>
-			{parts.length === 0 ? (
-				<p className={styles['note']}>
-					{intl.formatMessage(workbenchMessages.sidebarLimitsUntold)}
-				</p>
-			) : (
+			{parts.length === 0 ? null : (
 				<div className={styles['limits']}>
 					{parts.flatMap(({ models, windows }) =>
 						windows.map((window) => {
@@ -188,9 +188,9 @@ export function AccountLimits({
 					)}
 				</div>
 			)}
-			{refusal === null ? null : (
+			{note === null ? null : (
 				<p className={styles['note']} role='status'>
-					{refusal}
+					{note}
 				</p>
 			)}
 		</section>
