@@ -1,12 +1,13 @@
 //! Three-thread admitted carrier: bounded input, one dispatch/output owner, one owner of reads
-//! that wait on a Worker job, and event wakeups. A file's chunk and a question of what a machine's
-//! Agents used are handed on and answered once that machine answered, while every other stream is
-//! served. A stream the connection cannot take now, or a request or read that fails, closes only its
-//! own stream; only the carrier's own input, output, and limits end the connection. File Bar
-//! streams, on a connection that negotiated `files`, go to the File Bar's relay, and their records
-//! go out only when no other record waits, but at least one every 100 milliseconds. A request whose
-//! answer waits on the page host is asked again each time the page registry changes, until it
-//! answers.
+//! that wait on a Worker job, and event wakeups. Terminals that start again on another machine do so
+//! on threads of their own, a few at a time, which end once none waits. A file's chunk and a
+//! question of what a machine's Agents used are handed on and answered once that machine answered,
+//! while every other stream is served. A stream the connection cannot take now, or a request or read
+//! that fails, closes only its own stream; only the carrier's own input, output, and limits end the
+//! connection. File Bar streams, on a connection that negotiated `files`, go to the File Bar's
+//! relay, and their records go out only when no other record waits, but at least one every 100
+//! milliseconds. A request whose answer waits on the page host is asked again each time the page
+//! registry changes, until it answers.
 use super::application_connection::{ApplicationConnectionError, ApplicationRequest, Effect};
 use crate::file_bar::{Outbound, Relay};
 use orchbee_files_protocol::is_files_record;
@@ -36,6 +37,8 @@ const INPUT_RECORDS: usize = 64;
 /// Client that keeps sending while every new stream is refused has stopped reading its answers.
 const INPUT_ENTRIES: usize = 1_024;
 const PERSISTENT_OVERRUN: u8 = 3;
+/// How many terminals of one connection start again on another machine at the same time.
+const TERMINAL_MOVES: usize = 3;
 
 /// The budget a record of `len` bytes reserves: three times its length, which conservatively
 /// includes its encoded copies. The bound is the connection budget, `MAXIMUM_MULTIPLEX_BYTES`.
@@ -293,8 +296,9 @@ struct Awaiting {
     _claim: Claim,
 }
 
-/// Input and frames must not queue behind a Git process, so these reads run on their own owner.
-/// A one-shot read has no order against its lane; its result returns through the dispatcher.
+/// Input and frames must not queue behind a Git process or another machine, so these requests run on
+/// owners of their own. A one-shot request has no order against its lane; its result returns through
+/// the dispatcher.
 struct JobRead {
     stream_id: MultiplexStreamId,
     request: ApplicationRequest,
@@ -333,6 +337,9 @@ impl LateAnswer {
 #[derive(Default)]
 struct JobReadState {
     waiting: VecDeque<JobRead>,
+    /// Terminals that start again on another machine, and the threads that work them off.
+    moves: VecDeque<JobRead>,
+    moving: usize,
     finished: VecDeque<Finished>,
     closed: bool,
 }
@@ -365,22 +372,73 @@ impl JobReads {
                 if let Some(read) = state.waiting.pop_front() {
                     break read;
                 }
+                // Only a move no thread could start for waits while none runs.
+                if state.moving == 0
+                    && let Some(read) = state.moves.pop_front()
+                {
+                    break read;
+                }
                 state = self
                     .ready
                     .wait(state)
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
             };
             drop(state);
-            let outcome = execute(&read.request);
-            self.state().finished.push_back(Finished {
-                stream_id: read.stream_id,
-                effect: read.request.effect(),
-                stage: "job-read",
-                outcome,
-                _claim: read.claim,
-            });
-            signal.wake();
+            self.finish(read, signal, execute);
         }
+    }
+    /// Takes one more terminal to move, and has `start` begin a thread for it while fewer than
+    /// [`TERMINAL_MOVES`] run. Where none can begin, those that run do it, or else the owner of the
+    /// reads.
+    fn take_move(&self, read: JobRead, start: impl FnOnce() -> bool) {
+        let mut state = self.state();
+        state.moves.push_back(read);
+        if state.moving == TERMINAL_MOVES {
+            return;
+        }
+        state.moving += 1;
+        drop(state);
+        if !start() {
+            self.state().moving -= 1;
+            self.ready.notify_one();
+        }
+    }
+    /// Works off the terminals that wait to move, then ends.
+    fn run_moves(
+        &self,
+        signal: &SessionChangeSignal,
+        execute: &impl Fn(&ApplicationRequest) -> Result<Vec<u8>, ApplicationConnectionError>,
+    ) {
+        loop {
+            let mut state = self.state();
+            let next = if state.closed {
+                None
+            } else {
+                state.moves.pop_front()
+            };
+            let Some(read) = next else {
+                state.moving -= 1;
+                return;
+            };
+            drop(state);
+            self.finish(read, signal, execute);
+        }
+    }
+    fn finish(
+        &self,
+        read: JobRead,
+        signal: &SessionChangeSignal,
+        execute: &impl Fn(&ApplicationRequest) -> Result<Vec<u8>, ApplicationConnectionError>,
+    ) {
+        let outcome = execute(&read.request);
+        self.state().finished.push_back(Finished {
+            stream_id: read.stream_id,
+            effect: read.request.effect(),
+            stage: "job-read",
+            outcome,
+            _claim: read.claim,
+        });
+        signal.wake();
     }
 }
 
@@ -447,6 +505,13 @@ pub(super) fn run<Permit>(
         let job_task = thread::Builder::new()
             .name("orchbee-client-job-read".into())
             .spawn_scoped(scope, || job_reads.run(&signal, &execute_job_read))?;
+        let (moves, wake, execute_move) = (&job_reads, &signal, &execute_job_read);
+        let start_moving = move || {
+            thread::Builder::new()
+                .name("orchbee-client-move".into())
+                .spawn_scoped(scope, move || moves.run_moves(wake, execute_move))
+                .is_ok()
+        };
         let result = dispatch(
             &mut writer,
             first,
@@ -454,6 +519,7 @@ pub(super) fn run<Permit>(
             &inbox,
             &signal,
             &job_reads,
+            &start_moving,
             &mut execute,
             &mut hand_on,
             &mut viewer_ready,
@@ -478,7 +544,8 @@ pub(super) fn run<Permit>(
                 write_multiplex_message(&mut writer, &MultiplexMessage::Disconnect { reason });
         }
         // This owner closes both before joining; no detached bridge or lane thread exists. A read
-        // in progress returns by its own Worker job deadline.
+        // or move in progress returns by its own Worker job deadline, and the scope waits for the
+        // threads that move terminals.
         let shutdown = stream.shutdown(std::net::Shutdown::Both);
         job_reads.close();
         let joined = reader_task
@@ -547,6 +614,7 @@ fn dispatch<Permit>(
     inbox: &Mutex<Inbox>,
     signal: &Arc<SessionChangeSignal>,
     job_reads: &Arc<JobReads>,
+    start_moving: &impl Fn() -> bool,
     execute: &mut impl FnMut(
         MultiplexLaneId,
         &ApplicationRequest,
@@ -732,6 +800,16 @@ fn dispatch<Permit>(
                             claim,
                         });
                         job_reads.ready.notify_one();
+                        continue;
+                    }
+                    if mode == StreamMode::Request && parsed.moves_terminal() {
+                        open_job_reads.insert(stream_id, lane_id);
+                        let read = JobRead {
+                            stream_id,
+                            request: parsed,
+                            claim,
+                        };
+                        job_reads.take_move(read, start_moving);
                         continue;
                     }
                     if mode == StreamMode::Request && parsed.is_handed_on() {

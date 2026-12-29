@@ -1701,8 +1701,12 @@ is never a reconstructable subscription; stable invalidations wake one-shot doma
 Each carrier has one standard-library reader and one writer/dispatcher. The reader queues input
 for the dispatcher in arrival order; the dispatcher executes finite requests and writes outside
 mailbox and business locks. A request that waits on a Worker job (`WorkspaceGit`, `WorktreeQuery`,
-`WorktreeListRead`) would hold every other stream behind it, so one job-read thread per connection
-runs those in arrival order and hands each finished result back to the dispatcher, the only writer.
+`WorktreeListRead`) or reads a Workspace's terminals (`WorkspaceIdle`) would hold every other stream
+behind it, so one job-read thread per connection runs those in arrival order and hands each finished
+result back to the dispatcher, the only writer. A terminal's start on another machine
+(`panel.set-machine`, `panel.set-machine-if-idle`) takes as long as both machines do, and a Client
+that takes a Workspace's idle terminals along sends many, so up to three run at the same time on
+threads of their own, which end once none waits.
 A chunk of a file (`TerminalFile`) takes as long as the link to its terminal's machine does, so the
 dispatcher only hands its pieces to that Worker's [carrier](docs/worker-carrier-model.md) and serves
 on, and the Worker's answer comes back to it the same way. So does the answer to a `Usage` request,

@@ -14,12 +14,11 @@ use super::{
     LocalTerminalService,
     checkpoint::{Riders, attach_read_seed},
     create_reference, lease_expiry, placement,
-    tab_close::idle::LEAF_EVIDENCE_BUDGET,
+    tab_close::idle::{LEAF_EVIDENCE_BUDGET, proven_quiet},
 };
 use crate::session_coordinator::PostcommitCoordinationError;
 use crate::terminal_coordinator::{Completion, CreateInputs, WorkerPlacement};
 use orchbee_client_server_protocol::WorkingDirectory;
-use orchbee_server::WorkbenchTabCloseMemberRuntime;
 use orchbee_workbench_protocol::{
     ProtocolVersion, TerminalId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPlacement,
@@ -75,13 +74,7 @@ impl LocalTerminalService {
                 deadline,
                 |targets, deadline| self.request_close_facts(targets, deadline),
             );
-            if !proof.iter().all(|runtime| {
-                matches!(
-                    runtime,
-                    WorkbenchTabCloseMemberRuntime::QuietRuntime { .. }
-                        | WorkbenchTabCloseMemberRuntime::Uncreated { .. }
-                )
-            }) {
+            if !proven_quiet(&proof) {
                 return Ok(match self.coordinator.lock() {
                     Ok(coordinator) => *coordinator.confirmation_required(&command),
                     Err(_) => busy(&command),

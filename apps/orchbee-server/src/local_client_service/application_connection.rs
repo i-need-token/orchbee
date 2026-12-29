@@ -180,6 +180,8 @@ impl ApplicationRequest {
                 | WorkbenchRequest::WorktreeQuery(_)
                 | WorkbenchRequest::WorktreeListRead(_)
                 | WorkbenchRequest::WorktreeRemovalFacts(_)
+                // It reads each terminal of a Workspace, on whichever machine it runs.
+                | WorkbenchRequest::WorkspaceIdle(_)
                 // It can wait for the Agent's own list.
                 | WorkbenchRequest::AgentLookup(_),
             ) => true,
@@ -197,6 +199,18 @@ impl ApplicationRequest {
             ),
             _ => false,
         }
+    }
+    /// A terminal's start on another machine, which reaches that machine, reads the terminal and
+    /// asks for a folder there, so it takes as long as both machines do.
+    pub(super) fn moves_terminal(&self) -> bool {
+        matches!(
+            self.workbench(),
+            Some(WorkbenchRequest::Command(command)) if matches!(
+                command.action,
+                orchbee_workbench_protocol::WorkbenchAction::PanelSetMachine { .. }
+                    | orchbee_workbench_protocol::WorkbenchAction::PanelSetMachineIfIdle { .. }
+            )
+        )
     }
     pub(super) fn continuation(&self) -> Self {
         let mut next = self.clone();

@@ -533,6 +533,100 @@ fn a_waiting_job_read_never_delays_another_request_on_the_connection() {
     let _closed = task.join().unwrap();
 }
 
+/// A Workspace's idle terminals that go along to its new machine start there a few at a time, while
+/// the connection serves everything else.
+#[test]
+fn terminals_move_several_at_a_time_and_never_delay_another_request() {
+    use orchbee_workbench_protocol::{
+        SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchPanelId, WorkbenchPlacement,
+        WorkbenchRevision, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
+    };
+    let identity = |id: u64| format!("{id:032x}");
+    let set_machine = |id: u64| {
+        let mut request = Vec::new();
+        write_workbench_request(
+            &mut request,
+            &WorkbenchRequest::Command(WorkbenchCommand {
+                protocol_version: ProtocolVersion,
+                request_id: WorkbenchRequestId::parse(&identity(id)).unwrap(),
+                session_id: SessionId::parse(&identity(90)).unwrap(),
+                expected_revision: WorkbenchRevision::new(1),
+                action: WorkbenchAction::PanelSetMachineIfIdle {
+                    terminal_context_id: WorkbenchTerminalContextId::parse(&identity(91)).unwrap(),
+                    tab_id: WorkbenchTabId::parse(&identity(92)).unwrap(),
+                    panel_id: WorkbenchPanelId::parse(&identity(id)).unwrap(),
+                    presentation_id: None,
+                    machine: WorkbenchPlacement::Local,
+                    geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
+                },
+            }),
+        )
+        .unwrap();
+        MultiplexMessage::StreamOpen {
+            stream_id: MultiplexStreamId::new(id).unwrap(),
+            lane_id: MultiplexLaneId::ROOT,
+            mode: StreamMode::Request,
+            request,
+        }
+    };
+    let (mut peer, server) = bounded_pair();
+    let (began, begun) = mpsc::channel::<()>();
+    let (release, released) = mpsc::channel::<()>();
+    let released = Mutex::new(released);
+    let first = set_machine(1);
+    let task = thread::spawn(move || {
+        run(
+            &server,
+            first,
+            IntentUnknown::ClosesStream,
+            Arc::default(),
+            |_, _| Ok(vec![9]),
+            Vec::new,
+            |_| {
+                began.send(()).unwrap();
+                released.lock().unwrap().recv().unwrap();
+                Ok(vec![1])
+            },
+            nothing_handed_on,
+            |_| {},
+            |_| {},
+            || Ok(None),
+            None,
+        )
+    });
+    let moves = TERMINAL_MOVES as u64 + 1;
+    for id in 2..=moves {
+        write_multiplex_message(&mut peer, &set_machine(id)).unwrap();
+    }
+    let soon = Duration::from_secs(2);
+    for _ in 0..TERMINAL_MOVES {
+        begun.recv_timeout(soon).unwrap();
+    }
+    let read = moves + 1;
+    write_multiplex_message(&mut peer, &open(read, 1, StreamMode::Request)).unwrap();
+    let answer = |peer: &mut LocalStream| {
+        let MultiplexMessage::StreamFrame {
+            stream_id, record, ..
+        } = read_multiplex_message(peer).unwrap()
+        else {
+            panic!("result frame");
+        };
+        (stream_id.value(), record)
+    };
+    assert_eq!(answer(&mut peer), (read, vec![9]));
+    // One more waits until another is done.
+    assert!(begun.try_recv().is_err());
+    release.send(()).unwrap();
+    begun.recv_timeout(soon).unwrap();
+    for _ in 1..moves {
+        release.send(()).unwrap();
+    }
+    let moved: BTreeSet<_> = (0..moves).map(|_| answer(&mut peer).0).collect();
+    assert_eq!(moved, (1..=moves).collect());
+    drop(peer);
+    let _closed = task.join().unwrap();
+}
+
 #[test]
 fn a_files_chunk_never_delays_another_request_on_the_connection() {
     use orchbee_client_server_protocol::{
