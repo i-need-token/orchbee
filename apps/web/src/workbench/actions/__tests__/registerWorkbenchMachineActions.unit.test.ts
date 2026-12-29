@@ -116,6 +116,7 @@ function createHarness({
 				createProfile: () => Promise.reject(new Error('unexpected')),
 				deleteProfile: () => Promise.reject(new Error('unexpected')),
 				open: () => Promise.reject(new Error('unexpected')),
+				opensFiles: false,
 				profiles: { getSnapshot: () => [], subscribe: () => () => undefined },
 				setMachine: (_context, { contentId }) => {
 					sent.push(contentId);
