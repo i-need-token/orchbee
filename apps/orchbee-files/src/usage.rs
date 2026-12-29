@@ -1,7 +1,7 @@
 //! What the Agents of this machine used, which the Server asks for while a Client shows a usage
 //! page, and what their providers still allow, which it asks for more often. It reads the records
-//! the Agents keep here themselves: nothing goes over the network, no Agent is started and no file
-//! with credentials is opened. What it adds up is kept in the data root, so a later start reads
+//! the Agents keep here themselves, and no file with credentials: nothing goes over the network and
+//! no Agent is started, but for the one run that a person's press asks for (`press`). What it adds up is kept in the data root, so a later start reads
 //! only what is new, and what an Agent deleted still counts.
 
 mod accounts;
@@ -11,12 +11,15 @@ mod keeper;
 mod known;
 mod ledger;
 mod places;
+mod press;
 mod prices;
+mod programs;
 mod report;
 mod scan;
 #[cfg(test)]
 mod scratch;
 mod source;
+mod stamp;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -24,7 +27,7 @@ mod titles;
 
 use std::{path::PathBuf, sync::Arc, thread, time::Instant};
 
-use orchbee_files_protocol::{CallId, UsageAnswer, UsageQuestion, UsageRefusal};
+use orchbee_files_protocol::{CallId, UsageAnswer, UsageQuestion};
 use orchbee_local_runtime::DataRoot;
 
 use self::{
@@ -60,10 +63,11 @@ impl Usage {
             UsageQuestion::Limits { known } => {
                 self.tell(call, move |allowances| allowances.answer(known.as_deref()));
             }
-            UsageQuestion::Ask { .. } => self.tell(call, |_| UsageAnswer::Refused {
-                reason: UsageRefusal::Failed,
-                until: None,
-            }),
+            UsageQuestion::Ask { agent, account, id } => {
+                self.tell(call, move |allowances| {
+                    allowances.press(&agent, &account, id.as_deref())
+                });
+            }
             UsageQuestion::Report { .. } | UsageQuestion::Titles { .. } => {
                 self.count(call, question);
             }
@@ -71,7 +75,11 @@ impl Usage {
     }
 
     /// Has a thread of its own give what `answer` makes of what is known without the ledger.
-    fn tell(&self, call: CallId, answer: impl FnOnce(&Allowances) -> UsageAnswer + Send + 'static) {
+    fn tell(
+        &self,
+        call: CallId,
+        answer: impl FnOnce(&Arc<Allowances>) -> UsageAnswer + Send + 'static,
+    ) {
         let (allowances, outbound) = (Arc::clone(&self.allowances), Arc::clone(&self.outbound));
         // Where no thread starts, the Server gives the question up at its deadline.
         let _started = thread::Builder::new()
@@ -99,7 +107,9 @@ impl Usage {
         }
     }
 
-    /// Ends the counting and saves it, for which it gets until `deadline`.
+    /// Ends the counting and saves it, for which it gets until `deadline`. A run that a press started
+    /// is not stopped: an Agent that is ended while it renews its sign-in loses it. On Windows it ends
+    /// with this process all the same.
     pub(crate) fn end_before(&self, deadline: Instant) {
         self.inbox.drain();
         self.inbox.ended_before(deadline);

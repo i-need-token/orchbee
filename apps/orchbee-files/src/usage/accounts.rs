@@ -8,7 +8,7 @@ use orchbee_agent_records::usage::{Limits, UsageAgent};
 use orchbee_files_protocol::{UsageAccount, UsageLimits, UsageReached, UsageWindow};
 
 use super::{
-    known::{Known, folder_name},
+    known::{Known, account_id, folder_name},
     ledger::{DAY, Entry, LONG_WINDOW, Ledger, STEP, USED_UP, UsedUp},
 };
 
@@ -222,6 +222,7 @@ impl<'a> Accounts<'a> {
             home: account.home.to_owned(),
             used: 0,
             told: account.told.iter().copied().cloned().collect(),
+            whole: 0,
         });
         let mut known: Vec<Known> = known.collect();
         for entry in ledger.records.values() {
@@ -240,7 +241,7 @@ impl<'a> Accounts<'a> {
     pub(super) fn named(&self) -> Vec<UsageAccount> {
         let accounts = self.list.iter().map(|account| UsageAccount {
             agent: account.agent.id().to_owned(),
-            id: account.key.map(|key| format!("{key:016x}")),
+            id: account.key.map(account_id),
             name: account.name.clone(),
         });
         accounts.collect()

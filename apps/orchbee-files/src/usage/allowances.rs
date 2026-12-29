@@ -2,26 +2,28 @@
 //! milliseconds, so that a Client may ask whenever an Agent did something: from the ends of the
 //! records Codex wrote last, from what Claude Code handed over, and from a small file of what was
 //! known before, which a look at all records brings up to date too. Nobody but this machine is
-//! asked.
+//! asked, unless a person's press has an Agent ask (`press`).
 
 use std::{
     path::PathBuf,
-    sync::{Mutex, MutexGuard, PoisonError},
-    time::SystemTime,
+    sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
+    thread,
+    time::Duration,
 };
 
-use orchbee_agent_records::{
-    system_milliseconds,
-    usage::{HandedOver, Record, UsageAgent, homes, last_used, newest_codex_records},
+use orchbee_agent_records::usage::{
+    HandedOver, Record, UsageAgent, homes, last_used, newest_codex_records,
 };
-use orchbee_files_protocol::{UsageAllowances, UsageAnswer};
+use orchbee_files_protocol::{UsageAllowances, UsageAnswer, UsageRefusal};
 use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
-use sha2::{Digest, Sha256};
 
 use super::{
     accounts::Accounts,
     known::{Known, Register},
     ledger::DAY,
+    press::{self, Refusal},
+    programs::Programs,
+    stamp::{digest, now},
 };
 
 /// Names the lock and the staging file of the register's file.
@@ -36,6 +38,8 @@ const TOLD: [UsageAgent; 3] = [
     UsageAgent::Codex,
     UsageAgent::Antigravity,
 ];
+/// How long a press waits for its run, a little less than the Server waits for the press.
+const PRESSED: Duration = Duration::from_secs(100);
 /// How long an account of which nothing is told stays in an answer after its last use, in
 /// milliseconds: a plan is paid by the month.
 const LISTED: u64 = 30 * DAY;
@@ -46,6 +50,9 @@ pub(super) struct Allowances {
     folder: Option<PathBuf>,
     /// Where Agents hand over what they were told.
     told: Option<PathBuf>,
+    /// Where an Agent's own command runs.
+    empty: Option<PathBuf>,
+    programs: Programs,
     state: Mutex<State>,
 }
 
@@ -66,6 +73,8 @@ impl Allowances {
         Self {
             folder: root.map(DataRoot::usage),
             told: root.map(DataRoot::told_limits),
+            empty: root.map(DataRoot::asked_limits),
+            programs: Programs::default(),
             state: Mutex::default(),
         }
     }
@@ -77,6 +86,63 @@ impl Allowances {
             UsageAnswer::Unchanged {}
         } else {
             UsageAnswer::Limits { limits }
+        }
+    }
+
+    /// Has `agent` itself ask what the account that an answer calls `name`, with the key `id`, may
+    /// still use, and tells what is known then.
+    pub(super) fn press(
+        self: &Arc<Self>,
+        agent: &str,
+        name: &str,
+        id: Option<&str>,
+    ) -> UsageAnswer {
+        match self.run(agent, name, id) {
+            Ok(()) => UsageAnswer::Asked {
+                limits: self.standing(),
+            },
+            Err(Refusal { reason, until }) => UsageAnswer::Refused { reason, until },
+        }
+    }
+
+    /// Has a thread of its own ask, and waits for it. A run that takes too long goes on, and what it
+    /// finds is there for the next question.
+    fn run(self: &Arc<Self>, agent: &str, name: &str, id: Option<&str>) -> Result<(), Refusal> {
+        let named = |known: &&Known| {
+            known.agent.id() == agent
+                && match (known.id(), id) {
+                    (Some(own), Some(id)) => own == id,
+                    _ => known.name == name,
+                }
+        };
+        let pressed = self.look().register.accounts.iter().find(named).cloned();
+        let pressed = pressed.ok_or(UsageRefusal::Failed)?;
+        let allowances = Arc::clone(self);
+        let (ended, end) = mpsc::channel();
+        thread::Builder::new()
+            .name("orchbee-files-press".into())
+            .spawn(move || {
+                // Nobody waits any longer when it took too long.
+                let _ = ended.send(allowances.ask(&pressed));
+            })
+            .map_err(|_| UsageRefusal::Failed)?;
+        end.recv_timeout(PRESSED)
+            .map_err(|_| UsageRefusal::Failed)?
+    }
+
+    /// Asks, and takes up what the provider said.
+    fn ask(&self, pressed: &Known) -> Result<(), Refusal> {
+        let (Some(folder), Some(empty)) = (&self.folder, &self.empty) else {
+            return Err(UsageRefusal::Failed.into());
+        };
+        let told = press::ask(pressed.agent, &pressed.home, folder, empty)?;
+        let mut state = self.look();
+        let own = state.register.told_all(pressed, told);
+        self.save(&mut state);
+        if own {
+            Ok(())
+        } else {
+            Err(UsageRefusal::SignedOut.into())
         }
     }
 
@@ -98,6 +164,7 @@ impl Allowances {
     }
 
     fn standing(&self) -> UsageAllowances {
+        let asks = self.programs.found(&TOLD);
         let now = now();
         let mut known = self.look().register.accounts.clone();
         known.retain(|known| !known.told.is_empty() || known.used + LISTED > now);
@@ -108,7 +175,7 @@ impl Allowances {
             version: String::new(),
             accounts: accounts.named(),
             limits: accounts.limits(now),
-            asks: Vec::new(),
+            asks: asks.iter().map(|agent| agent.id().to_owned()).collect(),
         };
         allowances.fit();
         allowances.version = version(&allowances);
@@ -212,15 +279,5 @@ impl State {
 
 /// Names what `allowances` say, the same in every process.
 fn version(allowances: &UsageAllowances) -> String {
-    let told = serde_json::to_vec(allowances).unwrap_or_default();
-    let digest = Sha256::digest(told);
-    digest[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-/// The time in Unix milliseconds.
-fn now() -> u64 {
-    system_milliseconds(Ok(SystemTime::now())).unwrap_or(0)
+    digest(&serde_json::to_vec(allowances).unwrap_or_default())
 }

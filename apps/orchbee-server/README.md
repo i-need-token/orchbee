@@ -1975,8 +1975,9 @@ transfers in each process the connection used, and the end of its connection end
 connection held there, opened-file grants included.
 
 Beside these calls the Server asks a machine's process for two things of its own. An ask starts the
-process as a call does, waits at most ten seconds and holds no lock meanwhile, and its answer passes
-through the Server's memory once and reaches no log, checkpoint or stream.
+process as a call does, waits at most ten seconds, or 110 where a person has an Agent ask its
+provider, and holds no lock meanwhile, and its answer passes through the Server's memory once and
+reaches no log, checkpoint or stream.
 
 - The last answer of an Agent there, on behalf of the Agent that started it. `agent start` states who
   started whom, and the Session keeps that for the two terminals and the process each Agent runs as,

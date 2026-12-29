@@ -22,7 +22,7 @@ use std::{
 const PREFIX: &str = "claude-code-";
 /// Names the windows for all models together: an account that has one of them no longer is not told
 /// of it.
-const ALL_MODELS: &str = "all-models";
+pub(super) const ALL_MODELS: &str = "all-models";
 
 /// The folder in which Claude Code hands over, as far as it was read.
 #[derive(Debug, Default)]

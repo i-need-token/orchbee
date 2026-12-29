@@ -9,6 +9,7 @@
 //! reply or a title.
 
 mod antigravity;
+mod asked;
 mod claude;
 mod codex;
 mod copilot;
@@ -23,8 +24,9 @@ mod titles;
 mod whole;
 
 use crate::files::modified;
+pub use asked::{OwnCommand, Said};
 pub use handed_over::{HandedOver, Word};
-pub use latest::{homes, last_used, newest_codex_records};
+pub use latest::{homes, last_used, named_home, newest_codex_records};
 pub use lines::Place;
 use serde::{Deserialize, Serialize};
 use std::{

@@ -35,6 +35,16 @@ pub fn homes(agent: UsageAgent) -> Vec<PathBuf> {
     homes
 }
 
+/// The folder `home`, one of [`homes`], by the path the Agent itself has for it: a canonical one names
+/// the target of a link, and on Windows begins with `\\?\`. None once it is gone.
+#[must_use]
+pub fn named_home(agent: UsageAgent, home: &Path) -> Option<PathBuf> {
+    let places = layout(agent).map_or_else(Vec::new, |layout| layout.places);
+    let mut named = places.iter().filter_map(|place| place.parent());
+    let named = named.find(|named| named.canonicalize().is_ok_and(|named| named == home));
+    named.map(Path::to_owned)
+}
+
 /// The records of the conversations Codex began on the last two days it began any, in each of its
 /// folders. One that several folders lead to is nobody's and left out.
 #[must_use]

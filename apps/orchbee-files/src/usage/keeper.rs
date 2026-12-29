@@ -13,13 +13,10 @@ use std::{
     path::PathBuf,
     sync::Arc,
     thread,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
-use orchbee_agent_records::{
-    system_milliseconds,
-    usage::{Record, UsageAgent},
-};
+use orchbee_agent_records::usage::{Record, UsageAgent};
 use orchbee_files_protocol::{
     CallId, LinkMessage, MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_ROWS, MAXIMUM_USED_BYTES,
     UsageAnswer, UsageOffset, UsageProgress, UsageQuestion, encode_link_message,
@@ -36,6 +33,7 @@ use super::{
     report::Making,
     scan::{Job, Readers, Refresh},
     source::{Source, record_name},
+    stamp::now,
     store::{self, Store},
     titles,
 };
@@ -471,11 +469,6 @@ pub(super) fn answered(outbound: &Outbound, call: CallId, answer: &[u8]) {
         let frame = encode_link_message(&message).expect("a part is cut to its bound");
         outbound.push(frame);
     }
-}
-
-/// The time in Unix milliseconds.
-fn now() -> u64 {
-    system_milliseconds(Ok(SystemTime::now())).unwrap_or(0)
 }
 
 /// A record and how it stands on disk.

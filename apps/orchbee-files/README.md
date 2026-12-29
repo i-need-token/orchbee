@@ -155,13 +155,14 @@ The Server asks for a report while a Client shows a usage page, and nothing here
 before the first ask. [`orchbee-agent-records`](../../crates/agent-records/README.md#what-the-answers-used)
 finds what each answer used; this service adds it up, prices it and keeps the sums.
 
-**Nothing leaves the machine to learn a number.** Every token and every limit comes from a file an
-Agent wrote here. The owner's condition (2026-12-23) is that nobody may lose an account
-because Orchbee looked at a quota. Accounts were lost to programs that used an Agent's sign-in
-outside of that Agent, and Google asks companion programs not to poll even through its own command.
-So this service asks no provider, starts no Agent, and opens neither a file with credentials nor
-Claude Code's `.claude.json`, which can hold an API key beside its copy of the limits. A limit an
-Agent does not write down is therefore missing from the report.
+**Nothing leaves the machine to learn a number, unless a person asks for it.** Every token and every
+limit comes from a file an Agent wrote here. The owner's condition (2026-12-23) is that nobody may
+lose an account because Orchbee looked at a quota. Accounts were lost to programs that used an
+Agent's sign-in outside of that Agent, and Google asks companion programs not to poll even through
+its own command. So by itself this service asks no provider and starts no Agent, and it never opens a
+file with credentials or Claude Code's `.claude.json`, which can hold an API key beside its copy of
+the limits. A limit an Agent does not write down is therefore missing until a person has the Agent
+ask.
 
 **An account is what the records say, not a folder.** Claude Code writes into a conversation whose
 sign-in asks, and does so again at every turn, so one folder can hold two accounts and one account
@@ -192,6 +193,17 @@ and the last word about each allowance. Every finished look at all records renew
 was heard since. The later word counts, and Codex repeats with every event what a thread was told
 last, so there a word is as old as the first time its thread said it. A window that started again
 since is left out: how much of it is used nobody said.
+
+**A press has the Agent ask.** Claude Code and Antigravity each have a command that asks their
+provider how much the account may still use, the limits of single models included. A person's press
+runs it once, for the account the Agent is signed in to in that folder, and nothing else ever starts
+it. It is the person's own program, typed into their own shell, so that it goes the way their Agent
+goes. Claude Code is first asked how it is signed in, which it knows by itself, so a press where
+there is no plan to ask about costs no request. A folder of an Agent has one run at a time and some
+minutes between two, noted in `internal/usage/` for every Session of the root. A version of the
+Agent whose short runs could lose the sign-in or go on with a conversation of the person's is not
+asked, and a run that takes long is not stopped but finishes unseen. Its answer does not say whose it
+is; where a folder has several accounts, the end of the week tells.
 
 **The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
 added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the

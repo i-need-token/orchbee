@@ -3,7 +3,7 @@
 //! that name applies, as it does when they type it. The caller owns the deadline, the cancellation
 //! and what the output means; nothing of it is logged here.
 
-use std::{io, path::Path, time::Instant};
+use std::{ffi::OsStr, io, path::Path, time::Instant};
 
 use crate::{CommandFailure, resolve_default_interactive_launch};
 
@@ -34,7 +34,7 @@ pub struct TypedCommand<'a> {
     /// Each reaches the command as it stands here.
     pub arguments: &'a [&'a str],
     /// A variable the command gets once the startup files ran, or without a value does not get.
-    pub variable: Option<(&'a str, Option<&'a Path>)>,
+    pub variable: Option<(&'a str, Option<&'a OsStr>)>,
     /// Where the shell starts; the person's home folder without one.
     pub folder: Option<&'a Path>,
 }

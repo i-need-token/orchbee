@@ -67,7 +67,8 @@ provider charges:
 
 What an account may still use stands at the ends of the records Codex writes, and in what Claude Code
 hands over through [Orchbee's plugin](../../apps/orchbee-worker/README.md#claude-codes-limits).
-`usage` gives both without reading a record whole.
+`usage` gives both without reading a record whole. It also knows the commands with which the Agents
+ask their providers themselves, and reads what those print; running one is the caller's.
 
 OpenCode, Antigravity CLI and others keep databases. `sqlite` reads those files itself, because
 SQLite would create a file beside one, take a lock its Agent might wait for, or need a C compiler in

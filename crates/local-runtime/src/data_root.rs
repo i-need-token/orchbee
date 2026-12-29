@@ -311,6 +311,12 @@ impl DataRoot {
         self.internal().join(LIMITS).join(CLAUDE_CODE)
     }
 
+    /// A folder with nothing in it, in which an Agent's own command runs when a person has it ask for
+    /// its account's limits.
+    pub fn asked_limits(&self) -> PathBuf {
+        self.internal().join(LIMITS).join("ask")
+    }
+
     /// Whether `path` is [`Self::claude_code_limits`] of any root.
     pub fn is_claude_code_limits(path: &Path) -> bool {
         path.ends_with(Path::new(INTERNAL).join(LIMITS).join(CLAUDE_CODE))

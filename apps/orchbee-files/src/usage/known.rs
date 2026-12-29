@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 const MINUTE: u64 = 60_000;
 /// How long a window without a length or a time to start again counts, in minutes.
 const LONGEST: u32 = 7 * 24 * 60;
+/// How far apart the ends of the same week may be told, in milliseconds.
+const SAME: u64 = 10 * MINUTE;
 /// How many of Codex's records are followed: those written last.
 const MAXIMUM_FOLLOWED: usize = 128;
 /// The most records whose ends one look reads. What it leaves the next one reads.
@@ -32,6 +34,9 @@ pub(super) struct Known {
     /// The last word about each allowance.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) told: Vec<Limits>,
+    /// When its provider last told all there is, in Unix milliseconds. No older word holds since.
+    #[serde(default)]
+    pub(super) whole: u64,
 }
 
 /// One of Codex's records and how it stood when its end was read.
@@ -56,6 +61,18 @@ pub(super) struct Register {
 }
 
 impl Known {
+    /// How answers name it, where a record does.
+    pub(super) fn id(&self) -> Option<String> {
+        self.key.map(account_id)
+    }
+
+    /// Whether `told` is about this account, as far as the end of its week says so: each account's
+    /// week ends at a time of its own.
+    fn agrees(&self, told: &[Limits]) -> Option<bool> {
+        let (known, told) = (week_ends(&self.told)?, week_ends(told)?);
+        Some(known.abs_diff(told) <= SAME)
+    }
+
     /// Whether `other` can be this account: a folder stands for its account until a conversation
     /// names that one.
     fn can_be(&self, other: &Self) -> bool {
@@ -68,6 +85,9 @@ impl Known {
 
     /// Takes a word about an allowance, unless a later one is known. Answers whether it is news.
     fn hear(&mut self, limits: Limits) -> bool {
+        if limits.at < self.whole {
+            return false;
+        }
         let mut told = self.told.iter_mut();
         let known = told.find(|told| told.id == limits.id);
         match known {
@@ -76,6 +96,12 @@ impl Known {
             None => self.told.push(limits),
         }
         true
+    }
+
+    /// Notes that its provider told all there is at `at`.
+    fn told_whole(&mut self, at: u64) {
+        self.whole = self.whole.max(at);
+        self.told.retain(|limits| limits.at >= self.whole);
     }
 
     /// Notes that it was seen in `home` at `at`.
@@ -116,6 +142,7 @@ impl Register {
                 (Some(account), None) => {
                     account.key = account.key.or(known.key);
                     account.seen(&known.home, known.used);
+                    account.told_whole(known.whole);
                     for limits in known.told {
                         account.hear(limits);
                     }
@@ -168,6 +195,39 @@ impl Register {
         self.changes += u64::from(news);
     }
 
+    /// Takes `told`, all that a provider says now of the account that is signed in where `pressed`
+    /// was used last, and answers whether it is that one. A folder does not say which of its accounts
+    /// is signed in: it is one whose week ends when `told` says, else the one used last of those that
+    /// this does not rule out.
+    pub(super) fn told_all(&mut self, pressed: &Known, told: Vec<Limits>) -> bool {
+        let Some(at) = told.first().map(|limits| limits.at) else {
+            return false;
+        };
+        let accounts = self.accounts.iter().enumerate();
+        let own = accounts
+            .filter(|(_, known)| known.agent == pressed.agent && known.home == pressed.home)
+            .map(|(place, known)| (place, known.agrees(&told), known.used));
+        let own: Vec<_> = own.collect();
+        let whose = match own.as_slice() {
+            [only] => Some(only),
+            several => several
+                .iter()
+                .filter(|(_, agrees, _)| *agrees != Some(false))
+                .max_by_key(|(_, agrees, used)| (agrees.is_some(), *used)),
+        };
+        let Some((place, ..)) = whose else {
+            return false;
+        };
+        let known = &mut self.accounts[*place];
+        known.seen(&pressed.home, at);
+        known.told_whole(at);
+        for limits in told {
+            known.hear(limits);
+        }
+        self.changes += 1;
+        known.can_be(pressed)
+    }
+
     /// The place of the account `key` that works in `home`, which is new where nobody knows it.
     fn place(&mut self, agent: UsageAgent, key: Option<u64>, home: &str, at: u64) -> Option<usize> {
         let mut own = self.accounts.iter().enumerate().filter(|(_, known)| {
@@ -204,6 +264,7 @@ impl Register {
             home: home.to_owned(),
             used,
             told: Vec::new(),
+            whole: 0,
         });
         self.changes += 1;
         self.accounts.len() - 1
@@ -307,6 +368,20 @@ impl Register {
 fn ends(window: &Window, at: u64) -> u64 {
     let length = u64::from(window.minutes.unwrap_or(LONGEST)) * MINUTE;
     window.resets_at.unwrap_or(at + length)
+}
+
+/// When the week for all models that `told` names ends, in Unix milliseconds.
+fn week_ends(told: &[Limits]) -> Option<u64> {
+    let all_models = told.iter().filter(|limits| limits.models.is_none());
+    let mut windows = all_models.flat_map(|limits| &limits.windows);
+    windows
+        .find(|window| window.minutes == Some(LONGEST))?
+        .resets_at
+}
+
+/// How answers name the account of this key.
+pub(super) fn account_id(key: u64) -> String {
+    format!("{key:016x}")
 }
 
 /// How an account is called: by the last part of the Agent's folder `home`.
