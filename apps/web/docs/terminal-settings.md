@@ -455,7 +455,8 @@ the settings file the Session reads, taken from its snapshot. Its Open closes Se
 Settings File, which Search lists too: the file opens as a tab of the shown Workspace in the window's
 own editor, made empty first where none exists yet. The notice of a file that cannot be read has the
 same button, which puts the cursor where the error is. The file is always this computer's, so a
-Workspace on another machine opens it through one of its terminals here; where none runs, and in a
+Workspace on another machine opens it through one of its terminals here; where none runs, the window
+shows its first Workspace on this computer and opens it there. Without such a Workspace, and in a
 window without a File Bar, the row copies the path instead.
 
 Navigation and search expose only categories and rows whose required capabilities are present: the

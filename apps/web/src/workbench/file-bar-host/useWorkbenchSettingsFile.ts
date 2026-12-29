@@ -21,6 +21,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import { openSettingsFile, type SettingsFileSource } from './openSettingsFile';
 import { THIS_COMPUTER } from './this-computer';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
+import type { WorkbenchShowIn } from './useWorkbenchShowIn';
 import { workspacePanels } from './workbench-file-content-places';
 
 interface UseWorkbenchSettingsFileOptions {
@@ -34,6 +35,7 @@ interface UseWorkbenchSettingsFileOptions {
 	readonly registrationScope: ActionScope;
 	/** The Client's file sessions; without them no file opens. */
 	readonly sessions: FileSessionRegistry | null;
+	readonly showIn: WorkbenchShowIn;
 	readonly userSettings: UserSettingsControl | undefined;
 	/** The active Workspace, whose overlay shows the file; null outside a Workspace. */
 	readonly workspaceId: string | null;
@@ -46,7 +48,7 @@ const CATEGORY = { id: 'navigation', title: workbenchMessages.actionCategoryNavi
  * Open Settings File, which Settings and Search run. The file is on this computer, whatever machine
  * the shown Workspace runs on, so it opens through that Workspace's files where they are this
  * computer's, and through those of one of its terminals here where they are not. Where neither
- * reaches it, no surface offers it.
+ * reaches it, the first Workspace on this computer shows with it; without one no surface offers it.
  */
 export function useWorkbenchSettingsFile({
 	actionScope,
@@ -55,6 +57,7 @@ export function useWorkbenchSettingsFile({
 	projectWorkspaceRuntime,
 	registrationScope,
 	sessions,
+	showIn,
 	userSettings,
 	workspaceId,
 	workspaces,
@@ -62,16 +65,17 @@ export function useWorkbenchSettingsFile({
 	const source = useMemoizedFn((): SettingsFileSource | null => {
 		const path = userSettings?.getSnapshot().snapshot?.filePath ?? null;
 		if (path === null || sessions === null || workspaceId === null) return null;
-		if (machineOf(workspaceId) === THIS_COMPUTER) return { path, terminal: null, workspaceId };
+		const here = (id: string): boolean => machineOf(id) === THIS_COMPUTER;
+		if (here(workspaceId)) return { path, terminal: null, workspaceId };
 		const workspace = workspaces.find(({ id }) => id === workspaceId);
-		if (workspace === undefined || !sessions.capabilities.has('files-terminal')) return null;
-		for (const { panel } of workspacePanels(projectWorkspaceRuntime, workspace)) {
-			const terminal = getDisplayedTerminal(panel)?.presentationId;
-			if (terminal !== undefined && machineOf(terminal) === THIS_COMPUTER) {
-				return { path, terminal, workspaceId };
+		if (workspace !== undefined && sessions.capabilities.has('files-terminal')) {
+			for (const { panel } of workspacePanels(projectWorkspaceRuntime, workspace)) {
+				const terminal = getDisplayedTerminal(panel)?.presentationId;
+				if (terminal !== undefined && here(terminal)) return { path, terminal, workspaceId };
 			}
 		}
-		return null;
+		const other = workspaces.find(({ id }) => here(id));
+		return other === undefined ? null : { path, terminal: null, workspaceId: other.id };
 	});
 	const open = useMemoizedFn(
 		async (
@@ -81,6 +85,15 @@ export function useWorkbenchSettingsFile({
 			const from = source();
 			if (from === null || sessions === null) return { code: 'scope-changed', kind: 'blocked' };
 			context.markCommitted();
+			if (from.workspaceId !== workspaceId) {
+				showIn(from.workspaceId, () => {
+					typedRuntime.execute(WORKBENCH_ACTION_IDS.openSettingsFile, place, {
+						scope: registrationScope,
+						source: 'programmatic',
+					});
+				});
+				return { kind: 'completed' };
+			}
 			return openSettingsFile({ actionScope, openFile, sessions }, from, place, context.signal);
 		},
 	);

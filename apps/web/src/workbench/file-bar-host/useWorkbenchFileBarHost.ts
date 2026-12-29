@@ -776,6 +776,7 @@ export function useWorkbenchFileBarHost({
 		projectWorkspaceRuntime,
 		registrationScope: hostActionScope,
 		sessions,
+		showIn,
 		userSettings,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
