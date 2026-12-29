@@ -96,11 +96,11 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
 
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
- * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for the
- * Workspaces in no Project where there are others, one for each Project, which has the list show that
- * one, and at the foot what belongs to no Workspace, Update's sign above the doors while a newer
- * version waits for the person, or in its place the one that says a version installed itself. The
- * raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
+ * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for each
+ * Project, which has the list show that one, after them one for the Workspaces in no Project where
+ * there are others, and at the foot what belongs to no Workspace, Update's sign above the doors while
+ * a newer version waits for the person, or in its place the one that says a version installed itself.
+ * The raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
  * the list shows, never what the window does. A Project's has the menu of its heading in the list,
  * and everything else the list's own.
  */
@@ -238,19 +238,6 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						data-slot='workbench-rail-projects'
 						ref={projectsReference}
 					>
-						{recentsOffered ? (
-							<RailScopeButton
-								expanded={sidebarScope.kind === 'recents' ? listOpen : undefined}
-								label={labelOf(intl.formatMessage(workbenchMessages.railRecents), recentsAsk)}
-								menuOpen={false}
-								pressed={sidebarScope.kind === 'recents'}
-								slot='workbench-rail-recents'
-								state={recentsAsk}
-								onPress={() => onScope({ kind: 'recents' })}
-							>
-								<RailRecentsTile />
-							</RailScopeButton>
-						) : null}
 						{projects.map((project) => {
 							const listed =
 								sidebarScope.kind === 'project' && sidebarScope.projectId === project.id;
@@ -272,6 +259,19 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 								</RailScopeButton>
 							);
 						})}
+						{recentsOffered ? (
+							<RailScopeButton
+								expanded={sidebarScope.kind === 'recents' ? listOpen : undefined}
+								label={labelOf(intl.formatMessage(workbenchMessages.railRecents), recentsAsk)}
+								menuOpen={false}
+								pressed={sidebarScope.kind === 'recents'}
+								slot='workbench-rail-recents'
+								state={recentsAsk}
+								onPress={() => onScope({ kind: 'recents' })}
+							>
+								<RailRecentsTile />
+							</RailScopeButton>
+						) : null}
 					</div>
 					<div className={styles['foot']}>
 						{update?.shows === 'sign' ? (
