@@ -713,7 +713,7 @@ its process and reloads it once that process is gone.
 
 ### Pages of files
 
-A page also shows a file of its machine, at a `file:///` address: one the person or a command of the
+A page of this computer also shows a file, at a `file:///` address: one the person or a command of the
 Session opens, or a page that shows a file itself. No page of the web reaches a file, by a link, a
 frame, a window, a redirect or anything it loads. Chromium refuses that first; Main refuses it again
 where a page or a frame navigates, opens a window or is redirected, and, once a session has opened a
