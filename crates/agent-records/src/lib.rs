@@ -20,6 +20,7 @@ mod sessions;
 mod sqlite;
 mod sqlite_table;
 mod times;
+mod titles;
 pub mod usage;
 mod version;
 
@@ -28,14 +29,15 @@ pub use antigravity::{
     run_files::{Compaction, RunFiles},
     written::WrittenAnswer,
 };
-pub use conversations::{SideExchange, TitleReader};
+pub use conversations::SideExchange;
 pub use files::{same_directory, system_milliseconds};
 pub use questions::{Answer, Ask, MAXIMUM_ANSWER_BYTES, Question};
 pub use reader::Reader;
-pub use records::{Location, OpenConversation, antigravity_open};
+pub use records::{Location, OpenConversation, antigravity_open, comes_back};
 pub(crate) use records::{antigravity_opened, antigravity_taken, locate, locate_known};
 pub use run::{Agent, Found, Run, RunAnchor, RunProbe};
 pub(crate) use run::{Unnamed, is_conversation_id};
 pub use sessions::{SessionSource, qoder_program, session};
 pub use times::{rfc3339_milliseconds, unix_milliseconds};
+pub use titles::Titled;
 pub use version::Version;

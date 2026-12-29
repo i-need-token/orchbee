@@ -17,6 +17,14 @@ lookups and their answers, and the Terminal Host's
 [runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region
 gate each key passes.
 
+An Agent on another machine is served as one on this computer is. What only its machine can tell, that
+machine tells: its `orchbee-files` reads the Agent's own files and asks the system about its processes,
+by the same readers in [`orchbee-agent-records`](../../../crates/agent-records/README.md) that the
+Server runs for this computer, and its Worker reads the screen, types the keys and runs `agy models`.
+A machine without an `orchbee-files` of the Server's build tells nothing of its Agents, and a Client
+then shows their terminals alone. The same holds for a Session of 0.1.0-beta.38 or older, whose Server
+does not list `agent-conversation-machines`: it reads only the Agents of its own computer.
+
 ## What it never does
 
 - **No key without a person.** A key is typed only for an intent a person chose, and only that
@@ -242,8 +250,8 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
 
 An Agent that exits, by a command, an error or on its own, leaves the shell it ran in. `reopen` types
 the line that runs the Agent it names again there, for a person who goes on with its conversation, so
-the shell with what the person set up in it stays, and so does the terminal's place. It is the one
-intent that acts on no screen of the Agent's, and `unsupported` for an Agent the Server acts on
+the shell with what the person set up in it stays, and so does the terminal's place, whichever
+machine runs it. It is the one intent that acts on no screen of the Agent's, and `unsupported` for an Agent the Server acts on
 nowhere.
 
 - **The line of a resume.** The provider's program with the option that opens the conversation, or
@@ -322,12 +330,16 @@ lookup waits on a thread of its own, and two that ask the same share one reading
 
 ## Conversation titles
 
-The Server reads the title of the conversation an Agent holds in each terminal and publishes it as
-the Presentation's `conversationTitle` to every Client of the Session that reads it, as the
-[Workbench schema](../../../schemas/workbench/README.md#projection) defines. A thread of the
-process observer finds the conversation's record as resume does, every 2 seconds until it finds one,
-every 10 seconds after, and at once where a Client that shows the conversation finds the Agent in
-another one, and reads only the lines the record gained, at most 64 MiB at a time.
+The Server publishes the title of the conversation an Agent holds in each terminal as the
+Presentation's `conversationTitle` to every Client of the Session that reads it, as the
+[Workbench schema](../../../schemas/workbench/README.md#projection) defines. A thread of the process
+observer asks for the titles every 2 seconds, and at once where a Client that shows a conversation
+finds its Agent in another one. The conversation's record is found as resume finds it, every 2 seconds
+until there is one and every 10 seconds after, and only the lines it gained are read, at most 64 MiB
+at a time. For an Agent on another machine that machine's `orchbee-files` does so for as long as the
+Agent runs there and tells the Server each change, so the thread waits for no machine. A title stays
+while its machine is out of reach, and for up to 10 seconds after it is back, until the Session has
+seen the Agent there again; an Agent on a machine without an `orchbee-files` of this build has none.
 The title is the one the Agent gave the conversation, else the first line of the person's first
 message that is more than a slash command, such as `/compact` alone: Claude Code's last
 `custom-title`, else its last `ai-title`, else its last `summary`, else the first message, else its
@@ -339,8 +351,8 @@ agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcr
 of the transcript of the conversation it was forked from, without the `/plan` agy records before a
 request it took in Plan mode. A message that starts with a path, such
 as `/etc/hosts`, is no command. The Server keeps only the
-title, in memory; it never logs it or writes it to a checkpoint, an Agent state record or a
-notification.
+title, in memory, and `orchbee-files` what it was read from, for a minute after the Server last asked;
+neither logs it or writes it to a checkpoint, an Agent state record or a notification.
 
 ## Recognizers and versions
 

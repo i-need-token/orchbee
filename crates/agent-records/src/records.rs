@@ -111,6 +111,20 @@ pub enum OpenConversation {
     Untold,
 }
 
+/// Whether `conversation` is one its Agent still comes back to.
+#[must_use]
+pub const fn comes_back(conversation: &AgentConversation) -> bool {
+    matches!(
+        conversation,
+        AgentConversation::Located {
+            agent: Presence::Returning,
+            ..
+        } | AgentConversation::Absent {
+            reason: Absence::Returning
+        }
+    )
+}
+
 /// What is kept between two locations for one who asks again.
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {

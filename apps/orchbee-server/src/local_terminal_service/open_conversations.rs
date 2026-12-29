@@ -31,7 +31,8 @@ impl OpenConversations {
 impl LocalTerminalService {
     /// Reads which conversations are open in the Session's terminals on `machine`: its lock is held
     /// only to name the Agents' runs, whose files are read outside it. On another machine what was
-    /// found of a run tells, which each look at its conversation keeps up to date.
+    /// found of a run tells, which the reads of its title and each look at its conversation keep up
+    /// to date.
     pub(super) fn open_conversations(&self, machine: &WorkbenchPlacement) -> OpenConversations {
         let resuming = self.agent_resume.waits();
         let holders = (self.coordinator.lock().ok())

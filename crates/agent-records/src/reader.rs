@@ -3,7 +3,7 @@
 //! nothing once nobody has asked about it for a while.
 
 use crate::{
-    Agent, Answer, Location, OpenConversation, Question, RunProbe, SideExchange,
+    Agent, Answer, Location, OpenConversation, Question, RunProbe, SideExchange, Titled,
     antigravity::{
         commands,
         run_files::{RunReader, run_starting},
@@ -14,6 +14,7 @@ use crate::{
     conversations::{SideReader, earlier},
     locate, locate_known,
     records::RecordMemory,
+    titles::TitleMemory,
 };
 use orchbee_workbench_protocol::{
     AgentCommandList, AgentConversation, AgentConversationAbsence as Absence,
@@ -55,6 +56,7 @@ struct Kept {
 #[derive(Debug, Default)]
 struct Memory {
     records: RecordMemory,
+    title: TitleMemory,
     run: RunReader,
     written: AnswerReader,
     side: Side,
@@ -128,7 +130,7 @@ impl Reader {
         settle(&mut kept);
         let kept = kept.entry(question.subject()).or_insert_with(|| Kept {
             asked: Instant::now(),
-            // Only what was read of a side question holds any words of it.
+            // What was read of a side question holds its words.
             stays: match question {
                 Question::Side { .. } => question.outlasts(),
                 _ => PLACES_KEPT,
@@ -169,6 +171,12 @@ fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
                 subagent.as_deref(),
                 &mut memory.records,
             ),
+        },
+        Question::Title { probe } => Answer::Title {
+            title: (memory.title).of_run(home, probe, &mut memory.records),
+        },
+        Question::KnownTitle { conversation } => Answer::Title {
+            title: (memory.title).of_known(home, conversation, &mut memory.records),
         },
         Question::Run {
             agent,
@@ -243,6 +251,9 @@ fn nothing(question: &Question) -> Answer {
             },
         },
         Question::Known { .. } => Answer::Known { conversation: None },
+        Question::Title { .. } | Question::KnownTitle { .. } => Answer::Title {
+            title: Titled::default(),
+        },
         Question::Run { anchor, .. } => Answer::Run {
             starting: run_starting(*anchor),
             files: None,

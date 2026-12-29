@@ -6,8 +6,8 @@
 //! conversation's content goes only to who asked.
 
 use crate::{
-    Agent, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, SideExchange, WrittenAnswer,
-    run::identity,
+    Agent, Found, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, SideExchange, Titled,
+    WrittenAnswer, run::identity,
 };
 use orchbee_workbench_protocol::{
     AgentCommandList, AgentConversation, AgentConversationList, AgentConversationName,
@@ -55,6 +55,10 @@ pub enum Question {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subagent: Option<String>,
     },
+    /// The title of the conversation the run of `probe` is in or comes back to.
+    Title { probe: Box<RunProbe> },
+    /// The title of `conversation`, which its Agent comes back to and does not run yet.
+    KnownTitle { conversation: AgentConversationName },
     /// What the own files of the run `anchor` of `agent` say of it. Which log is the run's can take a
     /// while to find, which an asker who is not `patient` puts off while the run only starts.
     Run {
@@ -104,6 +108,10 @@ pub enum Answer {
     /// None for a conversation without a record.
     Known {
         conversation: Option<AgentConversation>,
+    },
+    /// Of both questions about a title.
+    Title {
+        title: Titled,
     },
     Run {
         /// Whether the run started so lately that its files may not say anything of it yet.
@@ -161,6 +169,8 @@ impl Question {
                 conversation,
                 subagent,
             } => format!("known {} {}", named(conversation), of(subagent)),
+            Self::Title { probe } => format!("title {}", run(probe.agent, probe.anchor)),
+            Self::KnownTitle { conversation } => format!("known title {}", named(conversation)),
             Self::Run { agent, anchor, .. } => format!("run {}", run(*agent, *anchor)),
             Self::Open { probe, .. } => format!("open {}", run(probe.agent, probe.anchor)),
             Self::Written { conversation } => format!("written {}", named(conversation)),
@@ -179,6 +189,7 @@ impl Question {
     #[must_use]
     pub const fn pause(&self) -> Duration {
         Duration::from_millis(match self {
+            Self::Title { .. } | Self::KnownTitle { .. } => 2000,
             Self::Record { .. }
             | Self::Known { .. }
             | Self::Open { .. }
@@ -196,6 +207,8 @@ impl Question {
     pub const fn outlasts(&self) -> Duration {
         match self {
             Self::Written { .. } | Self::Side { .. } => Duration::from_secs(1),
+            // Who names terminals asks for one run after another, some of which take a while to read.
+            Self::Title { .. } | Self::KnownTitle { .. } => Duration::from_secs(20),
             _ => Duration::from_secs(5),
         }
     }
@@ -215,14 +228,22 @@ impl Answer {
     /// takes no other from another machine.
     #[must_use]
     pub fn answers(&self, question: &Question) -> bool {
+        let own = |probe: &RunProbe, found: &Option<Found>| {
+            (found.as_ref()).is_none_or(|found| {
+                Some(found.conversation.provider) == probe.agent.recorded()
+                    && identity(&found.conversation.conversation_id)
+            })
+        };
         match (question, self) {
             (Question::Record { probe, subagent }, Self::Record { location }) => {
-                let own = probe.agent.recorded();
-                carried(&location.conversation, subagent.as_deref())
-                    && location.found.as_ref().is_none_or(|found| {
-                        Some(found.conversation.provider) == own
-                            && identity(&found.conversation.conversation_id)
-                    })
+                carried(&location.conversation, subagent.as_deref()) && own(probe, &location.found)
+            }
+            (Question::Title { probe }, Self::Title { title }) => {
+                title.valid() && own(probe, &title.found)
+            }
+            (Question::KnownTitle { conversation }, Self::Title { title }) => {
+                let id = title.conversation.as_ref();
+                title.valid() && id.is_none_or(|id| *id == conversation.conversation_id)
             }
             (
                 Question::Known {

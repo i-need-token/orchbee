@@ -9,8 +9,8 @@ use orchbee_agent_observation_protocol::{AgentProcessIdentity, AgentReportProvid
 use orchbee_server::{RetainedAgentSession, TerminalAgentBinding};
 use orchbee_terminal_protocol::TerminalObservedCommand;
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
-    PresentationBinding, TerminalPresentationId, WorkbenchPlacement,
+    AgentConversationAbsence as Absence, PresentationBinding, TerminalPresentationId,
+    WorkbenchPlacement,
 };
 use std::{
     collections::BTreeMap,
@@ -50,7 +50,7 @@ pub(crate) enum ConversationAgent {
     Unsettled,
 }
 
-/// A Presentation whose Agent runs or comes back to its conversation.
+/// A Presentation whose Agent runs, comes back to its conversation, or has yet to be seen.
 #[derive(Clone, Debug)]
 pub(crate) struct ConversationHolder {
     pub(crate) presentation: TerminalPresentationId,
@@ -58,19 +58,6 @@ pub(crate) struct ConversationHolder {
     /// The machine its terminal runs on.
     pub(crate) machine: WorkbenchPlacement,
     pub(crate) agent: ConversationAgent,
-}
-
-/// Whether `conversation` is one its Agent still comes back to.
-pub(crate) const fn comes_back(conversation: &AgentConversation) -> bool {
-    matches!(
-        conversation,
-        AgentConversation::Located {
-            agent: Presence::Returning,
-            ..
-        } | AgentConversation::Absent {
-            reason: Absence::Returning
-        }
-    )
 }
 
 impl Return {
@@ -197,9 +184,9 @@ impl SessionCoordinator {
         }
     }
 
-    /// Each Presentation whose Agent runs or comes back, for the titles of the conversations they
-    /// hold and where one is open: read under the Session lock, the Agents' files outside it. One
-    /// whose records this build does not locate is left out. `None` when the Agent registrations
+    /// Each Presentation whose Agent runs or comes back, or may, for the titles of the conversations
+    /// they hold and where one is open: read under the Session lock, the Agents' files outside it.
+    /// One whose records this build does not locate is left out. `None` when the Agent registrations
     /// cannot be read.
     pub(crate) fn conversation_agents(&self, resuming: bool) -> Option<Vec<ConversationHolder>> {
         let facts = self.agent_registration_snapshot().ok()?;
@@ -218,11 +205,11 @@ impl SessionCoordinator {
                         .terminal_agent(fact.presentation_id(), &terminal, &probes, resuming)
                         .ok()
                         .filter(|agent| match agent {
-                            ConversationAgent::Runs(_) => true,
+                            ConversationAgent::Runs(_) | ConversationAgent::Unsettled => true,
                             ConversationAgent::Returns(session) => {
                                 recorded(session.provider()).is_some()
                             }
-                            ConversationAgent::Left | ConversationAgent::Unsettled => false,
+                            ConversationAgent::Left => false,
                         })?;
                     Some(ConversationHolder {
                         presentation: fact.presentation_id().clone(),

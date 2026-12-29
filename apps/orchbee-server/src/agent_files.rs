@@ -12,7 +12,7 @@
 use crate::file_bar::{FileBars, Heard, Hears};
 use orchbee_agent_records::{
     Agent, Answer, Ask, Location, OpenConversation, Question, Reader, RunAnchor, RunFiles,
-    RunProbe, SideExchange, WrittenAnswer,
+    RunProbe, SideExchange, Titled, WrittenAnswer,
 };
 use orchbee_files_protocol::CallId;
 use orchbee_workbench_protocol::{
@@ -232,6 +232,35 @@ impl AgentFiles {
                 }
                 Ok(conversation)
             }
+            _ => Err(Unsaid::Failed),
+        }
+    }
+
+    /// The title of the conversation the run of `probe` on `machine` is in or comes back to, as far as
+    /// it was told, with the probe it was found by, as [`Self::record`] says.
+    pub(crate) fn title(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        probe: RunProbe,
+    ) -> Result<(RunProbe, Titled), Unsaid> {
+        let question = Question::Title {
+            probe: Box::new(probe),
+        };
+        match self.kept(machine, question, Instant::now())? {
+            (Question::Title { probe }, Answer::Title { title }) => Ok((*probe, title)),
+            _ => Err(Unsaid::Failed),
+        }
+    }
+
+    /// The title of `conversation` on `machine`, which its Agent comes back to, as far as it was told.
+    pub(crate) fn known_title(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        conversation: AgentConversationName,
+    ) -> Result<Titled, Unsaid> {
+        let question = Question::KnownTitle { conversation };
+        match self.kept(machine, question, Instant::now())? {
+            (_, Answer::Title { title }) => Ok(title),
             _ => Err(Unsaid::Failed),
         }
     }

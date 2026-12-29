@@ -4,7 +4,7 @@
 
 use super::{
     SessionCoordinator,
-    agent_resume::named_conversation,
+    agent_resume::{named_conversation, same_directory},
     process_observation::{Selected, key},
 };
 use crate::binding_record::RecordedStart;
@@ -68,6 +68,7 @@ impl SessionCoordinator {
             return Err(Absence::UnsupportedAgent);
         }
         let machine = &started.binding.worker_id;
+        let here = !self.nodes().contains(machine.as_str());
         let samples = || self.machine_run_processes(machine.as_str());
         let (processes, directory) = samples()
             .find(|(sampled, ..)| **sampled == terminal)
@@ -83,9 +84,7 @@ impl SessionCoordinator {
                     && sampled.provider == run.provider
                     && processes
                         .and_then(|processes| processes.directory.as_deref())
-                        .is_some_and(|other| {
-                            orchbee_agent_records::same_directory(other, directory)
-                        })
+                        .is_some_and(|other| same_directory(here, other, directory))
             })
         });
         let named = AgentResumeProvider::from_provider_id(provider).and_then(|provider| {

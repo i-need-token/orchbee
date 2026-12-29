@@ -109,7 +109,8 @@ struct Wake {
     resumes: agent_resume::Requests,
     /// When a Client last typed into each terminal, for as long as that makes it due in every turn.
     typed: Mutex<BTreeMap<[u8; 16], Instant>>,
-    moves: conversation_titles::Moves,
+    /// A Client found an Agent in another conversation since the titles were asked for last.
+    moved: AtomicBool,
     manifests: manifests::Registry,
 }
 impl Wake {

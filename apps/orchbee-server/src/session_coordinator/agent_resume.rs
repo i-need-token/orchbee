@@ -27,12 +27,10 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
-pub(crate) use orchbee_agent_records::{
-    Found as FoundConversation, RunProbe, TitleReader as ConversationTitleReader,
-};
+pub(crate) use orchbee_agent_records::{Found as FoundConversation, RunProbe, comes_back};
 pub(crate) use process_sources::{antigravity_open, qoder_program, read as read_process_sources};
 pub(super) use returning::Returns;
-pub(crate) use returning::{ConversationAgent, ConversationHolder, comes_back};
+pub(crate) use returning::{ConversationAgent, ConversationHolder};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -77,11 +75,17 @@ struct Probed {
 impl Probed {
     /// Whether two folders of the run's machine are the same as that machine spells them.
     fn same_directory(&self, left: &str, right: &str) -> bool {
-        if self.here {
-            orchbee_agent_records::same_directory(left, right)
-        } else {
-            same_directory_spelling(left, right)
-        }
+        same_directory(self.here, left, right)
+    }
+}
+
+/// Whether two folders of one machine are the same: as the files of this computer tell where that is
+/// `here`, and else as they are spelled.
+pub(super) fn same_directory(here: bool, left: &str, right: &str) -> bool {
+    if here {
+        orchbee_agent_records::same_directory(left, right)
+    } else {
+        same_directory_spelling(left, right)
     }
 }
 
@@ -396,14 +400,21 @@ impl super::SessionCoordinator {
         .collect()
     }
 
+    /// The Worker ids of the nodes on other machines, by which their terminals are bound.
+    pub(super) fn nodes(&self) -> BTreeSet<String> {
+        let machines = (self.workbench.as_ref())
+            .map(orchbee_server::WorkbenchAuthority::node_machines)
+            .unwrap_or_default();
+        machines
+            .into_keys()
+            .map(|node| node.as_str().to_owned())
+            .collect()
+    }
+
     /// A probe of every tracked generation's published run that is of a provider with a process
     /// source and that `admits`, each told of the runs beside it on its own machine alone.
     fn run_probes(&self, admits: impl Fn(&SampledRun<'_>) -> bool) -> Vec<Probed> {
-        let nodes = self
-            .workbench
-            .as_ref()
-            .map(orchbee_server::WorkbenchAuthority::node_machines)
-            .unwrap_or_default();
+        let nodes = self.nodes();
         let mut probes: Vec<Probed> = self
             .published_run_processes()
             .filter(|sampled| admits(sampled))
@@ -429,7 +440,7 @@ impl super::SessionCoordinator {
                     others: Vec::new(),
                 };
                 Some(Probed {
-                    here: !nodes.keys().any(|node| node.as_str() == sampled.worker),
+                    here: !nodes.contains(sampled.worker),
                     worker: sampled.worker.to_owned(),
                     probe,
                 })

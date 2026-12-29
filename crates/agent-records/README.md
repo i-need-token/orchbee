@@ -3,8 +3,9 @@
 `orchbee-agent-records` reads what coding Agents keep on their own machine of the conversations they
 hold: which conversation a running Claude Code, Codex or Antigravity CLI has open, the record it
 writes, its title, the last answer in it and the one being written now, the earlier conversations of
-a folder, what an Antigravity run's log and key bindings say of the run, the session any resumable
-Agent's run holds, and what every answer used. `orchbee-server` calls it for the Agents on its own
+a folder, what an Antigravity run's log and key bindings say of the run, the person's own commands
+for Antigravity CLI and the model its settings name, the session any resumable Agent's run holds, and
+what every answer used. `orchbee-server` calls it for the Agents on its own
 computer, and `orchbee-files` for those on the machine it runs on. Both have to find the same record,
 which is why the readers are one crate.
 

@@ -57,7 +57,7 @@ pub(crate) use antigravity::SideReader;
 
 /// Reads the title of one conversation as its record grows.
 #[derive(Debug)]
-pub struct TitleReader(Provided);
+pub(crate) struct TitleReader(Provided);
 
 #[derive(Debug)]
 enum Provided {
@@ -67,8 +67,7 @@ enum Provided {
 }
 
 impl TitleReader {
-    #[must_use]
-    pub fn new(provider: AgentConversationProvider) -> Self {
+    pub(crate) fn new(provider: AgentConversationProvider) -> Self {
         Self(match provider {
             AgentConversationProvider::ClaudeCode => Provided::ClaudeCode(Default::default()),
             AgentConversationProvider::Codex => Provided::Codex(Default::default()),
@@ -78,11 +77,7 @@ impl TitleReader {
 
     /// The title of the conversation `id`, whose record is `record`, once what was read can tell
     /// it: `Some(None)` for a conversation without one yet. `home` is the person's home folder.
-    ///
-    /// # Errors
-    ///
-    /// Any error reading the record.
-    pub fn read(
+    pub(crate) fn read(
         &mut self,
         home: &Path,
         id: &str,

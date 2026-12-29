@@ -1,5 +1,5 @@
-//! Opens Antigravity CLI again in the terminal it exited in, for a person who goes on with its
-//! conversation: one line typed into the shell it ran in, as a managed restart types an Agent's
+//! Opens Antigravity CLI again in the terminal it exited in, whichever machine runs it, for a person
+//! who goes on with its conversation: one line typed into the shell it ran in, as a managed restart types an Agent's
 //! resume, through the Host's prompt gate, so nothing goes in beside what a person typed there or
 //! into another program. `../../../docs/agent-interface.md#opening-an-agent-again` owns the rules.
 use std::time::{Duration, Instant};
@@ -10,7 +10,7 @@ use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationProvider, AgentInterfaceResult, AgentInterfaceStatus as Status,
     AgentInterfaceStop as Reason, PanelAgentFailure as Failure, PresentationBinding, SessionId,
-    TerminalPresentationId, WorkbenchPlacement,
+    TerminalPresentationId,
 };
 
 use super::super::{
@@ -84,9 +84,6 @@ impl LocalTerminalService {
         }
         let place = || self.interface_place(session, presentation_id, expected);
         let first = place()?;
-        if first.machine != WorkbenchPlacement::Local {
-            return Ok(refused(Reason::Unsupported));
-        }
         let terminal_id = first.target.target.terminal_id.as_bytes();
         let Some(_claim) = self.agent_interfaces.claim(terminal_id, CLAIM_TIME) else {
             return Ok(refused(Reason::Busy));

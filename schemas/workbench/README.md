@@ -164,7 +164,7 @@ captured into a checkpoint, and not restored by a Server that adopts the termina
 which names it as any terminal from then on.
 
 An optional `conversationTitle` is the title of the conversation the Agent in the current binding's
-terminal holds, which the Server reads from the Agent's own record: the title the Agent gave the
+terminal holds, as the Agent's own record on that terminal's machine has it: the title the Agent gave the
 conversation where it gives one (Claude Code's custom title, its own title or summary, Codex's
 thread name, Antigravity CLI's title file), else the first line of the person's first message that
 is more than a slash command, trimmed and cut at 120 characters; a command Claude Code marks as one
@@ -174,7 +174,7 @@ by characters and the Rust and TypeScript readers by bytes. It is present only w
 tell the conversation of an Agent that runs in that terminal, or comes back there after a restart or
 a `reopen`, and the conversation has a title: it is absent before the first message, while the
 record cannot be read, and once the Agent has left the terminal. A conversation the Server cannot
-read for a moment keeps its title; another conversation replaces it. Clients name the Presentation,
+read for a moment, or whose machine is out of reach, keeps its title; another conversation replaces it. Clients name the Presentation,
 and the Tab and Panel it names, by it after a custom label and ahead of `newConversation`, a title
 its terminal reports and its `launchProgram`, as the
 [Tab label rule](../../apps/orchbee/docs/native-tab-labels.md) orders them, in conversation mode and

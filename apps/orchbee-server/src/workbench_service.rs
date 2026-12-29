@@ -1549,7 +1549,7 @@ impl WorkbenchClientConnection<'_> {
                     let machines = self.named.agent_conversation_machines;
                     terminals.agent_conversation(presentation, subagent, last, machines, memory)
                 },
-                || terminals.name_moved_conversation(presentation),
+                || terminals.name_moved_conversation(),
             );
             Outcome::Conversation {
                 presentation_id: presentation.clone(),
