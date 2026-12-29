@@ -1,6 +1,22 @@
-/* Its groups stand in the toolbar themselves, so that they wrap with what else is there. */
+/* As high as the toolbars of Ports and Git Graph, which may be the next Tab of the row. */
+.root,
+.line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+}
+
 .root {
-	display: contents;
+	flex: none;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+}
+
+/* The dates and what stands at the end take a new line together: alone at one end it would look
+   lost, and come and go with the length of the dates. */
+.line {
+	min-width: 0;
+	flex: 1 1 auto;
 }
 
 .span {

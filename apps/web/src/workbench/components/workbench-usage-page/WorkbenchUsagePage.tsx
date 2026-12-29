@@ -10,10 +10,10 @@ import { DimensionList } from './components/dimension-list/DimensionList';
 import { KindList } from './components/kind-list/KindList';
 import { MetricTiles } from './components/metric-tiles/MetricTiles';
 import { PageNotices } from './components/page-notices/PageNotices';
-import { PageToolbar } from './components/page-toolbar/PageToolbar';
 import { QuotaList } from './components/quota-list/QuotaList';
 import { ShareView } from './components/share-view/ShareView';
 import { TimeBar } from './components/time-bar/TimeBar';
+import { ToolbarEnd } from './components/toolbar-end/ToolbarEnd';
 import { TrendChart } from './components/trend-chart/TrendChart';
 import { useNow } from './hooks/useNow';
 import { useShownUsage } from './hooks/useShownUsage';
@@ -126,34 +126,34 @@ export function WorkbenchUsagePage({
 	const reached = (account?.long ?? account?.short)?.reached;
 	const limits = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
 	const toolbar = (
-		<PageToolbar
-			chosen={USAGE_DIMENSIONS.flatMap((dimension) =>
-				[...(chosen[dimension] ?? [])].map((key) => {
-					const member = table.members[dimension].find((other) => other.key === key);
-					return nameOf(dimension, member ?? { key, name: key });
-				}),
-			)}
-			reading={
-				reading === null || empty
-					? null
-					: intl.formatMessage(usagePageMessages.reading, { share: formatShare(intl, reading) })
-			}
-			sharing={empty || !complete ? null : sharing}
-			onClear={() => model.widen()}
-			onShare={() => setSharing(!sharing)}
+		<TimeBar
+			account={account}
+			filters={filters}
+			moment={moment}
+			span={span}
+			table={table}
+			time={time}
+			onLeave={() => model.leave()}
+			onPick={(picked) => model.pick(picked)}
+			onShow={(next) => model.show(next)}
 		>
-			<TimeBar
-				account={account}
-				filters={filters}
-				moment={moment}
-				span={span}
-				table={table}
-				time={time}
-				onLeave={() => model.leave()}
-				onPick={(picked) => model.pick(picked)}
-				onShow={(next) => model.show(next)}
+			<ToolbarEnd
+				chosen={USAGE_DIMENSIONS.flatMap((dimension) =>
+					[...(chosen[dimension] ?? [])].map((key) => {
+						const member = table.members[dimension].find((other) => other.key === key);
+						return nameOf(dimension, member ?? { key, name: key });
+					}),
+				)}
+				reading={
+					reading === null || empty
+						? null
+						: intl.formatMessage(usagePageMessages.reading, { share: formatShare(intl, reading) })
+				}
+				sharing={empty || !complete ? null : sharing}
+				onClear={() => model.widen()}
+				onShare={() => setSharing(!sharing)}
 			/>
-		</PageToolbar>
+		</TimeBar>
 	);
 
 	if (empty) {

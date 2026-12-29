@@ -26,6 +26,8 @@ import styles from './TimeBar.module.css';
 interface TimeBarProps {
 	/** The account that is shown alone, as it is with its cycle. */
 	readonly account: UsageAccount | null;
+	/** What stands at the end of the toolbar. */
+	readonly children: React.ReactNode;
 	readonly filters: UsageFilters;
 	readonly moment: UsageMoment;
 	/** From when to when the time shown goes, also where that lies ahead. */
@@ -57,9 +59,10 @@ const NAMES: Readonly<Record<Exclude<UsagePreset, 'all'>, TimeName>> = {
 	year: { message: usagePageMessages.timeYear },
 };
 
-/** Which time the page shows: every usual one is one press away, and a calendar holds the others. */
+/** The page's toolbar: which time the page shows. Every usual one is one press away, and a calendar holds the others. */
 export function TimeBar({
 	account,
+	children,
 	filters,
 	moment,
 	onLeave,
@@ -108,54 +111,57 @@ export function TimeBar({
 				value={among(CALENDAR_PRESETS)}
 				onChoose={show}
 			/>
-			<div className={styles['span']} data-apart={apart ? '' : undefined}>
-				{step(-1)}
-				<Popover open={open} onOpenChange={setOpen}>
-					<PopoverTrigger className={styles['dates']}>
-						{account === null ? (
-							<ProductIcon name='calendar' />
-						) : (
-							<>
-								<AgentProviderIcon agents={[account.agent]} gradientPrefix='usage-time' />
-								<span className={styles['account']}>
-									{memberName(intl, 'account', { key: '', name: account.name })}
-								</span>
-							</>
-						)}
-						<span>
-							{time.kind === 'cycle' ? formatCycle(intl, span, now) : formatSpan(intl, span, now)}
-						</span>
-					</PopoverTrigger>
-					<PopoverContent
-						align='end'
-						aria-label={intl.formatMessage(usagePageMessages.timeChoose)}
-						className={styles['menu']}
-					>
-						<DayPicker
-							all={steady}
-							filters={filters}
-							moment={moment}
-							span={span}
-							table={table}
-							onAll={() => {
-								show('all');
-								setOpen(false);
-							}}
-							onPick={(picked, done) => {
-								onPick(picked);
-								if (done) setOpen(false);
-							}}
+			<div className={styles['line']}>
+				<div className={styles['span']} data-apart={apart ? '' : undefined}>
+					{step(-1)}
+					<Popover open={open} onOpenChange={setOpen}>
+						<PopoverTrigger className={styles['dates']}>
+							{account === null ? (
+								<ProductIcon name='calendar' />
+							) : (
+								<>
+									<AgentProviderIcon agents={[account.agent]} gradientPrefix='usage-time' />
+									<span className={styles['account']}>
+										{memberName(intl, 'account', { key: '', name: account.name })}
+									</span>
+								</>
+							)}
+							<span>
+								{time.kind === 'cycle' ? formatCycle(intl, span, now) : formatSpan(intl, span, now)}
+							</span>
+						</PopoverTrigger>
+						<PopoverContent
+							align='end'
+							aria-label={intl.formatMessage(usagePageMessages.timeChoose)}
+							className={styles['menu']}
+						>
+							<DayPicker
+								all={steady}
+								filters={filters}
+								moment={moment}
+								span={span}
+								table={table}
+								onAll={() => {
+									show('all');
+									setOpen(false);
+								}}
+								onPick={(picked, done) => {
+									onPick(picked);
+									if (done) setOpen(false);
+								}}
+							/>
+						</PopoverContent>
+					</Popover>
+					{apart ? (
+						<IconAction
+							icon='close'
+							label={intl.formatMessage(usagePageMessages.timeBack)}
+							onPress={onLeave}
 						/>
-					</PopoverContent>
-				</Popover>
-				{apart ? (
-					<IconAction
-						icon='close'
-						label={intl.formatMessage(usagePageMessages.timeBack)}
-						onPress={onLeave}
-					/>
-				) : null}
-				{step(1)}
+					) : null}
+					{step(1)}
+				</div>
+				{children}
 			</div>
 		</div>
 	);

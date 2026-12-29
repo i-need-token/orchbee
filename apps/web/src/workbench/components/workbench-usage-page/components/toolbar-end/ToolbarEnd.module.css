@@ -1,14 +1,4 @@
-/* As high as the toolbars of Ports and Git Graph, which may be the next Tab of the row. */
 .root {
-	display: flex;
-	flex: none;
-	flex-wrap: wrap;
-	align-items: center;
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-}
-
-.end {
 	display: flex;
 	min-width: 0;
 	align-items: center;
