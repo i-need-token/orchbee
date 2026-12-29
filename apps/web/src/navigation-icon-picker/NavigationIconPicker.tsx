@@ -42,7 +42,8 @@ interface NavigationIconPickerProps {
 	readonly returnFocus: () => HTMLElement | null;
 	/**
 	 * What the icon shows while no picture is chosen: the characters of the name, as a Workspace in a
-	 * Project does; the folder, as a Workspace outside one does; or nothing, as a Project does.
+	 * Project does; the folder, as a Workspace outside one does; or nothing beside the name, as a
+	 * Project does, whose tile on the rail has the characters.
 	 */
 	readonly unchosen: 'folder' | 'letters' | 'none';
 	/** Takes a choice at once; null where nothing is chosen any more. */
@@ -210,6 +211,7 @@ export function NavigationIconPicker({
 				<NavigationIconLetters
 					followsName={unchosen === 'letters'}
 					label={messages.textLabel}
+					nameShows={unchosen !== 'folder'}
 					ofName={resolveNavigationIcon({
 						automaticColor: color,
 						choice: undefined,

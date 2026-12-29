@@ -14,6 +14,8 @@ interface NavigationIconLettersProps {
 	readonly followsName: boolean;
 	/** Names the field. */
 	readonly label: string;
+	/** Whether those characters stand for it in some place by themselves, as on a Project's tile. */
+	readonly nameShows: boolean;
 	/** The picture of the name: its letters, else the emoji it begins with, else the folder. */
 	readonly ofName: NavigationIconView;
 	readonly picture: NavigationIconPicture | undefined;
@@ -26,12 +28,13 @@ interface NavigationIconLettersProps {
  * The icon's own characters: one large picture of them and the field that changes them. The field
  * takes what the person types as typed, two characters at most, or one that fills a square, as a
  * Chinese character or an emoji does; left empty, the icon shows the characters of the name. The
- * picture stands plain while the icon shows another kind, and a press on it returns to the
- * characters.
+ * picture has the icon's color wherever these characters show, and stands plain while the icon shows
+ * another kind; a press on it returns to the characters.
  */
 export function NavigationIconLetters({
 	followsName,
 	label,
+	nameShows,
 	ofName,
 	picture,
 	typedView,
@@ -48,6 +51,7 @@ export function NavigationIconLetters({
 		else onChoose(followsName ? undefined : { kind: 'letters' });
 	};
 	const chosen = picture === undefined ? followsName : picture.kind === 'letters';
+	const shows = chosen || (picture === undefined && nameShows);
 	const view =
 		picture?.kind === 'letters' && picture.text !== undefined ? typedView(picture.text) : ofName;
 	let shown = label;
@@ -64,7 +68,7 @@ export function NavigationIconLetters({
 					if (!chosen) keep(typed);
 				}}
 			>
-				<NavigationIcon plain={!chosen} size='preview' view={view} />
+				<NavigationIcon plain={!shows} size='preview' view={view} />
 			</button>
 			<Input
 				aria-label={label}
