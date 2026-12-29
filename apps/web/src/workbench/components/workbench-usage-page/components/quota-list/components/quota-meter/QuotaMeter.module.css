@@ -38,35 +38,9 @@ button.allowance:focus-visible {
 	padding-inline-start: var(--ob-ref-space-2);
 }
 
-.meter {
-	overflow: visible;
-	width: 100%;
-	height: var(--ob-ref-space-1-5);
-}
-
-.whole {
-	fill: var(--ob-comp-usage-rest);
-}
-
-.used {
-	fill: var(--ob-comp-usage-meter);
-}
-
-/* The edge around the mark parts it from what is used. */
-.gone {
-	fill: var(--ob-sys-color-text-muted);
-	paint-order: stroke;
-	stroke: var(--ob-sys-color-surface-canvas);
-	stroke-width: 3;
-}
-
 .share {
 	padding-inline-start: var(--ob-ref-space-2);
 	text-align: end;
-}
-
-.allowance[data-scarce] .used {
-	fill: var(--ob-sys-color-status-warning);
 }
 
 .allowance[data-scarce] .share {

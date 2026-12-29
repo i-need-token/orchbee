@@ -1,0 +1,34 @@
+.meter {
+	overflow: visible;
+	width: 100%;
+	height: var(--ob-ref-space-1-5);
+}
+
+.meter[data-size='small'] {
+	height: var(--ob-ref-space-1);
+}
+
+.whole {
+	fill: var(--ob-comp-usage-rest);
+}
+
+.used {
+	fill: var(--ob-comp-usage-meter);
+}
+
+.meter[data-scarce] .used {
+	fill: var(--ob-sys-color-status-warning);
+}
+
+/* The edge around the mark parts it from what is used. */
+.gone {
+	fill: var(--ob-sys-color-text-muted);
+	paint-order: stroke;
+	stroke: var(--ob-sys-color-surface-canvas);
+	stroke-width: 3;
+}
+
+.meter[data-size='small'] .gone {
+	stroke: var(--ob-sys-color-surface-sidebar);
+	stroke-width: 2;
+}

@@ -1,0 +1,168 @@
+.root {
+	display: grid;
+	min-width: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-1-5);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.head {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.mark {
+	display: flex;
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-0-5);
+}
+
+.mark > svg {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+
+.product {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.machine {
+	display: flex;
+	min-width: 0;
+}
+
+.told {
+	flex: none;
+	padding-inline-end: var(--ob-ref-space-1);
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The eye of the other cards, and beside it what asks the Agent. */
+.tool {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-muted);
+	cursor: default;
+}
+
+.tool:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.tool:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.tool:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+@media (pointer: coarse) {
+	.tool {
+		width: var(--ob-ref-size-control-md);
+		height: var(--ob-ref-size-control-md);
+	}
+}
+
+.tool[data-asking] > svg {
+	animation: account-limits-ask var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+		infinite;
+}
+
+@keyframes account-limits-ask {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tool[data-asking] > svg {
+		animation: none;
+		opacity: var(--ob-sys-opacity-disabled);
+	}
+}
+
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+}
+
+.tag {
+	overflow: hidden;
+	max-width: 100%;
+	padding: 0 var(--ob-ref-space-1-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.limits {
+	display: grid;
+	gap: var(--ob-ref-space-2-5);
+	margin-block-start: var(--ob-ref-space-0-5);
+}
+
+/* What the allowance is, when it starts again and how much of it is used, over its meter. */
+.limit {
+	display: grid;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.limit > svg,
+.pace {
+	grid-column: 1 / -1;
+}
+
+.name {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.pace,
+.reset,
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.reset {
+	overflow: hidden;
+	text-align: end;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.limit[data-scarce] .share {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.note {
+	margin: 0;
+	text-wrap: pretty;
+}

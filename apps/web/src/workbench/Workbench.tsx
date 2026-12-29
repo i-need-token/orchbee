@@ -104,6 +104,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchLimits } from './hooks/useWorkbenchLimits';
 import { useWorkbenchSidebarRowEnd } from './hooks/useWorkbenchSidebarRowEnd';
 import { useWorkbenchConversationTitles } from './hooks/useWorkbenchConversationTitles';
 import { useWorkbenchFileBarKeys } from './hooks/useWorkbenchFileBarKeys';
@@ -1482,9 +1483,16 @@ export function Workbench({
 		view.closeSurfacesOverContent();
 		openShownUsagePage?.(source);
 	});
+	const limits = useWorkbenchLimits({
+		agents: agentObservationSource,
+		onOpenUsage: () => openUsagePageFromRail('button'),
+		storage: layoutStorage,
+		usage: authority.usage,
+	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,
 		createWorkspace: view.createWorkspace,
+		limits,
 		machinesSaved: machineMarks !== null,
 		newFolderAvailable: view.newFolderAvailable,
 		newProject: view.newProject,
@@ -1585,6 +1593,7 @@ export function Workbench({
 					acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 					menuHandlers={agentMenuHandlers}
 					label={view.sidebarLabel}
+					limits={limits}
 					onSearch={view.search}
 					onShortcuts={view.shortcuts}
 					machineMarks={machineMarks}

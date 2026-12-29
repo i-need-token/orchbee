@@ -1,6 +1,6 @@
 import type { WorkbenchPlacement } from '../../../types/workbench-usage';
 import { MINUTES_A_DAY, minuteOnClock, type UsageSpan } from './usage-clock';
-import { accountKey, knownAccounts, type MachineUsage, type UsageReport } from './usage-table';
+import { accountKey, knownAccounts, type MachineAccounts, type UsageReport } from './usage-table';
 
 type ReportedAccount = UsageReport['accounts'][number];
 type ReportedLimits = UsageReport['limits'][number];
@@ -174,7 +174,7 @@ function sameSubscription(left: UsageAccount, right: UsageAccount): boolean {
 
 /** The accounts of which the machines know how much they may use. */
 export function usageAccounts(
-	sources: readonly MachineUsage[],
+	sources: readonly MachineAccounts[],
 	now: number,
 ): readonly UsageAccount[] {
 	const words = sources.flatMap(({ machine, report }): readonly Word[] =>

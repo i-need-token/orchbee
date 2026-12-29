@@ -102,6 +102,12 @@ export interface MachineUsage {
 	readonly report: UsageReport;
 }
 
+/** What a machine says of its accounts, with the rest of its report or alone. */
+export interface MachineAccounts {
+	readonly machine: WorkbenchPlacement;
+	readonly report: Pick<UsageReport, 'accounts' | 'limits'>;
+}
+
 const MILLION = 1_000_000;
 
 type ReportedAccount = UsageReport['accounts'][number];
@@ -124,7 +130,9 @@ interface KnownAccount {
 }
 
 /** The accounts by their keys, each with the machines it is used on in the order of `sources`. */
-export function knownAccounts(sources: readonly MachineUsage[]): ReadonlyMap<string, KnownAccount> {
+export function knownAccounts(
+	sources: readonly MachineAccounts[],
+): ReadonlyMap<string, KnownAccount> {
 	const accounts = new Map<string, KnownAccount>();
 	for (const { machine, report } of sources) {
 		for (const account of report.accounts) {

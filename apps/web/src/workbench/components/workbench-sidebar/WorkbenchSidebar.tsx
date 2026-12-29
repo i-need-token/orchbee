@@ -25,6 +25,7 @@ import { ProjectRenameDialog } from '../project-rename-dialog/ProjectRenameDialo
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { SidebarNavigationIconChooser } from './components/sidebar-navigation-icon-chooser/SidebarNavigationIconChooser';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
+import { SidebarLimits } from './components/sidebar-limits/SidebarLimits';
 import { SidebarRowCard } from './components/sidebar-row-card/SidebarRowCard';
 import { SidebarUpdateNotice } from './components/sidebar-update-notice/SidebarUpdateNotice';
 import { StarHintCard } from './components/star-hint-card/StarHintCard';
@@ -50,6 +51,7 @@ import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-
 import type { WorkbenchSidebarRowEndChoice } from '../../types/workbench-sidebar-row-end';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
+import type { WorkbenchLimitsView } from '../../types/workbench-limits';
 import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
 import type { WorkbenchNavigationIcons } from '../../types/workbench-navigation-icons';
@@ -97,6 +99,8 @@ interface WorkbenchSidebarProps {
 	readonly onShowReleaseNotes?: (() => void) | undefined;
 	/** Each level's machine where remote nodes run and the Session has saved a machine. */
 	readonly machineMarks?: WorkbenchMachineMarks | null | undefined;
+	/** What the accounts of the person's Agents may still use, where the Session's machines say it. */
+	readonly limits?: WorkbenchLimitsView | undefined;
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
 	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
@@ -153,6 +157,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	navigateAgent,
 	focusRequest,
 	label,
+	limits,
 	onSearch,
 	onShortcuts,
 	onShowReleaseNotes,
@@ -396,6 +401,9 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 						onStar={starHint.onStar}
 						returnFocus={returnToTerminal}
 					/>
+				)}
+				{limits === undefined ? null : (
+					<SidebarLimits machineMarks={machineMarks} menu={sidebarMenu} view={limits} />
 				)}
 				{environmentMarker === undefined ? null : (
 					<div className={styles['footer']}>

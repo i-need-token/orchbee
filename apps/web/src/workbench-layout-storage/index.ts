@@ -16,6 +16,12 @@ export {
 } from './workbench-agent-recent-commands-storage';
 export type { WorkbenchAgentRecentCommands } from './workbench-agent-recent-commands-storage';
 export {
+	followWorkbenchSidebarLimits,
+	readWorkbenchSidebarLimits,
+	writeWorkbenchSidebarLimits,
+} from './workbench-sidebar-limits-storage';
+export type { WorkbenchSidebarLimits } from './workbench-sidebar-limits-storage';
+export {
 	followWorkbenchSidebarRowEnd,
 	readWorkbenchSidebarRowEnd,
 	writeWorkbenchSidebarRowEnd,

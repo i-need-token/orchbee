@@ -10,6 +10,8 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 /** The Server answers within 10 seconds, with a report that takes its time over a slow line. */
 const REPLY_MILLISECONDS = 30_000;
+/** An Agent's own command takes as long as its start and its provider do. */
+const ASKED_MILLISECONDS = 150_000;
 
 class ServerUsageUnansweredError extends Error {
 	constructor() {
@@ -43,7 +45,7 @@ export class ServerUsage implements WorkbenchUsage {
 				requestId,
 				sessionId: this.#session.snapshot.sessionId,
 			}),
-			REPLY_MILLISECONDS,
+			question.kind === 'ask' ? ASKED_MILLISECONDS : REPLY_MILLISECONDS,
 		);
 		signal.throwIfAborted();
 		if (

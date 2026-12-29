@@ -3188,6 +3188,100 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Submenu of the Sidebar's own menu, whose checks choose what the Agent rows and the Workspace rows show at their end.",
 	},
+	sidebarLimitsAll: {
+		id: 'workbench.sidebar.limits.all',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.all'],
+		description:
+			"Row at the sidebar's foot that opens the list of all accounts and their limits, where the sidebar shows none of them itself; count is how many there are.",
+	},
+	sidebarLimitsAsking: {
+		id: 'workbench.sidebar.limits.asking',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.asking'],
+		description:
+			"Tooltip of the refresh button on an account's limits while the Agent's own usage command runs, which takes some ten seconds. agent is its product name.",
+	},
+	sidebarLimitsFailed: {
+		id: 'workbench.sidebar.limits.failed',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.failed'],
+		description:
+			"Line under an account's limits after a refresh whose Agent command failed or said nothing of its limits.",
+	},
+	sidebarLimitsHide: {
+		id: 'workbench.sidebar.limits.hide',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.hide'],
+		description:
+			"Tooltip of the eye on an account's limits while the sidebar's foot shows that account.",
+	},
+	sidebarLimitsMore: {
+		id: 'workbench.sidebar.limits.more',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.more'],
+		description:
+			"Row at the sidebar's foot, under the accounts whose limits it shows, that opens the list of all accounts; count is how many it leaves out.",
+	},
+	sidebarLimitsNoPlan: {
+		id: 'workbench.sidebar.limits.noPlan',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.noPlan'],
+		description:
+			'Line under an account after a refresh: its provider tells no limits, as for one that pays by use.',
+	},
+	sidebarLimitsOpenUsage: {
+		id: 'workbench.sidebar.limits.openUsage',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.openUsage'],
+		description:
+			"Button at the foot of the list of all accounts' limits that opens the usage page.",
+	},
+	sidebarLimitsPace: {
+		id: 'workbench.sidebar.limits.pace',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.pace'],
+		description:
+			'Under the meter of an allowance that is used faster than its time passes: when it will be used up. when is a time as in “in 2h 13m” or “Wed 4 PM”.',
+	},
+	sidebarLimitsRefresh: {
+		id: 'workbench.sidebar.limits.refresh',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.refresh'],
+		description:
+			"Tooltip of the button on an account's limits that has the Agent's own usage command run once; Orchbee asks no provider itself.",
+	},
+	sidebarLimitsResets: {
+		id: 'workbench.sidebar.limits.resets',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.resets'],
+		description:
+			'Beside the name of an allowance: when it starts again. when is a time as in “in 2h 13m” or “Wed 4 PM”.',
+	},
+	sidebarLimitsShow: {
+		id: 'workbench.sidebar.limits.show',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.show'],
+		description:
+			"Name of the eye on an account's limits, and its tooltip while the sidebar's foot does not show that account.",
+	},
+	sidebarLimitsSignedOut: {
+		id: 'workbench.sidebar.limits.signedOut',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.signedOut'],
+		description: 'Line under an account after a refresh whose Agent is not signed in to it.',
+	},
+	sidebarLimitsTime: {
+		id: 'workbench.sidebar.limits.time',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.time'],
+		description:
+			"Names the mark in the meters of the accounts' limits, beside “Used” for the bar: how much of the allowance's time has passed.",
+	},
+	sidebarLimitsTooSoon: {
+		id: 'workbench.sidebar.limits.tooSoon',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.tooSoon'],
+		description:
+			"Line under an account's limits after a refresh that came too soon after the last one.",
+	},
+	sidebarLimitsUntold: {
+		id: 'workbench.sidebar.limits.untold',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.untold'],
+		description: "Stands in place of an account's limits while its Agent was not told of any yet.",
+	},
+	sidebarLimitsUsed: {
+		id: 'workbench.sidebar.limits.used',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.used'],
+		description:
+			"Part of what a screen reader says of an account's row at the sidebar's foot. window is how long the allowance runs, as “5 hours” or “Week”.",
+	},
 	sidebarRowEndAgent: {
 		id: 'workbench.sidebar.rowEnd.agent',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.agent'],

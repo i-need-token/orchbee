@@ -18,6 +18,11 @@
 	margin-block-start: var(--ob-ref-space-1-5);
 }
 
+/* However many accounts a person has shown below it, the list keeps half of the Sidebar. */
+.projectSection:has(~ [data-slot='workbench-sidebar-limits']) {
+	min-height: 50%;
+}
+
 /* Rows keep the sidebar's full width at every scroll position, so the native scrollbar gives way
    to the overlay scrollbar. */
 .projectRegion {
