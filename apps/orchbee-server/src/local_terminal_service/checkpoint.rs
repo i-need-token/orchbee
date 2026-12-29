@@ -340,7 +340,7 @@ impl LocalTerminalService {
         // first save removes the kept output.
         let riders = Riders::startup(values);
         // One read serves every restored launch.
-        let capture = super::settings::launch_capture(values);
+        let capture = super::settings::launch_capture(&configuration.settings);
         let coordinator = service
             .coordinator
             .get_mut()

@@ -211,13 +211,19 @@ fn another_machine_starts_a_system_shell_in_place_of_a_custom_default_profile() 
     ]);
     let machine =
         orchbee_workbench_protocol::WorkbenchMachineId::parse(&format!("{:032x}", 7)).unwrap();
-    let program = |values: &UserSettingsValues, machine| match launch_capture(values)
-        .placed_on(machine)
-        .preferences(None)
-    {
-        LaunchPreferences::Available(preferences) => preferences.program().cloned(),
-        LaunchPreferences::Unavailable | LaunchPreferences::Absent => {
-            panic!("valid settings capture a launch")
+    let program = |values: &UserSettingsValues, machine| {
+        let settings = orchbee_local_runtime::UserSettings {
+            values: values.clone(),
+            ..Default::default()
+        };
+        match launch_capture(&settings)
+            .placed_on(machine)
+            .preferences(None)
+        {
+            LaunchPreferences::Available(preferences) => preferences.program().cloned(),
+            LaunchPreferences::Unavailable | LaunchPreferences::Absent => {
+                panic!("valid settings capture a launch")
+            }
         }
     };
     // A custom default profile names a program of this computer, so another machine starts the

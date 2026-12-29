@@ -784,6 +784,7 @@ fn launch_preferences_pair_with_the_launch_kind_and_decode_closed()
             TerminalLaunchThemes::new("l".to_owned(), "d".to_owned())?,
             program,
         )
+        .map(|available| available.with_plan_limits(true))
         .map(LaunchPreferences::Available)
     };
     let explicit = Some(LaunchSelection::new("/bin/sh".to_owned(), Vec::new())?);
@@ -854,6 +855,7 @@ fn launch_preferences_pair_with_the_launch_kind_and_decode_closed()
         (15, 0xff),
         (18, 3),
         (19, 2),
+        (20, 2),
     ] {
         let mut invalid = shell.clone();
         invalid[block + offset] = value;

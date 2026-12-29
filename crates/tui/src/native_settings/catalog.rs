@@ -80,6 +80,7 @@ impl Category {
             // Launch options list every Agent, so they come last, as in the window's Settings.
             Self::Agents => &[
                 Group::AgentConfirmations,
+                Group::PlanLimits,
                 Group::QuotaResume,
                 Group::WebPages,
                 Group::AgentLaunch,
@@ -141,6 +142,8 @@ pub enum Group {
     AgentLaunch,
     /// One row for each Agent whose routine confirmations Orchbee can answer.
     AgentConfirmations,
+    /// Where the quota of the Agents' plans is known from.
+    PlanLimits,
     QuotaResume,
     /// Whether programs that use the Session, such as Agents, may use web pages.
     WebPages,
@@ -206,6 +209,7 @@ impl Group {
                 "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
             ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
+            Self::PlanLimits => titled("Plan quota", "套餐额度"),
             Self::WebPages => titled("Web pages", "网页"),
             Self::Worktrees => titled("Location", "位置").described(
                 "Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
@@ -310,6 +314,7 @@ impl Group {
                 Row::AutoAllowOpenCode,
             ],
             Self::QuotaResume => vec![Row::QuotaResumeEnabled, Row::QuotaResumePrompt],
+            Self::PlanLimits => vec![Row::PlanLimits],
             Self::WebPages => vec![Row::AgentWebPages],
             Self::About => vec![
                 Row::Version,
@@ -435,6 +440,7 @@ impl Filter<'_> {
                 self.publishes("agents.quota_resume.enabled")
                     && self.publishes("agents.quota_resume.prompt")
             }
+            Row::PlanLimits => self.publishes("agents.plan_limits"),
             Row::AutomaticUpdates => self.offers.unlisted || on_page("update.automatic"),
             // As the Desktop shows them: only while the Session serves web pages.
             Row::OpenLinks | Row::AgentWebPages => {

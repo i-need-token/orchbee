@@ -900,6 +900,18 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'agents.plan_limits',
+			type: 'boolean',
+			default: true,
+			scope: 'server',
+			owner: 'session',
+			clients: 'both',
+			effect: 'new-terminals',
+			category: 'agents',
+			group: 'plan-limits',
+			page: true,
+		},
+		{
 			path: 'agents.web_pages',
 			type: 'boolean',
 			default: true,

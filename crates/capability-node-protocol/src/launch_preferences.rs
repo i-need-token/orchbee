@@ -20,8 +20,8 @@ pub enum LaunchPreferences {
     Available(TerminalLaunchPreferences),
 }
 
-/// Effective scrollback, terminal default colors, the selected color themes and, for a default
-/// launch, the selected program.
+/// Effective scrollback, terminal default colors, the selected color themes, for a default launch
+/// the selected program, and whether the terminal's Agents hand over their plans' limits.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerminalLaunchPreferences {
     scrollback_bytes: u32,
@@ -30,6 +30,7 @@ pub struct TerminalLaunchPreferences {
     themes: Box<TerminalLaunchThemes>,
     // Boxed so a launch carrying no default program stays small inside operation enums.
     program: Option<Box<DefaultLaunchProgram>>,
+    plan_limits: bool,
 }
 
 impl TerminalLaunchPreferences {
@@ -53,7 +54,21 @@ impl TerminalLaunchPreferences {
             colors,
             themes: Box::new(themes),
             program: program.map(Box::new),
+            plan_limits: false,
         })
+    }
+
+    /// Says whether the terminal's Agents hand over their plans' limits, which they do not by
+    /// default.
+    #[must_use]
+    pub const fn with_plan_limits(mut self, hand_over: bool) -> Self {
+        self.plan_limits = hand_over;
+        self
+    }
+
+    #[must_use]
+    pub const fn plan_limits(&self) -> bool {
+        self.plan_limits
     }
 
     #[must_use]

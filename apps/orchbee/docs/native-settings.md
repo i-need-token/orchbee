@@ -29,7 +29,8 @@ its slice 1 switch, and a search lists it alone. Agents holds the Allow routine 
 described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
-GitHub issue. Agents' Web pages group holds the Allow Agents to use web pages switch
+GitHub issue. Agents' Plan quota group holds the Show Claude Code's plan quota switch
+(`agents.plan_limits`), only while the Server publishes its key. Agents' Web pages group holds the Allow Agents to use web pages switch
 (`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
 `workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
@@ -313,6 +314,7 @@ not sample yet. Neither publication is an acknowledgment from every connected Cl
 | `worktrees.path`, earlier `worktrees.directory`                                           | The Server places later creations by the published rule; publication updates the native form's location                                                   |
 | `worktrees.base`                                                                          | The Server starts later branches there; publication updates the base the native form names                                                                |
 | `terminal.open_links`                                                                     | Later web address clicks in terminals [open where the published choice sends them](native-mouse-input.md#link-activation); an earlier Open Link box stays |
+| `agents.plan_limits`                                                                      | Terminals opened later name Claude Code the [plugin that hands over its limits](../../orchbee-worker/README.md#claude-codes-limits), or no longer do      |
 | `agents.web_pages`                                                                        | The Server refuses page commands from the command line and debug connections while it is off, and ends running ones                                       |
 | `worktrees.repositories`                                                                  | [Repository defaults](windows-worktrees.md#repository-defaults) apply to subsequent Worktree creations in this Session                                    |
 | `terminal.new_cwd`                                                                        | Windows CLI creation reads the published value when it runs; does not move an existing process                                                            |

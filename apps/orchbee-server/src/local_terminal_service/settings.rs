@@ -6,7 +6,7 @@ use orchbee_capability_node_protocol::{
     DefaultCustomProgram, DefaultLaunchProgram, LaunchPreferences, ProtocolError,
     TerminalLaunchColors, TerminalLaunchPreferences, TerminalLaunchThemes,
 };
-use orchbee_local_runtime::UserTerminalLaunchIntent;
+use orchbee_local_runtime::{Scalar, UserSettings, UserTerminalLaunchIntent};
 use orchbee_workbench_protocol::{
     ProtocolVersion, SettingsOutcome as Outcome, SettingsRefusal, SettingsRequest, SettingsResult,
     UserLaunchCommand, UserSettingsValues,
@@ -19,7 +19,7 @@ impl LocalTerminalService {
     /// program beyond the selection budget, it captures `Unavailable`.
     pub(super) fn launch_capture(&self) -> LaunchCapture {
         self.configuration
-            .with_preferences(launch_capture)
+            .with_settings(launch_capture)
             .unwrap_or_else(LaunchCapture::unavailable)
     }
 
@@ -56,13 +56,19 @@ impl LocalTerminalService {
     }
 }
 
-/// The launch facts `values` give: the default profile's program for a creation that names none,
-/// the custom programs of every profile, which a restart starts again, and the scrollback, colors
-/// and themes every creation takes. Values whose default profile or
+/// The launch facts `settings` give: the default profile's program for a creation that names none,
+/// the custom programs of every profile, which a restart starts again, and what every creation
+/// takes: the scrollback, colors and themes, and whether its Agents hand over their plans' limits
+/// (`agents.plan_limits`). Values whose default profile or
 /// colors cannot be captured launch the system shell with built-in defaults. On another machine than
 /// this computer a custom default profile, whose program is this computer's, gives way to the
 /// built-in System shell profile.
-pub(super) fn launch_capture(values: &UserSettingsValues) -> LaunchCapture {
+pub(super) fn launch_capture(settings: &UserSettings) -> LaunchCapture {
+    let values = &settings.values;
+    let plan_limits = !matches!(
+        settings.file_values.get("agents.plan_limits"),
+        Some(Scalar::Boolean(false))
+    );
     let intent = UserTerminalLaunchIntent::capture(values, true).unwrap_or_else(|_| {
         UserTerminalLaunchIntent {
             program: Some(UserLaunchCommand::BUILT_IN),
@@ -88,6 +94,7 @@ pub(super) fn launch_capture(values: &UserSettingsValues) -> LaunchCapture {
     };
     let capture = |intent| {
         launch_preferences(intent)
+            .map(|preferences| preferences.with_plan_limits(plan_limits))
             .map_or(LaunchPreferences::Unavailable, LaunchPreferences::Available)
     };
     let profiles = values

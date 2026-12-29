@@ -1001,9 +1001,9 @@ machine's environment.
 
 ### Claude Code's limits
 
-Every launch of a Session has Claude Code hand over what its provider told it of the plan's limits,
-which [`orchbee-files`](../orchbee-files/README.md#what-the-agents-used) reads. Claude Code loads the
-plugins in the folders that `CLAUDE_CODE_PLUGIN_DIRS` names for one process alone, so the environment
+Unless the Session's `agents.plan_limits` is off, every launch has Claude Code hand over what its
+provider told it of the plan's limits, which
+[`orchbee-files`](../orchbee-files/README.md#what-the-agents-used) reads. Claude Code loads the plugins in the folders that `CLAUDE_CODE_PLUGIN_DIRS` names for one process alone, so the environment
 gains that variable: the folder of the plugin in `claude-code-limits/`, as the Worker lays it down in
 the data root of its machine, in front of the folders the launch or the person's environment names.
 Nothing is written into the settings of Claude Code, and a version that does not know the variable

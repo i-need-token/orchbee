@@ -686,6 +686,7 @@ fn encode_launch_preferences(payload: &mut Vec<u8>, preferences: &crate::LaunchP
             encode_program(payload, program.executable(), program.arguments());
         }
     }
+    payload.push(u8::from(available.plan_limits()));
 }
 
 fn decode_launch_preferences(
@@ -714,14 +715,15 @@ fn decode_launch_preferences(
     };
     let light = theme_id()?;
     let themes = crate::TerminalLaunchThemes::new(light, theme_id()?)?;
+    let flag = |reader: &mut PayloadReader<'_>| match reader.read_u8()? {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(ProtocolError::InvalidPayload),
+    };
     let program = match reader.read_u8()? {
         0 => None,
         1 => Some(crate::DefaultLaunchProgram::SystemShell {
-            login: match reader.read_u8()? {
-                0 => false,
-                1 => true,
-                _ => return Err(ProtocolError::InvalidPayload),
-            },
+            login: flag(reader)?,
         }),
         2 => {
             let (executable, arguments) = decode_program(reader)?;
@@ -731,7 +733,9 @@ fn decode_launch_preferences(
         }
         _ => return Err(ProtocolError::InvalidPayload),
     };
+    let plan_limits = flag(reader)?;
     crate::TerminalLaunchPreferences::new(scrollback_bytes, colors, themes, program)
+        .map(|available| available.with_plan_limits(plan_limits))
         .map(crate::LaunchPreferences::Available)
 }
 

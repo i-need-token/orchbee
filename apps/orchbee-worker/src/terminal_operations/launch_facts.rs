@@ -105,8 +105,10 @@ pub(super) fn resolve(
             value: Some(path),
         });
     }
-    // Only a Session's own terminals: an adapter without its preferences starts them plain.
-    crate::claude_code_limits::settle(&mut environment, preferences.is_some());
+    crate::claude_code_limits::settle(
+        &mut environment,
+        preferences.is_some_and(TerminalLaunchPreferences::plan_limits),
+    );
     // An explicit authorized path requires no home-directory lookup or translation.
     let themes = launch_themes(preferences);
     let cwd = match launch.cwd() {

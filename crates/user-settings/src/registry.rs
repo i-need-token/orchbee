@@ -152,6 +152,8 @@ pub enum SettingGroup {
     Repositories,
     /// What programs that use the Session may do with web pages.
     WebPages,
+    /// Where the limits of the Agents' plans are known from.
+    PlanLimits,
 }
 
 impl SettingGroup {
@@ -186,6 +188,7 @@ impl SettingGroup {
             Self::Base => "base",
             Self::Repositories => "repositories",
             Self::WebPages => "web-pages",
+            Self::PlanLimits => "plan-limits",
         }
     }
 }
@@ -1078,6 +1081,16 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Prompt to submit when Orchbee resumes an Agent after a quota reset.",
     )
     .page(),
+    key(
+        "agents.plan_limits",
+        V::Boolean,
+        D::Boolean(true),
+        (C::Agents, G::PlanLimits),
+        SERVER,
+        "Have Claude Code in new terminals hand its plan's limits over to Orchbee, through a plugin that terminal names to it. Nothing is written into its settings, and no provider is asked.",
+    )
+    .page()
+    .effect(SettingEffect::NewTerminals),
     // A window shows the row only where the Session serves `workbench-web-pages`.
     key(
         "agents.web_pages",
