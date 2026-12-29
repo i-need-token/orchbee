@@ -139,7 +139,7 @@ fn incompatible_checkpoint_loads_a_fallback_or_visible_empty_without_rewriting_c
             store.publish(&valid_checkpoint()).unwrap();
         }
         let mut unsupported: Value = serde_json::from_slice(&valid_checkpoint()).unwrap();
-        unsupported["version"] = json!(7);
+        unsupported["version"] = json!(u32::MAX);
         store
             .publish(&serde_json::to_vec(&unsupported).unwrap())
             .unwrap();

@@ -1,7 +1,7 @@
 //! The File Bar's wire contracts: OBFB, the records File Bar traffic carries inside the Client
 //! multiplex, with the strict JSON of every `files`, `files-edit`, `files-graph`, `files-history`
 //! and `files-search` operation, and OBFL, the private link between a Server and the
-//! `orchbee-files` process it admitted. Values are validated at decoding, so a decoded value is valid wherever the
+//! `orchbee-files` process it admitted, with what it answers about the use of a machine's Agents. Values are validated at decoding, so a decoded value is valid wherever the
 //! protocol carries it. Callers own transport, deadlines, admission and scope; decoding a value
 //! grants no authority.
 
@@ -12,6 +12,7 @@ mod notice;
 mod record;
 mod reply;
 mod request;
+mod usage;
 mod value;
 
 pub use identity::HistoryEntryId;
@@ -23,9 +24,9 @@ pub use link::{
     AgentRun, BuildIdentity, CallClose, DrainReason, FrameKind, GrantClass, LINK_MAGIC,
     LINK_VERSION, LinkError, LinkFrame, LinkHello, LinkMessage, LinkRefusal, LinkRequest, LinkSide,
     MAXIMUM_ANSWER_BYTES, MAXIMUM_ENVIRONMENT_BYTES, MAXIMUM_LINK_PAYLOAD_BYTES,
-    MAXIMUM_ROOT_BYTES, MAXIMUM_RUN_PROCESSES, MAXIMUM_VERSION_BYTES, RunAnswer, RunProcess,
-    ScopeUpdate, WorkspaceScope, decode_link_message, encode_link_message, read_link_message,
-    write_link_message,
+    MAXIMUM_ROOT_BYTES, MAXIMUM_RUN_PROCESSES, MAXIMUM_USED_BYTES, MAXIMUM_VERSION_BYTES,
+    RunAnswer, RunProcess, ScopeUpdate, WorkspaceScope, decode_link_message, encode_link_message,
+    read_link_message, write_link_message,
 };
 pub use notice::{
     BusyOperation, Change, ChangeKind, FilesNotice, FollowState, FsSnapshot, FsUpdate, GitProgram,
@@ -97,6 +98,12 @@ pub use request::{
 pub use request::{
     FsStat, SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob,
     SearchNameKind, SearchPreview, SearchRequest, SearchText, StatSource,
+};
+pub use usage::{
+    MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_OFFSETS, MAXIMUM_USAGE_ROWS,
+    MAXIMUM_USAGE_TITLE_BYTES, MAXIMUM_USAGE_TITLES, UsageAccount, UsageAnswer, UsageConversation,
+    UsageLimits, UsageMissing, UsageModel, UsageOffset, UsagePrice, UsageProgress, UsageProject,
+    UsageQuestion, UsageReached, UsageReport, UsageRows, UsageSpeed, UsageWindow,
 };
 pub use value::{
     CommitName, Counter, EncodingName, FileName, FilePath, GitName, Integer, InvalidValue, List,

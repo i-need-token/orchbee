@@ -1,0 +1,194 @@
+.root {
+	min-width: 0;
+	container-type: inline-size;
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.title {
+	margin: 0;
+	margin-block-end: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/*
+ * An allowance has three columns: its meter, its share, as wide as the widest, and its end. The rows
+ * reach beyond the page's edge by their inset, so that their words stand on it.
+ */
+.table {
+	display: grid;
+	margin-inline: calc(-1 * var(--ob-ref-space-2));
+	grid-template-columns:
+		minmax(0, 2.4fr) minmax(0, 1.8fr) auto minmax(0, 1.3fr) minmax(0, 1fr)
+		minmax(0, 1.2fr);
+}
+
+.table[data-short] {
+	grid-template-columns:
+		minmax(0, 3fr) minmax(0, 1fr) auto minmax(0, 1.1fr) minmax(0, 1fr) auto minmax(0, 1.1fr)
+		minmax(0, 0.8fr) minmax(0, 0.9fr);
+}
+
+.head,
+.row {
+	display: grid;
+	align-items: center;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.head {
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	margin-block-end: var(--ob-ref-space-1);
+	padding-block-end: var(--ob-ref-space-0-5);
+}
+
+.column[data-column='long'],
+.column[data-column='short'] {
+	grid-column: span 2;
+}
+
+.sort {
+	display: flex;
+	max-width: 100%;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-0-5);
+	white-space: nowrap;
+}
+
+.column[data-column='tokens'] .sort,
+.column[data-column='told'] .sort {
+	margin-inline-start: auto;
+}
+
+.sort:hover,
+.column:not([aria-sort='none']) .sort {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.sort:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.row {
+	min-height: var(--ob-ref-size-control-lg);
+}
+
+.account {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-2);
+	white-space: nowrap;
+}
+
+.account > svg {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	flex: none;
+}
+
+/* Where there is no room for all, what tells an account from the others keeps its own the longest. */
+.name,
+.machine {
+	display: flex;
+	min-width: 0;
+}
+
+.machine {
+	flex-shrink: 10;
+}
+
+.about,
+.told {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.about {
+	overflow: hidden;
+	min-width: 0;
+	flex-shrink: 1000;
+	text-overflow: ellipsis;
+}
+
+.amount,
+.told {
+	padding-inline-end: var(--ob-ref-space-2);
+	text-align: end;
+	white-space: nowrap;
+}
+
+.fold {
+	display: flex;
+	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	margin-inline-start: calc(-1 * var(--ob-ref-space-2));
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.fold:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.fold:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.notes {
+	display: grid;
+	margin-block-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-0-5);
+	text-wrap: pretty;
+}
+
+.notes > p {
+	margin: 0;
+}
+
+/* The mark that the meters have, where it is explained. */
+.tick {
+	display: inline-block;
+	width: var(--ob-ref-border-width-strong);
+	height: var(--ob-ref-size-icon-xs);
+	margin-inline-end: var(--ob-ref-space-1-5);
+	fill: var(--ob-sys-color-text-muted);
+	vertical-align: text-bottom;
+}
+
+@container (max-inline-size: 40rem) {
+	.table {
+		grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
+	}
+
+	.table[data-short] {
+		grid-template-columns:
+			minmax(0, 1.5fr) minmax(0, 0.6fr) auto minmax(0, 1.1fr) minmax(0, 0.6fr) auto
+			minmax(0, 1.1fr);
+	}
+
+	.about,
+	[data-column='told'],
+	.table[data-short] [data-column='tokens'] {
+		display: none;
+	}
+}

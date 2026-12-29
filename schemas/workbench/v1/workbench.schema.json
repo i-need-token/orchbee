@@ -480,6 +480,9 @@
 				},
 				{
 					"$ref": "#/$defs/processesContent"
+				},
+				{
+					"$ref": "#/$defs/usageContent"
 				}
 			]
 		},
@@ -572,6 +575,20 @@
 		"processesView": {
 			"$comment": "A category of the page of ports and processes: the services that listen on a port, or the processes of each terminal.",
 			"enum": ["ports", "processes"]
+		},
+		"usageContent": {
+			"$comment": "The usage page, sent only to a Client that reads workbench-usage. What it shows comes from workbench.usage and is never part of a snapshot.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "kind"],
+			"properties": {
+				"contentId": {
+					"$ref": "#/$defs/contentId"
+				},
+				"kind": {
+					"const": "usage"
+				}
+			}
 		},
 		"webContentUrl": {
 			"$comment": "An absolute http or https address as a browser serializes it: printable ASCII, a lowercase scheme, then a host.",

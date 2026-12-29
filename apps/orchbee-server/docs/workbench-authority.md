@@ -203,11 +203,21 @@ Such a Client's [web page commands](../../../schemas/workbench/README.md#web-pag
 
 A Client whose handshake answer lists `workbench-areas` but not `workbench-processes` reads the Session without its pages of ports and processes, dropped as [web pages](#clients-without-web-pages) are for a Client that cannot read those; one that lists neither reads it without both. Its closes that would close such a page are refused alike, and its page commands and `workbench.processes` are `denied`.
 
+## Clients without the usage page
+
+A Client whose handshake answer lists `workbench-areas` but not `workbench-usage` reads the Session without its usage pages, dropped as [web pages](#clients-without-web-pages) are. Its closes that would close such a page are refused alike, and `content.usage.open` and `workbench.usage` are `denied`.
+
+A Client can lack any of these kinds and read the others. The journal keeps a publication for each set of kinds a Client may lack, of those the Session holds a page of, so a kind nobody opened costs a commit nothing. A Client that reads web pages keeps the leave checks of those its commands unload, whichever other kinds it lacks.
+
 ## Page of ports and processes
 
 `content.processes.open` shows the page of a Workspace on the category it names. A Workspace has at most one: the page is a view of the whole Session that sorts by its Workspace, so a second beside it would show the same. The one there is stays where the person put it and only turns, answered with `existing: true`, or at the current revision when it stands on that category already. Without one it opens as a Tab of its own at the end of the [floating window](#floating-window), where a new page stands in nobody's way and from which it is dragged anywhere. A Workspace that is gone is `workspace-unavailable`, and an open Close of the floating window `terminal-busy`. The page takes three identities, and a floating window that opens its own below them.
 
 `content.processes.update` turns the page `contentId`; an identity no such page holds is `content-unavailable`, and one that shows the category is `unchanged`. The command changes nothing but the layout: what the page lists is no part of the snapshot, and [Ports and processes](ports-and-processes.md) owns it.
+
+## Usage page
+
+`content.usage.open` shows the usage page of a Workspace by the same rules: at most one, which stays where the person put it, and without one a Tab of its own at the end of the floating window. The page has nothing to turn, so an open of the one there is answers at the current revision. What it shows is no part of the snapshot: a window asks for it with [`workbench.usage`](../../../schemas/workbench/README.md#session-usage-reads), which the Server passes to one machine's [`orchbee-files`](../README.md#file-bar).
 
 ## Web pages
 

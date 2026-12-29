@@ -138,6 +138,37 @@
 				}
 			}
 		},
+		"processesContent": {
+			"description": "The Ports & Processes page, and the category it shows.",
+			"type": "object",
+			"required": ["kind", "contentId", "view"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "processes"
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				},
+				"view": {
+					"enum": ["ports", "processes"]
+				}
+			}
+		},
+		"usageContent": {
+			"description": "The usage page.",
+			"type": "object",
+			"required": ["kind", "contentId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "usage"
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
 		"panelNode": {
 			"type": "object",
 			"required": ["kind"],
@@ -179,6 +210,12 @@
 								},
 								{
 									"$ref": "#/$defs/webContent"
+								},
+								{
+									"$ref": "#/$defs/processesContent"
+								},
+								{
+									"$ref": "#/$defs/usageContent"
 								}
 							]
 						}

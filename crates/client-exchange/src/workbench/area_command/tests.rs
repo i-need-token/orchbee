@@ -9,8 +9,8 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::Value;
 
-/// The documents of the shared corpora of Area commands and of the page of ports and processes, by
-/// case name.
+/// The documents of the shared corpora of Area commands, of the page of ports and processes and of
+/// the usage page, by case name.
 fn document(name: &str) -> Vec<u8> {
     let corpora = [
         include_str!(concat!(
@@ -20,6 +20,10 @@ fn document(name: &str) -> Vec<u8> {
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../schemas/workbench/v1/workbench-command-processes-conformance-v1.json"
+        )),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-command-usage-conformance-v1.json"
         )),
     ];
     corpora
@@ -60,7 +64,7 @@ fn classify(command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) -> &'s
             WorkbenchAreaCommandCommit::TabRelocated { .. } => "tab-relocated",
             WorkbenchAreaCommandCommit::AreaRelocated { .. } => "area-relocated",
             WorkbenchAreaCommandCommit::SplitRatioConfigured { .. } => "ratio-configured",
-            WorkbenchAreaCommandCommit::ProcessesOpened { .. } => "page-opened",
+            WorkbenchAreaCommandCommit::PageOpened { .. } => "page-opened",
             WorkbenchAreaCommandCommit::ProcessesUpdated { .. } => "page-updated",
             WorkbenchAreaCommandCommit::Unchanged { .. } => "unchanged",
         },
@@ -225,6 +229,8 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
             "processes-updated",
             "incompatible",
         ),
+        (command("usage-open"), "usage-opened", "page-opened"),
+        (command("usage-open"), "processes-opened", "incompatible"),
     ] {
         assert_eq!(
             classify(&command, outcome(outcome_name)),
@@ -265,18 +271,23 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
 
 #[test]
 fn only_a_page_that_was_there_opens_without_a_new_revision() {
-    let WorkbenchCommandOutcome::ProcessesContentOpened { revision, .. } =
-        outcome("processes-opened-existing")
-    else {
-        panic!("processes-opened-existing opens no page");
-    };
-    let mut opening = command("processes-open-ports");
-    opening.expected_revision = revision;
-    for (name, expected) in [
-        ("processes-opened-existing", "page-opened"),
-        ("processes-opened", "incompatible"),
+    for (opening, opened, existing) in [
+        (
+            "processes-open-ports",
+            "processes-opened",
+            "processes-opened-existing",
+        ),
+        ("usage-open", "usage-opened", "usage-opened-existing"),
     ] {
-        assert_eq!(classify(&opening, outcome(name)), expected, "{name}");
+        let mut opening = command(opening);
+        opening.expected_revision = match outcome(existing) {
+            WorkbenchCommandOutcome::ProcessesContentOpened { revision, .. }
+            | WorkbenchCommandOutcome::UsageContentOpened { revision, .. } => revision,
+            _ => panic!("{existing} opens no page"),
+        };
+        for (name, expected) in [(existing, "page-opened"), (opened, "incompatible")] {
+            assert_eq!(classify(&opening, outcome(name)), expected, "{name}");
+        }
     }
 }
 

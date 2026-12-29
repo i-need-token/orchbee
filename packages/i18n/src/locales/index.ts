@@ -32,6 +32,7 @@ export {
 	enUSSessionSwitcherMessages,
 	enUSSourceControlMessages,
 	enUSTerminalSettingsMessages,
+	enUSUsagePageMessages,
 	enUSWebPagesMessages,
 	enUSWorkbenchMessages,
 } from './en-US';

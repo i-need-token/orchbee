@@ -557,39 +557,20 @@ fn validate_panel_node(
             if !identities.panel_ids.insert(panel.panel_id.clone()) {
                 return Err(ValidationError);
             }
-            match &panel.content {
-                PanelContent::Terminal(terminal) => {
-                    for presentation in terminal.presentations() {
-                        validate_presentation(presentation, identities)?;
-                    }
-                }
-                PanelContent::File(file) => {
-                    if !identities
-                        .content_identities
-                        .insert(file.content_id.as_str().to_owned())
-                    {
-                        return Err(ValidationError);
-                    }
-                }
-                PanelContent::Web(web) => {
-                    if !identities
-                        .content_identities
-                        .insert(web.content_id.as_str().to_owned())
-                    {
-                        return Err(ValidationError);
-                    }
-                    if let WebContentProfile::Named { profile_id } = &web.profile {
-                        identities.named_profiles.insert(profile_id.clone());
-                    }
-                }
-                PanelContent::Processes(processes) => {
-                    if !identities
-                        .content_identities
-                        .insert(processes.content_id.as_str().to_owned())
-                    {
-                        return Err(ValidationError);
-                    }
-                }
+            if let Some(content_id) = panel.content.content_id()
+                && !identities
+                    .content_identities
+                    .insert(content_id.as_str().to_owned())
+            {
+                return Err(ValidationError);
+            }
+            for presentation in panel.presentations() {
+                validate_presentation(presentation, identities)?;
+            }
+            if let Some(WebContentProfile::Named { profile_id }) =
+                panel.content.web().map(|web| &web.profile)
+            {
+                identities.named_profiles.insert(profile_id.clone());
             }
         }
         PanelNode::Split {
@@ -662,7 +643,7 @@ fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
             }
         }
         // Its address, title and identities validate as they decode.
-        PanelContent::Web(_) | PanelContent::Processes(_) => {}
+        PanelContent::Web(_) | PanelContent::Processes(_) | PanelContent::Usage(_) => {}
     }
     Ok(())
 }

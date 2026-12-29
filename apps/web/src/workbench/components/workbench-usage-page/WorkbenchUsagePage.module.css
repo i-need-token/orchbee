@@ -1,0 +1,81 @@
+.root {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.scroll {
+	min-height: 0;
+	flex: 1;
+	container-type: inline-size;
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+
+.page {
+	display: grid;
+	padding: var(--ob-ref-space-6);
+	gap: var(--ob-ref-space-8);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.figures {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	container-type: inline-size;
+	gap: var(--ob-ref-space-4);
+}
+
+.notes {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-wrap: pretty;
+}
+
+.beside,
+.below,
+.lists {
+	display: grid;
+	min-width: 0;
+	align-content: start;
+	align-items: start;
+	gap: var(--ob-ref-space-6) var(--ob-ref-space-8);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.below {
+	gap: var(--ob-ref-space-8);
+}
+
+@container (min-inline-size: 40rem) {
+	.beside,
+	.lists {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Wide enough for the lists that people narrow the page with to stand beside the curve. */
+@container (min-inline-size: 64rem) {
+	.page {
+		column-gap: var(--ob-ref-space-10);
+		grid-template-columns: minmax(0, 1fr) var(--ob-ref-container-2xs);
+	}
+
+	.beside {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.below {
+		grid-column: 1 / -1;
+	}
+
+	.lists {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}

@@ -4,6 +4,9 @@ mod object;
 mod workspace;
 pub(super) use member::Member;
 use object::Object;
+use orchbee_connection_handshake::{
+    WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES,
+};
 use orchbee_workbench_protocol::{
     ClientSplitPath, ClientSplitRatio, PanelOrientation, ProcessesView, WebContentUrl,
     WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutTemplate,
@@ -67,6 +70,20 @@ pub(super) enum Content {
     },
     /// The page of ports and processes.
     Processes { view: ProcessesView },
+    /// The usage page.
+    Usage,
+}
+
+impl Content {
+    /// The capability a Session lists that can open it.
+    const fn capability(&self) -> &'static str {
+        match self {
+            Self::File { .. } => WORKBENCH_AREAS,
+            Self::Web { .. } => WORKBENCH_WEB_PAGES,
+            Self::Processes { .. } => WORKBENCH_PROCESSES,
+            Self::Usage => WORKBENCH_USAGE,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,25 +114,12 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    /// Whether a Panel of the layout holds a file.
-    pub(super) fn holds_file(&self) -> bool {
-        self.leaves
-            .iter()
-            .any(|leaf| matches!(leaf, Leaf::Content(Content::File { .. })))
-    }
-
-    /// Whether a Panel of the layout holds a page.
-    pub(super) fn holds_page(&self) -> bool {
-        self.leaves
-            .iter()
-            .any(|leaf| matches!(leaf, Leaf::Content(Content::Web { .. })))
-    }
-
-    /// Whether a Panel of the layout holds the page of ports and processes.
-    pub(super) fn holds_processes(&self) -> bool {
-        self.leaves
-            .iter()
-            .any(|leaf| matches!(leaf, Leaf::Content(Content::Processes { .. })))
+    /// The capabilities a Session lists that can open the files and pages of the layout.
+    pub(super) fn needs(&self) -> impl Iterator<Item = &'static str> {
+        self.leaves.iter().filter_map(|leaf| match leaf {
+            Leaf::Terminal { .. } => None,
+            Leaf::Content(content) => Some(content.capability()),
+        })
     }
 }
 
@@ -145,6 +149,7 @@ impl Node {
             Self::Panel(Leaf::Content(Content::Processes { view })) => {
                 WorkbenchLayoutNode::Processes { view: *view }
             }
+            Self::Panel(Leaf::Content(Content::Usage)) => WorkbenchLayoutNode::Usage {},
             Self::Split {
                 direction,
                 first,
@@ -468,6 +473,7 @@ fn content(mut fields: Object) -> Result<Content, &'static str> {
         "processes" => Content::Processes {
             view: fields.decode("view")?,
         },
+        "usage" => Content::Usage,
         _ => return Err("invalid-layout"),
     };
     fields.finish()?;

@@ -31,6 +31,8 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::Processes(_) => true,
         // The choices publish their own revisions.
         WorkbenchRequest::NavigationIcons(_) => true,
+        // It reads what a machine's Agents recorded and changes nothing.
+        WorkbenchRequest::Usage(_) => true,
         // It reads evidence and changes nothing.
         WorkbenchRequest::WorkspaceIdle(_) => true,
         // It reads Git and changes nothing.

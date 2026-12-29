@@ -599,6 +599,7 @@ async function run(
 		webPageCommands: carriesWebPages,
 		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),
 		navigationIcons: serverSessionServes(bootstrap.negotiatedCapabilities, 'keep-navigation-icons'),
+		showsUsage: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-usage'),
 		worktreeRemovalFacts: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'check-worktree-removals',

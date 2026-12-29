@@ -3,13 +3,12 @@
 //! there. After each, the page is listed again, so the next key of the same read meets the rows it
 //! left.
 
-use super::super::held_intent::StructureAction;
 use super::super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::client_view::KeyEvent;
 use crate::processes_page::values::{Act, Body, RowKey};
 use crate::processes_page::{Command, command};
-use crate::tui_hit_map::{FloatingAreaControl, ProcessesPageTarget, ProcessesPart};
-use crate::workbench_client::input::{ProcessesGesture, TextEntry};
+use crate::tui_hit_map::{ProcessesPageTarget, ProcessesPart};
+use crate::workbench_client::input::{PageGesture, TextEntry};
 use crate::workbench_projection::ShownContent;
 use orchbee_workbench_protocol::{ProcessesView, WorkbenchContentId};
 
@@ -182,7 +181,7 @@ impl WorkbenchClientUi {
     pub(in crate::workbench_client::ui) fn processes_gesture(
         &mut self,
         target: &ProcessesPageTarget,
-        gesture: ProcessesGesture,
+        gesture: PageGesture,
     ) -> ClientActionDisposition {
         let page = self
             .processes
@@ -194,18 +193,18 @@ impl WorkbenchClientUi {
         };
         page.touch(self.clock.now());
         match gesture {
-            ProcessesGesture::Move => return ClientActionDisposition::KeepNavigator,
-            ProcessesGesture::Scroll { up } => {
+            PageGesture::Move => return ClientActionDisposition::KeepNavigator,
+            PageGesture::Scroll { up } => {
                 self.processes.changed |= page.scroll(up, WHEEL_ROWS);
                 return ClientActionDisposition::KeepNavigator;
             }
-            ProcessesGesture::Press => {}
+            PageGesture::Press => {}
         }
         let content = content.clone();
         if self.modal_owns_input() || self.retirement_failure.is_some() {
             return ClientActionDisposition::KeepNavigator;
         }
-        let disposition = self.focus_processes_page(target);
+        let disposition = self.focus_page(&target.page, target.area.as_ref());
         match &target.part {
             ProcessesPart::Category(view) => self.switch_processes_category(&content, *view),
             ProcessesPart::Filter => self.with_processes_page(&content, |page| page.edit_filter()),
@@ -242,21 +241,5 @@ impl WorkbenchClientUi {
         if let Some(page) = self.processes.pages.get_mut(content) {
             change(page);
         }
-    }
-
-    /// Gives the pressed page's Panel the keyboard, and its Area of Tabs with it.
-    fn focus_processes_page(&mut self, target: &ProcessesPageTarget) -> ClientActionDisposition {
-        let panel = &target.page.panel;
-        if let Some(area) = &target.area {
-            return self.activate_floating_area(&FloatingAreaControl::FocusPanel {
-                area: area.clone(),
-                tab: target.page.tab.clone(),
-                panel: panel.clone(),
-            });
-        }
-        if self.focused_panel_id().as_ref() == Some(panel) {
-            return ClientActionDisposition::KeepNavigator;
-        }
-        self.structure_action(StructureAction::FocusPanel(panel.clone()))
     }
 }

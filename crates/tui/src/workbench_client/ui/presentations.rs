@@ -521,14 +521,12 @@ impl<'a> WorkbenchClientView<'a> {
         &self,
         panel: &'a super::super::ClientPanel,
     ) -> Option<&'a TerminalPresentationId> {
-        match self.shown_content(panel)? {
-            crate::workbench_projection::ShownContent::Terminal { terminal, .. } => {
-                Some(terminal.presentation_id())
-            }
-            crate::workbench_projection::ShownContent::File(_)
-            | crate::workbench_projection::ShownContent::Web(_)
-            | crate::workbench_projection::ShownContent::Processes(_) => None,
-        }
+        let crate::workbench_projection::ShownContent::Terminal { terminal, .. } =
+            self.shown_content(panel)?
+        else {
+            return None;
+        };
+        Some(terminal.presentation_id())
     }
 
     /// The terminals of `panel` this Client lists, in canonical order: its main terminal and each

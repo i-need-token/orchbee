@@ -867,7 +867,9 @@ export function useWorkbench({
 		return (asked: string): void => {
 			const content = focusedPanelContent();
 			const shown =
-				content?.kind === 'processes' ? content.contentId : resolveTerminalFocusTarget();
+				content?.kind === 'processes' || content?.kind === 'usage'
+					? content.contentId
+					: resolveTerminalFocusTarget();
 			if (shown === asked && document.hasFocus() && !hasWorkbenchExclusiveFocusSurface(document)) {
 				handover.complete();
 			}

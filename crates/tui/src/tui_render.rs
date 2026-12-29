@@ -72,9 +72,8 @@ use crate::tui_layout::{
 use crate::tui_presentation::ModalPresentation;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientTabView, DrawReceipt, WorkbenchClientView};
-use crate::workbench_projection::{ClientProcesses, ShownContent};
+use crate::workbench_projection::ShownContent;
 use crate::workbench_state::{CloseStatusToken, CompanionArea};
-use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
 
 use crate::localization::TerminalStatus;
 
@@ -110,13 +109,16 @@ mod matched_text;
 mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};
+use panel_page::PanelPage;
 use terminal_cells::Caret;
 mod link_box;
 mod navigator;
 mod one_time_hint;
+mod page_parts;
 mod pane_graphics;
 mod pane_titles;
 mod panel_close;
+mod panel_page;
 mod panel_reports;
 mod presentation_selector;
 mod processes_page;
@@ -146,6 +148,7 @@ mod terminal_failure;
 mod terminal_runtime;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_capture;
+mod usage_page;
 mod viewport;
 mod web_card;
 mod workspace_close;
@@ -395,7 +398,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     // The terminals of the panes of Areas shown without the focus that read-only views draw, in
     // the order they paint.
     let mut companion_views: Vec<Vec<ReadOnlyTarget>> = Vec::new();
-    let mut pages = processes_page::Painted::default();
+    let mut pages = page_parts::Painted::default();
     let picture_surfaces: Vec<Rect> = placed_pictures
         .iter()
         .map(|picture| picture.area)
@@ -1640,7 +1643,8 @@ pub fn render_terminal_shell_with_resize<'a>(
             Vec::new()
         })
         .with_pictures(picture_views)
-        .with_processes(pages.into_drawn())
+        .with_processes(page_parts::drawn(pages.processes))
+        .with_usage(page_parts::drawn(pages.usage))
         // The front-most Area's panes hold the views first.
         .with_panel_views(companion_views.into_iter().rev().flatten().collect())
 }
@@ -1866,7 +1870,7 @@ fn paint_companions(
     (native, view, locale): (&WorkbenchClientView<'_>, &ClientView, Locale),
     theme: &Theme,
     hits: &mut HitMapBuilder,
-    pages: &mut processes_page::Painted,
+    pages: &mut page_parts::Painted,
 ) -> Vec<Vec<ReadOnlyTarget>> {
     let strip = (
         locale.shell().unnamed_tab_group,
@@ -1920,27 +1924,25 @@ fn paint_companions(
                 .iter()
                 .filter_map(|leaf| {
                     let panel = tab.panel(leaf.panel_index)?;
-                    let name = || match native.companion_content(&area.location, panel) {
-                        Some(ShownContent::Terminal { terminal, .. }) => native
-                            .presentation_label(panel, terminal.primary(), locale)
-                            .into_owned(),
-                        Some(shown) => shown
-                            .label()
-                            .unwrap_or_else(|| locale.processes_page_name())
-                            .to_owned(),
-                        None => String::new(),
+                    let name = || {
+                        native
+                            .companion_content(&area.location, panel)
+                            .map_or_else(String::new, |shown| {
+                                native.shown_name(panel, shown, locale)
+                            })
                     };
-                    let shows = if let Some(ShownContent::Processes(page)) =
-                        native.companion_content(&area.location, panel)
+                    let place = page_parts::Place {
+                        tab: tab.tab_id(),
+                        panel: panel.panel_id(),
+                        area: Some(terminal_context_id),
+                        active: false,
+                        focused: false,
+                        input: false,
+                    };
+                    let shown = native.companion_content(&area.location, panel);
+                    let shows = if let Some(page) = page_shown((native, view, locale), place, shown)
                     {
-                        floating_boxes::LeafShows::Processes(processes_page::Shows {
-                            area: Some(terminal_context_id),
-                            ..processes_shown(
-                                (native, view, locale),
-                                (tab.tab_id(), panel.panel_id()),
-                                page,
-                            )
-                        })
+                        floating_boxes::LeafShows::Page(page)
                     } else if let Some(terminal) =
                         native.companion_frame(&area.location, tab.tab_id(), panel.panel_id())
                     {
@@ -2044,7 +2046,7 @@ fn render_native_workbench(
     hits: &mut HitMapBuilder,
     graphics_uncovered: bool,
     graphics_draws: &mut Vec<crate::workbench_client::PaneGraphicsDraw>,
-    pages: &mut processes_page::Painted,
+    pages: &mut page_parts::Painted,
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
     (boxed, beside): (bool, bool),
@@ -2303,27 +2305,21 @@ fn render_native_workbench(
             }
         };
         for pane in &projection.leaves {
-            if let Some(panel) = tab.panel(pane.panel_index)
-                && let Some(ShownContent::Processes(page)) = native.shown_content(panel)
-            {
-                let active = tab.active_panel() == Some(pane.panel_index);
-                processes_page::render(
-                    frame,
-                    pane.leaf,
-                    &processes_page::Shows {
-                        active,
-                        focused: page_focused && active,
-                        input: input_enabled && active,
-                        ..processes_shown(
-                            (native, client_view, locale),
-                            (tab.tab_id(), panel.panel_id()),
-                            page,
-                        )
-                    },
-                    theme,
-                    hits,
-                    pages,
-                );
+            let active = tab.active_panel() == Some(pane.panel_index);
+            let page = tab.panel(pane.panel_index).and_then(|panel| {
+                let place = page_parts::Place {
+                    tab: tab.tab_id(),
+                    panel: panel.panel_id(),
+                    area: None,
+                    active,
+                    focused: page_focused && active,
+                    input: input_enabled && active,
+                };
+                let shown = native.shown_content(panel);
+                page_shown((native, client_view, locale), place, shown)
+            });
+            if let Some(page) = page {
+                page.render(frame, pane.leaf, theme, hits, pages);
                 continue;
             }
             // A pane that shows a child terminal draws it in the drawer over its main terminal.
@@ -2549,27 +2545,21 @@ fn render_native_workbench(
                 stratum: 0,
             });
         }
-        if let Some(tab) = active_tab
-            && let Some(panel) = tab.active_panel().and_then(|index| tab.panel(index))
-            && let Some(ShownContent::Processes(page)) = native.shown_content(panel)
-        {
-            processes_page::render(
-                frame,
-                panel_area,
-                &processes_page::Shows {
-                    active: true,
-                    focused: page_focused,
-                    input: input_enabled,
-                    ..processes_shown(
-                        (native, client_view, locale),
-                        (tab.tab_id(), panel.panel_id()),
-                        page,
-                    )
-                },
-                theme,
-                hits,
-                pages,
-            );
+        let page = active_tab.and_then(|tab| {
+            let panel = tab.active_panel().and_then(|index| tab.panel(index))?;
+            let place = page_parts::Place {
+                tab: tab.tab_id(),
+                panel: panel.panel_id(),
+                area: None,
+                active: true,
+                focused: page_focused,
+                input: input_enabled,
+            };
+            let shown = native.shown_content(panel);
+            page_shown((native, client_view, locale), place, shown)
+        });
+        if let Some(page) = page {
+            page.render(frame, panel_area, theme, hits, pages);
             return;
         }
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
@@ -2931,32 +2921,36 @@ fn render_card(
             };
             web_card::render(frame, area, card, theme, hits);
         }
-        // Neither is a card: each draws its own Panel.
-        ShownContent::Terminal { .. } | ShownContent::Processes(_) => {}
+        // None of these is a card: each draws its own Panel.
+        ShownContent::Terminal { .. } | ShownContent::Processes(_) | ShownContent::Usage(_) => {}
     }
 }
 
-/// The Ports & Processes page `page` that `panel` of `tab` shows. The Area it stands in and whether
-/// the keyboard is there are for the caller to say.
-fn processes_shown<'a>(
+/// The page that a Panel at `place` draws itself for `shown`, what it shows; none for anything else.
+fn page_shown<'a>(
     (native, client, locale): (&'a WorkbenchClientView<'_>, &'a ClientView, Locale),
-    (tab, panel): (&'a WorkbenchTabId, &'a WorkbenchPanelId),
-    page: &'a ClientProcesses,
-) -> processes_page::Shows<'a> {
-    processes_page::Shows {
-        page,
-        view: native.processes_view(page),
-        own: native.processes_page(page),
-        held: native.processes_menu_row(page.content_id().as_str()),
-        tab,
-        panel,
-        area: None,
-        active: false,
-        focused: false,
-        input: false,
-        machines: native.machine_facts(),
-        client,
-        locale,
+    place: page_parts::Place<'a>,
+    shown: Option<ShownContent<'a>>,
+) -> Option<PanelPage<'a>> {
+    match shown? {
+        ShownContent::Processes(page) => Some(PanelPage::Processes(processes_page::Shows {
+            page,
+            view: native.processes_view(page),
+            own: native.processes_page(page),
+            held: native.processes_menu_row(page.content_id().as_str()),
+            place,
+            machines: native.machine_facts(),
+            client,
+            locale,
+        })),
+        ShownContent::Usage(content) => Some(PanelPage::Usage(usage_page::Shows {
+            content,
+            view: native.usage_page(content)?,
+            place,
+            client,
+            locale,
+        })),
+        ShownContent::Terminal { .. } | ShownContent::File(_) | ShownContent::Web(_) => None,
     }
 }
 
@@ -3917,7 +3911,7 @@ fn status_overlay_visible(
                     && !native.close_quiet_on_selected()
                     && ((native.phase() != DisplayPhase::Ready
                         && !connecting_frame
-                        && !native.rests_on_processes_page())
+                        && !native.rests_on_page())
                         || native
                             .focus_panel_id()
                             .and_then(|panel| native.terminal_end(panel))

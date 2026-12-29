@@ -2,6 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { usePageInSight } from '../../hooks/usePageInSight';
 import { WorkbenchRunningClock } from '../../model/WorkbenchRunningClock';
 import type { WorkbenchProcessesView } from '../../types/workbench-processes';
 import type { WorkbenchProcessesPageHost } from '../../types/workbench-processes-page';
@@ -12,7 +13,6 @@ import { PageToolbar } from './components/page-toolbar/PageToolbar';
 import { PortsList } from './components/ports-list/PortsList';
 import { ProcessesList } from './components/processes-list/ProcessesList';
 import { useNarrowPage } from './hooks/useNarrowPage';
-import { usePageInSight } from './hooks/usePageInSight';
 import { useShownReport } from './hooks/useShownReport';
 import { pageMachines } from './model/page-machines';
 import { pageTerminals } from './model/pageTerminals';

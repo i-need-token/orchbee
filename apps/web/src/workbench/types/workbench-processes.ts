@@ -1,6 +1,8 @@
 import type { ActionExecutionContext, ActionResult } from '@orchbee/actions';
 import type { WorkbenchResponse } from '@orchbee/workbench-client-protocol';
 
+import type { WorkbenchWorkspacePageOpened } from './workbench-workspace-page';
+
 /** As the authority's context: what a command may read of its Action, and its commit point. */
 type ProcessesContext = Pick<ActionExecutionContext, 'markCommitted' | 'signal'>;
 
@@ -51,14 +53,6 @@ export interface WorkbenchProcessesReading<Report> {
 	subscribe(listener: () => void): () => void;
 }
 
-/** Where the page opened, or stood already. */
-export interface WorkbenchProcessesContentOpened {
-	readonly contentId: string;
-	readonly panelId: string;
-	readonly tabId: string;
-	readonly terminalContextId: string;
-}
-
 /**
  * What runs in the Session's terminals on every machine, where the Session lists it, and the page that
  * shows it. A machine is `local` for the computer the Session runs on, else a saved machine.
@@ -68,7 +62,7 @@ export interface WorkbenchProcesses {
 	open(
 		context: ProcessesContext,
 		page: { readonly view: WorkbenchProcessesView; readonly workspaceId: string },
-	): Promise<ActionResult<WorkbenchProcessesContentOpened>>;
+	): Promise<ActionResult<WorkbenchWorkspacePageOpened>>;
 	/** Turns a page to its other category, for every window that shows it. */
 	turn(
 		context: ProcessesContext,

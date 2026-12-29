@@ -1,0 +1,213 @@
+.root {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.head {
+	display: flex;
+	width: 100%;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	margin-block-end: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-1);
+}
+
+.title {
+	flex: 1;
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.quiet {
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.quiet:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.quiet:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.rows {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	gap: var(--ob-ref-space-0-5);
+	list-style: none;
+}
+
+.row {
+	position: relative;
+	display: flex;
+	width: 100%;
+	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-2);
+	text-align: start;
+}
+
+li[data-inner] .row {
+	padding-inline-start: var(--ob-ref-space-6);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+/* The bar lies behind its row: names, numbers and lengths share one line. */
+.bar {
+	position: absolute;
+	width: 100%;
+	height: 100%;
+	composes: part from '../trend-chart/TrendChart.module.css';
+	inset: 0;
+	pointer-events: none;
+}
+
+.bar:not([data-part]),
+.bar[data-part='rest'] {
+	color: var(--ob-sys-color-surface-hovered);
+}
+
+/* The colors of the curve step back behind the words, and the ink of the largest part the most. */
+.bar[data-part]:not([data-part='0'], [data-part='rest']) {
+	fill-opacity: 0.24;
+}
+
+.bar[data-part='0'] {
+	fill-opacity: 0.17;
+}
+
+button.row:hover .bar:not([data-part]),
+button.row:hover .bar[data-part='rest'] {
+	color: var(--ob-sys-color-surface-pressed);
+}
+
+button.row:hover .bar[data-part]:not([data-part='0'], [data-part='rest']) {
+	fill-opacity: 0.4;
+}
+
+button.row:hover .bar[data-part='0'] {
+	fill-opacity: 0.28;
+}
+
+button.row:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.row[aria-pressed='true'] {
+	box-shadow: inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-strong);
+}
+
+/* Others of this list are counted, and this one is not. */
+.row[data-aside] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.row[data-aside] .bar {
+	fill-opacity: 0.4;
+}
+
+.row[data-aside] .bar[data-part]:not([data-part='rest']) {
+	fill-opacity: 0.1;
+}
+
+/* What a row says stands on its bar. */
+.icon,
+.name,
+.share,
+.amount {
+	position: relative;
+}
+
+.icon {
+	display: flex;
+	flex: none;
+	font: var(--ob-sys-typography-label-lg);
+}
+
+.name {
+	display: flex;
+	overflow: hidden;
+	height: 1lh;
+	min-width: 0;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--ob-ref-space-2);
+}
+
+/* Where the name leaves it no room for a few letters, it wraps out of sight. */
+.detail {
+	overflow: hidden;
+	max-width: max-content;
+	flex: 1 1 var(--ob-ref-space-10);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.share {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.amount {
+	min-width: var(--ob-ref-space-12);
+	flex: none;
+	text-align: end;
+}
+
+.more,
+.fold {
+	display: flex;
+	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	margin: 0;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.fold:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.fold:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.note {
+	margin: 0;
+	margin-block-start: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-wrap: pretty;
+}

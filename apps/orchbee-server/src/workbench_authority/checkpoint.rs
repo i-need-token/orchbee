@@ -63,7 +63,9 @@ const PAGES: u32 = 4;
 const DRAFTS: u32 = 5;
 /// The version this build writes once a Panel holds the page of ports and processes, which version
 /// 5 cannot spell.
-const VERSION: u32 = 6;
+const PROCESSES: u32 = 6;
+/// The version this build writes once a Panel holds the usage page, which version 6 cannot spell.
+const VERSION: u32 = 7;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
@@ -450,7 +452,7 @@ impl WorkbenchCheckpoint {
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         if !matches!(
             checkpoint.version,
-            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | PAGES | DRAFTS | VERSION
+            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | PAGES | DRAFTS | PROCESSES | VERSION
         ) {
             return Err(WorkbenchCheckpointError::UnsupportedVersion(
                 checkpoint.version,
@@ -513,7 +515,7 @@ impl WorkbenchCheckpoint {
 
 impl WorkbenchCheckpoint {
     /// Whether this checkpoint still takes Project identities from the Session's counter, which
-    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 to 6 only add what it cannot
+    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 to 7 only add what it cannot
     /// spell.
     #[must_use]
     pub fn upgrade_needed(&self) -> bool {
@@ -847,17 +849,11 @@ impl Identities {
         match node {
             PanelNode::Panel(panel) => {
                 self.insert(panel.panel_id.as_str())?;
-                match &panel.content {
-                    PanelContent::Terminal(terminal) => {
-                        for presentation in terminal.presentations() {
-                            self.presentation(presentation)?;
-                        }
-                    }
-                    PanelContent::File(file) => self.insert(file.content_id.as_str())?,
-                    PanelContent::Web(web) => self.insert(web.content_id.as_str())?,
-                    PanelContent::Processes(processes) => {
-                        self.insert(processes.content_id.as_str())?;
-                    }
+                for presentation in panel.presentations() {
+                    self.presentation(presentation)?;
+                }
+                if let Some(content_id) = panel.content.content_id() {
+                    self.insert(content_id.as_str())?;
                 }
             }
             PanelNode::Split {
@@ -878,7 +874,7 @@ impl Identities {
 /// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, a
 /// Panel holds a web page or the Session keeps a browser profile, which version 4 spells, a
 /// Presentation holds a draft of an Agent's start, which version 5 spells, or a Panel holds the page
-/// of ports and processes, which only version 6 spells.
+/// of ports and processes, which version 6 spells, or the usage page, which only version 7 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
@@ -896,8 +892,10 @@ fn written_version(snapshot: &Snapshot) -> u32 {
     let drafts = panels()
         .filter_map(|panel| panel.sole_terminal())
         .any(|terminal| terminal.primary_presentation.agent_draft.is_some());
-    if panels().any(|panel| panel.content.processes().is_some()) {
+    if panels().any(|panel| matches!(panel.content, PanelContent::Usage(_))) {
         VERSION
+    } else if panels().any(|panel| panel.content.processes().is_some()) {
+        PROCESSES
     } else if drafts {
         DRAFTS
     } else if pages || !snapshot.navigation.browser_profiles.is_empty() {

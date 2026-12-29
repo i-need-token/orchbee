@@ -15,11 +15,13 @@ use ratatui::{
     style::{Color, Modifier, Style},
     widgets::BorderType,
 };
+mod data;
 mod host_colors;
 mod name;
 mod shipped;
 mod source;
 mod tab_groups;
+pub(crate) use data::{DATA_PARTS, DataPalette};
 pub use host_colors::{HostColorEnvironment, resolve_color_level};
 pub use name::ThemeName;
 pub(crate) use source::{ColorPreferences, named_themes_available};
@@ -257,6 +259,19 @@ pub struct GlyphSet {
     /// Upper and lower half blocks that show half a fill on a touch-spaced list's blank lines;
     /// a host without them keeps every fill to its text lines.
     pub(crate) half_blocks: Option<(&'static str, &'static str)>,
+    /// The parts of a cell that a chart's columns may end in, the lowest first; without any they end
+    /// in whole cells.
+    pub(crate) bar_ends: &'static [&'static str],
+    /// A whole cell of each part of a chart, where no color tells the parts apart; the first is a
+    /// full cell in every part's color where one does.
+    pub(crate) data_marks: [&'static str; DATA_PARTS],
+    /// Beside the name of a part of a chart, in the part's color.
+    pub(crate) data_sign: &'static str,
+    /// A thin bar that says a share: its cells, the half cell it may end with, and the track of
+    /// one that has a whole to fill.
+    pub(crate) meter: &'static str,
+    pub(crate) meter_half: Option<&'static str>,
+    pub(crate) meter_track: &'static str,
     /// One-cell Working frames; every frame has the same display width.
     pub(crate) working_frames: &'static [&'static str],
 }
@@ -296,6 +311,12 @@ impl GlyphSet {
         previous: "‹",
         next: "›",
         half_blocks: Some(("▀", "▄")),
+        bar_ends: &["▁", "▂", "▃", "▄", "▅", "▆", "▇"],
+        data_marks: ["█", "░", "▓", "▒", "═", "·"],
+        data_sign: "■",
+        meter: "━",
+        meter_half: Some("╸"),
+        meter_track: "─",
         working_frames: &["⬢"],
     };
 
@@ -334,6 +355,12 @@ impl GlyphSet {
         previous: "<",
         next: ">",
         half_blocks: None,
+        bar_ends: &[],
+        data_marks: ["#", "=", "+", "-", ":", "."],
+        data_sign: "#",
+        meter: "=",
+        meter_half: None,
+        meter_track: "-",
         working_frames: &["-", "\\", "|", "/"],
     };
 
@@ -634,6 +661,7 @@ pub struct Theme {
     styles: RoleStyles,
     selection_accents: Option<SelectionAccents>,
     pub(crate) tab_groups: TabGroupPalette,
+    pub(crate) data: DataPalette,
     /// A named theme's machine presets; `terminal-native` names ANSI colors instead.
     machines: Option<MachinePalette>,
 }
@@ -956,6 +984,7 @@ impl Theme {
             },
             selection_accents: None,
             tab_groups: TabGroupPalette::TERMINAL,
+            data: DataPalette::TERMINAL,
             machines: None,
         }
     }
@@ -1035,6 +1064,7 @@ impl Theme {
             },
             selection_accents: None,
             tab_groups: TabGroupPalette::TERMINAL,
+            data: DataPalette::TERMINAL,
             machines: None,
         }
     }
@@ -1590,6 +1620,13 @@ impl Theme {
         ));
     }
 
+    /// Ends a chart's columns in halves of a cell, for a host whose font has no eighths.
+    #[must_use]
+    pub(crate) const fn without_eighths(mut self) -> Self {
+        self.glyphs.bar_ends = &["▄"];
+        self
+    }
+
     /// Swap the resolved glyph set (UTF-8 host or declared ASCII fallbacks).
     #[cfg(test)]
     #[must_use]
@@ -1737,6 +1774,7 @@ impl Theme {
                 .filter(|_| matches!(level, ColorLevel::Truecolor | ColorLevel::Ansi256))
                 .map(|accents| accents.quantize(level)),
             tab_groups: self.tab_groups.quantize(level),
+            data: self.data.quantize(level),
             machines: self.machines.map(|machines| machines.quantize(level)),
             color_level: level,
             terminal_colors: self.terminal_colors.map(|(foreground, background)| {

@@ -13,11 +13,14 @@ pub(super) const MAX_DEPTH: usize = 16;
 pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
 
 /// Whether an export can hold every Panel of `root`: each holds a terminal, a web page, the page of
-/// ports and processes, or a file it shows by its path. A view without one, such as a change or a search editor, lives only in the
-/// editor state an export never writes.
+/// ports and processes, the usage page, or a file it shows by its path. A view without one, such as a
+/// change or a search editor, lives only in the editor state an export never writes.
 pub(super) fn portable(root: &PanelNode) -> bool {
     root.panels().into_iter().all(|panel| match &panel.content {
-        PanelContent::Terminal(_) | PanelContent::Web(_) | PanelContent::Processes(_) => true,
+        PanelContent::Terminal(_)
+        | PanelContent::Web(_)
+        | PanelContent::Processes(_)
+        | PanelContent::Usage(_) => true,
         PanelContent::File(file) => file.path.is_some(),
     })
 }
@@ -174,6 +177,7 @@ fn content(panel: &Panel) -> Result<Value, &'static str> {
             json!({"kind":"web","url":url,"machine":web.machine})
         }
         PanelContent::Processes(processes) => json!({"kind":"processes","view":processes.view}),
+        PanelContent::Usage(_) => json!({"kind":"usage"}),
     };
     Ok(json!({"type":"panel","panelId":panel.panel_id,"content":content}))
 }

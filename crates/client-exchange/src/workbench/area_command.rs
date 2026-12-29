@@ -1,10 +1,11 @@
 //! Submits one Area command, `content.move`, `content.close`, `content.close-if-idle`,
 //! `area.merge`, `tab.relocate`, `area.relocate`, `area.set-split-ratio`,
-//! `content.processes.open` or `content.processes.update`, and checks that its outcome answers it:
-//! the correlated request, a committed revision that succeeds the expected one, or a later one once
-//! a closed page passed its leave check, and the identities the command named. It sends only what
-//! the caller admitted for a Server that lists `workbench-areas`, and for the page of ports and
-//! processes `workbench-processes`, and it does not authorize replay after unknown delivery.
+//! `content.processes.open`, `content.processes.update` or `content.usage.open`, and checks that
+//! its outcome answers it: the correlated request, a committed revision that succeeds the expected
+//! one, or a later one once a closed page passed its leave check, and the identities the command
+//! named. It sends only what the caller admitted for a Server that lists `workbench-areas`, for the
+//! page of ports and processes `workbench-processes`, and for the usage page `workbench-usage`, and
+//! it does not authorize replay after unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};
@@ -111,6 +112,7 @@ impl TryFrom<WorkbenchCommand> for WorkbenchAreaCommandRequest {
                 | WorkbenchAction::AreaSplitRatioSet { .. }
                 | WorkbenchAction::ProcessesContentOpen { .. }
                 | WorkbenchAction::ProcessesContentUpdate { .. }
+                | WorkbenchAction::UsageContentOpen { .. }
         ) {
             Ok(Self(command))
         } else {
@@ -162,10 +164,10 @@ pub enum WorkbenchAreaCommandCommit {
     AreaRelocated { revision: WorkbenchRevision },
     /// The split of the layout took the requested ratio.
     SplitRatioConfigured { revision: WorkbenchRevision },
-    /// The Workspace's page of ports and processes sits in `panel_id` of `tab_id` in
-    /// `terminal_context_id`, on the category the command asked for: a new one, or, with
-    /// `existing`, the one that was there, whose revision stays when it already showed it.
-    ProcessesOpened {
+    /// The Workspace's page of the kind the command asked for sits in `panel_id` of `tab_id` in
+    /// `terminal_context_id`: a new one, or, with `existing`, the one that was there, whose revision
+    /// stays when it already showed the category the command asked for.
+    PageOpened {
         revision: WorkbenchRevision,
         content_id: WorkbenchContentId,
         terminal_context_id: WorkbenchTerminalContextId,
@@ -440,7 +442,18 @@ pub fn classify_area_outcome(
                 panel_id,
                 existing,
             },
-        ) if successor(revision) || (existing && revision == expected) => Commit::ProcessesOpened {
+        )
+        | (
+            WorkbenchAction::UsageContentOpen { .. },
+            WorkbenchCommandOutcome::UsageContentOpened {
+                revision,
+                content_id,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                existing,
+            },
+        ) if successor(revision) || (existing && revision == expected) => Commit::PageOpened {
             revision,
             content_id,
             terminal_context_id,

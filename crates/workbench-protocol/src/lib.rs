@@ -120,6 +120,10 @@ pub use command::{
     TerminalRuntimeStopReason, WorkbenchTerminalRuntime,
 };
 pub use command::{
+    MAXIMUM_ENCODED_USAGE_REQUEST_BYTES, MAXIMUM_ENCODED_USAGE_RESULT_BYTES, UsageAction,
+    UsageFailure, UsageOutcome, UsageRequest, UsageResult,
+};
+pub use command::{
     MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES, WorkspaceIdleFailure, WorkspaceIdleMember,
     WorkspaceIdleOutcome, WorkspaceIdleReason, WorkspaceIdleRequest, WorkspaceIdleResult,
 };
@@ -308,10 +312,10 @@ pub use model::{
     PresentationHold, PresentationLaunchFailure, PresentationLaunchFailureCause,
     PresentationLaunchFailureReason, PresentationNewConversation, PresentationTerminalEnd,
     ProcessesContent, ProcessesView, Project, RESERVED_BROWSER_PROFILE_NAMES, Snapshot,
-    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContent, TerminalContext, WebContent,
-    WebContentOpener, WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl,
-    WebContentUrlError, WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace,
-    WorkspaceLayout, tab_display_label,
+    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContent, TerminalContext,
+    UsageContent, WebContent, WebContentOpener, WebContentProfile, WebContentTitle,
+    WebContentTitleError, WebContentUrl, WebContentUrlError, WorkbenchProtocolDocument,
+    WorkbenchPublicationDocument, Workspace, WorkspaceLayout, tab_display_label,
 };
 pub use validation::{
     MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,

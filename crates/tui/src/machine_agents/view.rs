@@ -53,7 +53,8 @@ impl Row {
                 Some(
                     ChromeName::Program { .. }
                     | ChromeName::Conversation(_)
-                    | ChromeName::Processes,
+                    | ChromeName::Processes
+                    | ChromeName::Usage,
                 )
                 | None => None,
             },

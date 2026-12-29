@@ -159,7 +159,12 @@ pub enum SurfaceAction<'a> {
     /// focus first.
     ProcessesPage {
         target: &'a crate::tui_hit_map::ProcessesPageTarget,
-        gesture: ProcessesGesture,
+        gesture: PageGesture,
+    },
+    /// The same on a usage page.
+    UsagePage {
+        target: &'a crate::tui_hit_map::UsagePageTarget,
+        gesture: PageGesture,
     },
     /// Activates one painted action of a held restore's placeholder.
     HeldRestore(&'a crate::tui_hit_map::HeldRestoreTarget),
@@ -169,9 +174,9 @@ pub enum SurfaceAction<'a> {
     PopupClose(&'a crate::independent_popup::DrawnPopupClose),
 }
 
-/// What a page of ports and processes takes from the pointer.
+/// What a page takes from the pointer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ProcessesGesture {
+pub enum PageGesture {
     Press,
     /// The pointer went over it, which only says that a person is there.
     Move,

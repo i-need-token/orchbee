@@ -6,8 +6,9 @@ Server asks, and it then talks only to that Server, over the private OBFL link t
 [`orchbee-files-protocol`](../../crates/files-protocol/README.md) defines. It accepts no Client
 connection, reads no Orchbee setting and runs no command a Client names. Scope and containment are
 checked here, against the Workspace roots only the Server sends; the Server relays File Bar records
-without reading their paths. For the Server itself it does one thing more: it reads
-[the last answer of an Agent](#the-last-answer-of-an-agent) on its machine.
+without reading their paths. For the Server itself it does two things more, both from the records the
+Agents of its machine keep there: it reads [the last answer of an Agent](#the-last-answer-of-an-agent)
+and adds up [what the Agents used](#what-the-agents-used).
 
 ## Executable interface
 
@@ -133,6 +134,59 @@ Agent may show the end of its turn before its record holds it, so a turn that ha
 read again for two seconds. The owner decided on 2026-12-22 that an Agent's last answer may go to
 the Agent that started it, read only while that one asks for it and stored nowhere; which Agent that
 is, the Server decides before it asks.
+
+## What the Agents used
+
+The Server asks for a report while a Client shows a usage page, and nothing here reads a record
+before the first ask. [`orchbee-agent-records`](../../crates/agent-records/README.md#what-the-answers-used)
+finds what each answer used; this service adds it up, prices it and keeps the sums.
+
+**Nothing leaves the machine to learn a number.** Every token and every limit comes from a file an
+Agent wrote here by itself. The owner's condition (2026-12-23) is that nobody may lose an account
+because Orchbee looked at a quota. Accounts were lost to programs that used an Agent's sign-in
+outside of that Agent, and Google asks companion programs not to poll even through its own command.
+So this service asks no provider, starts no Agent, and opens neither a file with credentials nor
+Claude Code's `.claude.json`, which can hold an API key beside its copy of the limits. A limit an
+Agent does not write down is therefore missing from the report.
+
+**An account is what the records say, not a folder.** Claude Code writes into a conversation whose
+sign-in asks, and does so again at every turn, so one folder can hold two accounts and one account
+can be signed in on several machines. Only a hash of that leaves the ledger, for the Clients to tell
+accounts apart by; people read the name of the folder. Codex writes nothing of the kind, so there a
+folder stands for an account.
+
+**Claude Code's share of a week is an estimate.** It writes a limit down only once it is reached,
+with the time it starts again. The next weeks start on the same day and hour, so the report lists
+the weeks that were used up. The Clients, which know what every machine used, compare the cost of
+the present week at list prices with that of the last one the account used up. They say nothing
+where that would mislead: more than 60 days after, when some of that week was deleted before it was
+counted, when more than a tenth may belong to an account that nobody knows, or once the account used
+more than it could then. Three such weeks in a row of one real account ended within 5 % of each
+other.
+
+**The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
+added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the
+root shares; a default uninstall keeps it. It holds counts, times by five minutes for the last days
+and by quarter of an hour before, the names of models, folders and records, when a limit was reached,
+and a 64-bit key of each answer and account; no prompt, reply, title or command. A conversation's title is read
+from the Agent's own files when a Client shows it, and is not kept.
+
+**An answer counts once.** Agents write one answer on several lines and copy it into forks, side
+questions and compacted conversations, and adding up every line gave more than four times the tokens
+on real transcripts. So the ledger knows the keys of all the answers it counted.
+
+**A price is an estimate at the maker's list price for the day of the answer**, also for people who
+pay by subscription. It leaves out regions, batches and discounts, takes the provider's own number
+where an Agent wrote one down, and leaves a model without a published price at no price instead of
+guessing. The list is `src/usage/prices.tsv`, made by
+`node apps/orchbee-files/scripts/update-usage-prices.mjs` from models.dev; prices the script cannot
+find there, such as those of a faster service or from a later date, stand in the script with their
+source. Run it again when a maker publishes a price, and before each release.
+
+On the owner's computer it took 50 to 105 seconds with up to three threads to read 25 GiB of records
+for the first time, the less of them the system had in its cache the longer. The readers take the
+newest records first, so the page showed its first sum after one second. Opened again, it had the
+known numbers after a quarter of a second and what was added since within one second.
 
 ## Git
 

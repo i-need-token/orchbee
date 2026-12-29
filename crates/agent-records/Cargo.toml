@@ -7,6 +7,9 @@ publish = false
 
 [dependencies]
 orchbee-local-runtime = { path = "../local-runtime" }
+# Unpacks the rollouts Codex packs with zstd, which the standard library cannot; written in Rust
+# alone and without dependencies of its own.
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
 

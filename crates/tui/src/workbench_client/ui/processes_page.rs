@@ -181,7 +181,7 @@ impl WorkbenchClientUi {
             return false;
         };
         let session = state.cache().session_id().clone();
-        let mut changed = self.drive_processes_commands();
+        let mut changed = self.settle_switches();
         self.settle_processes_requests();
         let painted = self.painted_processes();
         let ports = self.processes.wanted(&painted, ProcessesView::Ports);
@@ -381,13 +381,16 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     /// Whether the focused Panel shows a page, so that no terminal is missing from it.
-    pub(crate) fn rests_on_processes_page(&self) -> bool {
+    pub(crate) fn rests_on_page(&self) -> bool {
         let shown = || {
             let tab = self.tab(self.active_position()?.checked_sub(1)?)?;
             self.shown_content(tab.panel(tab.active_panel()?)?)
         };
         self.phase() == DisplayPhase::SelectedWithoutAttachment
-            && matches!(shown(), Some(ShownContent::Processes(_)))
+            && matches!(
+                shown(),
+                Some(ShownContent::Processes(_) | ShownContent::Usage(_))
+            )
     }
 
     /// How the saved machines stand; `None` until the machine manager said it.

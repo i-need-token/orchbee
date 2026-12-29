@@ -55,6 +55,7 @@ change values.
 | `frame`     | `focused`, `unfocused`, `divider`, `guide`                                                                         | Pane and overlay borders, split boundaries, and low-contrast hierarchy guides                                                                                                                                                                   |
 | `surface`   | `canvas`, `chrome`, `strip`, `overlay`, `field`, `hover`, `pressed`, `selection`, `current`, `related`, `inactive` | Backgrounds for the terminal canvas, persistent chrome, the Tab strip, overlays, editable form fields, pointer feedback, pressed controls, provisional or range selection, persistent current context, associated ancestors, and inactive panes |
 | `hint`      | `key`, `label`                                                                                                     | Key glyphs and their action labels in footers and help                                                                                                                                                                                          |
+| `data`      | six parts, each with a softer color for an area at rest                                                            | The areas, bars and marks of a chart only; never text, state, or decoration                                                                                                                                                                     |
 
 Theme rules:
 
@@ -150,6 +151,15 @@ Theme rules:
 - A theme value change is reviewed against every surface that consumes the role. When runtime code
   adopts a new role, that implementation change updates every shipped theme atomically; a partially
   populated runtime role inventory is invalid.
+- `data` colors belong to the parts of a chart in a fixed order: ink for the first, then the
+  theme's blue, orange, pink and green Tab-group hues, and a faint ink for what these leave. They
+  rest on the canvas at less than full strength, since a filled area needs less contrast than text.
+  A part keeps its color when the chart shows another time or fewer parts, so any two of them may
+  touch. No order of these hues keeps every pair apart for the common kinds of color blindness, so a
+  legend always names each part with its amount beside its color, and the words stay in `text`
+  roles. `terminal-native` and 16 colors take one named ANSI color for each part. Only truecolor has
+  the softer color of an area at rest, which the full one stands out of where a person points; below
+  it the rest of the chart steps back instead. In Monochrome each part has a mark of its own.
 - Paint a region's complete background, including padding and empty cells, through its surface
   role. RGB themes distinguish canvas, persistent chrome and overlays; a border alone is not the
   region's surface. Terminal-native and lower color levels retain their admitted host behavior.
@@ -176,7 +186,7 @@ Hierarchy describes information priority, not interaction state.
 | Heading   | `text-primary` + `BOLD` | Overlay titles and section labels                           |
 | Primary   | `text-primary`          | Values, labels, and content the person must read to decide  |
 | Secondary | `text-secondary`        | Supporting copy, metadata, timestamps, and key hint labels  |
-| Muted     | `text-muted`            | Labels that only group the rows under them                  |
+| Muted     | `text-muted`            | Labels that only group what follows, and a chart's scale    |
 | Disabled  | `text-disabled`         | Unavailable actions that remain visible for discoverability |
 
 - Use at most three hierarchy levels in one region. Disabled is an availability treatment applied
@@ -274,6 +284,12 @@ combinations and control behavior.
   A Workspace on another machine marks that track with the globe `⊕` (`=`) in the mark's roles, or
   with `⊘` (`!`) while that machine is disconnected, and shows its disclosure there only under the
   pointer or focus.
+- A chart's bars end in the eighth blocks `▁` to `▇`, or in `▄` alone on a
+  [host without the others](terminal-environment.md#capability-detection), and in whole cells in
+  ASCII. A thin bar beside a value is `━`, ending in `╸` at half a cell, over the track `─` where it
+  has a whole to fill, with `=` and `-` as ASCII fallbacks; `│` (`|`) across it marks a second share
+  of the same whole, such as how much of the time is gone. A name in a legend follows `■` (`#`) in
+  its part's color, and without colors the mark that fills its area.
 - One glyph has one meaning across the Client. Document glyph meanings with the owning surface.
   ASCII fallbacks may share a character only when their tracks never coincide: the collapsed
   disclosure `>` follows a heading's label or stands over a Workspace's Agent guide,

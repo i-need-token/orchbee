@@ -20,6 +20,7 @@ impl Locale {
             } => Cow::Owned(format!("{} - {command}", self.program_name(program))),
             ChromeName::Conversation(agent) => Cow::Owned(self.agent_draft_heading(agent)),
             ChromeName::Processes => Cow::Borrowed(self.processes_page_name()),
+            ChromeName::Usage => Cow::Borrowed(self.usage_page_name()),
         }
     }
 

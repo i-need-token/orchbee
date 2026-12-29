@@ -377,7 +377,7 @@ impl WorkbenchClientUi {
                 if question.phase.geometry_blocked() == GeometrySettlement::Refused =>
             {
                 self.processes.asking = None;
-                self.processes_notice(WorkbenchClientNotice::DialogRefused);
+                self.page_notice(WorkbenchClientNotice::DialogRefused);
             }
             _ => {}
         }

@@ -11,6 +11,7 @@ use crate::client_actions::{KeyRow, MenuAction, SearchRow};
 use crate::localization::{ConfirmationAnswer, Locale, PanelDirection, PrefixDesc, Words, words};
 use crate::one_time_hint::OneTimeHint;
 use crate::processes_page::values::Act;
+use crate::usage_page::keys::Act as UsageAct;
 
 /// The words a search finds an action by, beyond its title and its key.
 mod alias {
@@ -48,6 +49,10 @@ mod alias {
     pub(super) const DESKTOP_APP: Words =
         words("download install website gui", "安装 官网 客户端 图形界面");
     pub(super) const REPOSITORY: Words = words("repository source code", "仓库 源码 开源");
+    pub(super) const USAGE: Words = words(
+        "tokens cost spending quota limits",
+        "token 费用 花费 额度 限额",
+    );
 }
 
 const ACTIONS: &[Words] = &[alias::ACTIONS, alias::COMMANDS];
@@ -75,6 +80,7 @@ const COMMANDS: &[Words] = &[alias::COMMANDS];
 const PROCESSES: &[Words] = &[alias::PROCESSES];
 const DESKTOP_APP: &[Words] = &[alias::DESKTOP_APP];
 const REPOSITORY: &[Words] = &[alias::REPOSITORY];
+const USAGE: &[Words] = &[alias::USAGE];
 /// Key rows answer a search for help, which is where their keys were once listed.
 const KEYS: &[Words] = &[alias::HELP];
 const COPY_KEYS: &[Words] = &[alias::COPY, alias::HELP];
@@ -330,6 +336,18 @@ const fn processes_act(act: Act) -> Declaration {
     }
 }
 
+/// What a usage page's menu offers. The GUI's page has controls of its own for both.
+const fn usage_act(act: UsageAct) -> Declaration {
+    let identity = match act {
+        UsageAct::Divide(_) => "orchbee.native.usage-page.divide",
+        UsageAct::ShowInDesktop => "orchbee.native.usage-page.show-in-desktop",
+    };
+    declared(
+        crate::localization::usage_act(act),
+        built_in(identity, ActionCategory::Workspace, NONE),
+    )
+}
+
 impl MenuAction {
     /// Dynamic color and group indices remain typed `MenuAction` input and therefore do not mint
     /// per-row action identities.
@@ -559,6 +577,11 @@ impl MenuAction {
                 built_in("workbench.processes-page.open", C::Workspace, PROCESSES),
             ),
             Self::ProcessesAct(act) => processes_act(*act),
+            Self::OpenUsage => declared(
+                words("Open Usage", "打开用量"),
+                built_in("workbench.usage-page.open", C::Workspace, USAGE),
+            ),
+            Self::UsageAct(act) => usage_act(*act),
             Self::ChangeMachine => declared(
                 words("Change machine", "更换机器"),
                 built_in(

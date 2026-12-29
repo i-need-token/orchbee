@@ -42,6 +42,7 @@ export { ServerTerminalLastLines } from './ServerTerminalLastLines';
 export { ServerTerminalProjectionClient } from './ServerTerminalProjectionClient';
 export { ServerTerminalRuntime } from './ServerTerminalRuntime';
 export { ServerTerminalTitleSource } from './ServerTerminalTitleSource';
+export { ServerUsage } from './ServerUsage';
 export { ServerUserSettingsClient } from './ServerUserSettingsClient';
 export { ServerWindowTitle } from './ServerWindowTitle';
 export { ServerWorkbenchSession } from './ServerWorkbenchSession';

@@ -4,7 +4,7 @@ use orchbee_workbench_protocol::{
     FileContent, FileContentEditor, Panel, PanelContent, PanelCustomLabel, PanelNode,
     PanelOrientation, PanelSlot, Presentation, PresentationBinding, ProcessesContent,
     ProcessesView, Tab, TabGroup, TerminalContent, TerminalContext, TerminalPresentationId,
-    WebContent, WebContentOpener, WebContentProfile, WebContentTitle, WebContentUrl,
+    UsageContent, WebContent, WebContentOpener, WebContentProfile, WebContentTitle, WebContentUrl,
     WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelSlotId,
     WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId,
     WorkbenchTerminalContextId,
@@ -121,11 +121,13 @@ enum StoredContent {
         #[serde(deserialize_with = "Option::deserialize")]
         url: Option<WebContentUrl>,
     },
-    /// The page of ports and processes, which only version 6 spells.
+    /// The page of ports and processes, which version 6 and later spell.
     Processes {
         content_id: WorkbenchContentId,
         view: ProcessesView,
     },
+    /// The usage page, which only version 7 spells.
+    Usage { content_id: WorkbenchContentId },
 }
 
 /// The two values earlier builds wrote; anything else still rejects the document.
@@ -358,9 +360,7 @@ impl StoredPanel {
                 panel_id,
                 primary_presentation: Some(primary_presentation),
             },
-            content @ (StoredContent::File { .. }
-            | StoredContent::Web { .. }
-            | StoredContent::Processes { .. }) => Self::Panel {
+            content => Self::Panel {
                 retired_right_click: (),
                 child_presentations: None,
                 content: Some(Box::new(content)),
@@ -417,15 +417,11 @@ impl TryFrom<StoredPanel> for PanelNode {
                     },
                     // A terminal keeps the earlier spelling, so spelling it as content is no
                     // document this or an earlier build wrote.
-                    (
-                        None,
-                        None,
-                        Some(
-                            content @ (StoredContent::File { .. }
-                            | StoredContent::Web { .. }
-                            | StoredContent::Processes { .. }),
-                        ),
-                    ) => content,
+                    (None, None, Some(content))
+                        if !matches!(content, StoredContent::Terminal { .. }) =>
+                    {
+                        content
+                    }
                     _ => return Err(WorkbenchCheckpointError::InvalidDocument),
                 };
                 Self::Panel(Panel {
@@ -485,6 +481,9 @@ impl From<PanelContent> for StoredContent {
                 content_id: processes.content_id,
                 view: processes.view,
             },
+            PanelContent::Usage(usage) => Self::Usage {
+                content_id: usage.content_id,
+            },
         }
     }
 }
@@ -533,6 +532,7 @@ impl From<StoredContent> for PanelContent {
             StoredContent::Processes { content_id, view } => {
                 Self::Processes(ProcessesContent { content_id, view })
             }
+            StoredContent::Usage { content_id } => Self::Usage(UsageContent { content_id }),
         }
     }
 }

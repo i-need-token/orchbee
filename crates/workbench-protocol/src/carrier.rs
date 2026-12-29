@@ -90,6 +90,7 @@ pub fn write_workbench_response(
 
 fn request_kind(request: &WorkbenchRequest) -> u16 {
     match request {
+        WorkbenchRequest::Usage(_) => 99,
         WorkbenchRequest::NavigationIcons(_) => 97,
         WorkbenchRequest::Processes(_) => 95,
         WorkbenchRequest::AgentLookup(_) => 93,
@@ -156,6 +157,7 @@ fn request_kind(request: &WorkbenchRequest) -> u16 {
 
 fn response_kind(response: &WorkbenchResponse) -> u16 {
     match response {
+        WorkbenchResponse::Usage(_) => 100,
         WorkbenchResponse::NavigationIcons(_) => 98,
         WorkbenchResponse::Processes(_) => 96,
         WorkbenchResponse::AgentLookup(_) => 94,
@@ -269,6 +271,7 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 93
                     | 95
                     | 97
+                    | 99
             ))
         || (!request
             && !matches!(
@@ -318,6 +321,7 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
                     | 94
                     | 96
                     | 98
+                    | 100
             ))
     {
         return Err(WorkbenchWireError::InvalidHeader);
@@ -410,6 +414,10 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
         crate::MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES
     } else if kind == 98 {
         crate::MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES
+    } else if kind == 99 {
+        crate::MAXIMUM_ENCODED_USAGE_REQUEST_BYTES
+    } else if kind == 100 {
+        crate::MAXIMUM_ENCODED_USAGE_RESULT_BYTES
     } else {
         MAXIMUM_ENCODED_INTENT_BYTES
     };

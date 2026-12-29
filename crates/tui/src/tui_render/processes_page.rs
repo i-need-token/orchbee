@@ -5,11 +5,14 @@
 
 use super::controls::{
     ActionKind, ActionSpec, Availability, CheckedState, ControlSurface, CurrentState, FocusState,
-    InteractionState, KeyHint, NavigationState, OperationState, PointerPresentation, QueryField,
-    RowContentBand, RowFocusCue, RowTracks, action_rect, paint_row_interaction, render_action,
-    render_key_hints, render_query_field,
+    InteractionState, NavigationState, OperationState, PointerPresentation, QueryField,
+    RowFocusCue, RowTracks, action_rect, paint_row_interaction, render_action, render_query_field,
 };
 use super::machine_marks::Mark;
+use super::page_parts::{
+    Cells, Column, GAP, KEYS_FROM, MARGIN, MARKER, Painted, Place, cells, choice, key_hints,
+    pointer, record_press, scrollbar, take, take_last, wrapped,
+};
 use super::{ClientView, HitLayer, HitMapBuilder, Locale, Role, Theme};
 use crate::machine_change::Facts;
 use crate::machine_settings::{Action, State};
@@ -18,62 +21,24 @@ use crate::processes_page::values::{
     Terminal,
 };
 use crate::processes_page::{Connect, Drawn, Page, hints};
-use crate::terminal_scrollbar::ScrollbarRange;
-use crate::terminal_text::{display_width, sanitize_terminal_text, truncate_display, wrap_text};
-use crate::tui_hit_map::{
-    DrawnContentTarget, HitTarget, InteractionSpec, InteractionTarget, PrimaryContract,
-    ProcessesPageTarget, ProcessesPart, ProjectedPointer,
-};
+use crate::terminal_text::{display_width, sanitize_terminal_text};
+use crate::tui_hit_map::{HitTarget, InteractionTarget, ProcessesPageTarget, ProcessesPart};
 use crate::workbench_projection::ClientProcesses;
 use orchbee_workbench_protocol::{
-    PortHolderKind, ProcessesView, TerminalRuntimeMachineState, WorkbenchPanelId,
-    WorkbenchPlacement, WorkbenchTabId, WorkbenchTerminalContextId,
+    PortHolderKind, ProcessesView, TerminalRuntimeMachineState, WorkbenchPlacement,
 };
-use ratatui::{
-    Frame,
-    layout::Rect,
-    style::Modifier,
-    text::{Line, Text},
-    widgets::Block,
-};
+use ratatui::{Frame, layout::Rect, style::Modifier, text::Line, widgets::Block};
 use std::borrow::Cow;
 use std::num::NonZeroU16;
 
-/// The blank column before a row's marker and before the text above the list.
-const MARGIN: u16 = 1;
-
-/// The cursor's marker and the blank after it.
-const MARKER: u16 = 2;
-
-/// The blanks between two columns.
-const GAP: u16 = 2;
-
 /// A row keeps its ends within one glance of each other: a wider Panel leaves its right side blank.
 const WIDEST: u16 = 120;
-
-/// The fewest rows of a page that names its keys.
-const KEYS_FROM: u16 = 10;
 
 /// The cells of the longest port.
 const PORT: u16 = 5;
 
 /// A fold's glyph and the blank after it, which is also how far what it holds stands in.
 const DISCLOSURE: u16 = 2;
-
-/// The pages a frame painted so far, each with the cells it took.
-#[derive(Default)]
-pub(super) struct Painted(Vec<(Rect, Drawn)>);
-
-impl Painted {
-    /// Leaves out the pages that a box painted over them covers whole, which nobody sees.
-    pub(super) fn cover(&mut self, over: Rect) {
-        self.0.retain(|(area, _)| over.intersection(*area) != *area);
-    }
-
-    pub(super) fn into_drawn(self) -> Vec<Drawn> {
-        self.0.into_iter().map(|(_, drawn)| drawn).collect()
-    }
-}
 
 /// What a page is painted with.
 pub(super) struct Shows<'a> {
@@ -84,16 +49,7 @@ pub(super) struct Shows<'a> {
     pub(super) own: Option<&'a Page>,
     /// The row whose menu is open.
     pub(super) held: Option<&'a RowKey>,
-    pub(super) tab: &'a WorkbenchTabId,
-    pub(super) panel: &'a WorkbenchPanelId,
-    /// The Area of Tabs that holds it, while this window draws that Area without the focus.
-    pub(super) area: Option<&'a WorkbenchTerminalContextId>,
-    /// Whether its Panel is the one its Area works in.
-    pub(super) active: bool,
-    /// Whether its Panel holds the keyboard.
-    pub(super) focused: bool,
-    /// Whether the next key reaches it.
-    pub(super) input: bool,
+    pub(super) place: Place<'a>,
     /// How the saved machines stand, once the machine manager said it.
     pub(super) machines: Option<&'a Facts>,
     pub(super) client: &'a ClientView,
@@ -102,17 +58,13 @@ pub(super) struct Shows<'a> {
 
 impl Shows<'_> {
     fn target(&self, part: ProcessesPart) -> InteractionTarget {
-        InteractionTarget::ProcessesPage(self.place(part))
+        InteractionTarget::ProcessesPage(self.part(part))
     }
 
-    fn place(&self, part: ProcessesPart) -> ProcessesPageTarget {
+    fn part(&self, part: ProcessesPart) -> ProcessesPageTarget {
         ProcessesPageTarget {
-            page: DrawnContentTarget {
-                tab: self.tab.clone(),
-                panel: self.panel.clone(),
-                content: self.page.content_id().as_str().to_owned(),
-            },
-            area: self.area.cloned(),
+            page: self.place.page(self.page.content_id()),
+            area: self.place.area.cloned(),
             part,
         }
     }
@@ -148,8 +100,6 @@ impl Shows<'_> {
     }
 }
 
-const PRESS: InteractionSpec = InteractionSpec::enabled(PrimaryContract::ActivateOnRelease);
-
 /// Paints the page over `area`, whose last column is its scrollbar's.
 pub(super) fn render(
     frame: &mut Frame<'_>,
@@ -159,7 +109,7 @@ pub(super) fn render(
     hits: &mut HitMapBuilder,
     painted: &mut Painted,
 ) {
-    if !shows.active {
+    if !shows.place.active {
         frame.render_widget(Block::new().style(theme.style(Role::SurfaceInactive)), area);
     }
     let mut rest = Rect::new(area.x, area.y, area.width.saturating_sub(1), area.height);
@@ -181,8 +131,11 @@ pub(super) fn render(
     }
     let mut connect = None;
     if let Some(page) = shows.own {
-        if shows.input {
-            key_hints(frame, keys.intersection(text), page, shows.locale, theme);
+        if shows.place.input {
+            let hints = hints(page)
+                .into_iter()
+                .map(|hint| (hint.binding, shows.locale.processes_hint(hint.label)));
+            key_hints(frame, keys.intersection(text), hints, theme);
         }
         let notices = notices(page, shows, text.width.saturating_sub(2 * MARGIN), theme);
         let lines: usize = notices.iter().map(|notice| notice.lines.len()).sum();
@@ -216,74 +169,19 @@ pub(super) fn render(
     hits.record(
         HitLayer::Foreground,
         area,
-        HitTarget::ProcessesPage(shows.place(ProcessesPart::Body)),
+        HitTarget::ProcessesPage(shows.part(ProcessesPart::Body)),
     );
     let drawn = Drawn {
         content: shows.page.content_id().clone(),
         list: rest,
         connect,
     };
-    painted.0.push((area, drawn));
-}
-
-/// The keys worth naming now, on the page's last row. The row stays the page's own while the
-/// keyboard is elsewhere, so the list keeps its size as the focus comes and goes.
-fn key_hints(frame: &mut Frame<'_>, row: Rect, page: &Page, locale: Locale, theme: &Theme) {
-    let labels = theme.glyphs.key_labels();
-    let hints: Vec<_> = hints(page)
-        .into_iter()
-        .map(|hint| {
-            (
-                labels.label(&hint.binding),
-                locale.processes_hint(hint.label),
-            )
-        })
-        .collect();
-    let hints: Vec<_> = hints
-        .iter()
-        .map(|(key, label)| KeyHint::new(key, label))
-        .collect();
-    let width = row.width.saturating_sub(2 * MARGIN);
-    // As many of them as fit whole.
-    let _painted = render_key_hints(
-        frame,
-        Rect::new(row.x + MARGIN, row.y, width, row.height),
-        &hints,
-        theme,
-    );
-}
-
-/// Takes the last `height` rows of `area`.
-fn take_last(area: &mut Rect, height: u16) -> Rect {
-    let height = height.min(area.height);
-    area.height -= height;
-    Rect::new(area.x, area.bottom(), area.width, height)
-}
-
-/// Takes the first `height` rows of `area`.
-fn take(area: &mut Rect, height: u16) -> Rect {
-    let height = height.min(area.height);
-    let taken = Rect::new(area.x, area.y, area.width, height);
-    area.y += height;
-    area.height -= height;
-    taken
-}
-
-fn cells(text: &str) -> u16 {
-    u16::try_from(display_width(text)).unwrap_or(u16::MAX)
+    painted.processes.push((area, drawn));
 }
 
 /// The cells a part of `width` takes with the blanks beside it; none for one that is left out.
 const fn with_gap(width: u16) -> u16 {
     if width == 0 { 0 } else { width + GAP }
-}
-
-fn pointer_presentation(pointer: ProjectedPointer) -> PointerPresentation {
-    match pointer {
-        ProjectedPointer::Rest => PointerPresentation::Rest,
-        ProjectedPointer::Hovered => PointerPresentation::Hovered,
-        ProjectedPointer::Pressed => PointerPresentation::Pressed,
-    }
 }
 
 /// The two categories, then the filter at the row's end. A filter that is typed or stands keeps one
@@ -326,7 +224,7 @@ fn header_row(
             let width = row.width.saturating_sub(2 * MARGIN);
             Rect::new(row.x + MARGIN, row.y, width, 1)
         };
-        let field = match page.draft().filter(|_| shows.input) {
+        let field = match page.draft().filter(|_| shows.place.input) {
             Some(draft) => QueryField::Editing {
                 label,
                 query: draft.text(),
@@ -354,20 +252,13 @@ fn header_row(
         return;
     }
     let target = shows.target(ProcessesPart::Filter);
-    let pointer = pointer_presentation(hits.projected_pointer(
-        HitLayer::Foreground,
-        rect,
-        rect,
-        &target,
-        PRESS,
-    ));
     // The caret already shows where a typed filter is; only a resting one answers the pointer.
-    if resting && pointer != PointerPresentation::Rest {
+    if resting && pointer(hits, rect, &target) != PointerPresentation::Rest {
         frame
             .buffer_mut()
             .set_style(rect, theme.style(Role::TextPrimary));
     }
-    hits.record_interaction(HitLayer::Foreground, rect, rect, target, PRESS);
+    record_press(hits, rect, target);
 }
 
 fn categories(
@@ -385,65 +276,9 @@ fn categories(
             return;
         }
         x = rect.right();
-        let current = view == shows.view;
         let target = shows.target(ProcessesPart::Category(view));
-        let pointer = if current {
-            PointerPresentation::Rest
-        } else {
-            pointer_presentation(hits.projected_pointer(
-                HitLayer::Foreground,
-                rect,
-                rect,
-                &target,
-                PRESS,
-            ))
-        };
-        let role = if current || pointer != PointerPresentation::Rest {
-            Role::TextPrimary
-        } else {
-            Role::TextSecondary
-        };
-        let label = Rect::new(rect.x + 1, rect.y, rect.width - 2, 1);
-        frame
-            .buffer_mut()
-            .set_string(label.x, label.y, name, theme.style(role));
-        let state = InteractionState::new(
-            FocusState::Unfocused,
-            pointer,
-            NavigationState::None,
-            if current {
-                CurrentState::Current
-            } else {
-                CurrentState::NotCurrent
-            },
-            CheckedState::Unchecked,
-            Availability::Enabled,
-            OperationState::Idle,
-        );
-        if paint_row_interaction(
-            frame,
-            rect,
-            RowTracks::new(RowFocusCue::EnclosingFrame, label).with_primary_role(role),
-            &[],
-            ControlSurface::Canvas,
-            state,
-            theme,
-        )
-        .is_some()
-        {
-            hits.record_interaction(HitLayer::Foreground, rect, rect, target, PRESS);
-        }
+        choice(frame, rect, (name, view == shows.view), target, theme, hits);
     }
-}
-
-/// `text` in `role`, wrapped to `width`.
-fn wrapped(text: String, role: Role, width: u16, theme: &Theme) -> Vec<Line<'static>> {
-    let style = theme.style(role);
-    wrap_text(&Text::styled(text, style), width)
-        .lines
-        .into_iter()
-        .map(|line| line.style(style))
-        .collect()
 }
 
 /// What an empty list says, in the rows' place.
@@ -618,7 +453,7 @@ fn paint_notices(
             continue;
         };
         let offered = button.enabled && first.is_none();
-        let shortcut = (offered && shows.input).then_some(key.as_str());
+        let shortcut = (offered && shows.place.input).then_some(key.as_str());
         paint_button(frame, row, button, shortcut, shows, theme, hits);
         if offered {
             first = Some(button.connect.clone());
@@ -644,19 +479,13 @@ fn paint_button(
     let rect = Rect::new(row.right() - size.width, row.y, size.width, 1);
     let target = shows.target(ProcessesPart::Connect(button.connect.clone()));
     let pointer = if button.enabled {
-        pointer_presentation(hits.projected_pointer(
-            HitLayer::Foreground,
-            rect,
-            rect,
-            &target,
-            PRESS,
-        ))
+        pointer(hits, rect, &target)
     } else {
         PointerPresentation::Rest
     };
     if render_action(frame, rect, button.spec(shortcut, pointer), theme).is_some() && button.enabled
     {
-        hits.record_interaction(HitLayer::Foreground, rect, rect, target, PRESS);
+        record_press(hits, rect, target);
     }
 }
 
@@ -692,43 +521,13 @@ fn list(
         list.row(frame, Rect::new(area.x, y, area.width, height), lines, hits);
         y += height;
     }
-    let track = Rect::new(panel.right() - 1, area.y, 1, area.height);
-    let range = u32::try_from(rows.len().saturating_sub(height))
-        .ok()
-        .and_then(|maximum| {
-            ScrollbarRange::new(u32::from(area.height), maximum, u32::try_from(offset).ok()?)
-        });
-    if !track.is_empty() {
-        super::scrollbar::paint(
-            frame,
-            track,
-            Role::SurfaceCanvas,
-            range,
-            shows.focused,
-            theme,
-        );
-    }
-}
-
-/// A part of a row: its first cell and its width; no width leaves it out.
-#[derive(Clone, Copy, Debug, Default)]
-struct Column {
-    x: u16,
-    width: u16,
-}
-
-impl Column {
-    /// From `x` up to `end`.
-    const fn between(x: u16, end: u16) -> Self {
-        Self {
-            x,
-            width: end.saturating_sub(x),
-        }
-    }
-
-    const fn right(self) -> u16 {
-        self.x + self.width
-    }
+    scrollbar(
+        frame,
+        (panel, *area),
+        (rows.len(), offset),
+        shows.place.focused,
+        theme,
+    );
 }
 
 /// The cells the parts of one row about a port need after the port.
@@ -1037,50 +836,7 @@ fn identifier(pid: u32) -> String {
     format!("PID {pid}")
 }
 
-/// One line while its cells are written, with the ink each part keeps under the pointer and the
-/// cursor.
-struct Cells<'a, 'f> {
-    frame: &'a mut Frame<'f>,
-    row: Rect,
-    /// The surface the line will lie on, which a machine's color has to stand out from.
-    surface: Option<Role>,
-    /// Where the parts end, short of what stands at the line's end.
-    end: u16,
-    bands: Vec<RowContentBand>,
-    /// The first part, which the row is found by.
-    primary: Option<(Rect, Role)>,
-    theme: &'a Theme,
-}
-
 impl Cells<'_, '_> {
-    /// Writes `text` within `column` and returns the cell after it.
-    fn write(&mut self, column: Column, text: &str, role: Role) -> u16 {
-        let width = column.width.min(self.end.saturating_sub(column.x));
-        let shown = truncate_display(text, usize::from(width), self.theme.glyphs.ellipsis);
-        let rect = Rect::new(self.row.x + column.x, self.row.y, cells(&shown), 1);
-        if rect.width == 0 || self.row.intersection(rect) != rect {
-            return column.x;
-        }
-        self.frame
-            .buffer_mut()
-            .set_string(rect.x, rect.y, shown, self.theme.style(role));
-        if self.primary.is_none() {
-            self.primary = Some((rect, role));
-        } else {
-            self.bands.push(RowContentBand::semantic(rect, role));
-        }
-        column.x + rect.width
-    }
-
-    /// Writes `text` whole at the column's end, or not at all.
-    fn write_right(&mut self, column: Column, text: &str, role: Role) {
-        let width = cells(text);
-        if width <= column.width && column.right() <= self.end {
-            let x = column.right() - width;
-            self.write(Column { x, width }, text, role);
-        }
-    }
-
     /// Writes a machine's mark within `column`, its leading blank included, and returns the cell
     /// after it.
     fn mark(&mut self, column: Column, mark: &Mark, base: Role) -> u16 {
@@ -1091,16 +847,7 @@ impl Cells<'_, '_> {
             self.surface,
             self.theme,
         ));
-        let taken = u16::try_from(line.width()).unwrap_or(u16::MAX);
-        let rect = Rect::new(self.row.x + column.x, self.row.y, taken, 1);
-        if taken == 0 || self.row.intersection(rect) != rect {
-            return column.x;
-        }
-        self.frame
-            .buffer_mut()
-            .set_line(rect.x, rect.y, &line, rect.width);
-        self.bands.push(RowContentBand::explicit(rect));
-        column.x + taken
+        self.write_colored(column.x, &line)
     }
 
     /// Writes `name` and `mark` within `column`, the name cut before the mark is, and returns the
@@ -1161,8 +908,7 @@ impl List<'_> {
             };
             let rect = Rect::new(row.x + x, row.y, width, 1);
             let target = self.shows.target(ProcessesPart::Sort(sort));
-            let pointer = hits.projected_pointer(HitLayer::Foreground, rect, rect, &target, PRESS);
-            let hovered = pointer != ProjectedPointer::Rest;
+            let hovered = pointer(hits, rect, &target) != PointerPresentation::Rest;
             let mut style = self.theme.style(if current || hovered {
                 Role::TextPrimary
             } else {
@@ -1172,7 +918,7 @@ impl List<'_> {
                 style = style.add_modifier(Modifier::BOLD);
             }
             frame.buffer_mut().set_string(rect.x, rect.y, &name, style);
-            hits.record_interaction(HitLayer::Foreground, rect, rect, target, PRESS);
+            record_press(hits, rect, target);
         }
     }
 
@@ -1188,13 +934,7 @@ impl List<'_> {
         let target = self.shows.target(ProcessesPart::Row(key.clone()));
         let presses = self.page.row(key).is_some_and(Row::presses);
         let pointer = if presses {
-            pointer_presentation(hits.projected_pointer(
-                HitLayer::Foreground,
-                rect,
-                rect,
-                &target,
-                PRESS,
-            ))
+            pointer(hits, rect, &target)
         } else {
             PointerPresentation::Rest
         };
@@ -1206,8 +946,9 @@ impl List<'_> {
             pointer
         };
         // While the filter is typed, the keyboard is there.
-        let cursor =
-            self.shows.focused && self.page.draft().is_none() && self.page.cursor() == Some(key);
+        let cursor = self.shows.place.focused
+            && self.page.draft().is_none()
+            && self.page.cursor() == Some(key);
         let surface = match (cursor, pointer) {
             (_, PointerPresentation::Pressed) => Some(Role::SurfacePressed),
             (true, _) => Some(Role::SurfaceSelection),
@@ -1216,15 +957,7 @@ impl List<'_> {
         };
         for (line, y) in lines.iter().zip(rect.y..) {
             let row = Rect::new(rect.x, y, rect.width, 1);
-            let mut written = Cells {
-                frame,
-                row,
-                surface,
-                end: self.columns.end,
-                bands: Vec::new(),
-                primary: None,
-                theme: self.theme,
-            };
+            let mut written = Cells::new(frame, row, self.columns.end, surface, self.theme);
             self.write(&mut written, line);
             let Cells { bands, primary, .. } = written;
             let Some((primary, role)) = primary.filter(|_| key.selectable()) else {
@@ -1261,12 +994,12 @@ impl List<'_> {
             );
         }
         if presses {
-            hits.record_interaction(HitLayer::Foreground, rect, rect, target, PRESS);
+            record_press(hits, rect, target);
         } else if key.selectable() {
             // A press only puts the cursor on a row that has nothing to do, or whose machine
             // cannot be reached.
-            let place = self.shows.place(ProcessesPart::Row(key.clone()));
-            hits.record(HitLayer::Foreground, rect, HitTarget::ProcessesPage(place));
+            let part = self.shows.part(ProcessesPart::Row(key.clone()));
+            hits.record(HitLayer::Foreground, rect, HitTarget::ProcessesPage(part));
         }
     }
 

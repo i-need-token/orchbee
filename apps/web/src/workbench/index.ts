@@ -152,11 +152,12 @@ export type {
 	WorkbenchProcessEnd,
 	WorkbenchProcessReference,
 	WorkbenchProcesses,
-	WorkbenchProcessesContentOpened,
 	WorkbenchProcessesFailure,
 	WorkbenchProcessesReading,
 	WorkbenchProcessesReport,
 } from './types/workbench-processes';
+export type { WorkbenchUsage } from './types/workbench-usage';
+export type { WorkbenchWorkspacePageOpened } from './types/workbench-workspace-page';
 export type {
 	WorkbenchNavigationIconChoices,
 	WorkbenchNavigationIconRefusal,

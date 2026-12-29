@@ -1,8 +1,9 @@
-use super::{Event, Link, Route};
+use super::{Asker, Event, Heard, Link, Route};
 use crate::file_bar::{Outbound, mailbox::Mailbox};
 use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_files_protocol::{
-    CallId, FilesRecord, FrameKind, LinkFrame, LinkMessage, encode_files_record, write_link_message,
+    CallId, FilesRecord, FrameKind, LinkFrame, LinkMessage, MAXIMUM_USAGE_ANSWER_BYTES,
+    MAXIMUM_USED_BYTES, encode_files_record, write_link_message,
 };
 use orchbee_local_ipc::LocalStream;
 use orchbee_workbench_protocol::{MultiplexStreamId, StreamCloseReason, StreamFrameKind};
@@ -156,4 +157,52 @@ fn a_frame_for_a_call_never_sent_or_out_of_its_order_ends_the_link() {
     frame(&mut files, 1, FrameKind::Update);
     assert!(ended(&events));
     assert!(link.ended());
+}
+
+/// An answer that comes in parts reaches its asker whole. One past its bound reaches it as none, and
+/// the link serves on, while a part of an answer that comes whole ends the link.
+#[test]
+fn an_answer_in_parts_is_put_together_up_to_its_bound() {
+    let (link, mut files, events) = serve();
+    let ask = |id: u64, asker: fn(mpsc::Sender<Heard>) -> Asker| {
+        let (heard, hears) = mpsc::channel();
+        assert!(link.ask(call(id), asker(heard)));
+        move || hears.recv_timeout(Duration::from_secs(5)).ok()
+    };
+    let mut part = |id: u64, last: bool, bytes: &[u8]| {
+        let message = LinkMessage::Used {
+            call: call(id),
+            last,
+            part: bytes.to_vec(),
+        };
+        write_link_message(&mut files, &message).unwrap();
+    };
+    let (first, second) = (ask(1, Asker::in_parts), ask(2, Asker::in_parts));
+    part(1, false, b"one ");
+    part(2, true, b"two");
+    part(1, true, b"answer");
+    assert_eq!(first(), Some(Heard::Parts(b"one answer".to_vec())));
+    assert_eq!(second(), Some(Heard::Parts(b"two".to_vec())));
+
+    let (whole, past) = (ask(3, Asker::in_parts), ask(4, Asker::in_parts));
+    let piece = vec![b' '; MAXIMUM_USED_BYTES];
+    for _ in 0..MAXIMUM_USAGE_ANSWER_BYTES / MAXIMUM_USED_BYTES {
+        part(3, false, &piece);
+        part(4, false, &piece);
+    }
+    let rest = &piece[..MAXIMUM_USAGE_ANSWER_BYTES % MAXIMUM_USED_BYTES];
+    part(3, true, rest);
+    part(4, false, rest);
+    part(4, false, b" ");
+    part(4, true, b" ");
+    assert_eq!(
+        whole(),
+        Some(Heard::Parts(vec![b' '; MAXIMUM_USAGE_ANSWER_BYTES]))
+    );
+    assert_eq!(past(), None);
+
+    let run = ask(5, Asker::whole);
+    part(5, true, b"parts");
+    assert_eq!(run(), None);
+    assert!(ended(&events));
 }

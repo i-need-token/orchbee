@@ -264,7 +264,10 @@ impl PanelRow {
     pub(crate) const fn main_presentation(&self) -> Option<&PresentationRow> {
         match &self.content {
             ContentRow::Terminal { primary, .. } => Some(primary),
-            ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => None,
+            ContentRow::File { .. }
+            | ContentRow::Web { .. }
+            | ContentRow::Processes { .. }
+            | ContentRow::Usage { .. } => None,
         }
     }
 
@@ -273,9 +276,10 @@ impl PanelRow {
         let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) =
             match &self.content {
                 ContentRow::Terminal { primary, children } => (Some(primary), children),
-                ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => {
-                    (None, &[])
-                }
+                ContentRow::File { .. }
+                | ContentRow::Web { .. }
+                | ContentRow::Processes { .. }
+                | ContentRow::Usage { .. } => (None, &[]),
             };
         primary.into_iter().chain(children)
     }
@@ -310,6 +314,8 @@ pub(crate) enum ContentRow {
         content_id: String,
         view: ProcessesView,
     },
+    /// The usage page.
+    Usage { content_id: String },
 }
 
 #[derive(Clone, Debug)]
@@ -2165,6 +2171,10 @@ pub(super) fn content_json(content: &ContentRow, presentations: bool) -> Value {
             "contentId": content_id,
             "view": view,
         }),
+        ContentRow::Usage { content_id } => json!({
+            "kind": "usage",
+            "contentId": content_id,
+        }),
     }
 }
 
@@ -2734,9 +2744,10 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
                 ContentRow::Terminal { primary, children } => {
                     (Some(primary.clone()), children.clone())
                 }
-                ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => {
-                    (None, Vec::new())
-                }
+                ContentRow::File { .. }
+                | ContentRow::Web { .. }
+                | ContentRow::Processes { .. }
+                | ContentRow::Usage { .. } => (None, Vec::new()),
             };
             Ok(Projection::PanelGet(Box::new(PanelDoc {
                 row,
@@ -3107,8 +3118,11 @@ fn collect_panels<'a>(
             let content_label = || match &panel.content {
                 PanelContent::File(file) => file.label.clone(),
                 PanelContent::Web(web) => page_label(web),
-                // It has no name of its own; each Client gives it one in its language.
-                PanelContent::Terminal(_) | PanelContent::Processes(_) => String::new(),
+                // These pages have no name of their own; each Client gives them one in its
+                // language.
+                PanelContent::Terminal(_) | PanelContent::Processes(_) | PanelContent::Usage(_) => {
+                    String::new()
+                }
             };
             visit(
                 PanelRow {
@@ -3178,6 +3192,9 @@ pub(super) fn content_row(content: &PanelContent) -> ContentRow {
         PanelContent::Processes(processes) => ContentRow::Processes {
             content_id: processes.content_id.as_str().to_owned(),
             view: processes.view,
+        },
+        PanelContent::Usage(usage) => ContentRow::Usage {
+            content_id: usage.content_id.as_str().to_owned(),
         },
     }
 }

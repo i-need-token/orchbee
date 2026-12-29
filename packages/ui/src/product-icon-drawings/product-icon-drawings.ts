@@ -11,10 +11,12 @@ import arrowSwap from '../product-icon/icons/arrow-swap.svg?raw';
 import arrowUp from '../product-icon/icons/arrow-up.svg?raw';
 import bell from '../product-icon/icons/bell.svg?raw';
 import book from '../product-icon/icons/book.svg?raw';
+import calendar from '../product-icon/icons/calendar.svg?raw';
 import caseSensitive from '../product-icon/icons/case-sensitive.svg?raw';
 import check from '../product-icon/icons/check.svg?raw';
 import checklist from '../product-icon/icons/checklist.svg?raw';
 import chevronDown from '../product-icon/icons/chevron-down.svg?raw';
+import chevronLeft from '../product-icon/icons/chevron-left.svg?raw';
 import chevronRight from '../product-icon/icons/chevron-right.svg?raw';
 import circleOutline from '../product-icon/icons/circle-outline.svg?raw';
 import clearAll from '../product-icon/icons/clear-all.svg?raw';
@@ -64,6 +66,7 @@ import gitStashPop from '../product-icon/icons/git-stash-pop.svg?raw';
 import globe from '../product-icon/icons/globe.svg?raw';
 import goToFile from '../product-icon/icons/go-to-file.svg?raw';
 import goToSearch from '../product-icon/icons/go-to-search.svg?raw';
+import graph from '../product-icon/icons/graph.svg?raw';
 import gripper from '../product-icon/icons/gripper.svg?raw';
 import history from '../product-icon/icons/history.svg?raw';
 import iconTile from '../product-icon/icons/icon-tile.svg?raw';
@@ -163,10 +166,12 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'arrow-up': arrowUp,
 	bell,
 	book,
+	calendar,
 	'case-sensitive': caseSensitive,
 	check,
 	checklist,
 	'chevron-down': chevronDown,
+	'chevron-left': chevronLeft,
 	'chevron-right': chevronRight,
 	'circle-outline': circleOutline,
 	'clear-all': clearAll,
@@ -216,6 +221,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	globe,
 	'go-to-file': goToFile,
 	'go-to-search': goToSearch,
+	graph,
 	gripper,
 	history,
 	'icon-tile': iconTile,

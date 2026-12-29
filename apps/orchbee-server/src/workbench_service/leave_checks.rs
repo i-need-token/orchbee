@@ -158,23 +158,22 @@ fn committed(answer: &WorkbenchExecution) -> bool {
 }
 
 impl WorkbenchClientConnection<'_> {
-    /// Runs `request`, which may unload pages, for a Client that reads all of the projection:
-    /// pending while a page it unloads runs its leave check, `page-unsaved` once one asks before
-    /// it is left, and otherwise its own answer. `leaveConfirmed` counts only from a connection on
-    /// which a window publishes its view.
+    /// Runs `request`, which may unload pages, for a Client that reads web pages and the projection
+    /// as `reader` does: pending while a page it unloads runs its leave check, `page-unsaved` once
+    /// one asks before it is left, and otherwise its own answer. `leaveConfirmed` counts only from
+    /// a connection on which a window publishes its view.
     pub(super) fn execute_leaving(
         &self,
         request: WorkbenchRequest,
+        reader: PublicationReader,
         agent_pages_refused: bool,
     ) -> WorkbenchExecution {
         let service = self.service;
         let Some(request_id) = leave_checked(&request).cloned() else {
-            return service.execute_for(request, PublicationReader::Full, agent_pages_refused);
+            return service.execute_for(request, reader, agent_pages_refused);
         };
         let at = service.page_moment();
-        if let Some(refused) =
-            service.refusal(&request, PublicationReader::Full, agent_pages_refused)
-        {
+        if let Some(refused) = service.refusal(&request, reader, agent_pages_refused) {
             self.end_leave_check(&request_id, false, at);
             return WorkbenchExecution::Response(refused);
         }
@@ -195,11 +194,11 @@ impl WorkbenchClientConnection<'_> {
         let confirmed = leave_confirmed(&request) && self.shows_window();
         let unchecked = service.with_pages(|registry| registry.unchecked(confirmed));
         if held.is_none() && unchecked.is_empty() {
-            return service.dispatch(request, PublicationReader::Full, None);
+            return service.dispatch(request, reader, None);
         }
         let mut gate = LeaveGate::new(unchecked, held.is_some());
         let asked = request.clone();
-        let answer = service.dispatch(request, PublicationReader::Full, Some(&mut gate));
+        let answer = service.dispatch(request, reader, Some(&mut gate));
         if !gate.found_any() {
             if held.is_some() {
                 self.end_leave_check(&request_id, committed(&answer), at);

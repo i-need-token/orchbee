@@ -12,8 +12,8 @@ use super::{
 };
 use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_files_protocol::{
-    CallClose, CallId, FrameKind, LinkFrame, LinkMessage, LinkSide, RecordPlace, RunAnswer,
-    check_files_record, encode_link_message, read_link_message,
+    CallClose, CallId, FrameKind, LinkFrame, LinkMessage, LinkSide, MAXIMUM_USAGE_ANSWER_BYTES,
+    RecordPlace, RunAnswer, check_files_record, encode_link_message, read_link_message,
 };
 use orchbee_local_ipc::LocalStream;
 use orchbee_workbench_protocol::{MultiplexStreamId, StreamCloseReason, StreamFrameKind};
@@ -80,12 +80,47 @@ impl Route {
     }
 }
 
+/// What the asker of one of the Server's own asks hears.
+#[derive(Debug, Eq, PartialEq)]
+pub(super) enum Heard {
+    /// The last answer of an Agent run.
+    Run(RunAnswer),
+    /// An answer that came in parts, put together.
+    Parts(Vec<u8>),
+    /// The machine has no `orchbee-files` of this build to ask.
+    Absent,
+}
+
+/// Where the answer to one of the Server's own asks goes. Dropping it tells the asker that none
+/// comes.
+pub(super) struct Asker {
+    heard: Sender<Heard>,
+    /// What came so far of an answer that comes in parts; `None` for one that comes whole.
+    parts: Option<Vec<u8>>,
+}
+
+impl Asker {
+    pub(super) const fn whole(heard: Sender<Heard>) -> Self {
+        Self { heard, parts: None }
+    }
+
+    pub(super) const fn in_parts(heard: Sender<Heard>) -> Self {
+        Self {
+            heard,
+            parts: Some(Vec::new()),
+        }
+    }
+
+    /// Tells the asker that its machine has no process to ask.
+    pub(super) fn absent(self) {
+        let _ = self.heard.send(Heard::Absent);
+    }
+}
+
 #[derive(Default)]
 struct Routes {
     calls: HashMap<CallId, Route>,
-    /// Where the answer to each of the Server's own asks goes. Dropping one tells its asker that
-    /// none comes.
-    asks: HashMap<CallId, Sender<RunAnswer>>,
+    asks: HashMap<CallId, Asker>,
     highest: u64,
     closed: bool,
 }
@@ -205,14 +240,14 @@ impl Link {
         self.lock_routes().calls.remove(&call).is_some()
     }
 
-    /// Routes what the ask `call` finds to `answer`; false once the link ended.
-    pub(super) fn ask(&self, call: CallId, answer: Sender<RunAnswer>) -> bool {
+    /// Routes what the ask `call` finds to `asker`; false once the link ended.
+    pub(super) fn ask(&self, call: CallId, asker: Asker) -> bool {
         let mut routes = self.lock_routes();
         if routes.closed {
             return false;
         }
         routes.highest = routes.highest.max(call.get());
-        routes.asks.insert(call, answer);
+        routes.asks.insert(call, asker);
         true
     }
 
@@ -271,6 +306,7 @@ impl Link {
                 Ok(LinkMessage::Frame(frame)) => self.relay_frame(frame),
                 Ok(LinkMessage::Close { call, reason }) => self.relay_close(call, reason),
                 Ok(LinkMessage::Answered { call, answer }) => self.relay_answer(call, answer),
+                Ok(LinkMessage::Used { call, last, part }) => self.relay_part(call, last, &part),
                 Ok(LinkMessage::Activity { holds }) => {
                     (self.events)(self.id, Event::Activity(holds));
                     Ok(())
@@ -361,7 +397,42 @@ impl Link {
             return Ok(());
         };
         drop(routes);
-        let _ = asker.send(answer);
+        if asker.parts.is_some() {
+            return Err(());
+        }
+        let _ = asker.heard.send(Heard::Run(answer));
+        (self.events)(self.id, Event::CallEnded);
+        Ok(())
+    }
+
+    /// Adds `part` to the answer of the ask `call`, which hears of it with the `last` one. An
+    /// answer past its bound ends its ask alone, and what still comes of it is dropped.
+    fn relay_part(&self, call: CallId, last: bool, part: &[u8]) -> Result<(), ()> {
+        let mut routes = self.lock_routes();
+        if call.get() > routes.highest {
+            return Err(());
+        }
+        let Some(asker) = routes.asks.get_mut(&call) else {
+            return Ok(());
+        };
+        let parts = asker.parts.as_mut().ok_or(())?;
+        let fits = parts.len() + part.len() <= MAXIMUM_USAGE_ANSWER_BYTES;
+        if fits {
+            parts.extend_from_slice(part);
+            if !last {
+                return Ok(());
+            }
+        }
+        let ended = routes.asks.remove(&call);
+        drop(routes);
+        if fits
+            && let Some(Asker {
+                heard,
+                parts: Some(parts),
+            }) = ended
+        {
+            let _ = heard.send(Heard::Parts(parts));
+        }
         (self.events)(self.id, Event::CallEnded);
         Ok(())
     }

@@ -40,6 +40,7 @@ Grammar may vary with a complete message, but the underlying product concept and
 | Tab strip             | Tab strip             | 标签栏       | Container that presents and manages tabs                               | 标签页栏、选项卡栏                         |
 | Terminal              | Terminal              | 终端         | Terminal session or terminal surface                                   | 控制台、命令行                             |
 | Terminal session      | Terminal session      | 终端会话     | One running shell/process lifetime owned by a Terminal presentation    | 控制台会话、命令行会话                     |
+| Usage                 | Usage                 | 用量         | Page of what the Agents used and may still use, in titles and commands | Quota、使用情况、配额                      |
 | Window                | Window                | 窗口         | Native Desktop application window                                      | 页面、视图                                 |
 
 Do not add general language merely to enlarge the table. Record only product terms whose stable translation prevents a real ambiguity.

@@ -13,7 +13,7 @@ mod served_session;
 mod unsaved_edits;
 mod workbench_authority;
 mod workbench_projection;
-pub use publication_reader::PublicationReader;
+pub use publication_reader::{ContentKinds, PublicationReader};
 pub use semantic_events::{
     SessionChangeSignal, SessionChangeSource, SessionEventJournal, SessionEventPage,
     matches_filter, semantic_pane, semantic_panes_for_binding,

@@ -292,6 +292,11 @@ pub use processes::{
     ProcessesMachineState, ProcessesOutcome, ProcessesReport, ProcessesRequest, ProcessesResult,
     ServiceStarter, TerminalProcesses,
 };
+mod usage;
+pub use usage::{
+    MAXIMUM_ENCODED_USAGE_REQUEST_BYTES, MAXIMUM_ENCODED_USAGE_RESULT_BYTES, UsageAction,
+    UsageFailure, UsageOutcome, UsageRequest, UsageResult,
+};
 mod workspace_idle;
 pub use workspace_idle::{
     MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES, WorkspaceIdleFailure, WorkspaceIdleMember,
@@ -1299,6 +1304,16 @@ pub enum WorkbenchAction {
         content_id: WorkbenchContentId,
         view: crate::ProcessesView,
     },
+    /// Show the usage page of a Workspace: the one it has, wherever it sits, else a new one where
+    /// `content.processes.open` opens its page. Sent only to a Server that lists
+    /// `workbench-usage`.
+    #[serde(rename = "content.usage.open")]
+    UsageContentOpen {
+        workspace_id: WorkbenchWorkspaceId,
+        /// As in `content.processes.open`.
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        raised: bool,
+    },
     /// Create one ephemeral per-Session Launch Profile catalog entry. The
     /// selection passes the same closed lexical contract as an explicit
     /// `launch`, so a stored profile is always launchable.
@@ -1696,6 +1711,8 @@ pub enum WorkbenchRequest {
     Processes(ProcessesRequest),
     #[serde(rename = "workbench.navigation-icons")]
     NavigationIcons(NavigationIconsRequest),
+    #[serde(rename = "workbench.usage")]
+    Usage(UsageRequest),
     #[serde(rename = "workbench.workspace-idle")]
     WorkspaceIdle(WorkspaceIdleRequest),
     #[serde(rename = "workbench.pages")]
@@ -2157,6 +2174,17 @@ pub enum WorkbenchCommandOutcome {
     ProcessesContentUpdated {
         revision: WorkbenchRevision,
     },
+    /// The usage page sits in `panel_id` of `tab_id`: opened there, or, with `existing`, the one the
+    /// Workspace had, left where it was.
+    UsageContentOpened {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        existing: bool,
+    },
     /// The page sits in `panel_id` of `tab_id`: placed there as `placed` says, with `fallback`
     /// when a `beside` page became a new Tab after the caller's instead; or, with `existing`, the
     /// page that already showed the address there, shown again without loading and without
@@ -2311,6 +2339,8 @@ pub enum WorkbenchResponse {
     Processes(ProcessesResult),
     #[serde(rename = "workbench.navigation-icons.result")]
     NavigationIcons(NavigationIconsResult),
+    #[serde(rename = "workbench.usage.result")]
+    Usage(UsageResult),
     #[serde(rename = "workbench.workspace-idle.result")]
     WorkspaceIdle(WorkspaceIdleResult),
     #[serde(rename = "workbench.pages.result")]
@@ -2383,6 +2413,9 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
         return request.validate();
     }
     if let WorkbenchRequest::Processes(request) = request {
+        return request.validate();
+    }
+    if let WorkbenchRequest::Usage(request) = request {
         return request.validate();
     }
     if let WorkbenchRequest::PageHost(request) = request {
@@ -2583,6 +2616,9 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(request, WorkbenchRequest::PageHost(_)) {
         return MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
     }
+    if matches!(request, WorkbenchRequest::Usage(_)) {
+        return MAXIMUM_ENCODED_USAGE_REQUEST_BYTES;
+    }
     if matches!(request, WorkbenchRequest::PageOperation(_))
         || matches!(
             request,
@@ -2705,7 +2741,8 @@ pub fn parse_workbench_response(encoded: &[u8]) -> Result<WorkbenchResponse, Con
         MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES
             .max(MAXIMUM_ENCODED_PLUGIN_RESULT_BYTES)
             .max(MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES)
-            .max(MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES),
+            .max(MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES)
+            .max(MAXIMUM_ENCODED_USAGE_RESULT_BYTES),
     )?;
     let response =
         serde_json::from_slice(encoded).map_err(|_error| ContractError::InvalidDocument)?;
@@ -2826,6 +2863,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::NavigationIcons(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::Usage(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_USAGE_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::WorkspaceIdle(result) => {

@@ -67,6 +67,7 @@ function HookProjection({
 		webPages: null,
 		processesPages: null,
 		processesPageRow: undefined,
+		usagePages: null,
 	});
 	return createElement(
 		'div',
@@ -111,6 +112,7 @@ function InteractiveHarness({
 		webPages: null,
 		processesPages: null,
 		processesPageRow: undefined,
+		usagePages: null,
 	});
 	capture(view);
 	return null;

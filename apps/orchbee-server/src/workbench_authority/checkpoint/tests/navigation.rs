@@ -67,7 +67,7 @@ fn project_order_round_trips_and_is_required() {
 fn navigation_version_shape_duplicates_and_high_water_reject_the_whole_document() {
     for fault in 0..7 {
         let bytes = changed(|value| match fault {
-            0 => value["version"] = json!(7),
+            0 => value["version"] = json!(VERSION + 1),
             1 => value["lastIdentity"] = json!(identity(2)),
             2 => {
                 let duplicate = value["navigation"]["workspaces"][0].clone();

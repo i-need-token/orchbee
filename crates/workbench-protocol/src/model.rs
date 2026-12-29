@@ -8,6 +8,7 @@ mod area_layout;
 mod browser_profile;
 mod panel_content;
 mod processes_content;
+mod usage_content;
 mod web_content;
 
 pub use area_layout::{AreaNode, AreaSlot, FileBarSide, FloatingArea, WorkspaceLayout};
@@ -20,6 +21,7 @@ pub use panel_content::{
     PanelContent, TerminalContent,
 };
 pub use processes_content::{ProcessesContent, ProcessesView};
+pub use usage_content::UsageContent;
 pub use web_content::{
     MAXIMUM_WEB_CONTENT_TITLE_LENGTH, MAXIMUM_WEB_CONTENT_URL_BYTES, WebContent, WebContentOpener,
     WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,

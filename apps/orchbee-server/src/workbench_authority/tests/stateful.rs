@@ -435,7 +435,8 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::FileContentOpen { .. }
                 | WorkbenchAction::FileContentUpdate { .. }
                 | WorkbenchAction::ProcessesContentOpen { .. }
-                | WorkbenchAction::ProcessesContentUpdate { .. } => {
+                | WorkbenchAction::ProcessesContentUpdate { .. }
+                | WorkbenchAction::UsageContentOpen { .. } => {
                     return Err("navigation trace generated an Area command".to_owned());
                 }
                 WorkbenchAction::TabsConfigure { .. } => {

@@ -1,0 +1,8 @@
+.root {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root:hover,
+.root[aria-pressed='true'] {
+	color: var(--ob-sys-color-icon-primary);
+}

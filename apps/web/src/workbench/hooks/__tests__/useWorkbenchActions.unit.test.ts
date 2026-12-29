@@ -392,8 +392,10 @@ describe('useWorkbenchActions', () => {
 						// the Workbench shows.
 						!actionId.startsWith('workbench.web-page.') &&
 						!actionId.startsWith('workbench.browser-profile.') &&
-						// The page of ports and processes registers its own, where the Session serves it.
+						// The page of ports and processes and the usage page register their own, where the
+						// Session serves them.
 						!actionId.startsWith('workbench.processes-page.') &&
+						!actionId.startsWith('workbench.usage-page.') &&
 						!actionId.startsWith('workbench.service.') &&
 						!actionId.startsWith('workbench.port.') &&
 						!actionId.startsWith('workbench.process.') &&

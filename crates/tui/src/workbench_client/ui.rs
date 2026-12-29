@@ -104,6 +104,8 @@ pub struct RetainedFrameBank {
     navigation: crate::workbench_state::NavigationMemory,
     /// This window's part of the Ports & Processes pages.
     processes: processes_page::Bank,
+    /// This window's part of the usage pages, and what the machines said last.
+    usage: usage_page::Bank,
 }
 
 #[cfg(test)]
@@ -426,6 +428,8 @@ pub struct WorkbenchClientView<'a> {
     /// Whether the title of the conversation an Agent holds names its terminal: everywhere but
     /// in what a notification says.
     conversation_titles: bool,
+    /// This window's part of the usage pages.
+    usage: Option<&'a usage_page::UsagePages>,
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -909,16 +913,27 @@ impl<'a> WorkbenchClientView<'a> {
         panel: &'a super::ClientPanel,
         shown: ShownContent<'a>,
     ) -> Option<ChromeName<'a>> {
-        match shown {
+        let ShownContent::Terminal { terminal, .. } = shown else {
+            return shown.chrome_name();
+        };
+        self.presentation_name(panel, terminal.primary())
+    }
+
+    /// The name of the content `shown`, which `panel` shows, where it stands for itself: a
+    /// terminal's label, or the name of any other content.
+    pub(crate) fn shown_name(
+        &self,
+        panel: &'a super::ClientPanel,
+        shown: ShownContent<'a>,
+        locale: crate::localization::Locale,
+    ) -> String {
+        let name = match shown {
             ShownContent::Terminal { terminal, .. } => {
-                self.presentation_name(panel, terminal.primary())
+                Some(self.presentation_label(panel, terminal.primary(), locale))
             }
-            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => Some(
-                shown
-                    .label()
-                    .map_or(ChromeName::Processes, ChromeName::Text),
-            ),
-        }
+            _ => shown.chrome_name().map(|name| locale.chrome_name(name)),
+        };
+        name.map(std::borrow::Cow::into_owned).unwrap_or_default()
     }
 
     pub(crate) fn panel_label(
@@ -942,20 +957,15 @@ impl<'a> WorkbenchClientView<'a> {
     /// custom labels and the automatic terminal fallback still belong to the main terminal of the
     /// terminal the Panel shows. A Panel that shows a file or page goes by its label.
     fn panel_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
-        match self.shown_content(panel)? {
-            ShownContent::Terminal { terminal, .. } => terminal
-                .primary()
-                .custom_label()
-                .map(ChromeName::Text)
-                .or_else(|| self.panel_fallback(panel, terminal.primary())),
-            shown @ (ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_)) => {
-                Some(
-                    shown
-                        .label()
-                        .map_or(ChromeName::Processes, ChromeName::Text),
-                )
-            }
-        }
+        let shown = self.shown_content(panel)?;
+        let ShownContent::Terminal { terminal, .. } = shown else {
+            return shown.chrome_name();
+        };
+        terminal
+            .primary()
+            .custom_label()
+            .map(ChromeName::Text)
+            .or_else(|| self.panel_fallback(panel, terminal.primary()))
     }
 
     fn panel_fallback(
@@ -1775,6 +1785,7 @@ impl<'a> WorkbenchClientView<'a> {
             link_box: None,
             processes: None,
             conversation_titles: true,
+            usage: None,
         }
     }
 
@@ -1834,6 +1845,7 @@ impl<'a> WorkbenchClientView<'a> {
             link_box: None,
             processes: None,
             conversation_titles: true,
+            usage: None,
         }
     }
 }
@@ -2012,7 +2024,9 @@ pub struct WorkbenchClientUi {
     /// The hint whose page the person opened, until composition hands it to the view.
     opened_hint_page: Option<crate::one_time_hint::OneTimeHint>,
     link_boxes: link_box::LinkBoxes,
+    page_commands: page_commands::PageCommands,
     processes: processes_page::ProcessesPages,
+    usage: usage_page::UsagePages,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
     copy_query: crate::terminal_copy_query::driver::Driver,
@@ -2095,10 +2109,12 @@ mod input_routing;
 mod link_activation;
 mod link_box;
 mod navigation_draw;
+mod page_commands;
 mod pane_arrangement;
 mod processes_page;
 mod terminal_tail;
 mod typing_hold;
+mod usage_page;
 mod viewer_recovery;
 
 impl WorkbenchClientUi {
@@ -2139,7 +2155,9 @@ impl WorkbenchClientUi {
             .chain(self.machine_placement.wake())
             .chain(self.carried_moves.wake())
             .chain(self.link_boxes.wake())
+            .chain(self.page_commands.wake())
             .chain(self.processes.wake())
+            .chain(self.usage.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
@@ -2255,7 +2273,9 @@ impl WorkbenchClientUi {
             link_opening: crate::link_opening::LinkOpening::default(),
             opened_hint_page: None,
             link_boxes: link_box::LinkBoxes::default(),
+            page_commands: page_commands::PageCommands::default(),
             processes: processes_page::ProcessesPages::default(),
+            usage: usage_page::UsagePages::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
@@ -2398,6 +2418,7 @@ impl WorkbenchClientUi {
             link_box: self.link_boxes.card(),
             processes: Some(&self.processes),
             conversation_titles: true,
+            usage: Some(&self.usage),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),
@@ -2428,6 +2449,7 @@ impl WorkbenchClientUi {
                 .map(WorkbenchClientState::navigation_memory)
                 .unwrap_or_default(),
             processes: self.processes_bank(),
+            usage: self.usage_bank(),
         }
     }
 
@@ -2452,6 +2474,7 @@ impl WorkbenchClientUi {
             }
         }
         self.inherit_processes_bank(older.processes);
+        self.inherit_usage_bank(older.usage);
         // The Tab, Panel and content the replaced Client showed show again.
         if let Some(focus) = focus {
             self.owe_rejoin_focus(focus);
@@ -2638,6 +2661,7 @@ impl WorkbenchClientUi {
         self.popup.request_stop();
         self.pictures.request_stop();
         self.panel_views.request_stop();
+        self.usage.request_stop();
         if let Some(clipboard) = &mut self.clipboard {
             clipboard.request_stop();
         }
@@ -2664,6 +2688,7 @@ impl WorkbenchClientUi {
             self.popup.stop_before(deadline),
             self.pictures.stop_before(deadline),
             self.panel_views.stop_before(deadline),
+            self.usage.stop_before(deadline),
             self.clipboard
                 .as_mut()
                 .map_or(Ok(()), |clipboard| clipboard.stop_before(deadline)),
@@ -2882,7 +2907,9 @@ impl WorkbenchClientUi {
             changed |= self.drive_machine_placement();
             changed |= self.drive_carried_moves();
             changed |= self.drive_link_box();
+            changed |= self.settle_page_openings();
             changed |= self.drive_processes_pages();
+            changed |= self.drive_usage_pages();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();

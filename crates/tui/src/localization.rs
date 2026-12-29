@@ -112,6 +112,8 @@ mod terminal_title;
 pub use terminal_title::{conversation_name, display_name, program_name};
 mod tooltip;
 pub(crate) use tooltip::TooltipLabel;
+mod usage_page;
+pub(crate) use usage_page::{Change as UsageChange, Naming as UsageNaming, usage_act};
 mod workspace_close;
 pub(crate) use workspace_close::{WorkspaceCloseStatus, WorkspaceCloseText};
 mod workspace_setup;

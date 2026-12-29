@@ -1,0 +1,302 @@
+{
+	"contractVersion": 1,
+	"documents": {
+		"snapshot-usage-page-r1": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"layout": {
+							"root": {
+								"children": [
+									{
+										"node": {
+											"kind": "tabs",
+											"terminalContextId": "33333333333333333333333333333333"
+										},
+										"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+									},
+									{
+										"node": {
+											"areaId": "66666666666666666666666666666666",
+											"kind": "file-bar"
+										},
+										"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+									}
+								],
+								"kind": "split",
+								"orientation": "horizontal",
+								"splitId": "77777777777777777777777777777777"
+							}
+						},
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "22222222222222222222222222222222"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "1",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"children": [
+									{
+										"node": {
+											"childPresentations": [
+												{
+													"binding": null,
+													"customLabel": null,
+													"label": "Dev server",
+													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+												}
+											],
+											"kind": "panel",
+											"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+											"primaryPresentation": {
+												"binding": null,
+												"customLabel": null,
+												"label": "Shell",
+												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+											}
+										},
+										"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+									},
+									{
+										"node": {
+											"content": {
+												"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+												"kind": "usage"
+											},
+											"kind": "panel",
+											"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+										},
+										"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+									}
+								],
+								"kind": "split",
+								"orientation": "horizontal",
+								"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		}
+	},
+	"validDocuments": ["snapshot-usage-page-r1"],
+	"invalidDocuments": [
+		{
+			"boundary": "schema",
+			"name": "usage-content-without-identity",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							},
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"children": [
+										{
+											"node": {
+												"childPresentations": [
+													{
+														"binding": null,
+														"customLabel": null,
+														"label": "Dev server",
+														"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+													}
+												],
+												"kind": "panel",
+												"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+												"primaryPresentation": {
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+												}
+											},
+											"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+										},
+										{
+											"node": {
+												"content": {
+													"kind": "usage"
+												},
+												"kind": "panel",
+												"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+											},
+											"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "usage-content-with-view",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							},
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"children": [
+										{
+											"node": {
+												"childPresentations": [
+													{
+														"binding": null,
+														"customLabel": null,
+														"label": "Dev server",
+														"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+													}
+												],
+												"kind": "panel",
+												"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+												"primaryPresentation": {
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+												}
+											},
+											"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+										},
+										{
+											"node": {
+												"content": {
+													"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+													"kind": "usage",
+													"view": "ports"
+												},
+												"kind": "panel",
+												"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+											},
+											"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		}
+	],
+	"transitions": []
+}

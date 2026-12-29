@@ -19,10 +19,11 @@ use orchbee_tui::workbench_client::lane_origin;
 use orchbee_tui::workbench_client::shell_surface;
 pub use shell_surface::ShellSurface;
 mod native_lane_origin;
+mod usage_lane;
 mod worktree_lane;
 use crate::local_client::LocalClient;
 use orchbee_client_server_protocol::Geometry;
-use orchbee_tui::workbench_client::worktree_port;
+use orchbee_tui::workbench_client::{usage_port, worktree_port};
 use std::{io, rc::Rc, sync::Arc};
 
 use orchbee_tui::workbench_client::plugin_overlay_port;

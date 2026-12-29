@@ -1,9 +1,9 @@
-//! What a Client that reads less than all of the projection may not close. One without
-//! `workbench-web-pages` or `workbench-processes` reads no content of that kind, and one without
-//! `workbench-areas` reads each Workspace's first Area of Tabs alone and only the Panels holding a
-//! terminal, so any other Area of Tabs, docked or floating, and a Panel holding anything else are
-//! hidden from it. A request of its that would close one of them is refused, and it closes them
-//! from a Client that shows them.
+//! What a Client that reads less than all of the projection may not close. One without the
+//! capability of a kind of content, such as `workbench-usage`, reads no content of that kind, and
+//! one without `workbench-areas` reads each Workspace's first Area of Tabs alone and only the
+//! Panels holding a terminal, so any other Area of Tabs, docked or floating, and a Panel holding
+//! anything else are hidden from it. A request of its that would close one of them is refused, and
+//! a person closes them from a Client that shows them.
 
 use orchbee_workbench_protocol::{
     Snapshot, Tab, WorkbenchRequest, WorkbenchTerminalContextId, Workspace,
@@ -29,9 +29,7 @@ impl WorkbenchAuthority {
         let snapshot = self.projection.snapshot();
         Closing::of(request).is_some_and(|closing| match reader {
             PublicationReader::Full => false,
-            PublicationReader::WithoutProcesses
-            | PublicationReader::WithoutPages
-            | PublicationReader::TerminalsAndFiles => !closing
+            PublicationReader::Without(_) => !closing
                 .contents(snapshot, &|content| !reader.reads_kind(content))
                 .is_empty(),
             PublicationReader::WithoutAreas => closing.hides(snapshot),

@@ -19,10 +19,9 @@ use crate::workbench_state::workspace_setup::SetupStage;
 
 use super::{
     BoardAction, CopyAction, DispatchOutcome, HostReply, LayoutAction, MenuAction, ModeRequest,
-    PaneAdmission, PaneInput, PointerCaptureRequest, ProcessesGesture, RenameAction,
-    RenameDraftToken, RenameEdit, SettingsAction, SetupAction, SetupEdit, SetupToken,
-    SurfaceAction, SurfaceInput, TabAction, TerminalInputPort, TerminalObservation, TextEntry,
-    WorktreeAction,
+    PageGesture, PaneAdmission, PaneInput, PointerCaptureRequest, RenameAction, RenameDraftToken,
+    RenameEdit, SettingsAction, SetupAction, SetupEdit, SetupToken, SurfaceAction, SurfaceInput,
+    TabAction, TerminalInputPort, TerminalObservation, TextEntry, WorktreeAction,
     decoder::{DecodedItem, DecodedKind, LegacyDecoder},
     forward_or_report,
     modal::{ModalCapacity, ModalDecoder, ModalInputEvent},
@@ -2297,7 +2296,20 @@ impl InputDispatcher {
                                     let disposition = port
                                         .surface_action(SurfaceAction::ProcessesPage {
                                             target: &target,
-                                            gesture: ProcessesGesture::Press,
+                                            gesture: PageGesture::Press,
+                                        })
+                                        .unwrap_or(ClientActionDisposition::KeepNavigator);
+                                    view.commit_pointer(disposition);
+                                    self.reconcile(view, port, now);
+                                    if disposition.changes_layout() {
+                                        after_layout(view, port)?;
+                                    }
+                                }
+                                InteractionTarget::UsagePage(target) => {
+                                    let disposition = port
+                                        .surface_action(SurfaceAction::UsagePage {
+                                            target: &target,
+                                            gesture: PageGesture::Press,
                                         })
                                         .unwrap_or(ClientActionDisposition::KeepNavigator);
                                     view.commit_pointer(disposition);

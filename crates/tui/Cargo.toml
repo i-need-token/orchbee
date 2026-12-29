@@ -19,6 +19,8 @@ orchbee-color-themes = { path = "../color-themes" }
 orchbee-client-server-protocol = { path = "../client-server-protocol" }
 # The capability names a Server serves, which decide what the interface offers.
 orchbee-connection-handshake = { path = "../connection-handshake" }
+# A machine's report of what the Agents used, which the usage page adds up.
+orchbee-files-protocol = { path = "../files-protocol" }
 # The `machine-hub` records the TUI's machine views exchange with the hub.
 orchbee-machine-protocol = { path = "../machine-protocol" }
 orchbee-terminal-protocol = { path = "../terminal-protocol" }

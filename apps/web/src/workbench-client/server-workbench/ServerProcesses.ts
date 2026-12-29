@@ -9,13 +9,13 @@ import type {
 	WorkbenchProcessEnd,
 	WorkbenchProcessReference,
 	WorkbenchProcesses,
-	WorkbenchProcessesContentOpened,
 	WorkbenchProcessesFailure,
 	WorkbenchProcessesReading,
 } from '../../workbench';
 import type { ServerConnection } from '../server-connection';
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import { handOverServerWorkbenchAction } from './handOverServerWorkbenchAction';
+import { openServerWorkspacePage } from './openServerWorkspacePage';
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import { ServerProcessesReading } from './ServerProcessesReading';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
@@ -101,33 +101,12 @@ export class ServerProcesses implements WorkbenchProcesses {
 	ports: WorkbenchProcesses['ports'] = ({ others }) =>
 		others ? this.#portsWithOthers : this.#portsAlone;
 
-	open: WorkbenchProcesses['open'] = async (context, { view, workspaceId }) =>
-		serverWorkbenchResult<WorkbenchProcessesContentOpened>(
-			context,
-			await this.#session.submit(() =>
-				handOverServerWorkbenchAction(
-					context,
-					readServerWorkbenchAction({
-						kind: 'content.processes.open',
-						raised: true,
-						view,
-						workspaceId,
-					}),
-				),
-			),
-			(outcome) =>
-				outcome.kind === 'processes-content-opened'
-					? {
-							kind: 'completed',
-							value: {
-								contentId: outcome.contentId,
-								panelId: outcome.panelId,
-								tabId: outcome.tabId,
-								terminalContextId: outcome.terminalContextId,
-							},
-						}
-					: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
-		);
+	open: WorkbenchProcesses['open'] = (context, { view, workspaceId }) =>
+		openServerWorkspacePage(context, this.#session, {
+			kind: 'content.processes.open',
+			view,
+			workspaceId,
+		});
 
 	turn: WorkbenchProcesses['turn'] = async (context, { contentId, view }) =>
 		serverWorkbenchResult<void>(

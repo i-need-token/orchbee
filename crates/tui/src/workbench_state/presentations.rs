@@ -39,14 +39,10 @@ impl ContentChoice {
 
     /// What `shown` shows: the terminal member, or the card.
     pub(crate) fn shown(shown: ShownContent<'_>) -> Self {
-        match shown {
-            ShownContent::Terminal { member, .. } => {
-                Self::Terminal(member.presentation_id().clone())
-            }
-            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => {
-                Self::Card(shown.identity().to_owned())
-            }
-        }
+        shown.member().map_or_else(
+            || Self::Card(shown.identity().to_owned()),
+            |member| Self::Terminal(member.presentation_id().clone()),
+        )
     }
 
     /// Whether `panel` holds what it names.
@@ -62,14 +58,11 @@ impl ContentChoice {
 
     /// Whether `shown` is what it names.
     pub(crate) fn is(&self, shown: ShownContent<'_>) -> bool {
-        match (self, shown) {
-            (Self::Terminal(presentation), ShownContent::Terminal { member, .. }) => {
+        match (self, shown.member()) {
+            (Self::Terminal(presentation), Some(member)) => {
                 member.presentation_id() == presentation
             }
-            (
-                Self::Card(identity),
-                ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_),
-            ) => shown.identity() == identity,
+            (Self::Card(identity), None) => shown.identity() == identity,
             _ => false,
         }
     }

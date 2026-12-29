@@ -37,6 +37,8 @@ pub mod terminal_runtime;
 pub mod terminal_selection;
 pub mod terminal_tail;
 pub mod ui;
+mod usage;
+pub mod usage_port;
 pub mod window_title;
 pub mod worktree_port;
 

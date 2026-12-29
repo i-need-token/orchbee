@@ -1,7 +1,7 @@
 //! Owns the current validated snapshot and bounded publication journal, preparing complete
 //! advances before atomic publication. It projects already-admitted state without authorizing
-//! commands or executing terminal effects. Beside each publication the journal keeps the one each
-//! partial reader reads, derived from what that reader reads before and after.
+//! commands or executing terminal effects. Beside each publication the journal keeps the one of each
+//! partial reading, derived from what its readers read before and after.
 
 use std::{collections::VecDeque, fmt};
 
@@ -11,7 +11,9 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalContextId, apply_workbench_delta, parse_snapshot, serialize_document,
 };
 
-use crate::publication_reader::PublicationReader;
+use crate::publication_reader::{
+    PartialReading, PublicationReader, PublicationReaders, partial_readings,
+};
 pub(crate) use shape_limits::exceeds_shape_limits;
 pub(crate) use unread_contents::drop_contents;
 
@@ -32,7 +34,7 @@ impl WorkbenchPublication {
 
 /// What `reader` reads of `snapshot`, when that differs from `snapshot`.
 fn read_as(reader: PublicationReader, snapshot: &Snapshot) -> Option<Snapshot> {
-    let projected = unread_contents::holds_unread(snapshot, reader)
+    let projected = (!reader.reads_kinds(unread_contents::kinds(snapshot)))
         .then(|| unread_contents::project(snapshot, reader));
     if reader != PublicationReader::WithoutAreas {
         return projected;
@@ -101,15 +103,15 @@ pub(crate) struct WorkbenchProjectionStore {
 #[derive(Clone, Debug)]
 struct Journaled {
     publication: WorkbenchPublication,
-    /// What each partial reader reads for the same commit, when that differs.
-    partial: Vec<(PublicationReader, WorkbenchPublication)>,
+    /// What the readers of each partial reading read for the same commit, when that differs.
+    partial: Vec<(PublicationReaders, WorkbenchPublication)>,
 }
 
 impl Journaled {
     fn read(&self, reader: PublicationReader) -> &WorkbenchPublication {
         self.partial
             .iter()
-            .find_map(|(partial, publication)| (*partial == reader).then_some(publication))
+            .find_map(|(readers, publication)| readers.contains(reader).then_some(publication))
             .unwrap_or(&self.publication)
     }
 }
@@ -120,10 +122,10 @@ pub(crate) struct PreparedProjectionAdvance {
     partial: Vec<PartialAdvance>,
 }
 
-/// What a partial reader reads of an advance while either side holds what it cannot read: its
-/// projections of both sides and the publication between them.
+/// What a partial reading reads of an advance while either side holds what its readers cannot
+/// read: its projections of both sides and the publication between them.
 struct PartialAdvance {
-    reader: PublicationReader,
+    reading: PartialReading,
     current: Snapshot,
     candidate: Snapshot,
     publication: WorkbenchPublication,
@@ -132,9 +134,9 @@ struct PartialAdvance {
 impl WorkbenchProjectionStore {
     pub(crate) fn load(encoded_snapshot: &[u8]) -> Result<Self, ContractError> {
         let snapshot = parse_snapshot(encoded_snapshot)?;
-        let partial: Vec<_> = PublicationReader::PARTIAL
+        let partial: Vec<_> = partial_readings(unread_contents::kinds(&snapshot))
             .into_iter()
-            .filter_map(|reader| Some((reader, read_as(reader, &snapshot)?)))
+            .filter_map(|reading| Some((reading, read_as(reading.reader, &snapshot)?)))
             .collect();
         Ok(Self {
             events: crate::semantic_events::SessionEventJournal::new(&snapshot, &partial)?,
@@ -231,19 +233,22 @@ impl WorkbenchProjectionStore {
 
         // A partial reader reads the same publication while neither side holds anything it
         // cannot read.
+        let held = unread_contents::kinds(&self.snapshot).with(unread_contents::kinds(&candidate));
         let mut partial = Vec::new();
-        for reader in PublicationReader::PARTIAL {
-            let (current, projected) =
-                match (read_as(reader, &self.snapshot), read_as(reader, &candidate)) {
-                    (None, None) => continue,
-                    (current, projected) => (
-                        current.unwrap_or_else(|| self.snapshot.clone()),
-                        projected.unwrap_or_else(|| candidate.clone()),
-                    ),
-                };
+        for reading in partial_readings(held) {
+            let (current, projected) = match (
+                read_as(reading.reader, &self.snapshot),
+                read_as(reading.reader, &candidate),
+            ) {
+                (None, None) => continue,
+                (current, projected) => (
+                    current.unwrap_or_else(|| self.snapshot.clone()),
+                    projected.unwrap_or_else(|| candidate.clone()),
+                ),
+            };
             let publication = partial_publication(&current, &projected)?;
             partial.push(PartialAdvance {
-                reader,
+                reading,
                 current,
                 candidate: projected,
                 publication,
@@ -270,7 +275,7 @@ impl WorkbenchProjectionStore {
         let partial = prepared
             .partial
             .iter()
-            .map(|read| (read.reader, &read.current, &read.candidate))
+            .map(|read| (read.reading, &read.current, &read.candidate))
             .collect::<Vec<_>>();
         self.events
             .projection_committed(&before, &self.snapshot, &partial);
@@ -282,7 +287,7 @@ impl WorkbenchProjectionStore {
             partial: prepared
                 .partial
                 .into_iter()
-                .map(|read| (read.reader, read.publication))
+                .map(|read| (read.reading.readers, read.publication))
                 .collect(),
         });
         while self.publications.len() > MAXIMUM_RESULT_PUBLICATIONS {

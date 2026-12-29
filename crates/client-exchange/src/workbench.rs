@@ -26,6 +26,7 @@ mod plugins;
 mod processes;
 mod settings;
 mod terminal_runtime;
+mod usage;
 mod window_title;
 mod workspace_git;
 mod workspace_idle;

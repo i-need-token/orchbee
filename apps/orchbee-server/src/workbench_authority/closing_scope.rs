@@ -200,12 +200,7 @@ impl<'a> Closing<'a> {
         selected: &dyn Fn(&PanelContent) -> bool,
     ) -> Vec<WorkbenchContentId> {
         let content = |panel: &Panel| {
-            let content_id = match &panel.content {
-                PanelContent::Terminal(_) => return None,
-                PanelContent::File(file) => &file.content_id,
-                PanelContent::Web(web) => &web.content_id,
-                PanelContent::Processes(processes) => &processes.content_id,
-            };
+            let content_id = panel.content.content_id()?;
             selected(&panel.content).then(|| content_id.clone())
         };
         let tabs = |terminal_context_id: &WorkbenchTerminalContextId,

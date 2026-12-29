@@ -32,8 +32,8 @@ pub(crate) fn narrow(
                     }
                     ContentRow::File { machine: place, .. }
                     | ContentRow::Web { machine: place, .. } => place == machine.as_str(),
-                    // It shows every machine.
-                    ContentRow::Processes { .. } => false,
+                    // They show every machine.
+                    ContentRow::Processes { .. } | ContentRow::Usage { .. } => false,
                 })
                 .collect(),
         ),

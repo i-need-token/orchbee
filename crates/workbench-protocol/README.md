@@ -575,6 +575,17 @@ page. `names_processes` says which requests, actions, contents and leaves only a
 [schema and shared corpora](../../schemas/workbench/README.md#session-process-reads) cover both Rust
 and TypeScript.
 
+## Usage
+
+`UsageRequest`/`UsageResult` ask one machine what its Agents used on OBWP kinds 99/100, bounded by
+`MAXIMUM_ENCODED_USAGE_REQUEST_BYTES` and `MAXIMUM_ENCODED_USAGE_RESULT_BYTES`. The question and the
+answer are [`orchbee-files-protocol`](../files-protocol/README.md)'s own types, so
+`UsageResult::answers` also checks the answer against the question asked. `content.usage.open` is a
+`WorkbenchAction` variant, and `PanelContent::Usage` and the `usage` layout leaf hold the page.
+`names_usage` says which requests, actions and leaves only a peer that lists `workbench-usage`
+sends. The [schema and shared corpora](../../schemas/workbench/README.md#session-usage-reads) cover
+both Rust and TypeScript.
+
 ## Plugin overlay observation and Client return identity
 
 Read-only `PanelObserve` carries exact `PluginPaneInfo`; `PanelObserved` echoes it with a nonzero canonical revision and a boolean settlement fact. Correlation includes selector, context/Tab/Panel/Presentation and binding. It grants no lifecycle mutation. Private Client `Overlay` control carries the created bound member, exact nullable return member and previous zoom. Validation rejects self-return identities; Applied requires the requested focused member, zoom and multiple leaves. Required nullability and semantic failures share the Rust/TypeScript corpus. [Windows plugins](../../apps/orchbee/docs/windows-plugins.md#overlay-lifecycle-model) owns runtime records, observation cleanup and canonical Close. These extensions require the matched native cohort and add no Desktop command.

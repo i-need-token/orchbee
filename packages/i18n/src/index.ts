@@ -35,6 +35,7 @@ export {
 	sourceControlMessages,
 	sessionPathRefusalMessages,
 	terminalSettingsMessages,
+	usagePageMessages,
 	webPageMessages,
 	workbenchMessages,
 	workbenchTabMessages,

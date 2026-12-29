@@ -26,7 +26,7 @@ impl WorkbenchClientUi {
             PaneInput::Link { source, cell } => return self.pointer_link(*source, cell),
             PaneInput::HistoryKey(event) => self.history_key(event),
             PaneInput::CopySelection => return self.copy_selection_key(),
-            PaneInput::Page(entry) => self.processes_entry(entry),
+            PaneInput::Page(entry) => self.processes_entry(entry) || self.usage_entry(entry),
             PaneInput::HistoryWheel { pane, up } => self.history_wheel(pane, up),
             PaneInput::Scrollbar {
                 pane,
@@ -304,6 +304,9 @@ impl WorkbenchClientUi {
             }
             SurfaceAction::ProcessesPage { target, gesture } => {
                 Some(self.processes_gesture(target, gesture))
+            }
+            SurfaceAction::UsagePage { target, gesture } => {
+                Some(self.usage_gesture(target, gesture))
             }
             SurfaceAction::HeldRestore(target) => Some(self.activate_held_restore(target)),
             SurfaceAction::FloatingArea(control) => Some(self.activate_floating_area(control)),

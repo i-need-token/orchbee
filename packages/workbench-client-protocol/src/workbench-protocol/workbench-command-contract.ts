@@ -59,6 +59,11 @@ import {
 	WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES,
 } from './workbench-navigation-icons-contract';
 import {
+	UsageRequestSchema,
+	UsageResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_USAGE_REQUEST_BYTES,
+} from './workbench-usage-contract';
+import {
 	WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES,
 	WorkspaceIdleRequestSchema,
 	WorkspaceIdleResultSchema,
@@ -1069,6 +1074,14 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z
 		.strictObject({
+			kind: z.literal('content.usage.open'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			// As in `content.processes.open`.
+			raised: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
 			kind: z.literal('content.web.open'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
 			machine: WorkbenchPlacementSchema,
@@ -1167,6 +1180,7 @@ export const WorkbenchRequestSchema = z
 		TerminalRuntimeRequestSchema,
 		ProcessesRequestSchema,
 		NavigationIconsRequestSchema,
+		UsageRequestSchema,
 		WorkspaceIdleRequestSchema,
 		AgentManifestsRequestSchema,
 		ConfigurationRequestSchema,
@@ -1253,6 +1267,7 @@ export const WorkbenchRequestSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
 		if (value.kind === 'workbench.navigation-icons')
 			maximum = WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES;
+		if (value.kind === 'workbench.usage') maximum = WORKBENCH_MAXIMUM_ENCODED_USAGE_REQUEST_BYTES;
 		return encodedBytes(value) <= maximum;
 	}, 'Workbench request exceeds its encoded limit');
 
@@ -1338,6 +1353,7 @@ export const WorkbenchResponseSchema = z
 		TerminalRuntimeResultSchema,
 		ProcessesResultSchema,
 		NavigationIconsResultSchema,
+		UsageResultSchema,
 		WorkspaceIdleResultSchema,
 		AgentManifestsResultSchema,
 		ConfigurationResultSchema,
@@ -1364,6 +1380,9 @@ export const WorkbenchResponseSchema = z
 		PageHostResultSchema,
 	])
 	.superRefine((value, context) => {
+		// Each column of a usage report has its own bound, and the Server keeps the whole within its
+		// limit: writing millions of bytes again to count them would hold up the window.
+		if (value.kind === 'workbench.usage.result') return;
 		let maximum = WORKBENCH_MAXIMUM_ENCODED_INTENT_BYTES;
 		if (
 			value.kind === 'workbench.snapshot.result' ||

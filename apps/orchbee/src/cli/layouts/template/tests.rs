@@ -135,7 +135,10 @@ fn version_two_reads_files_and_pages() {
         root["children"][1]["children"][0],
         json!({"kind":"web","url":"http://localhost:5173/docs","machine":"a".repeat(32)})
     );
-    assert!(plan.holds_file() && plan.holds_page());
+    assert_eq!(
+        plan.needs().collect::<Vec<_>>(),
+        [WORKBENCH_AREAS, WORKBENCH_WEB_PAGES]
+    );
     assert_eq!(plan.leaves[0].members().count(), 0);
     for content in [file, page] {
         // Version 1 never named a content, and a malformed one is invalid.
@@ -200,7 +203,7 @@ fn a_workspace_export_reads_as_its_areas_and_one_plan_for_each_tab() {
             .map(|((label, automatic), plan)| (label, automatic, &plan.layout))
             .collect::<Vec<_>>()
     );
-    let panels = |plan: &Plan| (plan.leaves.len(), plan.holds_page());
+    let panels = |plan: &Plan| (plan.leaves.len(), plan.needs().next().is_some());
     assert_eq!(
         workspace.plans.iter().map(panels).collect::<Vec<_>>(),
         [(1, false), (2, true), (1, true)]

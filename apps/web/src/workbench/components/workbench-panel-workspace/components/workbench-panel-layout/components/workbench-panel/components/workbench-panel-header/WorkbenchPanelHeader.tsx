@@ -94,6 +94,8 @@ function contentKindIcon(content: PanelContent): React.ReactNode {
 			return <ProductIcon name='globe' />;
 		case 'processes':
 			return <ProductIcon name='plug' />;
+		case 'usage':
+			return <ProductIcon name='graph' />;
 	}
 }
 

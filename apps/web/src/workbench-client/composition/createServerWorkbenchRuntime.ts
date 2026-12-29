@@ -83,6 +83,7 @@ import {
 	ServerProcesses,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
+	ServerUsage,
 	type FollowServerAgentRecord,
 	type OpenServerFileSessions,
 	type ServerFileSessionOptions,
@@ -269,6 +270,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly navigationIcons?: boolean | undefined;
 	/**
+	 * Whether the Session asks its machines what their Agents used and keeps the page that shows it, as
+	 * its handshake answer lists `workbench-usage`.
+	 */
+	readonly showsUsage?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -356,6 +362,7 @@ export function createServerWorkbenchRuntime({
 	webPageCommands = false,
 	showsProcesses = false,
 	navigationIcons = false,
+	showsUsage = false,
 	agentConfirmations = false,
 	agentConversations,
 	agentInterfaces = false,
@@ -570,6 +577,7 @@ export function createServerWorkbenchRuntime({
 		pagesConfirmingLeave,
 		processes,
 		navigationIcons: navigationIconChoices,
+		usage: showsUsage ? new ServerUsage(session) : undefined,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,

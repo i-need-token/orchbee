@@ -6,7 +6,7 @@ import {
 	type ActionScope,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { processesPageMessages, useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
+import { processesPageMessages, webPageMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
@@ -16,12 +16,12 @@ import {
 	type WorkbenchProcessInput,
 	type WorkbenchServiceInput,
 } from '../actions/workbench-action-ids';
+import type { ProcessesPageModel } from '../components/workbench-processes-page/model/ProcessesPageModel';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchAgentNavigationInput } from '../model/project-workbench-agent-overview';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { WorkbenchTerminalNames } from '../model/WorkbenchTerminalNames';
-import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentRowView } from '../types/workbench-agent-overview';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
@@ -37,9 +37,10 @@ import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
 import { createWebPageAddressOpening } from '../web-pages/createWebPageAddressOpening';
 import type { OpenTerminalPage } from '../web-pages/FloatingPageOpener';
-import { findWorkbenchProcessesPage } from './findWorkbenchProcessesPage';
-import { ProcessesPageKeeper } from './ProcessesPageKeeper';
-import { registerProcessesPageActions } from './registerProcessesPageActions';
+import { findWorkspacePage } from '../workspace-pages/findWorkspacePage';
+import type { WorkspacePage } from '../workspace-pages/registerWorkspacePageOpening';
+import { useWorkspacePage, type WorkspacePageDoors } from '../workspace-pages/useWorkspacePage';
+import { registerProcessesPageTurn } from './registerProcessesPageTurn';
 import { registerServiceActions } from './registerServiceActions';
 import { WorkbenchProcessesActivity } from './WorkbenchProcessesActivity';
 
@@ -68,20 +69,17 @@ interface UseWorkbenchProcessesPagesOptions {
 	readonly webPages: WorkbenchWebPages | null;
 }
 
-interface WorkbenchProcessesPages {
+interface WorkbenchProcessesPages extends WorkspacePageDoors {
 	/** What the Panels show such a page with; null where the Session has none. */
 	readonly host: WorkbenchProcessesPageHost | null;
-	/**
-	 * The row of a menu that opens a Workspace's page, or goes to it; absent where the Session has
-	 * none.
-	 */
-	readonly menuRow:
-		| ((workspaceId: string, source: ActionInvocationSource) => WorkbenchActionMenuCommand)
-		| undefined;
-	/** Opens the shown Workspace's page, or goes to it; absent where the Session has none. */
-	readonly openShown: ((source: ActionInvocationSource) => void) | undefined;
 }
 
+const PROCESSES_PAGE: WorkspacePage = {
+	icon: 'plug',
+	id: WORKBENCH_ACTION_IDS.openProcessesPage,
+	kind: 'processes',
+	messages: processesPageMessages,
+};
 const PORT_ACTIONS = {
 	forward: WORKBENCH_ACTION_IDS.forwardPort,
 	'stop-forwarding': WORKBENCH_ACTION_IDS.stopForwardingPort,
@@ -124,7 +122,19 @@ export function useWorkbenchProcessesPages({
 	webContents,
 	webPages,
 }: UseWorkbenchProcessesPagesOptions): WorkbenchProcessesPages {
-	const [keeper] = React.useState(() => new ProcessesPageKeeper());
+	const { keeper, menuRow, openShown } = useWorkspacePage<ProcessesPageModel>({
+		actionRuntime,
+		beginTerminalHandover,
+		floatingWindows,
+		open:
+			processes === undefined
+				? undefined
+				: (context, workspaceId) => processes.open(context, { view: 'ports', workspaceId }),
+		page: PROCESSES_PAGE,
+		projectWorkspaceRuntime,
+		reportActionOutcome,
+		scope,
+	});
 	const [activity] = React.useState(() => new WorkbenchProcessesActivity());
 	React.useEffect(() => () => activity.dispose(), [activity]);
 	const terminals = React.useMemo(
@@ -140,14 +150,7 @@ export function useWorkbenchProcessesPages({
 	React.useEffect(() => {
 		if (processes === undefined) return undefined;
 		const registrations = [
-			...registerProcessesPageActions({
-				beginTerminalHandover,
-				floatingWindows,
-				processes,
-				projectWorkspaceRuntime,
-				scope,
-				typedRuntime,
-			}),
+			registerProcessesPageTurn({ processes, scope, typedRuntime }),
 			...registerServiceActions({
 				activity,
 				clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
@@ -168,8 +171,6 @@ export function useWorkbenchProcessesPages({
 		};
 	}, [
 		activity,
-		beginTerminalHandover,
-		floatingWindows,
 		openExternal,
 		openPage,
 		processes,
@@ -180,22 +181,6 @@ export function useWorkbenchProcessesPages({
 		webContents,
 		webPages,
 	]);
-	React.useEffect(
-		() => projectWorkspaceRuntime.bindPageInputFocus(keeper.focus),
-		[keeper, projectWorkspaceRuntime],
-	);
-	React.useEffect(
-		() =>
-			projectWorkspaceRuntime.subscribeTerminalTopology(() => {
-				const shown = new Set<string>();
-				for (const { id } of projectWorkspaceRuntime.getSnapshot().workspaces) {
-					const page = findWorkbenchProcessesPage(projectWorkspaceRuntime, id);
-					if (page !== null) shown.add(page.contentId);
-				}
-				keeper.retain(shown);
-			}),
-		[keeper, projectWorkspaceRuntime],
-	);
 
 	const goToTerminal = useMemoizedFn(
 		({ presentationId, workspaceId }: Omit<WorkbenchAgentNavigationInput, 'terminal'>) =>
@@ -262,42 +247,18 @@ export function useWorkbenchProcessesPages({
 			},
 		};
 	}, [goToTerminal, reportActionOutcome, scope, showsPages, typedRuntime]);
-	const intl = useOrchbeeIntl();
-	/** Opens the page of the Workspace asked for, else the shown one's. */
-	const open = (workspaceId: string | null, source: ActionInvocationSource): void => {
-		reportActionOutcome(
-			source,
-			() =>
-				typedRuntime.execute(
-					WORKBENCH_ACTION_IDS.openProcessesPage,
-					workspaceId === null ? undefined : { workspaceId },
-					{ scope, source },
-				),
-			processesPageMessages.openPageFailed,
-		);
-	};
-	const menuRow = useMemoizedFn(
-		(workspaceId: string, source: ActionInvocationSource): WorkbenchActionMenuCommand => ({
-			icon: 'plug',
-			id: 'open-processes-page',
-			kind: 'command',
-			label: intl.formatMessage(processesPageMessages.openPage),
-			onSelect: () => open(workspaceId, source),
-		}),
-	);
-	const openShown = useMemoizedFn((source: ActionInvocationSource) => open(null, source));
 	const workspaceOf = useMemoizedFn(
 		(contentId: string): string | null =>
 			projectWorkspaceRuntime
 				.getSnapshot()
 				.workspaces.find(
 					({ id }) =>
-						findWorkbenchProcessesPage(projectWorkspaceRuntime, id)?.contentId === contentId,
+						findWorkspacePage(projectWorkspaceRuntime, id, 'processes')?.contentId === contentId,
 				)?.id ??
 			findWorkbenchWebPage(projectWorkspaceRuntime, contentId)?.workspaceId ??
 			null,
 	);
-	const { bindFocus, modelOf } = keeper;
+	const { bindFocus, of: modelOf } = keeper;
 	const host = React.useMemo<WorkbenchProcessesPageHost | null>(
 		() =>
 			processes === undefined
@@ -325,9 +286,5 @@ export function useWorkbenchProcessesPages({
 			workspaceOf,
 		],
 	);
-	return {
-		host,
-		menuRow: processes === undefined ? undefined : menuRow,
-		openShown: processes === undefined ? undefined : openShown,
-	};
+	return { host, menuRow, openShown };
 }

@@ -1,6 +1,6 @@
 //! A lane origin whose Session never answers, as a native origin without a promoted connection
 //! is: its requests and streams cannot open, and a copy query or Worktree lane takes its first job
-//! and stays connecting.
+//! and stays connecting. Only what the Agents used can be given an answer.
 
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun};
@@ -8,6 +8,7 @@ use crate::read_only_view::{ReadOnlyLaunch, ReadOnlyRun, ReadOnlyViewOrigin};
 use crate::terminal_copy_query::Outcome;
 use crate::terminal_copy_query::driver::{CopyQueryLane, CopyQueryLaneOrigin, Job, Refusal};
 use crate::terminal_link_activation::driver::{LinkLane, LinkLaneOrigin};
+use crate::usage_page::Counter;
 use crate::workbench_client::agent_read_port::AgentReadLane;
 use crate::workbench_client::client_control::{
     ClientControlOrigin, ClientControlRun, ControlHandoff,
@@ -16,20 +17,29 @@ use crate::workbench_client::connection::ClientConnection;
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_client::plugin_overlay_port::PluginOverlays;
+use crate::workbench_client::usage_port::{self, UsageLane};
 use crate::workbench_client::worktree_port::{self, WorktreeLane};
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, WorkbenchPort};
 use orchbee_connection_handshake::{CapabilityName, CapabilitySet};
-use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchRequestId};
+use orchbee_workbench_protocol::{
+    SessionId, StreamMode, UsageOutcome, UsageRequest, UsageResult, WorkbenchRequest,
+    WorkbenchRequestId,
+};
 use std::cell::{Cell, RefCell};
 use std::io;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
+
+/// What the Session's machines say of what the Agents used; nothing while the answer is on its way.
+type UsageAnswers = Rc<dyn Fn(&UsageRequest) -> Option<UsageOutcome>>;
 
 pub(in crate::workbench_client::ui) struct NoServer {
     local: bool,
     capabilities: Option<CapabilitySet>,
     requests: Cell<u128>,
     worktree: RefCell<Option<Box<dyn WorktreeLane>>>,
+    usage: Option<UsageAnswers>,
 }
 
 impl NoServer {
@@ -40,6 +50,7 @@ impl NoServer {
             capabilities: None,
             requests: Cell::new(0),
             worktree: RefCell::new(None),
+            usage: None,
         }
     }
 
@@ -61,6 +72,17 @@ impl NoServer {
     ) -> Self {
         *self.worktree.borrow_mut() = Some(lane);
         self
+    }
+
+    /// The origin whose machines say what the Agents used by `answers`, each at once.
+    pub(in crate::workbench_client::ui) fn with_usage(
+        self,
+        answers: impl Fn(&UsageRequest) -> Option<UsageOutcome> + 'static,
+    ) -> Self {
+        Self {
+            usage: Some(Rc::new(answers)),
+            ..self
+        }
     }
 }
 
@@ -156,6 +178,48 @@ impl WorktreeLane for ConnectingWorktree {
     }
 }
 
+/// A usage lane that does each job as it is handed over.
+struct AnsweringUsage {
+    answers: UsageAnswers,
+    counter: RefCell<Counter>,
+    reply: RefCell<Option<usage_port::Reply>>,
+}
+
+impl UsageLane for AnsweringUsage {
+    fn idle(&self) -> bool {
+        self.reply.borrow().is_none()
+    }
+    fn submit(&self, job: usage_port::Job) -> bool {
+        let reply = match job {
+            usage_port::Job::Ask { request, .. } => {
+                let Some(outcome) = (self.answers)(&request) else {
+                    return true;
+                };
+                usage_port::Reply::Answered(Some(UsageResult {
+                    protocol_version: request.protocol_version,
+                    request_id: request.request_id,
+                    session_id: request.session_id,
+                    outcome,
+                }))
+            }
+            usage_port::Job::Count(question) => {
+                usage_port::Reply::Counted(Box::new(self.counter.borrow_mut().count(*question)))
+            }
+        };
+        self.reply.replace(Some(reply)).is_none()
+    }
+    fn take(&self) -> Option<usage_port::Reply> {
+        self.reply.take()
+    }
+    fn failed(&self) -> bool {
+        false
+    }
+    fn request_stop(&mut self) {}
+    fn stop_before(&mut self, _deadline: Instant) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 impl CopyQueryLaneOrigin for NoServer {
     fn copy_query_lane(&self) -> io::Result<Box<dyn CopyQueryLane>> {
         Ok(Box::new(Connecting::default()))
@@ -209,6 +273,16 @@ impl LaneOrigin for NoServer {
             .borrow_mut()
             .take()
             .unwrap_or_else(|| Box::new(ConnectingWorktree::default())))
+    }
+    fn usage_lane(&self, _done: Arc<dyn Fn() + Send + Sync>) -> io::Result<Box<dyn UsageLane>> {
+        let Some(answers) = &self.usage else {
+            return not_connected();
+        };
+        Ok(Box::new(AnsweringUsage {
+            answers: Rc::clone(answers),
+            counter: RefCell::default(),
+            reply: RefCell::default(),
+        }))
     }
     fn status_recovery(
         &self,

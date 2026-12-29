@@ -1,0 +1,61 @@
+/* As high as the toolbars of Ports and Git Graph, which may be the next Tab of the row. */
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+}
+
+.end {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	margin-inline-start: auto;
+	gap: var(--ob-ref-space-1);
+}
+
+.reading {
+	margin: 0;
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.chosen {
+	display: flex;
+	min-width: 0;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	gap: var(--ob-ref-space-1);
+	white-space: nowrap;
+}
+
+.chosen:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
+}
+
+.chosen:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.name {
+	overflow: hidden;
+	max-width: calc(var(--ob-ref-container-3xs) / 2);
+	text-overflow: ellipsis;
+}
+
+.share {
+	font: var(--ob-sys-typography-control-sm);
+}

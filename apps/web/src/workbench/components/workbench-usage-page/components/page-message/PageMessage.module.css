@@ -1,0 +1,35 @@
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	padding: var(--ob-ref-space-10) var(--ob-ref-space-6);
+	font: var(--ob-sys-typography-body-sm);
+	gap: var(--ob-ref-space-1);
+	text-align: center;
+	text-wrap: balance;
+}
+
+.root[data-waiting] {
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 8);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+.text,
+.detail {
+	margin: 0;
+}
+
+.text {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+}

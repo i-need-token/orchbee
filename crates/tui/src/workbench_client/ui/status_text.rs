@@ -227,7 +227,7 @@ impl WorkbenchClientView<'_> {
             && view.quick_workspace_recovery().is_none()
             && view.machine_runtime().is_none()
             && view.focused_machine_stop().is_none()
-            && (view.rests_on_processes_page()
+            && (view.rests_on_page()
                 || view.phase() == crate::localization::DisplayPhase::Ready
                     && view.controller()
                         == Some(crate::localization::DisplayController::Controlling)

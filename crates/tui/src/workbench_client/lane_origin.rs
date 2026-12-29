@@ -8,7 +8,7 @@
 use super::{
     agent_read_port::AgentReadLane, client_control::ClientControlOrigin,
     connection::ClientConnection, mailbox::CommandMailbox, plugin_overlay_port::PluginOverlays,
-    worktree_port::WorktreeLane,
+    usage_port::UsageLane, worktree_port::WorktreeLane,
 };
 use crate::{
     agent_board::start::jobs::StartOrigin, independent_popup::PopupOrigin,
@@ -36,6 +36,9 @@ pub trait LaneOrigin:
     fn agent_read_lane(&self) -> io::Result<Box<dyn AgentReadLane>>;
     /// Opens a lane for Worktree queries and operations.
     fn worktree_lane(&self) -> io::Result<Box<dyn WorktreeLane>>;
+    /// Opens a lane that asks for what the Agents used, or adds it up, and calls `done` when it has
+    /// a reply.
+    fn usage_lane(&self, done: Arc<dyn Fn() + Send + Sync>) -> io::Result<Box<dyn UsageLane>>;
     /// Starts a connection over `mailbox` that observes the retained close status, or recovers a
     /// retired membership when `membership`, until `deadline`.
     fn status_recovery(

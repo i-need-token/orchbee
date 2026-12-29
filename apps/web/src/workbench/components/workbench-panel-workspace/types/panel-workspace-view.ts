@@ -14,6 +14,7 @@ import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machi
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchProcessesPageHost } from '../../../types/workbench-processes-page';
 import type { WorkbenchPanelFileViews } from '../../../types/workbench-panel-file';
+import type { WorkbenchUsagePageHost } from '../../../types/workbench-usage-page';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageMenu,
@@ -299,6 +300,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly processesPageRow:
 		| ((source: ActionInvocationSource) => WorkbenchActionMenuCommand)
 		| undefined;
+	/** What the usage pages show; null where the Session has none. */
+	readonly usagePages: WorkbenchUsagePageHost | null;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

@@ -39,6 +39,8 @@ pub enum MenuHeading {
     OtherWorkspace,
     /// Move Tab To…'s other Areas of Tabs of the Tab's Workspace, at whose end it goes.
     Area,
+    /// What the curve of a usage page can be divided by.
+    DivideBy,
 }
 
 /// Secondary text that ends a row, such as the default launch profile's mark.
@@ -108,6 +110,8 @@ pub enum MenuUnavailable {
     AloneInArea,
     /// What the row acts on runs on a machine that cannot be reached, which its page says.
     MachineUnreachable,
+    /// No Desktop window can show the page.
+    Desktop(super::DesktopUnavailable),
 }
 
 impl Locale {
@@ -263,6 +267,7 @@ impl Locale {
             (Self::ZhCn, MenuUnavailable::AloneInFloatingWindow) => "已独占一个浮窗",
             (Self::EnUs, MenuUnavailable::AloneInArea) => "Already alone in its Area",
             (Self::ZhCn, MenuUnavailable::AloneInArea) => "已独占一个区域",
+            (locale, MenuUnavailable::Desktop(reason)) => locale.desktop_unavailable(reason),
             _ => return None,
         })
     }
@@ -310,6 +315,8 @@ impl Locale {
             (Self::ZhCn, MenuHeading::OtherWorkspace) => "其他工作区",
             (Self::EnUs, MenuHeading::Area) => "Area",
             (Self::ZhCn, MenuHeading::Area) => "区域",
+            (Self::EnUs, MenuHeading::DivideBy) => "Colors",
+            (Self::ZhCn, MenuHeading::DivideBy) => "上色",
         })
     }
     /// `[v]` beside the Tab strip's `[+]`, which opens the new-Tab menu.

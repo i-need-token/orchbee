@@ -88,6 +88,7 @@ mod tab_duplicate;
 mod tab_set_close;
 mod terminal_output;
 mod terminal_runtime;
+mod usage;
 mod viewer_connection;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 mod worker_replacement;
@@ -282,6 +283,30 @@ impl LocalTerminalService {
                 (machine, u32::try_from(count).unwrap_or(u32::MAX), reachable)
             })
             .collect()
+    }
+
+    /// This computer, then every machine that runs a terminal of the Session.
+    fn session_machines(&self) -> Vec<orchbee_workbench_protocol::WorkbenchPlacement> {
+        use orchbee_workbench_protocol::WorkbenchPlacement as Placement;
+        std::iter::once(Placement::Local)
+            .chain(
+                self.machine_terminals()
+                    .into_iter()
+                    .map(|(machine, _, _)| Placement::Machine(machine)),
+            )
+            .collect()
+    }
+
+    /// The carrier of `machine`'s Worker while it serves; nothing is started or connected for it.
+    fn serving_carrier(
+        &self,
+        machine: &orchbee_workbench_protocol::WorkbenchPlacement,
+    ) -> Option<WorkerRequestHandle> {
+        use orchbee_workbench_protocol::WorkbenchPlacement as Placement;
+        match machine {
+            Placement::Local => self.workers.lock().ok()?.request_handle(),
+            Placement::Machine(machine) => self.remote_nodes.get()?.serving(machine),
+        }
     }
 
     /// At most `limit` of the Session's Agents, as the `query` reply lists them; none while the

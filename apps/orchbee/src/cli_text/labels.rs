@@ -361,4 +361,12 @@ impl super::CliText {
             Locale::ZhCn => "端口与进程",
         }
     }
+
+    /// The name of the usage page.
+    pub(crate) const fn cli_usage_page_name(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "Usage",
+            Locale::ZhCn => "用量",
+        }
+    }
 }

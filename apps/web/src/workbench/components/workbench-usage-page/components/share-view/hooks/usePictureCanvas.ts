@@ -1,0 +1,51 @@
+import * as React from 'react';
+
+import { useElementSize } from '../../../hooks/useElementSize';
+import { drawPicture, PICTURE, type PictureInks, type UsagePicture } from '../utils/share-picture';
+
+/**
+ * Draws `picture` on the canvas in the size it is seen in, in the colors of the theme around it.
+ * `inks` holds an element for the ground and the words, whose children stand for the quiet words, the
+ * line, and the colors that the parts of the curve can have, in their order.
+ */
+export function usePictureCanvas(picture: UsagePicture): {
+	readonly canvas: React.RefObject<HTMLCanvasElement | null>;
+	readonly frame: React.RefObject<HTMLDivElement | null>;
+	readonly inks: React.RefObject<HTMLDivElement | null>;
+	/** The width of the canvas in the pixels of the screen. */
+	readonly width: number;
+	/** The picture in the size it is shared in. */
+	readonly full: () => HTMLCanvasElement | null;
+} {
+	const canvas = React.useRef<HTMLCanvasElement>(null);
+	const frame = React.useRef<HTMLDivElement>(null);
+	const inks = React.useRef<HTMLDivElement>(null);
+	const width = Math.round(useElementSize(frame).width * window.devicePixelRatio);
+	// Every change of what the page shows changes the picture, and the theme is not a value of React's.
+	React.useLayoutEffect(() => {
+		if (canvas.current === null || inks.current === null || width === 0) return;
+		drawPicture(canvas.current, picture, inksOf(inks.current));
+	});
+	const full = (): HTMLCanvasElement | null => {
+		if (inks.current === null) return null;
+		const drawn = document.createElement('canvas');
+		drawn.width = PICTURE.width * PICTURE.scale;
+		drawn.height = PICTURE.height * PICTURE.scale;
+		drawPicture(drawn, picture, inksOf(inks.current));
+		return drawn;
+	};
+	return { canvas, frame, full, inks, width };
+}
+
+function inksOf(element: HTMLElement): PictureInks {
+	const [words, line, ...parts] = [...element.children].map((child) => getComputedStyle(child));
+	const { backgroundColor, color, fontFamily } = getComputedStyle(element);
+	return {
+		font: fontFamily,
+		ground: backgroundColor,
+		line: line?.color ?? color,
+		muted: words?.color ?? color,
+		parts: parts.map((part) => ({ color: part.color, strength: Number(part.fillOpacity) })),
+		text: color,
+	};
+}

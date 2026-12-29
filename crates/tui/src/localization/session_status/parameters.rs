@@ -101,6 +101,8 @@ pub(crate) enum WorkbenchClientNotice {
     ProcessesNotOpened,
     /// The Ports & Processes page did not change its category.
     ProcessesNotSwitched,
+    /// The usage page did not open.
+    UsageNotOpened,
     /// The terminal this window typed into moved elsewhere, so typing stopped until the person
     /// clicks or acts in this window.
     TypingStopped,

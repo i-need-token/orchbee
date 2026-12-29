@@ -1,8 +1,9 @@
-//! Showing a file or page in a Desktop window from its card. The card's Desktop button, Open in
-//! Desktop on a file's and Show in Desktop on a page's, is enabled while the Session serves the
-//! Area commands and lists a current Desktop window; a press leaves the content's focus for the
-//! control lane to submit to that window, and only a press that did not reach it says so. The same
-//! list names the files another window holds unsaved changes for, which their cards say.
+//! Showing a file or page in a Desktop window from its card, and a usage page from its menu. The
+//! card's Desktop button, Open in Desktop on a file's and Show in Desktop on a page's, is enabled
+//! while the Session serves the Area commands and lists a current Desktop window; a press leaves the
+//! content's focus for the control lane to submit to that window, and only a press that did not
+//! reach it says so. The same list names the files another window holds unsaved changes for, which
+//! their cards say.
 
 use super::WorkbenchClientUi;
 use crate::localization::{DesktopButton, DesktopUnavailable, WorkbenchClientNotice};
@@ -105,25 +106,28 @@ impl WorkbenchClientUi {
         if self.desktop_button() != DesktopButton::Enabled || self.desktop_pending() {
             return;
         }
-        let focus = self.state.as_ref().and_then(|state| {
-            let cache = state.cache();
-            let tab = cache.tabs().get(state.active()?.index())?;
-            if tab.tab_id() != &target.tab {
-                return None;
-            }
-            let panel = tab.panel(tab.panel_index(&target.panel)?)?;
-            let content_id = state.shown_content(panel)?.card()?;
-            if content_id.as_str() != target.content {
-                return None;
-            }
-            Some(DesktopFocus {
-                terminal_context_id: cache.terminal_context_id()?.clone(),
-                tab_id: target.tab.clone(),
-                panel_id: target.panel.clone(),
-                content_id: content_id.clone(),
-                revision: cache.revision(),
-            })
-        });
-        self.desktop.focus = focus;
+        self.desktop.focus = self.desktop_focus(target);
+    }
+
+    /// What a Desktop window is asked for to show `target`; none unless the shown Tab holds it.
+    pub(super) fn desktop_focus(&self, target: &DrawnContentTarget) -> Option<DesktopFocus> {
+        let state = self.state.as_ref()?;
+        let cache = state.cache();
+        let tab = cache.tabs().get(state.active()?.index())?;
+        if tab.tab_id() != &target.tab {
+            return None;
+        }
+        let panel = tab.panel(tab.panel_index(&target.panel)?)?;
+        let content_id = state.shown_content(panel)?.card()?;
+        if content_id.as_str() != target.content {
+            return None;
+        }
+        Some(DesktopFocus {
+            terminal_context_id: cache.terminal_context_id()?.clone(),
+            tab_id: target.tab.clone(),
+            panel_id: target.panel.clone(),
+            content_id: content_id.clone(),
+            revision: cache.revision(),
+        })
     }
 }

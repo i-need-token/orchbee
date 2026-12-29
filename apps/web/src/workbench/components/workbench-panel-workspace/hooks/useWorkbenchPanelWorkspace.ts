@@ -105,6 +105,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
 	readonly processesPageRow: WorkbenchPanelWorkspaceView['processesPageRow'];
+	readonly usagePages: WorkbenchPanelWorkspaceView['usagePages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether the Workspace's floating window holds this Area of Tabs. */
@@ -220,6 +221,7 @@ export function useWorkbenchPanelWorkspace({
 	webPages,
 	processesPages,
 	processesPageRow,
+	usagePages,
 	contentMoves,
 	floating = false,
 	machineMarks,
@@ -1318,6 +1320,7 @@ export function useWorkbenchPanelWorkspace({
 		webPages,
 		processesPages,
 		processesPageRow,
+		usagePages,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			executePanelAction(PANEL_ACTION_IDS.focus, { panelId } satisfies PanelTargetInput, source);

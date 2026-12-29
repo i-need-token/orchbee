@@ -34,8 +34,8 @@ pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub use list_scroll::Target as ListScrollTarget;
-pub(crate) use presentation::ProcessesPart;
-pub use presentation::{HeldRestoreTarget, ProcessesPageTarget};
+pub use presentation::{HeldRestoreTarget, ProcessesPageTarget, UsagePageTarget};
+pub(crate) use presentation::{ProcessesPart, UsagePart};
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
 pub(crate) use tooltip::{OpenTooltip, TooltipContent};
@@ -320,6 +320,8 @@ pub enum HitTarget {
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
     /// A part of a Ports & Processes page.
     ProcessesPage(ProcessesPageTarget),
+    /// A part of a usage page.
+    UsagePage(UsagePageTarget),
     /// A control of a floating window: the strip's buttons, or a picture-in-picture.
     FloatingArea(FloatingAreaControl),
     /// A Panel whose previous pixels stay held on screen during a switch;
@@ -374,6 +376,7 @@ impl HitTarget {
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
                 | Self::ProcessesPage(_)
+                | Self::UsagePage(_)
                 | Self::Unbound { .. }
                 | Self::Divider(_)
                 | Self::ChildDrawerEdge(_)

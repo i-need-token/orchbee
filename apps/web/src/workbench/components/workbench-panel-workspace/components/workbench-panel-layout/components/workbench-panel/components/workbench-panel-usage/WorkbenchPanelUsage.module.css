@@ -1,0 +1,8 @@
+.root {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	outline: none;
+	background: var(--ob-sys-color-surface-canvas);
+}

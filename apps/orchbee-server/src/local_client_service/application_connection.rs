@@ -16,12 +16,12 @@ use orchbee_client_server_protocol::{
     write_server_message,
 };
 use orchbee_workbench_protocol::{
-    MultiplexLaneId, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchWireError, read_workbench_request,
-    write_workbench_response,
+    MultiplexLaneId, UsageRequest, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchResponse,
+    WorkbenchWireError, read_workbench_request, write_workbench_response,
 };
 
 use crate::agent_service::AgentReadFault;
-use crate::workbench_service::WorkbenchExecution;
+use crate::workbench_service::{LateResponse, WorkbenchExecution};
 
 mod effect;
 pub(super) use effect::Effect;
@@ -160,11 +160,14 @@ impl ApplicationRequest {
     pub(super) fn multiplex_safe(&self) -> bool {
         !matches!(self.workbench(), Some(WorkbenchRequest::Events(request)) if matches!(request.action, orchbee_workbench_protocol::SemanticEventsAction::Wait { .. }))
     }
-    /// A chunk of a file, which takes as long as the link to its terminal's machine does.
-    pub(super) fn is_file_chunk(&self) -> bool {
+    /// A request that is handed on and answered later: a chunk of a file, which takes as long as the
+    /// link to its terminal's machine does, or what a machine's Agents used, which takes as long as
+    /// that machine does.
+    pub(super) fn is_handed_on(&self) -> bool {
         matches!(
             self.kind,
             ApplicationRequestKind::Terminal(ClientMessage::TerminalFile(_))
+                | ApplicationRequestKind::Workbench(WorkbenchRequest::Usage(_))
         )
     }
     /// A read that waits on a Worker job or a terminal sample, whose duration belongs to an external
@@ -285,6 +288,8 @@ impl ApplicationRequest {
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
             // Each evaluation would ask the Agent again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentLookup(_)) => false,
+            // Each evaluation would ask the machine again; it stays one-shot.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::Usage(_)) => false,
             // Each evaluation would wait for a reading or act again; only a watch is a stream.
             ApplicationRequestKind::Workbench(WorkbenchRequest::Processes(request))
                 if !matches!(
@@ -437,6 +442,7 @@ pub(super) fn run_network<Permit>(
     files: Option<crate::file_bar::Relay>,
     mut execute: impl FnMut(MultiplexLaneId, ClientMessage) -> ServerMessage,
     mut store_file_chunk: impl FnMut(MultiplexLaneId, TerminalFileRequest, FileAnswer),
+    mut ask_usage: impl FnMut(UsageRequest, LateResponse),
     mut execute_workbench: impl FnMut(MultiplexLaneId, WorkbenchRequest) -> WorkbenchExecution,
     execute_job_read: impl Fn(WorkbenchRequest) -> WorkbenchExecution + Sync,
     mut execute_agent: impl FnMut(AgentRequest) -> Result<AgentResult, AgentReadFault>,
@@ -584,6 +590,17 @@ pub(super) fn run_network<Permit>(
                         );
                     };
                     store_file_chunk(lane, chunk, Box::new(write));
+                }
+                ApplicationRequestKind::Workbench(WorkbenchRequest::Usage(request)) => {
+                    let write = move |response: WorkbenchResponse| {
+                        let mut bytes = Vec::new();
+                        answer.give(
+                            write_workbench_response(&mut bytes, &response)
+                                .map(|()| bytes)
+                                .map_err(ApplicationConnectionError::Workbench),
+                        );
+                    };
+                    ask_usage(request, Box::new(write));
                 }
                 _ => answer.give(Err(ApplicationConnectionError::UnknownProtocol)),
             }

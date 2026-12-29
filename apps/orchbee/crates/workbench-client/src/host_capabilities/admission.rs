@@ -45,7 +45,17 @@ pub fn for_host() -> Capabilities {
             capabilities = capabilities.admitting(capability);
         }
     }
-    capabilities.with_login_shell(login_shell_available())
+    capabilities
+        .with_login_shell(login_shell_available())
+        .with_half_cells(half_cells())
+}
+
+/// Whether the outer terminal is a text console, whose own font has half blocks and no eighths. That
+/// of Windows names itself nowhere, so there it is every terminal that does not say what it is.
+fn half_cells() -> bool {
+    let named = ["WT_SESSION", "TERM_PROGRAM", "TERM", "COLORTERM"];
+    std::env::var_os("TERM").is_some_and(|term| term == "linux")
+        || cfg!(windows) && !named.iter().any(|name| std::env::var_os(name).is_some())
 }
 
 #[cfg(windows)]

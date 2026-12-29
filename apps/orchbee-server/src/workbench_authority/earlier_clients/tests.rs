@@ -1,9 +1,10 @@
 //! A Client without `workbench-areas` reads each Workspace's first Area of Tabs alone and only the
-//! Panels holding a terminal, its publications lead from what it read before to what it reads
-//! now, its events say nothing of what it cannot read, and a close of something it cannot read is
-//! refused.
+//! Panels holding a terminal, and one without the capability of a kind of content reads no content
+//! of that kind. The publications of each lead from what it read before to what it reads now, its
+//! events say nothing of what it cannot read, and a close of something it cannot read is refused.
 
 use super::*;
+use crate::ContentKinds;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest, identity};
 use orchbee_workbench_protocol::WorkbenchAction;
@@ -29,16 +30,59 @@ fn command(authority: &WorkbenchAuthority, id: u128, action: WorkbenchAction) ->
 fn execute(
     authority: &mut WorkbenchAuthority,
     request: WorkbenchRequest,
-    areas: bool,
+    reader: PublicationReader,
 ) -> WorkbenchResponse {
     let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone());
     let request = WorkbenchReadOrNavigationRequest::try_from(request).unwrap();
-    let request = if areas {
-        request
-    } else {
-        request.for_reader(PublicationReader::WithoutAreas)
+    authority.execute(Some(&grant), request.for_reader(reader))
+}
+
+fn command_outcome(
+    authority: &mut WorkbenchAuthority,
+    id: u128,
+    action: WorkbenchAction,
+) -> WorkbenchCommandOutcome {
+    let request = command(authority, id, action);
+    match execute(authority, request, PublicationReader::Full) {
+        WorkbenchResponse::Command(result) => result.outcome,
+        other => panic!("a command result: {other:?}"),
+    }
+}
+
+/// What `reader` reads now, and what the publications since `before` make of what it read then.
+fn read_and_replayed(
+    authority: &mut WorkbenchAuthority,
+    before: Snapshot,
+    reader: PublicationReader,
+) -> (Snapshot, Snapshot) {
+    let read = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(14)).unwrap(),
+    });
+    let WorkbenchResponse::Snapshot(result) = execute(authority, read, reader) else {
+        panic!("a snapshot result")
     };
-    authority.execute(Some(&grant), request)
+    let WorkbenchSnapshotOutcome::Available { snapshot: now } = result.outcome else {
+        panic!("an available snapshot")
+    };
+    let read = WorkbenchRequest::PublicationRead(PublicationReadIntent {
+        protocol_version: ProtocolVersion,
+        request_id: WorkbenchRequestId::parse(&identity(15)).unwrap(),
+        known_revision: before.revision,
+    });
+    let WorkbenchResponse::Publication(result) = execute(authority, read, reader) else {
+        panic!("a publication result")
+    };
+    let WorkbenchPublicationOutcome::Published { publications } = result.outcome else {
+        panic!("published")
+    };
+    let replayed = publications.iter().fold(before, |read, publication| {
+        let WorkbenchPublicationDocument::Delta(delta) = publication else {
+            panic!("a delta")
+        };
+        apply_workbench_delta(&read, delta).unwrap()
+    });
+    (now, replayed)
 }
 
 fn open(
@@ -118,17 +162,12 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
     );
     let mut opened = Vec::new();
     for (id, action) in [(10, beside), (11, floating)] {
-        let request = command(&authority, id, action);
-        let WorkbenchResponse::Command(result) = execute(&mut authority, request, true) else {
-            panic!("a command result")
-        };
-        let WorkbenchCommandOutcome::FileContentOpened {
-            tab_id, panel_id, ..
-        } = result.outcome
-        else {
-            panic!("a file content: {:?}", result.outcome)
-        };
-        opened.push((tab_id, panel_id));
+        match command_outcome(&mut authority, id, action) {
+            WorkbenchCommandOutcome::FileContentOpened {
+                tab_id, panel_id, ..
+            } => opened.push((tab_id, panel_id)),
+            other => panic!("a file content: {other:?}"),
+        }
     }
     // The terminal's Panel stays whole, while the file's Panel, its Tab and the Workspace hold
     // what such a Client cannot read.
@@ -200,39 +239,78 @@ fn a_client_without_areas_reads_first_areas_and_terminals_and_closes_nothing_it_
         PublicationReader::WithoutAreas,
     ));
 
-    let read = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
-        protocol_version: ProtocolVersion,
-        request_id: WorkbenchRequestId::parse(&identity(14)).unwrap(),
-    });
-    let WorkbenchResponse::Snapshot(result) = execute(&mut authority, read, false) else {
-        panic!("a snapshot result")
-    };
-    let WorkbenchSnapshotOutcome::Available { snapshot: now } = result.outcome else {
-        panic!("an available snapshot")
-    };
+    let (now, replayed) = read_and_replayed(
+        &mut authority,
+        before.clone(),
+        PublicationReader::WithoutAreas,
+    );
     assert_eq!(now.revision, authority.projection.snapshot().revision);
     assert!(now.navigation.workspaces[0].layout.is_none());
-    assert_eq!(now.terminal_contexts.len(), 1);
-    assert_eq!(now.terminal_contexts[0], before.terminal_contexts[0]);
-
-    // The two commits reach that Client as deltas from what it read before.
-    let read = WorkbenchRequest::PublicationRead(PublicationReadIntent {
-        protocol_version: ProtocolVersion,
-        request_id: WorkbenchRequestId::parse(&identity(15)).unwrap(),
-        known_revision: before.revision,
-    });
-    let WorkbenchResponse::Publication(result) = execute(&mut authority, read, false) else {
-        panic!("a publication result")
-    };
-    let WorkbenchPublicationOutcome::Published { publications } = result.outcome else {
-        panic!("published")
-    };
-    assert_eq!(publications.len(), 2);
-    let replayed = publications.iter().fold(before, |read, publication| {
-        let WorkbenchPublicationDocument::Delta(delta) = publication else {
-            panic!("a delta")
-        };
-        apply_workbench_delta(&read, delta).unwrap()
-    });
+    assert_eq!(now.terminal_contexts, before.terminal_contexts);
     assert_eq!(replayed, now);
+}
+
+/// A Client of the release before `workbench-usage` knows web pages and the pages of ports and
+/// processes, but no usage page.
+#[test]
+fn a_client_that_knows_no_usage_page_reads_the_session_without_it_and_does_not_close_it() {
+    let mut authority =
+        WorkbenchAuthority::workspace_fixture(SessionId::parse(&identity(100)).unwrap()).unwrap();
+    authority
+        .append_fixture_tab(PresentationBinding {
+            worker_id: WorkerId::parse(&identity(2000)).unwrap(),
+            terminal_id: TerminalId::parse(&identity(700)).unwrap(),
+        })
+        .unwrap();
+    let before = authority.projection.snapshot().clone();
+    let workspace_id = before.navigation.workspaces[0].workspace_id.clone();
+    let earlier =
+        PublicationReader::of(true, ContentKinds::WEB_PAGES.with(ContentKinds::PROCESSES));
+    let open = WorkbenchAction::UsageContentOpen {
+        workspace_id: workspace_id.clone(),
+        raised: true,
+    };
+    let WorkbenchCommandOutcome::UsageContentOpened {
+        terminal_context_id,
+        tab_id,
+        existing: false,
+        ..
+    } = command_outcome(&mut authority, 10, open.clone())
+    else {
+        panic!("a new usage page")
+    };
+    let WorkbenchCommandOutcome::UsageContentOpened {
+        tab_id: shown,
+        existing: true,
+        ..
+    } = command_outcome(&mut authority, 11, open)
+    else {
+        panic!("the usage page the Workspace has")
+    };
+    assert_eq!(shown, tab_id);
+
+    let (now, replayed) = read_and_replayed(&mut authority, before.clone(), earlier);
+    assert_eq!(now.revision, authority.projection.snapshot().revision);
+    assert_eq!(now.navigation, before.navigation);
+    assert_eq!(now.terminal_contexts, before.terminal_contexts);
+    assert_eq!(replayed, now);
+    let (whole, replayed) = read_and_replayed(&mut authority, before, PublicationReader::Full);
+    assert_eq!(&whole, authority.projection.snapshot());
+    assert_eq!(replayed, whole);
+
+    for close in [
+        WorkbenchAction::TabClose {
+            terminal_context_id,
+            tab_id,
+            leave_confirmed: false,
+        },
+        WorkbenchAction::WorkspaceClose {
+            workspace_id,
+            leave_confirmed: false,
+        },
+    ] {
+        let close = command(&authority, 12, close);
+        assert!(authority.closes_unread(&close, earlier));
+        assert!(!authority.closes_unread(&close, PublicationReader::Full));
+    }
 }

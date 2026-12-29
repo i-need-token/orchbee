@@ -1,0 +1,128 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-4);
+}
+
+.months {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+}
+
+/* As high as the names of the months, which the presses that turn them stand beside. */
+.turn {
+	display: flex;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+}
+
+.month + .month {
+	margin-inline-start: var(--ob-ref-space-4);
+}
+
+.name {
+	display: flex;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	margin-block-end: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.week,
+.days {
+	display: grid;
+	grid-template-columns: repeat(7, var(--ob-ref-size-control-md));
+}
+
+.week {
+	margin-block-end: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
+}
+
+.days {
+	row-gap: var(--ob-ref-space-0-5);
+}
+
+.day {
+	position: relative;
+	height: var(--ob-ref-size-control-md);
+	padding: 0;
+	padding-block-end: var(--ob-ref-space-1);
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.day:hover {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.day:disabled {
+	background: none;
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.day[aria-pressed='true'] {
+	border-radius: 0;
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.day[data-first] {
+	border-end-start-radius: var(--ob-ref-radius-ui-md);
+	border-start-start-radius: var(--ob-ref-radius-ui-md);
+}
+
+.day[data-last] {
+	border-end-end-radius: var(--ob-ref-radius-ui-md);
+	border-start-end-radius: var(--ob-ref-radius-ui-md);
+}
+
+.day[data-first],
+.day[data-last] {
+	background: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-surface-canvas);
+}
+
+.used {
+	position: absolute;
+	overflow: visible;
+	width: 100%;
+	height: var(--ob-ref-space-0-5);
+	fill: currentcolor;
+	fill-opacity: 0.5;
+	inset-block-end: var(--ob-ref-space-1);
+	inset-inline: 0;
+}
+
+.ends {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.end {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-2);
+}
+
+/* A window with room for one month shows the one that the time shown ends in. */
+@media (max-width: 40rem) {
+	.months > .month:first-of-type {
+		display: none;
+	}
+}

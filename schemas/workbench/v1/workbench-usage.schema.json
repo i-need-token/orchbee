@@ -1,0 +1,721 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://orchbee.dev/schemas/workbench/v1/workbench-usage.schema.json",
+	"title": "What the Agents on the machines of a Session used",
+	"$comment": "Sent only to a Server that lists workbench-usage.",
+	"$defs": {
+		"name": {
+			"$comment": "The independent bindings bound it to 255 UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 255,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+		},
+		"milliseconds": {
+			"$comment": "Unix milliseconds.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 9007199254740991
+		},
+		"agent": {
+			"$comment": "The canonical Agent provider id.",
+			"$ref": "#/$defs/name"
+		},
+		"account": {
+			"$comment": "An account of an Agent's provider, as far as the machine can tell one from another.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["agent", "name"],
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/agent"
+				},
+				"id": {
+					"$comment": "Names the account on every machine it is used on, and tells nothing else of it. Absent where the records say no more than the Agent's folder, which then stands for the account.",
+					"$ref": "#/$defs/name"
+				},
+				"name": {
+					"$comment": "The Agent's own folder, such as .claude-work: a person who keeps two accounts of one Agent apart gives each its folder. A second account of one folder has a number behind it.",
+					"$ref": "#/$defs/name"
+				}
+			}
+		},
+		"machines": {
+			"$comment": "Every machine a Client can ask now, this computer first; empty where the Session itself does not answer.",
+			"type": "array",
+			"maxItems": 65,
+			"items": {
+				"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+			}
+		},
+		"question": {
+			"oneOf": [
+				{
+					"$comment": "The whole report, its rows by the clock offsets describes.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "offsets"],
+					"properties": {
+						"kind": {
+							"const": "report"
+						},
+						"offsets": {
+							"$comment": "How far local time is from UTC, oldest first with no instant twice, which the independent bindings check; the first also holds for all time before it.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 256,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"required": ["from", "minutes"],
+								"properties": {
+									"from": {
+										"$comment": "The instant it holds from, in Unix seconds.",
+										"type": "integer",
+										"minimum": -9007199254740991,
+										"maximum": 9007199254740991
+									},
+									"minutes": {
+										"$comment": "Minutes east of UTC.",
+										"type": "integer",
+										"minimum": -1080,
+										"maximum": 1080
+									}
+								}
+							}
+						},
+						"known": {
+							"$comment": "The version of the report the Client has, which needs no second copy.",
+							"$ref": "#/$defs/name"
+						}
+					}
+				},
+				{
+					"$comment": "The titles of the conversations ids of agent.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "agent", "ids"],
+					"properties": {
+						"kind": {
+							"const": "titles"
+						},
+						"agent": {
+							"$ref": "#/$defs/agent"
+						},
+						"ids": {
+							"type": "array",
+							"maxItems": 128,
+							"items": {
+								"$ref": "#/$defs/name"
+							}
+						}
+					}
+				}
+			]
+		},
+		"answer": {
+			"oneOf": [
+				{
+					"$comment": "The report is still the one the question knows.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "unchanged"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "report"],
+					"properties": {
+						"kind": {
+							"const": "report"
+						},
+						"report": {
+							"$ref": "#/$defs/report"
+						}
+					}
+				},
+				{
+					"$comment": "The titles in the order they were asked for, null for a conversation without one.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "titles"],
+					"properties": {
+						"kind": {
+							"const": "titles"
+						},
+						"titles": {
+							"type": "array",
+							"maxItems": 128,
+							"items": {
+								"oneOf": [
+									{
+										"$comment": "The independent bindings bound it to 256 UTF-8 bytes.",
+										"type": "string",
+										"minLength": 1,
+										"maxLength": 256,
+										"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+									},
+									{
+										"type": "null"
+									}
+								]
+							}
+						}
+					}
+				}
+			]
+		},
+		"report": {
+			"$comment": "A table with one row for each time, conversation, model and writer, and what the rows name. A time is an hour, or five minutes from fineFrom on. The independent bindings check that every index names an entry, that the columns have one length and that the minutes ascend. It holds no prompt and no reply.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"version",
+				"unread",
+				"missing",
+				"priced",
+				"models",
+				"projects",
+				"accounts",
+				"conversations",
+				"fineFrom",
+				"rows",
+				"limits"
+			],
+			"properties": {
+				"version": {
+					"$comment": "Names this state of the report.",
+					"$ref": "#/$defs/name"
+				},
+				"progress": {
+					"$comment": "How much of the records is read, while some are not read yet; the newest are read first.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["read", "total"],
+					"properties": {
+						"read": {
+							"$comment": "Bytes of the records read so far.",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 9007199254740991
+						},
+						"total": {
+							"$comment": "Bytes of all records.",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 9007199254740991
+						}
+					}
+				},
+				"unread": {
+					"$comment": "How many records are there that could not be read.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 4294967295
+				},
+				"missing": {
+					"$comment": "The Agents that had deleted some of their records before anybody counted them.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["agent", "before"],
+						"properties": {
+							"agent": {
+								"$ref": "#/$defs/agent"
+							},
+							"before": {
+								"$comment": "Some of what it used before this may be missing.",
+								"$ref": "#/$defs/milliseconds"
+							}
+						}
+					}
+				},
+				"priced": {
+					"$comment": "The day the prices were looked up, as YYYY-MM-DD.",
+					"type": "string",
+					"minLength": 10,
+					"maxLength": 10
+				},
+				"models": {
+					"type": "array",
+					"maxItems": 1024,
+					"items": {
+						"$ref": "#/$defs/model"
+					}
+				},
+				"projects": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/project"
+					}
+				},
+				"accounts": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/account"
+					}
+				},
+				"conversations": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/conversation"
+					}
+				},
+				"fineFrom": {
+					"$comment": "The first minute, counted as the rows count them, whose rows are of five minutes. Those before it are of whole hours.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 4294967295
+				},
+				"rows": {
+					"$ref": "#/$defs/rows"
+				},
+				"limits": {
+					"type": "array",
+					"maxItems": 512,
+					"items": {
+						"$ref": "#/$defs/limits"
+					}
+				}
+			}
+		},
+		"model": {
+			"$comment": "A model as it is charged: the same model at another price is another entry, as when its price changed on a day.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "price"],
+			"properties": {
+				"id": {
+					"$comment": "The provider's name of the model.",
+					"$ref": "#/$defs/name"
+				},
+				"speed": {
+					"$comment": "The service it was asked from, when that was not the provider's usual one. fast: faster and dearer. ultrafast: faster and dearer still. flex: slower and cheaper.",
+					"enum": ["fast", "ultrafast", "flex"]
+				},
+				"long": {
+					"$comment": "With prompts so long that they cost more.",
+					"type": "boolean"
+				},
+				"multiple": {
+					"$comment": "How many times the price of the provider's usual service price is, when speed has a price of its own.",
+					"type": "number",
+					"exclusiveMinimum": 0
+				},
+				"price": {
+					"$comment": "How its rows are charged; the cost of a row is added in every case.",
+					"oneOf": [
+						{
+							"$comment": "The provider's list price, in US dollars for a million tokens of each kind.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "input", "cacheWrite", "cacheWriteHour", "cacheRead", "output"],
+							"properties": {
+								"kind": {
+									"const": "listed"
+								},
+								"input": {
+									"type": "number",
+									"minimum": 0
+								},
+								"cacheWrite": {
+									"type": "number",
+									"minimum": 0
+								},
+								"cacheWriteHour": {
+									"type": "number",
+									"minimum": 0
+								},
+								"cacheRead": {
+									"type": "number",
+									"minimum": 0
+								},
+								"output": {
+									"type": "number",
+									"minimum": 0
+								}
+							}
+						},
+						{
+							"$comment": "The Agent wrote down what each answer cost, and the rows' cost is that.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "recorded"
+								}
+							}
+						},
+						{
+							"$comment": "No price is known.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "unknown"
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		"project": {
+			"$comment": "Where conversations started: a repository, or a folder that is in none.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "path"],
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/name"
+				},
+				"path": {
+					"$comment": "The independent bindings bound it to 4,096 UTF-8 bytes.",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096,
+					"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+				}
+			}
+		},
+		"conversation": {
+			"$comment": "One conversation, or several whose rows were added up. One that went on with another account is here once for each.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["agent"],
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/agent"
+				},
+				"account": {
+					"$comment": "An index into accounts; absent when nothing says whose the conversation is.",
+					"type": "integer",
+					"minimum": 0
+				},
+				"project": {
+					"$comment": "An index into projects; absent when the records name no folder.",
+					"type": "integer",
+					"minimum": 0
+				},
+				"worktree": {
+					"$comment": "The linked worktree of the project it started in, by the name of its folder; absent for the repository's own checkout and for a folder that is in no repository.",
+					"$ref": "#/$defs/name"
+				},
+				"id": {
+					"$comment": "The Agent's id of the conversation; absent for several added up.",
+					"$ref": "#/$defs/name"
+				}
+			}
+		},
+		"rows": {
+			"$comment": "One value of each column for each row, ordered by time.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"minute",
+				"conversation",
+				"model",
+				"subagent",
+				"answers",
+				"input",
+				"cacheWrite",
+				"cacheWriteHour",
+				"cacheRead",
+				"output",
+				"reasoning",
+				"cost"
+			],
+			"properties": {
+				"minute": {
+					"$comment": "When the row begins, in minutes from 1970-01-01 00:00 on the clock that was asked for.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 4294967295
+					}
+				},
+				"conversation": {
+					"$comment": "An index into conversations.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"model": {
+					"$comment": "An index into models.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"subagent": {
+					"$comment": "1 for what sub-agents used, 0 for the conversation itself.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 1
+					}
+				},
+				"answers": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"input": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"cacheWrite": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"cacheWriteHour": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"cacheRead": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"output": {
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"reasoning": {
+					"$comment": "The part of output the model wrote for itself.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"cost": {
+					"$comment": "What the row costs beyond its tokens' list price, in millionths of a US dollar.",
+					"type": "array",
+					"maxItems": 60000,
+					"items": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				}
+			}
+		},
+		"limits": {
+			"$comment": "What a provider allows one account of an Agent, as the Agent was last told.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["account", "at", "windows"],
+			"properties": {
+				"account": {
+					"$comment": "An index into accounts.",
+					"type": "integer",
+					"minimum": 0
+				},
+				"plan": {
+					"$comment": "The provider's name of the plan.",
+					"$ref": "#/$defs/name"
+				},
+				"at": {
+					"$comment": "When the Agent was told.",
+					"$ref": "#/$defs/milliseconds"
+				},
+				"windows": {
+					"type": "array",
+					"maxItems": 16,
+					"items": {
+						"$comment": "One allowance that fills up and starts again.",
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["reached"],
+						"properties": {
+							"minutes": {
+								"$comment": "How long it lasts, in minutes: 300 for five hours, 10080 for a week.",
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 4294967295
+							},
+							"models": {
+								"$comment": "The models it is for, when it is not for all.",
+								"$ref": "#/$defs/name"
+							},
+							"used": {
+								"$comment": "How much of it is used, in hundredths of a percent; absent when nothing says so.",
+								"type": "integer",
+								"minimum": 0,
+								"maximum": 10000
+							},
+							"resetsAt": {
+								"$comment": "When it starts again.",
+								"$ref": "#/$defs/milliseconds"
+							},
+							"reached": {
+								"$comment": "The last times it was used up, oldest first.",
+								"type": "array",
+								"maxItems": 32,
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["at", "resetsAt"],
+									"properties": {
+										"at": {
+											"$comment": "When it was.",
+											"$ref": "#/$defs/milliseconds"
+										},
+										"resetsAt": {
+											"$comment": "When it started again after that.",
+											"$ref": "#/$defs/milliseconds"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"oneOf": [
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "action"],
+			"properties": {
+				"kind": {
+					"const": "workbench.usage"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"action": {
+					"$comment": "Asks machine: this computer, or another of the last result's machines.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "machine", "question"],
+					"properties": {
+						"kind": {
+							"const": "ask"
+						},
+						"machine": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+						},
+						"question": {
+							"$ref": "#/$defs/question"
+						}
+					}
+				}
+			}
+		},
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.usage.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machines", "answer"],
+							"properties": {
+								"kind": {
+									"const": "answered"
+								},
+								"machines": {
+									"$ref": "#/$defs/machines"
+								},
+								"answer": {
+									"$ref": "#/$defs/answer"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machines", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"machines": {
+									"$ref": "#/$defs/machines"
+								},
+								"reason": {
+									"$comment": "unavailable: the Session's Workbench is, or no answer of the machine came in time. unsupported: the Orchbee on the machine is too old, or its files service is missing.",
+									"enum": ["denied", "unavailable", "machine-unreachable", "unsupported"]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}

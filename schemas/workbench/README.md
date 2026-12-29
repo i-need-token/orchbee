@@ -204,8 +204,9 @@ running and show in every Client that lists the capability.
 A Panel holds exactly one content, and Panels only split a Tab: every file opens as a Tab of its
 own. A Panel holding a terminal spells it as every binding reads a Panel: `primaryPresentation` and
 `childPresentations`. Any other Panel spells its `content` instead, which is never a terminal: a
-`file`, a `web` page as [Web pages](#web-pages) states, or the `processes` page as
-[Page of ports and processes](#page-of-ports-and-processes) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
+`file`, a `web` page as [Web pages](#web-pages) states, the `processes` page as
+[Page of ports and processes](#page-of-ports-and-processes) states, or the `usage` page as
+[Usage page](#usage-page) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
 editors read, its `label`, the `machine` whose files it reads, which a move never changes, and the
 `path` of the one file it shows, when it shows one. It holds `editor`, `path` or both: one that
 [`tab.create-layout`](#identity-free-layout-materialization) placed by its path holds no `editor`
@@ -273,6 +274,16 @@ only to a Client whose `client-server` handshake answer lists `workbench-process
 `workbench-web-pages` reads one without its web pages. The
 [content corpus](v1/workbench-processes-content-conformance-v1.json) holds its cases for every
 binding.
+
+### Usage page
+
+A `usage` content is the page of what the Agents on the Session's machines used. It holds only its
+`contentId`, unique among every Presentation and content identity. What the page shows is never
+published here: a window asks for it with [`workbench.usage`](#session-usage-reads) while it shows
+the page. A Server sends the content only to a Client whose `client-server` handshake answer lists
+`workbench-usage`; one that lists `workbench-areas` without it reads each Workspace without the page,
+as a Client without `workbench-web-pages` reads one without its web pages. The
+[content corpus](v1/workbench-usage-content-conformance-v1.json) holds its cases for every binding.
 
 ### Workspace display order
 
@@ -1062,6 +1073,14 @@ A Client sends these commands only to a Server whose `client-server` handshake a
 The [command corpus](v1/workbench-command-processes-conformance-v1.json) holds their cases for every
 binding.
 
+## Command of the usage page
+
+`content.usage.open` shows the usage page of `workspaceId`, where and as `content.processes.open`
+shows its page, `raised` included. `usage-content-opened` names the page's Panel, with
+`existing: true` for the page that was there. A Client sends it only to a Server whose
+`client-server` handshake answer lists `workbench-usage`. The
+[command corpus](v1/workbench-command-usage-conformance-v1.json) holds its cases for every binding.
+
 ## Workspace metadata
 
 [`workbench-workspace-metadata.schema.json`](v1/workbench-workspace-metadata.schema.json) defines `workbench.workspace-metadata` and its result, OBWP kinds 31/32. Read accepts 0–8 ordered unique Workspace IDs; Report accepts 1–16 unique token patches with optional uint64 sequence and bounded TTL. Results have a separate 128 KiB pre-allocation cap; requests retain the 16 KiB intent cap. The [shared corpus](v1/workbench-workspace-metadata-conformance-v1.json) checks both language bindings. Bindings additionally enforce uint64 range, unique result identities and encoded byte limits; raw Rust decoding rejects duplicate token keys. The [owning model](../../apps/orchbee/docs/windows-workspace-metadata.md) defines permission, expiry, capacity and query consistency.
@@ -1197,10 +1216,12 @@ Split orientation, with no caller-provided identities or bindings. A `file` leaf
 optionally its `url`, and opens in the Default profile; a Client sends one only to a Server that
 lists `workbench-web-pages`, which refuses a template holding a page as `content.web.open` refuses
 a page: `url-invalid`, `resource-limit` and `agent-pages-disabled`. A `processes` leaf names its
-`view`; a Client sends one only to a Server that lists `workbench-processes`. The
+`view`; a Client sends one only to a Server that lists `workbench-processes`. A `usage` leaf names
+nothing more; a Client sends one only to a Server that lists `workbench-usage`. The
 [Area command corpus](v1/workbench-command-areas-conformance-v1.json), the
-[web page command corpus](v1/workbench-command-web-pages-conformance-v1.json) and the
-[processes command corpus](v1/workbench-command-processes-conformance-v1.json) hold their cases. Rust
+[web page command corpus](v1/workbench-command-web-pages-conformance-v1.json), the
+[processes command corpus](v1/workbench-command-processes-conformance-v1.json) and the
+[usage command corpus](v1/workbench-command-usage-conformance-v1.json) hold their cases. Rust
 and TypeScript enforce 24 leaves of any content, 16 levels and 16 children per terminal leaf in
 addition to the closed JSON structure. The whole
 command is bounded to 1 MiB; other commands retain their individual limits even though the shared
@@ -2052,6 +2073,53 @@ and the two image types against the schema and both bindings; an invalid case's 
 whether the schema refuses it or the bindings alone. The
 [Server](../../apps/orchbee-server/docs/workbench-checkpoint.md#record-of-icon-choices) owns the
 choices and their record.
+
+## Session usage reads
+
+[`workbench-usage.schema.json`](v1/workbench-usage.schema.json) owns `workbench.usage` and its
+`.result`, OBWP kinds 99/100: what the Agents on a machine used, as the machine's `orchbee-files`
+reads it from the records those Agents keep there. A Client sends it only to a Server whose
+`client-server` answer lists `workbench-usage`. Its one `action`, `ask`, puts one `question` to one
+`machine`, so a slow machine holds up only its own answer. It opens no stream and changes nothing.
+
+`report` asks for the table of all use, its times by the clock that `offsets` describes: each says
+from which instant, in Unix seconds, local time is how many minutes east of UTC, and the first also
+holds for all time before it. A Client that names the `version` it has as `known` is answered
+`unchanged` while the report is still that one. `titles` asks for the titles of up to 128
+conversations of one Agent, answered in the order asked, null for one without a title: the report
+names a conversation only by the Agent's own id. Nothing a person or an Agent wrote is in either
+answer but those titles.
+
+A report's `rows` hold one array for each column, all of the same length and in the order of
+`minute`, which counts local minutes from 1970-01-01. A row is what one conversation used of one
+model in five minutes, or in a whole hour before `fineFrom`, by itself or, with `subagent` 1, by its
+sub-agents, and names its `conversation` and its `model` by their place in those lists. A model's
+`price` says how its rows are charged: `listed` rates in US dollars for a million tokens, `recorded`
+where the Agent wrote down the cost itself, or `unknown`; a row's own `cost`, in millionths of a
+dollar, is added in every case.
+
+`accounts` are those the Agents on the machine were signed in to. An `id` is the same on every
+machine and stands for the account itself; without one, all that is known is the folder of the
+Agent's own files, the `name`, which on another machine may belong to somebody else. A conversation
+names its `account` by the place in that list, or none where several could be the one, and is listed
+once for each account it was continued with.
+
+`progress` says how much of the records is read while some are not, `unread` how many could not be
+read, and `missing` which Agents had deleted records before anybody counted them, and from when on
+all are there. `limits` are what each account's provider still allows, as its Agent was last told.
+How much of a window is `used` is absent where nothing says so. `reached` lists when it was used up,
+now and in earlier rounds, and when it started again, so that a Client, which knows what the account
+used on every machine, can work out the share of a round of which nothing was told.
+
+`answered` and `failed` both list the `machines` a Client can ask now, this computer first, then
+every machine that runs a terminal of the Session, so a page that asks this computer learns whom
+else to ask. A failure is `denied`; `unavailable`, when no usable answer came in time;
+`machine-unreachable`; or `unsupported`, where the machine has no `orchbee-files` of the Server's
+build. Rust and TypeScript enforce in addition to JSON Schema that the columns are of one length,
+that every index names an entry, that an answer fits its question, and the byte bounds of its texts.
+A request is bounded to 128 KiB, for the longest ids of 128 conversations, and a result to 64 KiB
+over the 6 MiB of an answer. The [shared corpus](v1/workbench-usage-conformance-v1.json) holds the
+cases for every binding.
 
 ## Workspace idle reads
 

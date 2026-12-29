@@ -68,6 +68,8 @@ export { enUSSourceControlMessages } from './source-control';
 export type { SourceControlMessageId } from './source-control';
 export { enUSTerminalSettingsMessages } from './terminal-settings';
 export type { TerminalSettingsMessageId } from './terminal-settings';
+export { enUSUsagePageMessages } from './usage-page';
+export type { UsagePageMessageId } from './usage-page';
 export { enUSWebPagesMessages } from './web-pages';
 export type { WebPagesMessageId } from './web-pages';
 export { enUSWorkbenchMessages } from './workbench';

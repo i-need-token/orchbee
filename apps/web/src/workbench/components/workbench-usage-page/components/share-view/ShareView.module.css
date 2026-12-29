@@ -1,0 +1,67 @@
+/*
+ * The picture is as large as both sides of the page allow, in whole pixels so that it stays sharp, and
+ * the choices are as wide as it.
+ */
+.root {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	container-type: size;
+	margin: var(--ob-ref-space-6);
+}
+
+.stage {
+	display: flex;
+	width: round(
+		down,
+		min(100cqw, calc((100cqh - var(--ob-ref-space-12)) * 1.5), var(--ob-ref-breakpoint-lg)),
+		var(--ob-ref-border-width-default)
+	);
+	flex: none;
+	flex-direction: column;
+	gap: var(--ob-ref-space-4);
+}
+
+.picture {
+	display: block;
+	width: 100%;
+	aspect-ratio: 3 / 2;
+	border-radius: var(--ob-ref-radius-lg);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+}
+
+/* Never seen: the picture takes its colors and its typeface from here. */
+.inks {
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-heading);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.muted {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.line {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.layer {
+	composes: layer from '../trend-chart/components/trend-figure/TrendFigure.module.css';
+}
+
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+}
+
+.said {
+	min-width: 0;
+	flex: 1;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: end;
+}

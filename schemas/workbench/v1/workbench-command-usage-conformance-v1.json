@@ -1,0 +1,196 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "usage-open",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.usage.open",
+					"workspaceId": "00000000000000000000000000000003"
+				}
+			}
+		},
+		{
+			"name": "usage-open-raised",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.usage.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"raised": true
+				}
+			}
+		},
+		{
+			"name": "layout-usage",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "usage"
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "usage-opened",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "usage-content-opened",
+					"revision": "8",
+					"contentId": "0000000000000000000000000000000a",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006"
+				}
+			}
+		},
+		{
+			"name": "usage-opened-existing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "usage-content-opened",
+					"revision": "8",
+					"contentId": "0000000000000000000000000000000a",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"existing": true
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "usage-open-with-view",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.usage.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"view": "ports"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "usage-open-null-raised",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.usage.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"raised": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-usage-with-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "usage",
+								"machine": "local"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "usage-opened-without-panel",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "usage-content-opened",
+					"revision": "8",
+					"contentId": "0000000000000000000000000000000a",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005"
+				}
+			},
+			"boundary": "schema"
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

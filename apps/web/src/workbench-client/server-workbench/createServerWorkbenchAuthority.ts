@@ -20,6 +20,7 @@ import type {
 	WorkbenchNavigationIcons,
 	WorkbenchProcesses,
 	WorkbenchProjectCreationReceipt,
+	WorkbenchUsage,
 } from '../../workbench';
 import type {
 	UserLaunchProfileCatalog,
@@ -106,6 +107,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly processes?: WorkbenchProcesses | undefined;
 	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
 	readonly navigationIcons?: WorkbenchNavigationIcons | undefined;
+	/** What the Agents used on each machine, where the Session asks the machines for it. */
+	readonly usage?: WorkbenchUsage | undefined;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** Absent where the Session does not act on its Agents' screens for the person. */
@@ -437,6 +440,7 @@ export function createServerWorkbenchAuthority({
 	session,
 	storeTerminalFile,
 	terminalStopped,
+	usage,
 	worktreeRemovalFacts = false,
 	worktreesPath = false,
 }: ServerWorkbenchAuthorityOptions): WorkbenchAuthority {
@@ -514,6 +518,7 @@ export function createServerWorkbenchAuthority({
 			: { webContents: createServerWebContents(session, pagesConfirmingLeave) }),
 		...(processes === undefined ? {} : { processes }),
 		...(navigationIcons === undefined ? {} : { navigationIcons }),
+		...(usage === undefined ? {} : { usage }),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(startAgentInTerminal === undefined ? {} : { startAgentInTerminal }),

@@ -1,0 +1,2467 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "ask-report",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": -1,
+								"minutes": 1080
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "ask-report-again",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": 0,
+								"minutes": -300
+							},
+							{
+								"from": 1772953200,
+								"minutes": -240
+							}
+						],
+						"known": "7f3a-41"
+					}
+				}
+			}
+		},
+		{
+			"name": "ask-titles",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "titles",
+						"agent": "claude",
+						"ids": ["0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111", "b"]
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-report",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 2,
+							"missing": [
+								{
+									"agent": "claude",
+									"before": 1763856000000
+								}
+							],
+							"priced": "2026-12-23",
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"multiple": 2.5,
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								},
+								{
+									"id": "claude-haiku-5-5",
+									"long": true,
+									"price": {
+										"kind": "recorded"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "flex",
+									"price": {
+										"kind": "unknown"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "ultrafast",
+									"price": {
+										"kind": "unknown"
+									}
+								}
+							],
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								},
+								{
+									"agent": "codex",
+									"name": ".codex"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"worktree": "fix-login",
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								},
+								{
+									"agent": "codex",
+									"account": 1
+								},
+								{
+									"agent": "codex",
+									"id": "c-of-nobody"
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000, 29701440],
+								"conversation": [0, 0, 1],
+								"model": [0, 1, 2],
+								"subagent": [0, 1, 0],
+								"answers": [12, 3, 1],
+								"input": [1200, 40, 9000],
+								"cacheWrite": [50000, 0, 0],
+								"cacheWriteHour": [0, 800, 0],
+								"cacheRead": [9007199254740991, 0, 64000],
+								"output": [4100, 20, 700],
+								"reasoning": [900, 0, 512],
+								"cost": [10000, 0, 250000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"models": "Opus",
+											"used": 10000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 3100,
+											"resetsAt": 1766900000000,
+											"reached": [
+												{
+													"at": 1765900000000,
+													"resetsAt": 1766200000000
+												},
+												{
+													"at": 1766490000000,
+													"resetsAt": 1766790000000
+												}
+											]
+										},
+										{
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-report-still-reading",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"models": [],
+							"projects": [],
+							"accounts": [],
+							"conversations": [],
+							"fineFrom": 0,
+							"rows": {
+								"minute": [],
+								"conversation": [],
+								"model": [],
+								"subagent": [],
+								"answers": [],
+								"input": [],
+								"cacheWrite": [],
+								"cacheWriteHour": [],
+								"cacheRead": [],
+								"output": [],
+								"reasoning": [],
+								"cost": []
+							},
+							"limits": [],
+							"progress": {
+								"read": 1024,
+								"total": 24000000000
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-unchanged",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "unchanged"
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-titles",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "titles",
+						"titles": ["修复登录页面", null]
+					}
+				}
+			}
+		},
+		{
+			"name": "failed-denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"machines": [],
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "failed-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"reason": "unavailable"
+				}
+			}
+		},
+		{
+			"name": "failed-machine-unreachable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"reason": "machine-unreachable"
+				}
+			}
+		},
+		{
+			"name": "failed-unsupported",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"reason": "unsupported"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "ask-without-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"question": {
+						"kind": "titles",
+						"agent": "claude",
+						"ids": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-machine-by-name",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "laptop",
+					"question": {
+						"kind": "titles",
+						"agent": "claude",
+						"ids": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-report-without-offsets",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-report-offset-past-the-farthest-zone",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": 0,
+								"minutes": 1081
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-report-offsets-out-of-order",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": 1772953200,
+								"minutes": -240
+							},
+							{
+								"from": 0,
+								"minutes": -300
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "ask-report-known-empty",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": 0,
+								"minutes": 0
+							}
+						],
+						"known": ""
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-titles-break",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "titles",
+						"agent": "claude",
+						"ids": ["a\nb"]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-report-offset-over-safe-integer",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "report",
+						"offsets": [
+							{
+								"from": 9007199254740992,
+								"minutes": 0
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-progress-over-safe-integer",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							],
+							"progress": {
+								"read": 0,
+								"total": 9007199254740992
+							}
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-model-of-unknown-speed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "turbo",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-price-negative",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": -1,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-priced-no-day",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-conversation-of-no-project",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 1,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-conversation-of-no-account",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 9,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-limits-of-no-account",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 9,
+									"at": 1766500000000,
+									"windows": []
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-row-of-no-conversation",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 1],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-row-of-no-model",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 1],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-columns-of-two-lengths",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-minutes-out-of-order",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29699940],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "report-subagent-of-two",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 2],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-count-over-safe-integer",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740992, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-count-fraction",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1.5, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-without-column",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-window-over-used-up",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 0,
+							"missing": [],
+							"priced": "2026-12-23",
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								}
+							],
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000],
+								"conversation": [0, 0],
+								"model": [0, 0],
+								"subagent": [0, 0],
+								"answers": [12, 12],
+								"input": [1200, 1200],
+								"cacheWrite": [50000, 50000],
+								"cacheWriteHour": [0, 0],
+								"cacheRead": [9007199254740991, 9007199254740991],
+								"output": [4100, 4100],
+								"reasoning": [900, 900],
+								"cost": [10000, 10000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 10001,
+											"resetsAt": 1766510000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-model-at-no-multiple",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 2,
+							"missing": [
+								{
+									"agent": "claude",
+									"before": 1763856000000
+								}
+							],
+							"priced": "2026-12-23",
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"multiple": 0,
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								},
+								{
+									"id": "claude-haiku-5-5",
+									"long": true,
+									"price": {
+										"kind": "recorded"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "flex",
+									"price": {
+										"kind": "unknown"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "ultrafast",
+									"price": {
+										"kind": "unknown"
+									}
+								}
+							],
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"worktree": "fix-login",
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								},
+								{
+									"agent": "codex"
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000, 29701440],
+								"conversation": [0, 0, 1],
+								"model": [0, 1, 2],
+								"subagent": [0, 1, 0],
+								"answers": [12, 3, 1],
+								"input": [1200, 40, 9000],
+								"cacheWrite": [50000, 0, 0],
+								"cacheWriteHour": [0, 800, 0],
+								"cacheRead": [9007199254740991, 0, 64000],
+								"output": [4100, 20, 700],
+								"reasoning": [900, 0, 512],
+								"cost": [10000, 0, 250000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"models": "Opus",
+											"used": 10000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 3100,
+											"resetsAt": 1766900000000,
+											"reached": [
+												{
+													"at": 1765900000000,
+													"resetsAt": 1766200000000
+												},
+												{
+													"at": 1766490000000,
+													"resetsAt": 1766790000000
+												}
+											]
+										},
+										{
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-reached-before-1970",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 2,
+							"missing": [
+								{
+									"agent": "claude",
+									"before": 1763856000000
+								}
+							],
+							"priced": "2026-12-23",
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"multiple": 2.5,
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								},
+								{
+									"id": "claude-haiku-5-5",
+									"long": true,
+									"price": {
+										"kind": "recorded"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "flex",
+									"price": {
+										"kind": "unknown"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "ultrafast",
+									"price": {
+										"kind": "unknown"
+									}
+								}
+							],
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"worktree": "fix-login",
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								},
+								{
+									"agent": "codex"
+								}
+							],
+							"fineFrom": 29700060,
+							"rows": {
+								"minute": [29700000, 29700000, 29701440],
+								"conversation": [0, 0, 1],
+								"model": [0, 1, 2],
+								"subagent": [0, 1, 0],
+								"answers": [12, 3, 1],
+								"input": [1200, 40, 9000],
+								"cacheWrite": [50000, 0, 0],
+								"cacheWriteHour": [0, 800, 0],
+								"cacheRead": [9007199254740991, 0, 64000],
+								"output": [4100, 20, 700],
+								"reasoning": [900, 0, 512],
+								"cost": [10000, 0, 250000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"models": "Opus",
+											"used": 10000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 3100,
+											"resetsAt": 1766900000000,
+											"reached": [
+												{
+													"at": -1,
+													"resetsAt": 0
+												}
+											]
+										},
+										{
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "report-without-fine-minutes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "report",
+						"report": {
+							"version": "7f3a-41",
+							"unread": 2,
+							"missing": [
+								{
+									"agent": "claude",
+									"before": 1763856000000
+								}
+							],
+							"priced": "2026-12-23",
+							"models": [
+								{
+									"id": "claude-opus-5-5",
+									"speed": "fast",
+									"multiple": 2.5,
+									"price": {
+										"kind": "listed",
+										"input": 9.5,
+										"cacheWrite": 11.875,
+										"cacheWriteHour": 19.5,
+										"cacheRead": 0.95,
+										"output": 47.5
+									}
+								},
+								{
+									"id": "claude-haiku-5-5",
+									"long": true,
+									"price": {
+										"kind": "recorded"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "flex",
+									"price": {
+										"kind": "unknown"
+									}
+								},
+								{
+									"id": "some-model",
+									"speed": "ultrafast",
+									"price": {
+										"kind": "unknown"
+									}
+								}
+							],
+							"projects": [
+								{
+									"name": "orchbee",
+									"path": "/src/orchbee"
+								}
+							],
+							"accounts": [
+								{
+									"agent": "claude",
+									"id": "5b2f9c0d1e7a4836",
+									"name": ".claude-work"
+								}
+							],
+							"conversations": [
+								{
+									"agent": "claude",
+									"account": 0,
+									"project": 0,
+									"worktree": "fix-login",
+									"id": "0b9bd6c1-5c36-4c0e-9f3f-3f2f0c4fd111"
+								},
+								{
+									"agent": "codex"
+								}
+							],
+							"rows": {
+								"minute": [29700000, 29700000, 29701440],
+								"conversation": [0, 0, 1],
+								"model": [0, 1, 2],
+								"subagent": [0, 1, 0],
+								"answers": [12, 3, 1],
+								"input": [1200, 40, 9000],
+								"cacheWrite": [50000, 0, 0],
+								"cacheWriteHour": [0, 800, 0],
+								"cacheRead": [9007199254740991, 0, 64000],
+								"output": [4100, 20, 700],
+								"reasoning": [900, 0, 512],
+								"cost": [10000, 0, 250000]
+							},
+							"limits": [
+								{
+									"account": 0,
+									"plan": "max",
+									"at": 1766500000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 4250,
+											"resetsAt": 1766510000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"models": "Opus",
+											"used": 10000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 3100,
+											"resetsAt": 1766900000000,
+											"reached": [
+												{
+													"at": 1765900000000,
+													"resetsAt": 1766200000000
+												},
+												{
+													"at": 1766490000000,
+													"resetsAt": 1766790000000
+												}
+											]
+										},
+										{
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "title-over-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "titles",
+						"titles": [
+							"题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题题"
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "title-empty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "titles",
+						"titles": [""]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "answered-without-machines",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"answer": {
+						"kind": "unchanged"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "failed-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"reason": "gone"
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

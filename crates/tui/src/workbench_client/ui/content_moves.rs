@@ -11,7 +11,6 @@ use crate::client_view::ClientActionDisposition;
 use crate::localization::{ContentMoveLabel, MenuUnavailable};
 use crate::tui_hit_map::{DrawnPanelTitle, DropDestination};
 use crate::workbench_client::mailbox::MutationAdmissionError;
-use crate::workbench_projection::ClientContent;
 use crate::workbench_state::{
     AreaRequest, ContentDestination, DrawnContentTarget, PanelPlace, WorkbenchClientState,
 };
@@ -78,14 +77,7 @@ impl WorkbenchClientUi {
         let position = panel.content_position(&drawn.content)?;
         let locale = self.authored_locale();
         let view = self.view();
-        let title = match panel.contents().get(position)? {
-            ClientContent::Terminal(terminal) => view
-                .presentation_label(panel, terminal.primary(), locale)
-                .into_owned(),
-            ClientContent::File(file) => file.label().to_owned(),
-            ClientContent::Web(page) => page.label().to_owned(),
-            ClientContent::Processes(_) => locale.processes_page_name().to_owned(),
-        };
+        let title = view.shown_name(panel, panel.contents().get(position)?.shown(), locale);
         let label = |row| locale.content_move_label(row).to_owned();
         let mut rows = vec![
             (ContentMove::NewTab, label(ContentMoveLabel::NewTab)),

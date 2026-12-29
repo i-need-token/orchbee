@@ -630,6 +630,12 @@
 										},
 										{
 											"$ref": "#/$defs/export/$defs/web"
+										},
+										{
+											"$ref": "#/$defs/export/$defs/processes"
+										},
+										{
+											"$ref": "#/$defs/export/$defs/usage"
 										}
 									]
 								}
@@ -706,6 +712,29 @@
 						},
 						"machine": {
 							"$ref": "#/$defs/export/$defs/machine"
+						}
+					}
+				},
+				"processes": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "view"],
+					"properties": {
+						"kind": {
+							"const": "processes"
+						},
+						"view": {
+							"enum": ["ports", "processes"]
+						}
+					}
+				},
+				"usage": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "usage"
 						}
 					}
 				},

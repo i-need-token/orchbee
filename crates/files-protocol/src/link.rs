@@ -9,7 +9,7 @@ use std::{
     io::{self, Read, Write},
 };
 
-use crate::{CallId, ConnectionId, LaneId, LinkToken, WorkspaceId};
+use crate::{CallId, ConnectionId, LaneId, LinkToken, UsageQuestion, WorkspaceId};
 
 /// The link's frame magic.
 pub const LINK_MAGIC: [u8; 4] = *b"OBFL";
@@ -27,6 +27,8 @@ pub const MAXIMUM_ROOT_BYTES: usize = 4096;
 pub const MAXIMUM_RUN_PROCESSES: usize = 32;
 /// The longest last answer an [`LinkMessage::Answered`] carries, in UTF-8 bytes.
 pub const MAXIMUM_ANSWER_BYTES: usize = 64 * 1024;
+/// The most bytes of an answer one [`LinkMessage::Used`] carries.
+pub const MAXIMUM_USED_BYTES: usize = MAXIMUM_LINK_PAYLOAD_BYTES - 9;
 
 const HEADER_BYTES: usize = 12;
 const COMMIT_BYTES: usize = 20;
@@ -50,6 +52,8 @@ const DRAIN: u16 = 12;
 const ACTIVITY: u16 = 13;
 const ANSWER: u16 = 14;
 const ANSWERED: u16 = 15;
+const USAGE: u16 = 16;
+const USED: u16 = 17;
 
 /// Which end sent a frame. Each kind has one sender; a frame from the other end is malformed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -341,6 +345,23 @@ pub enum LinkMessage {
         /// What was found.
         answer: RunAnswer,
     },
+    /// Server → Files: a question about what the machine's Agents used.
+    Usage {
+        /// The Server's number for this ask, one of its calls'.
+        call: CallId,
+        /// The question, within its bounds.
+        question: UsageQuestion,
+    },
+    /// Files → Server: the next part of the answer to such a question, the JSON of a
+    /// [`UsageAnswer`](crate::UsageAnswer).
+    Used {
+        /// The ask.
+        call: CallId,
+        /// Whether the answer is whole with it, which ends the ask.
+        last: bool,
+        /// The part, at most [`MAXIMUM_USED_BYTES`].
+        part: Vec<u8>,
+    },
 }
 
 impl LinkMessage {
@@ -352,7 +373,8 @@ impl LinkMessage {
             | Self::Frame(_)
             | Self::Close { .. }
             | Self::Activity { .. }
-            | Self::Answered { .. } => LinkSide::Files,
+            | Self::Answered { .. }
+            | Self::Used { .. } => LinkSide::Files,
             Self::Admitted
             | Self::Refused(_)
             | Self::Request(_)
@@ -362,7 +384,8 @@ impl LinkMessage {
             | Self::LaneClosed { .. }
             | Self::AgentSettled { .. }
             | Self::Drain(_)
-            | Self::Answer { .. } => LinkSide::Server,
+            | Self::Answer { .. }
+            | Self::Usage { .. } => LinkSide::Server,
         }
     }
 }
@@ -410,7 +433,8 @@ impl From<LinkError> for io::Error {
 /// # Errors
 ///
 /// [`LinkError::InvalidLength`] for a record that is empty or does not fit one frame, a root that is
-/// empty or longer than [`MAXIMUM_ROOT_BYTES`], or an Agent run or answer outside its bounds.
+/// empty or longer than [`MAXIMUM_ROOT_BYTES`], or an Agent run or answer outside its bounds;
+/// [`LinkError::InvalidBody`] for a question outside its bounds.
 pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> {
     let mut body = Vec::new();
     let kind = match message {
@@ -541,6 +565,20 @@ pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> 
                 }
             }
             ANSWERED
+        }
+        LinkMessage::Usage { call, question } => {
+            if !question.valid() {
+                return Err(LinkError::InvalidBody);
+            }
+            body.extend_from_slice(&call.get().to_be_bytes());
+            serde_json::to_writer(&mut body, question).map_err(|_| LinkError::InvalidBody)?;
+            USAGE
+        }
+        LinkMessage::Used { call, last, part } => {
+            body.extend_from_slice(&call.get().to_be_bytes());
+            body.push(u8::from(*last));
+            body.extend_from_slice(part);
+            USED
         }
     };
     if body.len() > MAXIMUM_LINK_PAYLOAD_BYTES {
@@ -676,6 +714,8 @@ fn admit_header(header: &[u8], sender: LinkSide) -> Result<(u16, usize), LinkErr
                     + MAXIMUM_ROOT_BYTES,
         ),
         ANSWERED => (LinkSide::Files, 9..=9 + 8 + MAXIMUM_ANSWER_BYTES),
+        USAGE => (LinkSide::Server, 8 + 1..=MAXIMUM_LINK_PAYLOAD_BYTES),
+        USED => (LinkSide::Files, 9..=9 + MAXIMUM_USED_BYTES),
         _ => return Err(LinkError::UnexpectedKind),
     };
     if expected != sender {
@@ -818,6 +858,22 @@ fn decode_body(kind: u16, body: &[u8]) -> Result<LinkMessage, LinkError> {
                 }
                 _ => return Err(LinkError::InvalidBody),
             },
+        },
+        USAGE => LinkMessage::Usage {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            question: serde_json::from_slice(reader.rest())
+                .ok()
+                .filter(UsageQuestion::valid)
+                .ok_or(LinkError::InvalidBody)?,
+        },
+        USED => LinkMessage::Used {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            last: match reader.byte()? {
+                0 => false,
+                1 => true,
+                _ => return Err(LinkError::InvalidBody),
+            },
+            part: reader.rest().to_vec(),
         },
         _ => return Err(LinkError::UnexpectedKind),
     };

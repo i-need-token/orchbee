@@ -96,7 +96,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     tab_id: landing_tab,
                     panel_id: landing_panel,
                 }
-                | WorkbenchAreaCommandCommit::ProcessesOpened {
+                | WorkbenchAreaCommandCommit::PageOpened {
                     revision,
                     terminal_context_id: landing_context,
                     tab_id: landing_tab,

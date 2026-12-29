@@ -3,7 +3,8 @@
 //! it, states each Workspace's scope from the Session's Navigation, passes on each Agent
 //! completion, and drains the process after ten idle minutes or when the Session stops. Each
 //! machine whose Workspaces it serves has a bar of its own, whose process runs on that machine. The
-//! Server's own asks for an Agent run's last answer take the same way.
+//! Server's own asks, for an Agent run's last answer and for what a machine's Agents used, take the
+//! same way.
 
 mod answers;
 mod bars;
@@ -126,6 +127,9 @@ struct State {
     pending: VecDeque<Call>,
     /// The Server's own asks that wait for a start.
     asks: Vec<Ask>,
+    /// Whether the last start found no `orchbee-files` of this build on the machine, which the
+    /// Server's own asks hear.
+    absent: bool,
     /// Calls a start took from `pending` that are not on the link yet.
     flushing: HashSet<CallId>,
     /// Calls of `flushing` whose Client closed their stream meanwhile.
@@ -170,6 +174,7 @@ impl FileBar {
                 lifecycle: Lifecycle::new(),
                 pending: VecDeque::new(),
                 asks: Vec::new(),
+                absent: false,
                 flushing: HashSet::new(),
                 cancelled: HashSet::new(),
                 link: None,
@@ -461,16 +466,20 @@ impl FileBar {
             Placement::Local => ((self.host.worker)(), None),
             Placement::Node { reach, tunnel } => (reach(), Some(&**tunnel)),
         };
+        let mut absent = false;
         let launched = match &worker {
             None => Err(StartFailure::NoWorker),
             Some(worker) => {
                 self.lock().generation = Some(worker.generation());
                 launch::launch(&self.runtime_directory, worker, tunnel).map_err(|error| {
+                    absent = !matches!(error, launch::LaunchError::Failed(_));
                     let (stage, failure) = match error {
                         launch::LaunchError::BuildMismatch => {
                             ("build-mismatch", StartFailure::BuildMismatch)
                         }
-                        launch::LaunchError::Failed(stage) => (stage, StartFailure::Crashed),
+                        launch::LaunchError::Absent(stage) | launch::LaunchError::Failed(stage) => {
+                            (stage, StartFailure::Crashed)
+                        }
                     };
                     log(LogLevel::Warning, "file-bar-start-failed", "stage", stage);
                     failure
@@ -496,6 +505,7 @@ impl FileBar {
         });
         let now = Instant::now();
         let mut state = self.lock();
+        state.absent = absent;
         let mut left = None;
         let refusal = match link {
             Ok(link) if state.lifecycle.started(now, id) => {
@@ -534,8 +544,11 @@ impl FileBar {
             Err(failure) => state.lifecycle.start_failed(now, failure),
         };
         let pending = std::mem::take(&mut state.pending);
-        state.asks.clear();
+        let asks = std::mem::take(&mut state.asks);
         drop(state);
+        for ask in asks {
+            ask.unanswered(absent);
+        }
         if refusal == Refusal::CrashedRepeatedly {
             log(
                 LogLevel::Error,

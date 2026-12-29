@@ -122,16 +122,25 @@ export interface PanelProcessesContent {
 	readonly view: WorkbenchProcessesView;
 }
 
+/** The page of what the Agents used on every machine. */
+export interface PanelUsageContent {
+	readonly contentId: string;
+	readonly kind: 'usage';
+	/** The page's name, in the person's language. */
+	readonly title: string;
+}
+
 export type PanelContent =
 	| PanelFileContent
 	| PanelProcessesContent
 	| PanelTerminalContent
+	| PanelUsageContent
 	| PanelWebContent;
 
 export interface PanelLeaf {
 	/**
 	 * What the Panel holds, as every Client shares it: a terminal with its children, a file, a web page,
-	 * or the page of ports and processes.
+	 * the page of ports and processes, or the usage page.
 	 */
 	readonly content: PanelContent;
 	readonly id: string;

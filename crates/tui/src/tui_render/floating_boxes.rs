@@ -79,8 +79,8 @@ pub(super) enum LeafShows<'a> {
     /// The name of what it shows, and that it is not shown live because the Server had no room
     /// for its viewer.
     NotLive(String),
-    /// The page of ports and processes, which draws and acts as in the focused Area.
-    Processes(super::processes_page::Shows<'a>),
+    /// A page, which draws and acts as in the focused Area.
+    Page(super::panel_page::PanelPage<'a>),
 }
 
 /// Paints `companion` over what lies beneath it. A box hides the presses on what it covers. The
@@ -93,7 +93,7 @@ pub(super) fn paint_companion(
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
-    pages: &mut super::processes_page::Painted,
+    pages: &mut super::page_parts::Painted,
 ) -> Vec<ReadOnlyTarget> {
     let rects = companion.place.rects();
     if let CompanionPlace::Box(area) = companion.place {
@@ -253,9 +253,7 @@ pub(super) fn paint_companion(
                 paint_name(frame, content, name, theme);
                 paint_reason(frame, content, locale.not_shown_live(), theme);
             }
-            LeafShows::Processes(shows) => {
-                super::processes_page::render(frame, leaf.area.leaf, shows, theme, hits, pages);
-            }
+            LeafShows::Page(page) => page.render(frame, leaf.area.leaf, theme, hits, pages),
         }
         hits.record_interaction(
             HitLayer::Foreground,

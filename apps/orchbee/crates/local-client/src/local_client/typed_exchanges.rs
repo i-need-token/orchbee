@@ -59,8 +59,8 @@ use orchbee_workbench_protocol::{
     PaneGraphicsResult, PanelAgentRequest, PanelAgentResult, PanelMetadataRequest,
     PanelMetadataResult, PluginRequest, PluginResult, ProcessesRequest, ProcessesResult,
     PublicationReadIntent, SemanticEventsRequest, SemanticEventsResult, SnapshotReadIntent,
-    TerminalRuntimeRequest, TerminalRuntimeResult, WindowTitleRequest, WindowTitleResult,
-    WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
+    TerminalRuntimeRequest, TerminalRuntimeResult, UsageRequest, UsageResult, WindowTitleRequest,
+    WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
     WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
     WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchPublicationResult,
     WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
@@ -542,6 +542,16 @@ impl LocalClient {
         wake: Option<LocalIo<'_>>,
     ) -> Result<ProcessesResult, ProcessesExchangeError> {
         self.exchanges(wake).processes_before(request, deadline)
+    }
+
+    /// Runs `Exchanges::usage` over this client, with `wake` joined to every wait.
+    pub fn usage(
+        &mut self,
+        request: UsageRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<UsageResult, MetadataExchangeError> {
+        self.exchanges(wake).usage(request, deadline)
     }
 
     /// Runs `Exchanges::page_operation` over this client, with `wake` joined to every wait.

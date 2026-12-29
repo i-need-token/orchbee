@@ -1,7 +1,7 @@
 //! Named themes take every role from the shipped theme crate's resolver; no renderer owns colors.
 use super::{
-    Color, ColorLevel, DestructiveRest, GlyphSet, MachinePalette, Modifier, Polarity, RoleStyles,
-    SelectionAccents, Style, TabGroupPalette, TerminalColorSource, Theme,
+    Color, ColorLevel, DataPalette, DestructiveRest, GlyphSet, MachinePalette, Modifier, Polarity,
+    RoleStyles, SelectionAccents, Style, TabGroupPalette, TerminalColorSource, Theme,
 };
 use orchbee_color_themes::{Rgb, Roles};
 use ratatui::widgets::BorderType;
@@ -168,6 +168,17 @@ impl Theme {
                 group_channels(roles.tab_groups),
                 group_channels(roles.selection.tab_groups),
                 channels(roles.surface_strip),
+            ),
+            data: DataPalette::named(
+                channels(roles.text_primary),
+                [
+                    roles.tab_groups.blue,
+                    roles.tab_groups.orange,
+                    roles.tab_groups.pink,
+                    roles.tab_groups.green,
+                ]
+                .map(channels),
+                channels(roles.surface_canvas),
             ),
             machines: Some(MachinePalette {
                 rest: roles.machines.map(rgb),

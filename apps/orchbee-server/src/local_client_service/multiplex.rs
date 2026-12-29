@@ -1,11 +1,12 @@
 //! Three-thread admitted carrier: bounded input, one dispatch/output owner, one owner of reads
-//! that wait on a Worker job, and event wakeups. A file's chunk is handed on and answered once its
-//! machine has it, while every other stream is served. A stream the connection cannot take now, or a
-//! request or read that fails, closes only its own stream; only the carrier's own input, output,
-//! and limits end the connection. File Bar streams, on a connection that negotiated `files`, go
-//! to the File Bar's relay, and their records go out only when no other record waits, but at
-//! least one every 100 milliseconds. A request whose answer waits on the page host is asked again
-//! each time the page registry changes, until it answers.
+//! that wait on a Worker job, and event wakeups. A file's chunk and a question of what a machine's
+//! Agents used are handed on and answered once that machine answered, while every other stream is
+//! served. A stream the connection cannot take now, or a request or read that fails, closes only its
+//! own stream; only the carrier's own input, output, and limits end the connection. File Bar
+//! streams, on a connection that negotiated `files`, go to the File Bar's relay, and their records
+//! go out only when no other record waits, but at least one every 100 milliseconds. A request whose
+//! answer waits on the page host is asked again each time the page registry changes, until it
+//! answers.
 use super::application_connection::{ApplicationConnectionError, ApplicationRequest, Effect};
 use crate::file_bar::{Outbound, Relay};
 use orchbee_files_protocol::is_files_record;
@@ -308,15 +309,16 @@ struct Finished {
     outcome: Result<Vec<u8>, ApplicationConnectionError>,
     _claim: Claim,
 }
-/// Gives the answer to a file's chunk from whichever thread learns it. The dispatcher writes it.
-pub(super) struct ChunkAnswer {
+/// Gives the answer to a request that was handed on, from whichever thread learns it. The dispatcher
+/// writes it.
+pub(super) struct LateAnswer {
     stream_id: MultiplexStreamId,
     effect: Effect,
     claim: Claim,
     reads: Arc<JobReads>,
     signal: Arc<SessionChangeSignal>,
 }
-impl ChunkAnswer {
+impl LateAnswer {
     pub(super) fn give(self, outcome: Result<Vec<u8>, ApplicationConnectionError>) {
         self.reads.state().finished.push_back(Finished {
             stream_id: self.stream_id,
@@ -397,7 +399,7 @@ pub(super) fn run<Permit>(
     ) -> Result<Vec<u8>, ApplicationConnectionError>,
     mut viewer_ready: impl FnMut() -> Vec<MultiplexViewerId>,
     execute_job_read: impl Fn(&ApplicationRequest) -> Result<Vec<u8>, ApplicationConnectionError> + Sync,
-    mut store_chunk: impl FnMut(MultiplexLaneId, ApplicationRequest, ChunkAnswer) -> Permit,
+    mut hand_on: impl FnMut(MultiplexLaneId, ApplicationRequest, LateAnswer) -> Permit,
     mut close_lane: impl FnMut(MultiplexLaneId),
     mut cancel: impl FnMut(&ApplicationRequest),
     mut maintenance: impl FnMut() -> io::Result<Option<Instant>>,
@@ -453,7 +455,7 @@ pub(super) fn run<Permit>(
             &signal,
             &job_reads,
             &mut execute,
-            &mut store_chunk,
+            &mut hand_on,
             &mut viewer_ready,
             &mut cancel,
             &mut close_lane,
@@ -549,7 +551,7 @@ fn dispatch<Permit>(
         MultiplexLaneId,
         &ApplicationRequest,
     ) -> Result<Vec<u8>, ApplicationConnectionError>,
-    store_chunk: &mut impl FnMut(MultiplexLaneId, ApplicationRequest, ChunkAnswer) -> Permit,
+    hand_on: &mut impl FnMut(MultiplexLaneId, ApplicationRequest, LateAnswer) -> Permit,
     viewer_ready: &mut impl FnMut() -> Vec<MultiplexViewerId>,
     cancel: &mut impl FnMut(&ApplicationRequest),
     close_lane: &mut impl FnMut(MultiplexLaneId),
@@ -565,11 +567,11 @@ fn dispatch<Permit>(
     let mut lanes = BTreeSet::from([MultiplexLaneId::ROOT]);
     let mut lane_high_water = 1;
     let mut pending = Some(first);
-    // Job reads and files' chunks. Closing a stream or lane withdraws interest; its request finishes
-    // unobserved.
+    // Job reads and requests handed on. Closing a stream or lane withdraws interest; its request
+    // finishes unobserved.
     let mut open_job_reads: BTreeMap<MultiplexStreamId, MultiplexLaneId> = BTreeMap::new();
-    // What admitted each chunk that is being stored, until its answer is written.
-    let mut chunk_permits: BTreeMap<MultiplexStreamId, Permit> = BTreeMap::new();
+    // What admitted each request that was handed on, until its answer is written.
+    let mut handed_on: BTreeMap<MultiplexStreamId, Permit> = BTreeMap::new();
     // Closing a stream or lane cancels what it awaits.
     let mut awaiting: BTreeMap<MultiplexStreamId, Awaiting> = BTreeMap::new();
     let mut awaited_pages = signal.pages_revision();
@@ -596,7 +598,7 @@ fn dispatch<Permit>(
         }
         let finished = std::mem::take(&mut job_reads.state().finished);
         for read in finished {
-            let _permit = chunk_permits.remove(&read.stream_id);
+            let _permit = handed_on.remove(&read.stream_id);
             if open_job_reads.remove(&read.stream_id).is_none() {
                 continue;
             }
@@ -732,16 +734,16 @@ fn dispatch<Permit>(
                         job_reads.ready.notify_one();
                         continue;
                     }
-                    if mode == StreamMode::Request && parsed.is_file_chunk() {
+                    if mode == StreamMode::Request && parsed.is_handed_on() {
                         open_job_reads.insert(stream_id, lane_id);
-                        let answer = ChunkAnswer {
+                        let answer = LateAnswer {
                             stream_id,
                             effect: parsed.effect(),
                             claim,
                             reads: Arc::clone(job_reads),
                             signal: Arc::clone(signal),
                         };
-                        chunk_permits.insert(stream_id, store_chunk(lane_id, parsed, answer));
+                        handed_on.insert(stream_id, hand_on(lane_id, parsed, answer));
                         continue;
                     }
                     // Registration precedes capture: publication during capture changes the signal

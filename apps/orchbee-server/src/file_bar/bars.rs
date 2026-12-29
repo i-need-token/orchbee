@@ -102,7 +102,26 @@ impl FileBars {
     pub(super) fn of_machine(&self, scope: WorkspaceId) -> Option<Arc<FileBar>> {
         let placement = (self.place)(scope);
         let mut machines = self.lock();
-        let Some(machine) = machines.machine_of(scope, placement) else {
+        let machine = machines.machine_of(scope, placement);
+        self.made(machines, machine)
+    }
+
+    /// The bar of `machine`, and no other, as [`Self::of_machine`] names one.
+    pub(super) fn on(&self, machine: &WorkbenchPlacement) -> Option<Arc<FileBar>> {
+        let machine = match machine {
+            WorkbenchPlacement::Local => None,
+            WorkbenchPlacement::Machine(machine) => Some(machine.clone()),
+        };
+        self.made(self.lock(), machine)
+    }
+
+    /// The bar of `machine`, made when that machine has none yet; this computer's without one.
+    fn made(
+        &self,
+        mut machines: MutexGuard<'_, Machines>,
+        machine: Option<WorkbenchMachineId>,
+    ) -> Option<Arc<FileBar>> {
+        let Some(machine) = machine else {
             return Some(Arc::clone(&self.local));
         };
         if machines.stopped {

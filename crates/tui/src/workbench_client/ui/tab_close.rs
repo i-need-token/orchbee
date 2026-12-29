@@ -50,6 +50,8 @@ pub struct DrawReceipt {
     panel_views: Vec<crate::read_only_view::ReadOnlyTarget>,
     /// The Ports & Processes pages the frame showed.
     processes: Vec<crate::processes_page::Drawn>,
+    /// The usage pages it showed.
+    usage: Vec<crate::usage_page::Drawn>,
     /// Whether a one-time hint could have shown on the frame.
     hint_room: bool,
 }
@@ -122,6 +124,10 @@ impl DrawReceipt {
         self.processes = pages;
         self
     }
+    pub(crate) fn with_usage(mut self, pages: Vec<crate::usage_page::Drawn>) -> Self {
+        self.usage = pages;
+        self
+    }
     /// Where the host's hidden cursor rests after the frame, for the host's input method.
     pub(crate) fn hidden_caret(&self) -> Option<ratatui::layout::Position> {
         self.hidden_caret
@@ -170,6 +176,7 @@ impl DrawReceipt {
             pictures: Vec::new(),
             panel_views: Vec::new(),
             processes: Vec::new(),
+            usage: Vec::new(),
             hint_room: false,
         }
     }
@@ -1078,6 +1085,7 @@ impl WorkbenchClientUi {
         self.after_link_box_draw(receipt.link_box);
         self.after_end_question_draw(receipt.end_question);
         self.after_processes_draw(receipt.processes);
+        self.after_usage_draw(receipt.usage);
         if let Some(draw) = receipt.attention {
             self.after_attention_draw(draw);
         }

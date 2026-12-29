@@ -5,9 +5,7 @@
 use super::{
     ClientContextTabs, ClientPhase, ClientTab, ContentChoice, SelectedTab, WorkbenchClientState,
 };
-use crate::workbench_projection::{
-    ClientContent, ClientContextLocation, ClientPanel, ShownContent,
-};
+use crate::workbench_projection::{ClientContextLocation, ClientPanel, ShownContent};
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId};
 use std::collections::BTreeMap;
 
@@ -330,20 +328,15 @@ impl NavigationMemory {
                 })
                 .or_else(|| panel.contents().first()),
         }?;
-        Some(match content {
-            ClientContent::File(file) => ShownContent::File(file),
-            ClientContent::Web(page) => ShownContent::Web(page),
-            ClientContent::Processes(processes) => ShownContent::Processes(processes),
-            ClientContent::Terminal(terminal) => ShownContent::Terminal {
-                terminal,
-                member: member
-                    .filter(|member| {
-                        terminal.presentations().any(|candidate| {
-                            candidate.presentation_id() == member.presentation_id()
-                        })
-                    })
-                    .unwrap_or_else(|| terminal.primary()),
-            },
+        Some(match (content.shown(), member) {
+            (ShownContent::Terminal { terminal, .. }, Some(member))
+                if terminal
+                    .presentations()
+                    .any(|candidate| candidate.presentation_id() == member.presentation_id()) =>
+            {
+                ShownContent::Terminal { terminal, member }
+            }
+            (shown, _) => shown,
         })
     }
 
@@ -375,13 +368,9 @@ impl NavigationMemory {
         else {
             return;
         };
-        match shown {
-            ShownContent::Terminal { member, .. } => {
-                entry.show_member(panel, member.presentation_id().clone());
-            }
-            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => {
-                entry.show_content(panel, shown.identity());
-            }
+        match shown.member() {
+            Some(member) => entry.show_member(panel, member.presentation_id().clone()),
+            None => entry.show_content(panel, shown.identity()),
         }
     }
 

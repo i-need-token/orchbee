@@ -22,6 +22,8 @@ pub(crate) enum ChromeName<'a> {
     Conversation(&'a str),
     /// The page of ports and processes, which goes by its name in the Client's language.
     Processes,
+    /// The usage page, which does too.
+    Usage,
 }
 
 impl<'a> ChromeName<'a> {

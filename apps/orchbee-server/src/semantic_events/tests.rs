@@ -265,6 +265,7 @@ fn a_client_event_names_shown_tabs_only_to_a_reader_of_areas() {
             .collect::<Vec<_>>()
     };
     assert_eq!(shown(crate::PublicationReader::Full), [true]);
-    assert_eq!(shown(crate::PublicationReader::WithoutPages), [true]);
+    let without_pages = crate::PublicationReader::Without(crate::ContentKinds::WEB_PAGES);
+    assert_eq!(shown(without_pages), [true]);
     assert_eq!(shown(crate::PublicationReader::WithoutAreas), [false]);
 }

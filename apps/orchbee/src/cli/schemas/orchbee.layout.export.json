@@ -304,6 +304,12 @@
 								},
 								{
 									"$ref": "#/$defs/web"
+								},
+								{
+									"$ref": "#/$defs/processes"
+								},
+								{
+									"$ref": "#/$defs/usage"
 								}
 							]
 						}
@@ -380,6 +386,29 @@
 				},
 				"machine": {
 					"$ref": "#/$defs/machine"
+				}
+			}
+		},
+		"processes": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "view"],
+			"properties": {
+				"kind": {
+					"const": "processes"
+				},
+				"view": {
+					"enum": ["ports", "processes"]
+				}
+			}
+		},
+		"usage": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind"],
+			"properties": {
+				"kind": {
+					"const": "usage"
 				}
 			}
 		},

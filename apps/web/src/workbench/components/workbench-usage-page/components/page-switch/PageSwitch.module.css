@@ -1,0 +1,44 @@
+/* The same switch as on the pages of Ports and Git Graph, which may be the next Tab of the row. */
+.root {
+	display: flex;
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-xs);
+	flex: none;
+	align-items: stretch;
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.lead {
+	align-self: center;
+	padding: 0 var(--ob-ref-space-1) 0 var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-control-sm);
+	white-space: nowrap;
+}
+
+.choice {
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+	white-space: nowrap;
+}
+
+.choice:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.choice[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.choice:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}

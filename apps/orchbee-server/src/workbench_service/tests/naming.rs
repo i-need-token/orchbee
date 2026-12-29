@@ -42,6 +42,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         workbench_areas: true,
         workbench_web_pages: true,
         workbench_processes: true,
+        workbench_usage: true,
         agent_conversation_record: true,
         agent_interface: true,
         agent_start_choices: true,

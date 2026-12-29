@@ -1,7 +1,7 @@
 //! The page host's lanes: the Workbench port over the page, whose requests the page answers before
 //! they return and whose streams and watches read what the page's streams sent, and the Agent read
 //! lane over the page. The page runs no Agent start, popup, read-only view, copy query, link,
-//! Worktree or client control lane and no status recovery, so opening one answers that it is
+//! Worktree, usage or client control lane and no status recovery, so opening one answers that it is
 //! unsupported, and it has no plugin overlays.
 
 use super::agent_reads::PageAgentReads;
@@ -19,6 +19,7 @@ use crate::workbench_client::{
     lane_origin::LaneOrigin,
     mailbox::CommandMailbox,
     plugin_overlay_port::PluginOverlays,
+    usage_port::UsageLane,
     worktree_port::WorktreeLane,
 };
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, StreamEvent, WorkbenchPort};
@@ -223,6 +224,10 @@ impl LaneOrigin for PageLanes {
     }
 
     fn worktree_lane(&self) -> io::Result<Box<dyn WorktreeLane>> {
+        unsupported()
+    }
+
+    fn usage_lane(&self, _done: Arc<dyn Fn() + Send + Sync>) -> io::Result<Box<dyn UsageLane>> {
         unsupported()
     }
 

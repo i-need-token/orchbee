@@ -155,13 +155,7 @@ impl LocalTerminalService {
 
     /// Reads this computer and every machine that runs a terminal of the Session.
     fn follow_process_machines(self: &Arc<Self>) {
-        let mut machines = vec![WorkbenchPlacement::Local];
-        machines.extend(
-            self.machine_terminals()
-                .into_iter()
-                .map(|(machine, _, _)| WorkbenchPlacement::Machine(machine)),
-        );
-        for reader in self.processes.follow(machines) {
+        for reader in self.processes.follow(self.session_machines()) {
             let service = Arc::downgrade(self);
             let processes = Arc::clone(&self.processes);
             let own = reader.clone();
@@ -185,14 +179,6 @@ impl LocalTerminalService {
             if started.is_err() {
                 self.processes.abandon(&reader);
             }
-        }
-    }
-
-    /// The carrier of `machine`'s Worker while it serves; nothing is started or connected for it.
-    fn process_worker(&self, machine: &WorkbenchPlacement) -> Option<WorkerRequestHandle> {
-        match machine {
-            WorkbenchPlacement::Local => self.workers.lock().ok()?.request_handle(),
-            WorkbenchPlacement::Machine(machine) => self.remote_nodes.get()?.serving(machine),
         }
     }
 
@@ -222,7 +208,7 @@ impl LocalTerminalService {
         reader: &mut Kept,
         others: bool,
     ) -> MachineStanding {
-        let Some(handle) = self.process_worker(machine) else {
+        let Some(handle) = self.serving_carrier(machine) else {
             return MachineStanding::Unread(self.process_machine_unreached(machine));
         };
         let deadline = Instant::now() + TURN;
@@ -426,7 +412,7 @@ impl LocalTerminalService {
             Err(StopRefusal::NotStoppable) => return failed(ProcessesFailure::NotStoppable),
         };
         drop(table);
-        let Some(handle) = self.process_worker(machine) else {
+        let Some(handle) = self.serving_carrier(machine) else {
             return failed(ProcessesFailure::MachineUnreachable);
         };
         let mut refused = false;

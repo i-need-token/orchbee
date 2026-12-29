@@ -8,19 +8,22 @@ use std::collections::BTreeSet;
 
 use orchbee_workbench_protocol::{PanelContent, PanelNode, Snapshot, TerminalContext};
 
-use crate::publication_reader::PublicationReader;
+use crate::publication_reader::{ContentKinds, PublicationReader};
 
-/// Whether `snapshot` holds anything `reader` cannot read. Without any, it reads `snapshot` as it
-/// stands.
-pub(crate) fn holds_unread(snapshot: &Snapshot, reader: PublicationReader) -> bool {
-    (!reader.reads_web_pages() && !snapshot.navigation.browser_profiles.is_empty())
-        || snapshot.terminal_contexts.iter().any(|context| {
-            context.tabs.iter().any(|tab| {
-                tab.root
-                    .panels()
-                    .into_iter()
-                    .any(|panel| !reader.reads_kind(&panel.content))
-            })
+/// The kinds of content `snapshot` holds. A reader that knows them all reads it as it stands.
+pub(crate) fn kinds(snapshot: &Snapshot) -> ContentKinds {
+    let profiles = if snapshot.navigation.browser_profiles.is_empty() {
+        ContentKinds::NONE
+    } else {
+        ContentKinds::WEB_PAGES
+    };
+    snapshot
+        .terminal_contexts
+        .iter()
+        .flat_map(|context| &context.tabs)
+        .flat_map(|tab| tab.root.panels())
+        .fold(profiles, |kinds, panel| {
+            kinds.with(ContentKinds::of(&panel.content))
         })
 }
 

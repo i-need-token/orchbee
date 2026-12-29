@@ -10,6 +10,7 @@ use crate::client_view::{
 use crate::one_time_hint::OneTimeHint;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
+use crate::usage_page::keys::Act;
 
 mod labels;
 mod listing;
@@ -87,6 +88,8 @@ pub enum MenuTarget {
     WorkspaceCreation(orchbee_workbench_protocol::WorkbenchProjectId),
     /// What one row of a Ports & Processes page offers.
     ProcessesRow(DrawnProcessesRow),
+    /// What the bars of a usage page can be divided by, and the way to Desktop.
+    UsagePage(crate::workbench_state::DrawnContentTarget),
     /// An object entry must still belong to the exact Session snapshot that painted it.
     Drawn {
         source: DrawnMenuSource,
@@ -208,6 +211,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::Zoom,
     MenuAction::Takeover,
     MenuAction::OpenProcesses,
+    MenuAction::OpenUsage,
     MenuAction::ChangeMachine,
     MenuAction::ClosePane,
     MenuAction::CloseChildTerminal,
@@ -231,6 +235,7 @@ pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
     MenuAction::RenameWorkspace,
     MenuAction::WorkspaceWorktrees,
     MenuAction::OpenProcesses,
+    MenuAction::OpenUsage,
     MenuAction::DeleteWorkspace,
     MenuAction::RemoveWorktree,
 ];
@@ -325,6 +330,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::PreviousWorkspace,
     MenuAction::RenameWorkspace,
     MenuAction::OpenProcesses,
+    MenuAction::OpenUsage,
     MenuAction::ChangeMachine,
     MenuAction::CloseWorkspace,
     MenuAction::Detach,
@@ -771,6 +777,7 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::PreviousWorkspace
         | MenuAction::RenameWorkspace
         | MenuAction::OpenProcesses
+        | MenuAction::OpenUsage
         | MenuAction::ChangeMachine
         | MenuAction::CloseWorkspace => GlobalMenuGroup::Workspace,
         MenuAction::Detach => GlobalMenuGroup::Client,
@@ -811,6 +818,10 @@ fn heading_before(
     ) {
         return (agent_row(&actions[index]) && !previous.is_some_and(agent_row))
             .then_some(MenuHeading::Agents);
+    }
+    if matches!(source, MenuTarget::UsagePage(_)) {
+        return (index == 0 && matches!(actions[index], MenuAction::UsageAct(Act::Divide(_))))
+            .then_some(MenuHeading::DivideBy);
     }
     // Move to… groups the places it lists as the GUI's list does.
     if matches!(source, MenuTarget::ContentMoves(_)) {
@@ -904,7 +915,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         // A Tab menu's close section starts before its first close row, as an Area menu's does,
         // and a page's own rows stand apart, as in Desktop.
         MenuAction::CloseSelectedTabs | MenuAction::CloseArea | MenuAction::CopyPageUrl => true,
-        MenuAction::CreateWorkspaceProject
+        MenuAction::UsageAct(Act::ShowInDesktop)
+        | MenuAction::CreateWorkspaceProject
         | MenuAction::RenameWorkspace
         | MenuAction::DeleteWorkspace
         | MenuAction::DeleteProject

@@ -371,15 +371,25 @@ impl ClientView {
         preferences: crate::tui_theme::ColorPreferences<'_>,
     ) -> crate::tui_theme::Theme {
         let host = crate::tui_theme::Polarity::of_host(self.host_appearance);
-        crate::tui_theme::Theme::resolve(preferences, host, self.color_level)
+        let theme = crate::tui_theme::Theme::resolve(preferences, host, self.color_level);
+        self.with_host_glyphs(theme)
             .with_outer_host_colors(self.host_colors)
+    }
+
+    const fn with_host_glyphs(&self, theme: crate::tui_theme::Theme) -> crate::tui_theme::Theme {
+        if self.capabilities.half_cells {
+            theme.without_eighths()
+        } else {
+            theme
+        }
     }
 
     /// Resolve once from the original palette so reload cannot accumulate quantization loss.
     pub fn configure_theme(&mut self, name: crate::tui_theme::ThemeName) {
         self.theme_name = Some(name);
         if self.user_preferences.is_none() {
-            self.theme = Some(crate::tui_theme::Theme::selected(name, self.color_level));
+            let theme = crate::tui_theme::Theme::selected(name, self.color_level);
+            self.theme = Some(self.with_host_glyphs(theme));
         }
     }
 

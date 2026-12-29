@@ -2978,7 +2978,7 @@ mod workflow {
                         | WorkbenchAreaCommandCommit::TabRelocated { .. }
                         | WorkbenchAreaCommandCommit::AreaRelocated { .. }
                         | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. }
-                        | WorkbenchAreaCommandCommit::ProcessesOpened { .. }
+                        | WorkbenchAreaCommandCommit::PageOpened { .. }
                         | WorkbenchAreaCommandCommit::ProcessesUpdated { .. } => Err(internal()),
                     }
                 })
@@ -2989,7 +2989,7 @@ mod workflow {
                 let answer =
                     client.submit_workbench_area_command_with_wake(request, deadline, wake);
                 area_receipt(answer, &resolved.action, |commit| {
-                    let WorkbenchAreaCommandCommit::ProcessesOpened {
+                    let WorkbenchAreaCommandCommit::PageOpened {
                         revision,
                         content_id,
                         terminal_context_id,
@@ -3097,6 +3097,7 @@ mod workflow {
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::ProcessesContentUpdate { .. }
+            | WorkbenchAction::UsageContentOpen { .. }
             // Nor to a page's own update or a browser profile command.
             | WorkbenchAction::WebContentUpdate { .. }
             | WorkbenchAction::BrowserProfileCreate { .. }

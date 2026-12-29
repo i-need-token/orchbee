@@ -38,6 +38,13 @@ impl Locale {
             Self::ZhCn => "端口与进程",
         }
     }
+    /// The name of the usage page.
+    pub(crate) const fn usage_page_name(self) -> &'static str {
+        match self {
+            Self::EnUs => "Usage",
+            Self::ZhCn => "用量",
+        }
+    }
     /// The line every page's card ends its text with.
     pub(crate) const fn web_card_desktop_only(self) -> &'static str {
         match self {
@@ -82,9 +89,10 @@ pub(crate) enum ContentMoveLabel {
     Layout,
 }
 
-/// Why a file or page card's Desktop button is disabled, which the card says below its buttons.
+/// Why a file or page card's Desktop button is disabled, which the card says below its buttons, or
+/// that row of a usage page's menu.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum DesktopUnavailable {
+pub enum DesktopUnavailable {
     /// The Session lists no current Desktop window.
     NoDesktop,
     /// The Session does not serve the Area commands a Desktop window is asked through.

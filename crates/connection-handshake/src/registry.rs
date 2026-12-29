@@ -410,6 +410,11 @@ pub const WORKBENCH_AREAS: &str = "workbench-areas";
 /// it leaves out web pages.
 pub const WORKBENCH_PROCESSES: &str = "workbench-processes";
 
+/// The `client-server` capability of a Client that reads the usage page, a Panel's `usage` content,
+/// and before a Client may ask what the Agents on a machine used. A Server leaves the page out of
+/// what a Client without it reads, as it leaves out web pages.
+pub const WORKBENCH_USAGE: &str = "workbench-usage";
+
 /// The `client-server` capability of a Client that reads web pages: Panels' `web` contents and the
 /// Session's browser profiles, with the commands over them, and the `checked-paste` semantic input
 /// that carries a reference to a page's element. A Server shows a Client that lists
@@ -622,6 +627,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
                 WORKBENCH_PROCESSES,
+                WORKBENCH_USAGE,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
@@ -724,6 +730,7 @@ impl ConnectionKind {
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
                 WORKBENCH_PROCESSES,
+                WORKBENCH_USAGE,
                 WORKBENCH_WEB_PAGES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,

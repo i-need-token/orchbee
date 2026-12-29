@@ -21,6 +21,7 @@ export type {
 	PanelSplit,
 	PanelSplitDirection,
 	PanelTerminalContent,
+	PanelUsageContent,
 	PanelWebContent,
 	PanelWebProfile,
 	ShownConversationName,
@@ -496,6 +497,7 @@ export function panelContentTitle(content: PanelContent): string {
 		case 'web':
 			return content.title === '' ? webPageAddress(content.url ?? '') : content.title;
 		case 'processes':
+		case 'usage':
 			return content.title;
 	}
 }

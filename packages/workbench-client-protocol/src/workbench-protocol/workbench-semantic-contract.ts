@@ -533,11 +533,21 @@ interface WorkbenchProcessesContent {
 	readonly view: z.infer<typeof WorkbenchProcessesViewSchema>;
 }
 
+/**
+ * The page that adds up what the Agents on every machine used; only a Client reading
+ * `workbench-usage` sees one. What it shows comes from `workbench.usage`.
+ */
+interface WorkbenchUsageContent {
+	readonly contentId: WorkbenchContentId;
+	readonly kind: 'usage';
+}
+
 type WorkbenchPanelContent =
 	| WorkbenchTerminalContent
 	| WorkbenchFileContent
 	| WorkbenchWebContent
-	| WorkbenchProcessesContent;
+	| WorkbenchProcessesContent
+	| WorkbenchUsageContent;
 
 /** A Panel holding a terminal, spelled as every earlier binding reads it. */
 interface WorkbenchTerminalPanel {
@@ -549,7 +559,7 @@ interface WorkbenchTerminalPanel {
 
 /** A Panel holding any other content, which is never a terminal. */
 interface WorkbenchContentPanel {
-	readonly content: WorkbenchFileContent | WorkbenchWebContent | WorkbenchProcessesContent;
+	readonly content: Exclude<WorkbenchPanelContent, WorkbenchTerminalContent>;
 	readonly kind: 'panel';
 	readonly panelId: WorkbenchPanelId;
 }
@@ -685,11 +695,16 @@ const WorkbenchProcessesContentSchema = z
 	})
 	.readonly();
 
-/** The content of a Panel that holds no terminal: a file, a web page or the page of ports and processes. */
+const WorkbenchUsageContentSchema = z
+	.strictObject({ contentId: WorkbenchContentIdSchema, kind: z.literal('usage') })
+	.readonly();
+
+/** The content of a Panel that holds no terminal: a file, a web page or a page of Orchbee's own. */
 const WorkbenchPanelContentSchema = z.discriminatedUnion('kind', [
 	WorkbenchFileContentSchema,
 	WorkbenchWebContentSchema,
 	WorkbenchProcessesContentSchema,
+	WorkbenchUsageContentSchema,
 ]);
 
 /** Whether two browser profile names name the same profile: names compare without regard to case. */

@@ -1,6 +1,6 @@
-//! What Claude Code, Codex and Antigravity keep on their own machine of the conversations they
-//! hold: which conversation a run has open, the record it writes, and the last answer in that
-//! record. Everything here reads and nothing writes. Every read is bounded and every parse strict:
+//! What coding Agents keep on their own machine of the conversations they hold: which conversation
+//! a run has open, the record it writes, the last answer in that record, and what every answer
+//! used. Everything here reads and nothing writes. Every read is bounded and every parse strict:
 //! what is missing, unreadable, oversized, malformed or ambiguous names nothing, never an error.
 //! Nothing a record says is kept past the call that read it, or logged.
 
@@ -11,7 +11,9 @@ pub mod codex;
 mod files;
 mod locks;
 mod run;
+mod sqlite;
 mod times;
+pub mod usage;
 
 pub use answer::{LastAnswer, last_answer};
 pub use files::{

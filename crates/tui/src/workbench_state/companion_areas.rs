@@ -602,10 +602,7 @@ impl WorkbenchClientState {
         location: &ClientContextLocation,
         panel: &'p ClientPanel,
     ) -> Option<&'p crate::workbench_projection::ClientPresentation> {
-        match self.navigation_memory.shown(location, panel)? {
-            ShownContent::Terminal { member, .. } => Some(member),
-            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => None,
-        }
+        self.navigation_memory.shown(location, panel)?.member()
     }
 
     /// The snapshot the executor reconciles the companion lane to, while the lane owes it work:

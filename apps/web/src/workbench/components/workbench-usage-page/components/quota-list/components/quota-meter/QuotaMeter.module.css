@@ -1,0 +1,93 @@
+/* Three columns of the list: the meter, the share that is used, and when the allowance starts again. */
+.cell,
+.allowance {
+	display: grid;
+	align-items: center;
+	grid-column: span 3;
+	grid-template-columns: subgrid;
+}
+
+.allowance {
+	height: var(--ob-ref-size-control-navigation);
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: start;
+}
+
+button.allowance:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+button.allowance[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+button.allowance:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.level {
+	display: grid;
+	min-width: 0;
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.meter {
+	overflow: visible;
+	width: 100%;
+	height: var(--ob-ref-space-1-5);
+}
+
+.whole {
+	fill: var(--ob-sys-color-surface-pressed);
+}
+
+.used {
+	fill: var(--ob-sys-color-text-secondary);
+}
+
+/* The edge around the mark parts it from what is used. */
+.gone {
+	fill: var(--ob-sys-color-text-muted);
+	paint-order: stroke;
+	stroke: var(--ob-sys-color-surface-canvas);
+	stroke-width: 3;
+}
+
+.share {
+	padding-inline-start: var(--ob-ref-space-2);
+	text-align: end;
+}
+
+.allowance[data-scarce] .used {
+	fill: var(--ob-sys-color-status-warning);
+}
+
+.allowance[data-scarce] .share {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.reset,
+.none {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.reset {
+	overflow: hidden;
+	padding-inline: var(--ob-ref-space-2);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.none {
+	grid-column: 1 / -1;
+	padding-inline-start: var(--ob-ref-space-2);
+}

@@ -831,6 +831,11 @@ impl Document {
                     cli.cli_processes_page_name(),
                     content_id
                 ))?,
+                ContentRow::Usage { content_id } => out.write(format_args!(
+                    "{}: {}\n",
+                    cli.cli_usage_page_name(),
+                    content_id
+                ))?,
                 ContentRow::Terminal { .. } => {}
             }
         }

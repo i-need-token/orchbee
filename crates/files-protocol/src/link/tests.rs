@@ -1,4 +1,5 @@
 use super::*;
+use crate::UsageOffset;
 
 fn call(value: u64) -> CallId {
     CallId::new(value).unwrap()
@@ -120,6 +121,26 @@ fn every_kind() -> Vec<LinkMessage> {
         LinkMessage::Answered {
             call: call(21),
             answer: RunAnswer::Unfinished,
+        },
+        LinkMessage::Usage {
+            call: call(22),
+            question: UsageQuestion::Report {
+                offsets: vec![UsageOffset {
+                    from: -3_600,
+                    minutes: -480,
+                }],
+                known: Some("a-1".to_owned()),
+            },
+        },
+        LinkMessage::Used {
+            call: call(23),
+            last: false,
+            part: vec![0; MAXIMUM_USED_BYTES],
+        },
+        LinkMessage::Used {
+            call: call(24),
+            last: true,
+            part: Vec::new(),
         },
     ]
 }

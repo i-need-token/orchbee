@@ -83,6 +83,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
 	openProcessesPage: 'workbench.processes-page.open',
 	turnProcessesPage: 'workbench.processes-page.turn',
+	openUsagePage: 'workbench.usage-page.open',
 	openService: 'workbench.service.open',
 	openServiceInPage: 'workbench.service.open-in-page',
 	openServiceInSystemBrowser: 'workbench.service.open-in-system-browser',
@@ -569,8 +570,8 @@ export interface WorkbenchWebPageProfileInput extends WorkbenchWebPageInput {
 	readonly profile: WorkbenchWebContentProfileChoice;
 }
 
-/** The Workspace whose page of ports and processes to show; absent, the one the window shows. */
-export type WorkbenchProcessesPageOpenInput = void | { readonly workspaceId: string };
+/** The Workspace whose page of a kind to show; absent, the one the window shows. */
+export type WorkbenchWorkspacePageOpenInput = void | { readonly workspaceId: string };
 
 /** A page of ports and processes, by its content, and the category to turn it to. */
 export interface WorkbenchProcessesPageTurnInput {
@@ -798,8 +799,9 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
-	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchProcessesPageOpenInput>;
+	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchWorkspacePageOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
+	readonly [WORKBENCH_ACTION_IDS.openUsagePage]: ActionSignature<WorkbenchWorkspacePageOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInPage]: ActionSignature<WorkbenchServiceInPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInSystemBrowser]: ActionSignature<WorkbenchServiceInput>;
@@ -1767,14 +1769,14 @@ export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPage
 	},
 };
 
-export const workbenchProcessesPageOpenInput: ActionInputValidation<WorkbenchProcessesPageOpenInput> =
+export const workbenchWorkspacePageOpenInput: ActionInputValidation<WorkbenchWorkspacePageOpenInput> =
 	{
-		name: 'WorkbenchProcessesPageOpenInput',
+		name: 'WorkbenchWorkspacePageOpenInput',
 		parse: (input) => {
 			if (input === undefined) return { success: true, data: undefined };
 			return isRecord(input) && isId(input['workspaceId'])
 				? { success: true, data: { workspaceId: input['workspaceId'] } }
-				: { success: false, code: 'expected-processes-page-open-input' };
+				: { success: false, code: 'expected-workspace-page-open-input' };
 		},
 	};
 

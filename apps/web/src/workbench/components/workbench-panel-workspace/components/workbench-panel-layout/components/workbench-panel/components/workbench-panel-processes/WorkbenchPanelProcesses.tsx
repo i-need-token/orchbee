@@ -1,8 +1,9 @@
 import type * as React from 'react';
 
+import { loadProcessesPage } from '../../../../../../../../processes-page/loadProcessesPage';
 import type { WorkbenchProcessesPageHost } from '../../../../../../../../types/workbench-processes-page';
 import type { PanelProcessesContent } from '../../../../../../model/panel-workspace-state';
-import { useLoadedProcessesPage } from './hooks/useLoadedProcessesPage';
+import { useLoadedPage } from '../../hooks/useLoadedPage';
 import styles from './WorkbenchPanelProcesses.module.css';
 
 interface WorkbenchPanelProcessesProps {
@@ -22,7 +23,7 @@ export function WorkbenchPanelProcesses({
 	host,
 	shown,
 }: WorkbenchPanelProcessesProps): React.ReactNode {
-	const Page = useLoadedProcessesPage();
+	const Page = useLoadedPage(loadProcessesPage);
 	return (
 		<div className={styles['root']} data-slot='workbench-panel-processes'>
 			{Page === null || host === null ? null : (

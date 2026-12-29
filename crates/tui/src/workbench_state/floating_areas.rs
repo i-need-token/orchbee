@@ -538,7 +538,10 @@ impl WorkbenchClientState {
                     .to_owned(),
             ),
             Some(ShownContent::Web(page)) => Some(page.address().to_owned()),
-            Some(ShownContent::Terminal { .. } | ShownContent::Processes(_)) | None => None,
+            Some(
+                ShownContent::Terminal { .. } | ShownContent::Processes(_) | ShownContent::Usage(_),
+            )
+            | None => None,
         };
         let terminal = self.terminal_target(shown);
         Some(AreaSummary {

@@ -361,6 +361,10 @@ pub enum MenuAction {
     OpenProcesses,
     /// One thing a row of a Ports & Processes page offers, for the row its menu opened on.
     ProcessesAct(crate::processes_page::values::Act),
+    /// Shows the usage page of the addressed Workspace, a new one where it has none.
+    OpenUsage,
+    /// One thing a usage page's menu offers, for the page it opened on.
+    UsageAct(crate::usage_page::keys::Act),
     /// A Workspace's Change machine submenu: the machines it can run on.
     ChangeMachine,
     /// A row of that submenu, by its place in the list the submenu took when it opened.
@@ -717,9 +721,11 @@ impl MenuAction {
             | Self::CloseArea
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
-            // The page's own owner opens it, and acts on the row its menu opened on.
+            // A page's own owner opens it, and acts on what its menu opened on.
             | Self::OpenProcesses
             | Self::ProcessesAct(_)
+            | Self::OpenUsage
+            | Self::UsageAct(_)
             // The menu's owner sends these for the Agent its entry names.
             | Self::AgentConfirmations
             | Self::AgentConfirmation(_) => return None,

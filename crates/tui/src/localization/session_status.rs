@@ -426,6 +426,7 @@ impl Locale {
                 "Couldn't switch between Ports and Processes.",
                 "没能在端口与进程之间切换。",
             ),
+            N::UsageNotOpened => say("Couldn't open Usage.", "没能打开用量。"),
             N::PageAddressRefused => say(
                 "Couldn't open the page: Orchbee can't load that address.",
                 "没能打开网页：Orchbee 无法加载这个地址。",

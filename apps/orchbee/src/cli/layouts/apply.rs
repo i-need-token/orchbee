@@ -21,7 +21,7 @@ use crate::{
     local_client::LocalClient,
     localization::Locale,
 };
-use orchbee_connection_handshake::{WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES};
+use orchbee_connection_handshake::WORKBENCH_AREAS;
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewControlReason, ClientViewOutcome, ClientViewPhase,
     ClientViewRecord, Snapshot, WorkbenchWorkspaceLayoutTemplate,
@@ -172,11 +172,10 @@ fn execute(
         ));
     }
     // A Session that did not list the capability holds no file or page of its own to open.
-    if (plans.iter().any(template::Plan::holds_file) && !client.server_serves(WORKBENCH_AREAS))
-        || (plans.iter().any(template::Plan::holds_page)
-            && !client.server_serves(WORKBENCH_WEB_PAGES))
-        || (plans.iter().any(template::Plan::holds_processes)
-            && !client.server_serves(WORKBENCH_PROCESSES))
+    if plans
+        .iter()
+        .flat_map(template::Plan::needs)
+        .any(|capability| !client.server_serves(capability))
     {
         return Err(error(
             FailureKind::Incompatible,

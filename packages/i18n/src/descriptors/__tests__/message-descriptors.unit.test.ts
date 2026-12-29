@@ -37,6 +37,7 @@ import { sessionSwitcherMessages } from '../session-switcher';
 import { sourceControlMessages } from '../source-control';
 
 import { terminalSettingsMessages } from '../terminal-settings';
+import { usagePageMessages } from '../usage-page';
 import { webPageMessages } from '../web-pages';
 import { websiteDemoMessages } from '../website-demo';
 import { websiteHomeMessages } from '../website-home';
@@ -85,6 +86,7 @@ const descriptorCollections: readonly (readonly [
 	['Source Control', sourceControlMessages],
 
 	['terminal settings', terminalSettingsMessages],
+	['usage', usagePageMessages],
 	['web pages', webPageMessages],
 	['website demo', websiteDemoMessages],
 	['website home', websiteHomeMessages],

@@ -421,6 +421,9 @@ pub(super) fn materialized(
             WorkbenchLayoutNode::Processes { .. } => {
                 matches!(actual, PanelNode::Panel(panel) if panel.content.processes().is_some())
             }
+            WorkbenchLayoutNode::Usage {} => {
+                matches!(actual, PanelNode::Panel(panel) if matches!(panel.content, PanelContent::Usage(_)))
+            }
             WorkbenchLayoutNode::Split {
                 orientation,
                 children,
@@ -588,6 +591,7 @@ pub(super) fn matches_template(
             }
             // Whoever looks may have turned it to its other category since.
             Content::Processes { .. } => actual["kind"] == "processes",
+            Content::Usage => actual["kind"] == "usage",
         }
     }
     let mut observed = Vec::new();

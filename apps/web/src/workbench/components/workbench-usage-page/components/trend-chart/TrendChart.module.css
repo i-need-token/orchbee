@@ -1,0 +1,92 @@
+/* It grows with the lists beside it, as far as that still helps to read it. */
+.root {
+	position: relative;
+	min-width: 0;
+	min-height: var(--ob-ref-container-sm);
+	max-height: var(--ob-ref-container-lg);
+	flex: 1 0 var(--ob-ref-container-sm);
+}
+
+.plot {
+	position: absolute;
+	overflow: visible;
+	border-radius: var(--ob-ref-radius-sm);
+	inset: 0;
+	outline: none;
+	touch-action: pan-y;
+	user-select: none;
+}
+
+.plot:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-space-1);
+}
+
+/* What stands for one part of the curve: the largest in ink, the others in color. */
+.part {
+	color: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-primary) 34%,
+		var(--ob-sys-color-surface-canvas)
+	);
+	fill: currentcolor;
+}
+
+.part[data-part='0'] {
+	color: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-primary) 84%,
+		var(--ob-sys-color-surface-canvas)
+	);
+}
+
+.part[data-part='1'] {
+	color: var(--ob-sys-color-data-1);
+}
+
+.part[data-part='2'] {
+	color: var(--ob-sys-color-data-3);
+}
+
+.part[data-part='3'] {
+	color: var(--ob-sys-color-data-4);
+}
+
+.part[data-part='4'] {
+	color: var(--ob-sys-color-data-2);
+}
+
+/* The line is the sum of all parts, and has the color of one only where that is all there is. */
+.line {
+	composes: part;
+}
+
+.line:not([data-part]) {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.dot {
+	composes: line;
+	stroke: var(--ob-sys-color-surface-canvas);
+	stroke-width: 2;
+}
+
+.pointer {
+	fill: none;
+	stroke: var(--ob-sys-color-border-strong);
+}
+
+.stretch {
+	fill: var(--ob-sys-color-surface-selected);
+}
+
+.peak {
+	fill: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.nothing {
+	fill: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}

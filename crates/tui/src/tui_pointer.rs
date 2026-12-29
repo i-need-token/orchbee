@@ -38,10 +38,10 @@ use crate::terminal_events::{
     encode_cursor_arrows, encode_pane_report, route_pane_pointer,
 };
 use crate::workbench_client::input::{
-    BoardAction, CloseDecision, CopyAction, FindAction, LayoutAction, MenuAction, PaneAdmission,
-    PaneInput, PointerFrameFacts, PointerProbe, PointerSelectionCell, PointerSelectionIntent,
-    ProcessesGesture, RenameAction, SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort,
-    WorktreeAction,
+    BoardAction, CloseDecision, CopyAction, FindAction, LayoutAction, MenuAction, PageGesture,
+    PaneAdmission, PaneInput, PointerFrameFacts, PointerProbe, PointerSelectionCell,
+    PointerSelectionIntent, RenameAction, SetupAction, SurfaceAction, SurfaceInput,
+    TerminalInputPort, WorktreeAction,
 };
 use crate::workbench_state::PaneRef;
 
@@ -2281,6 +2281,14 @@ impl PointerState {
                         _ => None,
                     }
                 }
+                // A usage page's menu is about all of it, and opens from anywhere on it.
+                HitResolution::Region(HitTarget::UsagePage(target))
+                    if event.button == MouseButton::Right =>
+                {
+                    Some(crate::action_menu::MenuTarget::UsagePage(
+                        target.page.clone(),
+                    ))
+                }
                 _ => None,
             };
             if let Some(target) = target {
@@ -2618,29 +2626,33 @@ impl PointerState {
                 }
                 PointerOutcome::RegionsChanged
             }
-            // The page's rows and controls press where they are painted as controls; here its other
-            // cells take the focus, and the wheel turns the list wherever it is over the page.
-            HitResolution::Region(HitTarget::ProcessesPage(target)) => {
+            // A page's rows and controls press where they are painted as controls; here its other
+            // cells take the focus, and the wheel turns the page wherever it is over it.
+            HitResolution::Region(
+                target @ (HitTarget::ProcessesPage(_) | HitTarget::UsagePage(_)),
+            ) => {
                 if event.mods != Modifiers::NONE {
                     return PointerOutcome::Ignored;
                 }
                 let gesture = match (event.action, event.button) {
-                    (MouseAction::Motion, MouseButton::None) => ProcessesGesture::Move,
-                    (MouseAction::Press, MouseButton::WheelUp) => {
-                        ProcessesGesture::Scroll { up: true }
-                    }
+                    (MouseAction::Motion, MouseButton::None) => PageGesture::Move,
+                    (MouseAction::Press, MouseButton::WheelUp) => PageGesture::Scroll { up: true },
                     (MouseAction::Press, MouseButton::WheelDown) => {
-                        ProcessesGesture::Scroll { up: false }
+                        PageGesture::Scroll { up: false }
                     }
-                    (MouseAction::Press, MouseButton::Left) => ProcessesGesture::Press,
+                    (MouseAction::Press, MouseButton::Left) => PageGesture::Press,
                     _ => return PointerOutcome::Ignored,
                 };
                 let target = target.clone();
-                let disposition = port.surface_action(SurfaceAction::ProcessesPage {
-                    target: &target,
-                    gesture,
-                });
-                if gesture == ProcessesGesture::Move {
+                let action = match &target {
+                    HitTarget::ProcessesPage(target) => {
+                        SurfaceAction::ProcessesPage { target, gesture }
+                    }
+                    HitTarget::UsagePage(target) => SurfaceAction::UsagePage { target, gesture },
+                    _ => return PointerOutcome::Ignored,
+                };
+                let disposition = port.surface_action(action);
+                if gesture == PageGesture::Move {
                     return PointerOutcome::Ignored;
                 }
                 if let Some(disposition) = disposition {

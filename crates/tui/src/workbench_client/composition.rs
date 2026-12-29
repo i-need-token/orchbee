@@ -18,7 +18,7 @@ use crate::workbench_projection::ClientContextTarget;
 use crate::{
     client_view::{ClientAction, ClientActionDisposition},
     workbench_client::input::{
-        InputAction, LayoutAction, PaneAdmission, PaneInput, ProcessesGesture, RenameAction,
+        InputAction, LayoutAction, PageGesture, PaneAdmission, PaneInput, RenameAction,
         SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort, TerminalInputUnavailable,
         TerminalObservation,
     },
@@ -573,6 +573,7 @@ impl<H: ClientHost> WorkbenchClient<H> {
                 view.machines
                     .settle_search_open(native.search_open() || native.paints_processes());
                 native.observe_search_places(view.machines.search_places(view.home_folder()));
+                native.observe_local_clock(view.machines.manage().here().clock);
                 if self.notifications.is_none()
                     && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
@@ -990,7 +991,11 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
                 | SurfaceAction::CarriedDrop { .. }
                 | SurfaceAction::ContentCard(..)
                 | SurfaceAction::ProcessesPage {
-                    gesture: ProcessesGesture::Press,
+                    gesture: PageGesture::Press,
+                    ..
+                }
+                | SurfaceAction::UsagePage {
+                    gesture: PageGesture::Press,
                     ..
                 }
         );

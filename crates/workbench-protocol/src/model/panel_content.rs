@@ -1,12 +1,12 @@
 //! Defines a Panel and the one content it holds: a terminal, a main terminal with its child
-//! terminals, a file, a web page or the page of ports and processes. A Panel holding a terminal
-//! keeps the spelling every earlier binding reads; any other Panel spells its content.
+//! terminals, a file, a web page, the page of ports and processes or the usage page. A Panel holding
+//! a terminal keeps the spelling every earlier binding reads; any other Panel spells its content.
 
 use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 
-use super::{Presentation, ProcessesContent, WebContent, present};
+use super::{Presentation, ProcessesContent, UsageContent, WebContent, present};
 use crate::{
     directory::WorkbenchDirectoryPath,
     identity::{TerminalPresentationId, WorkbenchContentId, WorkbenchPanelId, WorkbenchPlacement},
@@ -112,45 +112,64 @@ pub enum PanelContent {
     /// The page of ports and processes, which a Server sends only to a Client that reads
     /// `workbench-processes`.
     Processes(ProcessesContent),
+    /// The usage page, which a Server sends only to a Client that reads `workbench-usage`.
+    Usage(UsageContent),
 }
 
 impl PanelContent {
     #[must_use]
     pub const fn terminal(&self) -> Option<&TerminalContent> {
-        match self {
-            Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
+        if let Self::Terminal(terminal) = self {
+            Some(terminal)
+        } else {
+            None
         }
     }
 
     pub const fn terminal_mut(&mut self) -> Option<&mut TerminalContent> {
-        match self {
-            Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
+        if let Self::Terminal(terminal) = self {
+            Some(terminal)
+        } else {
+            None
         }
     }
 
     #[must_use]
     pub const fn file(&self) -> Option<&FileContent> {
-        match self {
-            Self::File(file) => Some(file),
-            Self::Terminal(_) | Self::Web(_) | Self::Processes(_) => None,
+        if let Self::File(file) = self {
+            Some(file)
+        } else {
+            None
         }
     }
 
     #[must_use]
     pub const fn web(&self) -> Option<&WebContent> {
-        match self {
-            Self::Web(web) => Some(web),
-            Self::Terminal(_) | Self::File(_) | Self::Processes(_) => None,
+        if let Self::Web(web) = self {
+            Some(web)
+        } else {
+            None
         }
     }
 
     #[must_use]
     pub const fn processes(&self) -> Option<&ProcessesContent> {
+        if let Self::Processes(processes) = self {
+            Some(processes)
+        } else {
+            None
+        }
+    }
+
+    /// Its own identity. A terminal has none: its Presentations name it.
+    #[must_use]
+    pub const fn content_id(&self) -> Option<&WorkbenchContentId> {
         match self {
-            Self::Processes(processes) => Some(processes),
-            Self::Terminal(_) | Self::File(_) | Self::Web(_) => None,
+            Self::Terminal(_) => None,
+            Self::File(FileContent { content_id, .. })
+            | Self::Web(WebContent { content_id, .. })
+            | Self::Processes(ProcessesContent { content_id, .. })
+            | Self::Usage(UsageContent { content_id }) => Some(content_id),
         }
     }
 
@@ -160,9 +179,10 @@ impl PanelContent {
     pub fn identity(&self) -> &str {
         match self {
             Self::Terminal(terminal) => terminal.primary_presentation.presentation_id.as_str(),
-            Self::File(file) => file.content_id.as_str(),
-            Self::Web(web) => web.content_id.as_str(),
-            Self::Processes(processes) => processes.content_id.as_str(),
+            Self::File(FileContent { content_id, .. })
+            | Self::Web(WebContent { content_id, .. })
+            | Self::Processes(ProcessesContent { content_id, .. })
+            | Self::Usage(UsageContent { content_id }) => content_id.as_str(),
         }
     }
 }

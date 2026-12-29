@@ -1,5 +1,5 @@
 //! Session-lifetime semantic history. Actual owners publish; readers never infer lost commits.
-use crate::publication_reader::PublicationReader;
+use crate::publication_reader::{PartialReading, PublicationReader, PublicationReaders};
 use orchbee_workbench_protocol::{
     MAXIMUM_EVENT_PAGE, MAXIMUM_EVENTS_BYTES, SemanticEvent, SemanticEventCursor,
     SemanticEventData, SemanticEventFilter, SemanticEventGap, SemanticEventKind,
@@ -30,9 +30,12 @@ struct State {
     lost_through: u64,
     bytes: usize,
     exhausted: bool,
-    events: VecDeque<(SemanticEvent, usize, Audience)>,
+    /// Each retained event with its length and its readers. Every reader reads one sequence, so one
+    /// cursor serves each; each skips the events of the others as it skips those its filters leave
+    /// out.
+    events: VecDeque<(SemanticEvent, usize, PublicationReaders)>,
     workspaces: BTreeMap<WorkbenchTerminalContextId, WorkbenchWorkspaceId>,
-    /// What each partial reader reads of the committed projection, while that differs from the
+    /// What each partial reading reads of the committed projection, while that differs from the
     /// projection itself.
     readable: Vec<Readable>,
     /// The Workspaces of the latest Agent completions, oldest first, each with its position.
@@ -40,29 +43,10 @@ struct State {
     /// The position of the latest Agent completion.
     completed: u64,
 }
-/// The readers of one retained event. Every reader reads one sequence, so one cursor serves each;
-/// each skips the events of the others as it skips those its filters leave out.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct Audience(u8);
-impl Audience {
-    const EVERY: Self = Self(u8::MAX);
-    const fn of(reader: PublicationReader) -> Self {
-        Self(1 << reader as u8)
-    }
-    const fn with(self, reader: PublicationReader) -> Self {
-        Self(self.0 | Self::of(reader).0)
-    }
-    const fn without(self, reader: PublicationReader) -> Self {
-        Self(self.0 & !Self::of(reader).0)
-    }
-    const fn reads(self, reader: PublicationReader) -> bool {
-        self.0 & Self::of(reader).0 != 0
-    }
-}
-/// The identities a partial reader reads: those its projection keeps.
+/// The identities the readers of a partial reading read: those its projection keeps.
 #[derive(Debug)]
 struct Readable {
-    reader: PublicationReader,
+    reading: PartialReading,
     contexts: BTreeSet<WorkbenchTerminalContextId>,
     tabs: BTreeSet<WorkbenchTabId>,
     panels: BTreeSet<WorkbenchPanelId>,
@@ -71,9 +55,9 @@ struct Readable {
     layouts: BTreeMap<WorkbenchWorkspaceId, Option<WorkspaceLayout>>,
 }
 impl Readable {
-    fn of(reader: PublicationReader, projection: &Snapshot) -> Self {
+    fn of(reading: PartialReading, projection: &Snapshot) -> Self {
         let mut readable = Self {
-            reader,
+            reading,
             contexts: BTreeSet::new(),
             tabs: BTreeSet::new(),
             panels: BTreeSet::new(),
@@ -103,7 +87,7 @@ impl Readable {
         }
         readable
     }
-    /// Whether the reader reads an event with `data` published outside a commit.
+    /// Whether the readers read an event with `data` published outside a commit.
     fn reads(&self, data: &SemanticEventData) -> bool {
         use SemanticEventData as D;
         match data {
@@ -116,12 +100,12 @@ impl Readable {
             // A reader without `workbench-areas` reads no Panel tree of its own; another reads one
             // whose contents it all knows.
             D::Layout { tab_id, root, .. } => {
-                self.reader != PublicationReader::WithoutAreas
+                self.reading.reader != PublicationReader::WithoutAreas
                     && self.tabs.contains(tab_id)
                     && root
                         .panels()
                         .into_iter()
-                        .all(|panel| self.reader.reads_kind(&panel.content))
+                        .all(|panel| self.reading.reader.reads_kind(&panel.content))
             }
             D::Pane { pane }
             | D::Agent { pane, .. }
@@ -149,11 +133,11 @@ pub struct SessionEventPage {
     pub more: bool,
 }
 impl SessionEventJournal {
-    /// A journal over `snapshot`; `partial` holds what each partial reader reads of it, while that
+    /// A journal over `snapshot`; `partial` holds what each partial reading reads of it, while that
     /// differs.
     pub(crate) fn new(
         snapshot: &Snapshot,
-        partial: &[(PublicationReader, Snapshot)],
+        partial: &[(PartialReading, Snapshot)],
     ) -> Result<Self, orchbee_workbench_protocol::ContractError> {
         let mut bytes = [0u8; 16];
         getrandom::fill(&mut bytes)
@@ -166,7 +150,7 @@ impl SessionEventJournal {
         if let Ok(mut state) = journal.0.lock() {
             state.readable = partial
                 .iter()
-                .map(|(reader, projection)| Readable::of(*reader, projection))
+                .map(|(reading, projection)| Readable::of(*reading, projection))
                 .collect();
         }
         Ok(journal)
@@ -241,14 +225,14 @@ impl SessionEventJournal {
         data: SemanticEventData,
     ) -> bool {
         let published = self.0.lock().is_ok_and(|mut state| {
-            let audience = state
+            let readers = state
                 .readable
                 .iter()
                 .filter(|readable| !readable.reads(&data))
-                .fold(Audience::EVERY, |audience, readable| {
-                    audience.without(readable.reader)
+                .fold(PublicationReaders::EVERY, |readers, readable| {
+                    readers.without(readable.reading.readers)
                 });
-            state.publish(revision, (workspace, kind, data), audience)
+            state.publish(revision, (workspace, kind, data), readers)
         });
         if kind == SemanticEventKind::PaneOutputChanged {
             self.1.notify_output();
@@ -258,43 +242,37 @@ impl SessionEventJournal {
         published
     }
     /// Publishes the events of the commit from `before` to `after`. `partial` holds what each
-    /// partial reader reads of each while either differs; that reader then reads the events
+    /// partial reading reads of each while either differs; its readers then read the events
     /// between those instead.
     pub(crate) fn projection_committed(
         &self,
         before: &Snapshot,
         after: &Snapshot,
-        partial: &[(PublicationReader, &Snapshot, &Snapshot)],
+        partial: &[(PartialReading, &Snapshot, &Snapshot)],
     ) {
         if let Ok(mut state) = self.0.lock() {
+            let others = partial
+                .iter()
+                .fold(PublicationReaders::EVERY, |others, (reading, ..)| {
+                    others.without(reading.readers)
+                });
             // Readers that read the same events share them.
-            let mut groups = vec![(
-                projection::changes(before, after),
-                Audience::of(PublicationReader::Full),
-            )];
-            for reader in PublicationReader::PARTIAL {
-                let read = partial
-                    .iter()
-                    .find(|(partial, ..)| *partial == reader)
-                    .map_or_else(
-                        || groups[0].0.clone(),
-                        |(_, current, candidate)| projection::changes(current, candidate),
-                    );
+            let mut groups = vec![(projection::changes(before, after), others)];
+            for (reading, current, candidate) in partial {
+                let read = projection::changes(current, candidate);
                 match groups.iter_mut().find(|(changes, _)| *changes == read) {
-                    Some((_, audience)) => *audience = audience.with(reader),
-                    None => groups.push((read, Audience::of(reader))),
+                    Some((_, readers)) => *readers = readers.with(reading.readers),
+                    None => groups.push((read, reading.readers)),
                 }
             }
-            let shared = groups.len() == 1;
-            for (changes, audience) in groups {
-                let audience = if shared { Audience::EVERY } else { audience };
+            for (changes, readers) in groups {
                 for change in changes {
-                    state.publish(after.revision, change, audience);
+                    state.publish(after.revision, change, readers);
                 }
             }
             state.readable = partial
                 .iter()
-                .map(|(reader, _, candidate)| Readable::of(*reader, candidate))
+                .map(|(reading, _, candidate)| Readable::of(*reading, candidate))
                 .collect();
             state.workspaces = workspace_index(after);
         }
@@ -304,7 +282,8 @@ impl SessionEventJournal {
     pub fn withholds(&self, pane: &SemanticPane, reader: PublicationReader) -> bool {
         self.0.lock().is_ok_and(|state| {
             state.readable.iter().any(|readable| {
-                readable.reader == reader && !readable.presentations.contains(&pane.presentation_id)
+                readable.reading.readers.contains(reader)
+                    && !readable.presentations.contains(&pane.presentation_id)
             })
         })
     }
@@ -341,14 +320,14 @@ impl SessionEventJournal {
         let mut events = Vec::new();
         let mut bytes = 0usize;
         let mut more = false;
-        for (event, length, audience) in &state.events {
+        for (event, length, readers) in &state.events {
             let SemanticEventPosition::Journal { cursor } = &event.position else {
                 unreachable!()
             };
             if cursor.sequence.value() <= scanned {
                 continue;
             }
-            let selected = audience.reads(reader)
+            let selected = readers.contains(reader)
                 && filters.iter().any(|filter| matches_filter(event, filter));
             if selected
                 && (events.len() >= limit
@@ -407,7 +386,7 @@ impl State {
         &mut self,
         revision: WorkbenchRevision,
         (workspace, event, data): projection::Change,
-        audience: Audience,
+        readers: PublicationReaders,
     ) -> bool {
         let Some(next) = self.head.checked_add(1) else {
             self.exhausted = true;
@@ -435,7 +414,7 @@ impl State {
             return false;
         };
         self.bytes += length;
-        self.events.push_back((event, length, audience));
+        self.events.push_back((event, length, readers));
         while self.events.len() > RETAINED_EVENTS || self.bytes > RETAINED_BYTES {
             if let Some((event, length, _)) = self.events.pop_front() {
                 self.bytes -= length;

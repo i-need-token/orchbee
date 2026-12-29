@@ -35,6 +35,7 @@ import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scr
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
 import { WorkbenchPanelProcesses } from './components/workbench-panel-processes/WorkbenchPanelProcesses';
+import { WorkbenchPanelUsage } from './components/workbench-panel-usage/WorkbenchPanelUsage';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchPanelWebPage } from './components/workbench-panel-web-page/WorkbenchPanelWebPage';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
@@ -215,6 +216,12 @@ export function WorkbenchPanel({
 		terminalReadied,
 	);
 
+	// Whether what the Panel shows takes the keyboard by itself, as the focused Panel of the shown Tab.
+	const contentAutoFocus =
+		terminalAutoFocusAllowed &&
+		layoutSettled &&
+		layer.mode === 'active' &&
+		view.activeTab?.focusedPanelId === panel.id;
 	const renderTerminal = (
 		terminal: TerminalPresentation,
 		terminalRole: 'child' | 'primary',
@@ -256,12 +263,7 @@ export function WorkbenchPanel({
 	const incoming: TerminalTabPresentationLayer = { ...layer, mode: 'incoming' };
 	const retained: TerminalTabPresentationLayer = { ...layer, mode: 'retained' };
 	if (content !== null) {
-		const mainAutoFocus =
-			content.activeChildPresentationId === null &&
-			terminalAutoFocusAllowed &&
-			layoutSettled &&
-			layer.mode === 'active' &&
-			view.activeTab?.focusedPanelId === panel.id;
+		const mainAutoFocus = content.activeChildPresentationId === null && contentAutoFocus;
 		const mainFocusRequest =
 			terminalFocusRequest?.presentationId === content.primaryPresentation.presentationId
 				? terminalFocusRequest.sequence
@@ -399,12 +401,7 @@ export function WorkbenchPanel({
 				)}
 				{shown.kind === 'file' ? (
 					<WorkbenchPanelFile
-						autoFocus={
-							terminalAutoFocusAllowed &&
-							layoutSettled &&
-							layer.mode === 'active' &&
-							view.activeTab?.focusedPanelId === panel.id
-						}
+						autoFocus={contentAutoFocus}
 						content={shown}
 						offerTitleMenu={setFileMenuRows}
 						panelId={panel.id}
@@ -418,12 +415,7 @@ export function WorkbenchPanel({
 				) : null}
 				{shown.kind === 'web' && webPages !== null ? (
 					<WorkbenchPanelWebPage
-						autoFocus={
-							terminalAutoFocusAllowed &&
-							layoutSettled &&
-							layer.mode === 'active' &&
-							view.activeTab?.focusedPanelId === panel.id
-						}
+						autoFocus={contentAutoFocus}
 						content={shown}
 						covered={
 							contentDrop !== null ||
@@ -438,14 +430,17 @@ export function WorkbenchPanel({
 				) : null}
 				{shown.kind === 'processes' ? (
 					<WorkbenchPanelProcesses
-						autoFocus={
-							terminalAutoFocusAllowed &&
-							layoutSettled &&
-							layer.mode === 'active' &&
-							view.activeTab?.focusedPanelId === panel.id
-						}
+						autoFocus={contentAutoFocus}
 						content={shown}
 						host={view.processesPages}
+						shown={layer.mode === 'active'}
+					/>
+				) : null}
+				{shown.kind === 'usage' && view.usagePages !== null ? (
+					<WorkbenchPanelUsage
+						autoFocus={contentAutoFocus}
+						content={shown}
+						host={view.usagePages}
 						shown={layer.mode === 'active'}
 					/>
 				) : null}

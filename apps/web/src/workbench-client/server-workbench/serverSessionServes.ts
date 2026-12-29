@@ -29,6 +29,7 @@ type ServerSessionAction =
 	| 'report-client-kind'
 	| 'send-agent-first-message'
 	| 'show-processes'
+	| 'show-usage'
 	| 'start-agents-in-terminals'
 	| 'transfer-terminal-files'
 	| 'type-control-c'
@@ -123,6 +124,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// The page of ports and processes opens, and lists what runs, only where it is listed; elsewhere
 	// each Workspace shows without it.
 	['workbench-processes', ['show-processes']],
+	// The usage page opens, and asks each machine what its Agents used, only where it is listed;
+	// elsewhere each Workspace shows without it.
+	['workbench-usage', ['show-usage']],
 	// Without it, each Workspace shows without its web pages, closing what holds one is refused, and
 	// Settings shows no page setting.
 	['workbench-web-pages', ['use-web-pages']],

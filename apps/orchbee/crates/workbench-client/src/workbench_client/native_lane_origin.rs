@@ -11,8 +11,9 @@ use super::lane_origin::LaneOrigin;
 use super::mailbox::CommandMailbox;
 use super::plugin_overlay_port::PluginOverlays;
 use super::plugin_overlays;
+use super::usage_port::UsageLane;
 use super::worktree_port::WorktreeLane;
-use super::{agent_read_lane, worktree_lane};
+use super::{agent_read_lane, usage_lane, worktree_lane};
 use crate::agent_board::start::jobs::{RunRequest, StartOrigin, StartRun};
 use crate::independent_popup::{PopupLaunch, PopupOrigin, PopupRun, lane as popup_lane};
 use crate::local_client::{
@@ -178,6 +179,14 @@ impl LaneOrigin for NativeLaneOrigin {
         Ok(Box::new(worktree_lane::Lane::spawn(
             self.origin.clone(),
             self.clock.clone(),
+        )?))
+    }
+
+    fn usage_lane(&self, done: Arc<dyn Fn() + Send + Sync>) -> io::Result<Box<dyn UsageLane>> {
+        Ok(Box::new(usage_lane::Lane::spawn(
+            self.origin.clone(),
+            self.clock.clone(),
+            done,
         )?))
     }
 

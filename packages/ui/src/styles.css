@@ -78,6 +78,9 @@
 .ob-product-icon[data-icon='book']::before {
 	mask-image: url('./product-icon/icons/book.svg');
 }
+.ob-product-icon[data-icon='calendar']::before {
+	mask-image: url('./product-icon/icons/calendar.svg');
+}
 .ob-product-icon[data-icon='case-sensitive']::before {
 	mask-image: url('./product-icon/icons/case-sensitive.svg');
 }
@@ -89,6 +92,9 @@
 }
 .ob-product-icon[data-icon='chevron-down']::before {
 	mask-image: url('./product-icon/icons/chevron-down.svg');
+}
+.ob-product-icon[data-icon='chevron-left']::before {
+	mask-image: url('./product-icon/icons/chevron-left.svg');
 }
 .ob-product-icon[data-icon='chevron-right']::before {
 	mask-image: url('./product-icon/icons/chevron-right.svg');
@@ -236,6 +242,9 @@
 }
 .ob-product-icon[data-icon='go-to-search']::before {
 	mask-image: url('./product-icon/icons/go-to-search.svg');
+}
+.ob-product-icon[data-icon='graph']::before {
+	mask-image: url('./product-icon/icons/graph.svg');
 }
 .ob-product-icon[data-icon='gripper']::before {
 	mask-image: url('./product-icon/icons/gripper.svg');

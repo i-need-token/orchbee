@@ -95,6 +95,7 @@ pub mod tui_presentation;
 pub mod tui_render;
 pub mod tui_theme;
 pub mod update_status;
+pub mod usage_page;
 pub mod versioned_records;
 pub mod workbench_client;
 pub mod workbench_port;

@@ -1908,7 +1908,8 @@ fn check_track_width(source: &MenuTarget, action: &MenuAction, theme: &Theme) ->
     let check = display_width(theme.glyphs.checked_marker);
     match action {
         MenuAction::GroupColor(_) => check + 4,
-        MenuAction::ShowPanelTerminal { .. } => check + 1,
+        // Show in Desktop lines up with the ways to divide a page's bars.
+        MenuAction::ShowPanelTerminal { .. } | MenuAction::UsageAct(_) => check + 1,
         MenuAction::AgentConfirmation(_)
             if matches!(source, MenuTarget::AgentConfirmations { offer: false, .. }) =>
         {

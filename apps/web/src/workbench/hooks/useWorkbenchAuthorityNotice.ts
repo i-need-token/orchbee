@@ -479,6 +479,7 @@ export function useWorkbenchAuthorityNotice(
 			webContents: authority.webContents,
 			processes: authority.processes,
 			navigationIcons: authority.navigationIcons,
+			usage: authority.usage,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
 			// Its Action says when the Session took no start, and the start's own notice says the rest.
 			startAgentInTerminal: authority.startAgentInTerminal,

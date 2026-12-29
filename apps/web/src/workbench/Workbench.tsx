@@ -185,6 +185,7 @@ import { captureDividerPointer } from './utils/captureDividerPointer';
 import { resolveWorkbenchFileBarFromTarget } from './utils/workbench-focus-dom';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWorkbenchProcessesPages } from './processes-page/useWorkbenchProcessesPages';
+import { useWorkbenchUsagePages } from './usage-page/useWorkbenchUsagePages';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
 import { useWebPageNames } from './web-pages/useWebPageNames';
 import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
@@ -1105,20 +1106,30 @@ export function Workbench({
 		webContents: authority.webContents,
 		webPages: webPageHost?.pages ?? null,
 	});
+	const usagePages = useWorkbenchUsagePages({
+		actionRuntime,
+		beginTerminalHandover: view.beginTerminalHandover,
+		floatingWindows,
+		otherMachines,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+		usage: authority.usage,
+	});
 	const processesPageRow = processesPages.menuRow;
+	const usagePageRow = usagePages.menuRow;
 	const workspaceFileBarMenu = fileBarView?.workspaceMenu;
-	const workspaceViewsMenu = React.useMemo<WorkspaceFileBarMenu | undefined>(
-		() =>
-			processesPageRow === undefined
-				? workspaceFileBarMenu
-				: {
-						entries: (workspaceId) => [
-							...(workspaceFileBarMenu?.entries(workspaceId) ?? []),
-							processesPageRow(workspaceId, 'context-menu'),
-						],
-					},
-		[processesPageRow, workspaceFileBarMenu],
-	);
+	const workspaceViewsMenu = React.useMemo<WorkspaceFileBarMenu | undefined>(() => {
+		const pageRows = [processesPageRow, usagePageRow].filter((row) => row !== undefined);
+		return pageRows.length === 0
+			? workspaceFileBarMenu
+			: {
+					entries: (workspaceId) => [
+						...(workspaceFileBarMenu?.entries(workspaceId) ?? []),
+						...pageRows.map((row) => row(workspaceId, 'context-menu')),
+					],
+				};
+	}, [processesPageRow, usagePageRow, workspaceFileBarMenu]);
 	useWebPageOpening({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
@@ -1427,6 +1438,11 @@ export function Workbench({
 		view.closeSurfacesOverContent();
 		openShownProcessesPage?.(source);
 	});
+	const { openShown: openShownUsagePage } = usagePages;
+	const openUsagePageFromRail = useMemoizedFn((source: 'button' | 'keyboard') => {
+		view.closeSurfacesOverContent();
+		openShownUsagePage?.(source);
+	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,
 		createWorkspace: view.createWorkspace,
@@ -1456,8 +1472,9 @@ export function Workbench({
 			onSearch={view.search}
 			onSettings={view.settings}
 			onShowReleaseNotes={onShowReleaseNotes}
+			onUsagePage={openShownUsagePage === undefined ? undefined : openUsagePageFromRail}
 			onVersionTold={settleVersionTold}
-			processesPageAvailable={activeLocation.kind === 'workspace'}
+			pagesAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
 			projectAgents={agentPresentation.projectAgents}
 			projectWorkspaceState={view.projectWorkspaceState}
@@ -1473,6 +1490,7 @@ export function Workbench({
 			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 			update={view.update}
 			updatedVersion={signedVersion}
+			usagePageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openUsagePage)}
 			workspaceLocationSource={workspaceLocationSource}
 			worktreeCommands={view.worktreeCommands}
 		/>
@@ -1775,6 +1793,7 @@ export function Workbench({
 			webPages={webPageHost}
 			processesPages={processesPages.host}
 			processesPageRow={shownProcessesPageRow}
+			usagePages={usagePages.host}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}

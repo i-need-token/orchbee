@@ -50,6 +50,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
 	readonly processesPageRow: WorkbenchPanelWorkspaceView['processesPageRow'];
+	readonly usagePages: WorkbenchPanelWorkspaceView['usagePages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether the Workspace's floating window holds this Area of Tabs. */
@@ -102,6 +103,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	webPages,
 	processesPages,
 	processesPageRow,
+	usagePages,
 	contentMoves,
 	floating,
 	machineMarks,
@@ -140,6 +142,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		webPages,
 		processesPages,
 		processesPageRow,
+		usagePages,
 		contentMoves,
 		floating,
 		machineMarks,

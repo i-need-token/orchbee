@@ -2,8 +2,8 @@
 //! The episode itself belongs to `episode`; this module evaluates its rules against the other
 //! owners and executes what it confirms.
 use super::{
-    ClientAction, ClientPhaseKind, Geometry, ModalPresentation, PaneRef, WorkbenchClientNotice,
-    WorkbenchClientState, WorkbenchClientUi, WorkbenchClientView,
+    ClientAction, ClientPhaseKind, DesktopButton, Geometry, ModalPresentation, PaneRef,
+    WorkbenchClientNotice, WorkbenchClientState, WorkbenchClientUi, WorkbenchClientView,
 };
 use crate::action_menu::{
     DrawnMenuSource, MenuAction, MenuAnchor, MenuControl, MenuDraw, MenuInputContext,
@@ -16,6 +16,7 @@ use crate::localization::SearchFilter;
 use crate::one_time_hint::OneTimeHint;
 use crate::processes_page::values::Waits;
 use crate::tui_presentation::GeometrySettlement;
+use crate::usage_page::keys::Act;
 use crate::workbench_projection::{
     ClientContextLocation, MenuContextSource, project_native_context_tabs,
 };
@@ -178,6 +179,10 @@ struct RowFacts {
     processes: bool,
     /// What the row of a Ports & Processes page waits for, while its menu is open.
     processes_row: Option<Waits>,
+    /// The Session serves the usage page.
+    usage: bool,
+    /// Whether a Desktop window can show what this window shows.
+    desktop: DesktopButton,
 }
 
 /// Whether `target`'s Agent rows start in a new Tab on another machine than this computer: a
@@ -201,9 +206,8 @@ fn agents_elsewhere(state: Option<&WorkbenchClientState>, target: &Target) -> bo
     })
 }
 
-/// The Workspace whose Ports & Processes page a row opens: the one a Workspace's menu names, else
-/// the one in use.
-fn processes_workspace(
+/// The Workspace whose page a row opens: the one a Workspace's menu names, else the one in use.
+fn page_workspace(
     state: Option<&WorkbenchClientState>,
     target: &Target,
 ) -> Option<orchbee_workbench_protocol::WorkbenchWorkspaceId> {
@@ -260,15 +264,31 @@ fn action_availability(
                 _ => ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired),
             };
         }
-        MenuAction::OpenProcesses => {
-            if !facts.processes {
+        MenuAction::OpenProcesses | MenuAction::OpenUsage => {
+            let served = if action == MenuAction::OpenUsage {
+                facts.usage
+            } else {
+                facts.processes
+            };
+            if !served {
                 return ActionAvailability::Hidden;
             }
             return ActionAvailability::from_disabled_reason(
-                processes_workspace(state, target)
+                page_workspace(state, target)
                     .is_none()
                     .then_some(MenuUnavailable::WorkspaceRequired),
             );
+        }
+        MenuAction::UsageAct(act) => {
+            return ActionAvailability::from_disabled_reason(match (act, facts.desktop) {
+                (Act::Divide(_), _) | (Act::ShowInDesktop, DesktopButton::Enabled) => None,
+                (Act::ShowInDesktop, DesktopButton::Checking) => {
+                    Some(MenuUnavailable::OperationBusy)
+                }
+                (Act::ShowInDesktop, DesktopButton::Disabled(reason)) => {
+                    Some(MenuUnavailable::Desktop(reason))
+                }
+            });
         }
         MenuAction::ProcessesAct(act) => {
             return ActionAvailability::from_disabled_reason(match facts.processes_row {
@@ -1104,6 +1124,18 @@ impl WorkbenchClientUi {
             }
             _ => None,
         };
+        let usage_page = match &target {
+            MenuTarget::UsagePage(drawn) => {
+                if !self.menu_carrier_live() {
+                    return false;
+                }
+                let Some(menu) = self.usage_page_menu(drawn) else {
+                    return false;
+                };
+                Some(menu)
+            }
+            _ => None,
+        };
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
         if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
             && self.view().tab_create_target().as_ref() != Some(drawn)
@@ -1123,7 +1155,8 @@ impl WorkbenchClientUi {
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
             | MenuTarget::AreaMenu(_)
-            | MenuTarget::ProcessesRow(_) => MenuTarget::Global,
+            | MenuTarget::ProcessesRow(_)
+            | MenuTarget::UsagePage(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1360,6 +1393,7 @@ impl WorkbenchClientUi {
             | MenuTarget::AreaMerges
             | MenuTarget::AreaMenu(_)
             | MenuTarget::ProcessesRow(_)
+            | MenuTarget::UsagePage(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1591,6 +1625,14 @@ impl WorkbenchClientUi {
                 .map(MenuAction::ProcessesAct)
                 .collect();
             title = menu.title;
+        } else if let Some(menu) = &usage_page {
+            actions = menu
+                .acts
+                .iter()
+                .copied()
+                .map(MenuAction::UsageAct)
+                .collect();
+            title = self.authored_locale().usage_page_name().to_owned();
         } else if matches!(entry, MenuTarget::Global) {
             if self.focused_content_closes_alone() {
                 close_label = self
@@ -1885,6 +1927,15 @@ impl WorkbenchClientUi {
             });
             if !hidden {
                 // The choice in force holds the candidate, as an applied color does.
+                self.menus.menu.select_action(applied);
+            }
+        }
+        if let Some(menu) = usage_page {
+            let applied = MenuAction::UsageAct(Act::Divide(menu.divided));
+            self.menus.menu.set_notes(|action| {
+                (*action == applied).then_some(crate::action_menu::MenuRowNote::Applied)
+            });
+            if !hidden {
                 self.menus.menu.select_action(applied);
             }
         }
@@ -2218,6 +2269,8 @@ impl WorkbenchClientUi {
                 }
                 _ => None,
             },
+            usage: self.serves_usage(),
+            desktop: self.desktop_button(),
         }
     }
 
@@ -2373,6 +2426,7 @@ impl WorkbenchClientUi {
                         | MenuAction::WorkspaceAgents
                         | MenuAction::StartAgentInTab(_)
                         | MenuAction::OpenProcesses
+                        | MenuAction::OpenUsage
                 ) =>
             {
                 true
@@ -2461,10 +2515,13 @@ impl WorkbenchClientUi {
                 changed |= self.menus.menu.view().map(|menu| menu.token) != before;
             }
         }
-        // What the row was about ended under its open menu.
-        if let MenuTarget::ProcessesRow(drawn) = intent.entry()
-            && self.drawn_processes_row(drawn).is_none()
-        {
+        // What the menu was about ended under it.
+        let gone = match intent.entry() {
+            MenuTarget::ProcessesRow(drawn) => self.drawn_processes_row(drawn).is_none(),
+            MenuTarget::UsagePage(drawn) => self.usage_page_menu(drawn).is_none(),
+            _ => false,
+        };
+        if gone {
             self.fail_action_menu();
             return true;
         }
@@ -2561,6 +2618,7 @@ impl WorkbenchClientUi {
                                     | MenuAction::WorkspaceAgents
                                     | MenuAction::StartAgentInTab(_)
                                     | MenuAction::OpenProcesses
+                                    | MenuAction::OpenUsage
                             )
                         ) || self
                             .state
@@ -2986,15 +3044,30 @@ impl WorkbenchClientUi {
                 return None;
             }
             // The page opens in the Workspace it is of, wherever this window is.
-            MenuAction::OpenProcesses => {
-                let Some(workspace) = processes_workspace(self.state.as_ref(), intent.target())
-                else {
+            MenuAction::OpenProcesses | MenuAction::OpenUsage => {
+                let usage = action == MenuAction::OpenUsage;
+                let Some(workspace) = page_workspace(self.state.as_ref(), intent.target()) else {
                     self.fail_action_menu();
                     return None;
                 };
                 self.menus.menu.take()?;
                 self.menus.end();
-                self.open_processes_page(workspace);
+                if usage {
+                    self.open_usage_page(workspace);
+                } else {
+                    self.open_processes_page(workspace);
+                }
+                return None;
+            }
+            MenuAction::UsageAct(act) => {
+                let MenuTarget::UsagePage(drawn) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let (drawn, act) = (drawn.clone(), *act);
+                self.menus.menu.take()?;
+                self.menus.end();
+                self.run_usage_page_menu(&drawn, act);
                 return None;
             }
             MenuAction::ProcessesAct(act) => {

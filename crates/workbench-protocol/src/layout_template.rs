@@ -62,6 +62,8 @@ pub enum WorkbenchLayoutNode {
     /// A Panel holding the page of ports and processes. Sent only to a Server that lists
     /// `workbench-processes`.
     Processes { view: ProcessesView },
+    /// A Panel holding the usage page. Sent only to a Server that lists `workbench-usage`.
+    Usage {},
     Split {
         orientation: PanelOrientation,
         children: Box<[Self; 2]>,
@@ -72,20 +74,26 @@ impl WorkbenchLayoutNode {
     /// Whether it holds a web page.
     #[must_use]
     pub fn holds_page(&self) -> bool {
-        match self {
-            Self::Web { .. } => true,
-            Self::Panel { .. } | Self::File { .. } | Self::Processes { .. } => false,
-            Self::Split { children, .. } => children.iter().any(Self::holds_page),
-        }
+        self.holds(|panel| matches!(panel, Self::Web { .. }))
     }
 
     /// Whether it holds the page of ports and processes.
     #[must_use]
     pub fn holds_processes(&self) -> bool {
+        self.holds(|panel| matches!(panel, Self::Processes { .. }))
+    }
+
+    /// Whether it holds the usage page.
+    #[must_use]
+    pub fn holds_usage(&self) -> bool {
+        self.holds(|panel| matches!(panel, Self::Usage {}))
+    }
+
+    /// Whether `selected` picks one of its Panels.
+    fn holds(&self, selected: fn(&Self) -> bool) -> bool {
         match self {
-            Self::Processes { .. } => true,
-            Self::Panel { .. } | Self::File { .. } | Self::Web { .. } => false,
-            Self::Split { children, .. } => children.iter().any(Self::holds_processes),
+            Self::Split { children, .. } => children.iter().any(|child| child.holds(selected)),
+            panel => selected(panel),
         }
     }
 
@@ -119,7 +127,7 @@ impl WorkbenchLayoutNode {
             Self::Web { url, machine } => {
                 url.as_ref().map_or(0, WebContentUrl::owned_capacity) + machine.owned_capacity()
             }
-            Self::Processes { .. } => 0,
+            Self::Processes { .. } | Self::Usage {} => 0,
             Self::Split { children, .. } => {
                 size_of::<[Self; 2]>() + children.iter().map(Self::owned_capacity).sum::<usize>()
             }
@@ -145,7 +153,8 @@ impl WorkbenchLayoutTemplate {
                 }
                 WorkbenchLayoutNode::File { .. }
                 | WorkbenchLayoutNode::Web { .. }
-                | WorkbenchLayoutNode::Processes { .. } => {
+                | WorkbenchLayoutNode::Processes { .. }
+                | WorkbenchLayoutNode::Usage {} => {
                     *leaves += 1;
                     *leaves <= MAXIMUM_LAYOUT_PANELS
                 }
@@ -362,6 +371,12 @@ impl WorkbenchWorkspaceLayoutTemplate {
     #[must_use]
     pub fn holds_processes(&self) -> bool {
         self.tabs().any(|tab| tab.layout.root().holds_processes())
+    }
+
+    /// Whether a Tab holds the usage page.
+    #[must_use]
+    pub fn holds_usage(&self) -> bool {
+        self.tabs().any(|tab| tab.layout.root().holds_usage())
     }
 
     /// The heap its parts own, an accounting surface for retained-ledger budgets.

@@ -66,6 +66,7 @@ impl WorkbenchCommand {
             | WorkbenchAction::FileContentUpdate { .. }
             | WorkbenchAction::ProcessesContentOpen { .. }
             | WorkbenchAction::ProcessesContentUpdate { .. }
+            | WorkbenchAction::UsageContentOpen { .. }
             | WorkbenchAction::LaunchProfileCreate { .. }
             | WorkbenchAction::LaunchProfileDelete { .. }
             | WorkbenchAction::WebContentOpen { .. }

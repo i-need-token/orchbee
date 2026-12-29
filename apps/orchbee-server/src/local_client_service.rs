@@ -30,8 +30,9 @@ use orchbee_connection_handshake::{
     RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
     TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
     TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS,
-    WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL,
-    WORKTREE_PROGRESS, WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
+    WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREES_PATH, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -454,6 +455,7 @@ fn handle_candidate_control(
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
                 workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
                 workbench_processes: answer.capabilities.contains(WORKBENCH_PROCESSES),
+                workbench_usage: answer.capabilities.contains(WORKBENCH_USAGE),
                 agent_conversation_record: answer.capabilities.contains(AGENT_CONVERSATION_RECORD),
                 agent_interface: answer.capabilities.contains(AGENT_INTERFACE),
                 agent_start_choices: answer.capabilities.contains(AGENT_START_CHOICES),
@@ -709,6 +711,7 @@ fn handle_candidate_control(
                 .or_insert_with(terminal_connection)
                 .store_file_chunk(request, answer);
         },
+        |request, answer| workbench_connection.ask_usage(request, answer),
         |lane, request| match request {
             // The lifecycle owner, not the Workbench, records a Session stop.
             orchbee_workbench_protocol::WorkbenchRequest::SessionStop(request) => {

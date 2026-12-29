@@ -1,12 +1,12 @@
 import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { usePageInSight } from '../../../../hooks/usePageInSight';
 import type { WorkbenchProcessesPageHost } from '../../../../types/workbench-processes-page';
 import { subscribeToNothing } from '../../../../utils/subscribeToNothing';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { CutText } from '../../../workbench-processes-page/components/cut-text/CutText';
 import { TerminalName } from '../../../workbench-processes-page/components/terminal-name/TerminalName';
-import { usePageInSight } from '../../../workbench-processes-page/hooks/usePageInSight';
 import { WorkbenchWorkspaceIcon } from '../../../workbench-workspace-icon/WorkbenchWorkspaceIcon';
 import { useShownReport } from '../../../workbench-processes-page/hooks/useShownReport';
 import { pageMachines } from '../../../workbench-processes-page/model/page-machines';

@@ -1,5 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import {
+	processesPageMessages,
+	usagePageMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+} from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
@@ -42,10 +47,12 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly onSettings: (() => void) | undefined;
 	/** Opens the page of what each version changed; absent where the host has none. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
+	/** Opens the usage page; absent where the Session has none. */
+	readonly onUsagePage: ((source: 'button' | 'keyboard') => void) | undefined;
 	/** The person has looked at what `updatedVersion` changed, or closed that. */
 	readonly onVersionTold: () => void;
-	/** False while the window shows no Workspace to open the page in. */
-	readonly processesPageAvailable: boolean;
+	/** False while the window shows no Workspace to open a page in. */
+	readonly pagesAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
 	/** The Agents of each Project, and under null of the Workspaces in none. */
 	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
@@ -60,6 +67,12 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly update: WorkbenchClientUpdateView | undefined;
 	/** The version that installed itself as Orchbee opened, until the person has looked at it. */
 	readonly updatedVersion: WorkbenchUpdatedVersion | undefined;
+	readonly usagePageShortcutLabel: string | undefined;
+}
+
+/** What pressed a door: a key press on a button comes as a click without a count. */
+function pressedBy(event: React.MouseEvent): 'button' | 'keyboard' {
+	return event.detail === 0 ? 'keyboard' : 'button';
 }
 
 /** A right click asks for a menu alone, so the keys stay with what has them and return there. */
@@ -120,8 +133,9 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	onSearch,
 	onSettings,
 	onShowReleaseNotes,
+	onUsagePage,
 	onVersionTold,
-	processesPageAvailable,
+	pagesAvailable,
 	processesPageShortcutLabel,
 	projectAgents,
 	projectWorkspaceState,
@@ -137,6 +151,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	subscribeNavigation,
 	update,
 	updatedVersion,
+	usagePageShortcutLabel,
 	workspaceLocationSource,
 	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
@@ -175,7 +190,10 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 			?.scrollIntoView({ block: 'nearest' });
 	}, [sidebarScope]);
 	const pressProcessesPage = useMemoizedFn((event: React.MouseEvent) =>
-		onProcessesPage?.(event.detail === 0 ? 'keyboard' : 'button'),
+		onProcessesPage?.(pressedBy(event)),
+	);
+	const pressUsagePage = useMemoizedFn((event: React.MouseEvent) =>
+		onUsagePage?.(pressedBy(event)),
 	);
 	return (
 		<>
@@ -293,10 +311,20 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 							<RailDoor
 								icon='plug'
 								label={intl.formatMessage(processesPageMessages.openPage)}
-								onPress={processesPageAvailable ? pressProcessesPage : undefined}
+								onPress={pagesAvailable ? pressProcessesPage : undefined}
 								shortcutId={WORKBENCH_ACTION_IDS.openProcessesPage}
 								shortcutLabel={processesPageShortcutLabel}
 								slot='workbench-rail-processes'
+							/>
+						)}
+						{onUsagePage === undefined ? null : (
+							<RailDoor
+								icon='graph'
+								label={intl.formatMessage(usagePageMessages.openPage)}
+								onPress={pagesAvailable ? pressUsagePage : undefined}
+								shortcutId={WORKBENCH_ACTION_IDS.openUsagePage}
+								shortcutLabel={usagePageShortcutLabel}
+								slot='workbench-rail-usage'
 							/>
 						)}
 						<RailDoor

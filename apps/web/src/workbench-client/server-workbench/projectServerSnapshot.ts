@@ -1,5 +1,6 @@
 import {
 	processesPageMessages,
+	usagePageMessages,
 	webPageMessages,
 	workbenchTabMessages,
 	type IntlShape,
@@ -497,6 +498,12 @@ function projectPanelContent(
 				kind: 'processes',
 				title: projection.intl.formatMessage(processesPageMessages.title),
 				view: content.view,
+			};
+		case 'usage':
+			return {
+				contentId: content.contentId,
+				kind: 'usage',
+				title: projection.intl.formatMessage(usagePageMessages.title),
 			};
 	}
 }

@@ -1075,11 +1075,12 @@ fn status(
     )
 }
 
-/// The label text names a Panel by. The page of ports and processes has none in the documents, since
-/// each Client names it in its own language.
+/// The label text names a Panel by. The page of ports and processes and the usage page have none in
+/// the documents, since each Client names them in its own language.
 pub(super) fn panel_label(panel: &PanelRow, locale: Locale) -> &str {
     match panel.content {
         ContentRow::Processes { .. } => CliText::new(locale).cli_processes_page_name(),
+        ContentRow::Usage { .. } => CliText::new(locale).cli_usage_page_name(),
         ContentRow::Terminal { .. } | ContentRow::File { .. } | ContentRow::Web { .. } => {
             &panel.display_label
         }
@@ -1140,8 +1141,8 @@ fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), To
                 Some(url) => cli.cli_child_terminal(&quoted(title), &quoted(url)),
             },
         )),
-        ContentRow::Processes { .. } => {
-            fields.push((text.page, cli.cli_processes_page_name().to_owned()));
+        ContentRow::Processes { .. } | ContentRow::Usage { .. } => {
+            fields.push((text.page, panel_label(&doc.row, locale).to_owned()));
         }
     }
     // The values start where `field` starts them, or past a longer label such as Child terminal.

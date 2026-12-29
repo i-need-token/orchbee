@@ -1,11 +1,12 @@
 # Agent records
 
-`orchbee-agent-records` reads what Claude Code, Codex and Antigravity CLI keep on their own machine
-of the conversations they hold: which conversation a running Agent has open, the record it writes,
-and the last answer in that record. `orchbee-server` finds a run's conversation with it, to reopen
-it after a restart and to name its record to a Client that shows it. `orchbee-files` reads the last
-answer of a run with it, on the machine where the Agent runs. The two run on different machines and
-have to find the same record, which is why the readers are one crate.
+`orchbee-agent-records` reads what coding Agents keep on their own machine of the conversations they
+hold: which conversation a running Claude Code, Codex or Antigravity CLI has open, the record it
+writes, the last answer in that record, and, for more Agents, what every answer used.
+`orchbee-server` finds a run's conversation with it, to reopen it after a restart and to name its
+record to a Client that shows it. `orchbee-files` reads the last answer of a run and the use of all
+Agents with it, on the machine where they run. The two run on different machines and have to find
+the same record, which is why the readers are one crate.
 
 These files belong to the Agents, which change their form without notice, and hold a person's work.
 So nothing here writes or keeps anything of them, every read is bounded, and what is missing, larger
@@ -28,6 +29,36 @@ beside it, and their messages never count.
 
 A record grows to many megabytes, so it is read backwards from its end, and only as far as the last
 turn takes.
+
+## What the answers used
+
+`usage` gives every answer that a record holds with its time, its model and its tokens. The Agents
+count differently, and these rules bring them to one meaning, in which the parts add up to what the
+provider charges:
+
+- The five kinds of tokens do not overlap: new input, input written to a cache for five minutes and
+  for an hour, input read from a cache, and output. Thinking is a part of the output. Codex and
+  Gemini CLI write cached input as a part of the input, and OpenCode and Gemini CLI write thinking
+  beside the output.
+- An answer has the same key wherever its Agent copied it, so whoever adds up can count it once. What
+  makes it one differs: the provider's id of the answer where a record holds one, else what cannot be
+  the same for two answers.
+- A cost counts only where the Agent wrote one above zero. Zero is what an Agent writes for a model
+  it knows no price of. The `cost` of GitHub Copilot is a share of the plan's requests, not money.
+- What an Agent asks a model without writing it down is missing, such as the title of a conversation.
+  Claude Code's own total was 3 % higher than these in the middle of 115 conversations.
+- A number that only stands for a whole conversation is not given as an answer: nobody could tell
+  which day or model it belongs to, or whether it was counted before. That leaves out Droid, Crush
+  and Goose. Cursor, Kiro and Amp keep no use on the machine at all.
+
+OpenCode, Antigravity CLI and others keep databases. `sqlite` reads those files itself, because
+SQLite would create a file beside one, take a lock its Agent might wait for, or need a C compiler in
+every build. It reads committed changes from the write-ahead log and starts again when the database
+changed under it.
+
+To add an Agent, write a module below `usage` that turns its record into answers, and name the Agent
+in `UsageAgent`; a name reaches the ledgers people already have, so it never changes. Take the counts
+from real records and compare the sums with what the Agent itself reports.
 
 ## Commands
 

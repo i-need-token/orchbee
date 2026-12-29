@@ -23,6 +23,7 @@ struct Words {
     page: &'static str,
     blank_page: &'static str,
     processes: &'static str,
+    usage: &'static str,
     group: &'static str,
     pinned: &'static str,
     not_running: &'static str,
@@ -81,6 +82,7 @@ const EN: Words = Words {
     page: "page",
     blank_page: "blank page",
     processes: "Ports & Processes",
+    usage: "Usage",
     group: "group",
     pinned: "pinned",
     not_running: "not running",
@@ -140,6 +142,7 @@ const ZH: Words = Words {
     page: "网页",
     blank_page: "空白页",
     processes: "端口与进程",
+    usage: "用量",
     group: "分组",
     pinned: "置顶",
     not_running: "未运行",
@@ -799,11 +802,15 @@ impl<'a> Tree<'a> {
                 line.push_str(&handles::content(text(&content["contentId"])));
                 self.push(line, Vec::new());
             }
-            Some("processes") => {
+            Some(page @ ("processes" | "usage")) => {
                 let line = format!(
                     "{indent}{}{} {}",
                     if area.is_some() { "▸ " } else { "  " },
-                    self.words.processes,
+                    if page == "usage" {
+                        self.words.usage
+                    } else {
+                        self.words.processes
+                    },
                     handles::content(text(&content["contentId"]))
                 );
                 self.push(line, Vec::new());

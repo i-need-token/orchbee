@@ -37,6 +37,7 @@ import { zhCNSessionSwitcherMessages } from './session-switcher';
 import { zhCNSourceControlMessages } from './source-control';
 
 import { zhCNTerminalSettingsMessages } from './terminal-settings';
+import { zhCNUsagePageMessages } from './usage-page';
 import { zhCNWebPagesMessages } from './web-pages';
 import { zhCNWorkbenchMessages } from './workbench';
 
@@ -79,6 +80,7 @@ export const zhCNMessages = {
 	...zhCNSourceControlMessages,
 
 	...zhCNTerminalSettingsMessages,
+	...zhCNUsagePageMessages,
 	...zhCNWebPagesMessages,
 	...zhCNWorkbenchMessages,
 } as const satisfies Readonly<Record<OrchbeeMessageId, string>>;

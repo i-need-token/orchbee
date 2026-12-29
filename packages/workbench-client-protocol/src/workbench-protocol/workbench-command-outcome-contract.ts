@@ -434,6 +434,18 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z
 		.strictObject({
+			kind: z.literal('usage-content-opened'),
+			revision: WorkbenchRevisionSchema,
+			contentId: WorkbenchContentIdSchema,
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			// The page the Workspace had, which stays where it was.
+			existing: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
 			kind: z.literal('web-content-opened'),
 			revision: WorkbenchRevisionSchema,
 			contentId: WorkbenchContentIdSchema,

@@ -107,6 +107,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         | WorkbenchRequest::WorkspaceIdle(_)
         // It reads Git in the checkout and changes nothing.
         | WorkbenchRequest::WorktreeRemovalFacts(_)
+        // It reads what a machine's Agents recorded and changes nothing.
+        | WorkbenchRequest::Usage(_)
         | WorkbenchRequest::WorktreeQuery(_)
         | WorkbenchRequest::SnapshotRead(_)
         | WorkbenchRequest::TabCloseRead(_)

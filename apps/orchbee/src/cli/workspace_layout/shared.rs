@@ -231,8 +231,8 @@ impl Shared<'_> {
                         }
                         PanelContent::File(file) => name(&file.machine),
                         PanelContent::Web(web) => name(&web.machine),
-                        // It shows every machine, so it stands on none.
-                        PanelContent::Processes(_) => {}
+                        // They show every machine, so they stand on none.
+                        PanelContent::Processes(_) | PanelContent::Usage(_) => {}
                     }
                 }
             }

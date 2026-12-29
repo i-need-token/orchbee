@@ -33,11 +33,12 @@ pub struct PanelCloseConfirmationView<'a> {
 /// A content's name as its tab shows it, before the drawing locale resolves it.
 #[derive(Clone, Copy)]
 enum ContentName<'a> {
-    /// A terminal's name of its own: a custom label, a program's title or the program it launched.
+    /// A terminal's name of its own: a custom label, a program's title or the program it launched;
+    /// or the name of any other content.
     Chrome(crate::terminal_title::ChromeName<'a>),
     /// A terminal with none, by its place among its Panel's terminals.
     Terminal(usize),
-    /// A file's title, or a name frozen as the question opened.
+    /// A name frozen as the question opened.
     Text(&'a str),
 }
 
@@ -151,30 +152,24 @@ impl<'a> WorkbenchClientView<'a> {
         let content_label =
             |panel: &'a crate::workbench_projection::ClientPanel,
              content: &'a crate::workbench_projection::ClientContent| {
-                match content {
-                    crate::workbench_projection::ClientContent::Terminal(terminal) => {
-                        let primary = terminal.primary();
-                        self.presentation_display_name(panel, primary).map_or_else(
-                            || {
-                                ContentName::Terminal(
-                                    panel
-                                        .presentation_index(primary.presentation_id())
-                                        .unwrap_or_default(),
-                                )
-                            },
-                            ContentName::Chrome,
+                let shown = content.shown();
+                let name = match shown.member() {
+                    Some(primary) => self.presentation_display_name(panel, primary),
+                    None => shown.chrome_name(),
+                };
+                name.map_or_else(
+                    || {
+                        ContentName::Terminal(
+                            shown
+                                .member()
+                                .and_then(|primary| {
+                                    panel.presentation_index(primary.presentation_id())
+                                })
+                                .unwrap_or_default(),
                         )
-                    }
-                    crate::workbench_projection::ClientContent::File(file) => {
-                        ContentName::Text(file.label())
-                    }
-                    crate::workbench_projection::ClientContent::Web(page) => {
-                        ContentName::Text(page.label())
-                    }
-                    crate::workbench_projection::ClientContent::Processes(_) => {
-                        ContentName::Chrome(crate::terminal_title::ChromeName::Processes)
-                    }
-                }
+                    },
+                    ContentName::Chrome,
+                )
             };
         let content_name = inner.content().map(|content| {
             panel

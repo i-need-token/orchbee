@@ -1705,7 +1705,9 @@ mailbox and business locks. A request that waits on a Worker job (`WorkspaceGit`
 runs those in arrival order and hands each finished result back to the dispatcher, the only writer.
 A chunk of a file (`TerminalFile`) takes as long as the link to its terminal's machine does, so the
 dispatcher only hands its pieces to that Worker's [carrier](docs/worker-carrier-model.md) and serves
-on, and the Worker's answer comes back to it the same way.
+on, and the Worker's answer comes back to it the same way. So does the answer to a `Usage` request,
+which waits for its machine on a thread of its own, at most 32 of them for the Session; one more is
+answered `unavailable`.
 There are at most 64 active streams and 64 explicit lanes, plus root lane 1. After a `drain`, a
 request stream carrying an intent closes with `stopping` before the intent takes effect, and the
 Client reports that request as not submitted.
@@ -1968,13 +1970,21 @@ them: a relayed answer completes, a mutation's outcome is unknown, an unanswered
 transfers in each process the connection used, and the end of its connection ends everything the
 connection held there, opened-file grants included.
 
-Beside these calls the Server asks a machine's process for one thing of its own, the last answer of
-an Agent there, on behalf of the Agent that started it. `agent start` states who started whom, and
-the Session keeps that for the two terminals and the process each Agent runs as, through an update
-too, until either Agent leaves its terminal; nobody else is given an answer. An ask starts the
-process as a call does, waits at most ten seconds, holds no lock meanwhile, and goes only to the bar
-of the Agent's own machine: another machine's could find another conversation in a folder of the same
-path. The answer passes through the Server's memory once and reaches no log, checkpoint or stream.
+Beside these calls the Server asks a machine's process for two things of its own. An ask starts the
+process as a call does, waits at most ten seconds and holds no lock meanwhile, and its answer passes
+through the Server's memory once and reaches no log, checkpoint or stream.
+
+- The last answer of an Agent there, on behalf of the Agent that started it. `agent start` states who
+  started whom, and the Session keeps that for the two terminals and the process each Agent runs as,
+  through an update too, until either Agent leaves its terminal; nobody else is given an answer. The
+  ask goes only to the bar of the Agent's own machine: another machine's could find another
+  conversation in a folder of the same path.
+- What the Agents there used, on behalf of a Client that sent
+  [`workbench.usage`](../../schemas/workbench/README.md#session-usage-reads). The answer comes in
+  parts, which the Server puts together up to 6 MiB; one past that ends its ask and no other. A
+  machine whose Worker knows no `orchbee-files`, or whose `orchbee-files` is missing or of another
+  build, is `unsupported`. One whose remote node does not serve now is `machine-unreachable`: a
+  question starts no node and connects no machine.
 
 ## Verification
 

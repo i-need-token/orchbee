@@ -292,6 +292,11 @@ impl DataRoot {
         self.internal().join("local-history")
     }
 
+    /// What the Agents of this machine used, as far as `orchbee-files` has read their records.
+    pub fn usage(&self) -> PathBuf {
+        self.internal().join("usage")
+    }
+
     /// The plugin store; `PluginStorePaths` places what it holds.
     pub fn plugins(&self) -> PathBuf {
         self.internal().join("plugins")

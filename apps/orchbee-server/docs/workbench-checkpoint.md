@@ -45,8 +45,9 @@ Names need not be unique; their existing ambiguous-selector semantics remain unc
 The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, `version: 3` for
 [Areas and Panel contents](#areas-and-panel-contents), `version: 4` for
 [Web pages and browser profiles](#web-pages-and-browser-profiles), `version: 5` for
-[Agent drafts](#agent-drafts), or `version: 6` for the
-[Page of ports and processes](#page-of-ports-and-processes); the reader also takes `version: 1`, for
+[Agent drafts](#agent-drafts), `version: 6` for the
+[Page of ports and processes](#page-of-ports-and-processes), or `version: 7` for the
+[Usage page](#usage-page); the reader also takes `version: 1`, for
 its [step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
 `endedTerminals`, `layoutLineage`, `recentAgents`, `machineStops`, `terminalPrograms` and
@@ -153,6 +154,13 @@ its identity and the category it shows, never what it lists. A version 5 documen
 document without one, so no step converts it. The writer writes version 6 only while some Panel
 holds the page, and an earlier version otherwise, so a Session that never opened it stays readable
 for an earlier build.
+
+### Usage page
+
+Version 7 adds a Panel's `usage` content, spelled as the
+[Workbench projection](../../../schemas/workbench/README.md#usage-page) spells it: its identity
+alone. A version 6 document is a version 7 document without one, so no step converts it, and the
+writer writes version 7 only while some Panel holds the page.
 
 Canonical split ratios remain retained; see [shared ratios](shared-split-ratios.md).
 `lastIdentity` and each profile `counter` are canonical nonzero 32-character lowercase hex.

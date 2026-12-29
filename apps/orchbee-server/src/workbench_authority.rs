@@ -72,7 +72,6 @@ pub use panel_machine::{PanelMachineChange, PanelMachinePreflight, PreparedPanel
 mod panel_metadata;
 mod plugin_panes;
 mod popup_source;
-mod processes_content;
 mod split_ratios;
 mod tab_relocate;
 pub use plugin_panes::PluginPaneLaunch;
@@ -94,6 +93,7 @@ pub use workspace_machine::{
 mod workspace_metadata;
 mod workspace_order;
 mod workspace_organization;
+mod workspace_page;
 pub use workspace_organization::idle_dissolve::{
     WorkbenchProjectDissolveAdmission, WorkbenchProjectDissolveBegin,
 };
@@ -256,6 +256,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::TerminalRuntime(_)
             | WorkbenchRequest::NavigationIcons(_)
             | WorkbenchRequest::Processes(_)
+            | WorkbenchRequest::Usage(_)
             | WorkbenchRequest::WorkspaceIdle(_)
             | WorkbenchRequest::ConfiguredCommand(_)
             | WorkbenchRequest::Events(_)
@@ -1524,29 +1525,29 @@ impl WorkbenchAuthority {
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::FileContentUpdated { revision }
                 }
-                PureWorkbenchAction::ProcessesContentOpen {
+                PureWorkbenchAction::WorkspacePageOpen {
                     workspace_id,
-                    view,
+                    page,
                     raised,
                 } => {
-                    match self.plan_processes_open(
+                    match self.plan_page_open(
                         &mut candidate,
                         &mut last_identity,
                         &workspace_id,
-                        view,
+                        page,
                         raised,
                     )? {
-                        processes_content::ProcessesOpenPlan::Busy => {
+                        workspace_page::PageOpenPlan::Busy => {
                             return Ok(self.settled(unavailable(
                                 WorkbenchCommandUnavailableReason::TerminalBusy,
                             )));
                         }
-                        // It is open on that category: name it and commit nothing.
-                        processes_content::ProcessesOpenPlan::Shown {
+                        // It is open as asked for: name it and commit nothing.
+                        workspace_page::PageOpenPlan::Shown {
                             place,
-                            how: how @ processes_content::Shown::Unchanged,
+                            how: how @ workspace_page::Shown::Unchanged,
                         } => return Ok(self.settled(place.opened(current.revision, how))),
-                        processes_content::ProcessesOpenPlan::Shown { place, how } => {
+                        workspace_page::PageOpenPlan::Shown { place, how } => {
                             let revision = self.next_revision()?;
                             candidate.revision = revision;
                             place.opened(revision, how)
@@ -1554,7 +1555,7 @@ impl WorkbenchAuthority {
                     }
                 }
                 PureWorkbenchAction::ProcessesContentUpdate { content_id, view } => {
-                    if !processes_content::update(&mut candidate, &content_id, view)? {
+                    if !workspace_page::update_processes(&mut candidate, &content_id, view)? {
                         return Ok(self.unchanged());
                     }
                     let revision = self.next_revision()?;
@@ -1984,9 +1985,9 @@ enum PureWorkbenchAction {
         path: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         editor: Option<orchbee_workbench_protocol::FileContentEditor>,
     },
-    ProcessesContentOpen {
+    WorkspacePageOpen {
         workspace_id: WorkbenchWorkspaceId,
-        view: orchbee_workbench_protocol::ProcessesView,
+        page: workspace_page::WorkspacePage,
         raised: bool,
     },
     ProcessesContentUpdate {
@@ -2225,9 +2226,9 @@ impl PureWorkbenchAction {
                 workspace_id,
                 view,
                 raised,
-            } => Self::ProcessesContentOpen {
+            } => Self::WorkspacePageOpen {
                 workspace_id: workspace_id.clone(),
-                view: *view,
+                page: workspace_page::WorkspacePage::Processes(*view),
                 raised: *raised,
             },
             WorkbenchAction::ProcessesContentUpdate { content_id, view } => {
@@ -2236,6 +2237,14 @@ impl PureWorkbenchAction {
                     view: *view,
                 }
             }
+            WorkbenchAction::UsageContentOpen {
+                workspace_id,
+                raised,
+            } => Self::WorkspacePageOpen {
+                workspace_id: workspace_id.clone(),
+                page: workspace_page::WorkspacePage::Usage,
+                raised: *raised,
+            },
             WorkbenchAction::WebContentOpen {
                 workspace_id,
                 machine,

@@ -17,8 +17,8 @@ use orchbee_connection_handshake::{
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, UPDATE_AVAILABLE, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS,
-    WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
-    WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREES_PATH,
+    WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
+    WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -188,6 +188,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Ports & Processes page reads it itself through `serves_processes`: without it, no menu
     // offers the page, and the Server shows each Workspace without one.
     (WORKBENCH_PROCESSES, &[]),
+    // The usage page reads it itself through `serves_usage`: without it, no menu offers the page,
+    // and the Server shows each Workspace without one.
+    (WORKBENCH_USAGE, &[]),
     // The Server reads it itself: without it, each Workspace shows without its web pages, and
     // closing what holds one is refused. The TUI shows a page as a card, as it shows a file, and
     // reads it through `serves_web_pages` before a clicked web address goes anywhere but the
@@ -241,6 +244,12 @@ pub fn serves_web_pages(answer: Option<&CapabilitySet>) -> bool {
 /// that lists `workbench-processes` does.
 pub fn serves_processes(answer: Option<&CapabilitySet>) -> bool {
     answer.is_some_and(|answer| answer.contains(WORKBENCH_PROCESSES))
+}
+
+/// Whether the Session serves the usage page and answers what its machines' Agents used. Only an
+/// answer that lists `workbench-usage` does.
+pub fn serves_usage(answer: Option<&CapabilitySet>) -> bool {
+    answer.is_some_and(|answer| answer.contains(WORKBENCH_USAGE))
 }
 
 #[cfg(test)]

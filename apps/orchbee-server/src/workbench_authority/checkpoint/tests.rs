@@ -25,11 +25,11 @@ fn admission_validates_the_complete_graph_before_runtime_reconstruction() {
         changed(|value| value["terminalContexts"][0]["terminalContextId"] = json!(identity(900)));
     assert!(WorkbenchCheckpoint::parse(&invalid_graph).is_err());
     assert!(WorkbenchCheckpoint::parse(b"{}").is_err());
-    let unsupported = changed(|value| value["version"] = json!(8));
-    assert!(matches!(
-        WorkbenchCheckpoint::parse(&unsupported),
-        Err(WorkbenchCheckpointError::UnsupportedVersion(8))
-    ));
+    let unsupported = changed(|value| value["version"] = json!(VERSION + 1));
+    assert_eq!(
+        WorkbenchCheckpoint::parse(&unsupported).err(),
+        Some(WorkbenchCheckpointError::UnsupportedVersion(VERSION + 1))
+    );
 }
 
 /// A random Project identity, the form this build gives every Project.
@@ -280,16 +280,13 @@ fn splits_the_contents_a_development_build_stacked_in_a_panel() {
                 .root
                 .panels()
                 .into_iter()
-                .map(|panel| match &panel.content {
-                    PanelContent::Terminal(terminal) => terminal
+                .map(|panel| {
+                    panel
                         .presentations()
-                        .map(|presentation| presentation.presentation_id.as_str().to_owned())
-                        .collect::<Vec<_>>(),
-                    PanelContent::File(file) => vec![file.content_id.as_str().to_owned()],
-                    PanelContent::Web(web) => vec![web.content_id.as_str().to_owned()],
-                    PanelContent::Processes(processes) => {
-                        vec![processes.content_id.as_str().to_owned()]
-                    }
+                        .map(|presentation| presentation.presentation_id.as_str())
+                        .chain(panel.content.content_id().map(|content| content.as_str()))
+                        .map(str::to_owned)
+                        .collect::<Vec<_>>()
                 })
                 .collect::<Vec<_>>();
             (
@@ -594,8 +591,8 @@ fn rejects_missing_unknown_duplicate_and_unsupported_fields() {
     assert!(restore(&changed(|value| value["sessionId"] = json!(identity(100)))).is_err());
     assert!(restore(&changed(|value| value["schema"] = json!("another.schema"))).is_err());
     assert_eq!(
-        restore(&changed(|value| value["version"] = json!(8))).err(),
-        Some(WorkbenchCheckpointError::UnsupportedVersion(8))
+        restore(&changed(|value| value["version"] = json!(VERSION + 1))).err(),
+        Some(WorkbenchCheckpointError::UnsupportedVersion(VERSION + 1))
     );
     let encoded = String::from_utf8(checkpoint()).unwrap();
     for (needle, replacement) in [

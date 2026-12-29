@@ -6,7 +6,9 @@
 //! ends.
 
 use super::Tunnel;
-use crate::worker_obcn_carrier::{ExchangeWait, WorkerOperationResult, WorkerRequestHandle};
+use crate::worker_obcn_carrier::{
+    ExchangeWait, WorkerOperationResult, WorkerRequestError, WorkerRequestHandle,
+};
 use orchbee_capability_node_protocol::{
     self as node, FilesEndpoint, FilesProcessAction, FilesProcessIdentity, FilesProcessOutcome,
     FilesProcessRequest, FilesStartOutcome, FilesToken, OperationId,
@@ -48,6 +50,9 @@ pub(super) struct Launched {
 pub(super) enum LaunchError {
     /// The process comes from another build.
     BuildMismatch,
+    /// The machine has no process to start, which this stage found: its Worker is older than the
+    /// File Bar, or its `orchbee-files` is missing.
+    Absent(&'static str),
     /// The start failed at this stage.
     Failed(&'static str),
 }
@@ -85,18 +90,18 @@ pub(super) fn launch(
         endpoint: address,
         token: FilesToken::from_bytes(token),
     };
-    let process = match exchange(worker, action, deadline) {
-        Some(FilesProcessOutcome::Start(FilesStartOutcome::Started(process))) => process,
-        Some(FilesProcessOutcome::Start(FilesStartOutcome::Missing)) => {
-            return Err(LaunchError::Failed("missing"));
+    let process = match exchange(worker, action, deadline)? {
+        FilesProcessOutcome::Start(FilesStartOutcome::Started(process)) => process,
+        FilesProcessOutcome::Start(FilesStartOutcome::Missing) => {
+            return Err(LaunchError::Absent("missing"));
         }
-        Some(FilesProcessOutcome::Start(FilesStartOutcome::Unverified)) => {
+        FilesProcessOutcome::Start(FilesStartOutcome::Unverified) => {
             return Err(LaunchError::Failed("unverified"));
         }
-        Some(FilesProcessOutcome::Start(FilesStartOutcome::Failed)) => {
+        FilesProcessOutcome::Start(FilesStartOutcome::Failed) => {
             return Err(LaunchError::Failed("spawn"));
         }
-        Some(_) | None => return Err(LaunchError::Failed("worker-start")),
+        _ => return Err(NOT_EXCHANGED),
     };
     match endpoint.admit(&LinkToken::from_bytes(token), deadline) {
         Ok(stream) => Ok(Launched {
@@ -146,24 +151,32 @@ pub(super) fn this_build() -> Option<BuildIdentity> {
     .ok()
 }
 
+/// The Worker gave no usable answer to an exchange.
+const NOT_EXCHANGED: LaunchError = LaunchError::Failed("worker-start");
+
 fn exchange(
     worker: &WorkerRequestHandle,
     action: FilesProcessAction,
     deadline: Instant,
-) -> Option<FilesProcessOutcome> {
+) -> Result<FilesProcessOutcome, LaunchError> {
     let request = FilesProcessRequest {
-        operation_id: OperationId::from_bytes(random()?).ok()?,
-        worker_id: node::WorkerId::from_bytes(worker.worker_id().as_bytes()).ok()?,
+        operation_id: OperationId::from_bytes(random().ok_or(NOT_EXCHANGED)?)
+            .map_err(|_| NOT_EXCHANGED)?,
+        worker_id: node::WorkerId::from_bytes(worker.worker_id().as_bytes())
+            .map_err(|_| NOT_EXCHANGED)?,
         worker_generation: node::WorkerGeneration::new(worker.generation()),
         action,
     };
-    let pending = worker.admit_files_process(request).ok()?;
+    let pending = worker
+        .admit_files_process(request)
+        .map_err(|_| NOT_EXCHANGED)?;
     match pending.recv_deadline(deadline) {
         ExchangeWait::Ready(result) => match *result {
-            Ok(WorkerOperationResult::FilesProcess(result)) => Some(result.outcome),
-            _ => None,
+            Ok(WorkerOperationResult::FilesProcess(result)) => Ok(result.outcome),
+            Err(WorkerRequestError::Declined) => Err(LaunchError::Absent("worker-start")),
+            _ => Err(NOT_EXCHANGED),
         },
-        ExchangeWait::Elapsed | ExchangeWait::Lost(_) => None,
+        ExchangeWait::Elapsed | ExchangeWait::Lost(_) => Err(NOT_EXCHANGED),
     }
 }
 

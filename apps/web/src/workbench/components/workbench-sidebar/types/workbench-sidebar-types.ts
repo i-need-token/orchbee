@@ -131,7 +131,7 @@ export interface WorkspaceMachineMenu {
 export interface WorkspaceFileBarMenu {
 	/**
 	 * Reveal in File Bar, View Changes and Open Git Graph where the window offers the File Bar, and the
-	 * Workspace's page of ports and processes where the Session lists them.
+	 * Workspace's page of ports and processes and its usage page where the Session has them.
 	 */
 	readonly entries: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
 }

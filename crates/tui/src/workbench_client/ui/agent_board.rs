@@ -52,7 +52,8 @@ impl WorkbenchClientUi {
             }
         });
         self.pictures.set_origin(lanes.clone(), Arc::clone(&wake));
-        self.panel_views.set_origin(lanes.clone(), wake);
+        self.panel_views
+            .set_origin(lanes.clone(), Arc::clone(&wake));
         self.worktrees.set_origin(lanes.clone());
         self.settings.set_origin(lanes.clone());
         self.duplication.set_origin(lanes.clone());
@@ -60,7 +61,9 @@ impl WorkbenchClientUi {
         self.machine_placement.set_origin(lanes.clone());
         self.carried_moves.set_origin(lanes.clone());
         self.link_boxes.set_origin(lanes.clone());
+        self.page_commands.set_origin(lanes.clone());
         self.processes.set_origin(lanes.clone());
+        self.usage.set_origin(lanes.clone(), wake);
         self.agent_confirmations.set_origin(lanes.clone());
         self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(lanes.clone());
@@ -184,7 +187,9 @@ impl WorkbenchClientUi {
         self.start_jobs.close();
         self.agent_catalog.close();
         self.terminal_runtime.close();
+        self.page_commands.close();
         self.processes.close();
+        self.usage.close();
         self.terminal_runtime_state = orchbee_workbench_protocol::TerminalRuntimeState::Serving;
         self.terminal_machines.clear();
         self.runtime_reattach = false;

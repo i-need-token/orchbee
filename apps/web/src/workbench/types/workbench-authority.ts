@@ -26,6 +26,7 @@ import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
 import type { WorkbenchNavigationIcons } from './workbench-navigation-icons';
 import type { WorkbenchProcesses } from './workbench-processes';
+import type { WorkbenchUsage } from './workbench-usage';
 import type { WorkbenchWebContents } from './workbench-web-contents';
 import type { WorkbenchWorktrees } from './workbench-worktrees';
 
@@ -650,6 +651,8 @@ export interface WorkbenchAuthority {
 	readonly processes?: WorkbenchProcesses | undefined;
 	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
 	readonly navigationIcons?: WorkbenchNavigationIcons | undefined;
+	/** What the Agents used on each machine and the page that shows it, where the Session asks. */
+	readonly usage?: WorkbenchUsage | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**

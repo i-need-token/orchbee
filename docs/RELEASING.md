@@ -75,7 +75,8 @@ repository>`. Print each public half with the command in
    missing message and every one whose English changed under an unchanged translation. The release
    workflow runs both, the second without `--since`, and stops while something is missing. Bring the
    `README.<locale>.md` files up to `README.md` too: `git diff <last release tag> -- README.md` shows
-   what changed.
+   what changed. Refresh the list prices of the usage page with
+   `node apps/orchbee-files/scripts/update-usage-prices.mjs` and commit what changed.
 2. Cut the release, commit what it writes, and take the commit to `main`:
    `node scripts/release-cut.mjs`. It takes the number, `1.` and the UTC date and time
    (`1.261229.1337` is 29 December 2026, 13:37), and writes it into the recorded versions, the

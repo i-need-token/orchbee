@@ -46,6 +46,8 @@ const WorkbenchLayoutWebSchema = z
 const WorkbenchLayoutProcessesSchema = z
 	.strictObject({ kind: z.literal('processes'), view: WorkbenchProcessesViewSchema })
 	.readonly();
+/** A Panel holding the usage page, sent only to a Server that lists `workbench-usage`. */
+const WorkbenchLayoutUsageSchema = z.strictObject({ kind: z.literal('usage') }).readonly();
 type WorkbenchLayoutNode =
 	| {
 			readonly kind: 'panel';
@@ -55,6 +57,7 @@ type WorkbenchLayoutNode =
 	| z.infer<typeof WorkbenchLayoutFileSchema>
 	| z.infer<typeof WorkbenchLayoutWebSchema>
 	| z.infer<typeof WorkbenchLayoutProcessesSchema>
+	| z.infer<typeof WorkbenchLayoutUsageSchema>
 	| {
 			readonly kind: 'split';
 			readonly orientation: 'horizontal' | 'vertical';
@@ -72,6 +75,7 @@ const nodeSchema: z.ZodType<WorkbenchLayoutNode> = z.lazy(() =>
 		WorkbenchLayoutFileSchema,
 		WorkbenchLayoutWebSchema,
 		WorkbenchLayoutProcessesSchema,
+		WorkbenchLayoutUsageSchema,
 		z
 			.strictObject({
 				kind: z.literal('split'),

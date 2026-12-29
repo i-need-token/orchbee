@@ -1,0 +1,17 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-1);
+}
+
+.root > * {
+	max-width: var(--ob-ref-layout-prose-width);
+	margin: 0;
+}
+
+.title {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}

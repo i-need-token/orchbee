@@ -42,6 +42,7 @@ mod signals;
 mod staging;
 mod subscriptions;
 mod timer;
+mod usage;
 
 use std::{ffi::OsString, process::ExitCode, sync::mpsc};
 

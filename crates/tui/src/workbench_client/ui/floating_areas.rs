@@ -9,7 +9,6 @@ use crate::client_view::ClientActionDisposition;
 use crate::localization::Locale;
 use crate::read_only_view::ReadOnlyTarget;
 use crate::tui_hit_map::FloatingAreaControl;
-use crate::workbench_projection::ShownContent;
 use crate::workbench_state::{
     AreaRequest, AreaSummary, FloatingBox, FloatingMode, WorkbenchClientState,
 };
@@ -38,17 +37,8 @@ impl<'a> WorkbenchClientView<'a> {
                     )
                     .into_owned()
                 });
-                let content = content.map(|(panel, content)| match content {
-                    ShownContent::Terminal { terminal, .. } => self
-                        .presentation_label(panel, terminal.primary(), locale)
-                        .into_owned(),
-                    ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => {
-                        content
-                            .label()
-                            .unwrap_or_else(|| locale.processes_page_name())
-                            .to_owned()
-                    }
-                });
+                let content =
+                    content.map(|(panel, content)| self.shown_name(panel, content, locale));
                 (tab, content)
             })
         });

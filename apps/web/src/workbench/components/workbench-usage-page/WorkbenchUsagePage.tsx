@@ -1,0 +1,284 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { type MessageDescriptor, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import * as React from 'react';
+
+import type { UsagePageSource } from '../../types/workbench-usage-page';
+import { AboutNumbers } from './components/about-numbers/AboutNumbers';
+import { DimensionList } from './components/dimension-list/DimensionList';
+import { KindList } from './components/kind-list/KindList';
+import { MetricTiles } from './components/metric-tiles/MetricTiles';
+import { PageMessage } from './components/page-message/PageMessage';
+import { PageNotices } from './components/page-notices/PageNotices';
+import { PageToolbar } from './components/page-toolbar/PageToolbar';
+import { QuotaList } from './components/quota-list/QuotaList';
+import { ShareView } from './components/share-view/ShareView';
+import { TimeBar } from './components/time-bar/TimeBar';
+import { TrendChart } from './components/trend-chart/TrendChart';
+import { useNow } from './hooks/useNow';
+import { useShownUsage } from './hooks/useShownUsage';
+import { accountTokens } from './model/accountTokens';
+import { estimatedAccounts } from './model/estimatedAccounts';
+import { usageAccounts } from './model/usageAccounts';
+import { clockDate, minuteOnClock } from './model/usage-clock';
+import type { UsageMoment } from './model/usage-range';
+import { addsUp } from './model/usage-series';
+import {
+	USAGE_DIMENSIONS,
+	type UsageDimension,
+	type UsageMember,
+	usageTable,
+} from './model/usage-table';
+import { type UsageSplit, usageSums } from './model/usage-view';
+import { UsagePageModel } from './model/UsagePageModel';
+import type { MachineReading } from './model/UsageReports';
+import { memberName } from './utils/memberName';
+import { formatShare } from './utils/usage-format';
+import { usageNotes } from './utils/usageNotes';
+import { usagePicture } from './utils/usagePicture';
+import styles from './WorkbenchUsagePage.module.css';
+
+export interface WorkbenchUsagePageProps {
+	/** Whether the person can see the page: its Panel shows it, in a window that is not out of sight. */
+	readonly inSight: boolean;
+	readonly source: UsagePageSource;
+}
+
+/** What people narrow the page to most, which stands beside the curve where there is room. */
+const LISTS_BESIDE = ['agent', 'machine', 'model'] as const;
+const [LISTS_BEFORE_KINDS, LISTS_AFTER_KINDS] = [
+	['project', 'conversation', 'worktree'],
+	['writer', 'speed', 'account'],
+] as const;
+
+/** What a picture may be divided by: names of folders, machines and accounts stay with the person. */
+const SHARED_SPLITS: readonly { readonly name: MessageDescriptor; readonly split: UsageSplit }[] = [
+	{ name: usagePageMessages.listAgents, split: 'agent' },
+	{ name: usagePageMessages.listModels, split: 'model' },
+	{ name: usagePageMessages.listKinds, split: 'kind' },
+	{ name: usagePageMessages.listWriters, split: 'writer' },
+];
+
+/** The Agents that show their limits in the terminal and keep no record of them. */
+const UNKNOWN_LIMITS = ['claude-code', 'antigravity'] as const;
+
+/**
+ * The page of what the Agents used and what their providers still allow them: five numbers, how the
+ * chosen one went, and where it came from. A press on a row narrows everything else to it.
+ */
+export function WorkbenchUsagePage({ inSight, source }: WorkbenchUsagePageProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const model = UsagePageModel.of(source);
+	const { reports, titles } = model;
+	const choice = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
+	const readings = React.useSyncExternalStore(reports.subscribe, reports.getSnapshot);
+	const named = React.useSyncExternalStore(titles.subscribe, titles.getSnapshot);
+	const now = useNow(inSight);
+	const [sharing, setSharing] = React.useState(false);
+	React.useEffect(() => {
+		reports.show(inSight);
+		return () => reports.show(false);
+	}, [inSight, reports]);
+
+	const sources = React.useMemo(
+		() => readings.flatMap(({ machine, report }) => (report === null ? [] : [{ machine, report }])),
+		[readings],
+	);
+	const table = React.useMemo(() => usageTable(sources), [sources]);
+	const { reading, unheard } = progress(readings);
+	const complete = reading === null && !unheard;
+	const moment = React.useMemo<UsageMoment>(() => {
+		const minute = minuteOnClock(now);
+		const times = { fineFrom: table.fineFrom, first: table.minute[0] ?? minute, now: minute };
+		const accounts = usageAccounts(sources, now);
+		// What is not read yet is not what an account used.
+		return { ...times, accounts: complete ? estimatedAccounts(accounts, table, times) : accounts };
+	}, [complete, now, sources, table]);
+	const { accounts, now: minute } = moment;
+	const tokens = React.useMemo(
+		() => accountTokens(table, accounts, moment),
+		[accounts, moment, table],
+	);
+	const { metric } = choice;
+	const open = SHARED_SPLITS.some((shared) => shared.split === choice.split);
+	const split = sharing && !open ? 'agent' : choice.split;
+	const shown = useShownUsage(table, choice, split, moment, complete);
+
+	const nameOf = React.useMemo(
+		() =>
+			(dimension: UsageDimension, member: UsageMember): string =>
+				memberName(intl, dimension, member, source.machineName, named),
+		[intl, named, source],
+	);
+	const wantTitles = useMemoizedFn((keys: readonly string[]) => {
+		const wanted = new Set(keys);
+		titles.want(table.members.conversation.filter(({ key }) => wanted.has(key)));
+	});
+	React.useEffect(() => titles.retry(), [sources, titles]);
+	const empty = table.size === 0;
+	const { account, chosen, filters, span, time, view } = shown;
+	const reached = (account?.long ?? account?.short)?.reached;
+	const limits = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
+	const toolbar = (
+		<PageToolbar
+			chosen={USAGE_DIMENSIONS.flatMap((dimension) =>
+				[...(chosen[dimension] ?? [])].map((key) => {
+					const member = table.members[dimension].find((other) => other.key === key);
+					return nameOf(dimension, member ?? { key, name: key });
+				}),
+			)}
+			reading={
+				reading === null || empty
+					? null
+					: intl.formatMessage(usagePageMessages.reading, { share: formatShare(intl, reading) })
+			}
+			sharing={empty || !complete ? null : sharing}
+			onClear={() => model.widen()}
+			onShare={() => setSharing(!sharing)}
+		>
+			<TimeBar
+				account={account}
+				filters={filters}
+				moment={moment}
+				span={span}
+				table={table}
+				time={time}
+				onLeave={() => model.leave()}
+				onPick={(picked) => model.pick(picked)}
+				onShow={(next) => model.show(next)}
+			/>
+		</PageToolbar>
+	);
+
+	if (empty) {
+		const waiting = !complete || readings.length === 0;
+		return (
+			<div className={styles['root']} data-slot='workbench-usage-page'>
+				{toolbar}
+				<div className={styles['scroll']}>
+					{waiting ? (
+						<PageMessage waiting text={intl.formatMessage(usagePageMessages.readingStart)} />
+					) : (
+						<PageMessage
+							detail={intl.formatMessage(usagePageMessages.emptyDetail)}
+							text={intl.formatMessage(usagePageMessages.empty)}
+						/>
+					)}
+				</div>
+				<PageNotices machineName={source.machineName} readings={readings} />
+			</div>
+		);
+	}
+
+	// A picture lasts, so it waits for all records and for the machines that have not answered yet.
+	if (sharing && complete) {
+		return (
+			<div
+				className={styles['root']}
+				data-slot='workbench-usage-page'
+				onKeyDown={(event) => {
+					if (event.key === 'Escape') setSharing(false);
+				}}
+			>
+				{toolbar}
+				<ShareView
+					fileName={`orchbee-usage-${clockDate(minute).toISOString().slice(0, 10)}.png`}
+					picture={usagePicture(intl, { metric, nameOf, now: minute, shown, table })}
+					split={split}
+					splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric))}
+					onSplit={(next) => model.divide(next)}
+				/>
+			</div>
+		);
+	}
+
+	const list = (dimension: UsageDimension): React.ReactNode => (
+		<DimensionList
+			key={dimension}
+			dimension={dimension}
+			metric={metric}
+			nameOf={nameOf}
+			shown={shown}
+			table={table}
+			onDivide={(next) => model.divide(next)}
+			onShown={dimension === 'conversation' ? wantTitles : undefined}
+			onToggle={(narrowed, key) => model.toggle(narrowed, key)}
+			onWiden={(widened) => model.widen(widened)}
+		/>
+	);
+	const notes = usageNotes(intl, shown, table, moment, complete, nameOf);
+	const cycle = time.kind === 'cycle' && time.back === 0 ? time : null;
+	return (
+		<div className={styles['root']} data-slot='workbench-usage-page'>
+			{toolbar}
+			<div className={styles['scroll']}>
+				<div className={styles['page']}>
+					<div className={styles['figures']}>
+						<MetricTiles
+							before={shown.before?.sums ?? null}
+							metric={metric}
+							partial={!complete}
+							span={view.span}
+							total={view.total}
+							onChoose={(next) => model.count(next)}
+						/>
+						<TrendChart
+							limits={limits}
+							metric={metric}
+							nameOf={nameOf}
+							now={minute}
+							partial={!complete}
+							series={shown.series}
+							sumsOf={(stretch) => usageSums(table, stretch, filters)}
+							view={view}
+							onLeave={choice.before === null ? null : () => model.leave()}
+							onPick={(picked) => model.pick(picked)}
+						/>
+						{notes.length === 0 ? null : <p className={styles['notes']}>{notes.join(' ')}</p>}
+					</div>
+					<div className={styles['beside']}>{LISTS_BESIDE.map(list)}</div>
+					<div className={styles['below']}>
+						<QuotaList
+							accounts={accounts}
+							machineMark={source.machineMark}
+							now={minute}
+							shown={cycle}
+							tokens={tokens}
+							unknown={UNKNOWN_LIMITS.filter(
+								(agent) =>
+									table.members.agent.some(({ key }) => key === agent) &&
+									!accounts.some((known) => known.agent === agent),
+							).map((agent) => nameOf('agent', { key: agent, name: agent }))}
+							onShow={({ account: key, window }) => {
+								if (cycle?.account === key && cycle.window === window) model.leave();
+								else model.show({ account: key, back: 0, kind: 'cycle', window });
+							}}
+						/>
+						<div className={styles['lists']}>
+							{LISTS_BEFORE_KINDS.map(list)}
+							<KindList metric={metric} shown={shown} onDivide={(next) => model.divide(next)} />
+							{LISTS_AFTER_KINDS.filter(
+								(dimension) => dimension !== 'account' || account === null,
+							).map(list)}
+						</div>
+						<AboutNumbers priced={sources[0]?.report.priced ?? ''} />
+					</div>
+				</div>
+			</div>
+			<PageNotices machineName={source.machineName} readings={readings} />
+		</div>
+	);
+}
+
+/** Whether a machine has not answered yet, and how much of all records was read; null for all. */
+function progress(readings: readonly MachineReading[]): {
+	readonly reading: number | null;
+	readonly unheard: boolean;
+} {
+	const still = readings.flatMap(({ report }) => report?.progress ?? []);
+	const total = still.reduce((sum, machine) => sum + machine.total, 0);
+	const read = still.reduce((sum, machine) => sum + machine.read, 0);
+	return {
+		reading: still.length === 0 ? null : read / Math.max(1, total),
+		unheard: readings.some(({ failure, report }) => failure === null && report === null),
+	};
+}

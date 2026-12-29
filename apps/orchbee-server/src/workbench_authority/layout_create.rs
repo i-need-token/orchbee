@@ -4,8 +4,8 @@ use super::{PlanFailure, allocate, identity, page_address::names_host};
 use orchbee_workbench_protocol::{
     FileContent, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_REGISTERED_PAGES,
     MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation,
-    ProcessesContent, Tab, TerminalContext, TerminalPresentationId, WebContent, WebContentProfile,
-    WebContentTitle, WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode,
+    ProcessesContent, Tab, TerminalContext, TerminalPresentationId, UsageContent, WebContent,
+    WebContentProfile, WebContentTitle, WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode,
     WorkbenchLayoutPresentation, WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId,
     WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
 };
@@ -36,7 +36,8 @@ pub(super) fn pages(layout: &WorkbenchLayoutTemplate) -> Result<usize, PlanFailu
         match node {
             WorkbenchLayoutNode::Panel { .. }
             | WorkbenchLayoutNode::File { .. }
-            | WorkbenchLayoutNode::Processes { .. } => Ok(()),
+            | WorkbenchLayoutNode::Processes { .. }
+            | WorkbenchLayoutNode::Usage {} => Ok(()),
             WorkbenchLayoutNode::Web { url, .. } => {
                 if url.as_ref().is_some_and(|url| !names_host(url)) {
                     return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
@@ -67,7 +68,8 @@ pub(super) fn materialize(
             // The Panel and its content.
             WorkbenchLayoutNode::File { .. }
             | WorkbenchLayoutNode::Web { .. }
-            | WorkbenchLayoutNode::Processes { .. } => (1, 2),
+            | WorkbenchLayoutNode::Processes { .. }
+            | WorkbenchLayoutNode::Usage {} => (1, 2),
             WorkbenchLayoutNode::Split { children, .. } => {
                 let (an, ai) = required(&children[0]);
                 let (bn, bi) = required(&children[1]);
@@ -183,6 +185,9 @@ fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, Plan
                 content_id,
                 view: *view,
             })
+        })?,
+        WorkbenchLayoutNode::Usage {} => content_panel(cursor, |content_id| {
+            PanelContent::Usage(UsageContent { content_id })
         })?,
         WorkbenchLayoutNode::Split {
             orientation,

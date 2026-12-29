@@ -2082,6 +2082,23 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "Show the usage page of a Workspace: the one it has, wherever it sits, else a new one where content.processes.open opens its page, with raised as there. Sent only to a Server that lists workbench-usage.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.usage.open"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"raised": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "workspaceId"],
+					"additionalProperties": false
+				},
+				{
 					"$comment": "Open a web page in a Workspace: a new page at url, a blank one without it, or with adopt the page a Desktop window shows as its Peek, which enters the layout under its identity. A page of the Workspace already showing url on the same machine and profile in the Area the new one would join shows again instead. Sent only to a Server that lists workbench-web-pages.",
 					"type": "object",
 					"properties": {
@@ -3131,6 +3148,35 @@
 						}
 					},
 					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Where the usage page sits: opened there or, with existing, the one the Workspace had, left where it was.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "usage-content-opened"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"existing": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "revision", "contentId", "terminalContextId", "tabId", "panelId"],
 					"additionalProperties": false
 				},
 				{
@@ -5314,6 +5360,17 @@
 						}
 					},
 					"required": ["kind", "view"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A Panel holding the usage page, sent only to a Server that lists workbench-usage.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "usage"
+						}
+					},
+					"required": ["kind"],
 					"additionalProperties": false
 				},
 				{

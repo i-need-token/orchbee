@@ -19,7 +19,7 @@ pub(crate) use drag_sources::TabDragTab;
 pub use drag_sources::{SidebarReorderSource, TabDragSource};
 pub use surface::{
     BoardAction, CarriedDrop, CarriedFrom, CloseDecision, CopyAction, FindAction, LayoutAction,
-    MenuAction, ProcessesGesture, RenameAction, SettingsAction, SetupAction, SurfaceAction,
+    MenuAction, PageGesture, RenameAction, SettingsAction, SetupAction, SurfaceAction,
     SurfaceInput, TabAction, TabDrop, TextEntry, WorktreeAction,
 };
 
