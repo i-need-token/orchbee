@@ -104,7 +104,6 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
-	readonly processesPageRow: WorkbenchPanelWorkspaceView['processesPageRow'];
 	readonly usagePages: WorkbenchPanelWorkspaceView['usagePages'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
@@ -220,7 +219,6 @@ export function useWorkbenchPanelWorkspace({
 	webPageMenu,
 	webPages,
 	processesPages,
-	processesPageRow,
 	usagePages,
 	contentMoves,
 	floating = false,
@@ -1319,7 +1317,6 @@ export function useWorkbenchPanelWorkspace({
 		webPageMenu,
 		webPages,
 		processesPages,
-		processesPageRow,
 		usagePages,
 		displayedRoot,
 		focusPanel: (panelId, source: ActionInvocationSource = 'programmatic') => {

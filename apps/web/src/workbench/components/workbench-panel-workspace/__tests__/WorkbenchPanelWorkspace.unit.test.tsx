@@ -128,7 +128,6 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					webPageMenu={() => []}
 					webPages={null}
 					processesPages={null}
-					processesPageRow={undefined}
 					usagePages={null}
 					terminalSurface={TestTerminalSurface}
 				/>

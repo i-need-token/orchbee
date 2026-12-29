@@ -20,7 +20,7 @@ import type {
 } from '../types/workbench-usage';
 import type { UsagePageSource, WorkbenchUsagePageHost } from '../types/workbench-usage-page';
 import type { WorkspacePage } from '../workspace-pages/registerWorkspacePageOpening';
-import { useWorkspacePage, type WorkspacePageDoors } from '../workspace-pages/useWorkspacePage';
+import { useWorkspacePage, type WorkspacePageDoor } from '../workspace-pages/useWorkspacePage';
 
 interface UseWorkbenchUsagePagesOptions {
 	readonly actionRuntime: ActionRuntime;
@@ -35,13 +35,12 @@ interface UseWorkbenchUsagePagesOptions {
 	readonly usage: WorkbenchUsage | undefined;
 }
 
-interface WorkbenchUsagePages extends WorkspacePageDoors {
+interface WorkbenchUsagePages extends WorkspacePageDoor {
 	/** What the Panels show such a page with; null where the Session has none. */
 	readonly host: WorkbenchUsagePageHost | null;
 }
 
 const USAGE_PAGE: WorkspacePage = {
-	icon: 'graph',
 	id: WORKBENCH_ACTION_IDS.openUsagePage,
 	kind: 'usage',
 	messages: usagePageMessages,
@@ -61,7 +60,7 @@ export function useWorkbenchUsagePages({
 	usage,
 }: UseWorkbenchUsagePagesOptions): WorkbenchUsagePages {
 	const intl = useOrchbeeIntl();
-	const { keeper, menuRow, openShown } = useWorkspacePage<UsagePageSource>({
+	const { keeper, openShown } = useWorkspacePage<UsagePageSource>({
 		actionRuntime,
 		beginTerminalHandover,
 		floatingWindows,
@@ -106,5 +105,5 @@ export function useWorkbenchUsagePages({
 				: null,
 		[ask, bindFocus, machineMark, machineName, of, offered, otherMachines],
 	);
-	return { host, menuRow, openShown };
+	return { host, openShown };
 }

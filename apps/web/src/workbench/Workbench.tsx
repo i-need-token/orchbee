@@ -14,7 +14,7 @@ import {
 	webPageMessages,
 	workbenchMessages,
 } from '@orchbee/i18n';
-import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type {
 	TabStripChangeCallback,
 	TabStripCloseCallback,
@@ -65,7 +65,6 @@ import { WorkbenchColumnToggle } from './components/workbench-column-toggle/Work
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
 import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
-import type { WorkspaceFileBarMenu } from './components/workbench-sidebar/types/workbench-sidebar-types';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
@@ -1116,20 +1115,6 @@ export function Workbench({
 		scope: view.actionScope,
 		usage: authority.usage,
 	});
-	const processesPageRow = processesPages.menuRow;
-	const usagePageRow = usagePages.menuRow;
-	const workspaceFileBarMenu = fileBarView?.workspaceMenu;
-	const workspaceViewsMenu = React.useMemo<WorkspaceFileBarMenu | undefined>(() => {
-		const pageRows = [processesPageRow, usagePageRow].filter((row) => row !== undefined);
-		return pageRows.length === 0
-			? workspaceFileBarMenu
-			: {
-					entries: (workspaceId) => [
-						...(workspaceFileBarMenu?.entries(workspaceId) ?? []),
-						...pageRows.map((row) => row(workspaceId, 'context-menu')),
-					],
-				};
-	}, [processesPageRow, usagePageRow, workspaceFileBarMenu]);
 	useWebPageOpening({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
@@ -1541,7 +1526,7 @@ export function Workbench({
 					createWorkspaceProject={view.createWorkspaceProject}
 					deleteWorkspace={view.deleteWorkspace}
 					environmentMarker={environmentMarkerView}
-					fileBarMenu={workspaceViewsMenu}
+					fileBarMenu={fileBarView?.workspaceMenu}
 					navigateAgent={view.navigateAgent}
 					acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 					menuHandlers={agentMenuHandlers}
@@ -1768,11 +1753,6 @@ export function Workbench({
 		);
 	};
 
-	// Every Area drawn is the shown Workspace's.
-	const shownProcessesPageRow =
-		processesPageRow === undefined || activeLocation.kind !== 'workspace'
-			? undefined
-			: (source: ActionInvocationSource) => processesPageRow(activeLocation.workspaceId, source);
 	// The Panels of an Area's active Tab, docked or in the floating window, where the terminal keeps the
 	// keys first while the keys act on that Area.
 	const renderPanelWorkspace = (
@@ -1792,7 +1772,6 @@ export function Workbench({
 			webPageMenu={webPageMenu}
 			webPages={webPageHost}
 			processesPages={processesPages.host}
-			processesPageRow={shownProcessesPageRow}
 			usagePages={usagePages.host}
 			contentMoves={view.contentMoves}
 			floating={floating}

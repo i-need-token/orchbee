@@ -39,7 +39,7 @@ import { createWebPageAddressOpening } from '../web-pages/createWebPageAddressOp
 import type { OpenTerminalPage } from '../web-pages/FloatingPageOpener';
 import { findWorkspacePage } from '../workspace-pages/findWorkspacePage';
 import type { WorkspacePage } from '../workspace-pages/registerWorkspacePageOpening';
-import { useWorkspacePage, type WorkspacePageDoors } from '../workspace-pages/useWorkspacePage';
+import { useWorkspacePage, type WorkspacePageDoor } from '../workspace-pages/useWorkspacePage';
 import { registerProcessesPageTurn } from './registerProcessesPageTurn';
 import { registerServiceActions } from './registerServiceActions';
 import { WorkbenchProcessesActivity } from './WorkbenchProcessesActivity';
@@ -69,13 +69,12 @@ interface UseWorkbenchProcessesPagesOptions {
 	readonly webPages: WorkbenchWebPages | null;
 }
 
-interface WorkbenchProcessesPages extends WorkspacePageDoors {
+interface WorkbenchProcessesPages extends WorkspacePageDoor {
 	/** What the Panels show such a page with; null where the Session has none. */
 	readonly host: WorkbenchProcessesPageHost | null;
 }
 
 const PROCESSES_PAGE: WorkspacePage = {
-	icon: 'plug',
 	id: WORKBENCH_ACTION_IDS.openProcessesPage,
 	kind: 'processes',
 	messages: processesPageMessages,
@@ -122,7 +121,7 @@ export function useWorkbenchProcessesPages({
 	webContents,
 	webPages,
 }: UseWorkbenchProcessesPagesOptions): WorkbenchProcessesPages {
-	const { keeper, menuRow, openShown } = useWorkspacePage<ProcessesPageModel>({
+	const { keeper, openShown } = useWorkspacePage<ProcessesPageModel>({
 		actionRuntime,
 		beginTerminalHandover,
 		floatingWindows,
@@ -286,5 +285,5 @@ export function useWorkbenchProcessesPages({
 			workspaceOf,
 		],
 	);
-	return { host, menuRow, openShown };
+	return { host, openShown };
 }

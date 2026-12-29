@@ -296,10 +296,6 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly webPages: WorkbenchWebPageHost | null;
 	/** What the pages of ports and processes show; null where the Session does not list them. */
 	readonly processesPages: WorkbenchProcessesPageHost | null;
-	/** The row of a terminal's menu that opens its Workspace's such page; absent where it has none. */
-	readonly processesPageRow:
-		| ((source: ActionInvocationSource) => WorkbenchActionMenuCommand)
-		| undefined;
 	/** What the usage pages show; null where the Session has none. */
 	readonly usagePages: WorkbenchUsagePageHost | null;
 	readonly maximizedPanelId: string | null;

@@ -48,11 +48,10 @@ interface WorkbenchPanelMenuOptions {
 
 /**
  * A panel's menu: Rename only in the panel header's menu, which names the panel's terminal, then Split
- * right and Split below; Find in the header's menus, then Start Agent in this terminal, New child
- * terminal and the page of ports and processes, for a terminal;
- * Maximize only beside another panel, Move to where the authority moves contents, Take control only
- * while another Client holds the panel's size and Change machine where the Session offers it; then the
- * red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
+ * right and Split below; Find in the header's menus, then Start Agent in this terminal and New child
+ * terminal, for a terminal; Maximize only beside another panel, Move to where the authority moves
+ * contents, Take control only while another Client holds the panel's size and Change machine where the
+ * Session offers it; then the red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
  * other split directions, resizing and equalizing stay in Search and their shortcuts. Opening the menu
  * focuses its panel, so a row's active-panel shortcut does what the row does, and Close shows the
  * Close key only where that key closes what the row closes.
@@ -77,10 +76,6 @@ export function buildWorkbenchPanelMenuEntries({
 		...(find === undefined ? [] : [find]),
 		...terminalAgentStartEntries(panelId, agentStartPresentationId, view),
 		...childTerminalEntries(panelId, source, view),
-		// What runs in the terminals, asked of a terminal; other contents run nothing there.
-		...(view.processesPageRow === undefined || panel?.content.kind !== 'terminal'
-			? []
-			: [view.processesPageRow(source)]),
 	];
 	const panelActions: readonly WorkbenchActionMenuEntry[] = [
 		...(view.panelCount < 2

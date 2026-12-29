@@ -570,9 +570,6 @@ export interface WorkbenchWebPageProfileInput extends WorkbenchWebPageInput {
 	readonly profile: WorkbenchWebContentProfileChoice;
 }
 
-/** The Workspace whose page of a kind to show; absent, the one the window shows. */
-export type WorkbenchWorkspacePageOpenInput = void | { readonly workspaceId: string };
-
 /** A page of ports and processes, by its content, and the category to turn it to. */
 export interface WorkbenchProcessesPageTurnInput {
 	readonly contentId: string;
@@ -799,9 +796,9 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.goBackWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.goForwardWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
-	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchWorkspacePageOpenInput>;
+	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
-	readonly [WORKBENCH_ACTION_IDS.openUsagePage]: ActionSignature<WorkbenchWorkspacePageOpenInput>;
+	readonly [WORKBENCH_ACTION_IDS.openUsagePage]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInPage]: ActionSignature<WorkbenchServiceInPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInSystemBrowser]: ActionSignature<WorkbenchServiceInput>;
@@ -1768,17 +1765,6 @@ export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPage
 		return { success: false, code: 'expected-web-page-create-input' };
 	},
 };
-
-export const workbenchWorkspacePageOpenInput: ActionInputValidation<WorkbenchWorkspacePageOpenInput> =
-	{
-		name: 'WorkbenchWorkspacePageOpenInput',
-		parse: (input) => {
-			if (input === undefined) return { success: true, data: undefined };
-			return isRecord(input) && isId(input['workspaceId'])
-				? { success: true, data: { workspaceId: input['workspaceId'] } }
-				: { success: false, code: 'expected-workspace-page-open-input' };
-		},
-	};
 
 export const workbenchProcessesPageTurnInput: ActionInputValidation<WorkbenchProcessesPageTurnInput> =
 	{

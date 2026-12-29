@@ -1,5 +1,6 @@
 import {
 	defineAction,
+	noActionInput,
 	type ActionAvailability,
 	type ActionDisposable,
 	type ActionExecutionContext,
@@ -10,24 +11,17 @@ import {
 import type { processesPageMessages, usagePageMessages } from '@orchbee/i18n';
 
 import { findWorkbenchWorkspace } from '../../project-workspace';
-import {
-	workbenchWorkspacePageOpenInput,
-	type WORKBENCH_ACTION_IDS,
-	type WorkbenchActionCatalog,
-	type WorkbenchWorkspacePageOpenInput,
-} from '../actions/workbench-action-ids';
+import type { WORKBENCH_ACTION_IDS, WorkbenchActionCatalog } from '../actions/workbench-action-ids';
 import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
 import type { WorkbenchWorkspacePageOpened } from '../types/workbench-workspace-page';
 import { findWorkspacePage, type WorkspacePageKind } from './findWorkspacePage';
 
 /** A page a Workspace has one of, and the Action that opens it. */
 export interface WorkspacePage {
-	readonly icon: WorkbenchActionMenuCommand['icon'];
 	readonly id: (typeof WORKBENCH_ACTION_IDS)['openProcessesPage' | 'openUsagePage'];
 	readonly kind: WorkspacePageKind;
 	readonly messages: Pick<
@@ -72,15 +66,13 @@ export function registerWorkspacePageOpening({
 	scope,
 	typedRuntime,
 }: RegisterWorkspacePageOpeningOptions): ActionDisposable {
-	/** The Workspace asked for, else the one the window shows; null while there is none. */
-	const workspaceOf = (input: WorkbenchWorkspacePageOpenInput): string | null => {
-		const { activeLocation } = runtime.getSnapshot();
-		const workspaceId =
-			input?.workspaceId ??
-			(activeLocation.kind === 'workspace' ? activeLocation.workspaceId : undefined);
-		return workspaceId !== undefined &&
-			findWorkbenchWorkspace(runtime.getSnapshot(), workspaceId) !== undefined
-			? workspaceId
+	/** The Workspace the window shows; null while there is none. */
+	const shownWorkspace = (): string | null => {
+		const state = runtime.getSnapshot();
+		const { activeLocation } = state;
+		return activeLocation.kind === 'workspace' &&
+			findWorkbenchWorkspace(state, activeLocation.workspaceId) !== undefined
+			? activeLocation.workspaceId
 			: null;
 	};
 	const goTo = (workspaceId: string, page: WorkbenchWorkspacePageOpened): void => {
@@ -104,10 +96,10 @@ export function registerWorkspacePageOpening({
 				concurrencyKey: () => id,
 				mode: 'foreground',
 			},
-			getAvailability: (_context, input) => (workspaceOf(input) === null ? HIDDEN : ENABLED),
+			getAvailability: () => (shownWorkspace() === null ? HIDDEN : ENABLED),
 			handler: {
-				execute: async (context, input) => {
-					const workspaceId = workspaceOf(input);
+				execute: async (context) => {
+					const workspaceId = shownWorkspace();
 					if (workspaceId === null) return SCOPE_CHANGED;
 					const origin = runtime.getSnapshot().activeLocation;
 					const handover = beginTerminalHandover();
@@ -138,7 +130,7 @@ export function registerWorkspacePageOpening({
 				},
 			},
 			id,
-			input: workbenchWorkspacePageOpenInput,
+			input: noActionInput,
 			keywords: [messages.openPageKeywords],
 			title: messages.openPage,
 		}),
