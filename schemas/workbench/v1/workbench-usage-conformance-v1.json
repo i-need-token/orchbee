@@ -449,10 +449,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "limits",
 						"limits": {
@@ -517,10 +514,7 @@
 									]
 								}
 							],
-							"asks": [
-								"claude-code",
-								"antigravity"
-							]
+							"asks": ["claude-code", "antigravity"]
 						}
 					}
 				}
@@ -536,10 +530,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "limits",
 						"limits": {
@@ -562,10 +553,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "asked",
 						"limits": {
@@ -630,10 +618,7 @@
 									]
 								}
 							],
-							"asks": [
-								"claude-code",
-								"antigravity"
-							]
+							"asks": ["claude-code", "antigravity"]
 						}
 					}
 				}
@@ -649,10 +634,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "refused",
 						"reason": "too-soon",
@@ -671,10 +653,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "refused",
 						"reason": "signed-out"
@@ -692,10 +671,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "refused",
 						"reason": "no-plan"
@@ -713,10 +689,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "refused",
 						"reason": "failed"
@@ -2851,10 +2824,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "limits",
 						"limits": {
@@ -2919,10 +2889,7 @@
 									]
 								}
 							],
-							"asks": [
-								"claude-code",
-								"antigravity"
-							]
+							"asks": ["claude-code", "antigravity"]
 						}
 					}
 				}
@@ -2939,10 +2906,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "limits",
 						"limits": {
@@ -3023,10 +2987,7 @@
 				"sessionId": "11111111111111111111111111111111",
 				"outcome": {
 					"kind": "answered",
-					"machines": [
-						"local",
-						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
-					],
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"answer": {
 						"kind": "refused",
 						"reason": "tired"
