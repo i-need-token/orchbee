@@ -244,7 +244,7 @@
 }
 
 .root[data-window-controls='trailing'] :global([data-slot='workbench-rail-head']) {
-	padding-block-start: min(
+	margin-block-start: min(
 		env(titlebar-area-x) * 100,
 		var(--ob-comp-workbench-horizontal-chrome-height)
 	);
