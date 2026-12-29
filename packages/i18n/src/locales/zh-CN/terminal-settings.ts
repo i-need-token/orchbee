@@ -381,6 +381,11 @@ export const zhCNTerminalSettingsMessages = {
 		'输入一行提示词，开头不能是 / 或 !。按 Enter 保存。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'请输入非空的提示词，最多 1,024 个 UTF-8 字节，开头不能是 / 或 !。',
+	'terminal.settings.page.groups.planLimits': '套餐额度',
+	'terminal.settings.page.agentPlanLimits.aliases': '额度, 用量, 套餐, 订阅, 限额',
+	'terminal.settings.page.agentPlanLimits.label': '读取套餐额度',
+	'terminal.settings.page.agentPlanLimits.description':
+		'新终端里的 Claude Code 每次回答后，会把它收到的额度交给 Orchbee。不改动它自己的设置，也不额外向服务商查询。',
 	'terminal.settings.page.groups.webPages': '网页',
 	'terminal.settings.page.agentWebPages.label': '允许 Agent 使用网页',
 	'terminal.settings.page.agentWebPages.description':

@@ -399,6 +399,11 @@ export const enUSTerminalSettingsMessages = {
 		'Enter one line of text, without a leading / or !. Press Enter to save.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Enter a nonblank prompt of up to 1,024 UTF-8 bytes without a leading / or !.',
+	'terminal.settings.page.groups.planLimits': 'Plan limits',
+	'terminal.settings.page.agentPlanLimits.aliases': 'limits, quota, usage, plan, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'Read how much of your plans is left',
+	'terminal.settings.page.agentPlanLimits.description':
+		'After each answer, Claude Code in new terminals hands Orchbee the limits it was told. Its own settings stay as they are, and nothing more is asked of its provider.',
 	'terminal.settings.page.groups.webPages': 'Web pages',
 	'terminal.settings.page.agentWebPages.label': 'Allow Agents to use web pages',
 	'terminal.settings.page.agentWebPages.description':

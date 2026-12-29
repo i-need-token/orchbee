@@ -210,6 +210,13 @@ export function listTerminalSettingsForSearch({
 					[entries.quotaResumePrompt, null, messages.pageQuotaResumeGroup],
 				] as const)
 			: []),
+		...(settings !== null && Object.hasOwn(settings.values, 'agents.plan_limits')
+			? onPage('agents.plan_limits', [
+					entries.agentPlanLimits,
+					toggle('agents.plan_limits'),
+					messages.pageGroupPlanLimits,
+				])
+			: []),
 		...onPagesPage('agents.web_pages', [
 			entries.agentWebPages,
 			toggle('agents.web_pages'),

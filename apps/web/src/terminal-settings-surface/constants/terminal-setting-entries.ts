@@ -33,6 +33,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'notifications.agent-mode',
 		label: messages.pageAgentNotificationsLabel,
 	},
+	agentPlanLimits: {
+		aliases: messages.pageAgentPlanLimitsAliases,
+		category: 'agents',
+		id: 'agents.plan-limits',
+		label: messages.pageAgentPlanLimitsLabel,
+	},
 	agentWebPages: {
 		category: 'agents',
 		id: 'agents.web-pages',

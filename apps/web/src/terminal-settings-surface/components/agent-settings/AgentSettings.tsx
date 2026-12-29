@@ -3,6 +3,7 @@ import { Button } from '@orchbee/ui/components';
 import type * as React from 'react';
 
 import type { UserSettingsControl } from '../../../user-settings';
+import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useUserSettings } from '../../hooks/useUserSettings';
 import type { AgentLaunchCatalogSource } from '../../types/terminal-settings-surface';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
@@ -10,7 +11,7 @@ import { SettingsGroup } from '../settings-group/SettingsGroup';
 import styles from './AgentSettings.module.css';
 import { AgentConfirmationRow } from './components/agent-confirmation-row/AgentConfirmationRow';
 import { AgentLaunchSettings } from './components/agent-launch-settings/AgentLaunchSettings';
-import { AgentWebPagesSettings } from './components/agent-web-pages-settings/AgentWebPagesSettings';
+import { AgentSwitchSettings } from './components/agent-switch-settings/AgentSwitchSettings';
 import { QuotaResumeSettings } from './components/quota-resume-settings/QuotaResumeSettings';
 
 interface AgentSettingsProps {
@@ -52,7 +53,7 @@ const CONFIRMATIONS = [
 ] as const;
 
 /**
- * Agent confirmation, quota resume, web page and launch settings. A switch shows only while the
+ * Agent confirmation, quota resume, plan limit, web page and launch settings. A switch shows only while the
  * Server publishes its key, as an older Session's Server does not, and the group only with one.
  */
 export function AgentSettings({
@@ -108,7 +109,25 @@ export function AgentSettings({
 				</SettingsGroup>
 			)}
 			<QuotaResumeSettings query={query} userSettings={userSettings} />
-			{webPagesOffered ? <AgentWebPagesSettings query={query} userSettings={userSettings} /> : null}
+			<AgentSwitchSettings
+				description={terminalSettingsMessages.pageAgentPlanLimitsDescription}
+				group={terminalSettingsMessages.pageGroupPlanLimits}
+				query={query}
+				setting={TERMINAL_SETTING_ENTRIES.agentPlanLimits}
+				settingKey='agents.plan_limits'
+				userSettings={userSettings}
+			/>
+			{/* A person's own use of pages in a window stays either way. */}
+			{webPagesOffered ? (
+				<AgentSwitchSettings
+					description={terminalSettingsMessages.pageAgentWebPagesDescription}
+					group={terminalSettingsMessages.pageGroupWebPages}
+					query={query}
+					setting={TERMINAL_SETTING_ENTRIES.agentWebPages}
+					settingKey='agents.web_pages'
+					userSettings={userSettings}
+				/>
+			) : null}
 			{/* Last, since it lists every Agent and would push the switches above out of view. */}
 			<AgentLaunchSettings catalog={catalog} query={query} userSettings={userSettings} />
 		</>
