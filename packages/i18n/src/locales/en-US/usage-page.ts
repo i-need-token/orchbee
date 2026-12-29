@@ -104,7 +104,8 @@ export const enUSUsagePageMessages = {
 	'usagePage.quota.short': 'Short',
 	'usagePage.quota.show': 'Show what {account} used in this time',
 	'usagePage.quota.tokens': 'Tokens',
-	'usagePage.quota.unknown': 'Not recorded by {agents}: type /usage there to see it.',
+	'usagePage.quota.unknown':
+		'No limits from {agents} yet. You can refresh them at the bottom of the sidebar.',
 	'usagePage.quota.used': 'Used',
 	'usagePage.quota.week': 'Week',
 	'usagePage.reading': 'Reading older records: {share}',
@@ -115,6 +116,7 @@ export const enUSUsagePageMessages = {
 	'usagePage.share.dark': 'Dark',
 	'usagePage.share.failed': "Couldn't make the picture",
 	'usagePage.share.light': 'Light',
+	'usagePage.share.limitsTitle': 'Subscription limits',
 	'usagePage.share.look': 'Look',
 	'usagePage.share.oneAccount': '{count, plural, one {one account} other {# accounts}}',
 	'usagePage.share.oneConversation':
@@ -125,6 +127,8 @@ export const enUSUsagePageMessages = {
 	'usagePage.share.picture': 'Picture of your usage',
 	'usagePage.share.save': 'Save Picture',
 	'usagePage.share.split': 'Colors',
+	'usagePage.share.subject': 'Shows',
+	'usagePage.share.usage': 'Usage',
 	'usagePage.time.all': 'All time',
 	'usagePage.time.back': 'Back to the time before',
 	'usagePage.time.calendar': 'By the calendar',

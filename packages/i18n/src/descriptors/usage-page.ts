@@ -196,6 +196,10 @@ export const usagePageMessages = defineMessages({
 	shareDark: message('usagePage.share.dark'),
 	shareFailed: message('usagePage.share.failed'),
 	shareLight: message('usagePage.share.light'),
+	shareLimitsTitle: message(
+		'usagePage.share.limitsTitle',
+		'Heading of a picture for others: how much of their plans with Agents a person has used.',
+	),
 	shareLook: message('usagePage.share.look', 'Whether the picture is light or dark.'),
 	shareOneAccount: message(
 		'usagePage.share.oneAccount',
@@ -208,6 +212,11 @@ export const usagePageMessages = defineMessages({
 	sharePicture: message('usagePage.share.picture'),
 	shareSave: message('usagePage.share.save'),
 	shareSplit: message('usagePage.share.split', 'What the parts of the chart in the picture are.'),
+	shareSubject: message(
+		'usagePage.share.subject',
+		'Whether the picture shows the usage or the limits: the accessible name of that switch.',
+	),
+	shareUsage: message('usagePage.share.usage', 'A choice beside Limits.'),
 	timeAll: message('usagePage.time.all', 'Everything since the first record.'),
 	timeBack: message('usagePage.time.back', 'Leaves the time of an allowance or a chosen time.'),
 	timeCalendar: message(

@@ -1,6 +1,6 @@
 import { type IntlShape, type MessageDescriptor, usagePageMessages } from '@orchbee/i18n';
 
-import type { UsagePicture } from '../components/share-view/utils/share-picture';
+import type { UsagePicture } from '../components/share-view/utils/drawPicture';
 import type { ShownUsage } from '../hooks/useShownUsage';
 import { type TrendForm, trendShapes } from '../model/trendShapes';
 import { trendMarks } from '../model/trendMarks';

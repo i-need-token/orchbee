@@ -1,8 +1,20 @@
 import type { TrendRoom, TrendShapes } from '../../../model/trendShapes';
 import type { TrendMark } from '../../../model/trendMarks';
 import type { UsageColor } from '../../../model/usage-series';
-import { PRODUCT_MARK } from '../../../../../utils/product-mark';
 import { amountParts } from '../../../utils/usage-format';
+import {
+	beginPicture,
+	cutText,
+	INSIDE,
+	LAST_LINE,
+	measure,
+	NAME_SIZE,
+	PICTURE,
+	type PictureInks,
+	RIGHT,
+	signPicture,
+	type Write,
+} from './picture-frame';
 
 /** Everything the picture says, written out. */
 export interface UsagePicture {
@@ -38,38 +50,13 @@ interface PicturePart extends PictureFact {
 	readonly share: string;
 }
 
-/** The colors and the typeface of the theme the picture is in. */
-export interface PictureInks {
-	/** What parts the product's mark from the ground. */
-	readonly edge: string;
-	readonly font: string;
-	readonly ground: string;
-	readonly line: string;
-	readonly muted: string;
-	/** What a part can have, the gray of the rest last. */
-	readonly parts: readonly string[];
-	readonly text: string;
-}
-
-interface Words {
-	readonly align?: CanvasTextAlign;
-	readonly color: string;
-	readonly size: number;
-	readonly tracking?: number;
-	readonly weight?: number;
-}
-
-/** The picture's own measure, and how many pixels it has for each once it leaves the page. */
-export const PICTURE = { height: 800, margin: 72, scale: 2, width: 1_200 } as const;
-const INSIDE = PICTURE.width - 2 * PICTURE.margin;
-const RIGHT = PICTURE.margin + INSIDE;
 const GUTTER = 72;
 const CURVE = { bottom: 650, top: 236 } as const;
-const LINES = { about: 204, amount: 150, fact: 32, facts: 74, last: 728 } as const;
+const LINES = { about: 204, amount: 150, fact: 32, facts: 74 } as const;
 const LEGEND = { amount: 8, line: 36, name: 25, next: 32 } as const;
 /** How small the names get to stay on one line. */
 const LEAST_LEGEND = 0.85;
-const SIZES = { amount: 112, axis: 18, facts: 22, lead: 28, unit: 60 } as const;
+const SIZES = { amount: 112, axis: 18, facts: NAME_SIZE, lead: 28, unit: 60 } as const;
 const AMOUNT_TRACKING = -4;
 const FACT_GAP = 28;
 const SWATCH = 15;
@@ -78,25 +65,6 @@ const LINE_WIDTH = 3;
 const SEAM = 2;
 /** How far above the peak its amount stands: over the dot of a curve, or right on a bar. */
 const ABOVE = { bars: 10, curve: 16 } as const;
-const NAME = 'Orchbee';
-/** The product's mark before its name, and how far below the name's line it reaches. */
-const MARK = { below: 6, gap: 10, size: 28 } as const;
-
-/** Makes the next words look like `words` and says how wide `text` gets. */
-function measure(
-	context: CanvasRenderingContext2D,
-	{ font }: PictureInks,
-	text: string,
-	{ align = 'left', color, size, tracking = 0, weight = 400 }: Words,
-): number {
-	context.font = `${weight} ${size}px ${font}`;
-	context.fillStyle = color;
-	context.letterSpacing = `${tracking}px`;
-	context.textAlign = align;
-	return context.measureText(text).width;
-}
-
-type Write = (text: string, x: number, y: number, words: Words) => number;
 
 /** Draws the picture as large as `canvas` is: the same picture in every size. */
 export function drawPicture(
@@ -104,23 +72,15 @@ export function drawPicture(
 	picture: UsagePicture,
 	inks: PictureInks,
 ): void {
-	const context = canvas.getContext('2d');
-	if (context === null) return;
-	const write: Write = (text, x, y, words) => {
-		const width = measure(context, inks, text, words);
-		context.fillText(text, x, y);
-		return width;
-	};
-	const scale = canvas.width / PICTURE.width;
-	context.setTransform(scale, 0, 0, scale, 0, 0);
-	context.fillStyle = inks.ground;
-	context.fillRect(0, 0, PICTURE.width, PICTURE.height);
+	const begun = beginPicture(canvas, inks);
+	if (begun === null) return;
+	const { context, write } = begun;
 	writeHead(context, write, picture, inks);
-	const from = { color: inks.text, size: SIZES.facts, weight: 500 };
-	const named = measure(context, inks, NAME, from) + MARK.gap + MARK.size;
-	const beside = INSIDE - named - 2 * LEGEND.next;
+	const beside = INSIDE - signPicture(context, write, inks) - 2 * LEGEND.next;
 	const legend = legendOf(picture.parts, beside, ({ amount, name, share }) =>
-		[name, share, amount].map((text) => measure(context, inks, text, { ...from, weight: 400 })),
+		[name, share, amount].map((text) =>
+			measure(context, inks, text, { color: inks.text, size: SIZES.facts }),
+		),
 	);
 	const above = (legend.lines.length - 1) * LEGEND.line;
 	context.save();
@@ -134,23 +94,11 @@ export function drawPicture(
 	context.restore();
 	for (const [index, line] of legend.lines.entries()) {
 		context.save();
-		context.translate(PICTURE.margin, LINES.last - above + index * LEGEND.line);
+		context.translate(PICTURE.margin, LAST_LINE - above + index * LEGEND.line);
 		context.scale(legend.scale, legend.scale);
 		drawLegend(context, write, line, inks);
 		context.restore();
 	}
-	write(NAME, RIGHT, LINES.last, { ...from, align: 'right' });
-	context.save();
-	context.translate(RIGHT - named, LINES.last + MARK.below - MARK.size);
-	context.scale(MARK.size / PRODUCT_MARK.size, MARK.size / PRODUCT_MARK.size);
-	for (const { d, fill } of PRODUCT_MARK.shapes) {
-		context.fillStyle = fill;
-		context.fill(new Path2D(d), 'evenodd');
-	}
-	context.lineWidth = PRODUCT_MARK.size / MARK.size;
-	context.strokeStyle = inks.edge;
-	context.stroke(new Path2D(PRODUCT_MARK.shapes[0].d));
-	context.restore();
 }
 
 function writeHead(
@@ -177,24 +125,6 @@ function writeHead(
 		write(fact.name, RIGHT - amounts - FACT_GAP - names, y, words);
 		write(fact.amount, RIGHT, y, { ...words, align: 'right', color: inks.text });
 	}
-}
-
-/** `text`, or as much of it as `width` holds. */
-function cutText(
-	context: CanvasRenderingContext2D,
-	inks: PictureInks,
-	text: string,
-	width: number,
-	words: Words,
-): string {
-	if (measure(context, inks, text, words) <= width) return text;
-	const letters = [...text];
-	while (letters.length > 0) {
-		letters.pop();
-		const cut = `${letters.join('').trimEnd()}…`;
-		if (measure(context, inks, cut, words) <= width) return cut;
-	}
-	return '';
 }
 
 function drawChart(

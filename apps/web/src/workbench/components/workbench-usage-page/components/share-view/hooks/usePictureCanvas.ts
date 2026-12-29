@@ -1,15 +1,15 @@
 import * as React from 'react';
 
 import { useElementSize } from '../../../hooks/useElementSize';
-import { drawPicture, PICTURE, type PictureInks, type UsagePicture } from '../utils/share-picture';
+import { PICTURE, type PictureInks } from '../utils/picture-frame';
 
 /**
- * Draws `picture` on the canvas in the size it is seen in, in the colors of the theme around it.
- * `inks` holds an element for the ground and the words, whose children stand for the quiet words, the
- * line, the edge of the product's mark, and the colors that the parts of the chart can have, in their
- * order.
+ * Has `draw` fill the canvas in the size it is seen in, in the colors of the theme around it. `inks`
+ * holds an element for the ground and the words, whose children stand for the quiet words, the line,
+ * the edge of the product's mark, what is used in a meter, the whole of it and what is scarce, and the
+ * colors that the parts of the chart can have, in their order.
  */
-export function usePictureCanvas(picture: UsagePicture): {
+export function usePictureCanvas(draw: (canvas: HTMLCanvasElement, inks: PictureInks) => void): {
 	readonly canvas: React.RefObject<HTMLCanvasElement | null>;
 	readonly frame: React.RefObject<HTMLDivElement | null>;
 	readonly inks: React.RefObject<HTMLDivElement | null>;
@@ -25,21 +25,21 @@ export function usePictureCanvas(picture: UsagePicture): {
 	// Every change of what the page shows changes the picture, and the theme is not a value of React's.
 	React.useLayoutEffect(() => {
 		if (canvas.current === null || inks.current === null || width === 0) return;
-		drawPicture(canvas.current, picture, inksOf(inks.current));
+		draw(canvas.current, inksOf(inks.current));
 	});
 	const full = (): HTMLCanvasElement | null => {
 		if (inks.current === null) return null;
 		const drawn = document.createElement('canvas');
 		drawn.width = PICTURE.width * PICTURE.scale;
 		drawn.height = PICTURE.height * PICTURE.scale;
-		drawPicture(drawn, picture, inksOf(inks.current));
+		draw(drawn, inksOf(inks.current));
 		return drawn;
 	};
 	return { canvas, frame, full, inks, width };
 }
 
 function inksOf(element: HTMLElement): PictureInks {
-	const [words, line, edge, ...parts] = [...element.children].map((child) =>
+	const [words, line, edge, used, whole, scarce, ...parts] = [...element.children].map((child) =>
 		getComputedStyle(child),
 	);
 	const { backgroundColor, color, fontFamily } = getComputedStyle(element);
@@ -48,6 +48,11 @@ function inksOf(element: HTMLElement): PictureInks {
 		font: fontFamily,
 		ground: backgroundColor,
 		line: line?.color ?? color,
+		meter: {
+			scarce: scarce?.color ?? color,
+			used: used?.color ?? color,
+			whole: whole?.color ?? color,
+		},
 		muted: words?.color ?? color,
 		parts: parts.map((part) => part.color),
 		text: color,

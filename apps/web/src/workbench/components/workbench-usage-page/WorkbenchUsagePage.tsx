@@ -35,6 +35,7 @@ import type { MachineReading } from './model/UsageReports';
 import { memberName } from './utils/memberName';
 import { formatShare } from './utils/usage-format';
 import { usageNotes } from './utils/usageNotes';
+import { limitsPicture } from './utils/limitsPicture';
 import { usagePicture } from './utils/usagePicture';
 import styles from './WorkbenchUsagePage.module.css';
 
@@ -189,7 +190,10 @@ export function WorkbenchUsagePage({
 				<ShareView
 					chart={chart}
 					onChart={onChart}
-					fileName={`orchbee-usage-${clockDate(minute).toISOString().slice(0, 10)}.png`}
+					fileName={(subject) =>
+						`orchbee-${subject}-${clockDate(minute).toISOString().slice(0, 10)}.png`
+					}
+					limits={limitsPicture(intl, accounts, minute)}
 					picture={usagePicture(intl, {
 						form: chart.form,
 						metric,
