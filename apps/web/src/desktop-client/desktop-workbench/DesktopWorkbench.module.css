@@ -331,9 +331,11 @@
 	);
 }
 
+/* What stands at a control, by `data-side`, keeps to the room beside it by itself. */
 :global(:root[data-window-controls])
 	:global(
 		:is([role='dialog'], [role='alertdialog'])[data-open]:not(
+			[data-side],
 			[data-slot='desktop-workbench'] *,
 			[data-slot='workbench-search-surface'],
 			[data-slot='workbench-quick-input']
