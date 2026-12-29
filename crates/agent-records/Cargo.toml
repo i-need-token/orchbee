@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 orchbee-local-runtime = { path = "../local-runtime" }
+orchbee-workbench-protocol = { path = "../workbench-protocol" }
 # Unpacks the rollouts Codex packs with zstd, which the standard library cannot; written in Rust
 # alone and without dependencies of its own.
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }

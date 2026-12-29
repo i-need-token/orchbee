@@ -1,5 +1,5 @@
 //! Real remote-rule cache updates. Observer installation and public receipts are separate owners.
-use super::{RemoteCache, ScreenDetector, manifest::Manifest, version::Version};
+use super::{RemoteCache, ScreenDetector, Version, manifest::Manifest};
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_local_runtime::{DataRoot, PrivateCache};
 use serde::Deserialize;

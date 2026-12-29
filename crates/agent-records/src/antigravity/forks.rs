@@ -18,9 +18,13 @@
 //! makes a fork and never writes it again, so what the transcript of the other holds from later
 //! came after the fork.
 
-use super::sqlite_table::{self, Log, Value};
-use super::{identity, modified, protobuf, rfc3339_milliseconds};
-use orchbee_agent_records::antigravity::transcripts;
+use super::{protobuf, transcripts};
+use crate::{
+    files::modified,
+    run::identity,
+    sqlite_table::{self, Log, Value},
+    times::rfc3339_milliseconds,
+};
 use orchbee_workbench_protocol::AgentConversationEnd;
 use serde::Deserialize;
 use std::{
@@ -33,7 +37,7 @@ use std::{
 mod tests;
 
 /// The most conversations a chain of forks is followed through.
-pub(super) const MAXIMUM_FORKS: usize = 16;
+pub(crate) const MAXIMUM_FORKS: usize = 16;
 /// The fields of a parent reference that hold the last step that was kept, a negative one for none,
 /// and the conversation it is from.
 const STEP_FIELD: u64 = 2;
@@ -41,18 +45,18 @@ const CONVERSATION_FIELD: u64 = 6;
 
 /// The part of an earlier conversation's transcript that a forked one goes on from.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct Earlier {
-    pub(super) conversation: String,
-    pub(super) record: PathBuf,
+pub(crate) struct Earlier {
+    pub(crate) conversation: String,
+    pub(crate) record: PathBuf,
     /// The conversation's own folder.
-    pub(super) folder: PathBuf,
+    pub(crate) folder: PathBuf,
     /// How many bytes of the record, whole lines, came before the fork.
-    pub(super) bytes: u64,
+    pub(crate) bytes: u64,
 }
 
 /// What was read of the conversation asked about last.
 #[derive(Debug, Default)]
-pub(super) struct Forks {
+pub(crate) struct Forks {
     conversation: String,
     /// What was found before it, which does not change once found.
     found: Option<Vec<Earlier>>,
@@ -73,7 +77,7 @@ impl Forks {
     /// What came before the conversation `id` under agy's folder `root`, the oldest first, whose own
     /// transcript is `record` once it has one; nothing for one that was not forked, or where agy's
     /// files do not say.
-    pub(super) fn before(&mut self, root: &Path, id: &str, record: Option<&Path>) -> Vec<Earlier> {
+    pub(crate) fn before(&mut self, root: &Path, id: &str, record: Option<&Path>) -> Vec<Earlier> {
         self.turn_to(id);
         let kept = |part: &Earlier| {
             fs::metadata(&part.record).is_ok_and(|metadata| metadata.len() >= part.bytes)
@@ -96,7 +100,7 @@ impl Forks {
 
     /// Where the conversation `id` under agy's folder `root` ends, whose own transcript is `record`
     /// once it has one, while nothing came in it since the person went back in it or forked it.
-    pub(super) fn end(
+    pub(crate) fn end(
         &mut self,
         root: &Path,
         id: &str,
@@ -117,7 +121,7 @@ impl Forks {
 
 /// The transcript the conversation `id` under agy's folder `root` starts in: its own, or that of
 /// the first conversation it was forked from, through others.
-pub(super) fn start(root: &Path, id: &str) -> Option<PathBuf> {
+pub(crate) fn start(root: &Path, id: &str) -> Option<PathBuf> {
     let own = transcript(root, id);
     let mut origins = chain(root, id, own.as_deref(), &mut Log::default()).unwrap_or_default();
     origins.pop().map(|origin| origin.record).or(own)
@@ -188,7 +192,7 @@ fn chain(root: &Path, id: &str, record: Option<&Path>, log: &mut Log) -> io::Res
 }
 
 /// The transcript of the conversation `id` under agy's folder `root`, the full one first.
-pub(super) fn transcript(root: &Path, id: &str) -> Option<PathBuf> {
+pub(crate) fn transcript(root: &Path, id: &str) -> Option<PathBuf> {
     transcripts(&root.join("brain").join(id)).find(|record| record.is_file())
 }
 

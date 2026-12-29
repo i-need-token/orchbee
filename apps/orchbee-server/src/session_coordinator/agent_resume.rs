@@ -11,7 +11,9 @@
 use super::process_observation::RunAnchor;
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::AgentProcessIdentity;
+use orchbee_agent_records::{Agent, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_workbench_protocol::{AgentConversationName, AgentConversationProvider};
 use std::collections::BTreeSet;
 
 mod conversation_ids;
@@ -23,13 +25,14 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
-pub(crate) use process_sources::read as read_process_sources;
-pub(crate) use process_sources::{
+pub(crate) use orchbee_agent_records::{
     AnswerReader, AntigravityCompaction, AntigravityRun, Found as FoundConversation, Location,
-    RecordMemory, SideReader, TitleReader as ConversationTitleReader, antigravity_deleted,
-    antigravity_open, antigravity_run, antigravity_starting, antigravity_taken,
-    earlier_conversations, locate as locate_conversation,
-    locate_known as locate_known_conversation, name as conversation_name, qoder_program,
+    RunProbe, SideReader, TitleReader as ConversationTitleReader,
+};
+pub(crate) use process_sources::{
+    RecordMemory, antigravity_deleted, antigravity_open, antigravity_run, antigravity_starting,
+    antigravity_taken, earlier_conversations, locate as locate_conversation,
+    locate_known as locate_known_conversation, qoder_program, read as read_process_sources,
 };
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, comes_back};
@@ -56,58 +59,26 @@ impl CommandEvidence {
     }
 }
 
-/// Where a process source entry comes from, which orders it against the run's command line.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ProcessSourceKind {
-    /// The Agent's run table: a record one of the run's own processes keeps under its exact process
-    /// id, naming the conversation it holds now.
-    RunTable,
-    /// The Agent's session store: the one session it holds for the run's directory, written since
-    /// the run started, while no other published run of that provider has that directory.
-    SessionStore,
-}
-
 /// The session one published run's own files name, read outside every lock before a capture, and
 /// the run it was read for.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ProcessSourceEntry {
     pub(crate) anchor: RunAnchor,
     pub(crate) session: RetainedAgentSession,
-    pub(crate) kind: ProcessSourceKind,
+    pub(crate) kind: SessionSource,
 }
 
-/// What a process source read needs of one published Agent run, taken under the Session lock.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RunProbe {
-    pub(crate) provider: AgentResumeProvider,
-    pub(crate) anchor: RunAnchor,
-    /// The run and the processes descending from it in its latest sample, the run first.
-    pub(crate) processes: Vec<RunAnchor>,
-    /// The run's own current directory in its latest sample, if read.
-    pub(crate) directory: Option<String>,
-    /// The conversation its own command line names, if any.
-    pub(crate) named: Option<String>,
-    /// The conversation it comes back to and was not seen in yet, if a resume started it.
-    pub(crate) returns: Option<RetainedAgentSession>,
-    /// The conversation it was last found in, if any.
-    pub(crate) found: Option<FoundConversation>,
-    /// Whether another published run of the same provider has the same directory.
-    pub(crate) shared_directory: bool,
-    /// The processes of the other published runs of the same provider.
-    pub(crate) others: Vec<RunAnchor>,
+/// The conversation a retained `session` is, where this build locates its Agent's records.
+pub(crate) fn conversation_name(session: &RetainedAgentSession) -> Option<AgentConversationName> {
+    Some(AgentConversationName {
+        provider: recorded(session.provider())?,
+        conversation_id: session.session_id().to_owned(),
+    })
 }
 
-impl RunProbe {
-    /// The run as the readers of its Agent's own files take it.
-    pub(crate) fn run(&self) -> orchbee_agent_records::Run<'_> {
-        orchbee_agent_records::Run {
-            anchor: self.anchor,
-            processes: &self.processes,
-            directory: self.directory.as_deref(),
-            named: self.named.as_deref(),
-            shared_directory: self.shared_directory,
-        }
-    }
+/// The Agent whose records those of `provider` are, where this build locates them.
+fn recorded(provider: AgentResumeProvider) -> Option<AgentConversationProvider> {
+    Agent::from_id(provider.provider_id())?.recorded()
 }
 
 /// One Presentation's reference without a carried one, if any. An open command keeps the
@@ -174,7 +145,7 @@ pub(crate) fn select(
                     })
                     .map(|entry| entry.session.clone())
             };
-            entry(ProcessSourceKind::RunTable)
+            entry(SessionSource::RunTable)
                 .or_else(|| {
                     let (_, arguments) = command_line.filter(|(sampled, _)| *sampled == run)?;
                     conversation_ids::command_line_session(
@@ -182,7 +153,7 @@ pub(crate) fn select(
                         arguments,
                     )
                 })
-                .or_else(|| entry(ProcessSourceKind::SessionStore))
+                .or_else(|| entry(SessionSource::SessionStore))
         }
     }
 }
@@ -414,24 +385,20 @@ impl super::SessionCoordinator {
             .published_run_processes()
             .filter(|(run, identity, ..)| admits(*run, *identity))
             .filter_map(|(run, _, processes, arguments)| {
-                let provider =
-                    AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
-                        .filter(|provider| process_sources::reads(*provider))?;
+                let agent = Agent::from_id(run.provider.native_provider_id())?;
                 let anchor = RunAnchor {
                     pid: run.pid(),
                     created: run.created(),
                 };
                 let processes = processes.filter(|processes| processes.run == anchor);
                 Some(RunProbe {
-                    provider,
+                    agent,
                     anchor,
                     processes: processes.map_or_else(|| vec![anchor], |p| p.processes.clone()),
                     directory: processes.and_then(|p| p.directory.clone()),
-                    named: arguments
-                        .and_then(|arguments| {
-                            conversation_ids::command_line_session(provider, arguments)
-                        })
-                        .map(|session| session.session_id().to_owned()),
+                    named: AgentResumeProvider::from_provider_id(agent.id())
+                        .zip(arguments)
+                        .and_then(|(provider, arguments)| named_conversation(provider, arguments)),
                     returns: None,
                     found: self.found_conversation(anchor).cloned(),
                     shared_directory: false,
@@ -443,7 +410,7 @@ impl super::SessionCoordinator {
             .iter()
             .map(|probe| {
                 let others = probes.iter().filter(|other| {
-                    other.anchor != probe.anchor && other.provider == probe.provider
+                    other.anchor != probe.anchor && other.agent == probe.agent
                 });
                 let shared = others.clone().any(|other| {
                     matches!((&other.directory, &probe.directory),
@@ -475,8 +442,8 @@ impl super::SessionCoordinator {
     ) -> Result<RunProbe, orchbee_workbench_protocol::AgentConversationAbsence> {
         use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
         let run = self.published_run(physical).ok_or(Absence::NoAgent)?;
-        let provider = AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
-            .filter(|provider| process_sources::locates(*provider))
+        let agent = Agent::from_id(run.provider.native_provider_id())
+            .filter(|agent| agent.recorded().is_some())
             .ok_or(Absence::UnsupportedAgent)?;
         let anchor = RunAnchor {
             pid: run.pid(),
@@ -484,9 +451,12 @@ impl super::SessionCoordinator {
         };
         probes
             .iter()
-            .find(|probe| probe.provider == provider && probe.anchor == anchor)
+            .find(|probe| probe.agent == agent && probe.anchor == anchor)
             .map(|probe| RunProbe {
-                returns: self.agent_return(physical),
+                returns: self
+                    .agent_return(physical)
+                    .as_ref()
+                    .and_then(conversation_name),
                 ..probe.clone()
             })
             .ok_or(Absence::NotFound)
@@ -558,7 +528,7 @@ impl super::SessionCoordinator {
             });
             let named = !own.is_empty()
                 || entries.iter().any(|entry| {
-                    entry.kind == ProcessSourceKind::RunTable && Some(entry.anchor) == run
+                    entry.kind == SessionSource::RunTable && Some(entry.anchor) == run
                 });
             let session = match self.capture_carried_agent_session(&terminal, named) {
                 Some(decided) => decided,

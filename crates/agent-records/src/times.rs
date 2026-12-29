@@ -12,7 +12,7 @@ pub fn unix_milliseconds(created: u64) -> Option<u64> {
 
 /// Whether a time an Agent wrote, in Unix milliseconds, is not before `instant`, give or take
 /// [`SLACK_MILLISECONDS`].
-pub fn since(written: u64, instant: u64) -> bool {
+pub(crate) fn since(written: u64, instant: u64) -> bool {
     written.saturating_add(SLACK_MILLISECONDS) >= instant
 }
 

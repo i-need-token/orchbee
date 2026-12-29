@@ -5,11 +5,14 @@
 //! no other thread started: a record Codex compressed, as it does a week on, is not read, so a
 //! list leaves those out and says older ones may be missing.
 
-use super::super::{listed, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
 use super::{
-    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, identity,
-    tail_text,
+    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, tail_text,
+};
+use crate::{
+    files::{listed, modified, same_directory},
+    run::identity,
+    times::rfc3339_milliseconds,
 };
 use orchbee_workbench_protocol::{
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
@@ -54,7 +57,7 @@ struct IndexLine {
 
 /// What the thread's record and the index read so far say.
 #[derive(Debug, Default)]
-pub(crate) struct Codex {
+pub(super) struct Codex {
     lines: Lines,
     /// The first line of the person's first message that is more than a slash command, once read.
     prompt: Option<String>,

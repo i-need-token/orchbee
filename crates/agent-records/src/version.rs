@@ -1,9 +1,15 @@
-//! Dotted numeric rule versions shared by admission, cache selection and updating.
+//! Dotted numeric versions, as an Agent's files name its release and screen rules name theirs.
+
 use std::cmp::Ordering;
-#[derive(Clone, Eq, PartialEq)]
-pub(crate) struct Version(Vec<u64>);
+
+/// A version of numbers with dots between them, in which zeros at the end mean nothing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Version(Vec<u64>);
+
 impl Version {
-    pub(crate) fn parse(value: &str) -> Option<Self> {
+    /// The version `value` spells, if it holds nothing but numbers and dots.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
         let value = value.trim();
         if value.is_empty() || value.len() > 128 {
             return None;
@@ -24,18 +30,21 @@ impl Version {
 
     /// The release of a program that has this version, whose three numbers stand also where the last
     /// ones are zero.
-    pub(crate) fn release(&self) -> String {
+    #[must_use]
+    pub fn release(&self) -> String {
         let named = self.0.iter().copied();
         let zeros = std::iter::repeat_n(0, 3_usize.saturating_sub(self.0.len()));
         let numbers: Vec<_> = named.chain(zeros).map(|part| part.to_string()).collect();
         numbers.join(".")
     }
 }
+
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.cmp(&other.0)
     }
 }
+
 impl PartialOrd for Version {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))

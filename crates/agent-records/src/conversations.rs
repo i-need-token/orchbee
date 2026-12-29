@@ -19,14 +19,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::claude;
+
 mod antigravity;
 mod claude_code;
 mod codex;
 mod lines;
 #[cfg(test)]
 mod tests;
-
-use super::identity;
 
 /// The most bytes of a record's start a list reads.
 const LIST_HEAD_BYTES: u64 = 64 * 1024;
@@ -52,51 +52,59 @@ struct Earlier {
     last_active: u64,
 }
 
-pub(crate) use antigravity::SideReader;
+pub use antigravity::{SideExchange, SideReader};
 
 /// Reads the title of one conversation as its record grows.
 #[derive(Debug)]
-pub(crate) enum TitleReader {
+pub struct TitleReader(Provided);
+
+#[derive(Debug)]
+enum Provided {
     ClaudeCode(claude_code::ClaudeCode),
     Codex(codex::Codex),
     Antigravity(antigravity::Antigravity),
 }
 
 impl TitleReader {
-    pub(crate) fn new(provider: AgentConversationProvider) -> Self {
-        match provider {
-            AgentConversationProvider::ClaudeCode => Self::ClaudeCode(Default::default()),
-            AgentConversationProvider::Codex => Self::Codex(Default::default()),
-            AgentConversationProvider::Antigravity => Self::Antigravity(Default::default()),
-        }
+    #[must_use]
+    pub fn new(provider: AgentConversationProvider) -> Self {
+        Self(match provider {
+            AgentConversationProvider::ClaudeCode => Provided::ClaudeCode(Default::default()),
+            AgentConversationProvider::Codex => Provided::Codex(Default::default()),
+            AgentConversationProvider::Antigravity => Provided::Antigravity(Default::default()),
+        })
     }
 
     /// The title of the conversation `id`, whose record is `record`, once what was read can tell
     /// it: `Some(None)` for a conversation without one yet. `home` is the person's home folder.
-    pub(crate) fn read(
+    ///
+    /// # Errors
+    ///
+    /// Any error reading the record.
+    pub fn read(
         &mut self,
         home: &Path,
         id: &str,
         record: &Path,
     ) -> io::Result<Option<Option<PresentationConversationTitle>>> {
-        match self {
-            Self::ClaudeCode(reader) => reader.read(record),
-            Self::Codex(reader) => reader.read(home, id, record),
-            Self::Antigravity(reader) => reader.read(home, id, record),
+        match &mut self.0 {
+            Provided::ClaudeCode(reader) => reader.read(record),
+            Provided::Codex(reader) => reader.read(home, id, record),
+            Provided::Antigravity(reader) => reader.read(home, id, record),
         }
     }
 }
 
-/// The conversations `provider` held in `folder` on this machine, the most recently active
-/// first, as many as a list holds; `more` says older ones were left out, or may have been.
-pub(crate) fn earlier(provider: AgentConversationProvider, folder: &str) -> AgentConversationList {
-    let Some(home) = std::env::home_dir() else {
-        return AgentConversationList {
-            conversations: Vec::new(),
-            more: false,
-        };
-    };
-    earlier_in(provider, &home, &super::claude::roots(), folder)
+/// The conversations `provider` held in `folder`, in the files of the home folder `home`, the most
+/// recently active first, as many as a list holds; `more` says older ones were left out, or may have
+/// been.
+#[must_use]
+pub fn earlier(
+    home: &Path,
+    provider: AgentConversationProvider,
+    folder: &str,
+) -> AgentConversationList {
+    earlier_in(provider, home, &claude::roots(home), folder)
 }
 
 /// [`earlier`] for the home folder `home` and Claude Code's configuration directories `claude`.

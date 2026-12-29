@@ -14,12 +14,11 @@
 //! A run started with another home writes its log there, so none here names it and nothing is told
 //! of it.
 
-use super::{
-    RunAnchor, created, holds_open, json_file, listed, modified, since, system_milliseconds,
-    unix_milliseconds,
+use crate::{
+    RunAnchor, Version,
+    files::{created, holds_open, json_file, listed, modified, system_milliseconds},
+    times::{since, unix_milliseconds},
 };
-use crate::agent_screen::Version;
-use crate::session_coordinator::HostAgentRun;
 use std::{
     collections::HashMap,
     fs::File,
@@ -28,7 +27,7 @@ use std::{
     time::SystemTime,
 };
 
-pub(crate) use compaction::AntigravityCompaction;
+pub use compaction::AntigravityCompaction;
 
 mod compaction;
 #[cfg(test)]
@@ -49,35 +48,30 @@ const FOCUS_RIGHT: (&str, &str) = ("agent_view.focus_right", "alt+]");
 type Bindings = HashMap<String, Vec<String>>;
 
 /// What one run's own files say of it.
-pub(crate) struct AntigravityRun {
-    pub(crate) version: Version,
+pub struct AntigravityRun {
+    pub version: Version,
     /// When it compacts a conversation by itself; none for a release that may do so another way.
-    pub(crate) compaction: Option<AntigravityCompaction>,
+    pub compaction: Option<AntigravityCompaction>,
     /// Shift+Tab goes on to the run's next mode, and no other action of the run has that key.
-    pub(crate) cycles_modes: bool,
+    pub cycles_modes: bool,
     /// Alt+] is bound to something else than going on from the list of the run's Agent View.
-    pub(crate) rebinds_view: bool,
+    pub rebinds_view: bool,
 }
 
-/// What `run`'s own files say of it; none while not exactly one log here is its own. Only with
-/// `asks` does the system tell which log the run has open where none names it, which can take tens
-/// of milliseconds for each log made as it started.
-pub(crate) fn antigravity_run(run: HostAgentRun, asks: bool) -> Option<AntigravityRun> {
-    let process = RunAnchor {
-        pid: run.pid(),
-        created: run.created(),
-    };
-    read(
-        &std::env::home_dir()?,
-        process.pid,
-        unix_milliseconds(process.created)?,
-        |log| asks && holds_open(process, log),
-    )
+/// What `run`'s own files in the home folder `home` say of it; none while not exactly one log there
+/// is its own. Only with `asks` does the system tell which log the run has open where none names it,
+/// which can take tens of milliseconds for each log made as it started.
+#[must_use]
+pub fn antigravity_run(home: &Path, run: RunAnchor, asks: bool) -> Option<AntigravityRun> {
+    read(home, run.pid, unix_milliseconds(run.created)?, |log| {
+        asks && holds_open(run, log)
+    })
 }
 
 /// Whether `run` started so lately that its log may not be there yet.
-pub(crate) fn antigravity_starting(run: HostAgentRun) -> bool {
-    unix_milliseconds(run.created())
+#[must_use]
+pub fn antigravity_starting(run: RunAnchor) -> bool {
+    unix_milliseconds(run.created)
         .zip(system_milliseconds(Ok(SystemTime::now())))
         .is_some_and(|(started, now)| now <= started.saturating_add(STARTING_MILLISECONDS))
 }

@@ -1,7 +1,7 @@
 //! An answer is given only while it is what the conversation's last turn ended with, in the form
 //! each Agent writes it, and an earlier turn's never stands in for it.
 use super::{LastAnswer, read};
-use crate::Agent;
+use orchbee_workbench_protocol::AgentConversationProvider as Agent;
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf};
 

@@ -1,11 +1,10 @@
-//! Locates the record an Agent writes now for one published run, for a Client that shows its
-//! conversation, from the same sources that name the run's session: the run table, else the
-//! session store, read again each time a Client's conversation stream asks, never otherwise. It
-//! names files and reads no conversation: a run table entry, a session store index and the leading
-//! line of a Codex record, each bounded as the other sources bound them. A run the sources cannot
-//! tell apart from another names nothing.
+//! Locates the record an Agent writes now for one run, for a Client that shows its conversation,
+//! from the same files that name the run's session: the run table, else the session store, read
+//! again each time somebody asks, never otherwise. It names files and reads no conversation: a run
+//! table entry, a session store index and the leading line of a Codex record, each bounded as the
+//! other readers bound them. A run they cannot tell apart from another names nothing.
 //!
-//! A stream may instead ask for a subagent of that conversation by the subagent's own identity,
+//! Somebody may instead ask for a subagent of that conversation by the subagent's own identity,
 //! which Codex and Antigravity record apart, a subagent's own subagents included: its record is
 //! named only while the Agent's own files tie the subagent to the conversation the run writes now,
 //! and is otherwise absent for the reason the conversation is, or not found.
@@ -52,11 +51,17 @@
 //!   and the other's subagents are its own. One the person went back in comes with where it ends
 //!   now, until its transcript tells so with the next step.
 
-use super::super::{RunAnchor, RunProbe};
-use super::forks::{self, Earlier, Forks};
-use super::{claude, codex, identity, listed, unix_milliseconds};
-use orchbee_agent_records::{Unnamed, antigravity};
-use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use crate::{
+    Agent, Found, RunAnchor, RunProbe, Unnamed,
+    antigravity::{
+        self,
+        forks::{self, Earlier, Forks},
+    },
+    claude, codex,
+    files::listed,
+    run::identity,
+    times::unix_milliseconds,
+};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationEarlier,
     AgentConversationName, AgentConversationPresence as Presence,
@@ -77,66 +82,26 @@ const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 /// How long an Antigravity run that let go of its conversation's lock still counts as in it. One
 /// that exits needs a few seconds until its process ends.
 const LEAVING: Duration = Duration::from_secs(10);
-/// How long the Session may take to see whether an Agent runs in a terminal, as after its Server
-/// started, before one that it cannot tell counts as none.
-const SETTLES: Duration = Duration::from_secs(5);
-
-/// The conversation an Agent run was found in.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Found {
-    pub(crate) conversation: AgentConversationName,
-    /// Another Antigravity had it open first and holds its lock, so no file tells that this run is in
-    /// it.
-    pub(crate) shared: bool,
-}
-
-impl Found {
-    /// In the Antigravity conversation `id`, which another one had open first.
-    pub(crate) fn shared(id: &str) -> Self {
-        Self {
-            conversation: antigravity_name(id.to_owned()),
-            shared: true,
-        }
-    }
-}
 
 /// What a run's conversation was located as.
-pub(crate) struct Location {
-    pub(crate) conversation: AgentConversation,
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Location {
+    pub conversation: AgentConversation,
     /// The conversation the run is in, also where that has no record yet; none for one that is in
     /// none, comes back to one or cannot be told.
-    pub(crate) found: Option<Found>,
+    pub found: Option<Found>,
+    /// Whether that conversation has a record, also where the subagent asked for has none.
+    pub recorded: bool,
 }
 
-/// What one conversation stream keeps between two locations.
+/// What is kept between two locations for one who asks again.
 #[derive(Debug, Default)]
-pub(crate) struct RecordMemory {
+pub struct RecordMemory {
     codex: codex::Headers,
     forks: Forks,
     let_go: LetGo,
     /// The transcript a conversation of Claude Code's was last found in by its identity.
     claude: Option<(String, PathBuf)>,
-    last: Option<AgentConversationName>,
-    /// Since when the Session has not told whether an Agent runs in the terminal.
-    unsettled: Option<Instant>,
-}
-
-impl RecordMemory {
-    /// The conversation a run was last located in.
-    pub(crate) fn last(&self) -> Option<&AgentConversationName> {
-        self.last.as_ref()
-    }
-
-    /// Whether to wait at `now` for the Session to see whether an Agent runs in the terminal, which
-    /// it has when `settled`.
-    pub(crate) fn settles(&mut self, settled: bool, now: Instant) -> bool {
-        if settled {
-            self.unsettled = None;
-            return false;
-        }
-        let since = *self.unsettled.get_or_insert(now);
-        now.saturating_duration_since(since) < SETTLES
-    }
 }
 
 /// Since when an Antigravity run holds no lock any more.
@@ -206,32 +171,26 @@ fn stand(probe: &RunProbe, held: Result<Option<String>, Absence>, taken: Option<
     }
 }
 
-/// The record the published run `probe` writes now, or that of the subagent `subagent` of its
-/// conversation, or why none is named. A run that comes back to a conversation names that one until
-/// it has opened one.
-pub(crate) fn locate(
+/// The record the run `probe` writes now, or that of the subagent `subagent` of its conversation, or
+/// why none is named, in the files of the home folder `home`. A run that comes back to a
+/// conversation names that one until it has opened one.
+pub fn locate(
+    home: &Path,
     probe: &RunProbe,
     subagent: Option<&str>,
     memory: &mut RecordMemory,
 ) -> Location {
-    let Some(home) = std::env::home_dir() else {
-        return Location {
-            conversation: absent(Absence::NotFound),
-            found: None,
-        };
-    };
-    let mut returns = probe.returns.as_ref().and_then(name);
+    let mut returns = probe.returns.clone();
     let mut found = None;
-    let conversation = match probe.provider {
-        AgentResumeProvider::ClaudeCode => claude_code(probe),
-        AgentResumeProvider::Codex => {
-            match codex::current(&home, &probe.run(), &mut memory.codex) {
-                Ok((id, record)) => located(Provider::Codex, &id, Some(&record), None, &[]),
-                Err(reason) => absent(absence(reason)),
-            }
-        }
-        AgentResumeProvider::Antigravity => {
-            let root = antigravity_root(&home);
+    let mut recorded = false;
+    let conversation = match probe.agent {
+        Agent::ClaudeCode => claude_code(home, probe),
+        Agent::Codex => match codex::current(home, &probe.run(), &mut memory.codex) {
+            Ok((id, record)) => located(Provider::Codex, &id, Some(&record), None, &[]),
+            Err(reason) => absent(absence(reason)),
+        },
+        Agent::Antigravity => {
+            let root = antigravity_root(home);
             match antigravity_stand(&root, probe) {
                 Stand::In { id, shared } => {
                     let record = antigravity_record(&root, &id, memory);
@@ -264,13 +223,12 @@ pub(crate) fn locate(
             },
             _,
         ) => {
-            let conversation = AgentConversationName {
-                provider: *provider,
-                conversation_id: conversation_id.clone(),
-            };
-            memory.last = Some(conversation.clone());
-            found.get_or_insert(Found {
-                conversation,
+            recorded = true;
+            found.get_or_insert_with(|| Found {
+                conversation: AgentConversationName {
+                    provider: *provider,
+                    conversation_id: conversation_id.clone(),
+                },
                 shared: false,
             });
         }
@@ -280,15 +238,16 @@ pub(crate) fn locate(
             },
             Some(back),
         ) if found.is_none() => {
-            let known = locate_known(&back, Presence::Returning, subagent, memory);
+            let known = locate_known(home, &back, Presence::Returning, subagent, memory);
             return Location {
                 conversation: known.unwrap_or(absent(Absence::Returning)),
                 found,
+                recorded,
             };
         }
         (AgentConversation::Absent { .. }, _) => {}
     }
-    let mut conversation = part(&home, conversation, subagent, memory);
+    let mut conversation = part(home, conversation, subagent, memory);
     if let AgentConversation::Located {
         agent_started_at, ..
     } = &mut conversation
@@ -298,51 +257,48 @@ pub(crate) fn locate(
     Location {
         conversation,
         found,
+        recorded,
     }
 }
 
 /// The record of the conversation `known`, or that of the subagent `subagent` of it, while the Agent
-/// is not in it, as `presence` says; none for a conversation without a record.
-pub(crate) fn locate_known(
+/// is not in it, as `presence` says, in the files of the home folder `home`; none for a conversation
+/// without a record.
+pub fn locate_known(
+    home: &Path,
     known: &AgentConversationName,
     presence: Presence,
     subagent: Option<&str>,
     memory: &mut RecordMemory,
 ) -> Option<AgentConversation> {
     let id = known.conversation_id.as_str();
-    let home = std::env::home_dir().filter(|_| identity(id))?;
+    if !identity(id) {
+        return None;
+    }
     let conversation = match known.provider {
         Provider::ClaudeCode => {
             let kept = memory.claude.take();
             let transcript = kept
                 .filter(|(of, transcript)| of == id && transcript.is_file())
                 .map(|(_, transcript)| transcript)
-                .or_else(|| claude::recorded(id))?;
+                .or_else(|| claude::recorded(home, id))?;
             memory.claude = Some((id.to_owned(), transcript.clone()));
             claude_transcript(id, &transcript)
         }
         Provider::Codex => {
-            let record = codex::recorded(&home, id, &mut memory.codex)?;
+            let record = codex::recorded(home, id, &mut memory.codex)?;
             located(Provider::Codex, id, Some(&record), None, &[])
         }
-        Provider::Antigravity => antigravity_record(&antigravity_root(&home), id, memory),
+        Provider::Antigravity => antigravity_record(&antigravity_root(home), id, memory),
     };
     if matches!(conversation, AgentConversation::Absent { .. }) {
         return None;
     }
-    let mut part = part(&home, conversation, subagent, memory);
+    let mut part = part(home, conversation, subagent, memory);
     if let AgentConversation::Located { agent, .. } = &mut part {
         *agent = presence;
     }
     Some(part)
-}
-
-/// The conversation a retained `session` is, where this build locates its Agent's records.
-pub(crate) fn name(session: &RetainedAgentSession) -> Option<AgentConversationName> {
-    Some(AgentConversationName {
-        provider: recording(session.provider())?,
-        conversation_id: session.session_id().to_owned(),
-    })
 }
 
 /// `conversation`, or the record of its subagent `subagent` where one is asked for.
@@ -379,21 +335,6 @@ fn part(
             ..
         } => absent(Absence::NotFound),
         AgentConversation::Absent { reason } => absent(reason),
-    }
-}
-
-/// Whether this build locates the records of `provider`.
-pub(crate) const fn locates(provider: AgentResumeProvider) -> bool {
-    recording(provider).is_some()
-}
-
-/// The Agent whose records those of `provider` are, where this build locates them.
-const fn recording(provider: AgentResumeProvider) -> Option<Provider> {
-    match provider {
-        AgentResumeProvider::ClaudeCode => Some(Provider::ClaudeCode),
-        AgentResumeProvider::Codex => Some(Provider::Codex),
-        AgentResumeProvider::Antigravity => Some(Provider::Antigravity),
-        _ => None,
     }
 }
 
@@ -462,8 +403,8 @@ fn carried_earlier(part: &Earlier) -> Option<AgentConversationEarlier> {
     })
 }
 
-fn claude_code(probe: &RunProbe) -> AgentConversation {
-    match claude::held(&probe.processes) {
+fn claude_code(home: &Path, probe: &RunProbe) -> AgentConversation {
+    match claude::held(home, &probe.processes) {
         claude::Held::Unknown => absent(Absence::NotFound),
         claude::Held::Unwritten => absent(Absence::NotStarted),
         claude::Held::Written {
@@ -569,11 +510,15 @@ fn antigravity_started(brain: &Path, conversation: &str, subagent: &str) -> bool
 
 /// The conversation the Antigravity run `probe` has open, which may have no record yet, and none
 /// before its first or where nothing names it.
-pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absence> {
-    let home = std::env::home_dir()
-        .filter(|_| probe.provider == AgentResumeProvider::Antigravity)
-        .ok_or(Absence::NotFound)?;
-    match antigravity_stand(&antigravity_root(&home), probe) {
+///
+/// # Errors
+///
+/// [`Absence::NotFound`] while its locks cannot be read, or are several.
+pub fn antigravity_open(home: &Path, probe: &RunProbe) -> Result<Option<Found>, Absence> {
+    if probe.agent != Agent::Antigravity {
+        return Err(Absence::NotFound);
+    }
+    match antigravity_stand(&antigravity_root(home), probe) {
         Stand::In { id, shared } => Ok(Some(Found {
             conversation: antigravity_name(id),
             shared,
@@ -585,14 +530,15 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absenc
 
 /// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
 /// only one of the runs `among` counts.
-pub(crate) fn antigravity_taken(id: &str, among: &[RunAnchor]) -> bool {
-    std::env::home_dir()
-        .is_some_and(|home| identity(id) && antigravity::taken(&antigravity_root(&home), id, among))
+#[must_use]
+pub fn antigravity_taken(home: &Path, id: &str, among: &[RunAnchor]) -> bool {
+    identity(id) && antigravity::taken(&antigravity_root(home), id, among)
 }
 
 /// Whether the person deleted the Antigravity conversation `id`.
-pub(crate) fn antigravity_deleted(id: &str) -> bool {
-    std::env::home_dir().is_some_and(|home| identity(id) && deleted(&antigravity_root(&home), id))
+#[must_use]
+pub fn antigravity_deleted(home: &Path, id: &str) -> bool {
+    identity(id) && deleted(&antigravity_root(home), id)
 }
 
 /// Whether the person deleted the conversation `id`: Antigravity makes a conversation's database and

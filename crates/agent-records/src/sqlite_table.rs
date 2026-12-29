@@ -26,7 +26,7 @@ const FRAME_HEADER_BYTES: usize = 24;
 
 /// One value of a row.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum Value {
+pub(crate) enum Value {
     Integer(i64),
     /// A text's UTF-8 or a blob.
     Bytes(Vec<u8>),
@@ -36,7 +36,7 @@ pub(super) enum Value {
 
 /// What was read of a database's write-ahead log, from which the next read goes on.
 #[derive(Debug, Default)]
-pub(super) struct Log {
+pub(crate) struct Log {
     /// The log's header, which another replaces as the log starts anew after a checkpoint.
     header: [u8; LOG_HEADER_BYTES],
     /// Where the last whole transaction ends, and the running checksum there.
@@ -48,7 +48,7 @@ pub(super) struct Log {
 
 /// The rows of the table `name` in the database at `path`, by their row IDs in order, with what `log`
 /// holds of the write-ahead log from the reads before; none where the database has no such table.
-pub(super) fn rows(path: &Path, name: &str, log: &mut Log) -> io::Result<Vec<Vec<Value>>> {
+pub(crate) fn rows(path: &Path, name: &str, log: &mut Log) -> io::Result<Vec<Vec<Value>>> {
     let mut database = Database::open(path, log)?;
     let Some(root) = database.root(name)? else {
         return Ok(Vec::new());
@@ -60,7 +60,7 @@ pub(super) fn rows(path: &Path, name: &str, log: &mut Log) -> io::Result<Vec<Vec
 
 /// The last row of the table `name` in the database at `path`, after its row ID, with `log` as
 /// [`rows`] takes it; none for a table without one.
-pub(super) fn last_row(
+pub(crate) fn last_row(
     path: &Path,
     name: &str,
     log: &mut Log,
@@ -69,7 +69,7 @@ pub(super) fn last_row(
 }
 
 /// The row ID alone of the row [`last_row`] finds, whatever the row holds.
-pub(super) fn last_id(path: &Path, name: &str, log: &mut Log) -> io::Result<Option<i64>> {
+pub(crate) fn last_id(path: &Path, name: &str, log: &mut Log) -> io::Result<Option<i64>> {
     last(path, name, log, |_, page, at| {
         let (_, at) = varint(page, at)?;
         let (id, _) = varint(page, at)?;

@@ -3,7 +3,7 @@
 //! conversation meanwhile, and its title names the terminal. It decides neither what is typed nor
 //! what a checkpoint retains, which the carried reference does by stricter rules.
 
-use super::{super::SessionCoordinator, RunProbe, process_sources};
+use super::{super::SessionCoordinator, RunProbe, recorded};
 use crate::session_coordinator::ProcessObservationTarget;
 use orchbee_agent_observation_protocol::{AgentProcessIdentity, AgentReportProvider};
 use orchbee_server::{RetainedAgentSession, TerminalAgentBinding};
@@ -224,7 +224,7 @@ impl SessionCoordinator {
                         .filter(|agent| match agent {
                             ConversationAgent::Runs(_) => true,
                             ConversationAgent::Returns(session) => {
-                                process_sources::locates(session.provider())
+                                recorded(session.provider()).is_some()
                             }
                             ConversationAgent::Left | ConversationAgent::Unsettled => false,
                         })?;

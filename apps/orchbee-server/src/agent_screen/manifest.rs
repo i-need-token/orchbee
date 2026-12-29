@@ -229,7 +229,7 @@ impl Manifest {
             || raw
                 .version
                 .as_ref()
-                .is_some_and(|v| super::version::Version::parse(v).is_none())
+                .is_some_and(|v| super::Version::parse(v).is_none())
         {
             return Err("Invalid manifest identity, version or rule count".into());
         }

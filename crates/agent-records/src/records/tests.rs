@@ -1,8 +1,7 @@
 //! A subagent's record goes only with the conversation the Agent's own files tie it to, and an
 //! Antigravity run stays in its conversation while it exits, and in one that another has open.
-use super::super::super::{RunAnchor, RunProbe};
-use super::{Found, LEAVING, LetGo, Stand, antigravity_subagent, deleted, stand};
-use orchbee_server::AgentResumeProvider;
+use super::{LEAVING, LetGo, Stand, antigravity_subagent, deleted, stand};
+use crate::{Agent, Found, RunAnchor, RunProbe};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
     AgentConversationProvider as Provider,
@@ -144,7 +143,7 @@ fn an_antigravity_run_is_where_its_lock_says_else_where_it_was_found() {
     };
     let is = |found: Option<&Found>, named: Option<&str>, held, taken| {
         let probe = RunProbe {
-            provider: AgentResumeProvider::Antigravity,
+            agent: Agent::Antigravity,
             anchor: run,
             processes: vec![run],
             directory: None,

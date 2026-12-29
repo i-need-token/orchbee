@@ -2,11 +2,16 @@
 
 `orchbee-agent-records` reads what coding Agents keep on their own machine of the conversations they
 hold: which conversation a running Claude Code, Codex or Antigravity CLI has open, the record it
-writes, the last answer in that record, and, for more Agents, what every answer used.
-`orchbee-server` finds a run's conversation with it, to reopen it after a restart and to name its
-record to a Client that shows it. `orchbee-files` reads the last answer of a run and the use of all
-Agents with it, on the machine where they run. The two run on different machines and have to find
-the same record, which is why the readers are one crate.
+writes, its title, the last answer in it and the one being written now, the earlier conversations of
+a folder, what an Antigravity run's log and key bindings say of the run, the session any resumable
+Agent's run holds, and what every answer used. `orchbee-server` calls it for the Agents on its own
+computer, and `orchbee-files` for those on the machine it runs on. Both have to find the same record,
+which is why the readers are one crate.
+
+Every reader is a function of a home folder and a run, or of a conversation's name, and asks the
+system only about the processes of that run. A run is given as the samples of its terminal describe
+it: its process ids with their creation times, its folder and its command line. Times are compared
+with each other only as this machine's clock gives them.
 
 These files belong to the Agents, which change their form without notice, and hold a person's work.
 So nothing here writes or keeps anything of them, every read is bounded, and what is missing, larger
@@ -54,7 +59,8 @@ provider charges:
 OpenCode, Antigravity CLI and others keep databases. `sqlite` reads those files itself, because
 SQLite would create a file beside one, take a lock its Agent might wait for, or need a C compiler in
 every build. It reads committed changes from the write-ahead log and starts again when the database
-changed under it.
+changed under it. `sqlite_table` reads the last rows of one table the same way, and again only what
+the log gained since, for an answer that is read several times a second while it is written.
 
 To add an Agent, write a module below `usage` that turns its record into answers, and name the Agent
 in `UsageAgent`; a name reaches the ledgers people already have, so it never changes. Take the counts

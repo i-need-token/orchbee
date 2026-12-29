@@ -1,4 +1,4 @@
-use super::{CommandEvidence, ProcessSourceEntry, ProcessSourceKind, RunAnchor};
+use super::{CommandEvidence, ProcessSourceEntry, RunAnchor, SessionSource};
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::{
     AgentIdentityGrade, AgentIdentityUnknownReason, AgentIdentityUnsupportedReason,
@@ -172,7 +172,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
     let entry = ProcessSourceEntry {
         anchor: run,
         session: reference(AgentResumeProvider::ClaudeCode, ENTRY_ID).unwrap(),
-        kind: ProcessSourceKind::RunTable,
+        kind: SessionSource::RunTable,
     };
     let from_entry = reference(AgentResumeProvider::ClaudeCode, ENTRY_ID);
     let from_hook = reference(AgentResumeProvider::ClaudeCode, CLAUDE);
@@ -298,7 +298,7 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
     let table = [ProcessSourceEntry {
         anchor: run,
         session: reference(AgentResumeProvider::ClaudeCode, TABLE_ID).unwrap(),
-        kind: ProcessSourceKind::RunTable,
+        kind: SessionSource::RunTable,
     }];
     let args = |line: &str| -> Vec<String> {
         line.split(' ')

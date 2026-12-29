@@ -54,10 +54,9 @@ const START: Start = if cfg!(windows) {
 };
 
 /// The session the first of `processes` with an entry names, if any. Call it with no lock held:
-/// it lists the home folder and reads one small file per process and directory.
-#[must_use]
-pub fn read(processes: &[RunAnchor]) -> Option<String> {
-    read_in(&roots(), processes, START)
+/// it lists the home folder `home` and reads one small file per process and directory.
+pub(crate) fn read(home: &Path, processes: &[RunAnchor]) -> Option<String> {
+    read_in(&roots(home), processes, START)
         .into_iter()
         .next()
         .map(|(_, session)| session)
@@ -65,7 +64,7 @@ pub fn read(processes: &[RunAnchor]) -> Option<String> {
 
 /// What Claude Code's own files say of the conversation a run holds now.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Held {
+pub(crate) enum Held {
     /// No process of the run has an entry.
     Unknown,
     /// The entry names a conversation without a transcript yet, as before its first message.
@@ -78,11 +77,10 @@ pub enum Held {
 }
 
 /// The conversation the first of `processes` with an entry holds. Call it with no lock held: it
-/// lists the home folder, reads one small file per process and directory and looks for one
+/// lists the home folder `home`, reads one small file per process and directory and looks for one
 /// transcript.
-#[must_use]
-pub fn held(processes: &[RunAnchor]) -> Held {
-    held_in(&roots(), processes, START)
+pub(crate) fn held(home: &Path, processes: &[RunAnchor]) -> Held {
+    held_in(&roots(home), processes, START)
 }
 
 fn held_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Held {
@@ -102,13 +100,13 @@ fn held_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Held {
     }
 }
 
-/// The configuration directories Claude Code may use, each with a `sessions` folder that is its
-/// run table and a `projects` folder that holds its transcripts: the one the Server's own
-/// `CLAUDE_CONFIG_DIR` names, the default `~/.claude`, and each `~/.claude-*` folder, as a person
-/// keeps for another account and gives a run with `CLAUDE_CONFIG_DIR`. An entry names one process
-/// and was written by it, so it counts in whichever directory holds it.
-#[must_use]
-pub fn roots() -> Vec<PathBuf> {
+/// The configuration directories Claude Code may use with the home folder `home`, each with a
+/// `sessions` folder that is its run table and a `projects` folder that holds its transcripts: the
+/// one the reading process's own `CLAUDE_CONFIG_DIR` names, the default `~/.claude`, and each
+/// `~/.claude-*` folder, as a person keeps for another account and gives a run with
+/// `CLAUDE_CONFIG_DIR`. An entry names one process and was written by it, so it counts in whichever
+/// directory holds it.
+pub(crate) fn roots(home: &Path) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     let mut add = |root: PathBuf| {
         if !roots.contains(&root) {
@@ -120,16 +118,14 @@ pub fn roots() -> Vec<PathBuf> {
     {
         add(PathBuf::from(configured));
     }
-    if let Some(home) = std::env::home_dir() {
-        add(home.join(".claude"));
-        let mut others: Vec<PathBuf> = listed(&home)
-            .into_iter()
-            .filter(|(name, path, _)| name.starts_with(".claude-") && path.is_dir())
-            .map(|(_, path, _)| path)
-            .collect();
-        others.sort();
-        others.into_iter().for_each(add);
-    }
+    add(home.join(".claude"));
+    let mut others: Vec<PathBuf> = listed(home)
+        .into_iter()
+        .filter(|(name, path, _)| name.starts_with(".claude-") && path.is_dir())
+        .map(|(_, path, _)| path)
+        .collect();
+    others.sort();
+    others.into_iter().for_each(add);
     roots
 }
 
@@ -155,11 +151,11 @@ fn transcript(projects: &Path, directory: &str, session: &str) -> Option<PathBuf
 }
 
 /// The transcript of the conversation `id`, in whichever project of whichever directory holds it.
-/// Call it with no lock held: it lists the projects of each directory Claude Code may use.
-#[must_use]
-pub fn recorded(id: &str) -> Option<PathBuf> {
+/// Call it with no lock held: it lists the projects of each directory Claude Code may use with the
+/// home folder `home`.
+pub(crate) fn recorded(home: &Path, id: &str) -> Option<PathBuf> {
     let file = format!("{id}.jsonl");
-    roots()
+    roots(home)
         .iter()
         .flat_map(|root| listed(&root.join("projects")))
         .filter(|(_, _, metadata)| metadata.is_dir())
@@ -169,8 +165,7 @@ pub fn recorded(id: &str) -> Option<PathBuf> {
 
 /// The folders of `projects` that may hold the transcripts of conversations in `directory`: the
 /// one its name gives, or for a name Claude Code cuts, each whose name starts with the cut.
-#[must_use]
-pub fn transcript_folders(projects: &Path, directory: &str) -> Vec<PathBuf> {
+pub(crate) fn transcript_folders(projects: &Path, directory: &str) -> Vec<PathBuf> {
     let name: String = directory
         .encode_utf16()
         .map(|unit| match u8::try_from(unit) {

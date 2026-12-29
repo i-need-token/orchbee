@@ -1,59 +1,53 @@
-//! Reads what each published Agent run's own files say about the conversation it holds, outside
-//! every lock before a capture: its Agent's run table, a record one of the run's processes keeps
-//! that names its process id or the conversation file it holds open, else, for an Agent that keeps
-//! neither, its session store, where only the one session in the run's directory written since the
-//! run started counts. Every read is bounded and every parse strict; anything missing, unreadable,
-//! oversized, malformed or ambiguous is no entry, never an error. The capture rule decides what an
-//! entry is worth. For a conversation view, `records` locates the record of that conversation and
-//! `antigravity` reads what a run's files say of the run itself. What Claude Code, Codex and
-//! Antigravity keep of their conversations `orchbee-agent-records` reads; `forks` finds what came
-//! before an Antigravity conversation forked from another, and `answers` the answer one writes now;
-//! both stand in the conversation's database, which `sqlite_table` and `protobuf` read.
+//! The files the Agents on this computer keep, as `orchbee-agent-records` reads them in the home
+//! folder of the Server's own account: what each published run's own files say about the
+//! conversation it holds, read outside every lock before a capture, and for a conversation view the
+//! record of that conversation and what the run's files say of the run itself. The capture rule
+//! decides what an entry is worth.
 
-use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
+use super::{ProcessSourceEntry, RunProbe};
+use crate::session_coordinator::HostAgentRun;
 use orchbee_agent_records::{
-    claude, codex, holds_open, leading_lines, listed, modified, rfc3339_milliseconds,
-    same_directory, since, system_milliseconds, text, unix_milliseconds,
+    self as files, AntigravityRun, Found, Location, RecordMemory as Records, RunAnchor,
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
-use orchbee_workbench_protocol::MAXIMUM_AGENT_CONVERSATION_ID_BYTES;
-use std::{
-    fs::{File, Metadata},
-    io::Read,
-    path::{Path, PathBuf},
+use orchbee_workbench_protocol::{
+    AgentConversation, AgentConversationAbsence as Absence, AgentConversationList,
+    AgentConversationName, AgentConversationPresence as Presence, AgentConversationProvider,
 };
+use std::time::{Duration, Instant};
 
-mod answers;
-mod antigravity;
-mod conversations;
-mod forks;
-mod protobuf;
-mod records;
-mod run_tables;
-mod session_stores;
-mod sqlite_table;
+/// How long the Session may take to see whether an Agent runs in a terminal, as after its Server
+/// started, before one that it cannot tell counts as none.
+const SETTLES: Duration = Duration::from_secs(5);
 
-pub(crate) use answers::AnswerReader;
-pub(crate) use antigravity::{
-    AntigravityCompaction, AntigravityRun, antigravity_run, antigravity_starting,
-};
-pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
-pub(crate) use records::{
-    Found, Location, RecordMemory, antigravity_deleted, antigravity_open, antigravity_taken,
-    locate, locate_known, locates, name,
-};
-pub(crate) use session_stores::qoder_program;
-
-/// A whole JSON file larger than this is not one an Agent keeps for its runs.
-const MAXIMUM_FILE_BYTES: u64 = 1024 * 1024;
-
-/// Whether `provider` has a process source this build reads.
-pub(super) fn reads(provider: AgentResumeProvider) -> bool {
-    run_tables::reads(provider) || session_stores::reads(provider)
+/// What one conversation stream keeps between two locations.
+#[derive(Debug, Default)]
+pub(crate) struct RecordMemory {
+    records: Records,
+    last: Option<AgentConversationName>,
+    /// Since when the Session has not told whether an Agent runs in the terminal.
+    unsettled: Option<Instant>,
 }
 
-/// The entry each probe's own files give, if any: its run table's, else its session store's sole
-/// session while its directory is its own.
+impl RecordMemory {
+    /// The conversation a run was last located in.
+    pub(crate) fn last(&self) -> Option<&AgentConversationName> {
+        self.last.as_ref()
+    }
+
+    /// Whether to wait at `now` for the Session to see whether an Agent runs in the terminal, which
+    /// it has when `settled`.
+    pub(crate) fn settles(&mut self, settled: bool, now: Instant) -> bool {
+        if settled {
+            self.unsettled = None;
+            return false;
+        }
+        let since = *self.unsettled.get_or_insert(now);
+        now.saturating_duration_since(since) < SETTLES
+    }
+}
+
+/// The entry each probe's own files give, if any, whose id is one its Agent takes.
 pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
     let Some(home) = std::env::home_dir() else {
         return Vec::new();
@@ -61,107 +55,101 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
     probes
         .iter()
         .filter_map(|probe| {
-            let entry = |kind, session| ProcessSourceEntry {
+            let (kind, id) = files::session(&home, probe)?;
+            let provider = AgentResumeProvider::from_provider_id(probe.agent.id())?;
+            Some(ProcessSourceEntry {
                 anchor: probe.anchor,
-                session,
+                session: RetainedAgentSession::new(provider, &id)?,
                 kind,
-            };
-            if let Some(session) = run_tables::read(&home, probe) {
-                return Some(entry(ProcessSourceKind::RunTable, session));
-            }
-            let directory = probe
-                .directory
-                .as_deref()
-                .filter(|_| !probe.shared_directory)?;
-            let started = unix_milliseconds(probe.anchor.created)?;
-            session_stores::read(&home, probe.provider, directory, started)
-                .map(|session| entry(ProcessSourceKind::SessionStore, session))
+            })
         })
         .collect()
 }
 
-/// When `metadata`'s file was created, in Unix milliseconds.
-fn created(metadata: &Metadata) -> Option<u64> {
-    system_milliseconds(metadata.created())
-}
-
-/// Whether `path` was written at or after `instant`.
-fn written_since(path: &Path, instant: u64) -> bool {
-    std::fs::metadata(path)
-        .ok()
-        .and_then(|metadata| modified(&metadata))
-        .is_some_and(|written| since(written, instant))
-}
-
-/// The subdirectories of `directory` written at or after `instant`: those a new entry was added to
-/// since then.
-fn directories_since(directory: &Path, instant: u64) -> Vec<(String, PathBuf)> {
-    listed(directory)
-        .into_iter()
-        .filter(|(_, _, metadata)| {
-            metadata.is_dir() && modified(metadata).is_some_and(|written| since(written, instant))
-        })
-        .map(|(name, path, _)| (name, path))
-        .collect()
-}
-
-/// The files of `directory` with `suffix` written at or after `instant`.
-fn files_since(directory: &Path, suffix: &str, instant: u64) -> Vec<PathBuf> {
-    listed(directory)
-        .into_iter()
-        .filter(|(name, _, metadata)| {
-            metadata.is_file()
-                && name.ends_with(suffix)
-                && modified(metadata).is_some_and(|written| since(written, instant))
-        })
-        .map(|(_, path, _)| path)
-        .collect()
-}
-
-/// A whole small file, when it is a regular file within [`MAXIMUM_FILE_BYTES`].
-fn small_file(path: &Path) -> Option<Vec<u8>> {
-    let file = File::open(path).ok()?;
-    let metadata = file.metadata().ok()?;
-    if !metadata.is_file() || metadata.len() > MAXIMUM_FILE_BYTES {
-        return None;
+/// The record the published run `probe` writes now, or that of the subagent `subagent` of its
+/// conversation, or why none is named.
+pub(crate) fn locate(
+    probe: &RunProbe,
+    subagent: Option<&str>,
+    memory: &mut RecordMemory,
+) -> Location {
+    let Some(home) = std::env::home_dir() else {
+        return Location {
+            conversation: AgentConversation::Absent {
+                reason: Absence::NotFound,
+            },
+            found: None,
+            recorded: false,
+        };
+    };
+    let location = files::locate(&home, probe, subagent, &mut memory.records);
+    if let Some(found) = location.found.as_ref().filter(|_| location.recorded) {
+        memory.last = Some(found.conversation.clone());
     }
-    let mut bytes = Vec::new();
-    file.take(MAXIMUM_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    (u64::try_from(bytes.len()).ok()? <= MAXIMUM_FILE_BYTES).then_some(bytes)
+    location
 }
 
-/// A small file parsed as one JSON value of type `T`.
-fn json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&small_file(path)?).ok()
+/// The record of the conversation `known`, or that of the subagent `subagent` of it, while the Agent
+/// is not in it, as `presence` says; none for a conversation without a record.
+pub(crate) fn locate_known(
+    known: &AgentConversationName,
+    presence: Presence,
+    subagent: Option<&str>,
+    memory: &mut RecordMemory,
+) -> Option<AgentConversation> {
+    let home = std::env::home_dir()?;
+    files::locate_known(&home, known, presence, subagent, &mut memory.records)
 }
 
-/// Whether `id` is a conversation identity the Panel Agent protocol carries, which names no other
-/// folder as a path's part.
-fn identity(id: &str) -> bool {
-    (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+/// The conversation the Antigravity run `probe` has open, which may have no record yet, and none
+/// before its first or where nothing names it.
+pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absence> {
+    files::antigravity_open(&std::env::home_dir().ok_or(Absence::NotFound)?, probe)
 }
 
-/// The session of `provider` that `id` names, when it is valid there.
-fn session(provider: AgentResumeProvider, id: &str) -> Option<RetainedAgentSession> {
-    RetainedAgentSession::new(provider, id)
+/// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
+/// only one of the runs `among` counts.
+pub(crate) fn antigravity_taken(id: &str, among: &[RunAnchor]) -> bool {
+    std::env::home_dir().is_some_and(|home| files::antigravity_taken(&home, id, among))
 }
 
-/// The one distinct session of `found`, or none when there are several or none.
-fn sole(found: impl IntoIterator<Item = RetainedAgentSession>) -> Option<RetainedAgentSession> {
-    let mut found = found.into_iter();
-    let first = found.next()?;
-    found.all(|other| other == first).then_some(first)
+/// Whether the person deleted the Antigravity conversation `id`.
+pub(crate) fn antigravity_deleted(id: &str) -> bool {
+    std::env::home_dir().is_some_and(|home| files::antigravity_deleted(&home, id))
 }
 
-/// The creation time, in Unix milliseconds, of the probe's process with `pid`, if it has one.
-fn process_started(processes: &[RunAnchor], pid: u64) -> Option<u64> {
-    processes
-        .iter()
-        .find(|process| u64::from(process.pid) == pid)
-        .and_then(|process| unix_milliseconds(process.created))
+/// What `run`'s own files say of it, and only with `asks` where the system has to tell its log.
+pub(crate) fn antigravity_run(run: HostAgentRun, asks: bool) -> Option<AntigravityRun> {
+    files::antigravity_run(&std::env::home_dir()?, anchor(run), asks)
+}
+
+/// Whether `run` started so lately that its log may not be there yet.
+pub(crate) fn antigravity_starting(run: HostAgentRun) -> bool {
+    files::antigravity_starting(anchor(run))
+}
+
+fn anchor(run: HostAgentRun) -> RunAnchor {
+    RunAnchor {
+        pid: run.pid(),
+        created: run.created(),
+    }
+}
+
+/// The conversations `provider` held in `folder` on this machine, the most recently active first.
+pub(crate) fn earlier_conversations(
+    provider: AgentConversationProvider,
+    folder: &str,
+) -> AgentConversationList {
+    std::env::home_dir().map_or_else(
+        || AgentConversationList {
+            conversations: Vec::new(),
+            more: false,
+        },
+        |home| files::earlier_conversations(&home, provider, folder),
+    )
+}
+
+/// The program of the edition of Qoder CLI that holds the conversation `id`.
+pub(crate) fn qoder_program(id: &str) -> &'static str {
+    files::qoder_program(&std::env::home_dir().unwrap_or_default(), id)
 }

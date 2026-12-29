@@ -2,7 +2,7 @@
 //! second, when it compacts from what that log says of its model, and its mode key only from bindings
 //! it can have started with.
 use super::{AntigravityRun, read};
-use crate::agent_screen::Version;
+use crate::Version;
 use std::{
     fs,
     path::{Path, PathBuf},

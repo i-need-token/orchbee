@@ -439,6 +439,7 @@ impl LocalTerminalService {
                 let Location {
                     mut conversation,
                     found,
+                    ..
                 } = locate_conversation(&probe, subagent, memory);
                 let returned = probe.returns.is_some() && !comes_back(&conversation);
                 let moved = found

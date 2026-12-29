@@ -60,7 +60,11 @@ impl SessionCoordinator {
             return Err(Absence::NotStarter);
         }
         let provider = run.provider.native_provider_id();
-        if orchbee_agent_records::Agent::from_id(provider).is_none() {
+        let agent = orchbee_agent_records::Agent::from_id(provider);
+        if agent
+            .and_then(orchbee_agent_records::Agent::recorded)
+            .is_none()
+        {
             return Err(Absence::UnsupportedAgent);
         }
         let machine = &started.binding.worker_id;

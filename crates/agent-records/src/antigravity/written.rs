@@ -5,7 +5,7 @@
 //! far. What agy's builds may lay out otherwise reads as no answer.
 
 use super::protobuf;
-use super::sqlite_table::{self, Log, Value};
+use crate::sqlite_table::{self, Log, Value};
 use orchbee_workbench_protocol::MAXIMUM_AGENT_WRITTEN_ANSWER_BYTES;
 use std::{io, path::Path};
 
@@ -26,17 +26,17 @@ const TEXT_FIELD: u64 = 1;
 
 /// An answer that is being written, as far as it has come.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct WrittenAnswer {
+pub struct WrittenAnswer {
     /// Its step, as the conversation's transcript counts them.
-    pub(crate) step: u32,
+    pub step: u32,
     /// Its Markdown so far, up to the bound an answer has on its way to a Client.
-    pub(crate) text: String,
+    pub text: String,
 }
 
 /// Reads the answers of one conversation while they are written, and each time only what its
 /// database's write-ahead log holds since.
 #[derive(Debug, Default)]
-pub(crate) struct AnswerReader {
+pub struct AnswerReader {
     conversation: String,
     log: Log,
 }
@@ -44,7 +44,11 @@ pub(crate) struct AnswerReader {
 impl AnswerReader {
     /// The answer the conversation `id` writes now, in the files of the home folder `home`; none
     /// while it writes none, as where its model thinks or a command runs.
-    pub(crate) fn read(&mut self, home: &Path, id: &str) -> io::Result<Option<WrittenAnswer>> {
+    ///
+    /// # Errors
+    ///
+    /// Any error reading the conversation's database, or one it reads as damaged.
+    pub fn read(&mut self, home: &Path, id: &str) -> io::Result<Option<WrittenAnswer>> {
         if self.conversation != id {
             *self = Self {
                 conversation: id.to_owned(),

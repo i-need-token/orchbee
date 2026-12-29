@@ -1,5 +1,5 @@
 //! Bounded local inputs select one complete compiled manifest; failed candidates never execute.
-use super::version::Version;
+use super::Version;
 use super::{ScreenDetector, manifest::Manifest};
 use orchbee_workbench_protocol::{
     AgentDetectionManifest, AgentManifestSource as Source, AgentManifestWarning as Warning,

@@ -1,8 +1,8 @@
-//! Bounded reads of the folders and files Agents write: a listing, a file's times and its leading
-//! lines, and whether a process holds a file open. A read that fails or passes its bound gives
-//! nothing.
+//! Bounded reads of the folders and files Agents write: a listing, a file's times, its leading
+//! lines or a small one whole, and whether a process holds a file open. A read that fails or passes
+//! its bound gives nothing.
 
-use crate::RunAnchor;
+use crate::{RunAnchor, times::since};
 use std::{
     fs::{File, Metadata},
     io::{BufRead, BufReader, Read},
@@ -14,9 +14,11 @@ use std::{
 const MAXIMUM_LISTED: usize = 4_096;
 /// A session file's leading line larger than this is not its header.
 const MAXIMUM_LINE_BYTES: u64 = 256 * 1024;
+/// A whole JSON file larger than this is not one an Agent keeps for its runs.
+const MAXIMUM_FILE_BYTES: u64 = 1024 * 1024;
 
 /// Up to [`MAXIMUM_LISTED`] entries of `directory`, each with its name and metadata.
-pub fn listed(directory: &Path) -> Vec<(String, PathBuf, Metadata)> {
+pub(crate) fn listed(directory: &Path) -> Vec<(String, PathBuf, Metadata)> {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return Vec::new();
     };
@@ -38,14 +40,70 @@ pub fn system_milliseconds(time: std::io::Result<SystemTime>) -> Option<u64> {
 }
 
 /// When `metadata`'s file was last written, in Unix milliseconds.
-pub fn modified(metadata: &Metadata) -> Option<u64> {
+pub(crate) fn modified(metadata: &Metadata) -> Option<u64> {
     system_milliseconds(metadata.modified())
+}
+
+/// When `metadata`'s file was created, in Unix milliseconds.
+pub(crate) fn created(metadata: &Metadata) -> Option<u64> {
+    system_milliseconds(metadata.created())
+}
+
+/// Whether `path` was written at or after `instant`.
+pub(crate) fn written_since(path: &Path, instant: u64) -> bool {
+    std::fs::metadata(path)
+        .ok()
+        .and_then(|metadata| modified(&metadata))
+        .is_some_and(|written| since(written, instant))
+}
+
+/// The subdirectories of `directory` written at or after `instant`: those a new entry was added to
+/// since then.
+pub(crate) fn directories_since(directory: &Path, instant: u64) -> Vec<(String, PathBuf)> {
+    listed(directory)
+        .into_iter()
+        .filter(|(_, _, metadata)| {
+            metadata.is_dir() && modified(metadata).is_some_and(|written| since(written, instant))
+        })
+        .map(|(name, path, _)| (name, path))
+        .collect()
+}
+
+/// The files of `directory` with `suffix` written at or after `instant`.
+pub(crate) fn files_since(directory: &Path, suffix: &str, instant: u64) -> Vec<PathBuf> {
+    listed(directory)
+        .into_iter()
+        .filter(|(name, _, metadata)| {
+            metadata.is_file()
+                && name.ends_with(suffix)
+                && modified(metadata).is_some_and(|written| since(written, instant))
+        })
+        .map(|(_, path, _)| path)
+        .collect()
+}
+
+/// A whole small file, when it is a regular file within [`MAXIMUM_FILE_BYTES`].
+fn small_file(path: &Path) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || metadata.len() > MAXIMUM_FILE_BYTES {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(MAXIMUM_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    (u64::try_from(bytes.len()).ok()? <= MAXIMUM_FILE_BYTES).then_some(bytes)
+}
+
+/// A small file parsed as one JSON value of type `T`.
+pub(crate) fn json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    serde_json::from_slice(&small_file(path)?).ok()
 }
 
 /// Whether `process` holds `file` open, as far as the system tells.
 #[cfg(unix)]
-#[must_use]
-pub fn holds_open(process: RunAnchor, file: &Path) -> bool {
+pub(crate) fn holds_open(process: RunAnchor, file: &Path) -> bool {
     (file.parent().zip(file.file_name())).is_some_and(|(folder, name)| {
         orchbee_local_runtime::open_files_in((process.pid, process.created), folder)
             .is_some_and(|names| names.iter().any(|held| held == name))
@@ -54,15 +112,14 @@ pub fn holds_open(process: RunAnchor, file: &Path) -> bool {
 
 /// Whether `process` holds `file` open, as far as the system tells.
 #[cfg(windows)]
-#[must_use]
-pub fn holds_open(process: RunAnchor, file: &Path) -> bool {
+pub(crate) fn holds_open(process: RunAnchor, file: &Path) -> bool {
     orchbee_local_runtime::file_holders(file)
         .is_some_and(|holders| holders.contains(&(process.pid, process.created)))
 }
 
 /// The first `count` lines of a JSON Lines file parsed as JSON values, each within
 /// [`MAXIMUM_LINE_BYTES`]; it stops at the first line that is not.
-pub fn leading_lines(path: &Path, count: usize) -> Vec<serde_json::Value> {
+pub(crate) fn leading_lines(path: &Path, count: usize) -> Vec<serde_json::Value> {
     let Ok(file) = File::open(path) else {
         return Vec::new();
     };
@@ -85,7 +142,7 @@ pub fn leading_lines(path: &Path, count: usize) -> Vec<serde_json::Value> {
 }
 
 /// A text field of a JSON object.
-pub fn text<'a>(value: &'a serde_json::Value, field: &str) -> Option<&'a str> {
+pub(crate) fn text<'a>(value: &'a serde_json::Value, field: &str) -> Option<&'a str> {
     value.get(field)?.as_str()
 }
 

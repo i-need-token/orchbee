@@ -5,6 +5,7 @@
 
 use self::backwards::Lines;
 use crate::{Agent, Run, antigravity, claude, codex};
+use orchbee_workbench_protocol::AgentConversationProvider as Provider;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
@@ -34,6 +35,9 @@ pub enum LastAnswer {
 /// folders, asks the system for the run's open files and sleeps between two reads.
 #[must_use]
 pub fn last_answer(agent: Agent, run: &Run<'_>, until: Instant) -> LastAnswer {
+    let Some(agent) = agent.recorded() else {
+        return LastAnswer::NotFound;
+    };
     let mut headers = codex::Headers::default();
     loop {
         let answer = record(agent, run, &mut headers)
@@ -47,16 +51,16 @@ pub fn last_answer(agent: Agent, run: &Run<'_>, until: Instant) -> LastAnswer {
 }
 
 /// The record `run` writes now, if one is named.
-fn record(agent: Agent, run: &Run<'_>, headers: &mut codex::Headers) -> Option<PathBuf> {
+fn record(agent: Provider, run: &Run<'_>, headers: &mut codex::Headers) -> Option<PathBuf> {
     match agent {
-        Agent::ClaudeCode => match claude::held(run.processes) {
+        Provider::ClaudeCode => match claude::held(&std::env::home_dir()?, run.processes) {
             claude::Held::Written { transcript, .. } => Some(transcript),
             claude::Held::Unknown | claude::Held::Unwritten => None,
         },
-        Agent::Codex => codex::current(&std::env::home_dir()?, run, headers)
+        Provider::Codex => codex::current(&std::env::home_dir()?, run, headers)
             .ok()
             .map(|(_, record)| record),
-        Agent::Antigravity => {
+        Provider::Antigravity => {
             let root = std::env::home_dir()?
                 .join(".gemini")
                 .join("antigravity-cli");
@@ -67,15 +71,15 @@ fn record(agent: Agent, run: &Run<'_>, headers: &mut codex::Headers) -> Option<P
 }
 
 /// The last answer `record` of `agent` holds.
-fn read(agent: Agent, record: &Path) -> LastAnswer {
+fn read(agent: Provider, record: &Path) -> LastAnswer {
     let Ok(lines) = Lines::of(record) else {
         return LastAnswer::NotFound;
     };
     let lines = lines.map(|line| serde_json::from_slice(&line).unwrap_or(Value::Null));
     match agent {
-        Agent::ClaudeCode => turns::claude_code(lines),
-        Agent::Codex => turns::codex(lines),
-        Agent::Antigravity => turns::antigravity(lines),
+        Provider::ClaudeCode => turns::claude_code(lines),
+        Provider::Codex => turns::codex(lines),
+        Provider::Antigravity => turns::antigravity(lines),
     }
 }
 

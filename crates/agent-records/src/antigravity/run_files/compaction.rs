@@ -16,7 +16,7 @@ use std::{
     path::PathBuf,
 };
 
-use crate::agent_screen::Version;
+use crate::Version;
 
 /// The first release known to compact this way.
 const SINCE: &str = "1.6.4";
@@ -32,7 +32,7 @@ const LARGE: &str = "Gemini ";
 const PART_BYTES: usize = 1024 * 1024;
 
 /// What the log of one run tells of when it compacts.
-pub(crate) struct AntigravityCompaction {
+pub struct AntigravityCompaction {
     log: PathBuf,
     /// How much of the log was read.
     read: u64,
@@ -56,7 +56,7 @@ impl AntigravityCompaction {
 
     /// The tokens past which the run compacts a conversation with `model`, named as its screen names
     /// it, with an effort after ` · ` where it has one; none where that is not known.
-    pub(crate) fn at(&mut self, model: &str) -> Option<NonZeroU32> {
+    pub fn at(&mut self, model: &str) -> Option<NonZeroU32> {
         // What cannot be read this time is read the next.
         let _ = self.follow();
         let name = model.rsplit_once(" · ").map_or(model, |(name, _)| name);

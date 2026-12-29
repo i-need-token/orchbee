@@ -185,8 +185,12 @@ struct Reached<'a> {
 /// The transcripts in each configuration folder Claude Code may use. Beside those of its
 /// sub-agents it keeps long results of tools in a conversation's folder.
 pub(super) fn layout() -> Layout {
-    let configuration = std::env::home_dir().map(|home| home.join(".config").join("claude"));
-    let roots = roots().into_iter().chain(configuration);
+    let home = std::env::home_dir();
+    let configuration = home
+        .as_ref()
+        .map(|home| home.join(".config").join("claude"));
+    let roots = home.as_deref().map(roots).unwrap_or_default();
+    let roots = roots.into_iter().chain(configuration);
     Layout {
         places: roots.map(|root| root.join("projects")).collect(),
         enters: |depth, name| depth != 2 || name == "subagents",

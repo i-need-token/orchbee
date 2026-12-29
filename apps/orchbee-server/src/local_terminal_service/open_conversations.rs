@@ -53,7 +53,7 @@ impl LocalTerminalService {
                         let found = antigravity_open(&probe).unwrap_or(probe.found);
                         match (found, probe.returns) {
                             (Some(found), _) => (found.conversation, found.shared),
-                            (None, Some(back)) => (conversation_name(&back)?, false),
+                            (None, Some(back)) => (back, false),
                             (None, None) => return None,
                         }
                     }

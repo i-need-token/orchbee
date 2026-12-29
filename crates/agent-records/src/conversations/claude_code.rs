@@ -6,10 +6,13 @@
 //! earlier conversations are the transcripts Claude Code keeps for it in each of its directories,
 //! each read only at its start and end, as Claude Code's own list reads them.
 
-use super::super::{claude, listed, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
-use super::{
-    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, identity,
+use super::{Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command};
+use crate::{
+    claude,
+    files::{listed, modified, same_directory},
+    run::identity,
+    times::rfc3339_milliseconds,
 };
 use orchbee_workbench_protocol::{
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
@@ -155,7 +158,7 @@ impl Titles {
 
 /// What the transcript read so far says.
 #[derive(Debug, Default)]
-pub(crate) struct ClaudeCode {
+pub(super) struct ClaudeCode {
     lines: Lines,
     titles: Titles,
 }
