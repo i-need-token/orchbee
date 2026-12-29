@@ -52,9 +52,10 @@ const ROUND_STEPS = [1, 2, 2.5, 5, 10] as const;
 const ROUNDING = 1e-9;
 /** How much of its bucket's room a bar fills, how wide it gets, and what always parts it from the next. */
 const BAR = { fill: 0.72, gap: 1, most: 44 } as const;
-/** How round a bar ends, and what shows between two parts of it. */
+/** How round a bar ends, what shows between two parts of it, and how high a part is that anyone sees. */
 const BAR_END = 4;
 const BAR_SEAM = 1;
+const LEAST_PART = 0.5;
 
 function drawn(value: number): string {
 	return value.toFixed(1);
@@ -128,14 +129,26 @@ function tickAmounts(
 	return amounts;
 }
 
-/** A bar from `foot` up to `head`, whose upper corners are round where nothing stands on it. */
-function bar(center: number, wide: number, head: number, foot: number, ends: boolean): string {
-	const [from, to] = [center - wide / 2, center + wide / 2];
-	const round = ends ? Math.min(BAR_END, wide / 2, foot - head) : 0;
+interface Bar {
+	readonly from: number;
+	readonly to: number;
+	/** Where the whole of it ends, and how round. */
+	readonly top: number;
+	readonly round: number;
+}
+
+/** What lies between `foot` and `head` of a bar: its round corners go through all parts they meet. */
+function barPart({ from, round, to, top }: Bar, head: number, foot: number): string {
+	const bend = top + round;
+	const inset = (y: number): number =>
+		round - Math.sqrt(round ** 2 - Math.min(round, Math.max(0, bend - y)) ** 2);
+	const shoulder = Math.max(head, Math.min(foot, bend));
+	const corner = `A${drawn(round)} ${drawn(round)} 0 0 1`;
 	return [
-		`M${drawn(from)} ${drawn(foot)}V${drawn(head + round)}`,
-		`Q${drawn(from)} ${drawn(head)} ${drawn(from + round)} ${drawn(head)}`,
-		`H${drawn(to - round)}Q${drawn(to)} ${drawn(head)} ${drawn(to)} ${drawn(head + round)}`,
+		`M${drawn(from + inset(foot))} ${drawn(foot)}V${drawn(shoulder)}`,
+		`${corner} ${drawn(from + inset(head))} ${drawn(head)}`,
+		`H${drawn(to - inset(head))}`,
+		`${corner} ${drawn(to - inset(shoulder))} ${drawn(shoulder)}`,
 		`V${drawn(foot)}z`,
 	].join('');
 }
@@ -209,16 +222,18 @@ export function trendShapes(
 	const edge = (heights: readonly number[]): Point[] =>
 		heights.map((amount, index): Point => [xs[index] ?? 0, yOf(amount)]).slice(began);
 	const wide = Math.max(1, Math.min(BAR.most, slot * BAR.fill, slot - BAR.gap));
+	const outlines = (stacked.at(-1)?.over ?? []).map((amount, index): Bar => {
+		const [center, end] = [xs[index] ?? 0, yOf(amount)];
+		const round = Math.min(BAR_END, wide / 2, height - end);
+		return { from: center - wide / 2, round, to: center + wide / 2, top: end };
+	});
 	const barsOf = (over: readonly number[], below: readonly number[]): string =>
-		over
-			.map((amount, index) => {
-				const ends = amount === stacked.at(-1)?.over[index];
-				const foot = yOf(below[index] ?? 0);
-				const head = Math.min(foot, yOf(amount) + (ends ? 0 : BAR_SEAM));
-				// Less than half a pixel is no part that anyone sees.
-				return foot - head < 0.5 || index < began
-					? ''
-					: bar(xs[index] ?? 0, wide, head, foot, ends);
+		outlines
+			.map((outline, index) => {
+				const [end, foot] = [yOf(over[index] ?? 0), yOf(below[index] ?? 0)];
+				// What nobody sees above it leaves no seam either.
+				const head = end - outline.top < LEAST_PART ? outline.top : Math.min(foot, end + BAR_SEAM);
+				return foot - head < LEAST_PART || index < began ? '' : barPart(outline, head, foot);
 			})
 			.join('');
 	const cutAt = (index: number): boolean => count > 1 && !bars && buckets[index]?.cut !== null;
