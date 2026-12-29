@@ -5,6 +5,7 @@ import type { GitCommitDetails, GitCommitSummary } from '../../../../../file-ses
 import { useGraphMenu } from '../../../../hooks/useGraphMenu';
 import type { GitGraphModel, GraphAskedTag } from '../../../../model/GitGraphModel';
 import type { GraphReadState } from '../../../../model/GraphChangeReads';
+import type { GraphDetailsView } from '../../../../model/GraphDetailsView';
 import { withGraphFilter } from '../../../../model/graph-find';
 import type { ShownHistory } from '../../../../model/shown-history';
 import type { GraphMenuGroup, GraphMenuTarget } from '../../../../types/graph-menu';
@@ -34,6 +35,8 @@ interface GitGraphCommitFactsProps {
 	readonly summary: GitCommitSummary | undefined;
 	/** What the tags on it say. */
 	readonly tags: GraphReadState['tags'];
+	/** How its details were left. */
+	readonly view: GraphDetailsView;
 }
 
 /** The committer GitHub writes on what people merge on its pages, which tells nobody anything. */
@@ -51,6 +54,7 @@ export function GitGraphCommitFacts({
 	parents,
 	summary,
 	tags,
+	view,
 }: GitGraphCommitFactsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	/** What gets the keys back after a menu asked for here. */
@@ -145,7 +149,7 @@ export function GitGraphCommitFacts({
 						onOpenLink={onOpenLink}
 					/>
 				))}
-				<GitGraphHolders commit={commit} history={history} model={model} />
+				<GitGraphHolders commit={commit} history={history} model={model} view={view} />
 				{parents.length === 0 && children.length === 0 ? null : (
 					<div className={styles['family']}>
 						{parents.length === 0 ? null : (

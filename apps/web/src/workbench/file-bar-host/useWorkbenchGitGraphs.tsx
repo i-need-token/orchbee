@@ -65,35 +65,45 @@ interface WorkbenchGitGraphsView {
 interface TabGitGraphProps
 	extends
 		Pick<FileOverlayGitGraphView, 'onFocus'>,
-		Pick<UseWorkbenchGitGraphsOptions, 'otherMachines'> {
+		Pick<UseWorkbenchGitGraphsOptions, 'machineOf' | 'otherMachines'> {
 	readonly graphs: WorkbenchGitGraphs;
-	/** The machine that has the repository, by its id. */
-	readonly machine: string;
-	readonly place: WorkbenchGitGraphPlace;
+	readonly place: Omit<WorkbenchGitGraphPlace, 'machine'>;
+	/** Tells whenever a Workspace may have moved to another machine. */
+	readonly places: Pick<WorkbenchGitGraphPlaces, 'subscribe'>;
 	readonly repository: WorkbenchTabRepository;
 }
 
 /** A tab's graph, which follows its repository through whichever session shows it. */
 function TabGitGraph({
 	graphs,
-	machine,
+	machineOf,
 	onFocus,
 	otherMachines,
-	place,
+	place: { repository: path, tab, workspaceId },
+	places,
 	repository,
 }: TabGitGraphProps): React.ReactNode {
+	const machine = React.useSyncExternalStore(
+		places.subscribe,
+		() => tab.machine ?? machineOf(workspaceId),
+	);
+	const place = React.useMemo(
+		(): WorkbenchGitGraphPlace => ({ machine, repository: path, tab, workspaceId }),
+		[machine, path, tab, workspaceId],
+	);
 	const chunk = React.useSyncExternalStore(graphs.subscribe, graphs.chunk);
 	const graph = React.useSyncExternalStore(graphs.subscribe, () => graphs.of(place));
 	const session = React.useSyncExternalStore(repository.subscribe, repository.session);
 	const gone = React.useSyncExternalStore(repository.subscribe, () => repository.reader().gone);
 	useGitClientFocus(session?.git ?? null);
 	React.useEffect(() => graphs.load(), [graphs]);
-	React.useEffect(() => graphs.open(place), [chunk, graphs, place]);
+	// The first frame of a graph that shows again already says how things stand.
+	React.useLayoutEffect(() => graphs.open(place), [chunk, graphs, place]);
 	const away = useAwayMachine(otherMachines, machine);
-	React.useEffect(() => graph?.model.setAway(away), [away, graph]);
+	React.useLayoutEffect(() => graph?.model.setAway(away), [away, graph]);
 	// Nothing can be read while the machine is not connected; it all goes on once it is.
 	const followed = away === null ? session : null;
-	React.useEffect(
+	React.useLayoutEffect(
 		() => (graph === null || followed === null ? undefined : graph.model.follow(followed)),
 		[followed, graph],
 	);
@@ -104,7 +114,7 @@ function TabGitGraph({
 
 /**
  * The Git graphs of the window's tabs, each read through a session that shows its repository, on
- * whichever machine that is, and kept as it was left for as long as its tab is open.
+ * whichever machine that is, and kept as it was left for as long as its tab is open and a while after.
  */
 export function useWorkbenchGitGraphs({
 	actionRuntime,
@@ -127,7 +137,8 @@ export function useWorkbenchGitGraphs({
 	const { changeGitGraph, openFile, peekWorkspace, subscribeTabs } = fileOverlay;
 	const [places] = React.useState(() => new WorkbenchGitGraphPlaces(machineOf));
 	const { workspaces } = view.projectWorkspaceState;
-	React.useEffect(() => places.setWorkspaces(workspaces), [places, workspaces]);
+	// A Workspace that moved shows at its new machine from the first frame on, and so do its graphs.
+	React.useLayoutEffect(() => places.setWorkspaces(workspaces), [places, workspaces]);
 
 	const open = useMemoizedFn(
 		(
@@ -164,20 +175,16 @@ export function useWorkbenchGitGraphs({
 	 */
 	const showRepository = useMemoizedFn(
 		(
-			{ tab, workspaceId: id }: WorkbenchGitGraphPlace,
+			{ machine, tab, workspaceId: id }: WorkbenchGitGraphPlace,
 			repository: string,
 			terminal: string | null,
 		) => {
-			writeOpenedRepository(
-				recordStorage,
-				{ machine: tab.machine ?? machineOf(id), workspaceId: id },
-				repository,
-			);
+			writeOpenedRepository(recordStorage, { machine, workspaceId: id }, repository);
 			changeGitGraph(id, tab.id, gitGraphTabInput(intl, repository, true), terminal ?? undefined);
 		},
 	);
 	const hostOf = useMemoizedFn((place: WorkbenchGitGraphPlace): GitGraphHost => {
-		const { repository, tab, workspaceId: id } = place;
+		const { machine, repository, workspaceId: id } = place;
 		return {
 			actionRuntime,
 			actionScope: actionRuntime.createScope('git-graph', view.actionScope),
@@ -187,8 +194,7 @@ export function useWorkbenchGitGraphs({
 			openChange: (change, options) => open(place, { ...options, change }),
 			openFile: (resource, options) => open(place, { ...options, resource }),
 			openLink: openExternal ?? null,
-			places: () =>
-				places.of({ machine: tab.machine ?? machineOf(id), repository, workspaceId: id }),
+			places: () => places.of({ machine, repository, workspaceId: id }),
 			platform: shortcutPlatform,
 			showRepository: (other, terminal) => showRepository(place, other, terminal),
 			showWorkspace,
@@ -207,6 +213,7 @@ export function useWorkbenchGitGraphs({
 				?.state.getState()
 				.tabs.tabs.some((tab) => tab.id === tabId) === true,
 	);
+	const workspaceStands = useMemoizedFn((id: string) => peekWorkspace(id) !== null);
 	const onLoadFailed = useMemoizedFn(() => {
 		void notifications
 			.notify({
@@ -223,10 +230,10 @@ export function useWorkbenchGitGraphs({
 			new WorkbenchGitGraphs({
 				hostOf,
 				intl: readIntl,
-				machineOf,
 				onLoadFailed,
 				storage: readStorage,
 				tabStands,
+				workspaceStands,
 			}),
 	);
 	React.useEffect(() => subscribeTabs(() => graphs.prune()), [graphs, subscribeTabs]);
@@ -247,15 +254,16 @@ export function useWorkbenchGitGraphs({
 						return shown === null ? null : (
 							<TabGitGraph
 								graphs={graphs}
-								machine={tab.machine ?? machineOf(workspaceId)}
+								machineOf={machineOf}
 								otherMachines={otherMachines}
 								place={{ repository, tab, workspaceId }}
+								places={places}
 								repository={shown}
 								onFocus={onFocus}
 							/>
 						);
 					},
-		[graphs, machineOf, otherMachines, repositories, workspaceId],
+		[graphs, machineOf, otherMachines, places, repositories, workspaceId],
 	);
 	return React.useMemo(
 		() => ({ goTo, renderGitGraph, setAgents }),

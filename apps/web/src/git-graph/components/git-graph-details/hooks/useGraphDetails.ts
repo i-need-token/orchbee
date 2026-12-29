@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { FileError, GitCommitDetails } from '../../../../file-session';
 import type { GitGraphModel, GitGraphState } from '../../../model/GitGraphModel';
@@ -9,6 +9,7 @@ import {
 	type GraphVersions,
 } from '../../../model/graph-read-request';
 import type { GraphChange, GraphReadState } from '../../../model/GraphChangeReads';
+import type { GraphDetailsView } from '../../../model/GraphDetailsView';
 import type { GraphSubject } from '../../../model/graphSubject';
 import type { ShownHistory } from '../../../model/shown-history';
 
@@ -41,15 +42,11 @@ export function useGraphDetails(
 	history: ShownHistory,
 	{ summary, tag }: GitGraphState,
 	subject: GraphSubject,
+	view: GraphDetailsView,
 ): GraphDetails {
 	const read = useSyncExternalStore(reads.subscribe, reads.state);
+	const { parent } = useSyncExternalStore(view.subscribe, view.asked);
 	const commit = subject.kind === 'commit' ? subject.commit : null;
-	/** The parent chosen for a merge, which another commit does not have. */
-	const [chosen, setChosen] = useState<{
-		readonly commit: string | null;
-		readonly parent: string;
-	} | null>(null);
-	const parent = chosen !== null && chosen.commit === commit ? chosen.parent : null;
 	const details = read.details !== null && read.details.commit === commit ? read.details : null;
 	const readParents = details?.parents ?? null;
 	const asked = tag?.name ?? null;
@@ -73,7 +70,7 @@ export function useGraphDetails(
 		error: current ? read.error : null,
 		parent: parent ?? parents[0] ?? null,
 		parents,
-		setParent: (next) => setChosen({ commit, parent: next }),
+		setParent: (next) => view.ask({ parent: next }),
 		tags: current ? read.tags : NO_TAGS,
 		versions: others.length === 0 ? versions : null,
 	};

@@ -7,7 +7,6 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState,
 	useSyncExternalStore,
 	type KeyboardEvent,
 	type MouseEvent,
@@ -163,12 +162,11 @@ export function GitGraphTable({
 	const { columns, lanes, message } = graphRoom(width, state.columns);
 	// The header's words are set in the font the labels have.
 	const textWidth = useTextWidth(header, listed);
-	/** The commits that show all their labels because someone asked, though they take many lines. */
-	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+	const { find, selection, wholeLabels } = state;
 	const less = intl.formatMessage(gitGraphMessages.fewerLabels);
 	const { labels, places } = useMemo(
-		() => placeGraphRows({ history, less, room: message, textWidth, unfolded }),
-		[history, less, message, textWidth, unfolded],
+		() => placeGraphRows({ history, less, room: message, textWidth, unfolded: wholeLabels }),
+		[history, less, message, textWidth, wholeLabels],
 	);
 	const menu = useGraphMenu(scroller);
 	useLayoutEffect(() => {
@@ -184,7 +182,6 @@ export function GitGraphTable({
 		);
 	}, [authorShown, commitShown, dateShown, listShows, model]);
 	useLayoutEffect(() => () => model.setColumnsShown(null), [model]);
-	const { find, selection } = state;
 	const activeRow = selection.active === null ? NO_ROW : rowOfKey(history, selection.active);
 	const { followPlaced, followScroll, range } = useGraphRowRange(scroller, places, activeRow);
 	useSyncExternalStore(model.summaries.subscribe, model.summaries.version);
@@ -301,14 +298,12 @@ export function GitGraphTable({
 	};
 	/** Shows all labels of a commit that has very many, or a few of them again. */
 	const toggleLabels = (commit: string): void => {
-		const element = scroller.current;
-		const next = new Set(unfolded);
-		if (!next.delete(commit)) next.add(commit);
-		else if (element !== null && places.top(rowOfKey(history, commit)) < element.scrollTop) {
+		const top = scroller.current?.scrollTop ?? 0;
+		if (wholeLabels.has(commit) && places.top(rowOfKey(history, commit)) < top) {
 			// It would be out of sight, now that it is shorter.
 			model.scrolled = { key: commit, past: 0 };
 		}
-		setUnfolded(next);
+		model.toggleLabels(commit);
 	};
 	const onClick = (event: MouseEvent): void => {
 		const button = hitMenuButton(event.target);

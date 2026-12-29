@@ -14,24 +14,11 @@
 	outline: none;
 }
 
-/* Reading again takes a moment that nobody needs to see; what the person asked of Git shows at once. */
 .progress {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
-	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
-	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 5);
 	inset-block-start: 0;
 	inset-inline: 0;
-}
-
-.progress[data-asked] {
-	animation: none;
-}
-
-@keyframes appear {
-	from {
-		opacity: 0;
-	}
 }
 
 .body {

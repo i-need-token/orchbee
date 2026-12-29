@@ -6,7 +6,6 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState,
 	useSyncExternalStore,
 	type KeyboardEvent,
 	type ReactNode,
@@ -71,8 +70,12 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 		width,
 		panes,
 	);
-	/** Whether the branches are open over a graph too narrow for them beside it. */
-	const [branchesOver, setBranchesOver] = useState(false);
+	const { over: branchesOver } = useSyncExternalStore(
+		model.branches.subscribe,
+		model.branches.state,
+	);
+	// A graph that shows again has yet to find its session, which nobody needs to see.
+	const served = live || (away === null && error === null && !gone);
 	const subject = useMemo(
 		() => (history === null ? null : graphSubject(history, selection, compared)),
 		[compared, history, selection],
@@ -184,6 +187,7 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 			<GitGraphBar
 				branchesShown={branchesFit ? branchesShown : branchesOver}
 				model={model}
+				served={served}
 				searchField={searchField}
 				state={state}
 				width={width}
@@ -194,7 +198,7 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 				onShowRepository={(other) => host.showRepository(other, model.session.terminal)}
 				onToggleBranches={() => {
 					if (branchesFit) model.setPanes({ branches: !branchesShown });
-					else setBranchesOver((open) => !open);
+					else model.branches.change({ over: !branchesOver });
 				}}
 			/>
 			{read ? (
@@ -218,12 +222,14 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 			/>
 			<div className={styles['body']}>
 				{activity === null && !reading && !(live && find?.busy === true) ? null : (
-					<div className={styles['progress']} data-asked={activity === null ? undefined : ''}>
+					<div className={styles['progress']}>
 						<ViewProgress
 							label={
 								activity ??
 								intl.formatMessage(reading ? gitGraphMessages.updating : gitGraphMessages.findBusy)
 							}
+							// What the person asked of Git shows at once; reading again needs no word at first.
+							late={activity === null}
 						/>
 					</div>
 				)}

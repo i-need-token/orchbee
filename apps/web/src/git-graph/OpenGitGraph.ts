@@ -27,8 +27,9 @@ interface OpenGitGraphOptions {
 }
 
 /**
- * The graph of one repository for as long as its tab is open: what was read of it and what can be done
- * from it. Views come and go with the tab in front; it reads nothing before one has a session follow it.
+ * The graph of one repository for as long as its tab is open, and a while after: what was read of it
+ * and what can be done from it. Views come and go with the tab in front; it reads nothing before one
+ * has a session follow it.
  */
 export class OpenGitGraph {
 	readonly commands: GitGraphCommands;

@@ -18,6 +18,7 @@ import {
 	ChangedFilesTree,
 	changedFoldersOf,
 	type ChangedFilesItem,
+	type ChangedFilesLeft,
 	type ChangedFilesRow,
 	type ChangedFilesTreeRow,
 } from '../../../../../../../../../../../../changed-files';
@@ -44,6 +45,9 @@ export interface MultiDiffFileListHandle {
 interface MultiDiffFileListProps {
 	/** The diffs the list goes with; null until they show. */
 	readonly handle: CodeEditorMultiDiffHandle | null;
+	/** Where the tab's list was left; null before it was. */
+	readonly left: ChangedFilesLeft | null;
+	readonly onLeave: (left: ChangedFilesLeft) => void;
 	readonly place: FileOverlayPlace;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly ref: Ref<MultiDiffFileListHandle>;
@@ -62,6 +66,8 @@ function isFile({ element }: ChangedFilesTreeRow<MultiDiffEntry>): boolean {
  */
 export function MultiDiffFileList({
 	handle,
+	left,
+	onLeave,
 	place,
 	platform,
 	ref,
@@ -70,7 +76,9 @@ export function MultiDiffFileList({
 }: MultiDiffFileListProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const treeReference = useRef<HTMLDivElement>(null);
-	const [model] = useState(() => new ChangedFilesTree<MultiDiffEntry>());
+	const [model] = useState(() => new ChangedFilesTree<MultiDiffEntry>(left));
+	const tellLeft = useMemoizedFn(() => onLeave(model.left()));
+	useLayoutEffect(() => tellLeft, [tellLeft]);
 	const current = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.currentKey() ?? null,

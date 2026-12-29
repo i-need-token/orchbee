@@ -23,6 +23,8 @@ interface GitGraphBarProps {
 	readonly onShowRepository: (repository: string) => void;
 	readonly onToggleBranches: () => void;
 	readonly searchField: RefObject<HTMLInputElement | null>;
+	/** Whether Git serves the repository, or is about to as far as anyone can tell. */
+	readonly served: boolean;
 	readonly state: GitGraphState;
 	readonly width: number;
 }
@@ -51,6 +53,7 @@ export function GitGraphBar({
 	onShowRepository,
 	onToggleBranches,
 	searchField,
+	served,
 	state: {
 		columns,
 		columnsShown,
@@ -136,7 +139,7 @@ export function GitGraphBar({
 						</span>
 					)}
 					<GitGraphSync
-						live={live}
+						live={served}
 						remotes={history?.graph.remotes.length ?? 0}
 						summary={summary}
 						wide={width >= NAMES_FROM}

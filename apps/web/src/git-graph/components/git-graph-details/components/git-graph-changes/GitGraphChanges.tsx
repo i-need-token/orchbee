@@ -13,7 +13,7 @@ import styles from './GitGraphChanges.module.css';
 
 interface GitGraphChangesProps extends Pick<
 	ComponentProps<typeof GitGraphFiles>,
-	'list' | 'menuOf' | 'menuOfFolder' | 'onLeave' | 'onOpen' | 'platform'
+	'details' | 'list' | 'menuOf' | 'menuOfFolder' | 'onLeave' | 'onOpen' | 'platform'
 > {
 	/** What they are compared with, where that can be chosen. */
 	readonly against: ReactNode;
@@ -34,6 +34,7 @@ interface GitGraphChangesProps extends Pick<
 export function GitGraphChanges({
 	against,
 	changes,
+	details,
 	error,
 	list,
 	live,
@@ -102,6 +103,7 @@ export function GitGraphChanges({
 				{changes.length === 0 ? null : (
 					<GitGraphFiles
 						changes={changes}
+						details={details}
 						list={list}
 						menuOf={menuOf}
 						menuOfFolder={menuOfFolder}

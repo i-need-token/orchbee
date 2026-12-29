@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { GitGraphModel } from '../../../../model/GitGraphModel';
+import type { GraphDetailsView } from '../../../../model/GraphDetailsView';
 import {
 	LEAST_FILES_HEIGHT,
 	LEAST_FILES_WIDTH,
@@ -16,8 +17,6 @@ import styles from './GitGraphDetailsBody.module.css';
 import { useNeededHeight } from './hooks/useNeededHeight';
 
 interface GitGraphDetailsBodyProps {
-	/** Tells one thing the details are about from another. */
-	readonly about: string;
 	/** What is said of it. */
 	readonly facts: ReactNode;
 	/** The files it changed; null where there is nothing to list files of. */
@@ -27,6 +26,8 @@ interface GitGraphDetailsBodyProps {
 	readonly place: GraphArrangement['messagePlace'];
 	/** Whether all that is said of it was read. */
 	readonly settled: boolean;
+	/** How the details of this very thing were left. */
+	readonly view: GraphDetailsView;
 	/** Whether a message is among it, which a person may want more or less of. */
 	readonly worded: boolean;
 }
@@ -37,24 +38,31 @@ interface GitGraphDetailsBodyProps {
  * otherwise. That stays for whatever the details are about next.
  */
 export function GitGraphDetailsBody({
-	about,
 	facts,
 	files,
 	model,
 	panes,
 	place,
 	settled,
+	view,
 	worded,
 }: GitGraphDetailsBodyProps): ReactNode {
 	const scroller = useRef<HTMLDivElement>(null);
 	const [content, setContent] = useState<HTMLDivElement | null>(null);
 	const needed = useNeededHeight(content, settled);
 	useLayoutEffect(() => {
-		// Something else is read from its beginning.
-		if (scroller.current !== null) scroller.current.scrollTop = 0;
-	}, [about]);
+		// What shows again goes on where it was left, once there is all of it to scroll through.
+		if (scroller.current !== null) scroller.current.scrollTop = settled ? view.scrolled : 0;
+	}, [settled, view]);
 	const said = (
-		<div className={styles['facts']} data-place={place} ref={scroller}>
+		<div
+			className={styles['facts']}
+			data-place={place}
+			ref={scroller}
+			onScroll={({ currentTarget }) => {
+				if (settled) view.scrolled = currentTarget.scrollTop;
+			}}
+		>
 			<div className={styles['content']} ref={setContent}>
 				{facts}
 			</div>

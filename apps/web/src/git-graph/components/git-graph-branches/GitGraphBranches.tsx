@@ -5,7 +5,7 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState,
+	useSyncExternalStore,
 	type KeyboardEvent,
 	type ReactNode,
 } from 'react';
@@ -134,9 +134,8 @@ export function GitGraphBranches({
 	const intl = useOrchbeeIntl();
 	const treeReference = useRef<HTMLDivElement>(null);
 	const menu = useGraphMenu(treeReference);
-	const [filter, setFilter] = useState('');
-	const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
 	const { branches } = model;
+	const { filter, whole } = useSyncExternalStore(branches.subscribe, branches.state);
 	const { distances, layout, references } = history;
 	const { branchOrder: order, hidden, scope } = options;
 	const picked = scope.kind === 'refs' ? scope.refs : null;
@@ -287,7 +286,7 @@ export function GitGraphBranches({
 					model.goTo(element.commit);
 					break;
 				case 'more':
-					setWhole((before) => new Set(before).add(element.group));
+					branches.change({ whole: new Set(whole).add(element.group) });
 					break;
 				case 'stash':
 					model.goToStash(element.stash.commit);
@@ -345,7 +344,7 @@ export function GitGraphBranches({
 					label={filterLabel}
 					placeholder={filterLabel}
 					value={filter}
-					onChange={setFilter}
+					onChange={(typed) => branches.change({ filter: typed })}
 					onKeyDown={onFilterKeyDown}
 				/>
 				<GitGraphBranchMenu

@@ -4,6 +4,10 @@ import type { FileResult, GitCommitSummary } from '../../file-session';
 const BATCH = 128;
 /** How many reads run at once; rows left behind by scrolling are not read any more. */
 const MAXIMUM_READS = 3;
+/** How many are kept, about 12 MB of them, for a graph that is open for days. */
+const MOST_KNOWN = 20_000;
+/** About what one takes in memory. */
+const SUMMARY_BYTES = 600;
 
 type ReadCommits = (
 	commits: readonly string[],
@@ -11,8 +15,8 @@ type ReadCommits = (
 ) => Promise<FileResult<readonly GitCommitSummary[]>>;
 
 /**
- * What the commits of a history say of themselves, read for the ones asked for last and kept. A commit
- * never changes, so nothing here goes stale.
+ * What the commits of a history say of themselves, read for the ones asked for last and kept, up to a
+ * number of them. A commit never changes, so nothing here goes stale.
  */
 export class CommitSummaries {
 	readonly #known = new Map<string, GitCommitSummary>();
@@ -45,6 +49,11 @@ export class CommitSummaries {
 		this.#stopReading();
 		this.#read = read;
 		this.#wantAll();
+	}
+
+	/** About how many bytes what is kept takes. */
+	public get weight(): number {
+		return this.#known.size * SUMMARY_BYTES;
 	}
 
 	/** Changes each time a commit became known. */
@@ -100,6 +109,16 @@ export class CommitSummaries {
 		this.#pump();
 	}
 
+	/** Lets go of the ones read first where there are too many, but of none that shows now. */
+	#forgetFirst(): void {
+		if (this.#known.size <= MOST_KNOWN) return;
+		const shown = new Set([...this.#besides, ...this.#listed]);
+		for (const commit of this.#known.keys()) {
+			if (this.#known.size <= MOST_KNOWN) return;
+			if (!shown.has(commit)) this.#known.delete(commit);
+		}
+	}
+
 	#pump(): void {
 		const read = this.#read;
 		if (read === null) return;
@@ -124,6 +143,7 @@ export class CommitSummaries {
 		if (result.kind === 'ok') {
 			for (const summary of result.value) this.#known.set(summary.commit, summary);
 			for (const commit of commits) if (!this.#known.has(commit)) this.#missing.add(commit);
+			this.#forgetFirst();
 			this.#version += 1;
 			for (const listener of this.#listeners) listener();
 		} else if (result.error.code !== 'cancelled') {

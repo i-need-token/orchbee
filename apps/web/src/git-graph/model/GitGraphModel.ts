@@ -20,9 +20,11 @@ import { choose, NO_SELECTION, type GraphChoice, type GraphSelection } from './g
 import { DEFAULT_GRAPH_VIEW_OPTIONS, type GraphViewOptions } from './graph-view-options';
 import { GraphBranchList } from './GraphBranchList';
 import { GraphChangeReads } from './GraphChangeReads';
+import { GraphDetailsView } from './GraphDetailsView';
 import { GraphFinder, type GraphFound } from './GraphFinder';
 import type { GraphPanes } from './graph-panes';
 import type { GraphComparison } from './graphSubject';
+import { KeptValues } from './KeptValues';
 import {
 	readHistory,
 	remoteFolder,
@@ -42,6 +44,10 @@ const MOST_COMMITS = 1_000_000;
 const DEFAULT_LANES = 8;
 /** How long a session may take to tell of the repository before the graph says that Git does not answer. */
 const SILENT_MS = 8000;
+/** How many commits, comparisons and such have their details show again as they were left. */
+const KEPT_VIEWS = 48;
+/** About what a commit's place in the graph takes in memory: its name, its parents and its lines. */
+const COMMIT_BYTES = 200;
 
 /** What a search of the graph found, as far as it got. */
 export interface GraphFindState extends Pick<GraphFound, 'busy' | 'error' | 'more'> {
@@ -98,6 +104,8 @@ export interface GitGraphState {
 	readonly summary: GitRepositorySummary | null;
 	/** The tag whose details were asked for, until something else is chosen; null for none. */
 	readonly tag: GraphAskedTag | null;
+	/** The commits that show all their labels because someone asked, though they take many lines. */
+	readonly wholeLabels: ReadonlySet<string>;
 	/** The repository's other working trees, as they were read last. */
 	readonly worktrees: readonly GitWorktree[];
 }
@@ -210,6 +218,8 @@ export class GitGraphModel {
 	#state: GitGraphState;
 	/** Whether the first match is still to be shown. */
 	#toFirstFound = false;
+	/** How the details of what was chosen last were left, by its name. */
+	readonly #views = new KeptValues<GraphDetailsView>({ most: KEPT_VIEWS });
 
 	public constructor({
 		columns,
@@ -248,6 +258,7 @@ export class GitGraphModel {
 			selection: NO_SELECTION,
 			summary: null,
 			tag: null,
+			wholeLabels: new Set(),
 			worktrees: [],
 		};
 		this.summaries = new CommitSummaries(null, ({ error }) => this.#fail(error));
@@ -257,6 +268,12 @@ export class GitGraphModel {
 	public get session(): FileWorkspaceSession {
 		if (this.#session === null) throw new Error('No session has shown the repository yet.');
 		return this.#session;
+	}
+
+	/** About how many bytes what was read takes. */
+	public get weight(): number {
+		const commits = this.#listed?.graph.commits.count ?? 0;
+		return commits * COMMIT_BYTES + this.summaries.weight + this.changes.weight;
 	}
 
 	public readonly state = (): GitGraphState => this.#state;
@@ -271,6 +288,11 @@ export class GitGraphModel {
 		const reveal = this.#reveal;
 		this.#reveal = null;
 		return reveal;
+	}
+
+	/** How the details of something were left, by the name of what they are about. */
+	public viewOf(name: string): GraphDetailsView {
+		return this.#views.get(name) ?? this.#views.set(name, new GraphDetailsView());
 	}
 
 	/** Tells how the machine that has the repository stands while it is not connected. */
@@ -373,6 +395,13 @@ export class GitGraphModel {
 	public showEverything(): void {
 		const { branchOrder, order } = this.#state.options;
 		this.setOptions({ ...DEFAULT_GRAPH_VIEW_OPTIONS, branchOrder, order });
+	}
+
+	/** Shows all labels of a commit that has very many, or a few of them again. */
+	public toggleLabels(commit: string): void {
+		const wholeLabels = new Set(this.#state.wholeLabels);
+		if (!wholeLabels.delete(commit)) wholeLabels.add(commit);
+		this.#change({ wholeLabels });
 	}
 
 	/** Shows or leaves out what one merge brought in. */
@@ -778,14 +807,16 @@ export class GitGraphModel {
 		this.#readingWorktrees = null;
 		if (result.kind === 'ok') {
 			const branch = this.#listed?.graph.head.branch ?? null;
-			this.#change({
-				worktrees: result.value.filter(
-					(worktree) =>
-						worktree.path !== this.repository &&
-						(worktree.branch === null || worktree.branch !== branch),
-				),
-			});
-			if (this.#read !== null) this.#show();
+			const worktrees = result.value.filter(
+				(worktree) =>
+					worktree.path !== this.repository &&
+					(worktree.branch === null || worktree.branch !== branch),
+			);
+			// Each return to the graph looks at them, and mostly nothing moved in them meanwhile.
+			if (JSON.stringify(worktrees) !== JSON.stringify(this.#state.worktrees)) {
+				this.#change({ worktrees });
+				if (this.#read !== null) this.#show();
+			}
 		}
 		if (this.#outdatedWorktrees) this.refreshWorktrees();
 	}

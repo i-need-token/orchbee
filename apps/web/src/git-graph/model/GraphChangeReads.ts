@@ -7,6 +7,7 @@ import type {
 	GitTagDetails,
 } from '../../file-session';
 import { asksTheSame, type GraphReadRequest, type GraphVersions } from './graph-read-request';
+import { KeptValues } from './KeptValues';
 
 /** A file that changed, and between which versions. */
 export interface GraphChange {
@@ -32,8 +33,11 @@ export interface GraphReadState {
 
 /** How long a choice rests before it is read, so that going through the list reads nothing. */
 const READ_DELAY_MS = 60;
-/** How many answers are kept for the way back. */
+/** How many answers are kept for the way back, and how many files at most in all of one kind. */
 const KEPT = 64;
+const KEPT_FILES = 50_000;
+/** About what a file of an answer takes in memory. */
+const FILE_BYTES = 300;
 /** How many untracked files are listed at most. */
 const MOST_UNTRACKED = 2000;
 
@@ -45,64 +49,75 @@ const NOTHING_READ: GraphReadState = {
 	tags: [],
 };
 
-/** The answers used last, by what was asked. */
-class Kept<Value> {
-	readonly #values = new Map<string, Value>();
-
-	public get(key: string): Value | undefined {
-		const value = this.#values.get(key);
-		if (value === undefined) return undefined;
-		this.#values.delete(key);
-		this.#values.set(key, value);
-		return value;
-	}
-
-	public set(key: string, value: Value): void {
-		this.#values.set(key, value);
-		const [oldest] = this.#values.keys();
-		if (this.#values.size > KEPT && oldest !== undefined) this.#values.delete(oldest);
-	}
+/** The files that changed up to the ones there are now, and the status they were read at. */
+interface ChangesNow {
+	readonly changes: readonly GitComparedChange[];
+	readonly status: string;
 }
 
-/** A name for versions compared; the files as they are now are another version with each status. */
-function versionsKey({ from, to }: GraphVersions, revision: number): string {
-	return `${from ?? ''}..${to ?? `@${revision}`}`;
+/** A name for versions compared. */
+function versionsKey({ from, to }: GraphVersions): string {
+	return `${from ?? ''}..${to ?? ''}`;
 }
 
-/** A name for the files Git did not track at a status. */
-function untrackedKey(revision: number): string {
-	return `untracked@${revision}`;
+/** A name for the files Git does not track. */
+const UNTRACKED = 'untracked';
+
+function isSameChange(one: GitComparedChange, other: GitComparedChange | undefined): boolean {
+	return (
+		one.path === other?.path &&
+		one.original === other.original &&
+		one.type === other.type &&
+		one.insertions === other.insertions &&
+		one.deletions === other.deletions
+	);
 }
 
 /**
  * Reads what the details show: a commit in full, and the files that changed. What commits say never
- * changes, so answers are kept, and going back to one shows it at once.
+ * changes, so answers are kept, and going back to one shows it at once. What changed up to the files
+ * as they are now is kept as well, to show until it was read again.
  */
 export class GraphChangeReads {
 	/** Between two commits, or from nothing. */
-	readonly #changes = new Kept<readonly GitComparedChange[]>();
-	readonly #details = new Kept<GitCommitDetails>();
+	readonly #changes = new KeptValues<readonly GitComparedChange[]>({
+		heaviest: KEPT_FILES,
+		most: KEPT,
+		weigh: ({ length }) => length,
+	});
+	readonly #details = new KeptValues<GitCommitDetails>({ most: KEPT });
 	readonly #listeners = new Set<() => void>();
 	readonly #repository: string;
 	/** Null while no session shows the repository. */
 	#git: GitPort | null = null;
-	/** Up to the files as they are now, by a session's own count of its statuses. */
-	#now = new Kept<readonly GitComparedChange[]>();
+	/** Up to the files as they are now. */
+	readonly #now = new KeptValues<ChangesNow>({
+		heaviest: KEPT_FILES,
+		most: KEPT,
+		weigh: ({ changes }) => changes.length,
+	});
 	#reading: AbortController | null = null;
+	/** How often what serves it changed, as each session counts its statuses on its own. */
+	#served = 0;
 	#state: GraphReadState = NOTHING_READ;
 	/** By the objects that hold them. */
-	readonly #tags = new Kept<GitTagDetails>();
+	readonly #tags = new KeptValues<GitTagDetails>({ most: KEPT });
 	#timer: ReturnType<typeof setTimeout> | null = null;
 
 	public constructor(repository: string) {
 		this.#repository = repository;
 	}
 
+	/** About how many bytes the files kept take. */
+	public get weight(): number {
+		return (this.#changes.weight + this.#now.weight) * FILE_BYTES;
+	}
+
 	/** Reads through this from now on, or not at all for null; what is still wanted waits for it. */
 	public serve(git: GitPort | null): void {
 		this.#stop();
 		this.#git = git;
-		this.#now = new Kept();
+		this.#served += 1;
 		const { error, request } = this.#state;
 		if (error !== null) this.#change({ error: null });
 		if (request !== null) void this.#readAll(request);
@@ -126,7 +141,7 @@ export class GraphChangeReads {
 			return;
 		}
 		// While the working tree moves, what was read of it stays until it is read again.
-		const changes = this.#keptChanges(request) ?? (same ? before.changes : null);
+		const changes = this.#keptChanges(request);
 		const details = request.commit === null ? null : (this.#details.get(request.commit) ?? null);
 		this.#change({ changes, details, error: null, request, tags: this.#keptTags(request) });
 		this.#timer = setTimeout(() => {
@@ -157,17 +172,29 @@ export class GraphChangeReads {
 		this.#reading = null;
 	}
 
-	#keptChanges({ revision, untracked, versions }: GraphReadRequest): readonly GraphChange[] | null {
+	/** What was read of the changes asked for last; null while some never were. */
+	#keptChanges({ untracked, versions }: GraphReadRequest): readonly GraphChange[] | null {
 		const all: GraphChange[] = [];
 		for (const pair of versions) {
-			const known = this.#keptOf(pair).get(versionsKey(pair, revision));
+			const key = versionsKey(pair);
+			const known = pair.to === null ? this.#now.get(key)?.changes : this.#changes.get(key);
 			if (known === undefined) return null;
 			for (const change of known) all.push({ change, versions: pair });
 		}
-		const added = untracked ? this.#now.get(untrackedKey(revision)) : [];
+		const added = untracked ? this.#now.get(UNTRACKED)?.changes : [];
 		if (added === undefined) return null;
 		for (const change of added) all.push({ change, versions: { from: null, to: null } });
-		return all;
+		// The same changes stay the same list, which nothing then draws again.
+		const { changes: before } = this.#state;
+		const same =
+			before?.length === all.length &&
+			before.every(
+				({ change, versions: pair }, at) =>
+					change === all[at]?.change &&
+					pair.from === all[at].versions.from &&
+					pair.to === all[at].versions.to,
+			);
+		return same ? before : all;
 	}
 
 	#keptTags({ tags }: GraphReadRequest): readonly GraphTagDetails[] {
@@ -175,10 +202,6 @@ export class GraphChangeReads {
 			const known = this.#tags.get(object);
 			return known === undefined ? [] : [{ ...known, name }];
 		});
-	}
-
-	#keptOf({ to }: GraphVersions): Kept<readonly GitComparedChange[]> {
-		return to === null ? this.#now : this.#changes;
 	}
 
 	async #readAll(request: GraphReadRequest): Promise<void> {
@@ -198,14 +221,16 @@ export class GraphChangeReads {
 				if (result.kind === 'ok' && !signal.aborted) this.#change({ details: result.value });
 				return result;
 			}),
-			...versions.map((pair) =>
-				this.#keep(this.#keptOf(pair), versionsKey(pair, revision), () =>
-					git.compare({ ...pair, repository: this.#repository }, signal),
-				),
-			),
-			this.#keep(this.#now, untracked ? untrackedKey(revision) : null, () =>
-				this.#readUntracked(git, revision, signal),
-			),
+			...versions.map((pair) => {
+				const compare = (): ReturnType<GitPort['compare']> =>
+					git.compare({ ...pair, repository: this.#repository }, signal);
+				return pair.to === null
+					? this.#keepNow(versionsKey(pair), revision, compare)
+					: this.#keep(this.#changes, versionsKey(pair), compare);
+			}),
+			untracked
+				? this.#keepNow(UNTRACKED, revision, () => this.#readUntracked(git, revision, signal))
+				: null,
 		]);
 		if (signal.aborted) return;
 		this.#reading = null;
@@ -232,7 +257,7 @@ export class GraphChangeReads {
 
 	/** Reads one thing unless it is kept, or nothing is asked; why it could not be read. */
 	async #keep<Value>(
-		kept: Kept<Value>,
+		kept: KeptValues<Value>,
 		key: string | null,
 		read: (key: string) => Promise<FileResult<Value>>,
 	): Promise<FileError | null> {
@@ -240,6 +265,25 @@ export class GraphChangeReads {
 		const result = await read(key);
 		if (result.kind === 'error') return result.error;
 		kept.set(key, result.value);
+		return null;
+	}
+
+	/** Reads what changed up to the files as they are now, unless it was at this very status. */
+	async #keepNow(
+		key: string,
+		revision: number,
+		read: () => Promise<FileResult<readonly GitComparedChange[]>>,
+	): Promise<FileError | null> {
+		const status = `${this.#served}@${revision}`;
+		const before = this.#now.get(key);
+		if (before?.status === status) return null;
+		const result = await read();
+		if (result.kind === 'error') return result.error;
+		const now = result.value;
+		const known = before?.changes;
+		const same =
+			known?.length === now.length && known.every((one, at) => isSameChange(one, now[at]));
+		this.#now.set(key, { changes: same ? known : now, status });
 		return null;
 	}
 

@@ -24,6 +24,7 @@ import {
 import { useGraphMenu } from '../../../../hooks/useGraphMenu';
 import type { GraphPanes } from '../../../../model/graph-panes';
 import type { GraphChange } from '../../../../model/GraphChangeReads';
+import type { GraphDetailsView } from '../../../../model/GraphDetailsView';
 import type { GraphTabOpening } from '../../../../types/git-graph-host';
 import type { GraphMenuGroup } from '../../../../types/graph-menu';
 import { graphFiles, type GraphFile } from '../../../../utils/graph-files';
@@ -32,6 +33,8 @@ import { GitGraphLineCount } from '../git-graph-line-count/GitGraphLineCount';
 
 interface GitGraphFilesProps {
 	readonly changes: readonly GraphChange[];
+	/** How the details they are in were left, whose list goes on from there. */
+	readonly details: GraphDetailsView;
 	/** Holds the list, which takes the keys. */
 	readonly list: RefObject<HTMLDivElement | null>;
 	readonly menuOf: (change: GraphChange) => readonly GraphMenuGroup[];
@@ -56,6 +59,7 @@ function isFile({ element }: FilesRow): boolean {
 /** The files a change touches: a click shows what changed in one, a double click keeps that open. */
 export function GitGraphFiles({
 	changes,
+	details,
 	list,
 	menuOf,
 	menuOfFolder,
@@ -67,7 +71,7 @@ export function GitGraphFiles({
 }: GitGraphFilesProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const menu = useGraphMenu(list);
-	const [files] = useState(() => new ChangedFilesTree<GraphFile>());
+	const [files] = useState(() => new ChangedFilesTree<GraphFile>(details.files));
 	const rows = useMemo(
 		() =>
 			changedFileRows(
@@ -81,6 +85,12 @@ export function GitGraphFiles({
 	useLayoutEffect(() => {
 		files.show(rows, null);
 	}, [files, rows]);
+	useLayoutEffect(
+		() => () => {
+			details.files = files.left();
+		},
+		[details, files],
+	);
 	const open = useMemoizedFn(
 		({ pinned, preserveFocus, row }: VirtualTreeOpenEvent<string, ChangedFilesItem<GraphFile>>) => {
 			if (row.element.kind !== 'file') return;

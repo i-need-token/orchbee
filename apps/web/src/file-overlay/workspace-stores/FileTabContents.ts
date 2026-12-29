@@ -7,6 +7,7 @@ import {
 	type CodeEditorOverlayHold,
 	type CodeEditorViewPosition,
 } from '../../code-editor';
+import type { ChangedFilesLeft } from '../../changed-files';
 import {
 	NO_FILE_TERMINAL,
 	type FileGrantSource,
@@ -238,6 +239,8 @@ export class FileTabContents {
 	 * holding its session while it has any open.
 	 */
 	private readonly files = new Map<string, FileTabMachineFiles>();
+	/** Where the list of files beside each tab's diffs was left. */
+	private readonly fileLists = new Map<string, ChangedFilesLeft>();
 	/** A retarget is moving tabs, whose documents are followed once it is through. */
 	private retargeting = false;
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
@@ -423,6 +426,16 @@ export class FileTabContents {
 		if (this.revealed.has(open)) return false;
 		this.revealed.add(open);
 		return true;
+	}
+
+	/** Where the list of files beside a tab's diffs was left; null before it was. */
+	public fileList(tabId: string): ChangedFilesLeft | null {
+		return this.fileLists.get(tabId) ?? null;
+	}
+
+	/** Keeps where the list of files beside a tab's diffs is while the tab stays open. */
+	public keepFileList(tabId: string, left: ChangedFilesLeft): void {
+		if (this.tab(tabId) !== undefined) this.fileLists.set(tabId, left);
 	}
 
 	/** Where a tab's Markdown preview was left; null before it was scrolled. */
@@ -922,7 +935,7 @@ export class FileTabContents {
 			this.searchEditors.delete(tabId);
 			editor.dispose();
 		}
-		for (const tabIds of [this.edits, this.markdownPlaces]) {
+		for (const tabIds of [this.edits, this.fileLists, this.markdownPlaces]) {
 			for (const tabId of tabIds.keys()) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
 		// A tab with unsaved edits its document has yet to take holds it at once, as does one whose

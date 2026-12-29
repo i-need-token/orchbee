@@ -9,6 +9,7 @@ import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
 import type { GraphArrangement } from '../../model/graph-panes';
 import type { GraphChange } from '../../model/GraphChangeReads';
 import type { GraphSubject } from '../../model/graphSubject';
+import { graphSubjectName } from '../../model/graphSubjectName';
 import type { ShownHistory } from '../../model/shown-history';
 import type { GitGraphHost, GraphPlaces, GraphTabOpening } from '../../types/git-graph-host';
 import type { GraphMenuGroup, GraphMenuTarget } from '../../types/graph-menu';
@@ -70,24 +71,6 @@ function targetOf(subject: GraphSubject): GraphMenuTarget | null {
 	}
 }
 
-/** Tells what the details are about from what they were about, though the history was read again. */
-function nameOf(subject: GraphSubject): string {
-	switch (subject.kind) {
-		case 'commit':
-			return subject.commit;
-		case 'commits':
-			return subject.commits.join(' ');
-		case 'comparison':
-			return `${subject.comparison.from}..${subject.comparison.to ?? ''}`;
-		case 'stash':
-			return subject.stash.commit;
-		case 'uncommitted':
-			return subject.kind;
-		case 'worktree':
-			return subject.worktree.path;
-	}
-}
-
 /** The commits whose first lines the details show, besides the one in the list. */
 function commitsNamed(subject: GraphSubject, parents: readonly string[]): readonly string[] {
 	switch (subject.kind) {
@@ -124,8 +107,10 @@ export function GitGraphDetails({
 	const intl = useOrchbeeIntl();
 	const { repository, session, summaries } = model;
 	const { panes, rules } = state;
+	const about = graphSubjectName(subject);
+	const view = useMemo(() => model.viewOf(about), [about, model]);
 	const { changes, comparing, details, error, parent, parents, setParent, tags, versions } =
-		useGraphDetails(model, history, state, subject);
+		useGraphDetails(model, history, state, subject, view);
 	useSyncExternalStore(summaries.subscribe, summaries.version);
 	const summaryOf = useMemoizedFn((commit: string) => summaries.of(commit));
 	const named = useMemo(() => commitsNamed(subject, parents), [parents, subject]);
@@ -177,7 +162,6 @@ export function GitGraphDetails({
 					commit === null ? null : (summaryOf(commit)?.subject ?? ''),
 				);
 	const target = targetOf(subject);
-	const about = nameOf(subject);
 
 	const title = (): ReactNode => {
 		switch (subject.kind) {
@@ -211,6 +195,7 @@ export function GitGraphDetails({
 						parents={parents}
 						summary={summaryOf(subject.commit)}
 						tags={tags}
+						view={view}
 						onOpenLink={host.openLink}
 					/>
 				);
@@ -308,7 +293,6 @@ export function GitGraphDetails({
 				/>
 			</div>
 			<GitGraphDetailsBody
-				about={about}
 				facts={facts()}
 				files={
 					comparing ? (
@@ -325,7 +309,8 @@ export function GitGraphDetails({
 							}
 							changes={changes}
 							error={error}
-							// Another list starts at its top, with its folders open, also where it was read before.
+							details={view}
+							// Another list goes on from where it was left itself.
 							key={about}
 							list={files}
 							live={state.live}
@@ -340,7 +325,7 @@ export function GitGraphDetails({
 								all === null ? null : () => host.openChange(all, { focus: true, preview: false })
 							}
 							onRetry={() => model.changes.retry()}
-							onView={(view) => model.setPanes({ files: view })}
+							onView={(shape) => model.setPanes({ files: shape })}
 						/>
 					) : null
 				}
@@ -348,6 +333,7 @@ export function GitGraphDetails({
 				panes={panes}
 				place={messagePlace}
 				settled={subject.kind !== 'commit' || details !== null || error !== null}
+				view={view}
 				worded={subject.kind === 'commit' || subject.kind === 'stash'}
 			/>
 		</section>

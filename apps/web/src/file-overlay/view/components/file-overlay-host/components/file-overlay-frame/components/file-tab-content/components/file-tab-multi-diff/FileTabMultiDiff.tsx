@@ -178,11 +178,14 @@ export function FileTabMultiDiff({
 				<MultiDiffColumn>
 					<MultiDiffFileList
 						handle={handle}
+						key={tabId}
+						left={contents?.fileList(tabId) ?? null}
 						place={listing.place}
 						platform={platform}
 						ref={fileListReference}
 						rows={rows}
 						showsFolders={viewMode === 'list'}
+						onLeave={(left) => contents?.keepFileList(tabId, left)}
 					/>
 				</MultiDiffColumn>
 			)}
