@@ -222,7 +222,8 @@ name, and the [frozen fixtures](#frozen-fixtures).
   the generation's [compatibility window](#compatibility-window). Each lies below `highest`. A
   superseded generation stays listed after it is dropped.
 - `capabilities` lists `{name, addedIn}` entries in bytewise name order, where `addedIn` is the
-  product version of the release that added the name. Only negotiated connections carry
+  product version of the release that added the name, or `next` until `scripts/release-cut.mjs`
+  numbers that release. Only negotiated connections carry
   capability names; a frame format or delivery gains features through its connection or its
   `extensions`.
 - `fingerprintInputs` lists repository-relative `/`-separated directories in strictly ascending
@@ -244,14 +245,14 @@ starts empty. From that release a superseded generation stays supported for at l
 `supersededOn`; a later release may then drop it by raising `lowest`. The Rust binding's registry
 test, judged on the day it runs, refuses a registry that drops a generation without a `superseded`
 entry or within those 90 days, and refuses any dropped `worker-host`, `keeper`, `obhr`, or `obtj`
-generation, each of which stays supported in every 1.x release. The registry records no early end: a security fix that ends a
-generation sooner changes this check together with its own decision.
+generation, each of which stays supported in every release. The registry records no early end: a
+security fix that ends a generation sooner changes this check together with its own decision.
 
 ### Frozen fixtures
 
 `frozenFixtures` lists, in strictly ascending bytewise path order, the repository-relative files
-that hold `OBHS` fixtures and the fixtures of each contract's generations. A release seals each
-listed file it ships by recording `sha256`, the lowercase hexadecimal SHA-256 of the file's bytes,
+that hold `OBHS` fixtures and the fixtures of each contract's generations. `scripts/release-cut.mjs`
+seals each listed file by recording `sha256`, the lowercase hexadecimal SHA-256 of the file's bytes,
 and from then on the Rust binding's registry test fails when those bytes change: tests never change
 a released generation's expected bytes to admit a new change. A new case goes into a new file, which
 joins the list. A file leaves the list only with the generation it serves, after that generation is

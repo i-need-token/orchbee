@@ -4,7 +4,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, describe, it } from 'node:test';
-import { runReleaseVersion } from './release-version.mjs';
+import { ORCHBEE_LOCALES } from '../packages/i18n/src/locale/locale.ts';
+import { cutRelease } from './release-cut.mjs';
+import { readReleaseNotes } from './release-notes.mjs';
+import {
+	SEMVER,
+	compareVersions,
+	cutDay,
+	runReleaseVersion,
+	versionAt,
+	windowsFileVersion,
+	workspaceVersion,
+} from './release-version.mjs';
 
 const REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = '0.1.0-beta.1';
@@ -176,5 +187,93 @@ describe('release-version', () => {
 			}
 			assert.equal(changed, expectedChanges(file), `${file} changes its recorded lines only`);
 		}
+	});
+
+	it('numbers a release by its UTC minute, above every release cut before it', () => {
+		assert.equal(versionAt(new Date('2026-12-29T15:30:45Z')), '2026.12.291530');
+		assert.equal(windowsFileVersion('2026.12.291530'), '2026.12.29.1530');
+		let earlier = '0.1.0-beta.38';
+		for (const moment of [
+			'2026-12-31T23:59',
+			'2027-01-01T00:00',
+			'2027-01-01T00:07',
+			'2027-01-02T00:00',
+			'2027-01-09T23:59',
+			'2027-01-10T00:00',
+			'2027-01-31T12:05',
+			'2027-02-01T08:30',
+			'2027-10-11T10:11',
+		]) {
+			const version = versionAt(new Date(`${moment}Z`));
+			assert.match(version, SEMVER);
+			assert.ok(compareVersions(version, earlier) > 0, `${version} after ${earlier}`);
+			assert.equal(cutDay(version), moment.slice(0, 10));
+			const numbers = windowsFileVersion(version).split('.').map(Number);
+			assert.equal(numbers.length, 4);
+			assert.ok(Math.max(...numbers) <= 65535, version);
+			earlier = version;
+		}
+	});
+});
+
+describe('release-cut', () => {
+	const registryFile = 'schemas/connection/v1/connections.json';
+	const sealed = 'a'.repeat(64);
+
+	// The source files, notes for the coming release in `languages`, and a registry with one
+	// capability and one fixture that no release has shipped.
+	function cutTree(languages) {
+		const root = copyTree();
+		const write = (file, value) => {
+			mkdirSync(dirname(join(root, file)), { recursive: true });
+			writeFileSync(join(root, file), `${JSON.stringify(value, null, '\t')}\n`);
+		};
+		const notes = 'packages/release-notes/versions/next';
+		write(`${notes}/release.json`, { entries: [{ id: 'repaired', kind: 'fixed' }] });
+		for (const language of languages)
+			write(`${notes}/${language}.json`, { repaired: { text: 'Words.' } });
+		write('old.json', 'old');
+		write('new.json', 'new');
+		write(registryFile, {
+			capabilities: [
+				{ name: 'older', addedIn: '0.1.0-beta.38' },
+				{ name: 'newer', addedIn: 'next' },
+			],
+			frozenFixtures: [{ path: 'new.json' }, { path: 'old.json', sha256: sealed }],
+		});
+		return root;
+	}
+
+	it('gives the notes, the registry and every recorded place the same number', () => {
+		const root = cutTree(ORCHBEE_LOCALES);
+		const version = cutRelease(new Date('2099-01-05T08:30:59Z'), root);
+		assert.equal(version, '2099.1.50830');
+		assert.equal(runReleaseVersion(['check', `v${version}`], root).status, 0);
+		const { versions, upcoming, problems } = readReleaseNotes({ root, release: version });
+		assert.deepEqual(problems, []);
+		assert.equal(upcoming, undefined);
+		assert.equal(versions.at(-1).facts.date, '2099-01-05');
+		const registry = JSON.parse(readFile(root, registryFile));
+		assert.deepEqual(
+			registry.capabilities.map(({ addedIn }) => addedIn),
+			['0.1.0-beta.38', version],
+		);
+		const [added, kept] = registry.frozenFixtures;
+		assert.match(added.sha256, /^[\da-f]{64}$/u);
+		assert.equal(kept.sha256, sealed);
+	});
+
+	it('writes nothing while a language lacks notes, or for a time before the recorded version', () => {
+		const later = new Date('2099-01-05T08:30:00Z');
+		const lacking = cutTree(['en-US', 'zh-CN']);
+		const recorded = workspaceVersion(lacking);
+		assert.throws(() => cutRelease(later, lacking), /fr-FR\.json is missing/u);
+		assert.equal(workspaceVersion(lacking), recorded);
+		assert.ok(readFile(lacking, registryFile).includes('"next"'));
+
+		const root = cutTree(ORCHBEE_LOCALES);
+		const version = cutRelease(later, root);
+		assert.throws(() => cutRelease(later, root), /does not rise above/u);
+		assert.equal(workspaceVersion(root), version);
 	});
 });

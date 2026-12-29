@@ -42,7 +42,8 @@
 //   with provenance and the dist-tag `next` for a pre-release or `latest` otherwise. A version the
 //   registry already holds with the same tarball is skipped; one with another tarball fails. A
 //   pre-release then also takes `latest` while `latest` is missing or an older pre-release, so a
-//   plain `npm install` gets the newest beta until a stable version exists.
+//   plain `npm install` gets the newest beta until a stable version exists. A stable version takes
+//   `next` from an older one, so whoever installs `next` never stays behind `latest`.
 // - publish: after npm, publishes the tag's draft release, holding exactly the files of
 //   <artifacts>, as the repository's Latest release and not a pre-release; a published release is
 //   only confirmed.
@@ -117,7 +118,7 @@ export function planRelease({ event, ref, version: requested, platforms }) {
 		// A candidate (workflow_run) rehearses the version its commit records.
 		if (requested === undefined || !SEMVER.test(requested))
 			throw new StepFailure(
-				`A rehearsal names a version such as 0.1.0-beta.1, without the v, not ${JSON.stringify(requested ?? '')}`,
+				`A rehearsal names a version such as 2026.12.291530, without the v, not ${JSON.stringify(requested ?? '')}`,
 			);
 		version = requested;
 	} else {
@@ -541,14 +542,15 @@ async function registryDocument(name, fetchImpl) {
 }
 
 /**
- * Whether the pre-release `version` also takes the dist-tag `latest`, which names `current` now: while
- * `latest` is missing or an older pre-release. Until a stable version exists a plain `npm install`
- * then gets the newest beta, and a job run again for an older beta never moves `latest` back.
+ * Whether `version` also takes the dist-tag it is not published under, which names `current` now. A
+ * pre-release takes `latest` while that is missing or an older pre-release: until a stable version
+ * exists a plain `npm install` then gets the newest beta. A stable version takes `next` from an older
+ * version. A job run again for an older version never moves either back.
  */
-function takesLatest(version, current) {
-	if (!version.includes('-')) return false;
-	if (current === undefined) return true;
-	return current.includes('-') && compareVersions(current, version) < 0;
+function takesOtherTag(version, current) {
+	const prerelease = version.includes('-');
+	if (current === undefined) return prerelease;
+	return (!prerelease || current.includes('-')) && compareVersions(current, version) < 0;
 }
 
 /** The integrity the registry records for `name@version`, or undefined when it has none. */
@@ -920,28 +922,29 @@ async function publishNpm({ artifacts, version, repositoryUrl }) {
 			throw new StepFailure(`npm publish ${entry.file} exited ${result.status}`);
 		log(`Published ${name}@${version} under ${tag}.`);
 	}
-	// `latest` moves in the publication order, platform packages first and the main package last.
+	// The other tag moves in the publication order, platform packages first and the main package last.
+	const other = tag === 'latest' ? 'next' : 'latest';
 	const currents = await Promise.all(
 		ordered.map(async ({ manifest }) => {
-			const value = (await registryDocument(manifest.name, fetch))?.['dist-tags']?.latest;
+			const value = (await registryDocument(manifest.name, fetch))?.['dist-tags']?.[other];
 			return typeof value === 'string' ? value : undefined;
 		}),
 	);
 	for (const [index, { manifest }] of ordered.entries()) {
 		const { name } = manifest;
 		const current = currents[index];
-		if (!takesLatest(version, current)) {
-			if (version.includes('-')) log(`${name} keeps latest at ${current}.`);
+		if (!takesOtherTag(version, current)) {
+			if (current !== undefined) log(`${name} keeps ${other} at ${current}.`);
 			continue;
 		}
-		log(`> npm dist-tag add ${name}@${version} latest`);
-		const result = spawnSync('npm', ['dist-tag', 'add', `${name}@${version}`, 'latest'], {
+		log(`> npm dist-tag add ${name}@${version} ${other}`);
+		const result = spawnSync('npm', ['dist-tag', 'add', `${name}@${version}`, other], {
 			stdio: ['ignore', 'inherit', 'inherit'],
 		});
 		if (result.error !== undefined) throw new StepFailure(`npm: ${result.error.message}`);
 		if (result.status !== 0)
-			throw new StepFailure(`npm dist-tag add ${name}@${version} latest exited ${result.status}`);
-		log(`Moved latest of ${name} to ${version}.`);
+			throw new StepFailure(`npm dist-tag add ${name}@${version} ${other} exited ${result.status}`);
+		log(`Moved ${other} of ${name} to ${version}.`);
 	}
 }
 

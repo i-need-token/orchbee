@@ -26,6 +26,7 @@ import {
 } from '@orchbee/i18n';
 import { additionalOrchbeeCatalogs } from '@orchbee/i18n/additional-locales';
 
+import { windowsFileVersion } from '../../../scripts/release-version.mjs';
 import { linkDevelopmentClient } from '../../../scripts/stage-native-windows.mjs';
 import {
 	DESKTOP_DISTRIBUTION_DESCRIPTOR_FILE_NAME,
@@ -267,6 +268,7 @@ try {
 		out: path.join(applicationRoot, 'out', distributionProfile.outputDirectoryName),
 		overwrite: true,
 		prune: false,
+		...(process.platform === 'win32' ? { appVersion: windowsFileVersion(productVersion) } : {}),
 		// The file properties keep the display name while the process image carries the stem.
 		win32metadata: {
 			FileDescription: distributionProfile.applicationName,
@@ -644,7 +646,7 @@ async function compileWindowsInstaller(applicationDirectory) {
 		AppPublisher: 'Orchbee',
 		AppUserModelId: distributionProfile.bundleIdentifier,
 		AppVersion: productVersion,
-		AppVersionNumeric: productVersion.replace(/[-+].*$/u, ''),
+		AppVersionNumeric: windowsFileVersion(productVersion),
 		ClientName: identity.clientName,
 		DesktopExecutable: `${packagedExecutableName}.exe`,
 		DisplaySize: String(displaySize),

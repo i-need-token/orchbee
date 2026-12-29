@@ -1,0 +1,16 @@
+{
+	"dated-versions": {
+		"title": "版本号改成了日期",
+		"text": "版本号就是这个版本的制作时间：年、月，然后日和时分连在一起，按 UTC 时间。上一个版本是 0.1.0-beta.38。"
+	},
+	"fresh-windows": {
+		"title": "新装的 Windows 也能直接用",
+		"text": "不再需要微软的 Visual C++ 运行库。以前电脑上没有它时，安装程序会停住不动，或者 `orchbee` 一启动就报错退出。"
+	},
+	"ended-agent": {
+		"text": "Agent 在对话里自己结束后，按 Ctrl+C 就能回到它的终端。"
+	},
+	"seen-exit": {
+		"text": "眼看着 Agent 退出时，不再另外提示它已退出。"
+	}
+}

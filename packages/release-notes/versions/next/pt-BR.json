@@ -1,0 +1,16 @@
+{
+	"dated-versions": {
+		"title": "O número da versão agora é uma data",
+		"text": "Ele diz quando a versão foi feita: o ano, o mês e, juntos, o dia e a hora, em UTC. A versão anterior é a 0.1.0-beta.38."
+	},
+	"fresh-windows": {
+		"title": "Abre em um Windows recém-instalado",
+		"text": "O Orchbee não precisa mais do runtime do Visual C++ da Microsoft. Sem ele, o instalador ficava parado ou o `orchbee` encerrava na hora com um erro."
+	},
+	"ended-agent": {
+		"text": "Se um agente encerrar sozinho enquanto você está na conversa dele, Ctrl+C leva você de volta ao terminal dele."
+	},
+	"seen-exit": {
+		"text": "O Orchbee não avisa mais que um agente encerrou quando você viu isso acontecer."
+	}
+}

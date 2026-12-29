@@ -1,0 +1,16 @@
+{
+	"dated-versions": {
+		"title": "Le numéro de version est désormais une date",
+		"text": "Il indique quand la version a été créée : l’année, le mois, puis le jour et l’heure accolés, en UTC. La version précédente est la 0.1.0-beta.38."
+	},
+	"fresh-windows": {
+		"title": "Démarre sur un Windows tout neuf",
+		"text": "Orchbee n’a plus besoin de l’environnement d’exécution Visual C++ de Microsoft. Quand il manquait, le programme d’installation restait bloqué ou `orchbee` s’arrêtait aussitôt avec une erreur."
+	},
+	"ended-agent": {
+		"text": "Si un agent s’arrête de lui-même pendant que vous êtes dans sa conversation, Ctrl+C vous ramène à son terminal."
+	},
+	"seen-exit": {
+		"text": "Orchbee ne signale plus qu’un agent s’est arrêté quand vous l’avez vu s’arrêter."
+	}
+}

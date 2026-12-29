@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Empty for the test-identity dry run; a version such as 0.1.0-beta.1 rehearses the release path without publishing
+        description: Empty for the test-identity dry run; a version such as 2026.12.291530 rehearses the release path without publishing
         required: false
         default: ''
         type: string

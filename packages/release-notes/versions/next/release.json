@@ -1,0 +1,8 @@
+{
+	"entries": [
+		{ "id": "dated-versions", "kind": "improved" },
+		{ "id": "fresh-windows", "kind": "fixed" },
+		{ "id": "ended-agent", "kind": "fixed" },
+		{ "id": "seen-exit", "kind": "fixed" }
+	]
+}

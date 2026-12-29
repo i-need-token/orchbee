@@ -31,13 +31,12 @@ An entry without words in the language asked for shows its English ones.
 
 ## Writing a version's notes
 
-`versions/<version>/release.json` lists the entries in the order they show, `new` before `improved`
-before `fixed`:
+The notes of the coming release stand in `versions/next/`, where a change that a person notices adds
+its entry. `release.json` lists the entries in the order they show, `new` before `improved` before
+`fixed`:
 
 ```json
 {
-	"version": "0.1.0-beta.37",
-	"date": "2026-01-31",
 	"entries": [
 		{ "id": "release-notes", "kind": "new" },
 		{ "id": "sidebar-scroll", "kind": "fixed" }
@@ -66,10 +65,11 @@ before `fixed`:
   by word. The other languages are filled before the version is released.
 - How to update and what each platform needs is the same for every version, so
   `scripts/release-notes.mjs` holds it, and adds it to the message of the release's tag.
-- The date is the day of the tag.
+- `scripts/release-cut.mjs` renames `next` to the version it cuts and gives `release.json` its
+  `version` and `date`, the day the number says.
 
-`node scripts/release-notes.mjs check` holds the files to this, and `check --release <version>` a
-version about to be released, in every language.
+`node scripts/release-notes.mjs check` holds the files to this, and `check --release next` the coming
+release in every language. A window built before the cut leaves `next` out.
 
 0.1.0-beta.1 and 0.1.0-beta.2 were published without notes.
 

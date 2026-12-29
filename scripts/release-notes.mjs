@@ -1,13 +1,15 @@
 // The release notes, kept as data in packages/release-notes/versions: what every version added,
 // improved and fixed, in the window's languages. That package's README says what the files hold and
-// how to write them; this module holds them to it and writes what a release takes from them.
+// how to write them; this module holds them to it and writes what a release takes from them. The
+// notes of the release still being made stand in the folder `next`, without a version or a day, until
+// scripts/release-cut.mjs gives them both.
 //
 //   node scripts/release-notes.mjs check [--release <version>]
 //   node scripts/release-notes.mjs message <version>
 //   node scripts/release-notes.mjs document <version> <new file>
 //
 // - check: the files of every version follow the README and are complete in en-US and zh-CN. With
-//   `--release`, <version> also has notes, complete in every language of the window.
+//   `--release`, <version>, or `next`, also has notes, complete in every language of the window.
 // - message: prints the message of the tag v<version>, which GitHub shows as the release's notes: the
 //   version's own in English, then what every version says about the platforms and about updating.
 // - document: writes what <version> publishes as `<stem>-<version>.notes.json`, for the clients that
@@ -32,12 +34,14 @@ import {
 	RELEASE_NOTES_SOURCE_LANGUAGE,
 } from '../packages/release-notes/src/release-note-format.ts';
 import { NOTES_LIMIT, closed, validVersion } from './release-feed.mjs';
-import { compareVersions } from './release-version.mjs';
+import { compareVersions, cutDay } from './release-version.mjs';
 
 const repository = fileURLToPath(new URL('..', import.meta.url));
 const packageFolder = 'packages/release-notes';
 const versionsFolder = `${packageFolder}/versions`;
 const factsFile = 'release.json';
+/** The folder of the notes whose release has no number yet. */
+export const UPCOMING = 'next';
 // The versions before it were published in English alone.
 const firstInChinese = '0.1.0-beta.29';
 const documentVersions = 12;
@@ -50,6 +54,11 @@ const usage =
 	'       node scripts/release-notes.mjs document <version> <new file>';
 
 class UsageError extends Error {}
+
+/** The folder of the notes of `version`, or of UPCOMING. */
+export function notesFolder(version, root = repository) {
+	return path.join(root, ...versionsFolder.split('/'), version);
+}
 
 /** The release asset name of the notes a version publishes, one for all its platforms. */
 export function notesName(stem, version) {
@@ -79,11 +88,19 @@ function readJson(directory, name) {
 
 /** The rules the release.json of the folder `version` breaks. */
 function factsProblems(facts, version) {
-	if (!closed(facts, ['version', 'date', 'entries']))
-		return ['must have exactly the members version, date and entries'];
 	const problems = [];
-	if (facts.version !== version) problems.push(`is of version ${facts.version}, not its folder's`);
-	if (!isDay(facts.date)) problems.push('has a date that is not a day such as 2026-01-31');
+	if (version === UPCOMING) {
+		if (!closed(facts, ['entries']))
+			return ['must have the member entries alone; its version and date come with the release'];
+	} else {
+		if (!closed(facts, ['version', 'date', 'entries']))
+			return ['must have exactly the members version, date and entries'];
+		if (facts.version !== version)
+			problems.push(`is of version ${facts.version}, not its folder's`);
+		if (!isDay(facts.date)) problems.push('has a date that is not a day such as 2026-01-31');
+		else if (facts.date !== (cutDay(version) ?? facts.date))
+			problems.push(`is dated ${facts.date}, but its number says ${cutDay(version)}`);
+	}
 	const { entries } = facts;
 	if (!Array.isArray(entries) || entries.length < 1 || entries.length > limits.entries)
 		return [...problems, `must list 1 to ${limits.entries} entries`];
@@ -166,7 +183,7 @@ function wordsProblems(words, ids) {
 /** The languages `version` needs words in for every entry: all of them once it is `release`d. */
 function requiredLanguages(version, release) {
 	if (version === release) return ORCHBEE_LOCALES;
-	return compareVersions(version, firstInChinese) < 0
+	return version !== UPCOMING && compareVersions(version, firstInChinese) < 0
 		? [RELEASE_NOTES_SOURCE_LANGUAGE]
 		: [RELEASE_NOTES_SOURCE_LANGUAGE, 'zh-CN'];
 }
@@ -217,31 +234,34 @@ function readVersion(directory, version, release) {
 }
 
 /**
- * Every version with notes under `root`, oldest first, and every rule they break; with `release`,
- * also what keeps that version from being released.
+ * Every version with notes under `root`, oldest first, the `upcoming` one if there is any, and every
+ * rule they break; with `release`, also what keeps that one from being released.
  */
 export function readReleaseNotes({ root = repository, release } = {}) {
 	const folder = path.join(root, ...versionsFolder.split('/'));
 	const problems = [];
-	const versions = readdirSync(folder, { withFileTypes: true })
+	const names = readdirSync(folder, { withFileTypes: true })
 		.filter((entry) => {
-			const valid = entry.isDirectory() && validVersion(entry.name);
+			const valid = entry.isDirectory() && (entry.name === UPCOMING || validVersion(entry.name));
 			if (!valid) problems.push(`${versionsFolder}/${entry.name} is not the folder of a version`);
 			return valid;
 		})
-		.map(({ name }) => name)
+		.map(({ name }) => name);
+	const read = (version) => readVersion(path.join(folder, version), version, release);
+	const versions = names
+		.filter((name) => name !== UPCOMING)
 		.toSorted(compareVersions)
-		.map((version) => readVersion(path.join(folder, version), version, release));
-	problems.push(...versions.flatMap((version) => version.problems));
+		.map(read);
+	const upcoming = names.includes(UPCOMING) ? read(UPCOMING) : undefined;
+	problems.push(...versions.flatMap((version) => version.problems), ...(upcoming?.problems ?? []));
 	const dated = versions.filter(({ facts }) => facts !== undefined);
 	for (const [index, { facts, version }] of dated.entries())
 		if (index > 0 && facts.date < dated[index - 1].facts.date)
 			problems.push(
 				`${versionsFolder}/${version}/${factsFile} is dated ${facts.date}, before ${dated[index - 1].version}`,
 			);
-	if (release !== undefined && !versions.some(({ version }) => version === release))
-		problems.push(missingNotes(release));
-	return { versions, problems };
+	if (release !== undefined && !names.includes(release)) problems.push(missingNotes(release));
+	return { versions, upcoming, problems };
 }
 
 /** The sentence a version without notes stops with. */
@@ -251,7 +271,7 @@ export function missingNotes(version) {
 
 /** Whether `version` has release notes at all. */
 export function hasReleaseNotes(version, root = repository) {
-	return existsSync(path.join(root, ...versionsFolder.split('/'), version, factsFile));
+	return existsSync(path.join(notesFolder(version, root), factsFile));
 }
 
 /** `version` and the versions before it, newest first. Throws when it has no notes or any break a rule. */
@@ -360,13 +380,15 @@ function main(argv) {
 		process.stdout.write(`${file}: ${bytes.length} bytes\n`);
 	} else if (
 		command === 'check' &&
-		(argv.length === 1 || (argv.length === 3 && version === '--release' && validVersion(file)))
+		(argv.length === 1 ||
+			(argv.length === 3 && version === '--release' && (file === UPCOMING || validVersion(file))))
 	) {
-		const { versions, problems } = readReleaseNotes({ release: file });
+		const { versions, upcoming, problems } = readReleaseNotes({ release: file });
 		if (problems.length > 0) throw new Error(problems.join('\n'));
-		const { facts } = versions.find((each) => each.version === file) ?? versions.at(-1);
+		const newest = upcoming ?? versions.at(-1);
+		const shown = versions.find((each) => each.version === file) ?? newest;
 		process.stdout.write(
-			`Release notes of ${versions.length} versions are in order; ${facts.version} of ${facts.date} has ${facts.entries.length} entries${file === undefined ? '' : ' in every language'}.\n`,
+			`Release notes of ${versions.length} versions are in order; ${shown.version} has ${shown.facts.entries.length} entries${file === undefined ? '' : ' in every language'}.\n`,
 		);
 	} else throw new UsageError(usage);
 }

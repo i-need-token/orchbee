@@ -215,9 +215,9 @@ impl super::CliText {
                 "会话所在电脑以外的已保存机器；使用 'orchbee machine list' 查看"
             }
             (Locale::EnUs, ExpectedValue::ReleaseVersion) => {
-                "a release version such as 0.1.0-beta.30"
+                "a release version such as 2026.12.291530"
             }
-            (Locale::ZhCn, ExpectedValue::ReleaseVersion) => "发布版本号，例如 0.1.0-beta.30",
+            (Locale::ZhCn, ExpectedValue::ReleaseVersion) => "发布版本号，例如 2026.12.291530",
             (Locale::EnUs, ExpectedValue::ServerStopRequestId) => {
                 "a nonzero 32-character lowercase hexadecimal stop request ID"
             }

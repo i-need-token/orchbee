@@ -1,0 +1,16 @@
+{
+	"dated-versions": {
+		"title": "版本號改成日期",
+		"text": "版本號就是這個版本的製作時間：年、月，接著是日與時分連在一起，採用 UTC 時間。上一個版本是 0.1.0-beta.38。"
+	},
+	"fresh-windows": {
+		"title": "全新的 Windows 也能直接啟動",
+		"text": "不再需要 Microsoft 的 Visual C++ 執行階段程式庫。以前電腦上沒有它時，安裝程式會停住不動，或是 `orchbee` 一啟動就出錯結束。"
+	},
+	"ended-agent": {
+		"text": "代理程式在對話中自行結束後，按 Ctrl+C 就能回到它的終端機。"
+	},
+	"seen-exit": {
+		"text": "你看著代理程式結束時，不再另外提示它已結束。"
+	}
+}

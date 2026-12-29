@@ -48,7 +48,7 @@ adds a release-history entry here in the same change:
 After P0, Worker and Terminal Host negotiate a common wire-protocol generation and capability names
 in the handshake, and each attachment negotiates its frame-format generations. The wire-protocol
 generation current at the first automatic-update release grows only by capabilities the Host
-advertises; if it ever advances, it stays supported in every later 1.x release unless a security
+advertises; if it ever advances, it stays supported in every later release unless a security
 fix requires its removal. Every other generation follows the direction's compatibility window,
 which the registry's [`superseded` dates](../../connection/README.md#compatibility-window) start.
 Fixtures of a released generation are frozen: tests never change their expected bytes to admit a
