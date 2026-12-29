@@ -34,6 +34,8 @@ interface UseWorkbenchWebPagesOptions {
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	/** The saved machines' connections, where the window reads them. */
 	readonly machines: WorkbenchMachineConnections | undefined;
+	/** Whether the Session keeps pages of files. */
+	readonly opensFiles: boolean;
 	readonly platform: WorkbenchShortcutPlatform;
 	/** The Session's browser profiles, where it serves them. */
 	readonly profiles: WorkbenchWebPageProfiles | undefined;
@@ -110,6 +112,7 @@ export function useWorkbenchWebPages({
 	commands,
 	configuredCommandKeys,
 	machines,
+	opensFiles,
 	platform,
 	profiles,
 	projectWorkspaceRuntime,
@@ -221,6 +224,7 @@ export function useWorkbenchWebPages({
 						isCovered: slots.isCovered,
 						machines,
 						makeRoom: slots.makeRoom,
+						opensFiles,
 						pages: webPages,
 						platform,
 						profiles,
@@ -236,6 +240,7 @@ export function useWorkbenchWebPages({
 			commands,
 			dismissSandboxWarning,
 			machines,
+			opensFiles,
 			platform,
 			profiles,
 			ready,

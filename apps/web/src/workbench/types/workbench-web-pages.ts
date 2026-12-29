@@ -390,6 +390,8 @@ export interface WorkbenchWebPageHost {
 	 * person reaches for the page; nothing while the page is covered otherwise.
 	 */
 	readonly makeRoom: (contentId: string) => void;
+	/** Whether a page of this computer opens a file of it by its path or its address. */
+	readonly opensFiles: boolean;
 	readonly pages: WorkbenchWebPages;
 	/** The platform whose page keys the pages use. */
 	readonly platform: WorkbenchShortcutPlatform;
@@ -463,6 +465,10 @@ export interface WorkbenchWebPages {
 	readonly layout: (slots: readonly WorkbenchWebPageSlot[]) => void;
 	readonly listen: (listener: (event: WorkbenchWebPageEvent) => void) => () => void;
 	readonly navigate: (contentId: string, navigation: WorkbenchWebPageNavigation) => void;
+	/** Opens the file a page of this computer shows in the system's own program for it. */
+	readonly openFileOutside: (contentId: string) => void;
+	/** Whether the system's program for a file, by its address, shows the file rather than runs it. */
+	readonly opensFileOutside: (url: string) => boolean;
 	/** Has the person pick an element of a page, which takes the keyboard until the pick ends. */
 	readonly pick: (contentId: string) => void;
 	/** The number of an element picked in a page, made for the Agent of the terminal `presentationId`. */

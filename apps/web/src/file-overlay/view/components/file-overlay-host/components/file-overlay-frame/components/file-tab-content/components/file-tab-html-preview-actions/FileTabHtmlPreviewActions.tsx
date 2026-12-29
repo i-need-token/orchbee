@@ -5,6 +5,7 @@ import type { FileTabContents } from '../../../../../../../../../workspace-store
 import { useFileOverlayHostFocusRequest } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabMarkdownActions } from '../../hooks/useFileTabMarkdownActions';
 import { useFileTabMarkdownMenu } from '../../hooks/useFileTabMarkdownMenu';
+import { useFileTabOpenInBrowser } from '../../hooks/useFileTabOpenInBrowser';
 import { useFileTabViews } from '../../hooks/useFileTabViews';
 
 interface FileTabHtmlPreviewActionsProps {
@@ -15,8 +16,8 @@ interface FileTabHtmlPreviewActionsProps {
 }
 
 /**
- * What the active tab offers while it shows a page: the way back to its text and Refresh. It draws
- * nothing.
+ * What the active tab offers while it shows a page: the way back to its text, its web page and
+ * Refresh. It draws nothing.
  */
 export function FileTabHtmlPreviewActions({
 	contents,
@@ -24,6 +25,7 @@ export function FileTabHtmlPreviewActions({
 	tabId,
 }: FileTabHtmlPreviewActionsProps): ReactNode {
 	const focusRequest = useFileOverlayHostFocusRequest();
+	useFileTabOpenInBrowser(tabId);
 	useFileTabMarkdownActions({ refresh: handle === null ? undefined : handle.refresh }, 'html');
 	useFileTabMarkdownMenu();
 	useFileTabViews('html', 'preview', () => {

@@ -23,6 +23,17 @@ follows keeps that safe.
 A page may therefore send what it holds to servers on the web, as it may in a browser. It holds
 nothing of the person's beyond the files it names.
 
+## The file as a page of the browser
+
+What the frame cannot show, such as frames of its own files, storage that lasts or another local page
+behind a link, a real page can. Open in Browser, beside Preview | Code, in the tab's menu and in the
+Explorer's, opens a [Web page](../../../docs/GLOSSARY.md#product-scopes) at the file's `file:///`
+address where links open, or shows the one already open on that file and loads it again. It shows the
+file as it is on disk, without what a tab has not saved. It is there where Desktop shows the Session's
+pages, for the HTML files of this computer: a page's machine is where its file lies, and Desktop reads
+no files of another one. What such a page may reach is
+[Desktop's to decide](../../desktop/README.md#pages-of-files), and the preview stays as it is.
+
 ## A page that moves
 
 The page stays loaded as its tab moves between Panels and the floating window, or rests while another

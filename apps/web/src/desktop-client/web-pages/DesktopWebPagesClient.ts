@@ -1,5 +1,6 @@
 import {
 	DesktopWebPagesMainMessageSchema,
+	opensDesktopWebPageFileOutside,
 	type DesktopWebPagesMainMessage,
 	type DesktopWebPagesRendererMessage,
 } from '@orchbee/desktop-client-protocol';
@@ -249,6 +250,12 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 			type: 'desktop-web-page-navigation-requested',
 		});
 	};
+
+	readonly openFileOutside = (contentId: string): void => {
+		this.#send({ contentId, type: 'desktop-web-page-file-open-requested' });
+	};
+
+	readonly opensFileOutside = opensDesktopWebPageFileOutside;
 
 	readonly pick = (contentId: string): void => {
 		this.#send({ contentId, type: 'desktop-web-page-pick-requested' });

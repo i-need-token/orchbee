@@ -36,6 +36,7 @@ import { useWorkbenchFileBar } from './useWorkbenchFileBar';
 import { useWorkbenchFileBreadcrumbs } from './useWorkbenchFileBreadcrumbs';
 import type { WorkbenchFileTabRetarget } from './useWorkbenchFileContents';
 import { useWorkbenchFileEditors } from './useWorkbenchFileEditors';
+import { useWorkbenchFilePages } from './useWorkbenchFilePages';
 import { useWorkbenchFileLinks } from './useWorkbenchFileLinks';
 import { useWorkbenchFileOverlay } from './useWorkbenchFileOverlay';
 import { useWorkbenchFileSaves } from './useWorkbenchFileSaves';
@@ -94,6 +95,7 @@ export function useWorkbenchFileBarHost({
 	closeContent,
 	configuredCommandKeys,
 	openFileContent,
+	openFilePage,
 	updateFileContent,
 	desktopFileHost,
 	fileSessionPort,
@@ -478,10 +480,18 @@ export function useWorkbenchFileBarHost({
 	const leaveText = useMemoizedFn((...args: Parameters<typeof saveQuestion.leaveText>) =>
 		saveQuestion.leaveText(...args),
 	);
+	const filePages = useWorkbenchFilePages({
+		actionScope: view.actionScope,
+		fileOverlay,
+		machineOf,
+		openFilePage,
+		workspaceId,
+	});
 	const fileEditors = useWorkbenchFileEditors({
 		actionScope: view.actionScope,
 		contentsOf,
 		fileOverlay,
+		filePages,
 		leaveText,
 		quickInput,
 		tabMachine,

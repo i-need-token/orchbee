@@ -85,6 +85,10 @@ export const webPageMessages = defineMessages({
 	newWebPageFailed: message('webPages.new.failed'),
 	newWebPageTitle: message('webPages.new.title'),
 	openImageInNewTab: message('webPages.openImageInNewTab'),
+	openInBrowser: message(
+		'webPages.openInBrowser',
+		"Opens an HTML file as a page of Orchbee's own browser.",
+	),
 	openInSystemBrowser: message('webPages.openInSystemBrowser'),
 	openInSystemBrowserOnlyOn: message('webPages.openInSystemBrowser.onlyOn'),
 	openLinkInNewTab: message('webPages.openLinkInNewTab'),

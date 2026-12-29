@@ -83,6 +83,8 @@ interface WebPageAddressBarProps {
 	readonly onFind: () => void;
 	/** Opens the page's Profile menu, as `⋯`'s Profile row does; absent where the Session has none. */
 	readonly onProfileMenu: (() => void) | undefined;
+	/** Whether the field opens a file by its path or its address. */
+	readonly opensFiles: boolean;
 	/** The rows of the page's Panel, which end `⋯`. */
 	readonly panelMenu: WebPagePanelMenu;
 	/** The page's Profile button with its menu, at the field's end after its machine. */
@@ -120,6 +122,7 @@ export function WebPageAddressBar({
 	mark,
 	onFind,
 	onProfileMenu,
+	opensFiles,
 	panelMenu,
 	profileMenu,
 	start,
@@ -218,7 +221,7 @@ export function WebPageAddressBar({
 	};
 
 	const open = (): void => {
-		const resolved = resolveWebPageAddressInput(draft ?? shownUrl);
+		const resolved = resolveWebPageAddressInput(draft ?? shownUrl, opensFiles);
 		if (resolved.kind === 'empty') return;
 		if (resolved.kind === 'invalid') {
 			setInvalid(true);

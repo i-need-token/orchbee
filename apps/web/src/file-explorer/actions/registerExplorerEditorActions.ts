@@ -10,7 +10,7 @@ import {
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileExplorerMessages, workbenchMessages } from '@orchbee/i18n';
+import { fileExplorerMessages, webPageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import {
 	FILE_EXPLORER_ACTION_IDS,
@@ -29,10 +29,11 @@ const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
 const TREE_CHANGED: ActionResult<void> = { code: 'explorer-tree-changed', kind: 'blocked' };
 
-/** The Explorer's compare commands and Open With. */
+/** The Explorer's compare commands, Open With and Open in Browser. */
 type ExplorerEditorActionId = (typeof FILE_EXPLORER_ACTION_IDS)[
 	| 'compareSelected'
 	| 'compareWithSelected'
+	| 'openInBrowser'
 	| 'openWith'
 	| 'selectForCompare'];
 
@@ -64,8 +65,8 @@ function selectedItems({ model }: ShownTree): readonly ExplorerItem[] {
 }
 
 /**
- * The Explorer's compare commands and Open With, which act on one file, the focused row's, or on
- * exactly two selected ones, as VS Code's do. They stay out of Action search, as VS Code's command
+ * The Explorer's compare commands, Open With and Orchbee's own Open in Browser, which act on one file,
+ * the focused row's, or on exactly two selected ones, as VS Code's do. They stay out of Action search, as VS Code's command
  * palette leaves them out.
  */
 export function registerExplorerEditorActions({
@@ -133,6 +134,17 @@ export function registerExplorerEditorActions({
 			fileExplorerMessages.openWith,
 			focusedFile,
 			editors.openWith,
+		),
+		register(
+			FILE_EXPLORER_ACTION_IDS.openInBrowser,
+			webPageMessages.openInBrowser,
+			(shown) => {
+				const file = focusedFile(shown);
+				return file !== null && session !== null && editors.opensInBrowser(session, file)
+					? file
+					: null;
+			},
+			editors.openInBrowser,
 		),
 		// VS Code parity: selectForCompare.
 		register(

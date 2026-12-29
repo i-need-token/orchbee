@@ -17,6 +17,7 @@ import {
 	type WorkbenchWebPageInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchWebPageState, WorkbenchWebPages } from '../types/workbench-web-pages';
+import { webPageFilePath } from './webPageFilePath';
 import { webPageOnlyReachableOnItsMachine } from './webPageOnlyReachableOnItsMachine';
 
 interface RegisterWebPageActionsOptions {
@@ -140,8 +141,9 @@ const EXECUTION = {
 /**
  * A page's commands. On its address: Open in System Browser, as VS Code's Simple Browser offers it,
  * unavailable for a page on another machine whose address is that machine's loopback, which this
- * computer's browser would not reach; and Copy URL, which copies the whole address. A blank page has
- * neither. Where Desktop runs the page: back, forward, reload, stop, zoom and DevTools, each while
+ * computer's browser would not reach; for a page that shows a file, it opens the file in the system's
+ * own program for it, where that shows the file and does not run it; and Copy URL, which copies the
+ * whole address. A blank page has neither. Where Desktop runs the page: back, forward, reload, stop, zoom and DevTools, each while
  * the page can do it, and Close Debug Connection, offered only while the connection is open.
  */
 export function registerWebPageActions({
@@ -170,6 +172,9 @@ export function registerWebPageActions({
 					const shown = page(input.contentId);
 					const url = addressOf(input);
 					if (openExternal === undefined || shown === null || url === null) return HIDDEN;
+					if (webPageFilePath(url) !== null && webPages?.opensFileOutside(url) !== true) {
+						return HIDDEN;
+					}
 					return webPageOnlyReachableOnItsMachine({ machine: shown.machine, url })
 						? DISABLED
 						: ENABLED;
@@ -179,7 +184,8 @@ export function registerWebPageActions({
 						const url = addressOf(input);
 						if (url === null || openExternal === undefined) return SCOPE_CHANGED;
 						context.markCommitted();
-						openExternal(url);
+						if (webPageFilePath(url) === null) openExternal(url);
+						else webPages?.openFileOutside(input.contentId);
 						return COMPLETED;
 					},
 				},

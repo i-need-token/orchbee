@@ -19,7 +19,7 @@ import type {
 import type { WorkbenchWebContents } from '../types/workbench-web-contents';
 import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
-import { FloatingPageOpener, type OpenTerminalPage } from './FloatingPageOpener';
+import { FloatingPageOpener, type OpenFilePage, type OpenTerminalPage } from './FloatingPageOpener';
 import { isLocalWebAddress } from './isLocalWebAddress';
 
 interface UseWorkbenchWebLinksOptions {
@@ -38,6 +38,8 @@ interface UseWorkbenchWebLinksOptions {
 }
 
 interface WorkbenchWebLinks {
+	/** Opens a file as a page of the shown Workspace; null where the window opens no files as pages. */
+	readonly openFile: OpenFilePage | null;
 	/**
 	 * Opens an address a terminal links to or serves as a page of the shown Workspace, whatever Open
 	 * links says; null where the window opens no pages.
@@ -169,5 +171,9 @@ export function useWorkbenchWebLinks({
 		() => (opensPages ? { open, otherWay } : undefined),
 		[open, opensPages, otherWay],
 	);
-	return { openPage: opener?.openLinked ?? null, terminalWebLinks };
+	return {
+		openFile: webContents?.opensFiles === true ? (opener?.openFile ?? null) : null,
+		openPage: opener?.openLinked ?? null,
+		terminalWebLinks,
+	};
 }

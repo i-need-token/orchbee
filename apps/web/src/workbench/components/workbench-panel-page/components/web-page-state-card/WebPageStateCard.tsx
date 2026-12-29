@@ -7,6 +7,7 @@ import type {
 	WorkbenchWebPageCard,
 	WorkbenchWebPageHost,
 } from '../../../../types/workbench-web-pages';
+import { webPageFilePath } from '../../../../web-pages/webPageFilePath';
 import { WebPageCard } from '../../../web-page-card/WebPageCard';
 import { describeWebPageSite } from '../../describeWebPageSite';
 import { webPageMachineMenu } from '../../webPageMachineMenu';
@@ -44,6 +45,7 @@ const LOAD_FAILURES: Readonly<Record<string, MessageDescriptor>> = {
 	ERR_CONNECTION_RESET: webPageMessages.cardUnreachable,
 	ERR_CONNECTION_TIMED_OUT: webPageMessages.cardTimedOut,
 	ERR_EMPTY_RESPONSE: webPageMessages.cardNotResponding,
+	ERR_FILE_NOT_FOUND: webPageMessages.cardNotFound,
 	ERR_INTERNET_DISCONNECTED: webPageMessages.cardOffline,
 	ERR_NAME_NOT_RESOLVED: webPageMessages.cardNotFound,
 	// What Chromium reports of every address a page's machine could not connect to.
@@ -61,10 +63,11 @@ const UNANSWERED: ReadonlySet<MessageDescriptor | undefined> = new Set([
 	webPageMessages.cardUnreachable,
 ]);
 
+/** The host an address names, or the path of the file it is of. */
 function hostOf(url: string | null): string {
 	if (url === null) return '';
 	try {
-		return new URL(url).hostname;
+		return webPageFilePath(url) ?? new URL(url).hostname;
 	} catch {
 		return url;
 	}

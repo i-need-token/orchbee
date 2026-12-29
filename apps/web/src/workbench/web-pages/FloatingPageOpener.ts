@@ -25,10 +25,24 @@ interface WorkbenchTerminalPage {
 	readonly url: string;
 }
 
+type OpeningContext = Pick<ActionExecutionContext, 'markCommitted' | 'signal'>;
+
 /** Shows a person the page of an address a terminal links to or serves. */
 export type OpenTerminalPage = (
-	context: Pick<ActionExecutionContext, 'markCommitted' | 'signal'>,
+	context: OpeningContext,
 	page: WorkbenchTerminalPage,
+) => Promise<ActionResult<void>>;
+
+/** A file's address, on the machine that holds the file. */
+interface WorkbenchFilePage {
+	readonly machine: string;
+	readonly url: string;
+}
+
+/** Shows a person the page of a file, which loads the file again where it is open already. */
+export type OpenFilePage = (
+	context: OpeningContext,
+	page: WorkbenchFilePage,
 ) => Promise<ActionResult<void>>;
 
 interface FloatingPageOpenerOptions {
@@ -36,7 +50,7 @@ interface FloatingPageOpenerOptions {
 	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect'>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	readonly webContents: Pick<WorkbenchWebContents, 'open'>;
-	readonly webPages: Pick<WorkbenchWebPages, 'getSnapshot'>;
+	readonly webPages: Pick<WorkbenchWebPages, 'getSnapshot' | 'navigate'>;
 }
 
 type PanelTarget = Extract<WorkbenchClientTarget, { readonly kind: 'panel' }>;
@@ -70,8 +84,8 @@ function panelWithKeys(runtime: WorkbenchProjectWorkspaceRuntime): PanelTarget |
 }
 
 /**
- * Opens pages in the shown Workspace's floating window. An address a person opens from a terminal
- * comes up in a new Tab there, the window large, or, where the Workspace has a page of that address on
+ * Opens pages in the shown Workspace's floating window. An address a person opens from a terminal, or a
+ * file they open as a page, comes up in a new Tab there, the window large, or, where the Workspace has a page of that address on
  * that machine already, docked or floating, as that page. The page has the keys, and as it closes with
  * them they go back to the Panel that had them before, not to another Tab the window holds. A page
  * another Client asks for only joins the window, which stays as it is and leaves the keys where they are.
@@ -90,20 +104,34 @@ export class FloatingPageOpener {
 		this.stopWaiting = null;
 	};
 
+	public readonly openFile: OpenFilePage = (context, page) => this.open(context, page, true);
+
 	public readonly openLinked: OpenTerminalPage = async (
 		context,
 		{ machine, presentationId, url: written },
 	) => {
+		const url = webPageHref(written);
+		if (url === null) return REFUSED;
+		const opener = { kind: 'terminal', presentationId } as const;
+		return this.open(context, { machine, opener, url }, false);
+	};
+
+	/** Opens an address, or shows the page that has it, which loads it again with `reloads`. */
+	private async open(
+		context: OpeningContext,
+		{ machine, opener, url }: Pick<WorkbenchRequestedPage, 'machine' | 'opener' | 'url'>,
+		reloads: boolean,
+	): Promise<ActionResult<void>> {
 		const { beginTerminalHandover, floatingWindows, runtime, webContents, webPages } = this.options;
 		const workspaceId = shownWorkspace(runtime);
-		const url = webPageHref(written);
 		if (workspaceId === null) return SCOPE_CHANGED;
-		if (url === null) return REFUSED;
 		const before = { handover: beginTerminalHandover(), panel: panelWithKeys(runtime) };
 		const standing = findWorkbenchWebPageAt(runtime, webPages, { machine, url, workspaceId });
 		if (standing !== null) {
 			context.markCommitted();
-			this.show({ ...standing, contentId: standing.content.contentId }, workspaceId, before);
+			const { contentId } = standing.content;
+			if (reloads) webPages.navigate(contentId, { kind: 'reload' });
+			this.show({ ...standing, contentId }, workspaceId, before);
 			return COMPLETED;
 		}
 		const release = floatingWindows.expect();
@@ -112,7 +140,7 @@ export class FloatingPageOpener {
 			opened = await webContents.open(context, {
 				destination: { kind: 'float' },
 				machine,
-				opener: { kind: 'terminal', presentationId },
+				opener,
 				profile: { kind: 'default' },
 				url,
 				workspaceId,
@@ -125,7 +153,7 @@ export class FloatingPageOpener {
 		const wanted = !context.signal.aborted && shownWorkspace(runtime) === workspaceId;
 		if (wanted && opened.value !== undefined) this.show(opened.value, workspaceId, before);
 		return COMPLETED;
-	};
+	}
 
 	/** The content of the page another Client asks this window for; null where it cannot open. */
 	public readonly openRequested = async (page: WorkbenchRequestedPage): Promise<string | null> => {

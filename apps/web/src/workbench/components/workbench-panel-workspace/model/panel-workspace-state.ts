@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { webPageFilePath } from '../../../web-pages/webPageFilePath';
 import type {
 	PanelContent,
 	PanelLayoutNode,
@@ -511,13 +512,16 @@ export function panelContentNoticeTitle(content: PanelContent): string {
 
 /**
  * A page's address as its names and cards write it, as a browser names a page without a title: no
- * scheme, query or fragment, so that a narrow Tab still shows the site.
+ * scheme, query or fragment, so that a narrow Tab still shows the site; a file's is its path.
  */
 export function webPageAddress(url: string): string {
-	return url
-		.replace(/^https?:\/\//u, '')
-		.replace(/[?#].*$/su, '')
-		.replace(/^([^/]+)\/$/u, '$1');
+	return (
+		webPageFilePath(url) ??
+		url
+			.replace(/^https?:\/\//u, '')
+			.replace(/[?#].*$/su, '')
+			.replace(/^([^/]+)\/$/u, '$1')
+	);
 }
 
 /** The terminal a Panel holds with its child terminals; null while it holds a file or a page. */

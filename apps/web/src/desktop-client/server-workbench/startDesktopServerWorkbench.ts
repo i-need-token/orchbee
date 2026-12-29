@@ -598,6 +598,7 @@ async function run(
 		workspaceIdle: serverSessionServes(bootstrap.negotiatedCapabilities, 'read-busy-terminals'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
 		webPageCommands: carriesWebPages,
+		localPages: serverSessionServes(bootstrap.negotiatedCapabilities, 'open-local-pages'),
 		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),
 		navigationIcons: serverSessionServes(bootstrap.negotiatedCapabilities, 'keep-navigation-icons'),
 		showsUsage: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-usage'),

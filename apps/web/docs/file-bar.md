@@ -610,6 +610,7 @@ Beyond those:
   the Actions behind it do, and the next file of that kind opens in the view last chosen. What else
   names an editor keeps to it and changes no choice: Open With…, a place in the text, such as a
   search result or a terminal link with a line, and a new file. VS Code shows no HTML file as a page.
+  Open in Browser opens one [in Orchbee's browser](html-preview.md#the-file-as-a-page-of-the-browser).
   Where a row or a Panel's title bar has no room for the two words, one button names the other view,
   and where it has none for that either, both are rows of the ⋯ there.
 - MP4, M4V, MOV, MKV and WebM videos and PDF files show in a preview, where VS Code has one for fewer

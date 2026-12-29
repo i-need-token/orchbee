@@ -70,6 +70,7 @@ export const zhCNWebPagesMessages = {
 	'webPages.new.failed': '无法打开网页',
 	'webPages.new.title': '新网页',
 	'webPages.openImageInNewTab': '在新标签页中打开图片',
+	'webPages.openInBrowser': '在浏览器中打开',
 	'webPages.openInSystemBrowser': '在系统浏览器中打开',
 	'webPages.openInSystemBrowser.onlyOn': '只能在 {machine} 上访问',
 	'webPages.openLinkInNewTab': '在新标签页中打开链接',

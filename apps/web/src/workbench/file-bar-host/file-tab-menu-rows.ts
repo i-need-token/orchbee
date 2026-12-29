@@ -1,4 +1,9 @@
-import { fileExplorerMessages, fileOverlayMessages, fileSearchMessages } from '@orchbee/i18n';
+import {
+	fileExplorerMessages,
+	fileOverlayMessages,
+	fileSearchMessages,
+	webPageMessages,
+} from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
@@ -14,8 +19,16 @@ interface FileTabMenuRow {
 	readonly item: FileOverlayMenuItem;
 }
 
-/** Where a file is, which VS Code's tab menu copies and shows. */
-const PATH_ROWS: readonly FileTabMenuRow[] = [
+/** An HTML file as a web page, then where a file is, which VS Code's tab menu copies and shows. */
+const FILE_ROWS: readonly FileTabMenuRow[] = [
+	{
+		icon: 'globe',
+		item: {
+			actionId: WORKBENCH_ACTION_IDS.openFileOverlayTabInBrowser,
+			label: webPageMessages.openInBrowser,
+			target: 'tab',
+		},
+	},
 	{
 		icon: 'copy',
 		item: {
@@ -127,7 +140,7 @@ function commandsOf(
 export function buildPanelFileTabRows(
 	options: FileOverlayMenuOptions,
 ): readonly WorkbenchActionMenuCommand[] {
-	return commandsOf(PATH_ROWS, options);
+	return commandsOf(FILE_ROWS, options);
 }
 
 /**
@@ -138,7 +151,7 @@ export function buildOwnViewTabRows(
 	options: FileOverlayMenuOptions,
 ): readonly WorkbenchActionMenuCommand[] {
 	const keep = commandsOf(KEEP_ROWS, options).filter(({ disabled }) => disabled !== true);
-	return [...keep, ...commandsOf(SAVE_ROWS, options), ...commandsOf(PATH_ROWS, options)];
+	return [...keep, ...commandsOf(SAVE_ROWS, options), ...commandsOf(FILE_ROWS, options)];
 }
 
 /** The menu of the blank space of a floating window's row that holds only this window's own views. */

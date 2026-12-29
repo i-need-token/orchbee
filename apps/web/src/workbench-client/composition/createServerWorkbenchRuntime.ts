@@ -263,6 +263,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * with them the checked paste that carries a page's text into an Agent at work.
 	 */
 	readonly webPageCommands?: boolean | undefined;
+	/** Whether those pages show files too, as the answer lists `workbench-local-pages`. */
+	readonly localPages?: boolean | undefined;
 	/**
 	 * Whether the Session lists what runs in its terminals and keeps the page that shows it, as its
 	 * handshake answer lists `workbench-processes`.
@@ -366,6 +368,7 @@ export function createServerWorkbenchRuntime({
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
 	webPageCommands = false,
+	localPages = false,
 	showsProcesses = false,
 	navigationIcons = false,
 	showsUsage = false,
@@ -582,6 +585,7 @@ export function createServerWorkbenchRuntime({
 		worktreesPath,
 		worktreeRemovalFacts,
 		pagesConfirmingLeave,
+		localPages,
 		processes,
 		navigationIcons: navigationIconChoices,
 		usage: showsUsage ? new ServerUsage(session) : undefined,

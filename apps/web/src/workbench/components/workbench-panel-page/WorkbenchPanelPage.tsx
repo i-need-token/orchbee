@@ -13,6 +13,7 @@ import type {
 	WorkbenchWebPageSlotRegistration,
 } from '../../types/workbench-web-pages';
 import { matchWebPageKey } from '../../web-pages/web-page-shortcuts';
+import { webPageFilePath } from '../../web-pages/webPageFilePath';
 import {
 	WebPageAddressBar,
 	type WebPageMenuLeaving,
@@ -93,7 +94,7 @@ export function WorkbenchPanelPage({
 	covered,
 	end,
 	host,
-	machineMenu,
+	machineMenu: pageMachineMenu,
 	mark,
 	offer,
 	onClose,
@@ -128,6 +129,8 @@ export function WorkbenchPanelPage({
 	const url = state?.url ?? content.url;
 	// The machine names a site only for a page whose `localhost` is not this computer's.
 	const machine = content.machine === 'local' ? undefined : mark?.name;
+	// A file is on its machine alone, so a page that shows one stays there.
+	const machineMenu = url !== null && webPageFilePath(url) !== null ? undefined : pageMachineMenu;
 
 	const onCommand = useMemoizedFn((command: 'find' | 'focus-address') => {
 		if (command === 'focus-address') {
@@ -309,6 +312,7 @@ export function WorkbenchPanelPage({
 				host={host}
 				mark={mark}
 				machineMenu={machineMenu}
+				opensFiles={host.opensFiles && content.machine === 'local'}
 				panelMenu={panelMenu}
 				profileMenu={profileMenu}
 				start={start}

@@ -50,7 +50,7 @@ export interface WorkbenchWebContentOpen {
 	readonly machine: string;
 	readonly opener?: WorkbenchWebContentOpener | undefined;
 	readonly profile: WorkbenchWebContentProfileChoice;
-	/** None for a new blank page. */
+	/** An address of the web, or a file's; none for a new blank page. */
 	readonly url?: string | undefined;
 	readonly workspaceId: string;
 }
@@ -115,6 +115,8 @@ export interface WorkbenchWebContents {
 		context: WebContentsContext,
 		request: WorkbenchWebContentOpen,
 	) => Promise<ActionResult<WorkbenchWebContentOpened>>;
+	/** Whether the Session keeps a page whose address is a file's. */
+	readonly opensFiles: boolean;
 	readonly profiles: WorkbenchBrowserProfiles;
 	/**
 	 * Opens a page's address again on another machine, `local` or a saved one, in a new instance. A

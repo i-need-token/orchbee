@@ -233,6 +233,8 @@ async function createHarness() {
 			},
 			compareWithChosen: () => null,
 			hasChosen: () => chosen,
+			openInBrowser: () => Promise.reject(new Error('The menu asked for a web page.')),
+			opensInBrowser: () => false,
 			openWith: () => Promise.reject(new Error('The menu asked for an editor.')),
 		},
 		scope,

@@ -2,6 +2,7 @@ import {
 	fileExplorerMessages,
 	gitGraphMessages,
 	markdownPreviewMessages,
+	webPageMessages,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
@@ -19,8 +20,8 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
  * `filesExplorer.findInFolder`, `rename` is `renameFile`, `delete`
  * is `moveFileToTrash`, `delete-permanently` is `deleteFile` and `reveal-in-os` is
- * `revealFileInOS`. `insert-paths`, Insert Path into Terminal, and `show-in-git-graph` are Orchbee's
- * own.
+ * `revealFileInOS`. `insert-paths`, Insert Path into Terminal, `open-in-browser` and
+ * `show-in-git-graph` are Orchbee's own.
  */
 export type ExplorerMenuCommand =
 	| 'compare-selected'
@@ -36,6 +37,7 @@ export type ExplorerMenuCommand =
 	| 'insert-paths'
 	| 'new-file'
 	| 'new-folder'
+	| 'open-in-browser'
 	| 'open-in-terminal'
 	| 'open-preview'
 	| 'open-timeline'
@@ -92,6 +94,10 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.newFolder,
 		title: fileExplorerMessages.newFolder,
 	},
+	'open-in-browser': {
+		actionId: FILE_EXPLORER_ACTION_IDS.openInBrowser,
+		title: webPageMessages.openInBrowser,
+	},
 	'open-in-terminal': {
 		actionId: FILE_EXPLORER_ACTION_IDS.openInTerminal,
 		title: fileExplorerMessages.openInTerminal,
@@ -139,7 +145,8 @@ export const EXPLORER_MENU_COMMANDS = {
  * item and Paste for a folder or the root; Download in a Desktop window of another machine;
  * Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
- * VS Code's terminal commands in their group, and Show in Git Graph Open Timeline. With `alternative`, Alt held as the menu opens, or
+ * VS Code's terminal commands in their group, Open in Browser for an HTML file Open With, and Show in
+ * Git Graph Open Timeline. With `alternative`, Alt held as the menu opens, or
  * Shift off a Mac, Delete gives its place to Delete Permanently, VS Code's alternative command.
  */
 export function explorerMenu(
@@ -149,7 +156,14 @@ export function explorerMenu(
 	const terminal: readonly ExplorerMenuCommand[] = ['open-in-terminal', 'insert-paths'];
 	const navigation: readonly ExplorerMenuCommand[] =
 		target === 'file'
-			? ['open-preview', 'open-to-side', 'open-with', 'reveal-in-os', ...terminal]
+			? [
+					'open-preview',
+					'open-to-side',
+					'open-with',
+					'open-in-browser',
+					'reveal-in-os',
+					...terminal,
+				]
 			: ['new-file', 'new-folder', 'reveal-in-os', ...terminal];
 	const cutCopyPaste: Readonly<Record<ExplorerMenuTarget, readonly ExplorerMenuCommand[]>> = {
 		file: ['cut', 'copy'],

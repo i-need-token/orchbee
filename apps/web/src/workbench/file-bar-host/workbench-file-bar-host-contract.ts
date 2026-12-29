@@ -61,6 +61,7 @@ import type {
 import type { WorkbenchFileBarLayoutPlace, WorkbenchFileBarView } from './useWorkbenchFileBar';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { WorkbenchScopedShortcutEntry } from './workbench-scoped-shortcuts';
+import type { OpenFilePage } from '../web-pages/FloatingPageOpener';
 import type { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import type { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 
@@ -71,6 +72,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly areaCommands: boolean;
 	/** Opens a file content in a Panel, where the authority serves the Area commands. */
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
+	/** Shows a file as a web page; null where the window opens no files as pages. */
+	readonly openFilePage: OpenFilePage | null;
 	/**
 	 * Closes a Panel's content as this window's own Close does, where a file content goes with the
 	 * tab this window let go of.

@@ -193,6 +193,7 @@ import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
 import { useWebPageOpening } from './web-pages/useWebPageOpening';
 import { useWebPagesSandboxed } from './web-pages/useWebPagesSandboxed';
 import { useWorkbenchWebLinks } from './web-pages/useWorkbenchWebLinks';
+import { webPageFilePath } from './web-pages/webPageFilePath';
 import { useWorkbenchWebPageReferences } from './web-pages/useWorkbenchWebPageReferences';
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
@@ -591,11 +592,22 @@ export function Workbench({
 	const useFileBarView: (options: WorkbenchFileBarHostOptions) => WorkbenchFileBarHostView | null =
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const nameWebPages = useWebPageNames(projectWorkspaceRuntime, webPages);
+	const webLinks = useWorkbenchWebLinks({
+		beginTerminalHandover: view.beginTerminalHandover,
+		floatingWindows: view.floatingWindows,
+		openExternal,
+		otherMachines,
+		projectWorkspaceRuntime,
+		userSettings,
+		webContents: authority.webContents,
+		webPages: webPages ?? null,
+	});
 	const fileBarView = useFileBarView({
 		actionRuntime,
 		areaCommands: authority.areaCommands === true,
 		closeContent: view.authority.close,
 		openFileContent: authority.openFileContent,
+		openFilePage: webLinks.openFile,
 		updateFileContent: authority.updateFileContent,
 		configuredCommandKeys: configuredCommandKeys.keys,
 		desktopFileHost,
@@ -743,16 +755,6 @@ export function Workbench({
 			? null
 			: view.areaLayout.floatingDock(floatingContext.terminalContextId);
 	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
-	const webLinks = useWorkbenchWebLinks({
-		beginTerminalHandover: view.beginTerminalHandover,
-		floatingWindows,
-		openExternal,
-		otherMachines,
-		projectWorkspaceRuntime,
-		userSettings,
-		webContents: authority.webContents,
-		webPages: webPages ?? null,
-	});
 	useWorkbenchWindowView({
 		fileBarShown,
 		fileBarView: fileBarContent?.activeView ?? null,
@@ -1084,6 +1086,7 @@ export function Workbench({
 		commands: webPageCommands,
 		configuredCommandKeys: configuredCommandKeys.keys,
 		machines: otherMachines?.connections,
+		opensFiles: authority.webContents?.opensFiles === true,
 		platform: shortcutPlatform,
 		profiles: webPageProfiles,
 		projectWorkspaceRuntime,
@@ -1198,7 +1201,7 @@ export function Workbench({
 						? machineMenu?.({ kind: 'tab', tabId, terminalContextId })
 						: undefined;
 				const pageMachine =
-					page === null || !pagesChangeMachine
+					page === null || !pagesChangeMachine || webPageFilePath(page.url ?? '') !== null
 						? undefined
 						: machineMenu?.({ contentId: page.contentId, kind: 'page', machine: page.machine });
 				const pageProfile =

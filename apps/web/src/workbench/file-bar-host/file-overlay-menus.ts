@@ -10,6 +10,7 @@ import {
 	fileOverlayMessages,
 	fileSearchMessages,
 	markdownPreviewMessages,
+	webPageMessages,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
@@ -36,6 +37,7 @@ type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabPath
 	| typeof WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath
 	| typeof WORKBENCH_ACTION_IDS.keepFileOverlayTab
+	| typeof WORKBENCH_ACTION_IDS.openFileOverlayTabInBrowser
 	| typeof WORKBENCH_ACTION_IDS.openFileOverlayTabPreview
 	| typeof WORKBENCH_ACTION_IDS.pinFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.reopenFileOverlayTabWith
@@ -182,6 +184,12 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.reopenFileOverlayTabWith,
 				label: fileOverlayMessages.reopenWith,
+				target: 'tab',
+			},
+			{
+				actionId: WORKBENCH_ACTION_IDS.openFileOverlayTabInBrowser,
+				label: webPageMessages.openInBrowser,
+				singleOnly: true,
 				target: 'tab',
 			},
 		],

@@ -1,6 +1,7 @@
 import { webPageMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { WorkbenchWebPagePicked } from '../types/workbench-web-pages';
+import { webPageFilePath } from './webPageFilePath';
 
 /** What a reference names its page by, besides the page's address. */
 interface WebPageReferencePage {
@@ -14,8 +15,13 @@ interface WebPageReferencePage {
 /** What would end the line or press a key of its own in an Agent's input. */
 const UNTYPED = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+/gu;
 
-/** A page's address without its scheme, and a site's root without its lone `/`, as the CLI names it. */
+/**
+ * A page's address without its scheme, and a site's root without its lone `/`, as the CLI names it; a
+ * file's as its path.
+ */
 function shortAddress(address: string): string {
+	const path = webPageFilePath(address);
+	if (path !== null) return path;
 	const rest = address.replace(/^https?:\/\//u, '');
 	const slash = rest.indexOf('/');
 	return slash === rest.length - 1 ? rest.slice(0, slash) : rest;

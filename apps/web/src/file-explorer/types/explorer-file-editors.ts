@@ -32,6 +32,14 @@ export interface ExplorerFileEditors {
 	) => Promise<ActionResult<void>> | null;
 	/** Whether a file is chosen that this one can compare with: one of the Workspace, on its machine. */
 	readonly hasChosen: (place: ExplorerFilesPlace, resource: FileResource) => boolean;
+	/** Open in Browser: shows an HTML file as a web page. */
+	readonly openInBrowser: (
+		context: ActionExecutionContext,
+		place: ExplorerFilesPlace,
+		resource: FileResource,
+	) => Promise<ActionResult<void>>;
+	/** Whether the window shows a file as a web page: an HTML file on a machine whose files it loads. */
+	readonly opensInBrowser: (place: ExplorerFilesPlace, resource: FileResource) => boolean;
 	/** Open With: asks which editor to open a file in, and opens it there. */
 	readonly openWith: (
 		context: ActionExecutionContext,

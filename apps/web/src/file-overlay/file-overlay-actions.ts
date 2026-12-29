@@ -105,6 +105,14 @@ export const FILE_OVERLAY_MARKDOWN_ACTION_IDS = {
 } as const;
 
 /**
+ * Open in Browser on the tab of an HTML file, which the Workbench registers while the window opens files
+ * as web pages.
+ */
+export const FILE_OVERLAY_PAGE_ACTION_IDS = {
+	openInBrowser: 'file-overlay.tab.open-in-browser',
+} as const;
+
+/**
  * VS Code's image preview commands, which exist while the overlay's active tab shows an image, or an
  * SVG's text.
  */

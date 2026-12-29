@@ -24,6 +24,8 @@ interface UseWorkbenchFileEditorsOptions {
 		WorkbenchFileOverlayView,
 		'openFile' | 'typedRuntime' | 'workspaceTabs'
 	>;
+	/** Open in Browser, which shows a file as a web page. */
+	readonly filePages: Pick<FileBarFileEditors, 'openInBrowser' | 'opensInBrowser'>;
 	/** Asks about a file's unsaved text before an editor without it shows the file; whether it may. */
 	readonly leaveText: (
 		workspaceId: string,
@@ -62,6 +64,7 @@ export function useWorkbenchFileEditors({
 	actionScope,
 	contentsOf,
 	fileOverlay,
+	filePages,
 	leaveText,
 	quickInput,
 	tabMachine,
@@ -248,6 +251,7 @@ export function useWorkbenchFileEditors({
 			hasChosen: (place, resource) =>
 				comparisons.chosen(place.workspaceId, compared(place, resource)) !== null,
 			openWith,
+			...filePages,
 		};
-	}, [actionScope, comparisons, openWith, tabMachine]);
+	}, [actionScope, comparisons, filePages, openWith, tabMachine]);
 }

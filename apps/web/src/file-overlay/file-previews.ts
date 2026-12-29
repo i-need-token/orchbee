@@ -35,6 +35,11 @@ export function filePreviewOf(path: string): FilePreview | null {
 	return media === PDF_MIME_TYPE ? 'pdf-preview' : 'video-preview';
 }
 
+/** Whether a file is an HTML page by its name, which opens as a web page too. */
+export function isWebPageFile(path: string): boolean {
+	return /\.(?:html?|xhtml)$/iu.test(path);
+}
+
 /** Whether a preview is drawn from its file's text. */
 export function isFileTextPreview(preview: string | null | undefined): preview is FileTextPreview {
 	return preview === 'html-preview' || preview === 'markdown-preview';

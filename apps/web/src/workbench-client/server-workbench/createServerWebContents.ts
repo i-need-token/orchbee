@@ -16,6 +16,11 @@ import { submitServerMachineChange } from './submitServerMachineChange';
 
 type ServerBrowserProfiles = WorkbenchSnapshot['navigation']['browserProfiles'];
 
+/** The member of the request that carries an address: a file's has its own. */
+function addressMember(url: string) {
+	return url.startsWith('file:') ? { fileUrl: url } : { url };
+}
+
 /**
  * The Session's commands on web pages, said to the Server as `content.web.*`, and on its browser
  * profiles, as `browser-profile.*`, whose catalog each snapshot publishes.
@@ -23,6 +28,7 @@ type ServerBrowserProfiles = WorkbenchSnapshot['navigation']['browserProfiles'];
 export function createServerWebContents(
 	session: Pick<ServerWorkbenchSession, 'snapshot' | 'submit' | 'subscribe'>,
 	pagesConfirmingLeave: Pick<ServerPagesConfirmingLeave, 'watch'>,
+	opensFiles: boolean,
 ): WorkbenchWebContents {
 	return {
 		createProfile: async (context, { name }) =>
@@ -66,7 +72,7 @@ export function createServerWebContents(
 							profile,
 							workspaceId,
 							...(opener === undefined ? {} : { opener }),
-							...(url === undefined ? {} : { url }),
+							...(url === undefined ? {} : addressMember(url)),
 						}),
 					),
 				),
@@ -84,6 +90,7 @@ export function createServerWebContents(
 							}
 						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
 			),
+		opensFiles,
 		profiles: serverBrowserProfiles(session),
 		setMachine: async (context, { contentId, leaveConfirmed, machine }) =>
 			serverWorkbenchResult<void>(

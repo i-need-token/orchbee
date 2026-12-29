@@ -107,6 +107,8 @@ interface ServerWorkbenchAuthorityOptions {
 	 * confirmed it.
 	 */
 	readonly pagesConfirmingLeave?: Pick<ServerPagesConfirmingLeave, 'watch'> | undefined;
+	/** Whether those pages show files too, as the answer lists `workbench-local-pages`. */
+	readonly localPages?: boolean;
 	/** What runs in the Session's terminals, where the Session lists it. */
 	readonly processes?: WorkbenchProcesses | undefined;
 	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
@@ -427,6 +429,7 @@ export function createServerWorkbenchAuthority({
 	focusedWorkspaceId,
 	launchProfiles,
 	leave,
+	localPages = false,
 	machineHome = false,
 	machinePlacement = false,
 	pagesConfirmingLeave,
@@ -514,7 +517,7 @@ export function createServerWorkbenchAuthority({
 			: {}),
 		...(pagesConfirmingLeave === undefined
 			? {}
-			: { webContents: createServerWebContents(session, pagesConfirmingLeave) }),
+			: { webContents: createServerWebContents(session, pagesConfirmingLeave, localPages) }),
 		...(processes === undefined ? {} : { processes }),
 		...(navigationIcons === undefined ? {} : { navigationIcons }),
 		...(usage === undefined ? {} : { usage }),

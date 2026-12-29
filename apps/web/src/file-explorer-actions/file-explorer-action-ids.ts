@@ -19,6 +19,7 @@ export const FILE_EXPLORER_ACTION_IDS = {
 	insertPaths: 'file-explorer.paths.insert',
 	newFile: 'file-explorer.file.new',
 	newFolder: 'file-explorer.folder.new',
+	openInBrowser: 'file-explorer.file.open-in-browser',
 	openInTerminal: 'file-explorer.terminal.open',
 	openPreview: 'file-explorer.file.open-preview',
 	openTimeline: 'file-explorer.timeline.open',
@@ -50,6 +51,7 @@ export interface FileExplorerActionCatalog {
 	readonly [FILE_EXPLORER_ACTION_IDS.insertPaths]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.newFile]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.newFolder]: ActionSignature<void>;
+	readonly [FILE_EXPLORER_ACTION_IDS.openInBrowser]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.openInTerminal]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.openPreview]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.openTimeline]: ActionSignature<void>;

@@ -69,6 +69,7 @@ export const enUSWebPagesMessages = {
 	'webPages.new.failed': "Couldn't open the web page",
 	'webPages.new.title': 'New Web Page',
 	'webPages.openImageInNewTab': 'Open Image in New Tab',
+	'webPages.openInBrowser': 'Open in Browser',
 	'webPages.openInSystemBrowser': 'Open in System Browser',
 	'webPages.openInSystemBrowser.onlyOn': 'Only reachable on {machine}',
 	'webPages.openLinkInNewTab': 'Open Link in New Tab',
