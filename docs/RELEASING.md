@@ -232,7 +232,9 @@ Each platform row stages its cohort with `--artifact-stem orchbee` and writes `r
 token, such as `windows-x86_64`; a macOS row passes its token, since an Apple silicon Mac builds,
 signs, notarizes and packages the Intel row with Cargo's and Zig's `x86_64` targets. The Intel
 row's smoke test runs its files on an Intel Mac. A Windows
-directory holds `orchbee.exe` and its peers, both launchers and the pinned ConPTY bundle; a macOS
+directory holds `orchbee.exe` and its peers, both launchers and the pinned ConPTY bundle, and the
+tool refuses a program in it that loads a library of Microsoft's Visual C++ runtime, which Windows
+does not come with: `.cargo/config.toml` links the C runtime into every Windows program. A macOS
 directory holds `orchbee`, `orchbee-server`, `orchbee-worker` and `orchbee-terminal-host`, the
 adapter capsule and `cohort.json`, and the tool refuses a ConPTY bundle in it. Every directory also
 holds the File Bar's `orchbee-files` and `rg`, with `.exe` on Windows, and the `file-bar.json` that

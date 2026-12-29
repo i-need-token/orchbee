@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { RIPGREP_NOTICES, ripgrepDigest, ripgrepFileName } from './ripgrep.mjs';
 import { verifiedCapsuleDigest } from './stage-local-runtime.mjs';
 import { NOTICES_FILE, RUST_LIBRARY_NOTICES } from './third-party-notices.mjs';
+import { loadedLibraries } from './windows-libraries.mjs';
 import { verifyConptyBundle } from '../apps/terminal-host/scripts/windows-conpty.mjs';
 
 // Each cohort role's key in `cohort.json` and the suffix its file adds to the environment stem.
@@ -48,6 +49,8 @@ const maximumFile = 512 * 1024 * 1024;
 const maximumTotal = 2 * 1024 * 1024 * 1024;
 // The updater reads at most 1 MiB of manifest; this bound never shrinks.
 const maximumManifest = 1024 * 1024;
+// The libraries Microsoft's Visual C++ Redistributable installs. Windows does not come with them.
+const visualCppLibrary = /^(?:concrt|mfc|msvcp|vccorlib|vcomp|vcruntime)140/iu;
 const frames = ['obkg', 'obpb', 'obrw', 'obtf'];
 // Each component names its files and every generation registry contract they encode or decode.
 const components = [
@@ -317,6 +320,14 @@ export function packageRelease(
 		for (const launcher of [`${stem}-launcher.exe`, `${stem}-desktop-launcher.exe`])
 			if (!files.some((entry) => entry.path === launcher)) throw new Error(`Missing ${launcher}`);
 		verifyConptyBundle(path.join(cohort, 'conpty'));
+		// The machines that build and try a release have the library, so the programs run there either
+		// way; without it, neither the installer nor Orchbee starts.
+		for (const { path: file } of files.filter((entry) => /\.(?:dll|exe)$/u.test(entry.path))) {
+			const libraries = loadedLibraries(readFileSync(path.join(cohort, file)));
+			const missing = libraries.filter((name) => visualCppLibrary.test(name));
+			if (missing.length > 0)
+				throw new Error(`${file} loads ${missing.join(', ')}, which Windows does not come with`);
+		}
 		if (files.some((entry) => entry.path.startsWith('shell-integration/')))
 			throw new Error('The shell integration belongs only in a macOS or Linux cohort');
 	} else {

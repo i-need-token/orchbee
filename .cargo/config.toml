@@ -1,0 +1,4 @@
+# Windows does not come with Microsoft's Visual C++ runtime library, and a release does not bring it:
+# every Windows program carries the C runtime itself. A `RUSTFLAGS` variable replaces this setting.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
