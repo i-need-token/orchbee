@@ -30,7 +30,7 @@ export interface LimitAccount {
 }
 
 /** What an account may use of some models, or of all of them. */
-export interface LimitPart {
+interface LimitPart {
 	/** The models, by the name their Agent has for them; null for all. */
 	readonly models: string | null;
 	/** Its allowances, the shorter first, each with how much of it is used. */
