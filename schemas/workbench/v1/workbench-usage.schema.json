@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://orchbee.dev/schemas/workbench/v1/workbench-usage.schema.json",
-	"title": "What the Agents on the machines of a Session used",
+	"title": "What the Agents on the machines of a Session used and may still use",
 	"$comment": "Sent only to a Server that lists workbench-usage.",
 	"$defs": {
 		"name": {
@@ -110,13 +110,50 @@
 							}
 						}
 					}
+				},
+				{
+					"$comment": "What the providers still allow each account, as far as the Agents were told. It costs next to nothing to answer, so a Client may ask often.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "limits"
+						},
+						"known": {
+							"$comment": "The version of the answer the Client has, which needs no second copy.",
+							"$ref": "#/$defs/name"
+						}
+					}
+				},
+				{
+					"$comment": "The same, after one run of the Agent's own command for it, which asks the provider. Only a person's own press sends this.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "agent", "account"],
+					"properties": {
+						"kind": {
+							"const": "ask"
+						},
+						"agent": {
+							"$ref": "#/$defs/agent"
+						},
+						"account": {
+							"$comment": "The name of the account, as an answer gave it.",
+							"$ref": "#/$defs/name"
+						},
+						"id": {
+							"$comment": "Its id, where the answer gave one.",
+							"$ref": "#/$defs/name"
+						}
+					}
 				}
 			]
 		},
 		"answer": {
 			"oneOf": [
 				{
-					"$comment": "The report is still the one the question knows.",
+					"$comment": "The report, or what the providers allow, is still what the question knows.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind"],
@@ -165,6 +202,51 @@
 									}
 								]
 							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "limits"],
+					"properties": {
+						"kind": {
+							"const": "limits"
+						},
+						"limits": {
+							"$ref": "#/$defs/allowances"
+						}
+					}
+				},
+				{
+					"$comment": "What is known now that the Agent's command said what it had to say.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "limits"],
+					"properties": {
+						"kind": {
+							"const": "asked"
+						},
+						"limits": {
+							"$ref": "#/$defs/allowances"
+						}
+					}
+				},
+				{
+					"$comment": "The Agent's command did not run, or did not say what the account may use. signed-out is an Agent that is not signed in to that account now, no-plan an account without a plan whose limits its provider tells, too-soon a command that ran a short while ago.",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "reason"],
+					"properties": {
+						"kind": {
+							"const": "refused"
+						},
+						"reason": {
+							"enum": ["signed-out", "no-plan", "too-soon", "failed"]
+						},
+						"until": {
+							"$comment": "When a press may run it again.",
+							"$ref": "#/$defs/milliseconds"
 						}
 					}
 				}
@@ -546,6 +628,42 @@
 						"type": "integer",
 						"minimum": 0,
 						"maximum": 9007199254740991
+					}
+				}
+			}
+		},
+		"allowances": {
+			"$comment": "What the providers still allow each account, without the report. The independent bindings check that every index names an entry.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["version", "accounts", "limits", "asks"],
+			"properties": {
+				"version": {
+					"$comment": "Names this state of it.",
+					"$ref": "#/$defs/name"
+				},
+				"accounts": {
+					"$comment": "Those of the Agents that are told of limits; one whose limits nobody told stands here alone.",
+					"type": "array",
+					"maxItems": 512,
+					"items": {
+						"$ref": "#/$defs/account"
+					}
+				},
+				"limits": {
+					"$comment": "Without the windows that started again since: how much of those is used nobody said.",
+					"type": "array",
+					"maxItems": 512,
+					"items": {
+						"$ref": "#/$defs/limits"
+					}
+				},
+				"asks": {
+					"$comment": "The Agents whose own command can be asked on this machine.",
+					"type": "array",
+					"maxItems": 16,
+					"items": {
+						"$ref": "#/$defs/agent"
 					}
 				}
 			}

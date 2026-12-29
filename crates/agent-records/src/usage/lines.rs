@@ -29,6 +29,17 @@ pub struct Place {
     tail: u64,
 }
 
+impl Place {
+    /// A place in the midst of a record, where what follows up to the end of the line says nothing.
+    pub(super) const fn midst(offset: u64) -> Self {
+        Self {
+            offset,
+            length: 0,
+            tail: 0,
+        }
+    }
+}
+
 /// `path` as it is named while the record is not packed.
 pub(super) fn unpacked(path: &Path) -> PathBuf {
     if packed(path) {
@@ -38,7 +49,7 @@ pub(super) fn unpacked(path: &Path) -> PathBuf {
     }
 }
 
-fn packed(path: &Path) -> bool {
+pub(super) fn packed(path: &Path) -> bool {
     path.extension() == Some(OsStr::new(PACKED))
 }
 

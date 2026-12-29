@@ -7,7 +7,10 @@ use std::collections::{BTreeMap, HashMap};
 use orchbee_agent_records::usage::{Limits, UsageAgent};
 use orchbee_files_protocol::{UsageAccount, UsageLimits, UsageReached, UsageWindow};
 
-use super::ledger::{DAY, Entry, LONG_WINDOW, Ledger, STEP, USED_UP, UsedUp};
+use super::{
+    known::{Known, folder_name},
+    ledger::{DAY, Entry, LONG_WINDOW, Ledger, STEP, USED_UP, UsedUp},
+};
 
 const MINUTE: u64 = 60_000;
 /// For how long after it was used up a window is taken to begin anew at the same time.
@@ -33,6 +36,8 @@ struct Account<'a> {
     /// The key that is the same on every machine, where the records name one.
     key: Option<u64>,
     name: String,
+    /// The folder it is called by.
+    home: &'a str,
     /// What its Agent was told of its allowances.
     told: Vec<&'a Limits>,
     /// By how long they last, in minutes.
@@ -60,7 +65,22 @@ impl Whose {
 }
 
 impl<'a> Accounts<'a> {
-    pub(super) fn of(ledger: &'a Ledger) -> Self {
+    /// The accounts of `known`, without a ledger.
+    pub(super) fn told(known: &'a [Known]) -> Self {
+        let list = known.iter().map(|known| Account {
+            told: known.told.iter().collect(),
+            ..Account::new(known.agent, known.key, known.name.clone(), &known.home)
+        });
+        Self {
+            list: list.collect(),
+            folders: HashMap::new(),
+            named: HashMap::new(),
+            places: HashMap::new(),
+        }
+    }
+
+    /// The accounts of `ledger`, with what is `known` of them beside it.
+    pub(super) fn of(ledger: &'a Ledger, known: &'a [Known]) -> Self {
         let mut accounts = Self {
             list: Vec::new(),
             folders: HashMap::new(),
@@ -75,7 +95,18 @@ impl<'a> Accounts<'a> {
         }
         for told in &ledger.limits {
             if let Some(account) = accounts.folder(told.agent, &told.home) {
-                accounts.list[account].told.push(&told.limits);
+                accounts.list[account].tell(&told.limits);
+            }
+        }
+        for known in known.iter().filter(|known| !known.told.is_empty()) {
+            // An account that no record names yet is named by the next look at them.
+            let account = match known.key {
+                Some(key) => accounts.places.get(&(known.agent, key)).copied(),
+                None => accounts.folder(known.agent, &known.home),
+            };
+            if let Some(account) = account {
+                let account = &mut accounts.list[account];
+                known.told.iter().for_each(|limits| account.tell(limits));
             }
         }
         for entry in ledger.records.values() {
@@ -129,7 +160,7 @@ impl<'a> Accounts<'a> {
                 1 => folder_name(home).to_owned(),
                 number => format!("{} ({number})", folder_name(home)),
             };
-            self.list.push(Account::new(agent, Some(key), name));
+            self.list.push(Account::new(agent, Some(key), name, home));
         }
     }
 
@@ -137,7 +168,7 @@ impl<'a> Accounts<'a> {
     fn folder(&mut self, agent: UsageAgent, home: &'a str) -> Option<usize> {
         let of_folder = self.folders.entry((agent, home)).or_insert_with(|| {
             let name = folder_name(home).to_owned();
-            self.list.push(Account::new(agent, None, name));
+            self.list.push(Account::new(agent, None, name, home));
             vec![self.list.len() - 1]
         });
         match of_folder.as_slice() {
@@ -181,6 +212,30 @@ impl<'a> Accounts<'a> {
             .collect()
     }
 
+    /// The accounts of `ledger` with what they were told, each with the folder it was given an answer
+    /// in last.
+    pub(super) fn known(&self, ledger: &Ledger) -> Vec<Known> {
+        let known = self.list.iter().map(|account| Known {
+            agent: account.agent,
+            key: account.key,
+            name: account.name.clone(),
+            home: account.home.to_owned(),
+            used: 0,
+            told: account.told.iter().copied().cloned().collect(),
+        });
+        let mut known: Vec<Known> = known.collect();
+        for entry in ledger.records.values() {
+            let last = entry.rows.last().filter(|_| !entry.shared);
+            let Some(at) = last.map(|row| u64::from(row.kind.step) * STEP + STEP - 1) else {
+                continue;
+            };
+            if let Some(account) = self.whose(entry).at(at) {
+                known[account].seen(&entry.home, at);
+            }
+        }
+        known
+    }
+
     /// The accounts as a report names them.
     pub(super) fn named(&self) -> Vec<UsageAccount> {
         let accounts = self.list.iter().map(|account| UsageAccount {
@@ -192,15 +247,27 @@ impl<'a> Accounts<'a> {
     }
 }
 
-impl Account<'_> {
-    const fn new(agent: UsageAgent, key: Option<u64>, name: String) -> Self {
+impl<'a> Account<'a> {
+    const fn new(agent: UsageAgent, key: Option<u64>, name: String, home: &'a str) -> Self {
         Self {
             agent,
             key,
             name,
+            home,
             told: Vec::new(),
             used_up: BTreeMap::new(),
             answered: 0,
+        }
+    }
+
+    /// Takes the word `limits` about an allowance, unless a later one is known.
+    fn tell(&mut self, limits: &'a Limits) {
+        let mut told = self.told.iter_mut();
+        let known = told.find(|told| told.id == limits.id);
+        match known {
+            Some(told) if told.at >= limits.at => {}
+            Some(told) => *told = limits,
+            None => self.told.push(limits),
         }
     }
 
@@ -273,9 +340,4 @@ impl Account<'_> {
         });
         reached.collect()
     }
-}
-
-/// How an account is called: by the last part of the Agent's folder `home`.
-fn folder_name(home: &str) -> &str {
-    home.rsplit(['/', '\\']).next().unwrap_or(home)
 }

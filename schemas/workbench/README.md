@@ -2114,6 +2114,15 @@ conversations of one Agent, answered in the order asked, null for one without a 
 names a conversation only by the Agent's own id. Nothing a person or an Agent wrote is in either
 answer but those titles.
 
+`limits` asks only what the providers still allow each account. The answer comes from what the
+Agents were told and wrote down or handed over, asks nobody and reads next to nothing, so a Client
+may ask after every turn, with the `version` it has as `known`. A window that started again since
+is left out, because nobody said how much of it is used. `asks` names the Agents whose own command
+can tell more on that machine, and the question `ask` has it run once, for the account that an answer
+gave as `agent`, `name` and `id`. The provider hears of it, so only a person's own press sends it. It
+may take longer than a minute, and is answered `asked` with all that is known then, or `refused`,
+where `until` is when a press may run it again.
+
 A report's `rows` hold one array for each column, all of the same length and in the order of
 `minute`, which counts local minutes from 1970-01-01. A row is what one conversation used of one
 model in five minutes, or in a whole hour before `fineFrom`, by itself or, with `subagent` 1, by its

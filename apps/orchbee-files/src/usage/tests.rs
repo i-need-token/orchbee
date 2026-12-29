@@ -77,6 +77,7 @@ fn batch(model: &str, answers: &[(u64, u64, u64)]) -> Batch {
 fn report_at(now: u64, ledger: &Ledger, offsets: &[UsageOffset], maximum: usize) -> UsageReport {
     let making = Making {
         ledger,
+        known: &[],
         prices: &Prices::bundled(),
         offsets,
         now,

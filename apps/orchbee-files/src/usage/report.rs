@@ -11,6 +11,7 @@ use orchbee_files_protocol::{
 
 use super::{
     accounts::Accounts,
+    known::Known,
     ledger::{DAY, Kind, Ledger, STEP, STEPS_A_DAY, Sum},
     prices::{self, Price, Prices},
 };
@@ -24,6 +25,8 @@ const FINE: u32 = 2 * MINUTES_A_DAY;
 /// What a report is made with.
 pub(super) struct Making<'a> {
     pub(super) ledger: &'a Ledger,
+    /// What the accounts were told beside the ledger.
+    pub(super) known: &'a [Known],
     pub(super) prices: &'a Prices,
     /// The clock its rows are read from.
     pub(super) offsets: &'a [UsageOffset],
@@ -56,7 +59,7 @@ impl Making<'_> {
     ) -> UsageReport {
         let fine_from = hour(self.minute(self.now).saturating_sub(FINE));
         let mut tables = Tables::default();
-        let mut accounts = Accounts::of(self.ledger);
+        let mut accounts = Accounts::of(self.ledger, self.known);
         let mut rows = self.rows(&mut tables, fine_from, &mut accounts);
         if rows.len() > maximum {
             rows = tables.folded(rows, maximum);

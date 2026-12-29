@@ -16,7 +16,10 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use orchbee_agent_records::{system_milliseconds, usage::UsageAgent};
+use orchbee_agent_records::{
+    system_milliseconds,
+    usage::{Record, UsageAgent},
+};
 use orchbee_files_protocol::{
     CallId, LinkMessage, MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_ROWS, MAXIMUM_USED_BYTES,
     UsageAnswer, UsageOffset, UsageProgress, UsageQuestion, encode_link_message,
@@ -24,7 +27,10 @@ use orchbee_files_protocol::{
 use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 
 use super::{
+    accounts::Accounts,
+    allowances::Allowances,
     inbox::{Ask, Inbox, Item, Part},
+    known::Known,
     ledger::{DAY, Ledger},
     prices::Prices,
     report::Making,
@@ -53,9 +59,14 @@ const SAVED: Duration = Duration::from_secs(600);
 /// How long a report stays as it is though nothing new is read, in milliseconds: its windows end
 /// with time, and its rows of five minutes become rows of hours.
 const HOUR: u64 = 3_600_000;
+/// How long before a look Codex may have written a record last that it still goes on in, in
+/// milliseconds.
+const GOES_ON: u64 = 2 * DAY;
 
 pub(super) struct Keeper {
     outbound: Arc<Outbound>,
+    /// What the accounts may still use, which it hears of sooner than the records are read.
+    allowances: Arc<Allowances>,
     /// Where the ledger is saved, unless it must not be replaced.
     store: Option<Arc<Store>>,
     prices: Prices,
@@ -71,6 +82,8 @@ pub(super) struct Keeper {
     refreshed: Option<Instant>,
     /// The bytes of all records.
     total: u64,
+    /// Codex's records that the look under way found written lately.
+    going_on: Vec<Record>,
     /// Records that could not be read, as they stood then.
     passed_over: HashSet<(String, u64, u64)>,
     saving: bool,
@@ -83,7 +96,12 @@ pub(super) struct Keeper {
 
 impl Keeper {
     /// Takes up the ledger stored in `folder`; without one it starts from nothing and keeps nothing.
-    pub(super) fn new(inbox: Arc<Inbox>, outbound: Arc<Outbound>, folder: Option<PathBuf>) -> Self {
+    pub(super) fn new(
+        inbox: Arc<Inbox>,
+        outbound: Arc<Outbound>,
+        folder: Option<PathBuf>,
+        allowances: Arc<Allowances>,
+    ) -> Self {
         let store = folder.map(|folder| Arc::new(Store::new(folder)));
         let (store, ledger) = match store.as_ref().map(|store| store.load()).transpose() {
             Ok(ledger) => (store, ledger.unwrap_or_default()),
@@ -95,6 +113,7 @@ impl Keeper {
         let now = Instant::now();
         Self {
             outbound,
+            allowances,
             store,
             prices: Prices::bundled(),
             kept: ledger.changes(),
@@ -106,6 +125,7 @@ impl Keeper {
             refresh: None,
             refreshed: None,
             total: 0,
+            going_on: Vec::new(),
             passed_over: HashSet::new(),
             saving: false,
             saved: now,
@@ -163,6 +183,8 @@ impl Keeper {
         match &ask.question {
             UsageQuestion::Titles { agent, ids } => self.titles(ask.call, agent, ids),
             UsageQuestion::Report { .. } => self.waiting.push(ask),
+            // Those need no ledger and never come here.
+            UsageQuestion::Limits { .. } | UsageQuestion::Ask { .. } => {}
         }
     }
 
@@ -199,6 +221,11 @@ impl Keeper {
     fn listed(&mut self, sources: Vec<Source>) {
         self.ledger.listed(&sources, now() / DAY);
         self.total = sources.iter().map(|source| source.record.size).sum();
+        let records = sources.iter().map(|source| &source.record);
+        let going_on = records.filter(|record| {
+            record.agent == UsageAgent::Codex && !record.shared && record.modified + GOES_ON > now()
+        });
+        self.going_on = going_on.cloned().collect();
         let known = std::mem::take(&mut self.passed_over);
         let mut jobs = Vec::new();
         for source in sources {
@@ -226,6 +253,9 @@ impl Keeper {
         let ended = self.refresh.take().filter(|refresh| !refresh.stopped());
         if ended.is_some() {
             self.ledger.read_whole(now() / DAY);
+            let known = Accounts::of(&self.ledger, &[]).known(&self.ledger);
+            self.allowances
+                .learn(known, std::mem::take(&mut self.going_on));
         }
         self.refreshed = ended.map(|refresh| refresh.began).or(self.refreshed);
     }
@@ -264,11 +294,12 @@ impl Keeper {
         };
         let progress = self.progress();
         let now = now();
-        let version = self.version(&offsets, progress.is_some(), now);
+        let (told, changes) = self.allowances.known();
+        let version = self.version(&offsets, (progress.is_some(), changes), now);
         let answer = if known.is_some_and(|known| known == version) {
             serde_json::to_vec(&UsageAnswer::Unchanged {})
         } else {
-            self.report(&version, &offsets, progress, now)
+            self.report(&version, &offsets, (progress, &told), now)
         };
         // A report is numbers and text, which JSON takes as they are.
         answered(&self.outbound, ask.call, &answer.unwrap_or_default());
@@ -278,11 +309,12 @@ impl Keeper {
         &self,
         version: &str,
         offsets: &[UsageOffset],
-        progress: Option<UsageProgress>,
+        (progress, known): (Option<UsageProgress>, &[Known]),
         now: u64,
     ) -> serde_json::Result<Vec<u8>> {
         let making = Making {
             ledger: &self.ledger,
+            known,
             prices: &self.prices,
             offsets,
             now,
@@ -299,8 +331,9 @@ impl Keeper {
         }
     }
 
-    /// Names what a report by the clock `offsets` holds at `now`.
-    fn version(&self, offsets: &[UsageOffset], reading: bool, now: u64) -> String {
+    /// Names what a report by the clock `offsets` holds at `now`, whether it is still `reading`, and
+    /// what the accounts were told, which a number stands for.
+    fn version(&self, offsets: &[UsageOffset], reading: (bool, u64), now: u64) -> String {
         let clock: Vec<(i64, i16)> = offsets
             .iter()
             .map(|offset| (offset.from, offset.minutes))
@@ -427,7 +460,7 @@ fn patience_ends(ask: &Ask) -> Instant {
 }
 
 /// Queues `answer`, in parts, as what the ask `call` found.
-fn answered(outbound: &Outbound, call: CallId, answer: &[u8]) {
+pub(super) fn answered(outbound: &Outbound, call: CallId, answer: &[u8]) {
     let mut parts = answer.chunks(MAXIMUM_USED_BYTES).peekable();
     while let Some(part) = parts.next() {
         let message = LinkMessage::Used {

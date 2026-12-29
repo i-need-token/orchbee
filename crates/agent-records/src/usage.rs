@@ -14,6 +14,7 @@ mod codex;
 mod copilot;
 mod gemini;
 mod kimi;
+mod latest;
 mod lines;
 mod opencode;
 mod pi;
@@ -21,6 +22,7 @@ mod titles;
 mod whole;
 
 use crate::files::modified;
+pub use latest::{claude_account, claude_transcript, homes, last_used, newest_codex_records};
 pub use lines::Place;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -423,11 +425,19 @@ impl Layout {
 /// and opens no record.
 #[must_use]
 pub fn records(agent: UsageAgent) -> Vec<Record> {
-    let layout = match agent {
+    match layout(agent) {
+        Some(layout) => records_in(agent, layout),
+        None => opencode::records(),
+    }
+}
+
+/// Where `agent` keeps its records, unless they are rows of a database.
+fn layout(agent: UsageAgent) -> Option<Layout> {
+    Some(match agent {
         UsageAgent::ClaudeCode => claude::layout(),
         UsageAgent::Codex => Layout::below(codex::places(), codex::holds),
         UsageAgent::Antigravity => antigravity::layout(),
-        UsageAgent::OpenCode => return opencode::records(),
+        UsageAgent::OpenCode => return None,
         UsageAgent::Omp => Layout::below(pi::places(".omp"), json_lines),
         UsageAgent::Pi => Layout::below(pi::places(".pi"), json_lines),
         UsageAgent::Gemini => Layout::below(gemini::places(), gemini::holds),
@@ -436,8 +446,7 @@ pub fn records(agent: UsageAgent) -> Vec<Record> {
         UsageAgent::Copilot => Layout::below(copilot::places(), copilot::holds),
         UsageAgent::Grok => Layout::below(whole::grok_places(), whole::grok_holds),
         UsageAgent::Cline => Layout::below(whole::cline_places(), whole::cline_holds),
-    };
-    records_in(agent, layout)
+    })
 }
 
 fn json_lines(name: &str) -> bool {

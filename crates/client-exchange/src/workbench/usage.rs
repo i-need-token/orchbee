@@ -10,7 +10,8 @@ use orchbee_workbench_protocol::{
 
 impl<X: Exchange> Exchanges<X> {
     /// Asks once, before `deadline`. Send it only to a Session whose handshake answer listed
-    /// `workbench-usage`; the machine has ten seconds to answer, so `deadline` leaves it that long.
+    /// `workbench-usage`; the machine has ten seconds to answer, and 110 where the question has an
+    /// Agent's own command run, so `deadline` leaves it that long.
     pub fn usage(
         &mut self,
         request: UsageRequest,

@@ -1,5 +1,6 @@
 //! What the Agents of one machine used, which its `orchbee-files` reads from the records those
-//! Agents keep there: the question a Server asks and the answer it passes to its Client.
+//! Agents keep there, and what their providers still allow: the questions a Server asks and the
+//! answers it passes to its Client.
 //!
 //! A report is a table with one row for each hour, conversation, model and writer (the
 //! conversation itself or its sub-agents), and for each five minutes of the last days, so a Client
@@ -26,6 +27,8 @@ const MAXIMUM_NAME_BYTES: usize = 255;
 const MAXIMUM_FOLDER_BYTES: usize = 4_096;
 const MAXIMUM_MODELS: usize = 1_024;
 const MAXIMUM_LIMITS: usize = 512;
+const MAXIMUM_ACCOUNTS: usize = 512;
+const MAXIMUM_ASKS: usize = 16;
 const MAXIMUM_WINDOWS: usize = 16;
 const MAXIMUM_REACHED: usize = 32;
 /// A clock is never further from UTC than this.
@@ -62,6 +65,21 @@ pub enum UsageQuestion {
     },
     /// The titles of the conversations `ids` of `agent`.
     Titles { agent: String, ids: Vec<String> },
+    /// What the providers still allow each account, as far as the Agents were told. It costs next to
+    /// nothing to answer, so a Client may ask often.
+    Limits {
+        /// The version of the answer the Client has, which needs no second copy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        known: Option<String>,
+    },
+    /// The same, after one run of the Agent's own command for it, which asks the provider. Only a
+    /// person's own press sends this. The account is one that an answer named.
+    Ask {
+        agent: String,
+        account: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+    },
 }
 
 /// What a machine answers.
@@ -73,7 +91,7 @@ pub enum UsageQuestion {
     deny_unknown_fields
 )]
 pub enum UsageAnswer {
-    /// The report is still the one the question knows.
+    /// The report, or what the providers allow, is still what the question knows.
     Unchanged {},
     Report {
         report: Box<UsageReport>,
@@ -82,6 +100,47 @@ pub enum UsageAnswer {
     Titles {
         titles: Vec<Option<String>>,
     },
+    Limits {
+        limits: UsageAllowances,
+    },
+    /// What is known now that the Agent's command said what it had to say.
+    Asked {
+        limits: UsageAllowances,
+    },
+    /// The Agent's command did not run, or did not say what the account may use.
+    Refused {
+        reason: UsageRefusal,
+        /// When a press may run it again, in Unix milliseconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<u64>,
+    },
+}
+
+/// Why an Agent's own command brought no limits.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UsageRefusal {
+    /// The Agent is not signed in to that account now.
+    SignedOut,
+    /// The account has no plan whose limits its provider tells.
+    NoPlan,
+    /// It ran a short while ago, and what it said then is what is known.
+    TooSoon,
+    Failed,
+}
+
+/// What the providers still allow each account, without the report.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsageAllowances {
+    /// Names this state of it, the same in every process that knows as much.
+    pub version: String,
+    /// Those of the Agents that are told of limits; one whose limits nobody told stands here alone.
+    pub accounts: Vec<UsageAccount>,
+    /// Without the windows that started again since: how much of those is used nobody said.
+    pub limits: Vec<UsageLimits>,
+    /// The Agents, by their canonical provider ids, whose own command can be asked on this machine.
+    pub asks: Vec<String>,
 }
 
 /// What a machine's Agents used, and what their providers still allow them.
@@ -345,6 +404,13 @@ impl UsageQuestion {
                     && ids.len() <= MAXIMUM_USAGE_TITLES
                     && ids.iter().all(|id| text(id, MAXIMUM_NAME_BYTES))
             }
+            Self::Limits { known } => known
+                .as_deref()
+                .is_none_or(|known| text(known, MAXIMUM_NAME_BYTES)),
+            Self::Ask { agent, account, id } => [agent, account]
+                .into_iter()
+                .chain(id)
+                .all(|name| text(name, MAXIMUM_NAME_BYTES)),
         }
     }
 }
@@ -354,7 +420,10 @@ impl UsageAnswer {
     #[must_use]
     pub fn answers(&self, question: &UsageQuestion) -> bool {
         match (self, question) {
-            (Self::Unchanged {}, UsageQuestion::Report { known, .. }) => known.is_some(),
+            (
+                Self::Unchanged {},
+                UsageQuestion::Report { known, .. } | UsageQuestion::Limits { known },
+            ) => known.is_some(),
             (Self::Report { report }, UsageQuestion::Report { .. }) => report.valid(),
             (Self::Titles { titles }, UsageQuestion::Titles { ids, .. }) => {
                 titles.len() == ids.len()
@@ -362,6 +431,11 @@ impl UsageAnswer {
                         .iter()
                         .flatten()
                         .all(|title| text(title, MAXIMUM_USAGE_TITLE_BYTES))
+            }
+            (Self::Limits { limits }, UsageQuestion::Limits { .. })
+            | (Self::Asked { limits }, UsageQuestion::Ask { .. }) => limits.valid(),
+            (Self::Refused { until, .. }, UsageQuestion::Ask { .. }) => {
+                until.is_none_or(|until| until <= MAXIMUM_SAFE_INTEGER)
             }
             _ => false,
         }
@@ -379,9 +453,7 @@ impl UsageReport {
             fit(&mut project.name, MAXIMUM_NAME_BYTES);
             fit(&mut project.path, MAXIMUM_FOLDER_BYTES);
         }
-        for account in &mut self.accounts {
-            fit(&mut account.name, MAXIMUM_NAME_BYTES);
-        }
+        fit_accounts(&mut self.accounts);
         for conversation in &mut self.conversations {
             fit(&mut conversation.agent, MAXIMUM_NAME_BYTES);
             for name in [&mut conversation.worktree, &mut conversation.id] {
@@ -394,14 +466,7 @@ impl UsageReport {
                 *count = (*count).min(MAXIMUM_SAFE_INTEGER);
             }
         }
-        self.limits.truncate(MAXIMUM_LIMITS);
-        for limits in &mut self.limits {
-            let models = limits.windows.iter_mut().map(|window| &mut window.models);
-            for name in models.chain([&mut limits.plan]) {
-                name.iter_mut()
-                    .for_each(|name| fit(name, MAXIMUM_NAME_BYTES));
-            }
-        }
+        fit_limits(&mut self.limits);
     }
 
     /// Whether every part is within its bounds and every index names an entry.
@@ -420,12 +485,7 @@ impl UsageReport {
             && self.projects.iter().all(|project| {
                 text(&project.name, MAXIMUM_NAME_BYTES) && text(&project.path, MAXIMUM_FOLDER_BYTES)
             })
-            && self.accounts.iter().all(|account| {
-                [&account.agent, &account.name]
-                    .into_iter()
-                    .chain(&account.id)
-                    .all(|name| text(name, MAXIMUM_NAME_BYTES))
-            })
+            && self.accounts.iter().all(UsageAccount::valid)
             && self.conversations.iter().all(|conversation| {
                 let names = [&conversation.worktree, &conversation.id];
                 text(&conversation.agent, MAXIMUM_NAME_BYTES)
@@ -441,11 +501,67 @@ impl UsageReport {
                         .all(|name| text(name, MAXIMUM_NAME_BYTES))
             })
             && self.rows.valid(self.conversations.len(), self.models.len())
-            && self.limits.len() <= MAXIMUM_LIMITS
+            && valid_limits(&self.limits, self.accounts.len())
+    }
+}
+
+impl UsageAllowances {
+    /// Brings every name and count within its bounds, as those of a report.
+    pub fn fit(&mut self) {
+        self.accounts.truncate(MAXIMUM_ACCOUNTS);
+        fit_accounts(&mut self.accounts);
+        let accounts = self.accounts.len();
+        self.limits.retain(|limits| limits.account < accounts);
+        fit_limits(&mut self.limits);
+    }
+
+    /// Whether every part is within its bounds and every index names an entry.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        text(&self.version, MAXIMUM_NAME_BYTES)
+            && self.accounts.len() <= MAXIMUM_ACCOUNTS
+            && self.accounts.iter().all(UsageAccount::valid)
+            && valid_limits(&self.limits, self.accounts.len())
+            && self.asks.len() <= MAXIMUM_ASKS
             && self
-                .limits
+                .asks
                 .iter()
-                .all(|limits| limits.account < self.accounts.len() && limits.valid())
+                .all(|agent| text(agent, MAXIMUM_NAME_BYTES))
+    }
+}
+
+fn fit_accounts(accounts: &mut [UsageAccount]) {
+    for account in accounts {
+        fit(&mut account.name, MAXIMUM_NAME_BYTES);
+    }
+}
+
+fn fit_limits(limits: &mut Vec<UsageLimits>) {
+    limits.truncate(MAXIMUM_LIMITS);
+    for limits in limits {
+        limits.windows.truncate(MAXIMUM_WINDOWS);
+        let models = limits.windows.iter_mut().map(|window| &mut window.models);
+        for name in models.chain([&mut limits.plan]) {
+            name.iter_mut()
+                .for_each(|name| fit(name, MAXIMUM_NAME_BYTES));
+        }
+    }
+}
+
+/// Whether `limits` are within their bounds and each names one of `accounts`.
+fn valid_limits(limits: &[UsageLimits], accounts: usize) -> bool {
+    limits.len() <= MAXIMUM_LIMITS
+        && limits
+            .iter()
+            .all(|limits| limits.account < accounts && limits.valid())
+}
+
+impl UsageAccount {
+    fn valid(&self) -> bool {
+        [&self.agent, &self.name]
+            .into_iter()
+            .chain(&self.id)
+            .all(|name| text(name, MAXIMUM_NAME_BYTES))
     }
 }
 

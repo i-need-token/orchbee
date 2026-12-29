@@ -48,6 +48,21 @@ pub(super) struct Turn {
     /// The numbers of the records no event has repeated yet.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     waiting: Vec<u64>,
+    /// What the thread was told last of each allowance.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    told: Vec<Told>,
+}
+
+/// The last word on one allowance. A thread repeats it with every event, also long after another has
+/// used more, so what it says is as old as the first time.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+struct Told {
+    /// Keys for the allowance and for what was said of it.
+    allowance: u64,
+    word: u64,
+    /// When it was first said, in Unix milliseconds.
+    at: u64,
 }
 
 #[expect(
@@ -273,6 +288,18 @@ fn payload<'a, T: Deserialize<'a>>(line: &'a str) -> Option<Line<'a, T>> {
     serde_json::from_str(line).ok()
 }
 
+/// A key for what `limits` say, whenever they do.
+fn word(limits: &Limits) -> u64 {
+    let windows = limits.windows.iter().flat_map(|window| {
+        let resets_at = window.resets_at.unwrap_or_default();
+        let minutes = window.minutes.unwrap_or_default();
+        [minutes.into(), window.used.into(), resets_at]
+    });
+    let numbers: Vec<[u8; 8]> = windows.map(u64::to_le_bytes).collect();
+    let plan = limits.plan.as_deref().unwrap_or_default().as_bytes();
+    lines::hash(numbers.as_flattened().iter().chain(plan))
+}
+
 /// Whether the release `version` records each answer.
 fn records(version: &str) -> bool {
     let mut parts = version.split('.').map(str::parse::<u32>);
@@ -331,6 +358,23 @@ impl Turn {
             tokens: totals.last_token_usage.tokens(),
             ..Answer::of(at, self.model.as_deref())
         })
+    }
+
+    /// When the thread was first told what `limits` say, which it is told now.
+    fn first_told(&mut self, limits: &Limits) -> u64 {
+        let now = Told {
+            allowance: key(&[&limits.id]),
+            word: word(limits),
+            at: limits.at,
+        };
+        let mut told = self.told.iter_mut();
+        let known = told.find(|told| told.allowance == now.allowance);
+        match known {
+            Some(told) if told.word == now.word => return told.at,
+            Some(told) => *told = now,
+            None => self.told.push(now),
+        }
+        now.at
     }
 }
 
@@ -407,7 +451,8 @@ pub(super) fn read(
             if let Some(answer) = payload.info.and_then(|totals| turn.counted(at, &totals)) {
                 found(Found::Answer(answer));
             }
-            if let Some(told) = payload.rate_limits.and_then(|limits| limits.told(at)) {
+            if let Some(mut told) = payload.rate_limits.and_then(|limits| limits.told(at)) {
+                told.at = turn.first_told(&told);
                 limits.retain(|limits| limits.id != told.id);
                 limits.push(told);
             }

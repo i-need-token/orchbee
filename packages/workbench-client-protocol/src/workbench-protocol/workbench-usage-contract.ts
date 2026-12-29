@@ -13,6 +13,8 @@ const TITLES_MAX = 128;
 const OFFSETS_MAX = 256;
 const MODELS_MAX = 1024;
 const LIMITS_MAX = 512;
+const ACCOUNTS_MAX = 512;
+const ASKS_MAX = 16;
 const WINDOWS_MAX = 16;
 const REACHED_MAX = 32;
 const NAME_BYTES_MAX = 255;
@@ -263,6 +265,24 @@ const ReportSchema = z
 	)
 	.readonly();
 
+/** What the providers still allow each account, without the report. */
+const AllowancesSchema = z
+	.strictObject({
+		/** Names this state of it. */
+		version: NameSchema,
+		/** Those of the Agents that are told of limits; one whose limits nobody told stands here alone. */
+		accounts: z.array(AccountSchema).max(ACCOUNTS_MAX).readonly(),
+		/** Without the windows that started again since: how much of those is used nobody said. */
+		limits: z.array(LimitsSchema).max(LIMITS_MAX).readonly(),
+		/** The Agents, by their canonical provider ids, whose own command can be asked on this machine. */
+		asks: z.array(NameSchema).max(ASKS_MAX).readonly(),
+	})
+	.refine(
+		({ accounts, limits }) => limits.every(({ account }) => account < accounts.length),
+		'Every index names an entry',
+	)
+	.readonly();
+
 const MachinesSchema = z.array(WorkbenchPlacementSchema).max(MACHINES_MAX).readonly();
 
 const QuestionSchema = z.discriminatedUnion('kind', [
@@ -308,10 +328,35 @@ const QuestionSchema = z.discriminatedUnion('kind', [
 			ids: z.array(NameSchema).max(TITLES_MAX).readonly(),
 		})
 		.readonly(),
+	/**
+	 * What the providers still allow each account, as far as the Agents were told. It costs next to
+	 * nothing to answer, so a Client may ask often.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('limits'),
+			/** The version of the answer the Client has, which needs no second copy. */
+			known: NameSchema.optional(),
+		})
+		.readonly(),
+	/**
+	 * The same, after one run of the Agent's own command for it, which asks the provider and may take
+	 * longer than a minute. Only a person's own press sends this. The account is one that an answer
+	 * named.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('ask'),
+			agent: NameSchema,
+			/** The account's `name`. */
+			account: NameSchema,
+			id: NameSchema.optional(),
+		})
+		.readonly(),
 ]);
 
 const AnswerSchema = z.discriminatedUnion('kind', [
-	/** The report is still the one the question knows. */
+	/** The report, or what the providers allow, is still what the question knows. */
 	z.strictObject({ kind: z.literal('unchanged') }).readonly(),
 	z.strictObject({ kind: z.literal('report'), report: ReportSchema }).readonly(),
 	/** The titles in the order they were asked for, null for a conversation without one. */
@@ -319,6 +364,23 @@ const AnswerSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('titles'),
 			titles: z.array(text(TITLE_BYTES_MAX).nullable()).max(TITLES_MAX).readonly(),
+		})
+		.readonly(),
+	z.strictObject({ kind: z.literal('limits'), limits: AllowancesSchema }).readonly(),
+	/** What is known now that the Agent's command said what it had to say. */
+	z.strictObject({ kind: z.literal('asked'), limits: AllowancesSchema }).readonly(),
+	/** The Agent's command did not run, or did not say what the account may use. */
+	z
+		.strictObject({
+			kind: z.literal('refused'),
+			/**
+			 * `signed-out`: the Agent is not signed in to that account now. `no-plan`: the account has no
+			 * plan whose limits its provider tells. `too-soon`: it ran a short while ago, and what it said
+			 * then is what is known.
+			 */
+			reason: z.enum(['signed-out', 'no-plan', 'too-soon', 'failed']),
+			/** When a press may run it again, in Unix milliseconds. */
+			until: CountSchema.optional(),
 		})
 		.readonly(),
 ]);

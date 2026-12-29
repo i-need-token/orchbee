@@ -305,6 +305,17 @@ pub(super) fn read(
     })
 }
 
+/// The account that the last turn of the conversation at `path` belongs to, when the record says so
+/// after the first `from` bytes.
+pub(super) fn last_owner(path: &Path, from: u64) -> io::Result<Option<u64>> {
+    let mut last = None;
+    let mut place = lines::Place::midst(from);
+    lines::read(path, &mut place, &Watch::default(), |text| {
+        last = owner(text).or(last);
+    })?;
+    Ok(last)
+}
+
 /// The key of the account that `text` says the turn after it belongs to. One person's account has a
 /// limit of its own in each organization.
 fn owner(text: &str) -> Option<u64> {

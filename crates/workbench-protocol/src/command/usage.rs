@@ -1,11 +1,12 @@
-//! What the Agents on the Session's machines used. A request asks one machine, so that a slow one
-//! holds up only its own answer, and a result names every machine a Client can ask. The Server
-//! passes the question to the machine's `orchbee-files`, which reads the records the Agents keep
-//! there; `orchbee-files-protocol` defines the question and the answer for both connections.
+//! What the Agents on the Session's machines used and what their providers still allow. A request
+//! asks one machine, so that a slow one holds up only its own answer, and a result names every
+//! machine a Client can ask. The Server passes the question to the machine's `orchbee-files`, which
+//! reads the records the Agents keep there; `orchbee-files-protocol` defines the question and the
+//! answer for both connections.
 
 use orchbee_files_protocol::{
-    MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_TITLE_BYTES, MAXIMUM_USAGE_TITLES, UsageAnswer,
-    UsageQuestion,
+    MAXIMUM_SAFE_INTEGER, MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_TITLE_BYTES,
+    MAXIMUM_USAGE_TITLES, UsageAnswer, UsageQuestion,
 };
 use serde::{Deserialize, Serialize};
 
@@ -129,6 +130,10 @@ fn within_bounds(answer: &UsageAnswer) -> bool {
     match answer {
         UsageAnswer::Unchanged {} => true,
         UsageAnswer::Report { report } => report.valid(),
+        UsageAnswer::Limits { limits } | UsageAnswer::Asked { limits } => limits.valid(),
+        UsageAnswer::Refused { until, .. } => {
+            until.is_none_or(|until| until <= MAXIMUM_SAFE_INTEGER)
+        }
         UsageAnswer::Titles { titles } => {
             titles.len() <= MAXIMUM_USAGE_TITLES
                 && titles.iter().flatten().all(|title| {

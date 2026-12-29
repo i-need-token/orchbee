@@ -101,9 +101,10 @@ pub use request::{
 };
 pub use usage::{
     MAXIMUM_USAGE_ANSWER_BYTES, MAXIMUM_USAGE_OFFSETS, MAXIMUM_USAGE_ROWS,
-    MAXIMUM_USAGE_TITLE_BYTES, MAXIMUM_USAGE_TITLES, UsageAccount, UsageAnswer, UsageConversation,
-    UsageLimits, UsageMissing, UsageModel, UsageOffset, UsagePrice, UsageProgress, UsageProject,
-    UsageQuestion, UsageReached, UsageReport, UsageRows, UsageSpeed, UsageWindow,
+    MAXIMUM_USAGE_TITLE_BYTES, MAXIMUM_USAGE_TITLES, UsageAccount, UsageAllowances, UsageAnswer,
+    UsageConversation, UsageLimits, UsageMissing, UsageModel, UsageOffset, UsagePrice,
+    UsageProgress, UsageProject, UsageQuestion, UsageReached, UsageRefusal, UsageReport, UsageRows,
+    UsageSpeed, UsageWindow,
 };
 pub use value::{
     CommitName, Counter, EncodingName, FileName, FilePath, GitName, Integer, InvalidValue, List,

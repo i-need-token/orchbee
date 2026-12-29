@@ -364,6 +364,365 @@
 					"reason": "unsupported"
 				}
 			}
+		},
+		{
+			"name": "ask-limits",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "limits"
+					}
+				}
+			}
+		},
+		{
+			"name": "ask-limits-again",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "limits",
+						"known": "c04f1a7be2d95360"
+					}
+				}
+			}
+		},
+		{
+			"name": "ask-run",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "ask",
+						"agent": "claude-code",
+						"account": ".claude",
+						"id": "9b1c0a77d2e4f608"
+					}
+				}
+			}
+		},
+		{
+			"name": "ask-run-of-a-folder",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "ask",
+						"agent": "antigravity",
+						"account": "antigravity-cli"
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-limits",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "limits",
+						"limits": {
+							"version": "c04f1a7be2d95360",
+							"accounts": [
+								{
+									"agent": "claude-code",
+									"id": "9b1c0a77d2e4f608",
+									"name": ".claude"
+								},
+								{
+									"agent": "codex",
+									"name": ".codex"
+								},
+								{
+									"agent": "antigravity",
+									"name": "antigravity-cli"
+								}
+							],
+							"limits": [
+								{
+									"account": 0,
+									"at": 1798000000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 1200,
+											"resetsAt": 1798010000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 9150,
+											"resetsAt": 1798300000000,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 0,
+									"at": 1797990000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"models": "Fable",
+											"used": 0,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 1,
+									"plan": "pro",
+									"at": 1797999000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"used": 10000,
+											"resetsAt": 1798200000000,
+											"reached": []
+										}
+									]
+								}
+							],
+							"asks": [
+								"claude-code",
+								"antigravity"
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-limits-of-nobody",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "limits",
+						"limits": {
+							"version": "0",
+							"accounts": [],
+							"limits": [],
+							"asks": []
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-asked",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "asked",
+						"limits": {
+							"version": "c04f1a7be2d95360",
+							"accounts": [
+								{
+									"agent": "claude-code",
+									"id": "9b1c0a77d2e4f608",
+									"name": ".claude"
+								},
+								{
+									"agent": "codex",
+									"name": ".codex"
+								},
+								{
+									"agent": "antigravity",
+									"name": "antigravity-cli"
+								}
+							],
+							"limits": [
+								{
+									"account": 0,
+									"at": 1798000000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 1200,
+											"resetsAt": 1798010000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 9150,
+											"resetsAt": 1798300000000,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 0,
+									"at": 1797990000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"models": "Fable",
+											"used": 0,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 1,
+									"plan": "pro",
+									"at": 1797999000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"used": 10000,
+											"resetsAt": 1798200000000,
+											"reached": []
+										}
+									]
+								}
+							],
+							"asks": [
+								"claude-code",
+								"antigravity"
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-too-soon",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "refused",
+						"reason": "too-soon",
+						"until": 1798000300000
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-signed-out",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "refused",
+						"reason": "signed-out"
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-no-plan",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "refused",
+						"reason": "no-plan"
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-run-failed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "refused",
+						"reason": "failed"
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -2459,6 +2818,219 @@
 					"kind": "failed",
 					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
 					"reason": "gone"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ask-run-without-account",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "ask",
+						"agent": "claude-code"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "limits-of-no-account",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "limits",
+						"limits": {
+							"version": "c04f1a7be2d95360",
+							"accounts": [
+								{
+									"agent": "claude-code",
+									"id": "9b1c0a77d2e4f608",
+									"name": ".claude"
+								},
+								{
+									"agent": "codex",
+									"name": ".codex"
+								},
+								{
+									"agent": "antigravity",
+									"name": "antigravity-cli"
+								}
+							],
+							"limits": [
+								{
+									"account": 0,
+									"at": 1798000000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 1200,
+											"resetsAt": 1798010000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 9150,
+											"resetsAt": 1798300000000,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 0,
+									"at": 1797990000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"models": "Fable",
+											"used": 0,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 3,
+									"plan": "pro",
+									"at": 1797999000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"used": 10000,
+											"resetsAt": 1798200000000,
+											"reached": []
+										}
+									]
+								}
+							],
+							"asks": [
+								"claude-code",
+								"antigravity"
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "limits-without-asks",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "limits",
+						"limits": {
+							"version": "c04f1a7be2d95360",
+							"accounts": [
+								{
+									"agent": "claude-code",
+									"id": "9b1c0a77d2e4f608",
+									"name": ".claude"
+								},
+								{
+									"agent": "codex",
+									"name": ".codex"
+								},
+								{
+									"agent": "antigravity",
+									"name": "antigravity-cli"
+								}
+							],
+							"limits": [
+								{
+									"account": 0,
+									"at": 1798000000000,
+									"windows": [
+										{
+											"minutes": 300,
+											"used": 1200,
+											"resetsAt": 1798010000000,
+											"reached": []
+										},
+										{
+											"minutes": 10080,
+											"used": 9150,
+											"resetsAt": 1798300000000,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 0,
+									"at": 1797990000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"models": "Fable",
+											"used": 0,
+											"reached": []
+										}
+									]
+								},
+								{
+									"account": 1,
+									"plan": "pro",
+									"at": 1797999000000,
+									"windows": [
+										{
+											"minutes": 10080,
+											"used": 10000,
+											"resetsAt": 1798200000000,
+											"reached": []
+										}
+									]
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "refused-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": [
+						"local",
+						"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"
+					],
+					"answer": {
+						"kind": "refused",
+						"reason": "tired"
+					}
 				}
 			},
 			"boundary": "schema"

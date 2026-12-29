@@ -178,6 +178,14 @@ counted, when more than a tenth may belong to an account that nobody knows, or o
 more than it could then. Three such weeks in a row of one real account ended within 5 % of each
 other.
 
+**What an account may still use is known without the ledger.** A Client asks for that after every
+turn of an Agent, so the answer comes from the ends of the records Codex wrote last and from
+`limits-1`, a small file beside the ledger with the names of the accounts and the last word about
+each allowance. Every finished look at all records renews that file, and a report takes from it what
+was heard since. The later word counts, and Codex repeats with every event what a thread was told
+last, so there a word is as old as the first time its thread said it. A window that started again
+since is left out: how much of it is used nobody said.
+
 **The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
 added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the
 root shares; a default uninstall keeps it. It holds counts, times by five minutes for the last days

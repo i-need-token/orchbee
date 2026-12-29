@@ -129,6 +129,8 @@ impl Machines {
             (Ok(_), UsageQuestion::Titles { ids, .. }) => UsageAnswer::Titles {
                 titles: ids.iter().map(|id| title_of(id)).collect(),
             },
+            // The page takes the limits from the report.
+            (Ok(_), UsageQuestion::Limits { .. } | UsageQuestion::Ask { .. }) => return None,
         };
         Some(UsageOutcome::Answered {
             machines,
