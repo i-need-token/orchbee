@@ -34,6 +34,8 @@ interface MachineAddDialogProps {
 
 interface MachineAddFormProps {
 	readonly add: TerminalSettingsMachinesView['add'];
+	/** Whether a login question stands over the form. */
+	readonly asking: boolean;
 	readonly form: NonNullable<TerminalSettingsMachinesView['add']['form']>;
 	readonly machines: TerminalSettingsMachines;
 	/** The colors of the machines there already are, which a new one's stands apart from. */
@@ -56,6 +58,7 @@ export function MachineAddDialog({ machines }: MachineAddDialogProps): React.Rea
 	return (
 		<MachineAddForm
 			add={view.add}
+			asking={view.login !== null}
 			form={form}
 			machines={machines}
 			taken={view.machines.map((entry) => entry.color)}
@@ -73,7 +76,13 @@ export function MachineAddDialog({ machines }: MachineAddDialogProps): React.Rea
  * closes nothing. While the checks or the install run, one button ends the add and the other,
  * which Escape and the close button do too, leaves it in the background.
  */
-function MachineAddForm({ add, form, machines, taken }: MachineAddFormProps): React.ReactNode {
+function MachineAddForm({
+	add,
+	asking,
+	form,
+	machines,
+	taken,
+}: MachineAddFormProps): React.ReactNode {
 	const colorMessages = useColorPickerMessages();
 	const formId = React.useId();
 	const addressId = React.useId();
@@ -102,15 +111,15 @@ function MachineAddForm({ add, form, machines, taken }: MachineAddFormProps): Re
 		form.address === '' ? null : form.address,
 	);
 	const running = form.running;
-	// The address gives up the keyboard while the checks run, as a disabled field does. Once they end
-	// it takes the keyboard back unless something else holds it, so Enter runs what the form offers
-	// then, such as Install.
+	// The address gives up the keyboard while the checks run, as a disabled field does, and to a login
+	// question. Once the checks have ended and nothing asks, it takes the keyboard back unless
+	// something else holds it, so Enter runs what the form offers then, such as Install.
 	React.useEffect(() => {
 		const field = addressField.current;
-		if (running || field === null) return;
+		if (asking || running || field === null) return;
 		const { activeElement, body } = field.ownerDocument;
 		if (activeElement === null || activeElement === body) field.focus();
-	}, [running]);
+	}, [asking, running]);
 	const hosts = form.hosts;
 	// What the process reports describes the address last added, not one edited since.
 	const current = submitted !== null && submitted === address;

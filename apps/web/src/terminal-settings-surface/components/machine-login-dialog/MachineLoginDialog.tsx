@@ -30,13 +30,15 @@ interface MachineLoginDialogProps {
  * that ended without the person keeps the Dialog, without the field, until Close.
  */
 export function MachineLoginDialog({ machines }: MachineLoginDialogProps): React.ReactNode {
-	const login = useTerminalSettingsMachines(machines)?.login ?? null;
-	if (login === null) return null;
+	const view = useTerminalSettingsMachines(machines);
+	const login = view?.login ?? null;
+	if (view === null || login === null) return null;
 	// Each question starts with an empty field and the box as the login left it.
 	return (
 		<MachineLoginQuestion
 			key={`${login.login}:${login.question}`}
 			login={login}
+			overForm={view.add.form?.shown === true}
 			request={machines.request}
 		/>
 	);
@@ -44,10 +46,16 @@ export function MachineLoginDialog({ machines }: MachineLoginDialogProps): React
 
 interface MachineLoginQuestionProps {
 	readonly login: TerminalSettingsMachineLogin;
+	/** Whether Add Machine's form shows under the question, which takes the keyboard back itself. */
+	readonly overForm: boolean;
 	readonly request: TerminalSettingsMachines['request'];
 }
 
-function MachineLoginQuestion({ login, request }: MachineLoginQuestionProps): React.ReactNode {
+function MachineLoginQuestion({
+	login,
+	overForm,
+	request,
+}: MachineLoginQuestionProps): React.ReactNode {
 	const formId = React.useId();
 	const fieldId = React.useId();
 	const statusId = React.useId();
@@ -118,6 +126,7 @@ function MachineLoginQuestion({ login, request }: MachineLoginQuestionProps): Re
 			<DialogContent
 				closeLabel={login.labels.close}
 				data-slot='machine-login-dialog'
+				finalFocus={overForm ? false : undefined}
 				initialFocus={ended ? undefined : field}
 			>
 				<DialogHeader className={styles['header']}>
