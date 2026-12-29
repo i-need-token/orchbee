@@ -16,10 +16,11 @@
 	scrollbar-gutter: stable;
 }
 
+/* What has a ground of its own begins where the toolbar's tracks do, and words a little further in. */
 .page {
 	display: grid;
-	padding: var(--ob-ref-space-6);
-	gap: var(--ob-ref-space-8);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-6);
+	gap: var(--ob-ref-space-5);
 	grid-template-columns: minmax(0, 1fr);
 }
 
@@ -27,12 +28,12 @@
 	display: flex;
 	min-width: 0;
 	flex-direction: column;
-	container-type: inline-size;
-	gap: var(--ob-ref-space-4);
+	gap: var(--ob-ref-space-2);
 }
 
 .notes {
 	margin: 0;
+	padding-inline: var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-wrap: pretty;
@@ -45,12 +46,22 @@
 	min-width: 0;
 	align-content: start;
 	align-items: start;
-	gap: var(--ob-ref-space-6) var(--ob-ref-space-8);
+	gap: var(--ob-ref-space-4) var(--ob-ref-space-6);
 	grid-template-columns: minmax(0, 1fr);
 }
 
 .below {
-	gap: var(--ob-ref-space-8);
+	gap: var(--ob-ref-space-6);
+}
+
+/* A row or a name that stands for a part of the chart lights that part: the others step back. */
+.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer]:not([data-part='0']),
+.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer]:not([data-part='1']),
+.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer]:not([data-part='2']),
+.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer]:not([data-part='3']),
+.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer]:not([data-part='4']),
+.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer]:not([data-part='rest']) {
+	opacity: var(--ob-sys-opacity-disabled);
 }
 
 @container (min-inline-size: 40rem) {
@@ -60,11 +71,11 @@
 	}
 }
 
-/* Wide enough for the lists that people narrow the page with to stand beside the curve. */
+/* Wide enough for the lists that people narrow the page with to stand beside the chart. */
 @container (min-inline-size: 64rem) {
 	.page {
-		column-gap: var(--ob-ref-space-10);
-		grid-template-columns: minmax(0, 1fr) var(--ob-ref-container-2xs);
+		column-gap: var(--ob-ref-space-6);
+		grid-template-columns: minmax(0, 1fr) var(--ob-ref-container-3xs);
 	}
 
 	.beside {

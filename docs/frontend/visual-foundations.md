@@ -67,6 +67,7 @@ in the table below have none.
 | `--ob-sys-typography-heading-md`      | `600 20px/28px`   | Major onboarding section or a page with stronger hierarchy                         | Dense desktop settings or navigation                      |
 | `--ob-sys-typography-heading-lg`      | `600 24px/32px`   | Empty-state title or focused first-run step                                        | Persistent application chrome                             |
 | `--ob-sys-typography-heading-xl`      | `700 36px/40px`   | Rare hero or product-introduction statement                                        | Ordinary application screens                              |
+| `--ob-sys-typography-figure-lg`       | `500 24px/32px`   | One of the few numbers a page is opened for                                        | A number in a row, or a heading                           |
 | `--ob-sys-typography-code-sm`         | `400 12px/16px`   | Inline code, compact identifiers, and code-like metadata                           | Specialized cell rendering or normal prose                |
 | `--ob-sys-typography-code-md`         | `400 14px/20px`   | Code blocks, commands, logs, and adjacent read-only information                    | An interactive content canvas that owns its font settings |
 | `--ob-sys-typography-code-editor`     | `400 12px/16px`   | Lines of a file shown outside an editor, in the face the editors set them in       | Code in an answer, or an editor, which sets its own text  |

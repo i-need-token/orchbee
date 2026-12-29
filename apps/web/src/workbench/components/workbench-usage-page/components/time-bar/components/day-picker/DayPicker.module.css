@@ -89,8 +89,8 @@
 
 .day[data-first],
 .day[data-last] {
-	background: var(--ob-sys-color-text-primary);
-	color: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
 }
 
 .used {

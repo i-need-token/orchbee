@@ -6,7 +6,8 @@ import { drawPicture, PICTURE, type PictureInks, type UsagePicture } from '../ut
 /**
  * Draws `picture` on the canvas in the size it is seen in, in the colors of the theme around it.
  * `inks` holds an element for the ground and the words, whose children stand for the quiet words, the
- * line, and the colors that the parts of the curve can have, in their order.
+ * line, the edge of the product's mark, and the colors that the parts of the chart can have, in their
+ * order.
  */
 export function usePictureCanvas(picture: UsagePicture): {
 	readonly canvas: React.RefObject<HTMLCanvasElement | null>;
@@ -38,14 +39,17 @@ export function usePictureCanvas(picture: UsagePicture): {
 }
 
 function inksOf(element: HTMLElement): PictureInks {
-	const [words, line, ...parts] = [...element.children].map((child) => getComputedStyle(child));
+	const [words, line, edge, ...parts] = [...element.children].map((child) =>
+		getComputedStyle(child),
+	);
 	const { backgroundColor, color, fontFamily } = getComputedStyle(element);
 	return {
+		edge: edge?.color ?? color,
 		font: fontFamily,
 		ground: backgroundColor,
 		line: line?.color ?? color,
 		muted: words?.color ?? color,
-		parts: parts.map((part) => ({ color: part.color, strength: Number(part.fillOpacity) })),
+		parts: parts.map((part) => part.color),
 		text: color,
 	};
 }

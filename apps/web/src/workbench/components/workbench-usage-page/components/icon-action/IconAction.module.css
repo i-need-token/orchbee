@@ -6,3 +6,7 @@
 .root[aria-pressed='true'] {
 	color: var(--ob-sys-color-icon-primary);
 }
+
+.root[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}

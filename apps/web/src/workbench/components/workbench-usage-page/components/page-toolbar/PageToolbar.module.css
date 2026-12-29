@@ -5,7 +5,6 @@
 	flex-wrap: wrap;
 	align-items: center;
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
 }
 

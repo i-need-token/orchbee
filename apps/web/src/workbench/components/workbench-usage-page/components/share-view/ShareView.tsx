@@ -3,14 +3,16 @@ import { type MessageDescriptor, usagePageMessages, useOrchbeeIntl } from '@orch
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import type { UsageChartLook } from '../../../../types/workbench-usage-page';
 import { NAMED_SERIES } from '../../model/usage-series';
+import { ChartFormSwitch } from '../chart-form-switch/ChartFormSwitch';
 import { PageSwitch } from '../../../page-switch/PageSwitch';
 import { usePictureCanvas } from './hooks/usePictureCanvas';
 import styles from './ShareView.module.css';
 import { PICTURE, type UsagePicture } from './utils/share-picture';
 import { copyPicture, savePicture } from './utils/picture-file';
 
-interface ShareViewProps<Split extends string> {
+interface ShareViewProps<Split extends string> extends UsageChartLook {
 	/** What the picture's file is called. */
 	readonly fileName: string;
 	readonly picture: UsagePicture;
@@ -27,7 +29,9 @@ const SAID_MILLISECONDS = 1_500;
 
 /** The picture a person shares, as it will be, with all that can be chosen about it below. */
 export function ShareView<Split extends string>({
+	chart,
 	fileName,
+	onChart,
 	onSplit,
 	picture,
 	split,
@@ -67,6 +71,7 @@ export function ShareView<Split extends string>({
 					<div className={styles['inks']} hidden ref={inks}>
 						<span className={styles['muted']} />
 						<span className={styles['line']} />
+						<span className={styles['edge']} />
 						{Array.from({ length: NAMED_SERIES + 1 }, (_, part) => (
 							<span
 								key={part}
@@ -86,6 +91,7 @@ export function ShareView<Split extends string>({
 						value={look}
 						onChoose={setLook}
 					/>
+					<ChartFormSwitch chart={chart} onChart={onChart} />
 					{splits.length < 2 ? null : (
 						<PageSwitch
 							choices={splits.map(({ name, split: value }) => ({

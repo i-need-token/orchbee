@@ -45,11 +45,11 @@ button.allowance:focus-visible {
 }
 
 .whole {
-	fill: var(--ob-sys-color-surface-pressed);
+	fill: var(--ob-comp-usage-rest);
 }
 
 .used {
-	fill: var(--ob-sys-color-text-secondary);
+	fill: var(--ob-comp-usage-meter);
 }
 
 /* The edge around the mark parts it from what is used. */

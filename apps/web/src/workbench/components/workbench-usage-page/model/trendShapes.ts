@@ -1,4 +1,5 @@
-import type { UsageColor, UsageSeriesList } from './usage-series';
+import type { WorkbenchUsageChart } from '../../../../workbench-layout-storage';
+import type { UsageColor, UsageSeries, UsageSeriesList } from './usage-series';
 import { metricOf, type UsageMetric, type UsageView } from './usage-view';
 
 /** Where the curve is drawn: from `top` down to `height`, over the whole `width`. */
@@ -16,12 +17,18 @@ interface TrendTick {
 	readonly y: number;
 }
 
-/** A curve in the coordinates of its room, as paths that a page and a canvas both draw. */
+/** One curve through all buckets, or a bar for each. */
+export type TrendForm = WorkbenchUsageChart['form'];
+
+/** A chart in the coordinates of its room, as paths that a page and a canvas both draw. */
 export interface TrendShapes {
 	/** Where each bucket stands. */
 	readonly xs: readonly number[];
+	/** How far to both sides of there it reaches: not at all on a curve, which leads through it. */
+	readonly reach: number;
 	/** How high its amount does; null for one that says nothing. */
 	readonly ys: readonly (number | null)[];
+	/** The curve of the whole; none for bars, whose parts end where the whole does. */
 	readonly line: string;
 	/** What the parts come to, each on the one before it. */
 	readonly layers: readonly { readonly color: UsageColor; readonly path: string }[];
@@ -43,6 +50,11 @@ const RATE_STEP = 0.05;
 /** What the steps of a grid are multiples of, by a power of ten. */
 const ROUND_STEPS = [1, 2, 2.5, 5, 10] as const;
 const ROUNDING = 1e-9;
+/** How much of its bucket's room a bar fills, how wide it gets, and what always parts it from the next. */
+const BAR = { fill: 0.72, gap: 1, most: 44 } as const;
+/** How round a bar ends, and what shows between two parts of it. */
+const BAR_END = 4;
+const BAR_SEAM = 1;
 
 function drawn(value: number): string {
 	return value.toFixed(1);
@@ -116,18 +128,59 @@ function tickAmounts(
 	return amounts;
 }
 
+/** A bar from `foot` up to `head`, whose upper corners are round where nothing stands on it. */
+function bar(center: number, wide: number, head: number, foot: number, ends: boolean): string {
+	const [from, to] = [center - wide / 2, center + wide / 2];
+	const round = ends ? Math.min(BAR_END, wide / 2, foot - head) : 0;
+	return [
+		`M${drawn(from)} ${drawn(foot)}V${drawn(head + round)}`,
+		`Q${drawn(from)} ${drawn(head)} ${drawn(from + round)} ${drawn(head)}`,
+		`H${drawn(to - round)}Q${drawn(to)} ${drawn(head)} ${drawn(to)} ${drawn(head + round)}`,
+		`V${drawn(foot)}z`,
+	].join('');
+}
+
+/** Part after part, each from where the one below it ends: the strongest color stands at the ground. */
+function stackedParts(
+	parts: readonly Pick<UsageSeries, 'amounts' | 'color'>[],
+	count: number,
+): readonly {
+	readonly below: readonly number[];
+	readonly color: UsageColor;
+	readonly over: readonly number[];
+}[] {
+	const place = (color: UsageColor): number => (color === 'rest' ? Infinity : color);
+	let below: readonly number[] = Array.from({ length: count }, () => 0);
+	return [...parts]
+		.sort((left, right) => place(left.color) - place(right.color))
+		.map(({ amounts, color }) => {
+			const over = below.map((amount, index) => amount + (amounts[index] ?? 0));
+			const part = { below, color, over };
+			below = over;
+			return part;
+		});
+}
+
+interface TrendOptions {
+	readonly form: TrendForm;
+	readonly metric: UsageMetric;
+	/** Whether older records are still being read. */
+	readonly partial: boolean;
+}
+
 /**
- * Draws how `metric` went. While older records are still being read, `partial`, the line begins with
- * the first bucket that has any: what was not read yet is not nothing.
+ * Draws how `metric` went. While older records are still being read, it begins with the first bucket
+ * that has any: what was not read yet is not nothing. The parts stand on each other in the order of
+ * their colors, the strongest at the ground, whichever is the largest in the time shown.
  */
 export function trendShapes(
 	{ buckets, total }: UsageView,
 	{ series }: UsageSeriesList,
-	metric: UsageMetric,
-	partial: boolean,
+	{ form, metric, partial }: TrendOptions,
 	{ height, lines, top, width }: TrendRoom,
 ): TrendShapes {
 	const count = buckets.length;
+	const bars = form === 'bars';
 	const rate = metric === 'cache-rate';
 	const began = partial ? buckets.findIndex(({ sums }) => sums.requests > 0) : 0;
 	const least = rate ? (total.tokens / count) * LEAST_USE : 0;
@@ -137,30 +190,48 @@ export function trendShapes(
 	const known = amounts.filter((amount) => amount !== null);
 	const most = known.reduce((largest, amount) => Math.max(largest, amount), 0);
 	const lowest = known.reduce((smallest, amount) => Math.min(smallest, amount), 1);
-	// The rates of most days lie close together, so their axis begins a little below the lowest.
-	const low = rate ? Math.max(0, Math.floor(lowest / RATE_STEP - 0.2) * RATE_STEP) : 0;
+	// The rates of most days lie close together, so the axis of their curve begins a little below the
+	// lowest; the length of a bar tells its amount only from nothing on.
+	const low = rate && !bars ? Math.max(0, Math.floor(lowest / RATE_STEP - 0.2) * RATE_STEP) : 0;
 	const high = rate ? 1 : most || 1;
 	const yOf = (amount: number): number =>
 		top + (height - top) * (1 - (amount - low) / (high - low));
-	const xs = buckets.map((_, index) => (count === 1 ? width / 2 : (index / (count - 1)) * width));
+	const slot = width / count;
+	const xs = buckets.map((_, index) => {
+		if (bars) return (index + 0.5) * slot;
+		return count === 1 ? width / 2 : (index / (count - 1)) * width;
+	});
 	const point = (amount: number | null, index: number): Point | null =>
 		amount === null ? null : [xs[index] ?? 0, yOf(amount)];
-
-	let below: readonly number[] = buckets.map(() => 0);
-	const layers = series.map(({ amounts: own, color }) => {
-		const over = below.map((amount, index) => amount + (own[index] ?? 0));
-		const edge = (heights: readonly number[]): Point[] =>
-			heights.map((amount, index): Point => [xs[index] ?? 0, yOf(amount)]).slice(began);
-		const path =
-			count < 2 ? '' : `${smooth(edge(over))}L${smooth(edge(below).reverse()).slice(1)}z`;
-		below = over;
-		return { color, path };
-	});
-	const cutAt = (index: number): boolean => count > 1 && buckets[index]?.cut !== null;
+	// A number that has no parts is a bar of one.
+	const whole = { amounts: amounts.map((amount) => amount ?? 0), color: 0 };
+	const stacked = stackedParts(bars && series.length === 0 ? [whole] : series, count);
+	const edge = (heights: readonly number[]): Point[] =>
+		heights.map((amount, index): Point => [xs[index] ?? 0, yOf(amount)]).slice(began);
+	const wide = Math.max(1, Math.min(BAR.most, slot * BAR.fill, slot - BAR.gap));
+	const barsOf = (over: readonly number[], below: readonly number[]): string =>
+		over
+			.map((amount, index) => {
+				const ends = amount === stacked.at(-1)?.over[index];
+				const foot = yOf(below[index] ?? 0);
+				const head = Math.min(foot, yOf(amount) + (ends ? 0 : BAR_SEAM));
+				// Less than half a pixel is no part that anyone sees.
+				return foot - head < 0.5 || index < began
+					? ''
+					: bar(xs[index] ?? 0, wide, head, foot, ends);
+			})
+			.join('');
+	const cutAt = (index: number): boolean => count > 1 && !bars && buckets[index]?.cut !== null;
 	return {
-		layers,
-		line: runsOf(amounts.map(point)).map(smooth).join(''),
+		layers: stacked.map(({ below, color, over }) => {
+			if (bars) return { color, path: barsOf(over, below) };
+			const path =
+				count < 2 ? '' : `${smooth(edge(over))}L${smooth(edge(below).reverse()).slice(1)}z`;
+			return { color, path };
+		}),
+		line: bars ? '' : runsOf(amounts.map(point)).map(smooth).join(''),
 		peak: rate || most === 0 || count < 3 ? null : amounts.indexOf(most),
+		reach: bars ? slot / 2 : 0,
 		ticks: tickAmounts(low, high, lines, metric).map((amount) => ({ amount, y: yOf(amount) })),
 		whole: {
 			from: cutAt(0) ? (xs[1] ?? 0) : 0,

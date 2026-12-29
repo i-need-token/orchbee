@@ -1,3 +1,4 @@
+import type { WorkbenchUsageChart } from '../../workbench-layout-storage';
 import type { WorkbenchMachineMark, WorkbenchOtherMachines } from './workbench-other-machines';
 import type { UsageOutcome, UsageQuestion, WorkbenchPlacement } from './workbench-usage';
 
@@ -18,8 +19,14 @@ export interface UsagePageSource {
 	readonly machineName: (machine: WorkbenchPlacement) => string;
 }
 
+/** How the charts of a window's usage pages look, which the device remembers. */
+export interface UsageChartLook {
+	readonly chart: WorkbenchUsageChart;
+	readonly onChart: (chart: WorkbenchUsageChart) => void;
+}
+
 /** What the usage pages in a window share, whichever Panel shows one. */
-export interface WorkbenchUsagePageHost {
+export interface WorkbenchUsagePageHost extends UsageChartLook {
 	/** Takes how the page with this content takes the keyboard, while it is in the window. */
 	readonly bindFocus: (contentId: string, focus: () => void) => () => void;
 	/** The saved machines, whose names a page draws. */

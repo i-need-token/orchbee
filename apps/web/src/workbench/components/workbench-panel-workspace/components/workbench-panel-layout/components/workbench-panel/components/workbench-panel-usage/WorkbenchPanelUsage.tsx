@@ -22,7 +22,7 @@ interface WorkbenchPanelUsageProps {
 export function WorkbenchPanelUsage({
 	autoFocus,
 	content: { contentId },
-	host: { bindFocus, otherMachines, sourceOf },
+	host: { bindFocus, chart, onChart, otherMachines, sourceOf },
 	shown,
 }: WorkbenchPanelUsageProps): React.ReactNode {
 	const rootReference = React.useRef<HTMLDivElement>(null);
@@ -42,7 +42,13 @@ export function WorkbenchPanelUsage({
 			tabIndex={-1}
 		>
 			{Page === null ? null : (
-				<Page key={contentId} inSight={inSight} source={sourceOf(contentId)} />
+				<Page
+					key={contentId}
+					chart={chart}
+					inSight={inSight}
+					source={sourceOf(contentId)}
+					onChart={onChart}
+				/>
 			)}
 		</div>
 	);

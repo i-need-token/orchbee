@@ -17,6 +17,8 @@ export interface TrendPart {
 	readonly amount: string;
 	readonly color: UsageColor;
 	readonly name: string;
+	/** How much of the whole it is. */
+	readonly share: string;
 }
 
 interface TrendCardProps {
@@ -71,14 +73,15 @@ export function TrendCard({
 			{parts.length === 0 ? null : (
 				<dl className={styles['parts']}>
 					{parts.map((part) => (
-						<div key={`${part.color} ${part.name}`} className={styles['number']}>
+						<div key={`${part.color} ${part.name}`} className={styles['row']}>
 							<dt className={styles['part']}>
 								<svg aria-hidden='true' className={styles['swatch']} data-part={part.color}>
 									<rect height='100%' rx={2} width='100%' />
 								</svg>
 								{part.name}
 							</dt>
-							<dd>{part.amount}</dd>
+							<dd className={styles['share']}>{part.share}</dd>
+							<dd className={styles['amount']}>{part.amount}</dd>
 						</div>
 					))}
 				</dl>

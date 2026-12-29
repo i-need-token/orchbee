@@ -479,6 +479,7 @@ describe('design tokens', () => {
 			'heading-md',
 			'heading-lg',
 			'heading-xl',
+			'figure-lg',
 			'code-sm',
 			'code-md',
 		]) {

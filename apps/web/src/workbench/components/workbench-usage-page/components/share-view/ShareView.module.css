@@ -44,11 +44,16 @@
 }
 
 .line {
-	color: var(--ob-sys-color-text-primary);
+	composes: line from '../trend-chart/TrendChart.module.css';
+}
+
+/* The mark's dark tile would dissolve into the ground of the dark theme alone. */
+.edge {
+	color: light-dark(transparent, var(--ob-sys-color-border-default));
 }
 
 .layer {
-	composes: layer from '../trend-chart/components/trend-figure/TrendFigure.module.css';
+	composes: part from '../trend-chart/TrendChart.module.css';
 }
 
 .choices {

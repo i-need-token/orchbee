@@ -19,21 +19,12 @@
 
 .layer {
 	composes: part from '../../TrendChart.module.css';
-	fill-opacity: 0.44;
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
-.layer[data-part='0'],
-.layer[data-part='rest'] {
-	fill-opacity: 0.17;
-}
-
-:global([data-theme='dark']) .layer {
-	fill-opacity: 0.62;
-}
-
-:global([data-theme='dark']) .layer[data-part='0'],
-:global([data-theme='dark']) .layer[data-part='rest'] {
-	fill-opacity: 0.24;
+/* The canvas shows as a thin line between two parts of a curve, as it does between those of a bar. */
+.layer[data-curve] {
+	stroke: var(--ob-sys-color-surface-canvas);
 }
 
 .line {
@@ -42,7 +33,7 @@
 	stroke: currentcolor;
 	stroke-linecap: round;
 	stroke-linejoin: round;
-	stroke-width: 2;
+	stroke-width: 1.5;
 }
 
 .line[data-cut] {

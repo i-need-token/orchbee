@@ -3,15 +3,12 @@ import * as React from 'react';
 
 import type { TrendRoom, TrendShapes } from '../../../../model/trendShapes';
 import type { TrendMark } from '../../../../model/trendMarks';
-import type { UsageColor } from '../../../../model/usage-series';
 import type { UsageMetric } from '../../../../model/usage-view';
 import { formatMark } from '../../../../utils/time-format';
 import { formatTick } from '../../../../utils/usage-format';
 import styles from './TrendFigure.module.css';
 
 interface TrendFigureProps {
-	/** The color of the line, where one part is all that there is. */
-	readonly color: UsageColor | undefined;
 	/** Where an allowance was used up. */
 	readonly limits: readonly number[];
 	readonly marks: readonly TrendMark[];
@@ -27,9 +24,8 @@ const LINE_ROOM = 2;
 /** The room beside a mark in which it still stands centered below its point. */
 const MARK_ROOM = 20;
 
-/** The curve itself: its grid, its parts and its line, which no pointer changes. */
+/** The chart itself: its grid, its parts and its line, which no pointer changes. */
 export const TrendFigure = React.memo(function TrendFigure({
-	color,
 	limits,
 	marks,
 	metric,
@@ -38,15 +34,15 @@ export const TrendFigure = React.memo(function TrendFigure({
 }: TrendFigureProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const id = React.useId();
-	const { layers, whole, xs, ys } = shapes;
-	const dotted = xs.length < 3 || width / (xs.length - 1) >= DOTTED;
+	const { layers, reach, whole, xs, ys } = shapes;
+	const curve = reach === 0;
+	const dotted = curve && (xs.length < 3 || width / (xs.length - 1) >= DOTTED);
 	const line = (part: 'cut' | 'whole'): React.ReactNode => (
 		<path
 			className={styles['line']}
 			clipPath={`url(#${id}${part})`}
 			d={shapes.line}
 			data-cut={part === 'cut' ? '' : undefined}
-			data-part={color}
 		/>
 	);
 	const clip = (from: number, to: number): React.ReactNode => (
@@ -55,20 +51,6 @@ export const TrendFigure = React.memo(function TrendFigure({
 	return (
 		<>
 			<defs>
-				<linearGradient
-					gradientUnits='userSpaceOnUse'
-					id={`${id}fade`}
-					x1={0}
-					x2={0}
-					y1={top}
-					y2={height}
-				>
-					<stop offset={0} stopColor='white' />
-					<stop offset={1} stopColor='white' stopOpacity={0.45} />
-				</linearGradient>
-				<mask height={height} id={`${id}mask`} maskUnits='userSpaceOnUse' width={width} x={0} y={0}>
-					<rect fill={`url(#${id}fade)`} height={height} width={width} />
-				</mask>
 				<clipPath id={`${id}whole`}>
 					{clip(
 						whole.from === 0 ? -LINE_ROOM : whole.from,
@@ -88,17 +70,17 @@ export const TrendFigure = React.memo(function TrendFigure({
 					</text>
 				</React.Fragment>
 			))}
+			{layers.map((layer, index) => (
+				<path
+					key={`${layer.color} ${index}`}
+					className={styles['layer']}
+					d={layer.path}
+					data-curve={curve ? '' : undefined}
+					data-layer=''
+					data-part={layer.color}
+				/>
+			))}
 			<path className={styles['ground']} d={`M0 ${height + 0.5}H${width}`} />
-			<g mask={`url(#${id}mask)`}>
-				{layers.map((layer, index) => (
-					<path
-						key={`${layer.color} ${index}`}
-						className={styles['layer']}
-						d={layer.path}
-						data-part={layer.color}
-					/>
-				))}
-			</g>
 			{limits.map((index) => {
 				const x = xs[index] ?? 0;
 				const ends = x > width / 2;
@@ -121,14 +103,7 @@ export const TrendFigure = React.memo(function TrendFigure({
 			{dotted
 				? ys.map((y, index) =>
 						y === null ? null : (
-							<circle
-								key={xs[index]}
-								className={styles['dot']}
-								cx={xs[index]}
-								cy={y}
-								data-part={color}
-								r={3.5}
-							/>
+							<circle key={xs[index]} className={styles['dot']} cx={xs[index]} cy={y} r={3.5} />
 						),
 					)
 				: null}

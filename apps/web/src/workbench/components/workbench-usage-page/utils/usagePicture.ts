@@ -2,7 +2,7 @@ import { type IntlShape, type MessageDescriptor, usagePageMessages } from '@orch
 
 import type { UsagePicture } from '../components/share-view/utils/share-picture';
 import type { ShownUsage } from '../hooks/useShownUsage';
-import { trendShapes } from '../model/trendShapes';
+import { type TrendForm, trendShapes } from '../model/trendShapes';
 import { trendMarks } from '../model/trendMarks';
 import {
 	USAGE_DIMENSIONS,
@@ -15,7 +15,7 @@ import { formatNames } from './formatNames';
 import { METRIC_MESSAGES } from './metric-messages';
 import { seriesName } from './seriesName';
 import { formatMark, formatSpan } from './time-format';
-import { formatMetric, formatTick } from './usage-format';
+import { formatMetric, formatShare, formatTick } from './usage-format';
 
 /** What the picture says in place of names that are nobody else's business. */
 const PRIVATE: Readonly<Partial<Record<UsageDimension, MessageDescriptor>>> = {
@@ -28,6 +28,7 @@ const PRIVATE: Readonly<Partial<Record<UsageDimension, MessageDescriptor>>> = {
 const LEAST_BETWEEN_MARKS = 96;
 
 interface UsagePictureOptions {
+	readonly form: TrendForm;
 	readonly metric: UsageMetric;
 	readonly nameOf: (dimension: UsageDimension, member: UsageMember) => string;
 	/** The minute it is on the person's clock. */
@@ -39,7 +40,7 @@ interface UsagePictureOptions {
 /** What the page shows as a picture for others: no name of a folder, conversation, machine or account. */
 export function usagePicture(
 	intl: IntlShape,
-	{ metric, nameOf, now, shown, table }: UsagePictureOptions,
+	{ form, metric, nameOf, now, shown, table }: UsagePictureOptions,
 ): UsagePicture {
 	const { account, chosen, series, span, view } = shown;
 	const { buckets, total, unit } = view;
@@ -66,11 +67,12 @@ export function usagePicture(
 	const alone =
 		account === null ? [] : [nameOf('agent', { key: account.agent, name: account.agent })];
 	const most = series.series.reduce((largest, { amount }) => Math.max(largest, amount), 0);
+	const all = series.series.reduce((sum, { amount }) => sum + amount, 0);
 	return {
 		// A picture outlives the year it was made in.
 		about: [formatSpan(intl, span, now, true), ...alone, ...narrowed].join(' · '),
 		amount: amountOf(metric),
-		curve: (room) => trendShapes(view, series, metric, false, room),
+		chart: (room) => trendShapes(view, series, { form, metric, partial: false }, room),
 		facts: USAGE_METRICS.filter((counted) => counted !== metric).map((counted) => ({
 			amount: amountOf(counted),
 			name: intl.formatMessage(METRIC_MESSAGES[counted]),
@@ -84,6 +86,7 @@ export function usagePicture(
 			amount: formatMetric(intl, metric, entry.amount, most),
 			color: entry.color,
 			name: seriesName(intl, series, entry, nameOf),
+			share: formatShare(intl, entry.amount / all),
 		})),
 		peakName: (index) => {
 			const sums = buckets[index]?.sums;

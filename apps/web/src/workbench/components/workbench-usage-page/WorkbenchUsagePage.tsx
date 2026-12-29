@@ -2,12 +2,13 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type MessageDescriptor, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { UsagePageSource } from '../../types/workbench-usage-page';
+import type { UsageChartLook, UsagePageSource } from '../../types/workbench-usage-page';
+import { PageMessage } from '../page-message/PageMessage';
 import { AboutNumbers } from './components/about-numbers/AboutNumbers';
+import { ChartHead } from './components/chart-head/ChartHead';
 import { DimensionList } from './components/dimension-list/DimensionList';
 import { KindList } from './components/kind-list/KindList';
 import { MetricTiles } from './components/metric-tiles/MetricTiles';
-import { PageMessage } from '../page-message/PageMessage';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { PageToolbar } from './components/page-toolbar/PageToolbar';
 import { QuotaList } from './components/quota-list/QuotaList';
@@ -37,13 +38,13 @@ import { usageNotes } from './utils/usageNotes';
 import { usagePicture } from './utils/usagePicture';
 import styles from './WorkbenchUsagePage.module.css';
 
-export interface WorkbenchUsagePageProps {
+export interface WorkbenchUsagePageProps extends UsageChartLook {
 	/** Whether the person can see the page: its Panel shows it, in a window that is not out of sight. */
 	readonly inSight: boolean;
 	readonly source: UsagePageSource;
 }
 
-/** What people narrow the page to most, which stands beside the curve where there is room. */
+/** What people narrow the page to most, which stands beside the chart where there is room. */
 const LISTS_BESIDE = ['agent', 'machine', 'model'] as const;
 const [LISTS_BEFORE_KINDS, LISTS_AFTER_KINDS] = [
 	['project', 'conversation', 'worktree'],
@@ -65,7 +66,12 @@ const UNKNOWN_LIMITS = ['claude-code', 'antigravity'] as const;
  * The page of what the Agents used and what their providers still allow them: five numbers, how the
  * chosen one went, and where it came from. A press on a row narrows everything else to it.
  */
-export function WorkbenchUsagePage({ inSight, source }: WorkbenchUsagePageProps): React.ReactNode {
+export function WorkbenchUsagePage({
+	chart,
+	inSight,
+	onChart,
+	source,
+}: WorkbenchUsagePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const model = UsagePageModel.of(source);
 	const { reports, titles } = model;
@@ -181,8 +187,17 @@ export function WorkbenchUsagePage({ inSight, source }: WorkbenchUsagePageProps)
 			>
 				{toolbar}
 				<ShareView
+					chart={chart}
+					onChart={onChart}
 					fileName={`orchbee-usage-${clockDate(minute).toISOString().slice(0, 10)}.png`}
-					picture={usagePicture(intl, { metric, nameOf, now: minute, shown, table })}
+					picture={usagePicture(intl, {
+						form: chart.form,
+						metric,
+						nameOf,
+						now: minute,
+						shown,
+						table,
+					})}
 					split={split}
 					splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric))}
 					onSplit={(next) => model.divide(next)}
@@ -212,16 +227,18 @@ export function WorkbenchUsagePage({ inSight, source }: WorkbenchUsagePageProps)
 			{toolbar}
 			<div className={styles['scroll']}>
 				<div className={styles['page']}>
+					<MetricTiles
+						before={shown.before?.sums ?? null}
+						metric={metric}
+						partial={!complete}
+						span={view.span}
+						total={view.total}
+						onChoose={(next) => model.count(next)}
+					/>
 					<div className={styles['figures']}>
-						<MetricTiles
-							before={shown.before?.sums ?? null}
-							metric={metric}
-							partial={!complete}
-							span={view.span}
-							total={view.total}
-							onChoose={(next) => model.count(next)}
-						/>
+						<ChartHead chart={chart} nameOf={nameOf} series={shown.series} onChart={onChart} />
 						<TrendChart
+							form={chart.form}
 							limits={limits}
 							metric={metric}
 							nameOf={nameOf}

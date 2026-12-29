@@ -39,6 +39,8 @@ export {
 	writeWorkbenchLeftPanelWidth,
 } from './workbench-layout-storage';
 export type { WorkbenchLayoutStorage } from './workbench-layout-storage';
+export { readWorkbenchUsageChart, writeWorkbenchUsageChart } from './workbench-usage-chart-storage';
+export type { WorkbenchUsageChart } from './workbench-usage-chart-storage';
 export {
 	readWorkbenchSidebarVisibility,
 	writeWorkbenchSidebarVisibility,

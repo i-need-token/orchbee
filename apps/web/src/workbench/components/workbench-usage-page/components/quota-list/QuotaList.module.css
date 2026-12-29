@@ -7,18 +7,14 @@
 
 .title {
 	margin: 0;
-	margin-block-end: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/*
- * An allowance has three columns: its meter, its share, as wide as the widest, and its end. The rows
- * reach beyond the page's edge by their inset, so that their words stand on it.
- */
+/* An allowance has three columns: its meter, its share, as wide as the widest, and its end. */
 .table {
 	display: grid;
-	margin-inline: calc(-1 * var(--ob-ref-space-2));
 	grid-template-columns:
 		minmax(0, 2.4fr) minmax(0, 1.8fr) auto minmax(0, 1.3fr) minmax(0, 1fr)
 		minmax(0, 1.2fr);
@@ -36,12 +32,6 @@
 	align-items: center;
 	grid-column: 1 / -1;
 	grid-template-columns: subgrid;
-}
-
-.head {
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	margin-block-end: var(--ob-ref-space-1);
-	padding-block-end: var(--ob-ref-space-0-5);
 }
 
 .column[data-column='long'],
@@ -80,7 +70,7 @@
 }
 
 .row {
-	min-height: var(--ob-ref-size-control-lg);
+	min-height: var(--ob-ref-size-control-md);
 }
 
 .account {
@@ -137,7 +127,6 @@
 	padding: 0 var(--ob-ref-space-2);
 	border: none;
 	border-radius: var(--ob-ref-radius-sm);
-	margin-inline-start: calc(-1 * var(--ob-ref-space-2));
 	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
@@ -154,6 +143,7 @@
 
 .notes {
 	display: grid;
+	padding-inline: var(--ob-ref-space-2);
 	margin-block-start: var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);

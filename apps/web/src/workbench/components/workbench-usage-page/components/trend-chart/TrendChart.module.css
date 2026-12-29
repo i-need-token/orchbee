@@ -22,51 +22,40 @@
 	outline-offset: var(--ob-ref-space-1);
 }
 
-/* What stands for one part of the curve: the largest in ink, the others in color. */
+/* What stands for one part of the chart, wherever it does. */
 .part {
-	color: color-mix(
-		in oklab,
-		var(--ob-sys-color-text-primary) 34%,
-		var(--ob-sys-color-surface-canvas)
-	);
+	color: var(--ob-comp-usage-rest);
 	fill: currentcolor;
 }
 
 .part[data-part='0'] {
-	color: color-mix(
-		in oklab,
-		var(--ob-sys-color-text-primary) 84%,
-		var(--ob-sys-color-surface-canvas)
-	);
+	color: var(--ob-comp-usage-part-1);
 }
 
 .part[data-part='1'] {
-	color: var(--ob-sys-color-data-1);
+	color: var(--ob-comp-usage-part-2);
 }
 
 .part[data-part='2'] {
-	color: var(--ob-sys-color-data-3);
+	color: var(--ob-comp-usage-part-3);
 }
 
 .part[data-part='3'] {
-	color: var(--ob-sys-color-data-4);
+	color: var(--ob-comp-usage-part-4);
 }
 
 .part[data-part='4'] {
-	color: var(--ob-sys-color-data-2);
+	color: var(--ob-comp-usage-part-5);
 }
 
-/* The line is the sum of all parts, and has the color of one only where that is all there is. */
+/* The sum of all parts. */
 .line {
-	composes: part;
-}
-
-.line:not([data-part]) {
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-comp-usage-line);
 }
 
 .dot {
 	composes: line;
+	fill: currentcolor;
 	stroke: var(--ob-sys-color-surface-canvas);
 	stroke-width: 2;
 }
@@ -82,7 +71,7 @@
 
 .peak {
 	fill: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-sm-strong);
+	font: var(--ob-sys-typography-label-md);
 	font-variant-numeric: tabular-nums;
 }
 

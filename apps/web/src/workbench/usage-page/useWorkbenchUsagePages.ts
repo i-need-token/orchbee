@@ -3,6 +3,12 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { terminalSettingsMessages, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import {
+	readWorkbenchUsageChart,
+	type WorkbenchLayoutStorage,
+	type WorkbenchUsageChart,
+	writeWorkbenchUsageChart,
+} from '../../workbench-layout-storage';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
@@ -26,6 +32,8 @@ interface UseWorkbenchUsagePagesOptions {
 	readonly actionRuntime: ActionRuntime;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly floatingWindows: WorkbenchFloatingWindows;
+	/** Where the device keeps how the charts look. */
+	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -53,6 +61,7 @@ export function useWorkbenchUsagePages({
 	actionRuntime,
 	beginTerminalHandover,
 	floatingWindows,
+	layoutStorage,
 	otherMachines,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
@@ -92,6 +101,11 @@ export function useWorkbenchUsagePages({
 			machineMark(machine)?.name ??
 			intl.formatMessage(terminalSettingsMessages.pageMachinesThisComputer),
 	);
+	const [chart, setChart] = React.useState(() => readWorkbenchUsageChart(layoutStorage));
+	const onChart = useMemoizedFn((next: WorkbenchUsageChart) => {
+		setChart(next);
+		writeWorkbenchUsageChart(layoutStorage, next);
+	});
 	const offered = usage !== undefined;
 	const { bindFocus, of } = keeper;
 	const host = React.useMemo<WorkbenchUsagePageHost | null>(
@@ -99,11 +113,13 @@ export function useWorkbenchUsagePages({
 			offered
 				? {
 						bindFocus,
+						chart,
+						onChart,
 						otherMachines,
 						sourceOf: (contentId) => of(contentId, () => ({ ask, machineMark, machineName })),
 					}
 				: null,
-		[ask, bindFocus, machineMark, machineName, of, offered, otherMachines],
+		[ask, bindFocus, chart, machineMark, machineName, of, offered, onChart, otherMachines],
 	);
 	return { host, openShown };
 }

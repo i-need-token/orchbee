@@ -31,6 +31,7 @@
 .numbers,
 .parts,
 .number dd,
+.row dd,
 .note,
 .hint {
 	margin: 0;
@@ -47,7 +48,10 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
+/* Name, share and amount, each in a column of its own. */
 .parts {
+	column-gap: var(--ob-ref-space-3);
+	grid-template-columns: minmax(0, 1fr) auto auto;
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	padding-block-start: var(--ob-ref-space-2);
 }
@@ -61,8 +65,22 @@
 
 .number[data-shown] {
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-sm-strong);
-	font-variant-numeric: tabular-nums;
+}
+
+.row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	white-space: nowrap;
+}
+
+.share {
+	color: var(--ob-sys-color-text-primary);
+	text-align: end;
+}
+
+.amount {
+	text-align: end;
 }
 
 .part {

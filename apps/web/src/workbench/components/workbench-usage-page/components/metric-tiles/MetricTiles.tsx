@@ -10,7 +10,13 @@ import {
 	type UsageTotal,
 } from '../../model/usage-view';
 import { METRIC_MESSAGES } from '../../utils/metric-messages';
-import { formatAverage, formatChange, formatMetric, formatTokens } from '../../utils/usage-format';
+import {
+	amountParts,
+	formatAverage,
+	formatChange,
+	formatMetric,
+	formatTokens,
+} from '../../utils/usage-format';
 import styles from './MetricTiles.module.css';
 
 interface MetricTilesProps {
@@ -27,7 +33,7 @@ interface MetricTilesProps {
 /** Stands for the rate of nothing. */
 const NO_AMOUNT = '–';
 
-/** The five numbers people look for. The one pressed is what the curve and the lists below show. */
+/** The five numbers people look for. The one pressed is what the chart and the lists below show. */
 export function MetricTiles({
 	before,
 	metric,
@@ -41,6 +47,7 @@ export function MetricTiles({
 		<div className={styles['root']} data-compared={before === null ? undefined : ''}>
 			{USAGE_METRICS.map((shown) => {
 				const amount = metricOf(total, shown);
+				const { digits, unit } = amountParts(formatMetric(intl, shown, amount ?? 0));
 				const change =
 					before === null ? null : formatChange(intl, shown, amount, metricOf(before, shown));
 				return (
@@ -54,9 +61,11 @@ export function MetricTiles({
 						<span className={styles['name']}>{intl.formatMessage(METRIC_MESSAGES[shown])}</span>
 						<span className={styles['change']}>{change}</span>
 						<span className={styles['amount']}>
-							{amount === null
-								? NO_AMOUNT
-								: `${formatMetric(intl, shown, amount)}${atLeast(total, shown) ? '+' : ''}`}
+							{amount === null ? NO_AMOUNT : digits}
+							{amount === null || unit === '' ? null : (
+								<span className={styles['unit']}>{unit}</span>
+							)}
+							{atLeast(total, shown) ? '+' : null}
 						</span>
 						<span className={styles['about']}>{aboutOf(intl, shown, total, span, partial)}</span>
 					</button>

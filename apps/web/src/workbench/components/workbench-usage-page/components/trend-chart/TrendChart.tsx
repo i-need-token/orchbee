@@ -2,7 +2,7 @@ import { type IntlShape, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n
 import * as React from 'react';
 
 import { useElementSize } from '../../hooks/useElementSize';
-import { trendShapes } from '../../model/trendShapes';
+import { type TrendForm, trendShapes } from '../../model/trendShapes';
 import { trendMarks } from '../../model/trendMarks';
 import type { UsageSpan } from '../../model/usage-clock';
 import type { UsageSeriesList } from '../../model/usage-series';
@@ -17,13 +17,14 @@ import {
 import { METRIC_MESSAGES } from '../../utils/metric-messages';
 import { seriesName } from '../../utils/seriesName';
 import { formatBucket, formatSpan, formatTime } from '../../utils/time-format';
-import { formatMetric } from '../../utils/usage-format';
+import { formatMetric, formatShare } from '../../utils/usage-format';
 import { TrendCard, type TrendPart } from './components/trend-card/TrendCard';
 import { TrendFigure } from './components/trend-figure/TrendFigure';
 import { type Stretch, useHeldStretch } from './hooks/useHeldStretch';
 import styles from './TrendChart.module.css';
 
 interface TrendChartProps {
+	readonly form: TrendForm;
 	/** When the account whose cycle is shown used it up, in minutes on the person's clock. */
 	readonly limits: readonly number[];
 	readonly metric: UsageMetric;
@@ -42,7 +43,7 @@ interface TrendChartProps {
 	readonly onPick: (span: UsageSpan) => void;
 }
 
-/** The room beside the curve for what its lines stand for, and the one below for the times. */
+/** The room beside the chart for what its lines stand for, and the one below for the times. */
 const GUTTER = 48;
 const AXIS = 24;
 /** With the room above the highest point for its amount. */
@@ -52,6 +53,8 @@ const LEAST_BETWEEN_MARKS = 58;
 const CARD_ROOM = 280;
 /** The room beside the peak in which its amount still stands centered above it. */
 const PEAK_ROOM = 40;
+/** How far above the peak its amount stands: over the dot of a curve, or right on a bar. */
+const ABOVE = { bars: 6, curve: 10 } as const;
 
 /** Whether a single one of these is worth a look of its own; of the others only several are. */
 function opensAlone(unit: UsageUnit): boolean {
@@ -63,6 +66,7 @@ function opensAlone(unit: UsageUnit): boolean {
  * keys show all numbers of a point, a press shows its time alone, and a drag a stretch of it.
  */
 export function TrendChart({
+	form,
 	limits,
 	metric,
 	nameOf,
@@ -82,8 +86,8 @@ export function TrendChart({
 	const count = buckets.length;
 	const room = React.useMemo(() => ({ ...ROOM, height, width }), [height, width]);
 	const shapes = React.useMemo(
-		() => trendShapes(view, series, metric, partial, room),
-		[metric, partial, room, series, view],
+		() => trendShapes(view, series, { form, metric, partial }, room),
+		[form, metric, partial, room, series, view],
 	);
 	const marks = React.useMemo(
 		() => trendMarks(unit, buckets, shapes.xs, LEAST_BETWEEN_MARKS),
@@ -103,10 +107,14 @@ export function TrendChart({
 		count,
 		onLeave,
 		onPick: (stretch) => {
-			// The curve of a single point would show the same again.
+			// The chart of a single point would show the same again.
 			if (count > 1 && (stretch.to > stretch.from || opensAlone(unit))) onPick(spanOf(stretch));
 		},
-		pointAt: (x) => Math.min(count - 1, Math.max(0, Math.round((x / width) * (count - 1)))),
+		pointAt: (x) => {
+			const at =
+				form === 'bars' ? Math.floor((x / width) * count) : Math.round((x / width) * (count - 1));
+			return Math.min(count - 1, Math.max(0, at));
+		},
 	});
 
 	const title = intl.formatMessage(usagePageMessages.chart, {
@@ -132,12 +140,13 @@ export function TrendChart({
 			: formatBucket(intl, unit, point, now);
 	const sums = held === null ? view.total : (point?.sums ?? sumsOf(spanOf(told)));
 	const amount = metricOf(sums, metric);
-	const only = series.series.length === 1 ? series.series[0]?.color : undefined;
 	const xOf = (index: number): number => shapes.xs[index] ?? 0;
-	const [from, to] = [xOf(told.from), xOf(told.to)];
+	const [from, to] = [xOf(told.from) - shapes.reach, xOf(told.to) + shapes.reach];
 	const peak = held === null ? shapes.peak : null;
+	const peakY = peak === null ? null : (shapes.ys[peak] ?? null);
+	const curve = form === 'curve';
 	const dotted = peak ?? (held !== null && point !== undefined ? told.from : null);
-	const dotY = dotted === null ? null : (shapes.ys[dotted] ?? null);
+	const dotY = dotted === null || !curve ? null : (shapes.ys[dotted] ?? null);
 	const before = to + CARD_ROOM > width && from > CARD_ROOM;
 	const limit = limits
 		.filter((_, index) => {
@@ -171,35 +180,27 @@ export function TrendChart({
 						<rect className={styles['stretch']} height={height} width={to - from} x={from} />
 						<path
 							className={styles['pointer']}
-							d={point === undefined ? '' : `M${from} 0V${height}`}
+							d={point === undefined || !curve ? '' : `M${from} 0V${height}`}
 						/>
 					</>
 				)}
 				{width === 0 ? null : (
-					<TrendFigure
-						color={only}
-						limits={within}
-						marks={marks}
-						metric={metric}
-						room={room}
-						shapes={shapes}
-					/>
+					<TrendFigure limits={within} marks={marks} metric={metric} room={room} shapes={shapes} />
 				)}
 				{dotted === null || dotY === null ? null : (
 					<circle
 						className={styles['dot']}
 						cx={xOf(dotted)}
 						cy={dotY}
-						data-part={only}
 						r={peak === null ? 4.5 : 3.5}
 					/>
 				)}
-				{peak === null || dotY === null ? null : (
+				{peak === null || peakY === null ? null : (
 					<text
 						className={styles['peak']}
 						textAnchor={anchorAt(xOf(peak), width)}
 						x={xOf(peak)}
-						y={dotY - 10}
+						y={peakY - ABOVE[form]}
 					>
 						{formatMetric(intl, metric, metricOf(buckets[peak]?.sums ?? sums, metric) ?? 0)}
 					</text>
@@ -255,7 +256,7 @@ function hintOf(
 	);
 }
 
-/** What the parts of the curve come to at one point of it, where there is more than one. */
+/** What the parts of the chart come to at one point of it, where there is more than one. */
 function partsAt(
 	intl: IntlShape,
 	list: UsageSeriesList,
@@ -268,9 +269,11 @@ function partsAt(
 		.filter(({ amount }) => amount > 0);
 	if (list.series.length < 2) return [];
 	const most = present.reduce((largest, { amount }) => Math.max(largest, amount), 0);
+	const all = present.reduce((sum, { amount }) => sum + amount, 0);
 	return present.map(({ amount, entry }) => ({
 		amount: formatMetric(intl, metric, amount, most),
 		color: entry.color,
 		name: seriesName(intl, list, entry, nameOf),
+		share: formatShare(intl, amount / all),
 	}));
 }

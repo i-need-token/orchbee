@@ -16,7 +16,7 @@ export interface UsageListRow {
 	readonly share: string;
 	/** How much of the longest bar its own fills, from 0 to 1. */
 	readonly length: number;
-	/** The color it has in the curve, where that shows it. */
+	/** The color it has in the chart, where that shows it. */
 	readonly color?: UsageColor | undefined;
 	/** Whether the person chose it. */
 	readonly chosen?: boolean;
@@ -29,12 +29,12 @@ interface UsageListProps {
 	readonly more?: number;
 	/** What the list says beyond its rows. */
 	readonly note?: string | null;
-	/** Whether the curve is divided by what the list holds. */
+	/** Whether the chart is divided by what the list holds. */
 	readonly painted: boolean;
 	readonly rows: readonly UsageListRow[];
 	readonly title: string;
 	readonly onClear?: () => void;
-	/** Divides the curve by what the list holds; null where that would not add up. */
+	/** Divides the chart by what the list holds; null where that would not add up. */
 	readonly onPaint: (() => void) | null;
 	/** Chooses a row, or no longer; null for rows that only tell. */
 	readonly onPress: ((row: UsageListRow) => void) | null;
@@ -117,7 +117,7 @@ export function UsageList({
 						</>
 					);
 					return (
-						<li key={row.key} data-inner={row.inner ? '' : undefined}>
+						<li key={row.key} data-inner={row.inner ? '' : undefined} data-lights={row.color}>
 							{onPress === null ? (
 								<span className={styles['row']}>{said}</span>
 							) : (

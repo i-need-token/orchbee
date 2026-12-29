@@ -67,6 +67,12 @@ export function formatMetric(
 	}
 }
 
+/** A written amount in its digits and what they count, such as a percent sign or a word for millions. */
+export function amountParts(written: string): { readonly digits: string; readonly unit: string } {
+	const unit = /\D+$/u.exec(written)?.[0] ?? '';
+	return { digits: written.slice(0, written.length - unit.length), unit };
+}
+
 function formatAverageAmount(
 	intl: IntlShape,
 	metric: 'cost' | 'requests' | 'tokens',

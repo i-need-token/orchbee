@@ -1155,6 +1155,7 @@ export function Workbench({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
 		floatingWindows,
+		layoutStorage,
 		otherMachines,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,

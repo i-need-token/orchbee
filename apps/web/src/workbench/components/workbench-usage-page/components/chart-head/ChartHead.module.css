@@ -1,0 +1,46 @@
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-4);
+}
+
+.parts {
+	display: flex;
+	min-width: 0;
+	min-height: var(--ob-ref-size-control-xs);
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	padding-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-4);
+	list-style: none;
+}
+
+.part {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	white-space: nowrap;
+}
+
+.swatch {
+	width: var(--ob-ref-space-2);
+	height: var(--ob-ref-space-2);
+	flex: none;
+	composes: part from '../trend-chart/TrendChart.module.css';
+}
+
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.share {
+	color: var(--ob-sys-color-text-primary);
+}

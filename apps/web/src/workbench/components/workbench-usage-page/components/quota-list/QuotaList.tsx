@@ -39,7 +39,7 @@ interface QuotaListProps {
 	readonly onShow: (cycle: QuotaCycle) => void;
 }
 
-type Column = 'account' | 'long' | 'long-end' | 'short' | 'short-end' | 'tokens' | 'told';
+type Column = 'long' | 'long-end' | 'short' | 'short-end' | 'tokens' | 'told';
 
 interface Order {
 	readonly by: Column;
@@ -83,10 +83,15 @@ export function QuotaList({
 			.filter((account) => account.long?.estimated || account.short?.estimated)
 			.map(({ agent }) => formatWorkbenchAgentProvider(intl, agent)),
 	);
+	const title = (
+		<h3 className={styles['title']} id={heading}>
+			{intl.formatMessage(usagePageMessages.quota)}
+		</h3>
+	);
 	const head = (column: Column, text: string): React.ReactNode => {
 		const sorts = order.by === column;
-		// The first press brings the nearest time, the first name or the largest amount to the top.
-		const rises = (column === 'account' || column.endsWith('-end')) !== order.turned;
+		// The first press brings the nearest time or the largest amount to the top.
+		const rises = column.endsWith('-end') !== order.turned;
 		const direction = rises ? 'ascending' : 'descending';
 		return (
 			<span
@@ -117,10 +122,9 @@ export function QuotaList({
 	);
 	return (
 		<section aria-labelledby={heading} className={styles['root']}>
-			<h3 className={styles['title']} id={heading}>
-				{intl.formatMessage(usagePageMessages.quota)}
-			</h3>
-			{accounts.length === 0 ? null : (
+			{accounts.length === 0 ? (
+				title
+			) : (
 				<div
 					aria-labelledby={heading}
 					className={styles['table']}
@@ -128,7 +132,7 @@ export function QuotaList({
 					role='table'
 				>
 					<div className={styles['head']} role='row'>
-						{head('account', intl.formatMessage(usagePageMessages.quotaAccount))}
+						<span role='columnheader'>{title}</span>
 						{short ? (
 							<>
 								{head(
@@ -243,8 +247,8 @@ function endOf(window: UsageWindow | null): number | null {
 }
 
 /**
- * The accounts in `order`. Pressed first, a column of times starts with the nearest, one of names with
- * A, and one of amounts with the most; accounts of which nobody knows it come last either way.
+ * The accounts in `order`. Pressed first, a column of times starts with the nearest and one of amounts
+ * with the most; accounts of which nobody knows it come last either way.
  */
 function sortedAccounts(
 	accounts: readonly UsageAccount[],
@@ -254,8 +258,6 @@ function sortedAccounts(
 ): readonly UsageAccount[] {
 	const weight = (account: UsageAccount): number | null => {
 		switch (by) {
-			case 'account':
-				return 0;
 			case 'long':
 				return account.long?.used ?? null;
 			case 'long-end':
@@ -278,7 +280,6 @@ function sortedAccounts(
 		) || names.compare(left.name, right.name);
 	const way = turned ? -1 : 1;
 	return [...accounts].sort((left, right) => {
-		if (by === 'account') return byName(left, right) * way;
 		const [first, second] = [weight(left), weight(right)];
 		if (first === null || second === null) {
 			return Number(first === null) - Number(second === null) || byName(left, right);
