@@ -4,6 +4,8 @@ import { copyViewInto } from './utils/copyViewInto';
 import styles from './PanelMainView.module.css';
 
 interface PanelMainViewProps {
+	/** Whether another view lies over it, whose place it takes later. */
+	readonly beneath?: boolean | undefined;
 	readonly children: React.ReactNode;
 	/**
 	 * How the view leaves where another one takes its place, over which it lies until that one shows
@@ -15,10 +17,14 @@ interface PanelMainViewProps {
 
 /**
  * What stands in the place of a Panel's main terminal: that, its Agent's conversation or the page a
- * new one starts on. One that leaves takes no key and no press, and its picture stays as it was,
- * whatever becomes of what the view showed.
+ * new one starts on. One that leaves, or stands beneath another, takes no key and no press, and the
+ * picture of one that leaves stays as it was, whatever becomes of what the view showed.
  */
-export function PanelMainView({ children, leaves }: PanelMainViewProps): React.ReactNode {
+export function PanelMainView({
+	beneath = false,
+	children,
+	leaves,
+}: PanelMainViewProps): React.ReactNode {
 	const root = React.useRef<HTMLDivElement>(null);
 	const picture = React.useRef<HTMLDivElement>(null);
 	const [ended, setEnded] = React.useState(false);
@@ -33,7 +39,13 @@ export function PanelMainView({ children, leaves }: PanelMainViewProps): React.R
 		return () => setEnded(false);
 	}, [leavesPicture]);
 	return (
-		<div className={styles['root']} data-leaves={leaves} inert={leaves !== undefined} ref={root}>
+		<div
+			className={styles['root']}
+			data-beneath={beneath || undefined}
+			data-leaves={leaves}
+			inert={beneath || leaves !== undefined}
+			ref={root}
+		>
 			{leavesPicture && ended ? null : children}
 			{leavesPicture ? <div aria-hidden className={styles['picture']} ref={picture} /> : null}
 		</div>

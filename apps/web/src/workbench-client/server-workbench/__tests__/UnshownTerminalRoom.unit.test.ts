@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LiveInterfaceReading } from '../../../agent-conversation-live';
 import { UNSHOWN_TERMINAL_GEOMETRY as USUAL } from '../unshown-terminal';
-import { UnshownTerminalRoom } from '../UnshownTerminalRoom';
+import { UnshownTerminalRoom, type UnshownTerminalResize } from '../UnshownTerminalRoom';
 
 /** What an Agent draws: how many rows it takes, and how it reads where the window has them. */
 interface Drawn {
@@ -53,6 +53,8 @@ class DrawingTerminal {
 		(reading) => this.counted.push(reading),
 		(geometry) => this.#resize(geometry),
 	);
+	/** Whether this window shows the terminal, whose surface sizes it. */
+	shown = false;
 	size: TerminalGeometry = USUAL;
 
 	async shows(drawn: Drawn, milliseconds = 3000): Promise<void> {
@@ -62,12 +64,13 @@ class DrawingTerminal {
 		await vi.advanceTimersByTimeAsync(milliseconds);
 	}
 
-	async #resize(geometry: TerminalGeometry): Promise<boolean> {
-		if (this.refuses) return false;
+	async #resize(geometry: TerminalGeometry): Promise<UnshownTerminalResize> {
+		if (this.refuses) return 'refused';
+		if (this.shown) return 'shown';
 		this.changes += 1;
 		this.size = geometry;
 		setTimeout(() => this.#read(), 100);
-		return true;
+		return 'given';
 	}
 
 	#read(): void {
@@ -111,6 +114,17 @@ describe('the room of a terminal whose conversation shows', () => {
 		await terminal.shows(BOX);
 		expect(terminal.size.rows).toBeGreaterThan(LONG_REQUEST.rows);
 		terminal.room.close();
+		expect(terminal.size).toEqual(USUAL);
+	});
+
+	it('is there again once this window showed the terminal at another size for a while', async () => {
+		const terminal = new DrawingTerminal();
+		terminal.shown = true;
+		terminal.size = { ...USUAL, columns: 60, rows: 30 };
+		await terminal.shows(BOX);
+		expect(terminal.changes).toBe(0);
+		terminal.shown = false;
+		await vi.advanceTimersByTimeAsync(500);
 		expect(terminal.size).toEqual(USUAL);
 	});
 

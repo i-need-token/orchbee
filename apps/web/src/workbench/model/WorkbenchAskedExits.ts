@@ -39,15 +39,19 @@ function asksToExit(
 export class WorkbenchAskedExits {
 	readonly #asked = new Map<string, number>();
 
-	/** Takes what goes to the Agent in this terminal for the person, whose screen reads as `reading`. */
+	/**
+	 * Takes what goes to the Agent in this terminal for the person, whose screen reads as `reading`;
+	 * whether it has the Agent exit, or may do so.
+	 */
 	goes(
 		presentationId: string,
 		intent: LiveInterfaceIntent,
 		reading: LiveInterfaceReading | null,
-	): void {
+	): boolean {
 		const asks = asksToExit(intent, reading);
 		if (asks === true) this.#asked.set(presentationId, Date.now());
 		else if (asks === false) this.#asked.delete(presentationId);
+		return asks === true;
 	}
 
 	/** Whether the Agent that is gone from this terminal now is so because the person had it exit. */

@@ -15,6 +15,7 @@ import {
 	type LiveInterfaceReading,
 	type LiveIntentsTaken,
 	type LiveInterfaceAct,
+	type LiveInterfaceIntent,
 	type LiveKeptConversation,
 	type LiveRecordFollow,
 	type LiveRecordReader,
@@ -51,6 +52,7 @@ import {
 	type WorkbenchConversationDraftMemory,
 } from './WorkbenchConversationDraft';
 import { WorkbenchKeptConversations } from './WorkbenchKeptConversations';
+import { WorkbenchReadiedTerminals } from './WorkbenchReadiedTerminals';
 
 /** What carries out the person's intents on the screens of the Agents in the Session's terminals. */
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
@@ -216,6 +218,8 @@ interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	readonly last: Map<string, WorkbenchConversationName>;
 	/** Each Agent's list of its models as the window last read it, which any of its conversations shows. */
 	readonly models: Map<WorkbenchConversationProvider, LiveKnownModels>;
+	/** The terminals that stand ready beneath their conversations, for the Agents to exit there. */
+	readonly readied: WorkbenchReadiedTerminals;
 	/** How turns of each conversation ended that its record does not say, by `conversationKey`. */
 	readonly endings: Map<string, readonly ConversationEnding[]>;
 	/** Where the person went back to in each conversation, by `conversationKey`, the last one last. */
@@ -429,6 +433,27 @@ function showsInputBox(reading: LiveInterfaceReading | undefined): boolean {
 }
 
 /**
+ * Whether the Agent whose screen reads as `reading` waits at its input box, where a Ctrl+C stops
+ * nothing.
+ */
+function isAtRest(reading: LiveInterfaceReading | null): boolean {
+	return reading?.kind === 'read' && reading.surface.kind === 'main' && !reading.surface.busy;
+}
+
+/**
+ * The screen `last`, with what `now` says of the next Ctrl+C there: that it ends the Agent. Where
+ * nothing was read before, all of `now` is.
+ */
+function withExitArmed(
+	last: LiveInterfaceReading,
+	now: LiveInterfaceReading,
+): LiveInterfaceReading {
+	if (last.kind !== 'read') return now;
+	const isArmed = (now.kind === 'read' || now.kind === 'unknown') && now.exitArmed === true;
+	return isArmed && last.exitArmed !== true ? { ...last, exitArmed: true } : last;
+}
+
+/**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
  * old and new layout of a Tab do while the new one takes over: the Session's follow of the record,
  * the conversation read from it, and, where the Session acts on Antigravity CLI's screen, its
@@ -467,6 +492,8 @@ class WorkbenchConversationSession {
 	#readAgain = true;
 	readonly #records: ConversationPorts['records'];
 	#refreshing = false;
+	/** The Agent's screen as the conversation last took it. */
+	#screen: LiveInterfaceReading = NO_SCREEN;
 	readonly #reopening: LiveReopening = {
 		elsewhere: (conversationId) => this.#reopen(conversationId),
 		here: () =>
@@ -476,6 +503,7 @@ class WorkbenchConversationSession {
 	/** Ends the stay of a conversation that shows until the next one is read; null while none does. */
 	#staying: ReturnType<typeof setTimeout> | null = null;
 	readonly #stopChunk: () => void;
+	readonly #stopReadied: () => void;
 	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
 	readonly #takes: LiveIntentsTaken;
@@ -497,7 +525,8 @@ class WorkbenchConversationSession {
 			act === undefined
 				? null
 				: async (intent, known) => {
-						memory.exits.goes(presentationId, intent, this.#watch?.watch.getSnapshot() ?? null);
+						const readied = this.#readyFor(intent);
+						if (readied !== null) await readied;
 						const reply = await act(presentationId, intent, known);
 						const { outcome } = reply;
 						const none = outcome.kind === 'refused' && outcome.reason === 'no-effect';
@@ -538,6 +567,7 @@ class WorkbenchConversationSession {
 		};
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
 		this.#stopChunk = chunk.subscribe(() => this.#refresh());
+		this.#stopReadied = memory.readied.subscribe(() => this.#readScreen());
 		this.#openKept();
 		if (this.#conversation === null) chunk.prepare();
 		this.#watchScreen();
@@ -622,6 +652,7 @@ class WorkbenchConversationSession {
 		this.#exit?.reset();
 		this.#stopFollow();
 		this.#stopChunk();
+		this.#stopReadied();
 		this.#follow.close();
 		this.#endLeaving();
 		this.#endStay();
@@ -728,8 +759,36 @@ class WorkbenchConversationSession {
 		else if (watched !== null) {
 			const screen = watched.watch.getSnapshot();
 			if (screen.kind === 'none' && this.#isLeaving()) return;
-			this.#conversation?.live.setInterface(screen);
+			// What the Agent draws for the size its terminal has beneath the conversation counts only as
+			// far as it says that the next Ctrl+C ends the Agent.
+			const isResized = this.#memory.readied.isResized(this.#presentationId);
+			this.#setScreen(isResized ? withExitArmed(this.#screen, screen) : screen);
 		}
+	}
+
+	#setScreen(screen: LiveInterfaceReading): void {
+		this.#screen = screen;
+		this.#conversation?.live.setInterface(screen);
+	}
+
+	/**
+	 * Notes what the person's `intent` means for the Agent, and has its terminal stand ready beneath the
+	 * conversation where it may exit by that, or by their next Ctrl+C. The intent may go to the Agent
+	 * once what this returns settles, or at once for null. An Agent that asks whether to trust its
+	 * folder has drawn no conversation yet, so it exits as it stands.
+	 */
+	#readyFor(intent: LiveInterfaceIntent): Promise<void> | null {
+		const presentationId = this.#presentationId;
+		const { exits, readied } = this.#memory;
+		const screen = this.#watch?.watch.getSnapshot() ?? null;
+		if (!exits.goes(presentationId, intent, screen)) {
+			readied.end(presentationId);
+			return null;
+		}
+		if (intent.kind === 'trust') return null;
+		if (intent.kind !== 'control-c' || intent.again) return readied.ready(presentationId);
+		if (isAtRest(screen)) void readied.ready(presentationId);
+		return null;
 	}
 
 	#endWatch(): void {
@@ -738,7 +797,7 @@ class WorkbenchConversationSession {
 		if (watched === null) return;
 		watched.stop();
 		watched.watch.close();
-		this.#conversation?.live.setInterface(NO_SCREEN);
+		this.#setScreen(NO_SCREEN);
 	}
 
 	/** Finds the folder the conversation names its files from, and opens it then, also without one. */
@@ -1121,12 +1180,15 @@ export class WorkbenchConversationSessions {
 		last: new Map(),
 		leaving: new Map(),
 		models: new Map(),
+		readied: new WorkbenchReadiedTerminals(),
 		returned: new Map(),
 		rewinds: new Map(),
 		turnEnds: new Map(),
 		views: new Map(),
 	};
 	readonly #ports: ConversationPorts;
+	/** The terminals that their Panels have stand beneath the conversations they show. */
+	readonly readied = this.#memory.readied;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
 	/**
@@ -1219,6 +1281,7 @@ export class WorkbenchConversationSessions {
 	 */
 	over(presentationId: string): void {
 		this.#memory.kept.forget(presentationId);
+		this.#memory.readied.end(presentationId);
 		this.#sessions.get(presentationId)?.setOver();
 	}
 
@@ -1235,6 +1298,7 @@ export class WorkbenchConversationSessions {
 	 * where what they typed and have not sent goes along with them into the Agent's own input box.
 	 */
 	switched(presentationId: string, toTerminal: boolean): void {
+		this.#memory.readied.end(presentationId);
 		this.#sessions.get(presentationId)?.setToTerminal(toTerminal);
 	}
 

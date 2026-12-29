@@ -102,7 +102,9 @@ acquires a terminal no one controls only to grow it to that size, and lets go of
 same way it gives a terminal of that size 480 rows where its screen cannot be read, as under a
 request higher than the window, and takes them back once the screen shows nothing that may need
 them or the rows did not help. The Panel's own surface sizes it again as the person shows the
-terminal.
+terminal. It does so too, for a moment and beneath the conversation, before the person has the Agent
+exit: nothing draws the Agent's last screen again once the Agent is gone, so it has to be drawn for
+the Panel by then.
 
 An acknowledged projection pause abandons that Viewer's outstanding frame flight in Host,
 Worker and Server. Relays release queued projection bytes, reject old feedback and keep the

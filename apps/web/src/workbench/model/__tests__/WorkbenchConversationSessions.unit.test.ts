@@ -275,6 +275,8 @@ async function shownIn(
 		over: () => sessions.over(TERMINAL),
 		/** What a view that takes the conversation over shows first. */
 		peek: () => sessions.peek(TERMINAL),
+		/** The terminals that their Panels have stand beneath the conversations. */
+		readied: sessions.readied,
 		/** The Panel no longer shows the conversation, as the person switched it to the terminal or not. */
 		release: (how: 'to the terminal' | 'as its Tab closes') => {
 			sessions.switched(TERMINAL, how === 'to the terminal');
@@ -671,6 +673,28 @@ describe('the conversation of an Agent that exited', () => {
 
 			vi.advanceTimersByTime(5_000);
 			expect(activity.shown).toBe('ended');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('exits as the person asks only once its terminal has the size of its Panel, or that takes long', async () => {
+		const { act, readied } = await shownIn(located('first'));
+		vi.useFakeTimers();
+		try {
+			void person.act?.({ again: true, kind: 'control-c' }, []);
+			await vi.advanceTimersByTimeAsync(100);
+			expect(readied.stands(TERMINAL)).toBe(true);
+			expect(act).not.toHaveBeenCalled();
+			readied.isReady(TERMINAL);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(act).toHaveBeenCalledOnce();
+
+			await person.act?.({ kind: 'disarm-exit' }, []);
+			expect(readied.stands(TERMINAL)).toBe(false);
+			void person.act?.({ again: true, kind: 'control-c' }, []);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(act).toHaveBeenCalledTimes(3);
 		} finally {
 			vi.useRealTimers();
 		}

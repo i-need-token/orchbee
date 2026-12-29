@@ -20,7 +20,7 @@ import {
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import type { ServerPanelAgentOutcome } from './ServerPresentationRowSource';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
-import { UnshownTerminalRoom } from './UnshownTerminalRoom';
+import { UnshownTerminalRoom, type UnshownTerminalResize } from './UnshownTerminalRoom';
 
 type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
 type AgentInterface = InterfaceOutcome['interface'];
@@ -29,12 +29,12 @@ type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
 type InterfaceBinding = NonNullable<InterfaceOutcome['binding']>;
 type InterfaceSize = NonNullable<InterfaceOutcome['size']> | null;
-/** Resizes the terminal of a watched Agent; false where that is not to be had now. */
+/** Resizes the terminal of a watched Agent, where that is to be had now. */
 type ResizeTerminal = (
 	presentationId: TerminalPresentationId,
 	binding: InterfaceBinding,
 	geometry: TerminalGeometry,
-) => Promise<boolean>;
+) => Promise<UnshownTerminalResize>;
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
@@ -164,7 +164,7 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 			},
 			(geometry) =>
 				this.#binding === null
-					? Promise.resolve(false)
+					? Promise.resolve('refused')
 					: resize(presentationId, this.#binding, geometry),
 		);
 		this.#session = session;

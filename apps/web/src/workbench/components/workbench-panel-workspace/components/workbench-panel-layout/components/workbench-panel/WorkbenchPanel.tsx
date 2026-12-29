@@ -46,6 +46,9 @@ import styles from './WorkbenchPanel.module.css';
 /** The version of what the Panels running Agents show, where nothing can show a conversation. */
 const noViews = (): number => 0;
 
+/** Whether a terminal stands ready beneath a conversation, where nothing can show one. */
+const noneReadied = (): boolean => false;
+
 /** What a conversation that leaves tells the header, which goes on naming it while its picture shows. */
 const keepHeading = (): void => undefined;
 
@@ -194,10 +197,22 @@ export function WorkbenchPanel({
 	let mainView: 'conversation' | 'start' | 'terminal' | null = null;
 	if (startShown) mainView = 'start';
 	else if (content !== null) mainView = agentView;
+	const readied = conversations?.sessions.readied;
+	const isReadied =
+		readied === undefined || presentation === null
+			? noneReadied
+			: () => readied.stands(presentation.presentationId);
+	const standsReady = React.useSyncExternalStore(
+		readied?.subscribe ?? subscribeToNothing,
+		isReadied,
+		isReadied,
+	);
+	const terminalReadied = standsReady && mainView === 'conversation';
 	const mainChange = useMainViewChange(
 		presentation?.presentationId ?? null,
 		mainView,
 		conversationAgent,
+		terminalReadied,
 	);
 
 	const renderTerminal = (
@@ -236,6 +251,9 @@ export function WorkbenchPanel({
 	// that leaves lies over the one that comes until that shows something, and holds nothing any more.
 	let primary: React.ReactNode = null;
 	let leaving: React.ReactNode = null;
+	// The terminal of an Agent that the person has exit stands ready beneath the conversation.
+	let beneath: React.ReactNode = null;
+	const incoming: TerminalTabPresentationLayer = { ...layer, mode: 'incoming' };
 	const retained: TerminalTabPresentationLayer = { ...layer, mode: 'retained' };
 	if (content !== null) {
 		const mainAutoFocus =
@@ -295,11 +313,21 @@ export function WorkbenchPanel({
 				content.primaryPresentation,
 				'primary',
 				content.activeChildPresentationId === null,
-				(readiness) => {
-					// The shell of an Agent that is gone draws nothing again for another size.
-					const last = conversationAgent === undefined ? 'activation-ready' : 'redraw-ready';
-					if (readiness === last) mainChange.reportShown();
-				},
+				mainChange.reportTerminal,
+			);
+		}
+		if (terminalReadied) {
+			const { presentationId } = content.primaryPresentation;
+			const reportReadied = (readiness: WorkbenchTerminalPresentationReadiness): void => {
+				mainChange.reportTerminal(readiness);
+				if (readiness === 'redraw-ready') readied?.isReady(presentationId);
+			};
+			beneath = renderTerminal(
+				content.primaryPresentation,
+				'primary',
+				false,
+				reportReadied,
+				incoming,
 			);
 		}
 		if (mainChange.leaves?.view === 'terminal') {
@@ -423,6 +451,11 @@ export function WorkbenchPanel({
 				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
+						{terminalReadied ? (
+							<PanelMainView beneath key='terminal'>
+								{beneath}
+							</PanelMainView>
+						) : null}
 						<PanelMainView key={mainView}>{primary}</PanelMainView>
 						{mainChange.leaves === null ? null : (
 							<PanelMainView

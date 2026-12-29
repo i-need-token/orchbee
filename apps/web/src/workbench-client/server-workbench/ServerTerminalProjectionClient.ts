@@ -13,6 +13,7 @@ import {
 } from '../server-connection';
 import type { TerminalProjectionClient, TerminalProjectionRequest } from '../terminal-projection';
 import { findServerTerminalBinding, serverTerminalBindingKey } from './server-terminal-binding';
+import type { UnshownTerminalResize } from './UnshownTerminalRoom';
 
 /** Hears how the Host settled the terminal a Presentation was bound to when its projection opened. */
 export type ServerTerminalSettlementObserver = (
@@ -135,22 +136,23 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 
 	/**
 	 * Resizes the terminal of a Presentation whose Agent's conversation shows in its place. A terminal
-	 * this window shows keeps the size its surface gives it; false where another Client controls it, or
-	 * where it cannot be resized now.
+	 * this window shows keeps the size its surface gives it.
 	 */
 	resizeUnshown(
 		presentationId: TerminalPresentationId,
 		binding: ServerTerminalBinding,
 		geometry: TerminalGeometry,
-	): Promise<boolean> {
+	): Promise<UnshownTerminalResize> {
 		const key = serverTerminalBindingKey(binding);
 		const resized = (this.#tails.get(key) ?? Promise.resolve())
-			.then(async () => {
+			.then(async (): Promise<UnshownTerminalResize> => {
 				await this.#closing.get(key);
-				if (this.#disposed || this.#opened.has(presentationId)) return true;
-				return resizeServerTerminal(this.#connection, binding, geometry);
+				if (this.#disposed) return 'refused';
+				if (this.#opened.has(presentationId)) return 'shown';
+				const given = await resizeServerTerminal(this.#connection, binding, geometry);
+				return given ? 'given' : 'refused';
 			})
-			.catch(() => false);
+			.catch((): UnshownTerminalResize => 'refused');
 		this.#queue(key, resized);
 		return resized;
 	}

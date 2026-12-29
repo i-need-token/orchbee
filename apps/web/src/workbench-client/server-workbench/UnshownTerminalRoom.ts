@@ -4,6 +4,11 @@ import type { LiveInterfaceReading } from '../../agent-conversation-live';
 import { UNSHOWN_TERMINAL_GEOMETRY as USUAL } from './unshown-terminal';
 
 type TerminalSize = Pick<TerminalGeometry, 'columns' | 'rows'>;
+/**
+ * What came of asking for a size: the terminal has it, another Client controls the terminal or it
+ * cannot be resized now, or this window shows it, whose surface sizes it.
+ */
+export type UnshownTerminalResize = 'given' | 'refused' | 'shown';
 /** What a size gives an Agent: less than the usual room, that, or the rows for what is higher too. */
 type Room = 'high' | 'small' | 'usual';
 
@@ -17,6 +22,8 @@ const REDRAW_MILLISECONDS = 1000;
 const AGAIN_MILLISECONDS = 5000;
 /** A terminal whose size another Client controls is asked for again after this. */
 const REFUSED_MILLISECONDS = 5000;
+/** One this window shows is asked for again after this, as it shows it beneath only for a moment. */
+const SHOWN_MILLISECONDS = 250;
 
 function roomOf({ columns, rows }: TerminalSize): Room {
 	if (columns < USUAL.columns || rows < USUAL.rows) return 'small';
@@ -50,7 +57,7 @@ export class UnshownTerminalRoom {
 	#lostRowsAt: number | null = null;
 	/** What the terminal shows, and its size then; null while the Session does not tell that. */
 	#now: { readonly reading: LiveInterfaceReading; readonly size: TerminalSize } | null = null;
-	readonly #resize: (geometry: TerminalGeometry) => Promise<boolean>;
+	readonly #resize: (geometry: TerminalGeometry) => Promise<UnshownTerminalResize>;
 	#resizing = false;
 	/** The room in which a screen that cannot be read is given time to read. */
 	#unread: { readonly room: Room; readonly timer: ReturnType<typeof setTimeout> } | null = null;
@@ -58,12 +65,12 @@ export class UnshownTerminalRoom {
 	#unreadable = false;
 
 	/**
-	 * `counts` takes each reading once it counts, and `resize` gives the terminal a size, false where
-	 * that is not to be had now.
+	 * `counts` takes each reading once it counts, and `resize` gives the terminal a size, where that is
+	 * to be had now.
 	 */
 	constructor(
 		counts: (reading: LiveInterfaceReading) => void,
-		resize: (geometry: TerminalGeometry) => Promise<boolean>,
+		resize: (geometry: TerminalGeometry) => Promise<UnshownTerminalResize>,
 	) {
 		this.#counts = counts;
 		this.#resize = resize;
@@ -127,15 +134,14 @@ export class UnshownTerminalRoom {
 		}
 		this.#resizing = true;
 		const usual = this.#usual(now.size);
-		const given = await this.#resize({ ...usual, rows: HIGH_ROWS });
+		const isGiven = (await this.#resize({ ...usual, rows: HIGH_ROWS })) === 'given';
 		this.#resizing = false;
 		if (this.#closed) {
-			if (given) void this.#resize(usual);
+			if (isGiven) void this.#resize(usual);
 			return;
 		}
 		if (this.#unread?.room === 'usual') {
-			if (!given) this.#giveUp();
-			// A terminal this window shows itself keeps its size, so that no other reading comes.
+			if (!isGiven) this.#giveUp();
 			else {
 				const timer = setTimeout(() => this.#giveUp(), REDRAW_MILLISECONDS);
 				this.#unread = { room: 'usual', timer };
@@ -174,18 +180,21 @@ export class UnshownTerminalRoom {
 		const usual = this.#usual(size);
 		const rows = room === 'small' ? Math.max(size.rows, usual.rows) : usual.rows;
 		this.#resizing = true;
-		void this.#resize({ ...usual, rows }).then((given) => {
+		void this.#resize({ ...usual, rows }).then((resized) => {
 			this.#resizing = false;
 			if (this.#closed) return;
-			if (given) {
+			if (resized === 'given') {
 				// Only a later reading tells whether the size it was given is still the right one.
 				if (this.#now !== now) this.#fit();
 				return;
 			}
-			this.#asksAgain = setTimeout(() => {
-				this.#asksAgain = null;
-				this.#fit();
-			}, REFUSED_MILLISECONDS);
+			this.#asksAgain = setTimeout(
+				() => {
+					this.#asksAgain = null;
+					this.#fit();
+				},
+				resized === 'shown' ? SHOWN_MILLISECONDS : REFUSED_MILLISECONDS,
+			);
 		});
 	}
 }
