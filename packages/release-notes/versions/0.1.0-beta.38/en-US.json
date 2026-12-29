@@ -3,10 +3,6 @@
 		"title": "Antigravity CLI opens as a conversation",
 		"text": "Its Tabs show the conversation first. Press **Terminal** at the top of the Panel to see the terminal instead; each device remembers what you chose."
 	},
-	"view-change": {
-		"title": "The conversation falls off its terminal like a cloth",
-		"text": "Press **Terminal** at the top of the Panel: the conversation comes loose, folds and drops, and the terminal stands behind it. **Conversation** hangs it up again. Where your system asks for less motion, the views change plainly."
-	},
 	"floating-links": {
 		"title": "Links open in the floating window",
 		"text": "A web address you open from a terminal, a conversation or Ports & Processes gets a Tab in the floating window. The window stays until you close it, shrinks to picture in picture and docks into the layout. A page that is open already comes to the front instead."
@@ -37,7 +33,7 @@
 	},
 	"conversation-exit": {
 		"title": "Ctrl+C in a conversation",
-		"text": "Press it twice to exit the Agent, as in its terminal. The first press stops what the Agent is doing or, when it is doing nothing, says that the next one exits. Enter opens it again."
+		"text": "Press it twice to exit the Agent, as in its terminal, and the Panel goes back to that terminal. The first press stops what the Agent is doing or, when it is doing nothing, says that the next one exits."
 	},
 	"status-line": {
 		"title": "Your status line in the conversation",
@@ -47,11 +43,17 @@
 		"title": "A downloaded update installs when you open Orchbee",
 		"text": "After a restart of the computer, for example, the new version is simply there, and a sign at the lower left tells you what changed. It begins with the update after this one."
 	},
+	"view-change": {
+		"text": "The conversation and the terminal change places at once. Before, an empty or half-drawn terminal could show for a moment."
+	},
 	"conversation-again": {
 		"text": "Going back to a conversation shows it at once, where you left it, with what you had typed."
 	},
+	"conversation-typing": {
+		"text": "Typing in a conversation keeps up on slow computers too, however long your message gets."
+	},
 	"narrow-bar-buttons": {
-		"text": "**New workspace** and **Search** moved to the narrow bar at the left and stay there while the Sidebar is hidden. A folder above your Projects lists the Workspaces outside them alone."
+		"text": "**New workspace** and **Search** moved to the narrow bar at the left and stay there while the Sidebar is hidden. A folder below your Projects lists the Workspaces outside them alone."
 	},
 	"machine-in-background": {
 		"text": "Adding a machine no longer ends when you click beside it. The installation shows how far it is and can go on in the background, and a card says when the machine is ready or what went wrong."
@@ -84,7 +86,7 @@
 		"text": "A message you send while a new or an earlier conversation opens goes to that conversation. Before, Enter did nothing then."
 	},
 	"model-search": {
-		"text": "The search field in the list of models takes every letter you type and stays in sight. Before, it kept only the first letter and could scroll away."
+		"text": "The search field in the list of models takes every letter you type, stays in sight and leaves only the models whose names match. Before, it kept only the first letter and could scroll away."
 	},
 	"typed-text": {
 		"text": "A click beside Settings, the form for a machine or another dialog no longer loses what you typed. The same holds in the terminal interface."
@@ -97,6 +99,12 @@
 	},
 	"linux-machine-terminal": {
 		"text": "On a Linux machine you connect to again, the first terminal opens right away. Before, it could wait five seconds and then fail."
+	},
+	"machine-login-install": {
+		"text": "After you log in to a computer that has no Orchbee yet, the form offers to install it right away. Before, the login said “Connection failed” over that offer."
+	},
+	"agents-after-busy-start": {
+		"text": "When your computer is too busy at the start to look for your Agents, Orchbee looks again by itself. Before, the **+** menu could stay without them."
 	},
 	"focus-frames": {
 		"text": "No colored line shows around a picture, a Markdown preview or a conversation when you use the keyboard in it."

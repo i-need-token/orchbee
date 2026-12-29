@@ -3,10 +3,6 @@
 		"title": "O Antigravity CLI abre em forma de conversa",
 		"text": "Os seus separadores mostram primeiro a conversa. Para ver o terminal em vez dela, prima **Terminal** no topo do painel; cada dispositivo memoriza a sua escolha."
 	},
-	"view-change": {
-		"title": "A conversa cai do terminal como um pano",
-		"text": "Prima **Terminal** no topo do painel: a conversa solta-se, dobra-se e cai, e por trás dela está o terminal. **Conversa** volta a pendurá-la. Se o sistema pedir menos movimento, as vistas mudam sem animação."
-	},
 	"floating-links": {
 		"title": "As ligações abrem na janela flutuante",
 		"text": "Um endereço Web aberto a partir de um terminal, de uma conversa ou de Portas e Processos fica num separador da janela flutuante. A janela mantém-se até a fechar, pode encolher para imagem na imagem e ancorar na disposição. Se a página já estiver aberta, é essa que vem para a frente."
@@ -37,7 +33,7 @@
 	},
 	"conversation-exit": {
 		"title": "Ctrl+C numa conversa",
-		"text": "Prima Ctrl+C duas vezes para sair do agente, como no terminal dele. Da primeira vez, interrompe o que o agente estiver a fazer ou, se não estiver a fazer nada, avisa que premir de novo o faz sair. Enter volta a abri-lo."
+		"text": "Prima Ctrl+C duas vezes para sair do agente, como no terminal dele, e o painel volta a mostrar esse terminal. Da primeira vez, interrompe o que o agente estiver a fazer ou, se não estiver a fazer nada, avisa que premir de novo o faz sair."
 	},
 	"status-line": {
 		"title": "A sua linha de estado na conversa",
@@ -47,11 +43,17 @@
 		"title": "Uma atualização transferida instala-se ao abrir o Orchbee",
 		"text": "Depois de reiniciar o computador, por exemplo, a nova versão já lá está, e um indicador no canto inferior esquerdo diz o que mudou. Passa a ser assim a partir da atualização seguinte a esta."
 	},
+	"view-change": {
+		"text": "A conversa e o terminal trocam de lugar de imediato. Antes, podia aparecer por um instante um terminal vazio ou desenhado pela metade."
+	},
 	"conversation-again": {
 		"text": "Ao voltar a uma conversa, ela aparece de imediato, onde a deixou e com o que tinha escrito."
 	},
+	"conversation-typing": {
+		"text": "A escrita numa conversa acompanha o seu ritmo também em computadores lentos, por mais longa que a mensagem fique."
+	},
 	"narrow-bar-buttons": {
-		"text": "**Novo espaço de trabalho** e **Pesquisar** passaram para a barra estreita à esquerda e continuam lá com a barra lateral oculta. Uma pasta acima dos projetos lista apenas os espaços de trabalho fora de projetos."
+		"text": "**Novo espaço de trabalho** e **Pesquisar** passaram para a barra estreita à esquerda e continuam lá com a barra lateral oculta. Uma pasta abaixo dos projetos lista apenas os espaços de trabalho fora de projetos."
 	},
 	"machine-in-background": {
 		"text": "Um clique fora do formulário já não interrompe a adição de uma máquina. A instalação mostra o andamento e pode continuar em segundo plano, e um cartão avisa quando a máquina está pronta ou o que correu mal."
@@ -84,7 +86,7 @@
 		"text": "Uma mensagem enviada enquanto uma conversa nova ou anterior está a abrir vai para essa conversa. Antes, nessa altura, Enter não fazia nada."
 	},
 	"model-search": {
-		"text": "O campo de pesquisa na lista de modelos aceita todas as letras que escrever e mantém-se à vista. Antes, ficava só com a primeira letra e podia desaparecer ao deslocar a lista."
+		"text": "O campo de pesquisa na lista de modelos aceita todas as letras que escrever, mantém-se à vista e deixa apenas os modelos cujo nome corresponde. Antes, ficava só com a primeira letra e podia desaparecer ao deslocar a lista."
 	},
 	"typed-text": {
 		"text": "Um clique fora das Definições, do formulário de uma máquina ou de outra caixa de diálogo já não faz perder o que escreveu. O mesmo acontece na interface de terminal."
@@ -97,6 +99,12 @@
 	},
 	"linux-machine-terminal": {
 		"text": "Ao voltar a ligar-se a uma máquina Linux, o primeiro terminal abre de imediato. Antes, podia esperar cinco segundos e depois falhar."
+	},
+	"machine-login-install": {
+		"text": "Depois de iniciar sessão num computador que ainda não tem o Orchbee, o formulário propõe logo a instalação. Antes, aparecia por engano uma falha de ligação."
+	},
+	"agents-after-busy-start": {
+		"text": "Se, no arranque, o computador estiver demasiado ocupado para procurar os seus agentes, o Orchbee volta a procurá-los sozinho. Antes, podiam continuar a faltar no menu **+**."
 	},
 	"focus-frames": {
 		"text": "Já não aparece uma linha colorida à volta de uma imagem, de uma pré-visualização de Markdown ou de uma conversa quando usa o teclado nelas."

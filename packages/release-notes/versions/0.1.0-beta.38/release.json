@@ -7,10 +7,6 @@
 			"kind": "new"
 		},
 		{
-			"id": "view-change",
-			"kind": "new"
-		},
-		{
 			"id": "floating-links",
 			"kind": "new"
 		},
@@ -51,7 +47,15 @@
 			"kind": "new"
 		},
 		{
+			"id": "view-change",
+			"kind": "improved"
+		},
+		{
 			"id": "conversation-again",
+			"kind": "improved"
+		},
+		{
+			"id": "conversation-typing",
 			"kind": "improved"
 		},
 		{
@@ -116,6 +120,14 @@
 		},
 		{
 			"id": "linux-machine-terminal",
+			"kind": "fixed"
+		},
+		{
+			"id": "machine-login-install",
+			"kind": "fixed"
+		},
+		{
+			"id": "agents-after-busy-start",
 			"kind": "fixed"
 		},
 		{

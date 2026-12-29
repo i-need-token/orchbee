@@ -3,10 +3,6 @@
 		"title": "Antigravity CLI öffnet sich als Unterhaltung",
 		"text": "Seine Tabs zeigen jetzt zuerst die Unterhaltung. Klicken Sie oben im Panel auf **Terminal**, um stattdessen das Terminal zu sehen; jedes Gerät merkt sich Ihre Wahl."
 	},
-	"view-change": {
-		"title": "Die Unterhaltung fällt wie ein Tuch vom Terminal",
-		"text": "Klicken Sie oben im Panel auf **Terminal**: Die Unterhaltung löst sich, wirft Falten und fällt, und dahinter steht das Terminal. **Unterhaltung** hängt sie wieder auf. Ist auf Ihrem System weniger Bewegung eingestellt, wechselt die Ansicht ohne Effekt."
-	},
 	"floating-links": {
 		"title": "Links öffnen sich im schwebenden Fenster",
 		"text": "Eine Webadresse, die Sie aus einem Terminal, einer Unterhaltung oder aus Ports & Prozesse öffnen, bekommt einen Tab im schwebenden Fenster. Das Fenster bleibt, bis Sie es schließen, lässt sich zu Bild-in-Bild verkleinern und ins Layout andocken. Ist die Seite schon offen, kommt sie stattdessen nach vorn."
@@ -37,7 +33,7 @@
 	},
 	"conversation-exit": {
 		"title": "Ctrl+C in einer Unterhaltung",
-		"text": "Drücken Sie zweimal Ctrl+C, um den Agenten zu beenden, wie in seinem Terminal. Das erste Drücken stoppt, was der Agent gerade tut; tut er nichts, erscheint der Hinweis, dass das nächste ihn beendet. Enter öffnet ihn wieder."
+		"text": "Drücken Sie zweimal Ctrl+C, um den Agenten zu beenden, wie in seinem Terminal; das Panel zeigt dann wieder dieses Terminal. Das erste Drücken stoppt, was der Agent gerade tut; tut er nichts, erscheint der Hinweis, dass das nächste ihn beendet."
 	},
 	"status-line": {
 		"title": "Ihre Statuszeile in der Unterhaltung",
@@ -47,11 +43,17 @@
 		"title": "Ein heruntergeladenes Update wird beim Öffnen von Orchbee installiert",
 		"text": "Nach einem Neustart des Computers zum Beispiel ist die neue Version einfach da, und ein Zeichen unten links sagt Ihnen, was sich geändert hat. Das gilt ab dem Update nach diesem."
 	},
+	"view-change": {
+		"text": "Unterhaltung und Terminal wechseln jetzt ohne Zwischenbild. Vorher konnte kurz ein leeres oder halb gezeichnetes Terminal erscheinen."
+	},
 	"conversation-again": {
 		"text": "Wenn Sie zu einer Unterhaltung zurückkehren, ist sie sofort wieder da, an der Stelle, an der Sie sie verlassen haben, samt dem, was Sie getippt hatten."
 	},
+	"conversation-typing": {
+		"text": "Beim Tippen in einer Unterhaltung kommt Orchbee auch auf langsamen Computern mit, egal wie lang Ihre Nachricht wird."
+	},
 	"narrow-bar-buttons": {
-		"text": "**Neuer Arbeitsbereich** und **Suchen** sind in die schmale Leiste links umgezogen und bleiben dort, auch wenn die Seitenleiste ausgeblendet ist. Ein Ordner über Ihren Projekten listet allein die Arbeitsbereiche außerhalb von Projekten auf."
+		"text": "**Neuer Arbeitsbereich** und **Suchen** sind in die schmale Leiste links umgezogen und bleiben dort, auch wenn die Seitenleiste ausgeblendet ist. Ein Ordner unter Ihren Projekten listet allein die Arbeitsbereiche außerhalb von Projekten auf."
 	},
 	"machine-in-background": {
 		"text": "Das Hinzufügen einer Maschine bricht nicht mehr ab, wenn Sie daneben klicken. Die Installation zeigt, wie weit sie ist, und kann im Hintergrund weiterlaufen; eine Karte meldet, wenn die Maschine bereit ist oder was schiefgegangen ist."
@@ -84,7 +86,7 @@
 		"text": "Eine Nachricht, die Sie senden, während sich eine neue oder frühere Unterhaltung öffnet, geht an diese Unterhaltung. Vorher passierte dann beim Drücken von Enter nichts."
 	},
 	"model-search": {
-		"text": "Das Suchfeld in der Modellliste nimmt jeden Buchstaben an, den Sie tippen, und bleibt sichtbar. Vorher behielt es nur den ersten Buchstaben und konnte aus dem Sichtbereich scrollen."
+		"text": "Das Suchfeld in der Modellliste nimmt jeden Buchstaben an, den Sie tippen, bleibt sichtbar und zeigt nur Modelle, deren Name passt. Vorher behielt es nur den ersten Buchstaben und konnte aus dem Sichtbereich scrollen."
 	},
 	"typed-text": {
 		"text": "Ein Klick neben die Einstellungen, das Formular für eine Maschine oder einen anderen Dialog verwirft nicht mehr, was Sie getippt haben. Das gilt auch in der Terminaloberfläche."
@@ -97,6 +99,12 @@
 	},
 	"linux-machine-terminal": {
 		"text": "Auf einer Linux-Maschine, mit der Sie sich erneut verbinden, öffnet sich das erste Terminal sofort. Vorher konnte es fünf Sekunden warten und dann fehlschlagen."
+	},
+	"machine-login-install": {
+		"text": "Nach der Anmeldung an einem Computer, auf dem Orchbee noch fehlt, bietet das Formular gleich die Installation an. Vorher meldete die Anmeldung fälschlich einen Verbindungsfehler."
+	},
+	"agents-after-busy-start": {
+		"text": "Ist Ihr Computer beim Start zu beschäftigt, um nach Ihren Agenten zu suchen, sucht Orchbee von selbst noch einmal. Vorher konnten sie im Menü **+** dauerhaft fehlen."
 	},
 	"focus-frames": {
 		"text": "Um ein Bild, eine Markdown-Vorschau oder eine Unterhaltung erscheint keine farbige Linie mehr, wenn Sie darin die Tastatur benutzen."
