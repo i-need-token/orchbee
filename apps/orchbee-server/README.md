@@ -2121,7 +2121,9 @@ checkable commands, then a Poll every 100 milliseconds. A refresh starts another
 is running or the last ended under two seconds ago. A lookup fails on any other answer, a lost
 exchange, the loss of its Worker, or after ten seconds; a failed lookup the Worker had accepted is
 cancelled once. A failed later lookup keeps the last completed rows, and a failed first lookup
-leaves checkable rows `unknown`. The module comment holds
+leaves checkable rows `unknown`. A command a lookup could not check keeps the answer an earlier one
+had for it, and after a lookup that failed or left a command unchecked the pump looks again by
+itself, up to four times in a row with growing pauses. The module comment holds
 the schedule's states and transitions. A Windows Session stop joins the pump before Close
 maintenance stops, without waiting for a Worker job, which the Worker ends at its own deadline or
 exit.

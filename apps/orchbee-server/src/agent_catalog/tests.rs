@@ -1,5 +1,5 @@
 use super::{
-    AgentCatalog, AgentCatalogSnapshot, AgentRowState, LOOKUP_DEADLINE, LookupStatus,
+    AgentCatalog, AgentCatalogSnapshot, AgentRowState, LOOK_AGAIN, LOOKUP_DEADLINE, LookupStatus,
     POLL_INTERVAL, REFRESH_FLOOR, Step, Ticket,
 };
 use orchbee_agent_observation_protocol::{STARTABLE_AGENT_PROVIDER_IDS, StartableAgent};
@@ -139,13 +139,12 @@ fn a_first_lookup_absorbs_refreshes_and_a_failed_later_one_keeps_its_rows() {
     assert_eq!(state(&completed, "claude-code"), AgentRowState::Unknown);
     assert_eq!(state(&completed, "gemini"), AgentRowState::NotFound);
     assert_eq!(state(&completed, "cursor"), AgentRowState::Found);
-    assert_eq!(catalog.next(now), Step::Wait(None));
 
     // 2 s floor: a refresh sooner is ignored; one at the floor starts a later lookup, during
     // which rows keep their states.
     let soon = now + REFRESH_FLOOR - Duration::from_millis(1);
     assert_eq!(catalog.refresh(soon), Some(completed.clone()));
-    assert_eq!(catalog.next(soon), Step::Wait(None));
+    assert!(matches!(catalog.next(soon), Step::Wait(_)));
     now += REFRESH_FLOOR;
     let running = catalog.refresh(now).unwrap();
     assert_eq!(
@@ -249,6 +248,44 @@ fn a_start_runs_the_edition_the_last_lookup_found() {
     assert_eq!(look_up(&[]), (AgentRowState::NotFound, "qoder".to_owned()));
 }
 
+/// A computer that has just started, or scans programs it has never run, may answer for none of the
+/// commands in time: its Agents have to come into the list without anybody asking again, and a busy
+/// moment later must not take them out of it.
+#[test]
+fn unchecked_commands_are_looked_up_again_and_keep_the_answer_before() {
+    let catalog = AgentCatalog::default();
+    let look_up = |result: AgentProbeResult, now: Instant| {
+        let (ticket, Action::Start { commands }) = exchange(&catalog, now) else {
+            panic!("a lookup opens with a Start");
+        };
+        answer(&catalog, ticket, Some(Outcome::Start(Start::Accepted)), now);
+        let (ticket, _) = exchange(&catalog, now + POLL_INTERVAL);
+        let results = vec![result; commands.len()];
+        let done = Some(Outcome::Poll(Poll::Completed { results }));
+        state(&answer(&catalog, ticket, done, now), "codex")
+    };
+    let mut now = Instant::now();
+    begin(&catalog, 1);
+    for pause in LOOK_AGAIN {
+        let shown = look_up(AgentProbeResult::Unavailable, now);
+        assert_eq!(shown, AgentRowState::Unknown);
+        assert_eq!(catalog.next(now), Step::Wait(Some(now + pause)));
+        now += pause;
+    }
+    look_up(AgentProbeResult::Unavailable, now);
+    assert_eq!(catalog.next(now), Step::Wait(None), "only a refresh looks");
+    now += REFRESH_FLOOR;
+    catalog.refresh(now);
+    assert_eq!(look_up(AgentProbeResult::Found, now), AgentRowState::Found);
+    assert_eq!(catalog.next(now), Step::Wait(None), "all are checked");
+    now += REFRESH_FLOOR;
+    catalog.refresh(now);
+    let busy = look_up(AgentProbeResult::Unavailable, now);
+    assert_eq!(busy, AgentRowState::Found);
+    let again = Step::Wait(Some(now + LOOK_AGAIN[0]));
+    assert_eq!(catalog.next(now), again, "the pauses start over");
+}
+
 #[test]
 fn generation_changes_worker_loss_and_failed_first_lookups_end_as_the_model_says() {
     let catalog = AgentCatalog::default();
@@ -291,7 +328,7 @@ fn generation_changes_worker_loss_and_failed_first_lookups_end_as_the_model_says
     let (_, cancel) = exchange(&catalog, now + LOOKUP_DEADLINE);
     assert_eq!(cancel, Action::Cancel { job_id: job() });
     assert_eq!(catalog.read().unwrap().status, LookupStatus::Failed);
-    assert_eq!(catalog.next(now + LOOKUP_DEADLINE), Step::Wait(None));
+    assert!(matches!(catalog.next(now + LOOKUP_DEADLINE), Step::Wait(_)));
 
     // A Worker without a lookup answers Unsupported, which leaves checkable rows unknown.
     begin(&catalog, 4);

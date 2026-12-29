@@ -6,10 +6,11 @@
 //!
 //! Rows follow the startable catalog's order. A provider whose start command the registry classes
 //! as generic ([`StartableAgent::checkable`]) is `CantCheck`, and its command is never sent; every
-//! other row shows the last completed lookup's answer for its command unless a run mark below
-//! outranks it. A provider with another edition ([`StartableAgent::other_edition`]) is looked up
-//! under both commands; while the last lookup found only the other one, the row and a start on the
-//! same Worker ([`AgentCatalog::program`]) name that.
+//! other row shows the last answer a completed lookup had for its command unless a run mark below
+//! outranks it. A command a lookup could not check, as on a computer too busy to answer in time,
+//! keeps the answer before. A provider with another edition ([`StartableAgent::other_edition`]) is
+//! looked up under both commands; while the last lookup found only the other one, the row and a
+//! start on the same Worker ([`AgentCatalog::program`]) name that.
 //!
 //! # Run marks
 //!
@@ -43,6 +44,9 @@
 //! - Start `Unsupported`: `Settled`, status `Unsupported`.
 //! - Any other answer, a lost exchange, or [`LOOKUP_DEADLINE`] passing: `Settled`, status `Failed`.
 //!   A lookup the Worker had accepted is then cancelled once, so its job slot frees.
+//! - `Settled` by a lookup that failed or left a command unchecked: `Due` after the next pause of
+//!   [`LOOK_AGAIN`]. A lookup that checked every command and `begin` start the pauses over; after
+//!   the last one only a refresh looks.
 //! - `refresh` in `Settled` at least [`REFRESH_FLOOR`] after the last end: `Due`. A refresh in
 //!   `Due` or `Running` is absorbed, one sooner in `Settled` is ignored, and one in `NoWorker` or
 //!   `Stopped` does nothing.
@@ -92,6 +96,13 @@ const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const LOOKUP_DEADLINE: Duration = Duration::from_secs(10);
 /// A refresh this soon after the last lookup ended starts nothing.
 const REFRESH_FLOOR: Duration = Duration::from_secs(2);
+/// The pauses before each further lookup while they leave commands unchecked.
+const LOOK_AGAIN: [Duration; 4] = [
+    Duration::from_secs(5),
+    Duration::from_secs(20),
+    Duration::from_secs(60),
+    Duration::from_secs(180),
+];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum LookupStatus {
@@ -375,7 +386,11 @@ enum Lookup {
     NoWorker,
     Due,
     Running(Running),
-    Settled { ended: Instant },
+    Settled {
+        ended: Instant,
+        /// When the next lookup is due by itself.
+        again: Option<Instant>,
+    },
 }
 
 #[derive(Debug)]
@@ -420,6 +435,32 @@ struct Ended {
 }
 
 impl Ended {
+    /// A lookup that completed with these answers.
+    fn completed(answers: &[AgentProbeResult]) -> Self {
+        let count = |wanted| answers.iter().filter(|answer| **answer == wanted).count() as u64;
+        Self {
+            status: LookupStatus::Complete,
+            found: count(AgentProbeResult::Found),
+            missing: count(AgentProbeResult::Missing),
+            unavailable: count(AgentProbeResult::Unavailable),
+        }
+    }
+
+    /// A lookup that ended with `status` and no answers.
+    const fn unanswered(status: LookupStatus) -> Self {
+        Self {
+            status,
+            found: 0,
+            missing: 0,
+            unavailable: 0,
+        }
+    }
+
+    /// Whether another lookup may answer what this one did not.
+    fn left_unchecked(&self) -> bool {
+        self.status == LookupStatus::Failed || self.unavailable > 0
+    }
+
     fn record(&self) {
         let (level, outcome) = match self.status {
             LookupStatus::Complete => (LogLevel::Info, "complete"),
@@ -451,8 +492,10 @@ struct State {
     begun: bool,
     lookup: Lookup,
     lookups: u64,
+    /// How many lookups in a row left a command unchecked.
+    unchecked: usize,
     status: LookupStatus,
-    /// The last completed lookup's answers, one per command.
+    /// The last answer a completed lookup had for each command.
     answers: Option<Vec<AgentProbeResult>>,
     /// One per command: the found mark of a provider whose run was published under the registered
     /// Worker generation.
@@ -504,6 +547,7 @@ impl State {
             begun: false,
             lookup: Lookup::NoWorker,
             lookups: 0,
+            unchecked: 0,
             status: LookupStatus::Running,
             answers: None,
             ran: vec![false; count],
@@ -533,9 +577,15 @@ impl State {
         self.begun = true;
         self.ran.fill(false);
         self.owed = None;
+        self.unchecked = 0;
+        self.look();
+        self.woken = true;
+    }
+
+    /// The pump starts a lookup next.
+    fn look(&mut self) {
         self.lookup = Lookup::Due;
         self.status = LookupStatus::Running;
-        self.woken = true;
     }
 
     fn retire(&mut self, generation: WorkerGeneration, now: Instant) {
@@ -543,7 +593,7 @@ impl State {
             return;
         }
         if matches!(self.lookup, Lookup::Due | Lookup::Running(_)) {
-            self.end(LookupStatus::Failed, now);
+            self.end(Ended::unanswered(LookupStatus::Failed), now);
         }
         self.worker = None;
         self.owed = None;
@@ -551,13 +601,12 @@ impl State {
     }
 
     fn refresh(&mut self, now: Instant) {
-        if let Lookup::Settled { ended } = self.lookup
+        if let Lookup::Settled { ended, .. } = self.lookup
             && !self.stopped
             && self.worker.is_some()
             && now.saturating_duration_since(ended) >= REFRESH_FLOOR
         {
-            self.lookup = Lookup::Due;
-            self.status = LookupStatus::Running;
+            self.look();
             self.woken = true;
         }
     }
@@ -582,7 +631,11 @@ impl State {
                 continue;
             }
             match &mut self.lookup {
-                Lookup::NoWorker | Lookup::Settled { .. } => return Step::Wait(None),
+                Lookup::NoWorker => return Step::Wait(None),
+                Lookup::Settled {
+                    again: Some(again), ..
+                } if now >= *again => self.look(),
+                Lookup::Settled { again, .. } => return Step::Wait(*again),
                 Lookup::Due => {
                     self.lookups += 1;
                     let ticket = Ticket {
@@ -590,7 +643,7 @@ impl State {
                         lookup: self.lookups,
                     };
                     let Some(action) = self.start.clone() else {
-                        self.end(LookupStatus::Failed, now);
+                        self.end(Ended::unanswered(LookupStatus::Failed), now);
                         continue;
                     };
                     self.lookup = Lookup::Running(Running {
@@ -605,7 +658,7 @@ impl State {
                     };
                 }
                 Lookup::Running(running) if now >= running.deadline => {
-                    self.end(LookupStatus::Failed, now);
+                    self.end(Ended::unanswered(LookupStatus::Failed), now);
                 }
                 Lookup::Running(running) => match running.phase {
                     Phase::Polling { job, at } if now >= at => {
@@ -642,7 +695,7 @@ impl State {
             return;
         }
         let Some(result) = result else {
-            self.end(LookupStatus::Failed, now);
+            self.end(Ended::unanswered(LookupStatus::Failed), now);
             return;
         };
         match (job, result.outcome) {
@@ -661,14 +714,15 @@ impl State {
             (Some(_), Outcome::Poll(Poll::Completed { results }))
                 if results.len() == self.commands =>
             {
-                self.answers = Some(results);
+                let ended = Ended::completed(&results);
+                self.learn(results);
                 self.checked_at = Some(unix_ms);
-                self.end(LookupStatus::Complete, now);
+                self.end(ended, now);
             }
             (None, Outcome::Start(Start::Unsupported)) => {
-                self.end(LookupStatus::Unsupported, now);
+                self.end(Ended::unanswered(LookupStatus::Unsupported), now);
             }
-            _ => self.end(LookupStatus::Failed, now),
+            _ => self.end(Ended::unanswered(LookupStatus::Failed), now),
         }
     }
 
@@ -678,10 +732,21 @@ impl State {
                 if running.ticket == ticket && now < running.deadline)
     }
 
-    /// Settles the running lookup with `status`; a failed one the Worker had accepted owes it a
+    /// Takes a completed lookup's answers; a command it could not check keeps the one before, so
+    /// that an Agent does not leave the list while the computer is busy.
+    fn learn(&mut self, mut answers: Vec<AgentProbeResult>) {
+        for (answer, before) in answers.iter_mut().zip(self.answers.iter().flatten()) {
+            if *answer == AgentProbeResult::Unavailable {
+                *answer = *before;
+            }
+        }
+        self.answers = Some(answers);
+    }
+
+    /// Settles the running lookup as it `ended`; a failed one the Worker had accepted owes it a
     /// Cancel.
-    fn end(&mut self, status: LookupStatus, now: Instant) {
-        if status == LookupStatus::Failed
+    fn end(&mut self, ended: Ended, now: Instant) {
+        if ended.status == LookupStatus::Failed
             && let Lookup::Running(Running {
                 ticket,
                 phase: Phase::Exchanging { job: Some(job) } | Phase::Polling { job, .. },
@@ -690,30 +755,19 @@ impl State {
         {
             self.owed = Some(Owed { ticket, job });
         }
-        self.lookup = Lookup::Settled { ended: now };
+        let again = if ended.left_unchecked() {
+            let pause = LOOK_AGAIN.get(self.unchecked).copied();
+            self.unchecked = self.unchecked.saturating_add(1);
+            pause.map(|pause| now + pause)
+        } else {
+            self.unchecked = 0;
+            None
+        };
+        self.lookup = Lookup::Settled { ended: now, again };
         // The pump wakes to record the ending.
         self.woken = true;
-        self.status = status;
-        let count = |wanted| {
-            self.answers.as_ref().map_or(0, |answers| {
-                answers.iter().filter(|answer| **answer == wanted).count() as u64
-            })
-        };
-        self.ended = Some(if status == LookupStatus::Complete {
-            Ended {
-                status,
-                found: count(AgentProbeResult::Found),
-                missing: count(AgentProbeResult::Missing),
-                unavailable: count(AgentProbeResult::Unavailable),
-            }
-        } else {
-            Ended {
-                status,
-                found: 0,
-                missing: 0,
-                unavailable: 0,
-            }
-        });
+        self.status = ended.status;
+        self.ended = Some(ended);
     }
 
     fn entry(&self, agent: StartableAgent) -> Option<&Entry> {
