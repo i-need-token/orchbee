@@ -1,4 +1,4 @@
-import { agentAway } from '../agent-conversation-policy';
+import { agentOutOfReach } from '../agent-conversation-policy';
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 import type {
 	LiveConversationActivity,
@@ -36,7 +36,7 @@ function agentDraft(
 /**
  * The conversation as it showed last, as far as that can still stand where the Session sees the Agent
  * do something else `now`: a request goes unless the Agent waits, and all of what an Agent shows and
- * asks once it is away. What the next Ctrl+C does is told only as the Agent says it now.
+ * asks once nobody reaches it. What the next Ctrl+C does is told only as the Agent says it now.
  */
 function standing(
 	{ activity: then, snapshot: last }: KeptConversation,
@@ -54,7 +54,7 @@ function standing(
 		activity: { ...snapshot.activity, retry: null, state: now, stopping: false },
 		pending: now === 'waiting' ? snapshot.pending : [],
 	};
-	if (!agentAway(now)) return shown;
+	if (!agentOutOfReach(now)) return shown;
 	return {
 		...shown,
 		agentDraft: undefined,

@@ -768,7 +768,6 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.notFound': '找不到 {agent} 保存这个对话的位置。',
 	'workbench.panels.conversation.sharedDirectory':
 		'同一个文件夹里还有另一个 {agent} 在运行，Orchbee 分不清哪个对话是这里的。',
-	'workbench.panels.conversation.otherMachine': '暂时还不能在这里显示其他机器上 Agent 的对话。',
 	'workbench.panels.conversation.unsupportedAgent': 'Orchbee 不能显示 {agent} 的对话。',
 	'workbench.panels.conversation.noAgent': '这里现在没有运行 Agent。',
 	'workbench.panels.conversation.unavailable': '无法从会话读取这个对话。',

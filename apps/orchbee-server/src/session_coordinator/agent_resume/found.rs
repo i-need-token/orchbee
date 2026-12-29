@@ -33,7 +33,7 @@ impl SessionCoordinator {
     pub(crate) fn lead_conversation(&mut self, run: RunAnchor, found: FoundConversation) {
         let runs: Vec<_> = self
             .published_run_processes()
-            .map(|(run, ..)| (run.pid(), run.created()))
+            .map(|sampled| (sampled.run.pid(), sampled.run.created()))
             .collect();
         self.found_conversations.retain(|run, _| runs.contains(run));
         self.found_conversations

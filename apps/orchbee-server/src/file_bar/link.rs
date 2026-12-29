@@ -10,10 +10,12 @@ use super::{
     mailbox::{Full, Mailbox},
     scope::Stated,
 };
+use orchbee_agent_records::MAXIMUM_ANSWER_BYTES;
 use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_files_protocol::{
-    CallClose, CallId, FrameKind, LinkFrame, LinkMessage, LinkSide, MAXIMUM_USAGE_ANSWER_BYTES,
-    RecordPlace, RunAnswer, check_files_record, encode_link_message, read_link_message,
+    CallClose, CallId, Follows, FrameKind, LinkFrame, LinkMessage, LinkSide,
+    MAXIMUM_USAGE_ANSWER_BYTES, RecordPlace, RunAnswer, check_files_record, encode_link_message,
+    read_link_message,
 };
 use orchbee_local_ipc::LocalStream;
 use orchbee_workbench_protocol::{MultiplexStreamId, StreamCloseReason, StreamFrameKind};
@@ -82,7 +84,7 @@ impl Route {
 
 /// What the asker of one of the Server's own asks hears.
 #[derive(Debug, Eq, PartialEq)]
-pub(super) enum Heard {
+pub(crate) enum Heard {
     /// The last answer of an Agent run.
     Run(RunAnswer),
     /// An answer that came in parts, put together.
@@ -91,30 +93,62 @@ pub(super) enum Heard {
     Absent,
 }
 
-/// Where the answer to one of the Server's own asks goes. Dropping it tells the asker that none
-/// comes.
+/// Takes what one of the Server's own asks is told, on the thread that reads the link, so it must
+/// not wait or ask anything itself.
+pub(crate) type Hears = dyn Fn(Heard) + Send + Sync;
+
+/// Where the answers to one of the Server's own asks go. Once it is dropped, no more comes.
 pub(super) struct Asker {
-    heard: Sender<Heard>,
+    hears: Arc<Hears>,
     /// What came so far of an answer that comes in parts; `None` for one that comes whole.
-    parts: Option<Vec<u8>>,
+    parts: Option<Parts>,
+}
+
+/// The parts of an answer that came, and how many bytes the whole may have.
+struct Parts {
+    came: Vec<u8>,
+    most: usize,
 }
 
 impl Asker {
-    pub(super) const fn whole(heard: Sender<Heard>) -> Self {
-        Self { heard, parts: None }
+    pub(super) fn whole(heard: Sender<Heard>) -> Self {
+        Self {
+            hears: sent_to(heard),
+            parts: None,
+        }
     }
 
-    pub(super) const fn in_parts(heard: Sender<Heard>) -> Self {
+    pub(super) fn in_parts(heard: Sender<Heard>) -> Self {
         Self {
-            heard,
-            parts: Some(Vec::new()),
+            hears: sent_to(heard),
+            parts: Some(Parts {
+                came: Vec::new(),
+                most: MAXIMUM_USAGE_ANSWER_BYTES,
+            }),
+        }
+    }
+
+    /// One that is told of the files an Agent keeps, for as long as its ask lasts.
+    pub(super) fn told(hears: Arc<Hears>) -> Self {
+        Self {
+            hears,
+            parts: Some(Parts {
+                came: Vec::new(),
+                most: MAXIMUM_ANSWER_BYTES,
+            }),
         }
     }
 
     /// Tells the asker that its machine has no process to ask.
     pub(super) fn absent(self) {
-        let _ = self.heard.send(Heard::Absent);
+        (self.hears)(Heard::Absent);
     }
+}
+
+fn sent_to(heard: Sender<Heard>) -> Arc<Hears> {
+    Arc::new(move |news| {
+        let _ = heard.send(news);
+    })
 }
 
 #[derive(Default)]
@@ -306,7 +340,19 @@ impl Link {
                 Ok(LinkMessage::Frame(frame)) => self.relay_frame(frame),
                 Ok(LinkMessage::Close { call, reason }) => self.relay_close(call, reason),
                 Ok(LinkMessage::Answered { call, answer }) => self.relay_answer(call, answer),
-                Ok(LinkMessage::Used { call, last, part }) => self.relay_part(call, last, &part),
+                Ok(LinkMessage::Used { call, last, part }) => {
+                    let follows = if last {
+                        Follows::Nothing
+                    } else {
+                        Follows::Rest
+                    };
+                    self.relay_part(call, follows, &part)
+                }
+                Ok(LinkMessage::Told {
+                    call,
+                    follows,
+                    part,
+                }) => self.relay_part(call, follows, &part),
                 Ok(LinkMessage::Activity { holds }) => {
                     (self.events)(self.id, Event::Activity(holds));
                     Ok(())
@@ -400,14 +446,15 @@ impl Link {
         if asker.parts.is_some() {
             return Err(());
         }
-        let _ = asker.heard.send(Heard::Run(answer));
+        (asker.hears)(Heard::Run(answer));
         (self.events)(self.id, Event::CallEnded);
         Ok(())
     }
 
-    /// Adds `part` to the answer of the ask `call`, which hears of it with the `last` one. An
-    /// answer past its bound ends its ask alone, and what still comes of it is dropped.
-    fn relay_part(&self, call: CallId, last: bool, part: &[u8]) -> Result<(), ()> {
+    /// Adds `part` to an answer of the ask `call`, which hears of it once it is whole; an empty one
+    /// tells nothing. The ask ends where nothing follows. An answer past its bound ends its ask
+    /// alone, and what still comes of it is dropped.
+    fn relay_part(&self, call: CallId, follows: Follows, part: &[u8]) -> Result<(), ()> {
         let mut routes = self.lock_routes();
         if call.get() > routes.highest {
             return Err(());
@@ -415,35 +462,42 @@ impl Link {
         let Some(asker) = routes.asks.get_mut(&call) else {
             return Ok(());
         };
-        let parts = asker.parts.as_mut().ok_or(())?;
-        let fits = parts.len() + part.len() <= MAXIMUM_USAGE_ANSWER_BYTES;
+        let Parts { came, most } = asker.parts.as_mut().ok_or(())?;
+        let fits = came.len() + part.len() <= *most;
         if fits {
-            parts.extend_from_slice(part);
-            if !last {
+            came.extend_from_slice(part);
+            if follows == Follows::Rest {
                 return Ok(());
             }
         }
-        let ended = routes.asks.remove(&call);
+        let told = std::mem::take(came);
+        let hears = Arc::clone(&asker.hears);
+        let ended = if fits && follows == Follows::Newer {
+            None
+        } else {
+            routes.asks.remove(&call)
+        };
         drop(routes);
-        if fits
-            && let Some(Asker {
-                heard,
-                parts: Some(parts),
-            }) = ended
-        {
-            let _ = heard.send(Heard::Parts(parts));
+        if fits && !told.is_empty() {
+            hears(Heard::Parts(told));
         }
-        (self.events)(self.id, Event::CallEnded);
+        if ended.is_some() {
+            if !fits {
+                self.send(&LinkMessage::Cancel { call });
+            }
+            (self.events)(self.id, Event::CallEnded);
+        }
         Ok(())
     }
 
     fn fail_routes(&self) {
-        let routes = {
+        let (routes, asks) = {
             let mut routes = self.lock_routes();
             routes.closed = true;
-            routes.asks.clear();
-            std::mem::take(&mut routes.calls)
+            let calls = std::mem::take(&mut routes.calls);
+            (calls, std::mem::take(&mut routes.asks))
         };
+        drop(asks);
         for route in routes.into_values() {
             let reason = if route.finished {
                 StreamCloseReason::Complete

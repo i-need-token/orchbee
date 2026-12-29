@@ -13,7 +13,7 @@ import type {
 	ConversationText,
 	ConversationTurn,
 } from '../../../../agent-conversation-model';
-import { agentAway, textAtHand } from '../../../../agent-conversation-policy';
+import { agentAway, agentOutOfReach, textAtHand } from '../../../../agent-conversation-policy';
 import { agentName } from '../utils/agentName';
 import { errorSummary, toldByWords } from '../utils/error-summary';
 
@@ -57,10 +57,10 @@ function standingOf({ ending, items, prompt }: ConversationTurn): TurnStanding {
 /**
  * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
  * that ended it, what the Agent answered a command of its own with, or what one the person ran in
- * their own shell printed, but not the text the Agent writes; and that the Agent exited or starts
- * again, as `state` says. What the conversation held when it first showed is not news, nor is a turn
- * that is the last one again as the person went back. That something new waits for them is the
- * requests' own to announce.
+ * their own shell printed, but not the text the Agent writes; and that the Agent exited, starts again
+ * or is out of reach, as `state` says. What the conversation held when it first showed is not news,
+ * nor is a turn that is the last one again as the person went back. That something new waits for them
+ * is the requests' own to announce.
  */
 export function useConversationAnnouncement(
 	conversation: AgentConversation,
@@ -113,10 +113,14 @@ export function useConversationAnnouncement(
 		stood.current = state;
 		const say = (text: string): void =>
 			setAnnouncement((previous) => ({ serial: previous.serial + 1, text }));
-		if (agentAway(state)) {
-			const { disabledEnded, startStarting } = agentConversationComposerMessages;
-			say(intl.formatMessage(state === 'ended' ? disabledEnded : startStarting, { agent }));
-		} else if (agentAway(before)) {
+		if (agentOutOfReach(state)) {
+			const { disabledDisconnected, disabledEnded, startStarting } =
+				agentConversationComposerMessages;
+			let said = startStarting;
+			if (state === 'ended') said = disabledEnded;
+			else if (state === 'disconnected') said = disabledDisconnected;
+			say(intl.formatMessage(said, { agent }));
+		} else if (agentOutOfReach(before)) {
 			// It is back, and what was said of that would go on standing where a screen reader reads on.
 			say('');
 		}

@@ -38,7 +38,6 @@ function WorkbenchHarness({ actionRuntime, isUserInteraction, storage }: Workben
 		shortcutBindings: defaultWorkbenchShortcutBindings('apple'),
 		shortcutPlatform: 'apple',
 		storage,
-		terminalElsewhere: () => false,
 		terminalSurfaceAvailable: false,
 		webPagesShown: false,
 	});

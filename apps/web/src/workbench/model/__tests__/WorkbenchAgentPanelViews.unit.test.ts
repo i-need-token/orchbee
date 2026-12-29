@@ -32,7 +32,7 @@ function device() {
 			kept.set(key, value);
 		},
 	};
-	const open = (session = 'work') => new WorkbenchAgentPanelViews(storage, session, () => false);
+	const open = (session = 'work') => new WorkbenchAgentPanelViews(storage, session);
 	const first = open();
 	first.retain(
 		new Map([
@@ -88,11 +88,6 @@ describe('what a Panel that shows an Agent shows in a window that opens anew', (
 
 		forgetWorkbenchAgentPanels(storage, 'work');
 		expect(open().leftOf(READ_ONLY)).toBeUndefined();
-	});
-
-	it('is the terminal of an Agent on another machine, whose conversation nothing reads', () => {
-		const views = new WorkbenchAgentPanelViews(undefined, null, (panel) => panel === SHELL);
-		expect([views.of(CHAT), views.of(SHELL)]).toEqual(['conversation', 'terminal']);
 	});
 });
 

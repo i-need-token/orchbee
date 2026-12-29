@@ -828,8 +828,6 @@ export const frFRWorkbenchMessages = {
 		'Impossible de trouver où {agent} conserve cette conversation.',
 	'workbench.panels.conversation.sharedDirectory':
 		'Un autre {agent} s’exécute dans le même dossier, Orchbee ne peut donc pas savoir quelle conversation est celle de ce panneau.',
-	'workbench.panels.conversation.otherMachine':
-		'Les conversations des agents d’autres machines ne peuvent pas encore s’afficher ici.',
 	'workbench.panels.conversation.unsupportedAgent':
 		'Orchbee ne peut pas afficher les conversations de {agent}.',
 	'workbench.panels.conversation.noAgent': 'Plus aucun agent ne s’exécute ici.',

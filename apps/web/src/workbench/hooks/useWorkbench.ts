@@ -704,8 +704,6 @@ interface UseWorkbenchOptions {
 	readonly session: string | null;
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
-	/** Whether the terminal of this Presentation runs on another machine than this computer. */
-	readonly terminalElsewhere: (presentationId: string) => boolean;
 	readonly terminalSurfaceAvailable: boolean;
 	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
@@ -739,7 +737,6 @@ export function useWorkbench({
 	shortcutPlatform,
 	storage,
 	suppressClientUpdateFailureNotice = false,
-	terminalElsewhere,
 	terminalSurfaceAvailable,
 	webPages,
 	webPagesShown,
@@ -1302,9 +1299,7 @@ export function useWorkbench({
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
 	const [floatedAreas] = React.useState(() => new Map<string, WorkbenchDockedAreaReturn>());
 	const showsOneArea = useMemoizedFn(() => sidebar.mobile);
-	const [agentPanelViews] = React.useState(
-		() => new WorkbenchAgentPanelViews(storage, session, terminalElsewhere),
-	);
+	const [agentPanelViews] = React.useState(() => new WorkbenchAgentPanelViews(storage, session));
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const [tabRowDrag] = React.useState(
 		() =>

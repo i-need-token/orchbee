@@ -10,6 +10,7 @@ import { workbenchMessages } from '@orchbee/i18n';
 import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchAgentConversations } from '../types/workbench-agent-conversations';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
 import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
@@ -17,8 +18,8 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from './workbench-a
 
 interface RegisterWorkbenchAgentPanelViewActionOptions {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
-	/** Whether the Session reads the conversations of the Agents in its terminals; else it is hidden. */
-	readonly offered: boolean;
+	/** The conversations the Session reads of the Agents in its terminals; hidden without any. */
+	readonly conversations: Pick<WorkbenchAgentConversations, 'getReach'> | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly source: WorkbenchAgentSource | undefined;
@@ -49,7 +50,7 @@ function focusedMainTerminal(runtime: WorkbenchProjectWorkspaceRuntime): string 
  */
 export function registerWorkbenchAgentPanelViewAction({
 	beginTerminalHandover,
-	offered,
+	conversations,
 	projectWorkspaceRuntime,
 	scope,
 	source,
@@ -64,7 +65,8 @@ export function registerWorkbenchAgentPanelViewAction({
 		const shows =
 			agent === undefined
 				? views.leftOf(presentationId) !== undefined
-				: workbenchConversationProvider(agent) !== null;
+				: workbenchConversationProvider(agent) !== null &&
+					conversations?.getReach().reads(presentationId) === true;
 		return shows ? presentationId : null;
 	};
 	return typedRuntime.register(
@@ -77,13 +79,13 @@ export function registerWorkbenchAgentPanelViewAction({
 				mode: 'foreground',
 			},
 			getAvailability: () => {
-				if (!offered || source === undefined) return { kind: 'hidden' };
+				if (conversations === undefined || source === undefined) return { kind: 'hidden' };
 				return target() === null ? { kind: 'disabled' } : { kind: 'enabled' };
 			},
 			handler: {
 				execute: (context) => {
 					const presentationId = target();
-					if (!offered || presentationId === null) {
+					if (conversations === undefined || presentationId === null) {
 						return { code: 'agent-panel-view-target-unavailable', kind: 'blocked' };
 					}
 					const handover = beginTerminalHandover();

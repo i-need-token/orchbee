@@ -18,6 +18,8 @@ export function conversationStatusText(
 	switch (shown.kind) {
 		case 'locating':
 			return intl.formatMessage(workbenchMessages.panelConversationLocating);
+		case 'disconnected':
+			return intl.formatMessage(agentConversationComposerMessages.disabledDisconnected, { agent });
 		case 'opening':
 			return intl.formatMessage(workbenchMessages.panelConversationOpening);
 		case 'unavailable':
@@ -47,8 +49,6 @@ export function conversationStatusText(
 					return intl.formatMessage(workbenchMessages.panelConversationNotStarted);
 				case 'returning':
 					return intl.formatMessage(workbenchMessages.panelConversationOpening);
-				case 'other-machine':
-					return intl.formatMessage(workbenchMessages.panelConversationOtherMachine);
 				case 'shared-directory':
 					return intl.formatMessage(workbenchMessages.panelConversationSharedDirectory, {
 						agent,

@@ -1,51 +1,15 @@
 //! The files the Agents on this computer keep, as `orchbee-agent-records` reads them in the home
 //! folder of the Server's own account: what each published run's own files say about the
-//! conversation it holds, read outside every lock before a capture, and for a conversation view the
-//! record of that conversation and what the run's files say of the run itself. The capture rule
-//! decides what an entry is worth.
+//! conversation it holds, read outside every lock before a capture, and for a conversation view
+//! what the run's files say of the run itself. The capture rule decides what an entry is worth.
 
 use super::{ProcessSourceEntry, RunProbe};
 use crate::session_coordinator::HostAgentRun;
-use orchbee_agent_records::{
-    self as files, AntigravityRun, Found, Location, RecordMemory as Records, RunAnchor,
-};
+use orchbee_agent_records::{self as files, AntigravityRun, Found, RunAnchor};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence as Absence, AgentConversationList,
-    AgentConversationName, AgentConversationPresence as Presence, AgentConversationProvider,
+    AgentConversationAbsence as Absence, AgentConversationList, AgentConversationProvider,
 };
-use std::time::{Duration, Instant};
-
-/// How long the Session may take to see whether an Agent runs in a terminal, as after its Server
-/// started, before one that it cannot tell counts as none.
-const SETTLES: Duration = Duration::from_secs(5);
-
-/// What one conversation stream keeps between two locations.
-#[derive(Debug, Default)]
-pub(crate) struct RecordMemory {
-    records: Records,
-    last: Option<AgentConversationName>,
-    /// Since when the Session has not told whether an Agent runs in the terminal.
-    unsettled: Option<Instant>,
-}
-
-impl RecordMemory {
-    /// The conversation a run was last located in.
-    pub(crate) fn last(&self) -> Option<&AgentConversationName> {
-        self.last.as_ref()
-    }
-
-    /// Whether to wait at `now` for the Session to see whether an Agent runs in the terminal, which
-    /// it has when `settled`.
-    pub(crate) fn settles(&mut self, settled: bool, now: Instant) -> bool {
-        if settled {
-            self.unsettled = None;
-            return false;
-        }
-        let since = *self.unsettled.get_or_insert(now);
-        now.saturating_duration_since(since) < SETTLES
-    }
-}
 
 /// The entry each probe's own files give, if any, whose id is one its Agent takes.
 pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
@@ -64,41 +28,6 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
             })
         })
         .collect()
-}
-
-/// The record the published run `probe` writes now, or that of the subagent `subagent` of its
-/// conversation, or why none is named.
-pub(crate) fn locate(
-    probe: &RunProbe,
-    subagent: Option<&str>,
-    memory: &mut RecordMemory,
-) -> Location {
-    let Some(home) = std::env::home_dir() else {
-        return Location {
-            conversation: AgentConversation::Absent {
-                reason: Absence::NotFound,
-            },
-            found: None,
-            recorded: false,
-        };
-    };
-    let location = files::locate(&home, probe, subagent, &mut memory.records);
-    if let Some(found) = location.found.as_ref().filter(|_| location.recorded) {
-        memory.last = Some(found.conversation.clone());
-    }
-    location
-}
-
-/// The record of the conversation `known`, or that of the subagent `subagent` of it, while the Agent
-/// is not in it, as `presence` says; none for a conversation without a record.
-pub(crate) fn locate_known(
-    known: &AgentConversationName,
-    presence: Presence,
-    subagent: Option<&str>,
-    memory: &mut RecordMemory,
-) -> Option<AgentConversation> {
-    let home = std::env::home_dir()?;
-    files::locate_known(&home, known, presence, subagent, &mut memory.records)
 }
 
 /// The conversation the Antigravity run `probe` has open, which may have no record yet, and none

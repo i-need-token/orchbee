@@ -214,6 +214,11 @@ function useNoFileBarView(): null {
 	return null;
 }
 
+/** A Workbench whose Session reads no conversations has nothing to say of any. */
+function readNoReach(): null {
+	return null;
+}
+
 /** Stands for the one Area the window shows while no Workspace is open. */
 const NO_WORKSPACE_AREA = '';
 /** The machine the Session names this computer. */
@@ -454,7 +459,6 @@ export function Workbench({
 		shortcutPlatform,
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
-		terminalElsewhere,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
 		webPages,
 		webPagesShown: webPagesSandboxed !== null,
@@ -864,7 +868,23 @@ export function Workbench({
 		() => setGitGraphAgents?.(agentPresentation.workspaceAgentOverviews),
 		[agentPresentation.workspaceAgentOverviews, setGitGraphAgents],
 	);
-	const { agentsComplete, presentationConversationAgents: conversationAgents } = agentPresentation;
+	const { agentsComplete, presentationConversationAgents } = agentPresentation;
+	// Those whose conversations the Session reads, on the machines it reads them on.
+	const readReach = agentConversationPort?.getReach ?? readNoReach;
+	const conversationReach = React.useSyncExternalStore(
+		agentConversationPort?.subscribeReach ?? subscribeToNothing,
+		readReach,
+		readReach,
+	);
+	const conversationAgents = React.useMemo(
+		() =>
+			new Map(
+				[...presentationConversationAgents].filter(
+					([presentationId]) => conversationReach?.reads(presentationId) === true,
+				),
+			),
+		[conversationReach, presentationConversationAgents],
+	);
 	const agentCatalog = view.authority.agentCatalog;
 	const openConversation = view.conversationStart;
 	const panelAgentStarts = React.useMemo(
@@ -977,7 +997,9 @@ export function Workbench({
 			conversationAgents,
 			agentsComplete,
 			conversationSessions,
-			(presentationId) => projectWorkspaceRuntime.holdsPresentation(presentationId),
+			(presentationId) =>
+				projectWorkspaceRuntime.holdsPresentation(presentationId) &&
+				conversationReach?.reads(presentationId) === true,
 		);
 		agentStarts?.retain(conversationAgents);
 	}, [
@@ -985,6 +1007,7 @@ export function Workbench({
 		agentStarts,
 		agentsComplete,
 		conversationAgents,
+		conversationReach,
 		conversationSessions,
 		projectWorkspaceRuntime,
 	]);

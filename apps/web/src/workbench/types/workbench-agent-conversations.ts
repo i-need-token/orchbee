@@ -30,15 +30,14 @@ export interface WorkbenchConversationName {
  * Why a Panel's Agent has no conversation to show: no Agent runs there, one that comes back to a
  * conversation no record is found of yet, one whose records Orchbee does not read, one that has no
  * conversation yet, one that stays in a conversation the person deleted, one whose record is not
- * found, another run of the same Agent in the same folder that leaves it unclear which record is this
- * one's, or a terminal on another machine.
+ * found, or another run of the same Agent in the same folder that leaves it unclear which record is
+ * this one's.
  */
 export type WorkbenchConversationAbsence =
 	| 'deleted'
 	| 'no-agent'
 	| 'not-found'
 	| 'not-started'
-	| 'other-machine'
 	| 'returning'
 	| 'shared-directory'
 	| 'unsupported-agent';
@@ -120,6 +119,20 @@ export interface WorkbenchConversationSubagent {
 	readonly provider: WorkbenchConversationProvider;
 }
 
+/** What the Session reads of the Agents in its terminals now, by their Presentations. */
+export interface WorkbenchConversationReach {
+	/**
+	 * Whether the machine that runs a terminal is out of reach, where its Agent's conversation stands as
+	 * it was last read until that machine is back.
+	 */
+	isAway(presentationId: string): boolean;
+	/**
+	 * Whether the Session reads the conversation of an Agent in a terminal. One on another machine that
+	 * it reads none on has its terminal alone to show.
+	 */
+	reads(presentationId: string): boolean;
+}
+
 /**
  * The conversations of the Agents in the Session's terminals, read from the Agents' own records on
  * the terminals' machines only while a view shows them. Nothing stores a copy; the window keeps what
@@ -137,6 +150,9 @@ export interface WorkbenchAgentConversations {
 		subagent: WorkbenchConversationSubagent | null,
 		last: WorkbenchConversationName | null,
 	): WorkbenchAgentConversationFollow;
+	/** The same object until what it says of a terminal changes. */
+	readonly getReach: () => WorkbenchConversationReach;
+	readonly subscribeReach: (listener: () => void) => () => void;
 }
 
 /** Why the first message of an Agent's start did not go, as the Session tells it. */

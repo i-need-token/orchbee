@@ -12,6 +12,7 @@ import {
 } from '../agent-conversation-model';
 import {
 	agentAway,
+	agentOutOfReach,
 	changedSince,
 	COMPACT_COMMAND,
 	pointAt,
@@ -921,10 +922,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	#settleActivity(): void {
-		const activity = agentAway(this.#observed)
+		const activity = agentOutOfReach(this.#observed)
 			? this.#observed
 			: (this.#activityOnScreen() ?? this.#observedActivity());
-		this.#settleTurn(activity);
+		// What became of a turn shows once the machine it goes on at is back.
+		if (activity !== 'disconnected') this.#settleTurn(activity);
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
@@ -1061,7 +1063,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const started = this.#startsTurn();
 		let activity = this.#activity;
 		if (started) activity = 'working';
-		else if (this.#leaves() && !agentAway(activity)) activity = 'idle';
+		else if (this.#leaves() && !agentOutOfReach(activity)) activity = 'idle';
 		const lastTurn = this.#conversation.entries.at(-1);
 		const held = lastTurn?.kind === 'turn' ? this.#heldUntil(lastTurn) : null;
 		const goesOn =
@@ -1078,8 +1080,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			(turn, underWay) => this.#shownTurn(turn, underWay),
 		);
 		const recorded = this.#reply.placed(shown, goesOn || turnUnderWay(shown));
-		// An Agent that does not run asks and shows nothing.
-		const runs = !agentAway(activity);
+		// An Agent that does not run asks and shows nothing, nor does one nobody reaches.
+		const runs = !agentOutOfReach(activity);
 		const requests = runs
 			? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
 			: [];

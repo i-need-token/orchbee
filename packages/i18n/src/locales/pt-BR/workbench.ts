@@ -821,8 +821,6 @@ export const ptBRWorkbenchMessages = {
 		'Não foi possível encontrar onde o {agent} guarda esta conversa.',
 	'workbench.panels.conversation.sharedDirectory':
 		'Há outra instância do {agent} na mesma pasta, por isso o Orchbee não consegue saber qual conversa é a daqui.',
-	'workbench.panels.conversation.otherMachine':
-		'Ainda não é possível mostrar aqui conversas de agentes em outras máquinas.',
 	'workbench.panels.conversation.unsupportedAgent':
 		'O Orchbee não consegue mostrar conversas do {agent}.',
 	'workbench.panels.conversation.noAgent': 'Nenhum agente está em execução aqui agora.',

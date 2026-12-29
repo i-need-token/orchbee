@@ -29,7 +29,7 @@ export { askServerAgentLookup } from './askServerAgentLookup';
 export { startServerAgentInTerminal } from './startServerAgentInTerminal';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
 export { ServerAgentConversations } from './ServerAgentConversations';
-export type { FollowServerAgentRecord } from './ServerAgentConversations';
+export type { ServerAgentConversationsOptions } from './ServerAgentConversations';
 export { ServerAgentInterfaces } from './ServerAgentInterfaces';
 export { ServerProcesses } from './ServerProcesses';
 export { ServerNavigationIcons } from './ServerNavigationIcons';

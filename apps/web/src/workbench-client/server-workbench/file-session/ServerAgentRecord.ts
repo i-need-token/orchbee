@@ -172,6 +172,12 @@ export class ServerAgentRecord {
 		this.#events.close();
 	}
 
+	/** Follows it again at once where it was lost, whatever it failed with last. */
+	retry(): void {
+		this.#failed = false;
+		this.#events.retry();
+	}
+
 	#take(state: FilesFollowState): void {
 		this.#failed = false;
 		this.#found = true;

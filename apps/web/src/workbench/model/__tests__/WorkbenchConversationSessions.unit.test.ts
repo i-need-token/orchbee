@@ -191,7 +191,15 @@ async function shownIn(
 	const asked: (WorkbenchConversationName | null)[] = [];
 	/** What the Session is asked to follow and read for the window now. */
 	const running = new Set<'record' | 'screen'>();
+	let machineAway = false;
+	const reach = { isAway: () => machineAway, reads: () => true };
+	const reachListeners = new Set<() => void>();
 	const conversations: WorkbenchAgentConversations = {
+		getReach: () => reach,
+		subscribeReach: (listener) => {
+			reachListeners.add(listener);
+			return () => reachListeners.delete(listener);
+		},
 		follow: (_terminal, _subagent, last) => {
 			asked.push(last);
 			running.add('record');
@@ -292,6 +300,11 @@ async function shownIn(
 		/** The terminals that stand by now are those `stands` says. */
 		retain: (stands: () => boolean) => sessions.retain(stands),
 		running,
+		/** The machine the terminal runs on goes out of reach, or is back. */
+		setMachineAway: (away: boolean) => {
+			machineAway = away;
+			for (const listener of reachListeners) listener();
+		},
 		/** What the Agent's screen shows from now on, which the Session's next answer reads. */
 		setScreen: (next: LiveInterfaceReading) => {
 			screen = next;
@@ -309,6 +322,24 @@ async function shownIn(
 		},
 	};
 }
+
+describe('a conversation whose machine goes out of reach', () => {
+	it('stands as it was read, whatever its Agent did, and goes on by itself once that is back', async () => {
+		const { goTo, setMachineAway, shown } = await shownIn(located('first'));
+		const { conversation } = shown();
+		setMachineAway(true);
+		expect([shown().conversation, activity.shown]).toEqual([conversation, 'disconnected']);
+		setMachineAway(false);
+		expect(activity.shown).toBe('idle');
+
+		goTo(located('first', 'left'), 'in the terminal');
+		expect(activity.shown).toBe('ended');
+		setMachineAway(true);
+		expect([shown().conversation, activity.shown]).toEqual([conversation, 'disconnected']);
+		setMachineAway(false);
+		expect(activity.shown).toBe('ended');
+	});
+});
 
 describe('what the person typed in a conversation and has not sent', () => {
 	it('goes along where they go to another conversation, with what their input box writes as it leaves', async () => {

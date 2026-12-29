@@ -1,4 +1,5 @@
 export { agentAway } from './agentAway';
+export { agentOutOfReach } from './agentOutOfReach';
 export {
 	CONVERSATION_FORMS,
 	conversationForms,

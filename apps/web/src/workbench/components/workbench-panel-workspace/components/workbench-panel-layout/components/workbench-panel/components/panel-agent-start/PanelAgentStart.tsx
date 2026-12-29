@@ -117,6 +117,7 @@ function lateText(
 		case 'absent':
 			if (shown.reason === 'no-agent' || shown.reason === 'not-started') break;
 			return conversationStatusText(intl, shown, agent);
+		case 'disconnected':
 		case 'load-failed':
 		case 'read-failed':
 		case 'unavailable':

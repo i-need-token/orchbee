@@ -3302,12 +3302,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.sharedDirectory',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.sharedDirectory'],
 	},
-	panelConversationOtherMachine: {
-		description:
-			"Shown in a Panel whose terminal runs on another machine, whose Agent's conversation this version does not read.",
-		id: 'workbench.panels.conversation.otherMachine',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.otherMachine'],
-	},
 	panelConversationUnsupportedAgent: {
 		description:
 			"Shown in a Panel whose Agent's records the Session does not read; {agent} is the Agent's product name.",

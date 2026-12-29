@@ -86,7 +86,7 @@ pub enum AgentConversationAbsence {
     NotFound,
     /// Another run of the same Agent works in the same folder, so neither record is told apart.
     SharedDirectory,
-    /// The terminal runs on another machine.
+    /// The terminal runs on another machine, whose Agents' files cannot be read from here.
     OtherMachine,
 }
 
@@ -175,7 +175,9 @@ impl AgentConversationEarlier {
 }
 
 impl AgentConversation {
-    pub(super) fn valid(&self) -> bool {
+    /// Whether it keeps to the bounds of the contract, which its form alone does not ensure.
+    #[must_use]
+    pub fn valid(&self) -> bool {
         match self {
             Self::Located {
                 conversation_id,

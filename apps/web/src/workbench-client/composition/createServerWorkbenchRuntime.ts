@@ -84,7 +84,7 @@ import {
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
 	ServerUsage,
-	type FollowServerAgentRecord,
+	type ServerAgentConversationsOptions,
 	type OpenServerFileSessions,
 	type ServerFileSessionOptions,
 	type ServerLaunchProfileSource,
@@ -288,11 +288,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	readonly agentConfirmations?: boolean | undefined;
 	/**
 	 * Follows Agents' records where the Session's Server reads the conversations of its Agents, as
-	 * its handshake answer lists `agent-conversation-record`. Without it, no Panel offers a
-	 * conversation.
+	 * its handshake answer lists `agent-conversation-record`, on other `machines` too where it lists
+	 * `agent-conversation-machines`. Without it, no Panel offers a conversation.
 	 */
 	readonly agentConversations?:
-		| { readonly followRecord: FollowServerAgentRecord; readonly remote: boolean }
+		| Pick<ServerAgentConversationsOptions, 'followRecord' | 'machines' | 'remote'>
 		| undefined;
 	/**
 	 * Whether the Session's Server reads its Agents' screens for a conversation view and acts on them
@@ -548,15 +548,18 @@ export function createServerWorkbenchRuntime({
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
+	const terminalRuntimeSource = terminalRuntime
+		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
+		: undefined;
 	const conversations =
 		agentConversations === undefined
 			? undefined
-			: new ServerAgentConversations(
+			: new ServerAgentConversations({
+					...agentConversations,
 					connection,
+					runtime: terminalRuntimeSource,
 					session,
-					agentConversations.followRecord,
-					agentConversations.remote,
-				);
+				});
 	const interfaces = agentInterfaces
 		? new ServerAgentInterfaces(connection, session, (presentationId, binding, geometry) =>
 				projectionClient.resizeUnshown(
@@ -568,9 +571,6 @@ export function createServerWorkbenchRuntime({
 		: undefined;
 	const terminalFiles = terminalFileTransfer
 		? new ServerTerminalFiles(connection, session)
-		: undefined;
-	const terminalRuntimeSource = terminalRuntime
-		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
 	const processes = showsProcesses ? new ServerProcesses(connection, session) : undefined;
 	const navigationIconChoices = navigationIcons

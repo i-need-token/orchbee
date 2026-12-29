@@ -8,6 +8,7 @@
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.35" },
+				{ "name": "agent-conversation-machines", "addedIn": "next" },
 				{ "name": "agent-conversation-record", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-conversation-title", "addedIn": "0.1.0-beta.37" },
 				{ "name": "agent-drafts", "addedIn": "0.1.0-beta.35" },

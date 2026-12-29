@@ -28,6 +28,7 @@ use orchbee_workbench_protocol::{
     AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
     PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome, PanelAgentRequest,
     PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId, TerminalPresentationId,
+    WorkbenchPlacement,
 };
 use sha2::{Digest, Sha256};
 
@@ -626,7 +627,8 @@ impl LocalTerminalService {
             return Err(Failure::BindingChanged);
         }
         let (generation, identity) = shown.physical.ok_or(Failure::Unavailable)?;
-        let here = coordinator.presentation_elsewhere(presentation_id.as_str()) == Some(false);
+        let here = coordinator.presentation_machine(presentation_id.as_str())
+            == Some(WorkbenchPlacement::Local);
         let physical = TerminalAgentBinding {
             binding: binding.clone(),
             worker_generation: generation,
@@ -783,7 +785,8 @@ impl LocalTerminalService {
         }
         let probe = || {
             let coordinator = self.coordinator.lock().ok()?;
-            coordinator.conversation_probe(presentation_id).ok()
+            let (machine, probe) = coordinator.conversation_probe(presentation_id).ok()?;
+            (machine == WorkbenchPlacement::Local).then_some(probe)
         };
         let mut terminal = HostTerminal {
             screen: AgentScreen {

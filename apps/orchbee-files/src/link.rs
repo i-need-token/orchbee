@@ -20,8 +20,8 @@ use orchbee_local_ipc::LocalStream;
 use orchbee_local_runtime::DataRoot;
 
 use crate::{
-    answers::Answers, calls::Calls, exit::Stage, operations::Services, outbound::Outbound,
-    usage::Usage,
+    agent_files::AgentFiles, answers::Answers, calls::Calls, exit::Stage, operations::Services,
+    outbound::Outbound, usage::Usage,
 };
 
 /// How long one frame may take to reach a Server that stopped reading.
@@ -59,17 +59,22 @@ pub(crate) fn serve(
 ) -> End {
     let outbound = Arc::new(Outbound::new());
     let calls = Calls::new(Arc::clone(&outbound));
-    let usage = Arc::new(Usage::new(Arc::clone(&outbound), root.as_ref()));
+    let agents = Arc::new(Agents {
+        answers: Answers::new(Arc::clone(&outbound)),
+        files: AgentFiles::new(Arc::clone(&outbound)),
+        usage: Usage::new(Arc::clone(&outbound), root.as_ref()),
+    });
     let services = Services::new(Arc::clone(&calls), root);
-    if let Err(error) = start(&stream, &outbound, &services, &usage, ends) {
+    if let Err(error) = start(&stream, &outbound, &services, &agents, ends) {
         return End::Failed(Stage::Threads, error.kind());
     }
     // This function holds a sender until it returns, so the channel never disconnects first.
     let end = ended.recv().unwrap_or(End::ServerGone);
     services.drain();
+    agents.files.drain();
     let deadline = Instant::now() + SETTLE_BUDGET;
     calls.settled_before(deadline);
-    usage.end_before(deadline);
+    agents.usage.end_before(deadline);
     if matches!(end, End::Drained(_)) {
         // The Server reads its drain's closes; after any other end nothing reads them.
         outbound.sent_before(deadline);
@@ -79,11 +84,18 @@ pub(crate) fn serve(
     end
 }
 
+/// What answers the Server's own asks about the Agents of this machine.
+struct Agents {
+    answers: Answers,
+    files: AgentFiles,
+    usage: Usage,
+}
+
 fn start(
     stream: &LocalStream,
     outbound: &Arc<Outbound>,
     services: &Arc<Services>,
-    usage: &Arc<Usage>,
+    agents: &Arc<Agents>,
     ends: Sender<End>,
 ) -> io::Result<()> {
     let mut writer = stream.try_clone()?;
@@ -103,12 +115,11 @@ fn start(
                 }
             }
         })?;
-    let (services, usage) = (Arc::clone(services), Arc::clone(usage));
-    let answers = Answers::new(Arc::clone(outbound));
+    let (services, agents) = (Arc::clone(services), Arc::clone(agents));
     thread::Builder::new()
         .name("orchbee-files-reader".into())
         .spawn(move || {
-            let _ = ends.send(read(reader, &services, &answers, &usage));
+            let _ = ends.send(read(reader, &services, &agents));
         })?;
     Ok(())
 }
@@ -127,12 +138,7 @@ fn unless_shut(set: io::Result<()>) -> io::Result<()> {
 }
 
 /// Applies the Server's frames until one ends the link.
-fn read(
-    mut reader: BufReader<LocalStream>,
-    services: &Arc<Services>,
-    answers: &Answers,
-    usage: &Usage,
-) -> End {
+fn read(mut reader: BufReader<LocalStream>, services: &Arc<Services>, agents: &Agents) -> End {
     loop {
         let message = match read_link_message(&mut reader, LinkSide::Server) {
             Ok(message) => message,
@@ -145,13 +151,18 @@ fn read(
                     return End::Failed(Stage::Read, io::ErrorKind::InvalidData);
                 }
             }
-            LinkMessage::Cancel { call } => services.cancel(call),
+            LinkMessage::Cancel { call } => {
+                if !agents.files.cancel(call) {
+                    services.cancel(call);
+                }
+            }
             LinkMessage::LaneClosed { connection, lane } => services.lane_closed(connection, lane),
             LinkMessage::ConnectionLost { connection } => services.connection_lost(connection),
             LinkMessage::Scope(update) => services.scope(update),
             LinkMessage::AgentSettled { workspace } => services.agent_settled(workspace),
-            LinkMessage::Answer { call, run } => answers.read(call, run),
-            LinkMessage::Usage { call, question } => usage.ask(call, question),
+            LinkMessage::Answer { call, run } => agents.answers.read(call, run),
+            LinkMessage::Usage { call, question } => agents.usage.ask(call, question),
+            LinkMessage::Ask { call, ask } => agents.files.ask(call, &ask),
             LinkMessage::Drain(reason) => return End::Drained(reason),
             // Admission is over, and the codec refuses this process's own kinds.
             LinkMessage::Admitted
@@ -161,7 +172,8 @@ fn read(
             | LinkMessage::Close { .. }
             | LinkMessage::Activity { .. }
             | LinkMessage::Answered { .. }
-            | LinkMessage::Used { .. } => {
+            | LinkMessage::Used { .. }
+            | LinkMessage::Told { .. } => {
                 return End::Failed(Stage::Read, io::ErrorKind::InvalidData);
             }
         }

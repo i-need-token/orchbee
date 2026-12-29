@@ -323,7 +323,7 @@ export function useWorkbenchActions({
 			}),
 			registerWorkbenchAgentPanelViewAction({
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
-				offered: authority.agentConversations !== undefined,
+				conversations: authority.agentConversations,
 				projectWorkspaceRuntime,
 				scope,
 				source: agentObservationSource,

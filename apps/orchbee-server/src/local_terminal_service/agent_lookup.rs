@@ -47,13 +47,13 @@ impl LocalTerminalService {
                 match conversation_provider(agent).filter(|_| here) {
                     Some(provider) => {
                         let mut list = earlier_conversations(provider, lookup.folder.as_str());
-                        let open = self.open_conversations();
+                        let open = self.open_conversations(&WorkbenchPlacement::Local);
                         for row in &mut list.conversations {
                             let conversation = AgentConversationName {
                                 provider,
                                 conversation_id: row.id.clone(),
                             };
-                            row.open_in = open.place(&conversation, None);
+                            row.open_in = open.place(&conversation);
                         }
                         Outcome::Conversations {
                             conversations: list,

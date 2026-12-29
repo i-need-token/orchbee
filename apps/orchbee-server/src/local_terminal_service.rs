@@ -25,6 +25,7 @@ use orchbee_client_server_protocol::{
 
 use crate::{
     agent::AgentRuntimeSnapshot,
+    agent_files::AgentFiles,
     agent_service::{AgentService, PreparedUnavailable},
     fault_records::{GuardedLock, RecordedLock},
     session_coordinator::SessionCoordinator,
@@ -37,6 +38,8 @@ use crate::{
 
 mod agent_catalog;
 mod agent_confirmation;
+mod agent_conversation;
+pub(crate) use agent_conversation::ConversationMemory;
 mod agent_drain_read;
 mod agent_integration;
 mod agent_interface;
@@ -133,6 +136,7 @@ pub(crate) struct LocalTerminalService {
     agent_confirmations: agent_confirmation::AgentConfirmations,
     agent_interfaces: agent_interface::AgentInterfaces,
     agent_lookups: agent_lookup::AgentLookups,
+    agent_files: Arc<AgentFiles>,
     moves_ended: moves_report::MovesEnded,
     moves_waiting: moves_report::MovesWaiting,
     #[cfg(windows)]
@@ -209,6 +213,7 @@ impl LocalTerminalService {
             agent_confirmations: agent_confirmation::AgentConfirmations::default(),
             agent_interfaces: agent_interface::AgentInterfaces::default(),
             agent_lookups: agent_lookup::AgentLookups::default(),
+            agent_files: AgentFiles::new(std::env::home_dir()),
             moves_ended: moves_report::MovesEnded::default(),
             moves_waiting: moves_report::MovesWaiting::default(),
             #[cfg(windows)]
@@ -376,121 +381,6 @@ impl LocalTerminalService {
         &self,
     ) -> Option<orchbee_workbench_protocol::WorkbenchRevision> {
         self.coordinator.lock().ok()?.workbench_revision()
-    }
-
-    /// The conversation the Agent in `presentation`'s terminal has open, which may have no record
-    /// yet: the Session lock is held only to name the Agent's run, and its files are read outside
-    /// it. None for an Agent whose open conversation this build does not read, and before one is.
-    pub(crate) fn agent_open_conversation(
-        &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-    ) -> Option<String> {
-        let probe = self
-            .coordinator
-            .lock()
-            .ok()?
-            .conversation_probe(presentation)
-            .ok()?;
-        crate::session_coordinator::antigravity_open(&probe)
-            .ok()
-            .flatten()
-            .map(|open| open.conversation.conversation_id)
-    }
-
-    /// Whether the Session saw last that no Agent runs in `presentation`'s terminal, on this machine.
-    pub(crate) fn agent_exited(
-        &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-    ) -> bool {
-        self.coordinator
-            .lock()
-            .is_ok_and(|coordinator| coordinator.agent_exited(presentation.as_str()))
-    }
-
-    /// The record of the conversation the Agent in `presentation`'s terminal is in, comes back to or
-    /// left, or that of the conversation's subagent `subagent`, located with `memory`: the Session
-    /// lock is held only to name the Agent's run, and the record is located outside it. `last` is
-    /// the conversation the Client knew there before `memory` held any.
-    pub(crate) fn agent_conversation(
-        &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-        subagent: Option<&str>,
-        last: Option<&orchbee_workbench_protocol::AgentConversationName>,
-        memory: &mut crate::session_coordinator::RecordMemory,
-    ) -> orchbee_workbench_protocol::AgentConversation {
-        use crate::session_coordinator::{
-            ConversationAgent, Location, comes_back, conversation_name, locate_conversation,
-            locate_known_conversation,
-        };
-        use orchbee_workbench_protocol::{
-            AgentConversation, AgentConversationAbsence as Absence,
-            AgentConversationPresence as Presence,
-        };
-        let absent = |reason| AgentConversation::Absent { reason };
-        let resuming = self.agent_resume.waits();
-        let agent = match self.coordinator.lock() {
-            Ok(coordinator) => coordinator.conversation_agent(presentation, resuming),
-            Err(_) => Err(Absence::NotFound),
-        };
-        let settled = !matches!(agent, Ok(ConversationAgent::Unsettled));
-        let settles = memory.settles(settled, Instant::now());
-        match agent {
-            Ok(ConversationAgent::Runs(probe)) => {
-                let Location {
-                    mut conversation,
-                    found,
-                    ..
-                } = locate_conversation(&probe, subagent, memory);
-                let returned = probe.returns.is_some() && !comes_back(&conversation);
-                let moved = found
-                    .as_ref()
-                    .filter(|found| probe.found.as_ref() != Some(*found));
-                if (returned || moved.is_some())
-                    && let Ok(mut coordinator) = self.coordinator.lock()
-                {
-                    if returned {
-                        coordinator.agent_returned(presentation);
-                    }
-                    if let Some(found) = moved {
-                        coordinator.find_conversation(
-                            probe.anchor,
-                            probe.found.as_ref(),
-                            found.clone(),
-                        );
-                    }
-                }
-                if let (None, Some(found), AgentConversation::Located { also_open_in, .. }) =
-                    (subagent, &found, &mut conversation)
-                    && found.shared
-                {
-                    *also_open_in = self
-                        .open_conversations()
-                        .place(&found.conversation, Some(presentation));
-                }
-                conversation
-            }
-            Ok(ConversationAgent::Returns(session)) => {
-                self.note_conversation_view(presentation);
-                conversation_name(&session).map_or(absent(Absence::UnsupportedAgent), |known| {
-                    locate_known_conversation(&known, Presence::Returning, subagent, memory)
-                        .unwrap_or(absent(Absence::Returning))
-                })
-            }
-            Ok(ConversationAgent::Left | ConversationAgent::Unsettled) => {
-                let (presence, absence) = if settles {
-                    (Presence::Unsettled, Absence::Unsettled)
-                } else {
-                    (Presence::Left, Absence::NoAgent)
-                };
-                memory
-                    .last()
-                    .or(last)
-                    .cloned()
-                    .and_then(|known| locate_known_conversation(&known, presence, subagent, memory))
-                    .unwrap_or(absent(absence))
-            }
-            Err(reason) => absent(reason),
-        }
     }
 
     /// The production prepared-read provider for Agent OBAP reads. One

@@ -74,6 +74,16 @@ impl Agent {
         Self::ALL.into_iter().find(|agent| agent.id() == id)
     }
 
+    /// The Agent whose conversations `provider` names.
+    #[must_use]
+    pub const fn of(provider: AgentConversationProvider) -> Self {
+        match provider {
+            AgentConversationProvider::ClaudeCode => Self::ClaudeCode,
+            AgentConversationProvider::Codex => Self::Codex,
+            AgentConversationProvider::Antigravity => Self::Antigravity,
+        }
+    }
+
     /// The Agent as the records of its conversations name it, where this crate reads those too.
     #[must_use]
     pub const fn recorded(self) -> Option<AgentConversationProvider> {

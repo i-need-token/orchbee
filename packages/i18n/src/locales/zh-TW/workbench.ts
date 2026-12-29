@@ -743,7 +743,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.panels.conversation.notFound': '找不到 {agent} 儲存此對話的位置。',
 	'workbench.panels.conversation.sharedDirectory':
 		'同一個資料夾中還有另一個 {agent} 在執行，因此 Orchbee 無法分辨哪個對話屬於這裡。',
-	'workbench.panels.conversation.otherMachine': '目前還無法在這裡顯示其他機器上代理程式的對話。',
 	'workbench.panels.conversation.unsupportedAgent': 'Orchbee 無法顯示 {agent} 的對話。',
 	'workbench.panels.conversation.noAgent': '這裡目前沒有執行中的代理程式。',
 	'workbench.panels.conversation.unavailable': '無法從工作階段讀取此對話。',

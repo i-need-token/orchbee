@@ -22,19 +22,22 @@
 //! nothing here logs, persists or notifies them.
 
 use super::{LocalTerminalService, Wake};
-use crate::session_coordinator::{
-    ConversationAgent, ConversationTitleReader, FoundConversation, RecordMemory, comes_back,
-    conversation_name, locate_conversation, locate_known_conversation,
+use crate::{
+    agent_files::AgentFiles,
+    session_coordinator::{
+        ConversationAgent, ConversationTitleReader, FoundConversation, comes_back,
+        conversation_name,
+    },
 };
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence,
-    PresentationBinding, PresentationConversationTitle, TerminalPresentationId,
+    PresentationBinding, PresentationConversationTitle, TerminalPresentationId, WorkbenchPlacement,
 };
 use std::{
     collections::{HashMap, HashSet},
     io,
     path::{Path, PathBuf},
-    sync::{Mutex, PoisonError, Weak, atomic::Ordering},
+    sync::{Arc, Mutex, PoisonError, Weak, atomic::Ordering},
     time::{Duration, Instant},
 };
 
@@ -93,7 +96,6 @@ struct Run {
     binding: PresentationBinding,
     /// The run's process and its creation time, or none while the Agent comes back.
     anchor: Option<(u32, u64)>,
-    memory: RecordMemory,
     located: Option<Instant>,
     conversation: Option<Conversation>,
     /// The title the run's conversation was last read to have, once a read could tell.
@@ -128,7 +130,6 @@ impl Run {
         Self {
             binding,
             anchor: None,
-            memory: RecordMemory::default(),
             located: None,
             conversation: None,
             title: None,
@@ -137,7 +138,13 @@ impl Run {
 
     /// Locates the record of the conversation `agent` is in or comes back to when that is due, and
     /// reads its title.
-    fn read(&mut self, agent: &ConversationAgent, home: &Path, now: Instant) -> Seen {
+    fn read(
+        &mut self,
+        agent: &ConversationAgent,
+        files: &Arc<AgentFiles>,
+        home: &Path,
+        now: Instant,
+    ) -> Seen {
         let anchor = anchor(agent);
         if self.anchor != anchor {
             self.anchor = anchor;
@@ -161,14 +168,23 @@ impl Run {
             self.located = Some(now);
             let conversation = match agent {
                 ConversationAgent::Runs(probe) => {
-                    let location = locate_conversation(probe, None, &mut self.memory);
-                    seen.found = location.found;
-                    location.conversation
+                    match files.record(&WorkbenchPlacement::Local, probe.clone(), None) {
+                        Ok((_, location)) => {
+                            seen.found = location.found;
+                            location.conversation
+                        }
+                        Err(unsaid) => AgentConversation::Absent {
+                            reason: unsaid.into(),
+                        },
+                    }
                 }
                 ConversationAgent::Returns(session) => conversation_name(session)
                     .and_then(|known| {
                         let presence = AgentConversationPresence::Returning;
-                        locate_known_conversation(&known, presence, None, &mut self.memory)
+                        files
+                            .known(&WorkbenchPlacement::Local, known, presence, None)
+                            .ok()
+                            .flatten()
                     })
                     .unwrap_or(AgentConversation::Absent {
                         reason: Absence::Returning,
@@ -242,39 +258,42 @@ impl Titles {
             Ok(coordinator) => coordinator.conversation_agents(resuming),
             Err(_) => None,
         };
-        let Some(agents) = agents else {
+        let Some(mut agents) = agents else {
             return;
         };
+        agents.retain(|holder| holder.machine == WorkbenchPlacement::Local);
         let Some(home) = std::env::home_dir() else {
             return;
         };
         // The run of an Agent that came back goes on with what was read of its conversation.
         self.runs.retain(|presentation, run| {
-            agents.iter().any(|(id, binding, agent)| {
-                id == presentation
-                    && *binding == run.binding
-                    && (run.anchor.is_none() || run.anchor == anchor(agent))
+            agents.iter().any(|holder| {
+                holder.presentation == *presentation
+                    && holder.binding == run.binding
+                    && (run.anchor.is_none() || run.anchor == anchor(&holder.agent))
             })
         });
         let now = Instant::now();
         let mut returned = Vec::new();
         let mut found = Vec::new();
-        for (presentation, binding, agent) in &agents {
+        for holder in &agents {
             if wake.stop.load(Ordering::Acquire) {
                 return;
             }
+            let presentation = &holder.presentation;
             let run = self
                 .runs
                 .entry(presentation.clone())
-                .or_insert_with(|| Run::new(binding.clone()));
+                .or_insert_with(|| Run::new(holder.binding.clone()));
             if moved.contains(presentation) {
                 run.located = None;
             }
-            let seen = run.read(agent, &home, now);
+            let seen = run.read(&holder.agent, &service.agent_files, &home, now);
             if seen.returned {
                 returned.push(presentation);
             }
-            if let (ConversationAgent::Runs(probe), Some(conversation)) = (agent, seen.found)
+            if let (ConversationAgent::Runs(probe), Some(conversation)) =
+                (&holder.agent, seen.found)
                 && probe.found.as_ref() != Some(&conversation)
             {
                 found.push((probe, conversation));
@@ -300,7 +319,8 @@ impl Titles {
     }
 }
 
-/// Reads the titles every [`INTERVAL`] until the observer stops.
+/// Reads the titles every [`INTERVAL`] until the observer stops, and lets go of what nobody asks of
+/// the Agents on other machines any more.
 pub(super) fn run(service: Weak<LocalTerminalService>, wake: &Wake) {
     let mut titles = Titles::default();
     loop {
@@ -311,6 +331,7 @@ pub(super) fn run(service: Weak<LocalTerminalService>, wake: &Wake) {
             return;
         };
         titles.pass(&service, wake);
+        service.agent_files.settle(Instant::now());
         drop(service);
         let until = Instant::now() + INTERVAL;
         let Ok(mut guard) = wake.wait.lock() else {

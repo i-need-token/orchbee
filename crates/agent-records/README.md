@@ -8,6 +8,13 @@ Agent's run holds, and what every answer used. `orchbee-server` calls it for the
 computer, and `orchbee-files` for those on the machine it runs on. Both have to find the same record,
 which is why the readers are one crate.
 
+What the Server wants to know of an Agent's files again and again is a `Question` with one `Answer`,
+put to a `Reader` of its own for this computer and sent to the `orchbee-files` process of any other
+machine, which puts it to its own. So nothing about an Agent has to be written twice, and an answer
+reads the same wherever the Agent runs. The asker drops an answer from another machine that is none
+to its question, or that names what only the asker can know. To have the Server learn something new
+from an Agent's files, add a question here; both ends are always of one build.
+
 Every reader is a function of a home folder and a run, or of a conversation's name, and asks the
 system only about the processes of that run. A run is given as the samples of its terminal describe
 it: its process ids with their creation times, its folder and its command line. Times are compared

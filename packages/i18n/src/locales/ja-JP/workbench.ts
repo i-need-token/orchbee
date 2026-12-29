@@ -809,8 +809,6 @@ export const jaJPWorkbenchMessages = {
 		'{agent}がこの会話を保存している場所が見つかりませんでした。',
 	'workbench.panels.conversation.sharedDirectory':
 		'同じフォルダーで別の{agent}が実行されているため、どれがこのパネルの会話か判別できません。',
-	'workbench.panels.conversation.otherMachine':
-		'他のマシンのエージェントの会話は、まだここに表示できません。',
 	'workbench.panels.conversation.unsupportedAgent': 'Orchbeeは{agent}の会話を表示できません。',
 	'workbench.panels.conversation.noAgent': '現在、ここで実行中のエージェントはありません。',
 	'workbench.panels.conversation.unavailable': 'セッションからこの会話を読み取れませんでした。',

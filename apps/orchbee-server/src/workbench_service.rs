@@ -1543,7 +1543,10 @@ impl WorkbenchClientConnection<'_> {
                 presentation,
                 (subagent.is_some(), last.is_some()),
                 || terminals.agent_exited(presentation),
-                |memory| terminals.agent_conversation(presentation, subagent, last, memory),
+                |memory| {
+                    let machines = self.named.agent_conversation_machines;
+                    terminals.agent_conversation(presentation, subagent, last, machines, memory)
+                },
                 || terminals.name_moved_conversation(presentation),
             );
             Outcome::Conversation {
@@ -2261,6 +2264,9 @@ pub(crate) struct Naming {
     /// `agent-conversation-record`: the Panel Agent `conversation` stream, whose records the
     /// connection follows on its File Bar.
     pub(crate) agent_conversation_record: bool,
+    /// `agent-conversation-machines`: the same for an Agent on another machine, and the Agent
+    /// lookups about one.
+    pub(crate) agent_conversation_machines: bool,
     /// `agent-interface`: the Panel Agent `interface` stream.
     pub(crate) agent_interface: bool,
     /// `agent-start-choices`: the `start-options` Agent lookup.

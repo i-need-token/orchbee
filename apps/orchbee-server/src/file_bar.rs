@@ -3,8 +3,8 @@
 //! it, states each Workspace's scope from the Session's Navigation, passes on each Agent
 //! completion, and drains the process after ten idle minutes or when the Session stops. Each
 //! machine whose Workspaces it serves has a bar of its own, whose process runs on that machine. The
-//! Server's own asks, for an Agent run's last answer and for what a machine's Agents used, take the
-//! same way.
+//! Server's own asks, for an Agent run's last answer, for what a machine's Agents used and for what
+//! the files they keep say, take the same way.
 
 mod answers;
 mod bars;
@@ -17,6 +17,7 @@ mod relay;
 mod scope;
 
 pub(crate) use bars::FileBars;
+pub(crate) use link::{Heard, Hears};
 pub(crate) use mailbox::Outbound;
 pub(crate) use relay::{FollowAdmission, Relay};
 

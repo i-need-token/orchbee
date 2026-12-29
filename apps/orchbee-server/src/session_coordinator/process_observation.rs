@@ -714,6 +714,20 @@ impl ProcessObservationTarget {
         key(&self.binding)
     }
 }
+/// A published run, as the latest sample of its terminal gave it.
+pub(crate) struct SampledRun<'a> {
+    /// The Worker of its terminal, so its machine.
+    pub(crate) worker: &'a str,
+    pub(crate) run: Selected,
+    /// The identity result of its Terminal generation.
+    pub(crate) identity: orchbee_agent_observation_protocol::AgentProcessIdentity,
+    /// The run's processes, if read.
+    pub(crate) processes: Option<&'a RunProcesses>,
+    /// The arguments after its program, as [`SessionCoordinator::published_command_line`] gives
+    /// them.
+    pub(crate) arguments: Option<&'a [String]>,
+}
+
 impl SessionCoordinator {
     /// The identity result of one exact physical Terminal generation. Before its first committed
     /// sample the generation holds the initial `unknown` with `settling`.
@@ -738,37 +752,28 @@ impl SessionCoordinator {
             .and_then(Sample::published)
     }
 
-    /// Whether the last sample of the terminal the Presentation `presentation` shows, one on this
-    /// machine, held no Agent.
+    /// Whether the last sample of the terminal the Presentation `presentation` shows held no Agent.
     pub(crate) fn agent_exited(&self, presentation: &str) -> bool {
-        self.presentation_here(presentation)
+        self.presentation_terminal(presentation)
             .and_then(|binding| self.process_samples.get(&key(binding)))
             .is_some_and(|sample| sample.published().is_none())
     }
 
-    /// The published run of every tracked generation, with that generation's identity result, the
-    /// run's processes as its latest sample gave them, if read, and the arguments after its program
-    /// as [`Self::published_command_line`] gives them.
-    pub(crate) fn published_run_processes(
-        &self,
-    ) -> impl Iterator<
-        Item = (
-            Selected,
-            orchbee_agent_observation_protocol::AgentProcessIdentity,
-            Option<&RunProcesses>,
-            Option<&[String]>,
-        ),
-    > + '_ {
-        self.process_samples.values().filter_map(|sample| {
-            Some((
-                sample.published()?,
-                sample.identity.result(),
-                sample.run_processes.as_ref(),
-                sample
-                    .published_command_line()
-                    .map(|(_, arguments)| arguments),
-            ))
-        })
+    /// The published run of every tracked generation.
+    pub(crate) fn published_run_processes(&self) -> impl Iterator<Item = SampledRun<'_>> {
+        self.process_samples
+            .iter()
+            .filter_map(|((worker, _), sample)| {
+                Some(SampledRun {
+                    worker,
+                    run: sample.published()?,
+                    identity: sample.identity.result(),
+                    processes: sample.run_processes.as_ref(),
+                    arguments: sample
+                        .published_command_line()
+                        .map(|(_, arguments)| arguments),
+                })
+            })
     }
 
     /// The exact physical generation's published run with the arguments after its program, as

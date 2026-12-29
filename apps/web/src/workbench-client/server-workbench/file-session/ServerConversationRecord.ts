@@ -35,6 +35,10 @@ class FollowedFile {
 	close(): void {
 		this.#record.close();
 	}
+
+	retry(): void {
+		this.#record.retry();
+	}
 }
 
 /**
@@ -58,6 +62,11 @@ export class ServerConversationRecord implements ServerAgentRecordFollow {
 
 	starts(path: string): void {
 		this.#own ??= this.#follow(path);
+	}
+
+	retry(): void {
+		for (const file of this.#earlier) file.retry();
+		this.#own?.retry();
 	}
 
 	close(): void {

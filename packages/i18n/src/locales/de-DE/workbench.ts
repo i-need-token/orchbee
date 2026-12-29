@@ -832,8 +832,6 @@ export const deDEWorkbenchMessages = {
 		'Der Speicherort dieser Unterhaltung von {agent} wurde nicht gefunden.',
 	'workbench.panels.conversation.sharedDirectory':
 		'Eine weitere Instanz von {agent} läuft im selben Ordner, daher kann Orchbee nicht erkennen, welche Unterhaltung zu diesem Panel gehört.',
-	'workbench.panels.conversation.otherMachine':
-		'Unterhaltungen von Agenten auf anderen Maschinen können hier noch nicht angezeigt werden.',
 	'workbench.panels.conversation.unsupportedAgent':
 		'Orchbee kann Unterhaltungen von {agent} nicht anzeigen.',
 	'workbench.panels.conversation.noAgent': 'Hier läuft gerade kein Agent.',

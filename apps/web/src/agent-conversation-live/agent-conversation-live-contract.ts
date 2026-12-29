@@ -50,11 +50,12 @@ import type { SubagentViewKeep } from './SubagentViewKeep';
 
 /**
  * What the Agent does now, which says whether the turn its record ends with still goes on: it may
- * wait between turns for a command to end that the person ran in their own shell, have exited, or
- * start again in its terminal after it did.
+ * wait between turns for a command to end that the person ran in their own shell, have exited, start
+ * again in its terminal after it did, or be out of reach with the machine it runs on.
  */
 export type LiveConversationActivity =
 	| 'awaiting-command'
+	| 'disconnected'
 	| 'ended'
 	| 'idle'
 	| 'opening'

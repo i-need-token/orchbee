@@ -1,20 +1,24 @@
 //! The Server's own asks over a link: the last answer of an Agent run, while the Agent that started
-//! the run waits for its result, and what the Agents on a machine used, while a Client shows it.
-//! The `orchbee-files` process of the machine reads both. An ask waits for a start as a Client's
-//! call does, and is lost with the link, the start or the Session; the asker hears of that at once,
-//! and otherwise waits no longer than its deadline.
+//! the run waits for its result, what the Agents on a machine used, while a Client shows it, and
+//! what the files its Agents keep say, which an ask is told again with each change for as long as
+//! it lasts. The `orchbee-files` process of the machine reads them all. An ask waits for a start as
+//! a Client's call does, and is lost with the link, the start or the Session; the asker hears of
+//! that at once, and one that waits for its answer waits no longer than its deadline.
 
 use super::{
     FileBar, FileBars, State,
     lifecycle::Demand,
-    link::{Asker, Heard, Link},
+    link::{Asker, Heard, Hears, Link},
 };
 use orchbee_files_protocol::{
     AgentRun, CallId, LinkMessage, RunAnswer, UsageAnswer, UsageQuestion, WorkspaceId,
 };
 use orchbee_workbench_protocol::{UsageFailure, WorkbenchPlacement};
 use std::{
-    sync::mpsc::{self, Sender},
+    sync::{
+        Arc,
+        mpsc::{self, Sender},
+    },
     time::Instant,
 };
 
@@ -79,6 +83,33 @@ impl FileBars {
             Some(Heard::Run(_)) | None => Err(UsageFailure::Unavailable),
         }
     }
+
+    /// Has the process of `machine` answer `ask`, the JSON of a question about the files its Agents
+    /// keep: `hears` takes each answer until it is dropped, when no more comes. None where the
+    /// machine does not serve now. It never waits, and no node is started or connected for it.
+    pub(crate) fn ask_agent_files(
+        &self,
+        machine: &WorkbenchPlacement,
+        ask: Vec<u8>,
+        hears: Arc<Hears>,
+    ) -> Option<CallId> {
+        let bar = self.on(machine)?;
+        (bar.host.worker)()?;
+        let id = bar.next_call();
+        bar.submit_ask(Ask {
+            id,
+            request: LinkMessage::Ask { call: id, ask },
+            asker: Asker::told(hears),
+        });
+        Some(id)
+    }
+
+    /// Ends the ask `call` that [`Self::ask_agent_files`] put to the process of `machine`.
+    pub(crate) fn end_agent_files_ask(&self, machine: &WorkbenchPlacement, call: CallId) {
+        if let Some(link) = self.on(machine).and_then(|bar| bar.forget(call)) {
+            link.send(&LinkMessage::Cancel { call });
+        }
+    }
 }
 
 impl FileBar {
@@ -122,15 +153,13 @@ impl FileBar {
         }
     }
 
-    /// Ends the ask `id`, whose asker no longer waits.
-    fn forget(&self, id: CallId) {
+    /// Ends the ask `id`, whose asker no longer waits, and gives the link it was sent over, if any.
+    fn forget(&self, id: CallId) -> Option<Arc<Link>> {
         let mut state = self.lock();
         state.asks.retain(|ask| ask.id != id);
-        if let Some(link) = state.link.clone()
-            && link.forget(id)
-        {
-            state.lifecycle.call_ended(Instant::now(), link.id());
-        }
+        let link = state.link.clone().filter(|link| link.forget(id))?;
+        state.lifecycle.call_ended(Instant::now(), link.id());
+        Some(link)
     }
 }
 

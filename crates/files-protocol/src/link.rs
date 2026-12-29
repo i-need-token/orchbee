@@ -29,6 +29,8 @@ pub const MAXIMUM_RUN_PROCESSES: usize = 32;
 pub const MAXIMUM_ANSWER_BYTES: usize = 64 * 1024;
 /// The most bytes of an answer one [`LinkMessage::Used`] carries.
 pub const MAXIMUM_USED_BYTES: usize = MAXIMUM_LINK_PAYLOAD_BYTES - 9;
+/// The most bytes of an answer one [`LinkMessage::Told`] carries.
+pub const MAXIMUM_TOLD_BYTES: usize = MAXIMUM_LINK_PAYLOAD_BYTES - 9;
 
 const HEADER_BYTES: usize = 12;
 const COMMIT_BYTES: usize = 20;
@@ -54,6 +56,8 @@ const ANSWER: u16 = 14;
 const ANSWERED: u16 = 15;
 const USAGE: u16 = 16;
 const USED: u16 = 17;
+const ASK: u16 = 18;
+const TOLD: u16 = 19;
 
 /// Which end sent a frame. Each kind has one sender; a frame from the other end is malformed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -270,6 +274,17 @@ pub enum RunAnswer {
     NotFound,
 }
 
+/// What comes after one part of what an ask is told.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Follows {
+    /// More of the same answer.
+    Rest,
+    /// The answer is whole. A newer one may come.
+    Newer,
+    /// The answer is whole, and the ask ended.
+    Nothing,
+}
+
 /// Why a Server asks the process to end.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DrainReason {
@@ -299,9 +314,9 @@ pub enum LinkMessage {
         /// How it ended.
         reason: CallClose,
     },
-    /// Server → Files: the call's Client cancelled it.
+    /// Server → Files: the call's Client cancelled it, or nobody wants the ask any more.
     Cancel {
-        /// The call.
+        /// The call or the ask.
         call: CallId,
     },
     /// Server → Files: a Workspace's scope changed.
@@ -362,6 +377,23 @@ pub enum LinkMessage {
         /// The part, at most [`MAXIMUM_USED_BYTES`].
         part: Vec<u8>,
     },
+    /// Server → Files: a question about what the machine's Agents keep in their files.
+    Ask {
+        /// The Server's number for this ask, one of its calls'.
+        call: CallId,
+        /// The JSON of an `orchbee-agent-records` ask, which this codec does not read.
+        ask: Vec<u8>,
+    },
+    /// Files → Server: the next part of what such an ask is told, the JSON of an
+    /// `orchbee-agent-records` answer, which this codec does not read.
+    Told {
+        /// The ask.
+        call: CallId,
+        /// What comes after it.
+        follows: Follows,
+        /// The part, at most [`MAXIMUM_TOLD_BYTES`]; an empty answer tells nothing.
+        part: Vec<u8>,
+    },
 }
 
 impl LinkMessage {
@@ -374,7 +406,8 @@ impl LinkMessage {
             | Self::Close { .. }
             | Self::Activity { .. }
             | Self::Answered { .. }
-            | Self::Used { .. } => LinkSide::Files,
+            | Self::Used { .. }
+            | Self::Told { .. } => LinkSide::Files,
             Self::Admitted
             | Self::Refused(_)
             | Self::Request(_)
@@ -385,7 +418,8 @@ impl LinkMessage {
             | Self::AgentSettled { .. }
             | Self::Drain(_)
             | Self::Answer { .. }
-            | Self::Usage { .. } => LinkSide::Server,
+            | Self::Usage { .. }
+            | Self::Ask { .. } => LinkSide::Server,
         }
     }
 }
@@ -432,8 +466,9 @@ impl From<LinkError> for io::Error {
 ///
 /// # Errors
 ///
-/// [`LinkError::InvalidLength`] for a record that is empty or does not fit one frame, a root that is
-/// empty or longer than [`MAXIMUM_ROOT_BYTES`], or an Agent run or answer outside its bounds;
+/// [`LinkError::InvalidLength`] for a record or an ask that is empty or does not fit one frame, a
+/// root that is empty or longer than [`MAXIMUM_ROOT_BYTES`], or an Agent run or answer outside its
+/// bounds;
 /// [`LinkError::InvalidBody`] for a question outside its bounds.
 pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> {
     let mut body = Vec::new();
@@ -580,6 +615,26 @@ pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> 
             body.extend_from_slice(part);
             USED
         }
+        LinkMessage::Ask { call, ask } => {
+            nonempty_record(ask)?;
+            body.extend_from_slice(&call.get().to_be_bytes());
+            body.extend_from_slice(ask);
+            ASK
+        }
+        LinkMessage::Told {
+            call,
+            follows,
+            part,
+        } => {
+            body.extend_from_slice(&call.get().to_be_bytes());
+            body.push(match follows {
+                Follows::Rest => 0,
+                Follows::Newer => 1,
+                Follows::Nothing => 2,
+            });
+            body.extend_from_slice(part);
+            TOLD
+        }
     };
     if body.len() > MAXIMUM_LINK_PAYLOAD_BYTES {
         return Err(LinkError::InvalidLength);
@@ -714,8 +769,9 @@ fn admit_header(header: &[u8], sender: LinkSide) -> Result<(u16, usize), LinkErr
                     + MAXIMUM_ROOT_BYTES,
         ),
         ANSWERED => (LinkSide::Files, 9..=9 + 8 + MAXIMUM_ANSWER_BYTES),
-        USAGE => (LinkSide::Server, 8 + 1..=MAXIMUM_LINK_PAYLOAD_BYTES),
+        USAGE | ASK => (LinkSide::Server, 8 + 1..=MAXIMUM_LINK_PAYLOAD_BYTES),
         USED => (LinkSide::Files, 9..=9 + MAXIMUM_USED_BYTES),
+        TOLD => (LinkSide::Files, 9..=9 + MAXIMUM_TOLD_BYTES),
         _ => return Err(LinkError::UnexpectedKind),
     };
     if expected != sender {
@@ -871,6 +927,20 @@ fn decode_body(kind: u16, body: &[u8]) -> Result<LinkMessage, LinkError> {
             last: match reader.byte()? {
                 0 => false,
                 1 => true,
+                _ => return Err(LinkError::InvalidBody),
+            },
+            part: reader.rest().to_vec(),
+        },
+        ASK => LinkMessage::Ask {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            ask: reader.rest().to_vec(),
+        },
+        TOLD => LinkMessage::Told {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            follows: match reader.byte()? {
+                0 => Follows::Rest,
+                1 => Follows::Newer,
+                2 => Follows::Nothing,
                 _ => return Err(LinkError::InvalidBody),
             },
             part: reader.rest().to_vec(),

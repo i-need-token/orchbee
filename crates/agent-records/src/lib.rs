@@ -12,6 +12,8 @@ mod codex;
 mod conversations;
 mod files;
 mod locks;
+mod questions;
+mod reader;
 mod records;
 mod run;
 mod sessions;
@@ -28,10 +30,10 @@ pub use antigravity::{
 };
 pub use conversations::{SideExchange, SideReader, TitleReader, earlier as earlier_conversations};
 pub use files::{same_directory, system_milliseconds};
-pub use records::{
-    Location, RecordMemory, antigravity_deleted, antigravity_open, antigravity_taken, locate,
-    locate_known,
-};
+pub use questions::{Answer, Ask, MAXIMUM_ANSWER_BYTES, Question};
+pub use reader::Reader;
+pub use records::{Location, antigravity_deleted, antigravity_open, antigravity_taken};
+pub(crate) use records::{locate, locate_known};
 pub use run::{Agent, Found, Run, RunAnchor, RunProbe};
 pub(crate) use run::{Unnamed, is_conversation_id};
 pub use sessions::{SessionSource, qoder_program, session};

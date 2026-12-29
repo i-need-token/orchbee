@@ -3,14 +3,14 @@
 //! conversation meanwhile, and its title names the terminal. It decides neither what is typed nor
 //! what a checkpoint retains, which the carried reference does by stricter rules.
 
-use super::{super::SessionCoordinator, RunProbe, recorded};
+use super::{super::SessionCoordinator, Probed, RunProbe, recorded};
 use crate::session_coordinator::ProcessObservationTarget;
 use orchbee_agent_observation_protocol::{AgentProcessIdentity, AgentReportProvider};
 use orchbee_server::{RetainedAgentSession, TerminalAgentBinding};
 use orchbee_terminal_protocol::TerminalObservedCommand;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
-    PresentationBinding, TerminalPresentationId,
+    PresentationBinding, TerminalPresentationId, WorkbenchPlacement,
 };
 use std::{
     collections::BTreeMap,
@@ -48,6 +48,16 @@ pub(crate) enum ConversationAgent {
     Left,
     /// The Session has yet to see whether one runs there.
     Unsettled,
+}
+
+/// A Presentation whose Agent runs or comes back to its conversation.
+#[derive(Clone, Debug)]
+pub(crate) struct ConversationHolder {
+    pub(crate) presentation: TerminalPresentationId,
+    pub(crate) binding: PresentationBinding,
+    /// The machine its terminal runs on.
+    pub(crate) machine: WorkbenchPlacement,
+    pub(crate) agent: ConversationAgent,
 }
 
 /// Whether `conversation` is one its Agent still comes back to.
@@ -147,72 +157,58 @@ impl SessionCoordinator {
             .map(|back| back.session.clone())
     }
 
-    /// Where the Agent of `presentation`'s terminal is, or why no conversation of one can be told.
-    /// `resuming` says whether the references a restart left are still to be typed.
+    /// The machine that runs `presentation`'s terminal and where its Agent is, or why no
+    /// conversation of one can be told. `resuming` says whether the references a restart left are
+    /// still to be typed.
     pub(crate) fn conversation_agent(
         &self,
         presentation: &TerminalPresentationId,
         resuming: bool,
-    ) -> Result<ConversationAgent, Absence> {
-        match self.presentation_elsewhere(presentation.as_str()) {
-            None => return Err(Absence::NoAgent),
-            Some(true) => return Err(Absence::OtherMachine),
-            Some(false) => {}
-        }
-        let Some(terminal) = self.conversation_terminal(presentation) else {
+    ) -> Result<(WorkbenchPlacement, ConversationAgent), Absence> {
+        let machine = (self.presentation_machine(presentation.as_str())).ok_or(Absence::NoAgent)?;
+        let agent = match self.conversation_terminal(presentation) {
+            Some(terminal) => {
+                let probes = self.conversation_run_probes();
+                self.terminal_agent(presentation, &terminal, &probes, resuming)?
+            }
             // Its terminal is still to start, or the Host that runs it to be reached again.
-            return Ok(if self.presentation_unstarted(presentation.as_str()) {
-                ConversationAgent::Left
-            } else {
-                self.resumed_session(presentation, resuming)
-                    .map_or(ConversationAgent::Unsettled, ConversationAgent::Returns)
-            });
+            None if self.presentation_unstarted(presentation.as_str()) => ConversationAgent::Left,
+            None => self
+                .resumed_session(presentation, resuming)
+                .map_or(ConversationAgent::Unsettled, ConversationAgent::Returns),
         };
-        self.terminal_agent(
-            presentation,
-            &terminal,
-            &self.conversation_run_probes(),
-            resuming,
-        )
+        Ok((machine, agent))
     }
 
-    /// The probe of the run the Agent in `presentation`'s terminal is, for locating the record it
-    /// writes now, or why none is located: read under the Session lock, the record outside it.
+    /// The probe of the run the Agent in `presentation`'s terminal is and the machine it runs on, for
+    /// reading its files, or why there is none: read under the Session lock, the files outside it.
     pub(crate) fn conversation_probe(
         &self,
         presentation: &TerminalPresentationId,
-    ) -> Result<RunProbe, Absence> {
+    ) -> Result<(WorkbenchPlacement, RunProbe), Absence> {
         match self.conversation_agent(presentation, false)? {
-            ConversationAgent::Runs(probe) => Ok(probe),
-            ConversationAgent::Returns(_)
-            | ConversationAgent::Left
-            | ConversationAgent::Unsettled => Err(Absence::NoAgent),
+            (machine, ConversationAgent::Runs(probe)) => Ok((machine, probe)),
+            (
+                _,
+                ConversationAgent::Returns(_)
+                | ConversationAgent::Left
+                | ConversationAgent::Unsettled,
+            ) => Err(Absence::NoAgent),
         }
     }
 
-    /// Each Presentation on this machine whose Agent runs or comes back, with the binding it names,
-    /// for the titles of the conversations they hold: read under the Session lock, the records
-    /// outside it. One whose records this build does not locate is left out. `None` when the Agent
-    /// registrations cannot be read.
-    pub(crate) fn conversation_agents(
-        &self,
-        resuming: bool,
-    ) -> Option<
-        Vec<(
-            TerminalPresentationId,
-            PresentationBinding,
-            ConversationAgent,
-        )>,
-    > {
+    /// Each Presentation whose Agent runs or comes back, for the titles of the conversations they
+    /// hold and where one is open: read under the Session lock, the Agents' files outside it. One
+    /// whose records this build does not locate is left out. `None` when the Agent registrations
+    /// cannot be read.
+    pub(crate) fn conversation_agents(&self, resuming: bool) -> Option<Vec<ConversationHolder>> {
         let facts = self.agent_registration_snapshot().ok()?;
         let probes = self.conversation_run_probes();
         Some(
             facts
                 .into_iter()
-                .filter(|fact| {
-                    self.presentation_elsewhere(fact.presentation_id().as_str()) == Some(false)
-                })
                 .filter_map(|fact| {
+                    let machine = self.presentation_machine(fact.presentation_id().as_str())?;
                     let terminal = TerminalAgentBinding {
                         binding: fact.binding().clone(),
                         worker_generation: fact.worker_generation(),
@@ -228,7 +224,12 @@ impl SessionCoordinator {
                             }
                             ConversationAgent::Left | ConversationAgent::Unsettled => false,
                         })?;
-                    Some((fact.presentation_id().clone(), terminal.binding, agent))
+                    Some(ConversationHolder {
+                        presentation: fact.presentation_id().clone(),
+                        binding: terminal.binding,
+                        machine,
+                        agent,
+                    })
                 })
                 .collect(),
         )
@@ -238,7 +239,7 @@ impl SessionCoordinator {
         &self,
         presentation: &TerminalPresentationId,
         terminal: &TerminalAgentBinding,
-        probes: &[RunProbe],
+        probes: &[Probed],
         resuming: bool,
     ) -> Result<ConversationAgent, Absence> {
         match self.agent_probe(terminal, probes) {

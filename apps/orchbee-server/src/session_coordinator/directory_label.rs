@@ -189,32 +189,26 @@ impl SessionCoordinator {
         })
     }
 
-    /// Whether the terminal of the Presentation `presentation` runs on another machine; `None` when
-    /// the Workbench holds no such Presentation.
-    pub(crate) fn presentation_elsewhere(&self, presentation: &str) -> Option<bool> {
+    /// The machine that runs the terminal of the Presentation `presentation`; `None` when the
+    /// Workbench holds no such Presentation.
+    pub(crate) fn presentation_machine(&self, presentation: &str) -> Option<WorkbenchPlacement> {
         let snapshot = self.workbench.as_ref()?.snapshot();
         match Scoped::find(snapshot, presentation)? {
             Scoped::Terminal(workspace, presentation) => {
                 let placement = snapshot
                     .navigation
                     .context_placement(&workspace.terminal_context_id);
-                Some(presentation.placement(&placement).machine().is_some())
+                Some(presentation.placement(&placement))
             }
             Scoped::Workspace(_) => None,
         }
     }
 
-    /// The terminal the Presentation `presentation` shows, where it runs on this machine.
-    pub(crate) fn presentation_here(&self, presentation: &str) -> Option<&PresentationBinding> {
+    /// The terminal the Presentation `presentation` shows.
+    pub(crate) fn presentation_terminal(&self, presentation: &str) -> Option<&PresentationBinding> {
         let snapshot = self.workbench.as_ref()?.snapshot();
         match Scoped::find(snapshot, presentation)? {
-            Scoped::Terminal(workspace, presentation) => {
-                let placement = snapshot
-                    .navigation
-                    .context_placement(&workspace.terminal_context_id);
-                (presentation.binding.as_ref())
-                    .filter(|_| presentation.placement(&placement).machine().is_none())
-            }
+            Scoped::Terminal(_, presentation) => presentation.binding.as_ref(),
             Scoped::Workspace(_) => None,
         }
     }

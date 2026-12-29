@@ -60,6 +60,8 @@ type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 /** What a Panel shows of the conversation of the Agent in its main terminal. */
 export type WorkbenchConversationShown =
 	| { readonly kind: 'locating' }
+	/** Nothing of it was read yet, and the machine its Agent runs on is out of reach. */
+	| { readonly kind: 'disconnected' }
 	| { readonly kind: 'absent'; readonly reason: WorkbenchConversationAbsence }
 	/** The Session could not say where the conversation is. */
 	| { readonly kind: 'unavailable' }
@@ -128,6 +130,7 @@ export interface WorkbenchConversationHold {
 }
 
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
+const DISCONNECTED: WorkbenchConversationShown = { kind: 'disconnected' };
 const UNAVAILABLE: WorkbenchConversationShown = { kind: 'unavailable' };
 const UNREADABLE: WorkbenchConversationShown = { kind: 'unreadable' };
 const OPENING: WorkbenchConversationShown = { kind: 'opening' };
@@ -475,7 +478,9 @@ function withExitArmed(
  * the Agent is, and goes on as that one, or gives way to the one the Agent is in by then. Such an
  * Agent's conversation shows before its first message, which the person can send from it, and goes on
  * showing once the Agent exited by itself, with the way to open the Agent again in it. That of one the
- * person had exit ends with it: it says nothing of that before its Panel shows the terminal.
+ * person had exit ends with it: it says nothing of that before its Panel shows the terminal. While the
+ * machine it runs on is out of reach, the conversation stands as it was read last, whatever became of
+ * the Agent, and takes nothing from the person until that machine is back.
  */
 class WorkbenchConversationSession {
 	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
@@ -486,6 +491,7 @@ class WorkbenchConversationSession {
 	readonly #chunk: ConversationChunk;
 	#closed = false;
 	#conversation: OpenConversation | null = null;
+	readonly #conversations: WorkbenchAgentConversations;
 	/** Whether the Agent exited, and the way to open it again; null where nothing acts on it. */
 	readonly #exit: WorkbenchAgentExit | null;
 	readonly #follow: WorkbenchAgentConversationFollow;
@@ -518,6 +524,7 @@ class WorkbenchConversationSession {
 	/** Ends the stay of a conversation that shows until the next one is read; null while none does. */
 	#staying: ReturnType<typeof setTimeout> | null = null;
 	readonly #stopChunk: () => void;
+	readonly #stopReach: () => void;
 	readonly #stopReadied: () => void;
 	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
@@ -550,6 +557,7 @@ class WorkbenchConversationSession {
 					};
 		this.#activity = start.activity;
 		this.#chunk = chunk;
+		this.#conversations = ports.conversations;
 		this.#exit =
 			this.#act === null ? null : new WorkbenchAgentExit(this.#act, () => this.#refresh());
 		this.#interfaces = ports.interfaces;
@@ -583,6 +591,10 @@ class WorkbenchConversationSession {
 		};
 		this.#stopFollow = this.#follow.subscribe(() => this.#refresh());
 		this.#stopChunk = chunk.subscribe(() => this.#refresh());
+		this.#stopReach = ports.conversations.subscribeReach(() => {
+			if (this.#away === null) this.#conversation?.live.setActivity(this.#observed());
+			this.#refresh();
+		});
 		this.#stopReadied = memory.readied.subscribe(() => this.#readScreen());
 		this.#openKept();
 		if (this.#conversation === null) chunk.prepare();
@@ -668,6 +680,7 @@ class WorkbenchConversationSession {
 		this.#exit?.reset();
 		this.#stopFollow();
 		this.#stopChunk();
+		this.#stopReach();
 		this.#stopReadied();
 		this.#follow.close();
 		this.#endLeaving();
@@ -723,7 +736,13 @@ class WorkbenchConversationSession {
 
 	/** What the Agent does, as the Panel observes it, while it runs, which the Panel may hear later. */
 	#observed(): LiveConversationActivity {
+		if (this.#isOutOfReach()) return 'disconnected';
 		return this.#activity === 'ended' ? 'idle' : this.#activity;
+	}
+
+	/** Whether the machine the Agent runs on is out of reach, and with it what the Agent does. */
+	#isOutOfReach(): boolean {
+		return this.#conversations.getReach().isAway(this.#presentationId);
 	}
 
 	/** The ID of the conversation the terminal's Agent was in last; null for none to go back to. */
@@ -830,7 +849,9 @@ class WorkbenchConversationSession {
 		if (this.#closed || this.#refreshing) return;
 		this.#refreshing = true;
 		try {
-			this.#show(this.#take());
+			const shown = this.#take();
+			const comes = shown.kind === 'locating' || shown.kind === 'opening';
+			this.#show(comes && this.#isOutOfReach() ? DISCONNECTED : shown);
 		} finally {
 			this.#refreshing = false;
 		}
@@ -933,7 +954,7 @@ class WorkbenchConversationSession {
 				);
 			}
 			conversation = this.#open(chunk, {
-				activity: away ?? this.#observed(),
+				activity: this.#isOutOfReach() ? 'disconnected' : (away ?? this.#observed()),
 				elsewhere: null,
 				id,
 				kept: null,
@@ -1046,7 +1067,7 @@ class WorkbenchConversationSession {
 		was: LiveConversationActivity | null,
 	): void {
 		if (was === null) live.setInterface(NO_SCREEN);
-		live.setActivity(away);
+		live.setActivity(this.#isOutOfReach() ? 'disconnected' : away);
 	}
 
 	/**

@@ -42,7 +42,7 @@ import type {
 	TurnResume,
 	TurnTrigger,
 } from './conversation-rows';
-import { agentAway } from './agentAway';
+import { agentOutOfReach } from './agentOutOfReach';
 import {
 	staysOutsideFold,
 	withoutReplacedPlanUpdates,
@@ -1538,10 +1538,7 @@ function outsideLiveProcess(item: ConversationItem): boolean {
  * state, or it exited. What it was doing then shows as unknown, never as still under way.
  */
 function outOfTouch(activity: ConversationActivity | null): boolean {
-	return (
-		activity !== null &&
-		(agentAway(activity.state) || activity.state === 'disconnected' || activity.state === 'unknown')
-	);
+	return activity !== null && (agentOutOfReach(activity.state) || activity.state === 'unknown');
 }
 
 /**

@@ -14,7 +14,7 @@ use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceSize,
     AgentInterfaceSurface, MAXIMUM_AGENT_SCREEN_ROWS, PanelAgentFailure as Failure,
-    PresentationBinding, SessionId, TerminalPresentationId,
+    PresentationBinding, SessionId, TerminalPresentationId, WorkbenchPlacement,
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
@@ -613,7 +613,8 @@ impl LocalTerminalService {
                 .ok_or(Failure::Unavailable)?;
             (
                 shown,
-                coordinator.presentation_elsewhere(presentation.as_str()) == Some(false),
+                coordinator.presentation_machine(presentation.as_str())
+                    == Some(WorkbenchPlacement::Local),
             )
         };
         let held = held.and_then(|held| held.terminal);

@@ -1552,7 +1552,10 @@ the outcome carries `absent` with a closed reason: `no-agent`, `returning` while
 back to a conversation without a record, `unsettled` while the Server has yet to see whether an
 Agent runs there, `unsupported-agent`, `not-started` before the Agent's first message, `deleted`
 while the Agent stays in a conversation the person deleted, `not-found`, `shared-directory` while
-another run of the same Agent works in the same folder, and `other-machine`.
+another run of the same Agent works in the same folder, and `other-machine` for a terminal on a
+machine whose Agents' files this Server cannot read, as for every other machine than its own while
+the Client's handshake does not name `agent-conversation-machines`. Where another machine is out of
+reach, the outcome stays what it was last, or `unsettled` before there was one.
 
 A located conversation's `agent` is `here` while the Agent runs in the terminal and is in the
 conversation; `returning` from the restart after which the Session

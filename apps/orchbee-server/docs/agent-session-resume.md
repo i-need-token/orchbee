@@ -474,11 +474,14 @@ writes now, on the Panel Agent `conversation` stream that
 [`schemas/workbench`](../../../schemas/workbench/README.md) declares. The Server answers from the
 same published run and the same run table and session store sources, read again only while such a
 stream is open, at most once a second for it, and once more as soon as the run has ended; it never
-reads them for this otherwise, and it names files without reading any conversation. Where a source
-cannot tell the run from another run of the same Agent in the same directory, it names nothing
-rather than guess. The Server admits the files process's follow and reads of exactly that record, or
-a file in its folder, for that Client's connection while the stream lasts. Locating a record changes
-nothing that capture, retention or delivery reads.
+reads them for this otherwise, and it names files without reading any conversation. For a terminal
+on another machine that machine's `orchbee-files` process reads them, asked by the run's processes
+as the terminal's samples tell of them, and tells the Server when they say something else; the
+stream waits for none of it, and keeps its last answer while the machine is out of reach. Where a
+source cannot tell the run from another run of the same Agent in the same directory, it names
+nothing rather than guess. The Server admits the files process's follow and reads of exactly that
+record, or a file in its folder, for that Client's connection while the stream lasts. Locating a
+record changes nothing that capture, retention or delivery reads.
 
 ### Carried options
 

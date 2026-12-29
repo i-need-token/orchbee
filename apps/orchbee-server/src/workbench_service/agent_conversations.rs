@@ -1,6 +1,7 @@
 //! The Agent conversations one Client connection shows. Each `conversation` stream of the Panel
 //! Agent protocol holds a lease while it stays open: the record it last named, located again at
-//! most once a second while the stream is evaluated, and released when the stream closes or fails.
+//! most once a second while the stream is evaluated, or as soon as another machine that runs the
+//! terminal told of it, and released when the stream closes or fails.
 //! Before there is an Agent to read of, each evaluation looks whether one came, and what a lease
 //! names stands no longer once the Session sees that the Agent has exited.
 //! The connection's File Bar relays `fs.follow` only for a record, or a file in a folder, that a
@@ -8,21 +9,19 @@
 //! files are read for a Client only while it shows that conversation, and only for that Client's
 //! connection. The leases name files and hold no content; nothing here reads a file.
 
-use crate::file_bar::FollowAdmission;
-use crate::session_coordinator::RecordMemory;
+use crate::{file_bar::FollowAdmission, local_terminal_service::ConversationMemory};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence, AgentConversationName, AgentConversationPresence,
     TerminalPresentationId, WorkbenchRequestId,
 };
 use std::{
     collections::HashMap,
-    path::{Component, Path},
     sync::{Mutex, MutexGuard, PoisonError},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
-/// How long a located record stands before a stream's evaluation locates it again.
-const RELOCATE_AFTER: Duration = Duration::from_secs(1);
+#[cfg(test)]
+mod tests;
 
 /// The open conversation streams of one Client connection, by request.
 #[derive(Default)]
@@ -38,14 +37,14 @@ struct Lease {
     exited: bool,
     conversation: AgentConversation,
     located: Instant,
-    memory: RecordMemory,
+    memory: ConversationMemory,
 }
 
 impl Lease {
-    /// Whether what it names stands at `now` without another look: for a second after one that read
-    /// an Agent's files. One that found no Agent, with no conversation `known` that one left there,
-    /// read none, so that the next evaluation looks again and an Agent that comes back to its
-    /// conversation shows in it at once.
+    /// Whether what it names stands at `now` without another look, as it does for a while after one
+    /// that asked an Agent's files. One that found no Agent, with no conversation `known` that one
+    /// left there, asked none, so that the next evaluation looks again and an Agent that comes back
+    /// to its conversation shows in it at once.
     fn stands(&self, known: bool, now: Instant) -> bool {
         let nobody = matches!(
             self.conversation,
@@ -54,7 +53,7 @@ impl Lease {
             }
         );
         (!nobody || known || self.memory.last().is_some())
-            && now.duration_since(self.located) < RELOCATE_AFTER
+            && now.duration_since(self.located) < self.memory.stands()
     }
 }
 
@@ -97,7 +96,7 @@ impl AgentConversations {
         presentation: &TerminalPresentationId,
         (subagent, known): (bool, bool),
         exited: impl Fn() -> bool,
-        locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
+        locate: impl FnOnce(&mut ConversationMemory) -> AgentConversation,
         moved: impl FnOnce(),
     ) -> AgentConversation {
         let now = Instant::now();
@@ -172,11 +171,18 @@ fn identity(conversation: &AgentConversation) -> Option<&str> {
 }
 
 /// Whether `path` names a file beneath `directory`, spelled as `directory` is, without a step out.
+/// Both are of the machine that runs the terminal, whose rules the spelling of `directory` tells: a
+/// rooted path is a POSIX one, where only `/` separates, and any other is a Windows one, where a
+/// colon would name another drive or stream and a name's trailing dots and spaces do not count.
 fn inside(directory: &str, path: &str) -> bool {
-    Path::new(path).strip_prefix(directory).is_ok_and(|rest| {
-        rest.components().next().is_some()
-            && rest
-                .components()
-                .all(|component| matches!(component, Component::Normal(_)))
-    })
+    let posix = directory.starts_with('/');
+    let separates = |character: char| character == '/' || (!posix && character == '\\');
+    let directory = directory.trim_end_matches(separates);
+    let plain = |part: &str| {
+        !matches!(part, "" | "." | "..")
+            && (posix || !(part.contains(':') || part.ends_with(['.', ' '])))
+    };
+    path.strip_prefix(directory)
+        .and_then(|rest| rest.strip_prefix(separates))
+        .is_some_and(|rest| rest.split(separates).all(plain))
 }

@@ -796,8 +796,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.notFound': '{agent}의 이 대화 저장 위치를 찾을 수 없습니다.',
 	'workbench.panels.conversation.sharedDirectory':
 		'같은 폴더에서 다른 {agent}도 실행 중이어서 Orchbee가 어느 대화가 여기의 것인지 구분할 수 없습니다.',
-	'workbench.panels.conversation.otherMachine':
-		'다른 머신에 있는 에이전트의 대화는 아직 여기에 표시할 수 없습니다.',
 	'workbench.panels.conversation.unsupportedAgent':
 		'Orchbee는 {agent}의 대화를 표시할 수 없습니다.',
 	'workbench.panels.conversation.noAgent': '지금 여기서 실행 중인 에이전트가 없습니다.',

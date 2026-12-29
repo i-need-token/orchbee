@@ -822,8 +822,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.notFound': "Couldn't find where {agent} keeps this conversation.",
 	'workbench.panels.conversation.sharedDirectory':
 		"Another {agent} runs in the same folder, so Orchbee can't tell which conversation is this one.",
-	'workbench.panels.conversation.otherMachine':
-		"Conversations of Agents on other machines can't show here yet.",
 	'workbench.panels.conversation.unsupportedAgent': "Orchbee can't show conversations of {agent}.",
 	'workbench.panels.conversation.noAgent': 'No Agent runs here now.',
 	'workbench.panels.conversation.unavailable': "Couldn't read this conversation from the Session.",

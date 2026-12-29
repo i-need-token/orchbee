@@ -19,6 +19,7 @@ type ServerSessionAction =
 	| 'place-worktrees-by-rule'
 	| 'follow-agent-confirmations'
 	| 'follow-agent-conversations'
+	| 'follow-agent-conversations-on-machines'
 	| 'follow-available-updates'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
@@ -44,6 +45,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-completion-acknowledge', ['acknowledge-agent-completion']],
 	// The window reads and changes how the Server answers Agent confirmations only where it is listed.
 	['agent-confirmation', ['follow-agent-confirmations']],
+	// A Panel whose Agent runs on another machine offers its conversation view only where it is listed;
+	// elsewhere it shows the terminal alone.
+	['agent-conversation-machines', ['follow-agent-conversations-on-machines']],
 	// A Panel running an Agent offers its conversation view only where it is listed.
 	['agent-conversation-record', ['follow-agent-conversations']],
 	// Panels, their Tabs and the Agent lists name an Agent's terminal by its conversation's title only

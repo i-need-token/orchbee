@@ -106,6 +106,12 @@ impl Outbound {
         }
     }
 
+    /// Whether more than `bytes` wait for the Server to read them, so that who has only news of what
+    /// it told before does better to wait and tell the latest.
+    pub(crate) fn behind(&self, bytes: usize) -> bool {
+        self.lock().bytes > bytes
+    }
+
     /// The next frames for the writer, waiting for some; `None` once the queue is closed. The
     /// writer calls [`Self::written`] after sending them.
     pub(crate) fn next(&self) -> Option<Vec<u8>> {

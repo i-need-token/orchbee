@@ -142,6 +142,25 @@ fn every_kind() -> Vec<LinkMessage> {
             last: true,
             part: Vec::new(),
         },
+        LinkMessage::Ask {
+            call: call(25),
+            ask: b"{}".to_vec(),
+        },
+        LinkMessage::Told {
+            call: call(26),
+            follows: Follows::Rest,
+            part: vec![0; MAXIMUM_TOLD_BYTES],
+        },
+        LinkMessage::Told {
+            call: call(27),
+            follows: Follows::Newer,
+            part: b"{}".to_vec(),
+        },
+        LinkMessage::Told {
+            call: call(28),
+            follows: Follows::Nothing,
+            part: Vec::new(),
+        },
     ]
 }
 

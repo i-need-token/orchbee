@@ -577,7 +577,14 @@ async function run(
 		agentConversations:
 			followAgentRecord === undefined
 				? undefined
-				: { followRecord: followAgentRecord, remote: false },
+				: {
+						followRecord: followAgentRecord,
+						machines: serverSessionServes(
+							bootstrap.negotiatedCapabilities,
+							'follow-agent-conversations-on-machines',
+						),
+						remote: false,
+					},
 		agentInterfaces: serverSessionServes(bootstrap.negotiatedCapabilities, 'use-agent-interfaces'),
 		agentOffers: {
 			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),

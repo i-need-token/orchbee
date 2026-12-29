@@ -67,6 +67,7 @@ use orchbee_workbench_protocol::{
     AgentConversationName, AgentConversationPresence as Presence,
     AgentConversationProvider as Provider, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
+use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -84,7 +85,8 @@ const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 const LEAVING: Duration = Duration::from_secs(10);
 
 /// What a run's conversation was located as.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Location {
     pub conversation: AgentConversation,
     /// The conversation the run is in, also where that has no record yet; none for one that is in

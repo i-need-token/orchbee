@@ -333,6 +333,12 @@ pub const AGENT_CONFIRMATION: &str = "agent-confirmation";
 /// then reads it. It requires `files-terminal`, so an answer without that name never lists it.
 pub const AGENT_CONVERSATION_RECORD: &str = "agent-conversation-record";
 
+/// The `client-server` capability of a Client that shows the conversation of an Agent whose terminal
+/// runs on another machine of the Session as one of this computer's, and of a Server that reads it
+/// there. Where one of the two lacks it, the `conversation` read of such a terminal answers
+/// `other-machine`, so a Client shows the terminal there, as every one did before.
+pub const AGENT_CONVERSATION_MACHINES: &str = "agent-conversation-machines";
+
 /// The name under which the Servers of 0.1.0-beta.35 serve the same read in an earlier shape, which
 /// does not tell whether the Agent still runs. No build lists it since; it stays declared so that
 /// no other contract takes it.
@@ -582,6 +588,7 @@ impl ConnectionKind {
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
+                AGENT_CONVERSATION_MACHINES,
                 AGENT_CONVERSATION_RECORD,
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
@@ -684,6 +691,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_CONVERSATION_MACHINES,
                 AGENT_CONVERSATION_RECORD,
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,

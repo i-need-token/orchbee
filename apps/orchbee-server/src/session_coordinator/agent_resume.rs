@@ -8,12 +8,14 @@
 //! was started with. Reports, process names and screen detection never grant a reference. It does
 //! not persist, deduplicate across Presentations or deliver a resume.
 
-use super::process_observation::RunAnchor;
+use super::process_observation::{RunAnchor, SampledRun};
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::AgentProcessIdentity;
 use orchbee_agent_records::{Agent, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
-use orchbee_workbench_protocol::{AgentConversationName, AgentConversationProvider};
+use orchbee_workbench_protocol::{
+    AgentConversationName, AgentConversationProvider, same_directory_spelling,
+};
 use std::collections::BTreeSet;
 
 mod conversation_ids;
@@ -26,16 +28,15 @@ mod tests;
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
 pub(crate) use orchbee_agent_records::{
-    AnswerReader, AntigravityCompaction, AntigravityRun, Found as FoundConversation, Location,
-    RunProbe, SideReader, TitleReader as ConversationTitleReader,
+    AnswerReader, AntigravityCompaction, AntigravityRun, Found as FoundConversation, RunProbe,
+    SideReader, TitleReader as ConversationTitleReader,
 };
 pub(crate) use process_sources::{
-    RecordMemory, antigravity_deleted, antigravity_open, antigravity_run, antigravity_starting,
-    antigravity_taken, earlier_conversations, locate as locate_conversation,
-    locate_known as locate_known_conversation, qoder_program, read as read_process_sources,
+    antigravity_deleted, antigravity_open, antigravity_run, antigravity_starting,
+    antigravity_taken, earlier_conversations, qoder_program, read as read_process_sources,
 };
 pub(super) use returning::Returns;
-pub(crate) use returning::{ConversationAgent, comes_back};
+pub(crate) use returning::{ConversationAgent, ConversationHolder, comes_back};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -66,6 +67,26 @@ pub(crate) struct ProcessSourceEntry {
     pub(crate) anchor: RunAnchor,
     pub(crate) session: RetainedAgentSession,
     pub(crate) kind: SessionSource,
+}
+
+/// A probe of a published run, and where the run is.
+struct Probed {
+    /// The Worker of its terminal, so its machine.
+    worker: String,
+    /// Whether that machine is this computer.
+    here: bool,
+    probe: RunProbe,
+}
+
+impl Probed {
+    /// Whether two folders of the run's machine are the same as that machine spells them.
+    fn same_directory(&self, left: &str, right: &str) -> bool {
+        if self.here {
+            orchbee_agent_records::same_directory(left, right)
+        } else {
+            same_directory_spelling(left, right)
+        }
+    }
 }
 
 /// The conversation a retained `session` is, where this build locates its Agent's records.
@@ -365,64 +386,79 @@ impl super::SessionCoordinator {
         }
     }
 
-    /// A probe of every tracked generation's published run whose identity is `Agent` of a
-    /// provider with a process source, for the read that precedes a capture. Capture checks each
-    /// entry against the generation's published run again, so a run that changed after this read
-    /// gains nothing.
+    /// A probe of every tracked generation's published run on this computer whose identity is
+    /// `Agent` of a provider with a process source, for the read that precedes a capture. Capture
+    /// checks each entry against the generation's published run again, so a run that changed after
+    /// this read gains nothing.
     pub(crate) fn process_source_probes(&self) -> Vec<RunProbe> {
-        self.run_probes(|run, identity| {
-            matches!(identity, AgentProcessIdentity::Agent { provider, .. } if provider == run.provider)
+        self.run_probes(|sampled| {
+            matches!(sampled.identity, AgentProcessIdentity::Agent { provider, .. }
+                if provider == sampled.run.provider)
         })
+        .into_iter()
+        .filter_map(|probed| probed.here.then_some(probed.probe))
+        .collect()
     }
 
     /// A probe of every tracked generation's published run that is of a provider with a process
-    /// source and that `admits` with its generation's identity.
-    fn run_probes(
-        &self,
-        admits: impl Fn(super::process_observation::Selected, AgentProcessIdentity) -> bool,
-    ) -> Vec<RunProbe> {
-        let mut probes: Vec<RunProbe> = self
+    /// source and that `admits`, each told of the runs beside it on its own machine alone.
+    fn run_probes(&self, admits: impl Fn(&SampledRun<'_>) -> bool) -> Vec<Probed> {
+        let nodes = self
+            .workbench
+            .as_ref()
+            .map(orchbee_server::WorkbenchAuthority::node_machines)
+            .unwrap_or_default();
+        let mut probes: Vec<Probed> = self
             .published_run_processes()
-            .filter(|(run, identity, ..)| admits(*run, *identity))
-            .filter_map(|(run, _, processes, arguments)| {
+            .filter(|sampled| admits(sampled))
+            .filter_map(|sampled| {
+                let run = sampled.run;
                 let agent = Agent::from_id(run.provider.native_provider_id())?;
                 let anchor = RunAnchor {
                     pid: run.pid(),
                     created: run.created(),
                 };
-                let processes = processes.filter(|processes| processes.run == anchor);
-                Some(RunProbe {
+                let processes = (sampled.processes).filter(|processes| processes.run == anchor);
+                let probe = RunProbe {
                     agent,
                     anchor,
                     processes: processes.map_or_else(|| vec![anchor], |p| p.processes.clone()),
                     directory: processes.and_then(|p| p.directory.clone()),
                     named: AgentResumeProvider::from_provider_id(agent.id())
-                        .zip(arguments)
+                        .zip(sampled.arguments)
                         .and_then(|(provider, arguments)| named_conversation(provider, arguments)),
                     returns: None,
                     found: self.found_conversation(anchor).cloned(),
                     shared_directory: false,
                     others: Vec::new(),
+                };
+                Some(Probed {
+                    here: !nodes.keys().any(|node| node.as_str() == sampled.worker),
+                    worker: sampled.worker.to_owned(),
+                    probe,
                 })
             })
             .collect();
         let beside: Vec<(bool, Vec<RunAnchor>)> = probes
             .iter()
-            .map(|probe| {
-                let others = probes.iter().filter(|other| {
-                    other.anchor != probe.anchor && other.agent == probe.agent
-                });
+            .map(|probed| {
+                let probe = &probed.probe;
+                let others = probes
+                    .iter()
+                    .filter(|other| other.worker == probed.worker)
+                    .map(|other| &other.probe)
+                    .filter(|other| other.anchor != probe.anchor && other.agent == probe.agent);
                 let shared = others.clone().any(|other| {
                     matches!((&other.directory, &probe.directory),
-                        (Some(left), Some(right)) if orchbee_agent_records::same_directory(left, right))
+                        (Some(left), Some(right)) if probed.same_directory(left, right))
                 });
                 let processes = others.flat_map(|other| other.processes.iter().copied());
                 (shared, processes.collect())
             })
             .collect();
-        for (probe, (shared, others)) in probes.iter_mut().zip(beside) {
-            probe.shared_directory = shared;
-            probe.others = others;
+        for (probed, (shared, others)) in probes.iter_mut().zip(beside) {
+            probed.probe.shared_directory = shared;
+            probed.probe.others = others;
         }
         probes
     }
@@ -430,15 +466,15 @@ impl super::SessionCoordinator {
     /// A probe of every published run. A run stands until a sample misses its process, so an Agent
     /// that samples cannot name for a while, as while it runs more processes than one holds, still
     /// has its conversation.
-    fn conversation_run_probes(&self) -> Vec<RunProbe> {
-        self.run_probes(|_, _| true)
+    fn conversation_run_probes(&self) -> Vec<Probed> {
+        self.run_probes(|_| true)
     }
 
     /// The probe, among `probes`, of the run the Agent in the terminal `physical` names is.
     fn agent_probe(
         &self,
         physical: &orchbee_server::TerminalAgentBinding,
-        probes: &[RunProbe],
+        probes: &[Probed],
     ) -> Result<RunProbe, orchbee_workbench_protocol::AgentConversationAbsence> {
         use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
         let run = self.published_run(physical).ok_or(Absence::NoAgent)?;
@@ -451,6 +487,8 @@ impl super::SessionCoordinator {
         };
         probes
             .iter()
+            .filter(|probed| probed.worker == physical.binding.worker_id.as_str())
+            .map(|probed| &probed.probe)
             .find(|probe| probe.agent == agent && probe.anchor == anchor)
             .map(|probe| RunProbe {
                 returns: self

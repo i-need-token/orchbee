@@ -13,6 +13,7 @@ import type {
 	WorkbenchConversationPlace,
 	WorkbenchConversationPresence,
 	WorkbenchConversationProvider,
+	WorkbenchConversationReach,
 	WorkbenchConversationSubagent,
 } from '../../workbench';
 import {
@@ -22,7 +23,9 @@ import {
 	type ServerSubscription,
 } from '../server-connection';
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
+import { findServerPresentationMachine } from './server-presentation-lookup';
 import type { ServerPanelAgentOutcome } from './ServerPresentationRowSource';
+import type { ServerTerminalRuntime } from './ServerTerminalRuntime';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 type AgentConversation = Extract<
@@ -70,6 +73,8 @@ export interface ServerConversationRecordOptions {
 }
 
 export interface ServerAgentRecordFollow {
+	/** Goes on at once where it was lost, as once the machine that keeps the record is back. */
+	retry(): void;
 	/** Goes on in the conversation's own record, which the Agent has now started. */
 	starts(path: string): void;
 	close(): void;
@@ -82,6 +87,21 @@ export interface ServerAgentRecordFollow {
 export type FollowServerAgentRecord = (
 	options: ServerConversationRecordOptions,
 ) => ServerAgentRecordFollow;
+
+export interface ServerAgentConversationsOptions {
+	readonly connection: ConversationConnection;
+	readonly followRecord: FollowServerAgentRecord;
+	/**
+	 * Whether the Session reads the conversations of the Agents on other machines too, as its handshake
+	 * answer lists `agent-conversation-machines`.
+	 */
+	readonly machines: boolean;
+	/** Whether the Session's Server runs on another computer, whose reads take smaller chunks. */
+	readonly remote: boolean;
+	/** Tells which machines are out of reach; absent where the Session does not. */
+	readonly runtime: Pick<ServerTerminalRuntime, 'getMachineState' | 'subscribe'> | undefined;
+	readonly session: Pick<ServerWorkbenchSession, 'snapshot'>;
+}
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
@@ -156,6 +176,8 @@ function claudeCodeRecord(directory: string | null, id: string): string | null {
  * record's file as the files process follows it. Nothing here keeps any of the record.
  */
 class ServerConversationFollow implements WorkbenchAgentConversationFollow {
+	/** Whether the machine is out of reach, which says nothing of the record it keeps. */
+	#away: boolean;
 	#closed = false;
 	readonly #connection: ConversationConnection;
 	readonly #followRecord: FollowServerAgentRecord;
@@ -163,7 +185,8 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#last: WorkbenchConversationName | null;
 	readonly #listeners = new Set<() => void>();
 	readonly #onClose: () => void;
-	readonly #presentationId: TerminalPresentationId;
+	readonly #onUnread: () => void;
+	readonly presentationId: TerminalPresentationId;
 	#record: FollowedRecord | null = null;
 	readonly #remote: boolean;
 	#requestId = '';
@@ -174,21 +197,23 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	readonly #subagent: WorkbenchConversationSubagent | null;
 	#subscription: ServerSubscription | null = null;
 
+	/** `onUnread` hears that the machine reads no conversations, of which this then says nothing. */
 	constructor(
-		connection: ConversationConnection,
-		session: Pick<ServerWorkbenchSession, 'snapshot'>,
-		followRecord: FollowServerAgentRecord,
-		remote: boolean,
+		{ connection, followRecord, remote, session }: ServerAgentConversationsOptions,
 		presentationId: TerminalPresentationId,
 		subagent: WorkbenchConversationSubagent | null,
 		last: WorkbenchConversationName | null,
+		away: boolean,
 		onClose: () => void,
+		onUnread: () => void,
 	) {
+		this.#away = away;
 		this.#connection = connection;
 		this.#followRecord = followRecord;
 		this.#last = last;
 		this.#onClose = onClose;
-		this.#presentationId = presentationId;
+		this.#onUnread = onUnread;
+		this.presentationId = presentationId;
 		this.#remote = remote;
 		this.#session = session;
 		this.#subagent = subagent;
@@ -216,6 +241,13 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#onClose();
 	}
 
+	/** Takes whether the machine is out of reach now; the record goes on at once as it is back. */
+	reachChanged(away: boolean): void {
+		if (away === this.#away) return;
+		this.#away = away;
+		if (!away) this.#record?.follow.retry();
+	}
+
 	/** Opens the Session's answer again where the Server closed it, as after replacing a Worker. */
 	reopenClosed(): void {
 		if (this.#closed || this.#subscription !== null || this.#retry !== null) return;
@@ -235,7 +267,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				encodeWorkbenchRequest({
 					action: {
 						kind: 'conversation',
-						presentationId: this.#presentationId,
+						presentationId: this.presentationId,
 						...(last === null ? {} : { last }),
 						...(named === null ? {} : { subagentId: named.id }),
 					},
@@ -271,7 +303,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			return;
 		}
 		const { outcome } = response;
-		if (outcome.kind === 'conversation' && outcome.presentationId === this.#presentationId) {
+		if (outcome.kind === 'conversation' && outcome.presentationId === this.presentationId) {
 			this.#answer(outcome.conversation);
 		} else {
 			// The Session refused the read, or cannot answer it now.
@@ -298,6 +330,10 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		if (conversation.kind === 'absent') {
 			const { reason } = conversation;
 			if (reason === 'unsettled') return;
+			if (reason === 'other-machine') {
+				this.#onUnread();
+				return;
+			}
 			this.#endRecord();
 			this.#publish({ kind: 'absent', reason });
 			return;
@@ -364,7 +400,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			connection: this.#connection,
 			earlier,
 			path,
-			presentationId: this.#presentationId,
+			presentationId: this.presentationId,
 			remote: this.#remote,
 		});
 		followed.record = {
@@ -404,7 +440,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 							size: state.size,
 						}
 					: null,
-			unreadable: state?.kind === 'unreadable',
+			unreadable: state?.kind === 'unreadable' && !this.#away,
 		});
 	}
 
@@ -433,23 +469,21 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
  * window's composition creates this only there.
  */
 export class ServerAgentConversations implements WorkbenchAgentConversations {
-	readonly #connection: ConversationConnection;
-	readonly #followRecord: FollowServerAgentRecord;
 	readonly #follows = new Set<ServerConversationFollow>();
-	readonly #remote: boolean;
-	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
+	readonly #options: ServerAgentConversationsOptions;
+	#reach: WorkbenchConversationReach;
+	readonly #reachListeners = new Set<() => void>();
+	readonly #stopRuntime: (() => void) | undefined;
+	/**
+	 * The terminals whose machines turned out to read no conversations, and whether each machine was
+	 * out of reach since: it may read them once it is back.
+	 */
+	readonly #unread = new Map<string, boolean>();
 
-	/** `remote` when the Session's Server runs on another computer, whose reads take smaller chunks. */
-	constructor(
-		connection: ConversationConnection,
-		session: Pick<ServerWorkbenchSession, 'snapshot'>,
-		followRecord: FollowServerAgentRecord,
-		remote: boolean,
-	) {
-		this.#connection = connection;
-		this.#followRecord = followRecord;
-		this.#remote = remote;
-		this.#session = session;
+	constructor(options: ServerAgentConversationsOptions) {
+		this.#options = options;
+		this.#reach = this.#reachNow();
+		this.#stopRuntime = options.runtime?.subscribe(() => this.#machinesChanged());
 	}
 
 	follow(
@@ -458,18 +492,30 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 		last: WorkbenchConversationName | null,
 	): WorkbenchAgentConversationFollow {
 		const follow: ServerConversationFollow = new ServerConversationFollow(
-			this.#connection,
-			this.#session,
-			this.#followRecord,
-			this.#remote,
+			this.#options,
 			presentationId,
 			subagent,
 			last,
+			this.#isAway(presentationId),
 			() => this.#follows.delete(follow),
+			() => {
+				if (this.#unread.has(presentationId)) return;
+				this.#unread.set(presentationId, false);
+				this.#reachChanged();
+			},
 		);
 		this.#follows.add(follow);
 		return follow;
 	}
+
+	readonly getReach = (): WorkbenchConversationReach => this.#reach;
+
+	readonly subscribeReach = (listener: () => void): (() => void) => {
+		this.#reachListeners.add(listener);
+		return () => {
+			this.#reachListeners.delete(listener);
+		};
+	};
 
 	/** Opens again every answer the Server closed, as it does after replacing a lost Worker. */
 	reopenClosed(): void {
@@ -477,7 +523,44 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 	}
 
 	dispose(): void {
+		this.#stopRuntime?.();
+		this.#reachListeners.clear();
 		// Each follow leaves the set as it closes, which iterating it allows.
 		for (const follow of this.#follows) follow.close();
+	}
+
+	/** The other machine that runs the terminal; null for one on this computer. */
+	#machineOf(presentationId: string): string | null {
+		return findServerPresentationMachine(this.#options.session.snapshot, presentationId);
+	}
+
+	#isAway(presentationId: string): boolean {
+		const machine = this.#machineOf(presentationId);
+		return machine !== null && (this.#options.runtime?.getMachineState(machine) ?? null) !== null;
+	}
+
+	#reachNow(): WorkbenchConversationReach {
+		return {
+			isAway: (presentationId) => this.#isAway(presentationId),
+			reads: (presentationId) =>
+				!this.#unread.has(presentationId) &&
+				(this.#options.machines || this.#machineOf(presentationId) === null),
+		};
+	}
+
+	#machinesChanged(): void {
+		for (const [presentationId, wasAway] of this.#unread) {
+			if (this.#isAway(presentationId)) this.#unread.set(presentationId, true);
+			else if (wasAway) this.#unread.delete(presentationId);
+		}
+		for (const follow of this.#follows) {
+			follow.reachChanged(this.#isAway(follow.presentationId));
+		}
+		this.#reachChanged();
+	}
+
+	#reachChanged(): void {
+		this.#reach = this.#reachNow();
+		for (const listener of this.#reachListeners) listener();
 	}
 }

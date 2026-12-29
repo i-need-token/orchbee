@@ -54,6 +54,7 @@ impl LocalTerminalService {
                 None => Err(io::ErrorKind::NotConnected.into()),
             }),
         );
+        self.agent_files.connect(Box::new(Arc::clone(&bars)));
         self.file_bar
             .set(bars)
             .map_err(|_| io::Error::other("the File Bar already started"))

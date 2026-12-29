@@ -3,7 +3,7 @@ import {
 	type AgentConversation,
 	type QueuedMessage,
 } from '../agent-conversation-model';
-import { agentAway, onlyTells } from '../agent-conversation-policy';
+import { agentOutOfReach, onlyTells } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage, ConversationSnapshot } from '../agent-conversation-view';
 import type {
 	LiveActResult,
@@ -148,7 +148,9 @@ export class LiveHeldMessages {
 	awaited(): ConversationSnapshot['awaited'] {
 		if (this.#held.length === 0 || this.#begun || this.#takes()) return null;
 		const starting =
-			agentAway(this.#activity()) || this.#reading.kind === 'pending' || saysBusy(this.#reading);
+			agentOutOfReach(this.#activity()) ||
+			this.#reading.kind === 'pending' ||
+			saysBusy(this.#reading);
 		return starting ? 'starting' : 'asking';
 	}
 
@@ -199,7 +201,7 @@ export class LiveHeldMessages {
 	 * which waits for the input box a moment longer and says why where none comes.
 	 */
 	#takes(): boolean {
-		if (agentAway(this.#activity())) return false;
+		if (agentOutOfReach(this.#activity())) return false;
 		switch (this.#reading.kind) {
 			case 'read':
 				return this.#reading.surface.kind === 'main';
