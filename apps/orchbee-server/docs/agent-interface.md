@@ -77,6 +77,10 @@ block, so the Agent's own animation does not refuse it.
 - One intent runs on a terminal at a time, because two scripts would each gate on a screen the other
   is changing. Another one waits a few seconds for it and only then answers `busy`.
 - One step waits a few seconds at most, and each kind of key goes in a bounded number of times.
+- An Agent on another machine is acted on in the same way. Its Worker takes all steps of a read in one
+  request, beside the sampler. What a script needs of the Agent's own files that machine's
+  `orchbee-files` reads, and the script waits for it up to two seconds each time. A machine that has
+  not said by then counts as files that do not tell.
 
 ## The person's Ctrl+C
 
@@ -144,6 +148,9 @@ writes the Agent's own settings; a Client words the rest by their labels.
   Agent keeps as it writes, never on the screen, which wraps and cuts it. Where they cannot be read, or
   are laid out in a way the Server does not know, the reading goes without it. A reading carries the
   answer whole, so one of more than 16 KiB goes out at most four times a second.
+- **The files of another machine.** That machine's `orchbee-files` looks at them for as long as a
+  stream reads the terminal, and tells the Server each change by itself, of an answer being written
+  only what it gained. The stream goes on with what was told last and never waits.
 - **A screen that does not read is shown, not guessed at.** A screen no recognizer reads whole, or
   one with words longer than an intent names, reads `unknown`, with whether it shows a part of a
   sub-agent's request: no intent answers or closes that one, and a higher terminal may show it whole.
@@ -390,7 +397,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   within one second, as when several terminals open again, write into one log, which may name only
   the last of them. For an intent the Server then asks the system which of the logs the run's
   process holds open. With no such log, or several, the version is unknown. So it is for a run
-  started with another home or `--log-file`, or on another machine.
+  started with another home or `--log-file`. The logs of a run on another machine are read there, by
+  that machine's clock.
 - agy 1.6.4 compacts before a request once the tokens its record names for the last answer, read and
   written together, are more than the model takes less the room for an answer: the longest answer of
   the model, 65,536 where its settings name none and never less than 40,000. A model that takes more,
@@ -624,8 +632,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   wanted one, such as from the default mode to `plan`, ends as `turn-running` before any key. A
   switch under way goes on to the wanted mode even when a turn begins.
 - agy's text for that key is fixed, so it does not prove a person's binding. `mode` presses the
-  key only for a run whose log this machine holds, and only while
-  `~/.gemini/antigravity-cli/keybindings.json` is absent, or gives Shift+Tab to `cli.cycle_mode`
+  key only for a run whose log its machine holds, and only while
+  `~/.gemini/antigravity-cli/keybindings.json` there is absent, or gives Shift+Tab to `cli.cycle_mode`
   alone and was last written before the run began, because agy reads it only as it starts.
   Otherwise the intent is `unsupported` before any key.
 - `compact` runs `/compact`. agy shows `Compacting conversation…` with the cancel key in its footer,
@@ -653,8 +661,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - The screen does not tell which conversation agy has open, and agy answers an ID it does not
   know with a line in the conversation. So these two read, at every screen, whose presence lock
   the run holds, and are confirmed once that is the conversation asked for, or another one than
-  before. Where that cannot be told, as for a run on another machine, they end as `unsupported`
-  before any key, and `resume` of the open conversation ends as `state-changed`.
+  before. Where that cannot be told, as while the run's machine does not say, they end as
+  `unsupported` before any key, and `resume` of the open conversation ends as `state-changed`.
 - Only the first agy that opens a conversation gets its presence lock. One that goes to a
   conversation another agy has open lets go of its own and holds none from then on, and says above
   its prompt box, until the next message, `⚠ Conversation already open`. So `resume` is also

@@ -2,7 +2,7 @@
 //! terminal of the asker's Session, which that machine does not know.
 
 use super::{Answer, Ask, Question};
-use crate::{Agent, Found, Location, RunAnchor, RunProbe};
+use crate::{Agent, Found, Location, RunAnchor, RunProbe, WrittenAnswer};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationName, AgentConversationPlace as Place,
     AgentConversationPresence, AgentConversationProvider, TerminalPresentationId,
@@ -96,4 +96,29 @@ fn an_answer_is_taken_only_for_what_was_asked() {
         presentation_id: TerminalPresentationId::parse("00000000000000000000000000000001").unwrap(),
     };
     assert!(!found(located(MINE, Some(here))).answers(&record(None)));
+}
+
+/// An answer grows many times a second, and a far machine would send all of it each time.
+#[test]
+fn an_answer_under_way_is_told_by_what_it_gained_and_goes_onto_no_other() {
+    let written = |step, text: &str| Answer::Written {
+        answer: Some(WrittenAnswer {
+            step,
+            text: text.to_owned(),
+        }),
+    };
+    let (first, more) = (written(3, "Grüße"), written(3, "Grüße, world"));
+    let gained = more.since(Some(&first)).expect("it only grew");
+    assert_eq!(gained.clone().onto(Some(&first)), Some(more.clone()));
+    assert_eq!(more.clone().onto(None), Some(more.clone()), "told whole");
+
+    assert_eq!(more.since(None), None);
+    assert_eq!(written(4, "Grüße, world").since(Some(&first)), None);
+    assert_eq!(written(3, "Gruß").since(Some(&first)), None);
+    assert_eq!(gained.clone().onto(None), None);
+    assert_eq!(gained.clone().onto(Some(&more)), None);
+    let question = Question::Written {
+        conversation: name(MINE),
+    };
+    assert!(more.answers(&question) && !gained.answers(&question));
 }

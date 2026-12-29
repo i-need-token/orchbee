@@ -10,7 +10,7 @@ use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationProvider, AgentInterfaceResult, AgentInterfaceStatus as Status,
     AgentInterfaceStop as Reason, PanelAgentFailure as Failure, PresentationBinding, SessionId,
-    TerminalPresentationId,
+    TerminalPresentationId, WorkbenchPlacement,
 };
 
 use super::super::{
@@ -84,7 +84,7 @@ impl LocalTerminalService {
         }
         let place = || self.interface_place(session, presentation_id, expected);
         let first = place()?;
-        if !first.here {
+        if first.machine != WorkbenchPlacement::Local {
             return Ok(refused(Reason::Unsupported));
         }
         let terminal_id = first.target.target.terminal_id.as_bytes();

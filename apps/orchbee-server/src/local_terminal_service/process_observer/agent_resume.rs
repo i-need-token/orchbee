@@ -1,9 +1,10 @@
-//! A terminal's prompt evidence read on demand through the sampler thread, for a restored shell's
-//! resume or a new shell's Agent start, which keeps every temporary viewer serialized with the
-//! periodic samples and the retained cleanups.
+//! A terminal's prompt evidence read on demand for a restored shell's resume or a new shell's Agent
+//! start: through the sampler thread, which keeps every temporary viewer of this computer's
+//! serialized with the periodic samples and the retained cleanups, and that of a remote node's
+//! terminal beside it.
 use super::{LocalTerminalService, ProcessObservationTarget, Wake, on_demand};
 use crate::local_terminal_service::prompt_readiness::ResumeFacts;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 /// One read attaches, reads a frame and a sample, and detaches; a read still waiting after this
 /// gets nothing.
 const READ_WINDOW: Duration = Duration::from_secs(2);
@@ -17,6 +18,12 @@ impl LocalTerminalService {
         &self,
         target: ProcessObservationTarget,
     ) -> Option<ResumeFacts> {
+        if self.is_node_worker(target.target.worker.worker_id) {
+            let until = Instant::now() + READ_WINDOW;
+            return self.request_of_node(&target, until, |stop| {
+                self.sample_resume_facts(&target, stop, Some(until))
+            });
+        }
         self.request_on_demand(|wake| &wake.resumes, target, READ_WINDOW)
             .ok()
     }

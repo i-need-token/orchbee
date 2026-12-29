@@ -28,12 +28,11 @@ mod tests;
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
 pub(crate) use orchbee_agent_records::{
-    AnswerReader, AntigravityCompaction, AntigravityRun, Found as FoundConversation, RunProbe,
-    SideReader, TitleReader as ConversationTitleReader,
+    Found as FoundConversation, RunProbe, TitleReader as ConversationTitleReader,
 };
 pub(crate) use process_sources::{
-    antigravity_deleted, antigravity_open, antigravity_run, antigravity_starting,
-    antigravity_taken, earlier_conversations, qoder_program, read as read_process_sources,
+    antigravity_open, antigravity_taken, earlier_conversations, qoder_program,
+    read as read_process_sources,
 };
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, ConversationHolder, comes_back};

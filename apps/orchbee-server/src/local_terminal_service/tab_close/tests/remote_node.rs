@@ -12,15 +12,17 @@
 //! viewer whose node went away before it answered holds back no observation, and neither does a
 //! node that has not answered a sample yet: this computer's terminals are read on, and the node's
 //! again once it answers. Titles are read on in the same way. A read with a time limit ends then
-//! whatever the node does. A Tab of a Workspace on this computer that names the machine starts on
+//! whatever the node does, and one that decides what is typed there takes one request and no turn of
+//! the sampler. A Tab of a Workspace on this computer that names the machine starts on
 //! the node too, in the machine's home when the node lacks the Workspace's folder, and records the
 //! machine on the Tab and its terminal.
 use super::*;
 use orchbee_capability_node_protocol::{
-    TerminalCwdValidationOutcome, TerminalCwdValidationResult, TerminalTitleChangePage,
-    TerminalTitleChangesOutcome, TerminalTitleChangesResult, TerminalTitlesChanged,
-    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
-    ViewerRejection, ViewerSampleStep,
+    MAXIMUM_READ_ROWS_BYTES, OperationId, TerminalCwdValidationOutcome,
+    TerminalCwdValidationResult, TerminalTitleChangePage, TerminalTitleChangesOutcome,
+    TerminalTitleChangesResult, TerminalTitlesChanged, TerminalViewerAction, TerminalViewerOutcome,
+    TerminalViewerRequest, TerminalViewerResult, ViewerDelivery, ViewerRejection, ViewerRowDetail,
+    ViewerSampleRows, ViewerSampleStep,
 };
 use std::time::{Duration, Instant};
 
@@ -1089,6 +1091,168 @@ fn a_read_ends_on_time_and_a_node_that_no_longer_has_its_viewer_owes_nothing() {
     let gone = TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable);
     answer_viewer(&mut node.peer, detach, gone);
     assert!(pending.settle(&service, Instant::now() + Duration::from_secs(5)));
+
+    service.stop_close_maintenance();
+    local.end();
+    node.end();
+}
+
+/// What a node's Worker answers to `sample` where agy runs in the terminal: the steps it takes, in
+/// its order, with the process of agy, a frame, that frame's rows, and the process again.
+fn sampled_agent(sample: TerminalViewerRequest) -> TerminalViewerOutcome {
+    use orchbee_terminal_protocol::{
+        AttachmentId, CURRENT_PROTOCOL_VERSION, CorrelationId, Envelope, HostEpoch, MessageRole,
+        PayloadEncoding, ProcessInfoControl, TerminalId, TerminalProcess, TerminalProcessConsole,
+        TerminalProcessInfo, decode_terminal_text_frame, encode_process_info_control,
+        encode_transport_envelope,
+    };
+    let TerminalViewerAction::Sample {
+        target,
+        rows: ViewerSampleRows::Text,
+        seen: None,
+    } = sample.action
+    else {
+        panic!("a node's Worker takes the whole read, with the text of the rows")
+    };
+    let operation = |id: u8| OperationId::from_bytes([id; 16]).unwrap();
+    let record = |answers: Option<u8>, kind, role, payload_encoding, payload: &[u8]| {
+        let correlation = answers.map(|id| CorrelationId::from_bytes([id; 16]).unwrap());
+        let envelope = Envelope {
+            correlation_id: correlation,
+            host_epoch: Some(HostEpoch::from_bytes(target.host_epoch().as_bytes()).unwrap()),
+            kind,
+            optional_message: false,
+            payload,
+            payload_encoding,
+            protocol: CURRENT_PROTOCOL_VERSION,
+            role,
+        };
+        TerminalViewerOutcome::Record(encode_transport_envelope(&envelope).unwrap())
+    };
+    let process = |id| {
+        let agy = TerminalProcess {
+            pid: 4,
+            parent_pid: None,
+            creation_time: 134_116_992_000_000_000,
+            console: TerminalProcessConsole::Attached,
+            image: Some("/fixtures/agy".into()),
+            command_line: Some("agy".into()),
+            current_directory: None,
+        };
+        let info =
+            encode_process_info_control(&ProcessInfoControl::ProcessInfo(TerminalProcessInfo {
+                attachment_id: AttachmentId::from_bytes(sample.attachment_id.as_bytes()).unwrap(),
+                terminal_id: TerminalId::from_bytes(target.terminal_id().as_bytes()).unwrap(),
+                root_pid: 4,
+                processes: vec![agy],
+                launch_kind: None,
+            }))
+            .unwrap();
+        let encoding = PayloadEncoding::ControlJson;
+        record(Some(id), info.kind, info.role, encoding, &info.payload)
+    };
+    // The first frame of a viewer is whole, and names the terminal's epoch and its own attachment.
+    let whole = |bytes: &[u8], base: bool| {
+        let mut payload = bytes.to_vec();
+        payload[16..32].copy_from_slice(&target.host_epoch().as_bytes());
+        payload[32..48].copy_from_slice(&sample.attachment_id.as_bytes());
+        if base {
+            payload[56..64].fill(u8::MAX);
+        }
+        payload
+    };
+    let mut frame = whole(
+        include_bytes!("../../../../../../schemas/terminal/v1/fixtures/terminal-frame.bin"),
+        true,
+    );
+    frame[6] = 1;
+    let shown = decode_terminal_text_frame(&frame).unwrap();
+    let mut rows = whole(
+        include_bytes!("../../../../../../schemas/terminal/v1/fixtures/terminal-row-window.bin"),
+        false,
+    );
+    rows[48..56].copy_from_slice(&shown.route.sequence.get().to_le_bytes());
+    rows[80..88].copy_from_slice(&shown.scrollback_rows.to_le_bytes());
+    let step = |id, action, outcome| ViewerSampleStep {
+        request_id: operation(id),
+        action,
+        outcome,
+    };
+    let attach = TerminalViewerAction::Attach {
+        host_epoch: target.host_epoch(),
+        terminal_id: target.terminal_id(),
+        delivery: ViewerDelivery::Hinted,
+    };
+    let read_rows = TerminalViewerAction::ReadRows {
+        detail: ViewerRowDetail::Text,
+        start_row: shown.scrollback_rows,
+        row_count: shown.geometry.rows,
+        revision: shown.route.revision,
+        generation: shown.route.generation,
+        request_sequence: shown.route.sequence,
+        maximum_bytes: MAXIMUM_READ_ROWS_BYTES,
+    };
+    let (event, encoding) = (MessageRole::Event, PayloadEncoding::TerminalFrame);
+    let (response, window) = (MessageRole::Response, PayloadEncoding::RowWindow);
+    TerminalViewerOutcome::Sampled(vec![
+        step(1, attach, TerminalViewerOutcome::Attached),
+        step(2, TerminalViewerAction::ReadProcessInfo, process(2)),
+        step(
+            3,
+            TerminalViewerAction::ReadLifecycle { target },
+            TerminalViewerOutcome::LifecycleObserved {
+                target,
+                revision: shown.route.revision,
+                settled: false,
+            },
+        ),
+        step(
+            4,
+            TerminalViewerAction::Poll,
+            record(None, 41, event, encoding, &frame),
+        ),
+        step(5, read_rows, record(Some(5), 46, response, window, &rows)),
+        step(6, TerminalViewerAction::ReadProcessInfo, process(6)),
+        step(
+            7,
+            TerminalViewerAction::Detach,
+            TerminalViewerOutcome::Detached,
+        ),
+    ])
+}
+
+/// Every key of an act rests on reads like these, so a round trip for each step, or a turn of the
+/// sampler, would leave nothing of a machine that is far away.
+#[test]
+fn what_decides_a_key_at_a_node_takes_one_request_and_no_turn_of_the_sampler() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut node.peer);
+    let target = service
+        .coordinator
+        .lock()
+        .unwrap()
+        .process_observation_targets()
+        .unwrap()
+        .remove(0);
+
+    let (screen, facts) = thread::scope(|scope| {
+        let reads = scope.spawn(|| {
+            let screen = service.request_interface_screen(&target, None);
+            (screen, service.request_resume_facts(target.clone()))
+        });
+        for _ in 0..2 {
+            let sample = viewer_request(&mut node.peer);
+            answer_viewer(&mut node.peer, sample, sampled_agent(sample));
+        }
+        reads.join().unwrap()
+    });
+    let (capture, run) = screen.expect("a screen").expect("an Agent");
+    assert_eq!((run.pid(), capture.rows.len()), (4, 2));
+    let facts = facts.expect("the shell's evidence");
+    assert!(facts.report.is_some() && facts.sample.is_some());
 
     service.stop_close_maintenance();
     local.end();

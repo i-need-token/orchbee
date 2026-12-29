@@ -15,10 +15,12 @@
 //! of it.
 
 use crate::{
-    RunAnchor, Version,
+    Agent, RunAnchor, Version,
     files::{created, holds_open, json_file, listed, modified, system_milliseconds},
     times::{since, unix_milliseconds},
 };
+use compaction::RunLog;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs::File,
@@ -27,7 +29,7 @@ use std::{
     time::SystemTime,
 };
 
-pub use compaction::AntigravityCompaction;
+pub use compaction::Compaction;
 
 mod compaction;
 #[cfg(test)]
@@ -48,47 +50,90 @@ const FOCUS_RIGHT: (&str, &str) = ("agent_view.focus_right", "alt+]");
 type Bindings = HashMap<String, Vec<String>>;
 
 /// What one run's own files say of it.
-pub struct AntigravityRun {
-    pub version: Version,
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RunFiles {
+    /// The release it is.
+    pub release: Version,
     /// When it compacts a conversation by itself; none for a release that may do so another way.
-    pub compaction: Option<AntigravityCompaction>,
+    pub compaction: Option<Compaction>,
     /// Shift+Tab goes on to the run's next mode, and no other action of the run has that key.
     pub cycles_modes: bool,
     /// Alt+] is bound to something else than going on from the list of the run's Agent View.
     pub rebinds_view: bool,
 }
 
-/// What `run`'s own files in the home folder `home` say of it; none while not exactly one log there
-/// is its own. Only with `asks` does the system tell which log the run has open where none names it,
-/// which can take tens of milliseconds for each log made as it started.
-#[must_use]
-pub fn antigravity_run(home: &Path, run: RunAnchor, asks: bool) -> Option<AntigravityRun> {
-    read(home, run.pid, unix_milliseconds(run.created)?, |log| {
-        asks && holds_open(run, log)
-    })
+/// A run whose files were found: of its log, what that gained is read each time it is asked about.
+#[derive(Debug)]
+struct Known {
+    release: Version,
+    log: Option<RunLog>,
+    cycles_modes: bool,
+    rebinds_view: bool,
+}
+
+impl Known {
+    fn files(&mut self) -> RunFiles {
+        RunFiles {
+            release: self.release.clone(),
+            compaction: self.log.as_mut().map(RunLog::read),
+            cycles_modes: self.cycles_modes,
+            rebinds_view: self.rebinds_view,
+        }
+    }
+}
+
+/// Reads the files of one run, which it looks for until it found them, or until the run has long
+/// written what names it.
+#[derive(Debug, Default)]
+pub(crate) struct RunReader {
+    known: Option<Known>,
+    settled: bool,
+}
+
+impl RunReader {
+    /// What the own files of the run `anchor` of `agent` in the home folder `home` say of it; none
+    /// for an Agent that keeps none of these, and while not exactly one log there is the run's own.
+    /// Where no log names it, the system tells which one it has open, which can take tens of
+    /// milliseconds for each log made as it started: a run that only starts is spared that unless
+    /// the asker is `patient`.
+    pub(crate) fn read(
+        &mut self,
+        home: &Path,
+        agent: Agent,
+        anchor: RunAnchor,
+        patient: bool,
+    ) -> Option<RunFiles> {
+        if self.known.is_none() && !self.settled && agent == Agent::Antigravity {
+            let starting = run_starting(anchor);
+            let asks = patient || !starting;
+            self.known = read(
+                home,
+                anchor.pid,
+                unix_milliseconds(anchor.created)?,
+                |log| asks && holds_open(anchor, log),
+            );
+            self.settled = !starting;
+        }
+        self.known.as_mut().map(Known::files)
+    }
 }
 
 /// Whether `run` started so lately that its log may not be there yet.
-#[must_use]
-pub fn antigravity_starting(run: RunAnchor) -> bool {
+pub(crate) fn run_starting(run: RunAnchor) -> bool {
     unix_milliseconds(run.created)
         .zip(system_milliseconds(Ok(SystemTime::now())))
         .is_some_and(|(started, now)| now <= started.saturating_add(STARTING_MILLISECONDS))
 }
 
-fn read(
-    home: &Path,
-    pid: u32,
-    started: u64,
-    holds: impl Fn(&Path) -> bool,
-) -> Option<AntigravityRun> {
+fn read(home: &Path, pid: u32, started: u64, holds: impl Fn(&Path) -> bool) -> Option<Known> {
     let data = home.join(".gemini").join("antigravity-cli");
     let bindings = bindings(&data.join("keybindings.json"), started);
     let keeps = |action| bindings.as_ref().map(|bindings| keeps(bindings, action));
-    let (version, log) = release(&data.join("log"), pid, started, holds)?;
-    Some(AntigravityRun {
-        compaction: AntigravityCompaction::of(&version, log),
-        version,
+    let (release, log) = release(&data.join("log"), pid, started, holds)?;
+    Some(Known {
+        log: RunLog::of(&release, log),
+        release,
         cycles_modes: keeps(CYCLE_MODE) == Some(true),
         rebinds_view: keeps(FOCUS_RIGHT) == Some(false),
     })

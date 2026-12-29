@@ -1,12 +1,13 @@
 //! Temporary process and screen viewers. A viewer whose end is not proven leaves a cleanup, and
 //! nothing else attaches at its Worker until that settles. This computer's Worker is waited for. A
 //! remote node's is asked and its answer looked for later, or waited for until the read's own time
-//! limit, so a machine whose link stands still holds up no other's terminals.
+//! limit, so a machine whose link stands still holds up no other's terminals. Such a Worker takes
+//! every step of an observer sample, and of a read for acting there, in one request.
 use super::{
     BindingViewerTarget, ClientTerminalId, ClientWorkerId, IssuedViewer, LocalTerminalService,
     ObcsSessionId, TargetLifecycle, ViewerOperationIdentities, WORKER_RESPONSE_BUDGET,
     WorkerOperationRequest, WorkerOperationResult, WorkerOutcome, WorkerRequest,
-    WorkerRequestError, WorkerRequestHandle,
+    WorkerRequestError, WorkerRequestHandle, WorkerResponseFailure,
 };
 use crate::agent_screen::ScreenDetector;
 use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
@@ -106,8 +107,8 @@ fn split_sample(
     )
 }
 
-/// One observer sample a remote node's Worker was asked for. The sampler looks for its answer and
-/// does not wait for it.
+/// One sample a remote node's Worker was asked for. The sampler looks for its answer and does not
+/// wait for it; a read for acting there waits, on a thread of its own.
 pub(in crate::local_terminal_service) struct NodeSample {
     handle: WorkerRequestHandle,
     target: BindingViewerTarget,
@@ -127,6 +128,17 @@ impl NodeSample {
             ExchangeWait::Ready(result) => Some(*result),
             ExchangeWait::Lost(error) => Some(Err(error)),
             ExchangeWait::Elapsed => None,
+        }
+    }
+
+    /// The Worker's answer, waited for until `until`, after which nobody knows what became of it.
+    fn wait(&self, until: Instant) -> Result<WorkerOperationResult, WorkerRequestError> {
+        match self.exchange.recv_deadline(until) {
+            ExchangeWait::Ready(result) => *result,
+            ExchangeWait::Lost(error) => Err(error),
+            ExchangeWait::Elapsed => Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
+                WorkerResponseFailure::TimedOut,
+            )),
         }
     }
 }
@@ -265,7 +277,7 @@ impl LocalTerminalService {
         until: Option<Instant>,
     ) -> (Option<screen::InterfaceRead>, Option<PendingCleanup>) {
         let mut screen = None;
-        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
+        let pending = self.with_acting_viewer(target, stop, until, |viewer, template| {
             screen = screen::interface_screen(viewer, template, stop, run);
         });
         (screen, pending)
@@ -315,7 +327,7 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         needs: ScreenNeeds,
-        answered: Arc<dyn Fn() + Send + Sync>,
+        answered: Option<Arc<dyn Fn() + Send + Sync>>,
     ) -> Option<NodeSample> {
         let mut issued = self.issued_observation_viewer(target, None)?;
         // Nothing owns an attachment before the Worker takes the sample.
@@ -339,7 +351,7 @@ impl LocalTerminalService {
             ..template
         };
         let exchange = (issued.viewer.handle)
-            .admit_observation(request, Some(answered))
+            .admit_observation(request, answered)
             .ok()?;
         Some(NodeSample {
             handle: issued.viewer.handle.clone(),
@@ -358,28 +370,15 @@ impl LocalTerminalService {
     /// Weighs the answer to `sample` and gives back what the terminal's next sample needs.
     pub(in crate::local_terminal_service) fn take_node_sample(
         &self,
-        sample: NodeSample,
+        mut sample: NodeSample,
         answer: Result<WorkerOperationResult, WorkerRequestError>,
         stop: &AtomicBool,
         detector: &ScreenDetector,
         quota_resumes: &mut QuotaResumes,
     ) -> (ScreenNeeds, Option<PendingCleanup>) {
-        let NodeSample {
-            handle,
-            target,
-            identities,
-            mut needs,
-            asked,
-            exchange: _,
-        } = sample;
-        let Ok(mut issued) = self.build_issued_viewer(handle, target, identities) else {
-            return (needs, None);
-        };
-        let (attach, steps) = split_sample(answer, issued.action);
-        issued.viewer.sample = steps;
-        // A later turn looks for the end of a viewer the sample did not end itself.
-        issued.viewer.until = Some(Instant::now());
-        let pending = self.observe_attached(issued.viewer, attach, stop, |viewer, template| {
+        let mut needs = std::mem::take(&mut sample.needs);
+        let asked = sample.asked;
+        let pending = self.read_node_sample(sample, answer, stop, |viewer, template| {
             needs.last = screen::observe(
                 viewer,
                 template,
@@ -393,6 +392,28 @@ impl LocalTerminalService {
         (needs, pending)
     }
 
+    /// Has `observe` read what the `answer` to `sample` holds, as if through a viewer of its own.
+    fn read_node_sample(
+        &self,
+        sample: NodeSample,
+        answer: Result<WorkerOperationResult, WorkerRequestError>,
+        stop: &AtomicBool,
+        observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
+    ) -> Option<PendingCleanup> {
+        let NodeSample {
+            handle,
+            target,
+            identities,
+            ..
+        } = sample;
+        let mut issued = self.build_issued_viewer(handle, target, identities).ok()?;
+        let (attach, steps) = split_sample(answer, issued.action);
+        issued.viewer.sample = steps;
+        // A later turn looks for the end of a viewer the sample did not end itself.
+        issued.viewer.until = Some(Instant::now());
+        self.observe_attached(issued.viewer, attach, stop, observe)
+    }
+
     /// One terminal's prompt evidence on a temporary viewer, for a resume or an Agent start.
     pub(in crate::local_terminal_service) fn sample_resume_facts(
         &self,
@@ -404,7 +425,7 @@ impl LocalTerminalService {
         Option<PendingCleanup>,
     ) {
         let mut facts = None;
-        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
+        let pending = self.with_acting_viewer(target, stop, until, |viewer, template| {
             facts = Some(screen::resume_facts(viewer, template, stop));
         });
         (facts, pending)
@@ -453,6 +474,32 @@ impl LocalTerminalService {
         issued.viewer.until =
             until.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
         self.with_issued_observation_viewer(target, stop, issued, observe)
+    }
+
+    /// [`Self::with_observation_viewer`] for a read that decides what is typed, which takes several
+    /// steps and is one of several: a remote node's Worker takes them all in one request, as an
+    /// observer sample's, whose steps `observe` asks for in their order.
+    fn with_acting_viewer(
+        &self,
+        target: &ProcessObservationTarget,
+        stop: &AtomicBool,
+        until: Option<Instant>,
+        observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
+    ) -> Option<PendingCleanup> {
+        let node = until.filter(|_| self.is_node_worker(target.target.worker.worker_id));
+        let Some(until) = node else {
+            return self.with_observation_viewer(target, stop, until, observe);
+        };
+        if stop.load(Ordering::Acquire) {
+            return None;
+        }
+        let needs = ScreenNeeds {
+            agent: true,
+            ..ScreenNeeds::default()
+        };
+        let sample = self.ask_node_sample(target, needs, None)?;
+        let answer = sample.wait(until);
+        self.read_node_sample(sample, answer, stop, observe)
     }
 
     fn issued_observation_viewer(

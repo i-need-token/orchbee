@@ -25,15 +25,15 @@ mod version;
 
 pub use answer::{LastAnswer, last_answer};
 pub use antigravity::{
-    run_files::{AntigravityCompaction, AntigravityRun, antigravity_run, antigravity_starting},
-    written::{AnswerReader, WrittenAnswer},
+    run_files::{Compaction, RunFiles},
+    written::WrittenAnswer,
 };
-pub use conversations::{SideExchange, SideReader, TitleReader, earlier as earlier_conversations};
+pub use conversations::{SideExchange, TitleReader, earlier as earlier_conversations};
 pub use files::{same_directory, system_milliseconds};
 pub use questions::{Answer, Ask, MAXIMUM_ANSWER_BYTES, Question};
 pub use reader::Reader;
-pub use records::{Location, antigravity_deleted, antigravity_open, antigravity_taken};
-pub(crate) use records::{locate, locate_known};
+pub use records::{Location, OpenConversation, antigravity_open, antigravity_taken};
+pub(crate) use records::{antigravity_opened, locate, locate_known};
 pub use run::{Agent, Found, Run, RunAnchor, RunProbe};
 pub(crate) use run::{Unnamed, is_conversation_id};
 pub use sessions::{SessionSource, qoder_program, session};

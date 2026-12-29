@@ -18,6 +18,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_agent_records::{Agent, RunFiles, RunProbe};
 use orchbee_capability_node_protocol::{
     SendPasteContent, SendPrecondition, SendRecord, SendRecords, SendRegionGate, SendRejection,
     SendScreenState, TerminalSendOutcome,
@@ -37,10 +38,7 @@ use crate::agent_interface::{
     Capture, DialogKind, Exit, Intent, Open, Outcome, Pressed, Recognizers, Room,
     SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target, Terminal, Typed, drive,
 };
-use crate::session_coordinator::{
-    AntigravityRun, FoundConversation, HostAgentRun, ProcessObservationTarget, RunProbe,
-    antigravity_deleted, antigravity_open, antigravity_run, antigravity_taken,
-};
+use crate::session_coordinator::{FoundConversation, HostAgentRun, ProcessObservationTarget};
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
 pub(crate) use surface::{InterfaceStream, StreamReading};
@@ -55,6 +53,9 @@ const CLAIM_TIME: Duration = Duration::from_secs(8);
 /// the wait before it looks again.
 const PATIENCE: Duration = Duration::from_secs(12);
 const PERSON_PAUSE: Duration = Duration::from_millis(250);
+/// How long a person's intent waits each time for what another machine says of its Agent's files. One
+/// that nobody waits for takes what that machine has told already.
+const MACHINE_TIME: Duration = Duration::from_secs(2);
 
 /// The bundled recognizers, the terminals an intent is under way in, each with how many inputs of
 /// a Client's have reached it since, those whose interface a stream reads, and the first messages
@@ -140,18 +141,9 @@ struct Place {
     /// The terminal's exact generation.
     physical: TerminalAgentBinding,
     handle: WorkerRequestHandle,
-    /// Whether the terminal runs on this computer.
-    here: bool,
+    /// The machine the terminal runs on, where its Agent's own files are.
+    machine: WorkbenchPlacement,
     run: Option<HostAgentRun>,
-}
-
-impl Place {
-    /// The Antigravity run there and what its own files say of it, while it runs on this computer.
-    fn files(&self) -> Option<(HostAgentRun, AntigravityRun)> {
-        let run = (self.run)
-            .filter(|run| self.here && run.provider == AgentReportProvider::Antigravity)?;
-        Some((run, antigravity_run(run, true)?))
-    }
 }
 
 /// The screen of the Agent in one terminal, read and typed at through the Server's own paths.
@@ -221,10 +213,24 @@ struct HostTerminal<'a> {
     /// Until when it waits for that; none where a person's typing ends the intent.
     patience: Option<Instant>,
     /// The run whose files tell which conversation it has open, for an intent that leaves it or
-    /// goes into it.
-    probe: Option<RunProbe>,
+    /// goes into it, and the machine they are on.
+    probe: Option<(WorkbenchPlacement, RunProbe)>,
+    /// How long that machine may take to say so.
+    within: Duration,
     /// When the current step has had its time.
     deadline: Instant,
+}
+
+impl HostTerminal<'_> {
+    /// Which conversation agy has open now, for a script that takes it to `wanted`, and whether the
+    /// person deleted that one, or without it the open one.
+    fn opened(&self, wanted: Option<&str>) -> (Open, bool) {
+        let Some((machine, probe)) = &self.probe else {
+            return (Open::Untold, false);
+        };
+        let files = &self.screen.service.agent_files;
+        files.open(machine, probe, wanted, self.within)
+    }
 }
 
 impl Terminal for HostTerminal<'_> {
@@ -261,22 +267,7 @@ impl Terminal for HostTerminal<'_> {
     }
 
     fn open(&mut self, wanted: Option<&str>) -> Open {
-        let Some(probe) = &self.probe else {
-            return Open::Untold;
-        };
-        let Ok(open) = antigravity_open(probe) else {
-            return Open::Untold;
-        };
-        // The run holds the lock of its conversation, or is known to share this one.
-        let told = open.as_ref().is_some_and(|open| {
-            !open.shared || wanted == Some(open.conversation.conversation_id.as_str())
-        });
-        if !told && wanted.is_some_and(|wanted| antigravity_taken(wanted, &probe.others)) {
-            return Open::Beside;
-        }
-        open.map_or(Open::Nothing, |open| {
-            Open::Conversation(open.conversation.conversation_id)
-        })
+        self.opened(wanted).0
     }
 
     fn pause(&mut self) -> bool {
@@ -627,8 +618,8 @@ impl LocalTerminalService {
             return Err(Failure::BindingChanged);
         }
         let (generation, identity) = shown.physical.ok_or(Failure::Unavailable)?;
-        let here = coordinator.presentation_machine(presentation_id.as_str())
-            == Some(WorkbenchPlacement::Local);
+        let machine = (coordinator.presentation_machine(presentation_id.as_str()))
+            .ok_or(Failure::Unavailable)?;
         let physical = TerminalAgentBinding {
             binding: binding.clone(),
             worker_generation: generation,
@@ -656,9 +647,18 @@ impl LocalTerminalService {
             target,
             physical,
             handle,
-            here,
+            machine,
             run,
         })
+    }
+
+    /// The Antigravity run at `place` and what its own files say of it, which another machine is waited
+    /// for up to `within`.
+    fn interface_files(&self, place: &Place, within: Duration) -> Option<(HostAgentRun, RunFiles)> {
+        let run = (place.run).filter(|run| run.provider == AgentReportProvider::Antigravity)?;
+        let (agent, anchor) = (Agent::Antigravity, run.anchor());
+        let files = (self.agent_files).run_within(&place.machine, agent, anchor, within)?;
+        Some((run, files))
     }
 
     fn act_on_agent_interface(
@@ -761,7 +761,9 @@ impl LocalTerminalService {
             .agent_interfaces
             .recognizers()
             .ok_or(Failure::Unavailable)?;
-        let (agent, files) = place.files().unzip();
+        // Only a person waits for another machine: who acts for none holds up other terminals.
+        let within = patience.map_or(Duration::ZERO, |_| MACHINE_TIME);
+        let (agent, files) = self.interface_files(&place, within).unzip();
         let switches_to = match &intent {
             Intent::Mode { mode } => Some(*mode),
             _ => None,
@@ -769,8 +771,6 @@ impl LocalTerminalService {
         // A message leaves agy in its mode and at its model, unless it runs a command.
         let message = matches!(&intent, Intent::Send { text } if !text.trim_start().starts_with('/'))
             || intent == Intent::SkipSurvey;
-        let deleted = matches!(&intent, Intent::Resume { conversation }
-            if place.here && antigravity_deleted(conversation));
         let mut script = Script::new(intent, room.clone());
         let terminal_id = place.target.target.terminal_id.as_bytes();
         let Some(claim) = self.agent_interfaces.claim(terminal_id, CLAIM_TIME) else {
@@ -780,13 +780,9 @@ impl LocalTerminalService {
         if switches_to.is_some() && !files.as_ref().is_some_and(|files| files.cycles_modes) {
             return Ok(Acted::stopped(script.stopped(Stop::Unsupported)));
         }
-        if deleted {
-            return Ok(Acted::stopped(script.stopped(Stop::NoEffect)));
-        }
         let probe = || {
             let coordinator = self.coordinator.lock().ok()?;
-            let (machine, probe) = coordinator.conversation_probe(presentation_id).ok()?;
-            (machine == WorkbenchPlacement::Local).then_some(probe)
+            coordinator.conversation_probe(presentation_id).ok()
         };
         let mut terminal = HostTerminal {
             screen: AgentScreen {
@@ -799,13 +795,21 @@ impl LocalTerminalService {
             began,
             patience,
             probe: (script.moves() || script.enters()).then(probe).flatten(),
-            deadline: Instant::now() + STEP_TIME,
+            within,
+            deadline: began,
         };
-        let version = files.as_ref().map(|files| &files.version);
+        if script
+            .wanted()
+            .is_some_and(|wanted| terminal.opened(Some(wanted)).1)
+        {
+            return Ok(Acted::stopped(script.stopped(Stop::NoEffect)));
+        }
+        let version = files.as_ref().map(|files| &files.release);
         // What a person types shows on the screen before the next key is decided, so a script sees
         // only a changed screen.
         let surfaces = &self.agent_interfaces.surfaces;
         let run = |script: &mut Script, terminal: &mut HostTerminal<'_>| {
+            terminal.deadline = Instant::now() + STEP_TIME;
             if surfaces.edits_like_vim(terminal_id) {
                 script.expect_vim();
             }
@@ -822,9 +826,7 @@ impl LocalTerminalService {
             }
         };
         let mut displaced = Vec::new();
-        if script.enters()
-            && matches!(terminal.open(None), Open::Conversation(id) if antigravity_deleted(&id))
-        {
+        if script.enters() && terminal.opened(None).1 {
             let mut other = Script::new(Intent::NewConversation, room);
             let outcome = run(&mut other, &mut terminal);
             displaced.extend_from_slice(other.displaced());
@@ -835,13 +837,12 @@ impl LocalTerminalService {
                     answer: None,
                 });
             }
-            terminal.deadline = Instant::now() + STEP_TIME;
         }
         let outcome = run(&mut script, &mut terminal);
         if outcome == Outcome::Confirmed
             && let Some(wanted) = script.wanted()
             && matches!(terminal.open(Some(wanted)), Open::Beside | Open::Nothing)
-            && let Some(probe) = &terminal.probe
+            && let Some((_, probe)) = &terminal.probe
             && let Ok(mut coordinator) = self.coordinator.lock()
         {
             // Another agy had it open first, and none of this one's files will tell that it is in it.

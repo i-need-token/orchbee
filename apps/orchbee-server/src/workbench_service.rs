@@ -1580,16 +1580,9 @@ impl WorkbenchClientConnection<'_> {
             // records, as the conversation stream does.
             self.interfaces.answer(
                 &request.request_id,
-                presentation,
+                (&request.session_id, presentation),
                 self.service.policy.create_terminal,
-                |held| {
-                    self.service.terminals.locate_agent_interface(
-                        &request.session_id,
-                        presentation,
-                        held,
-                    )
-                },
-                || self.service.terminals.agent_open_conversation(presentation),
+                &self.service.terminals,
                 || self.conversations.shown(presentation),
             )
         };

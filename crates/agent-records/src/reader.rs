@@ -3,11 +3,19 @@
 //! nothing once nobody has asked about it for a while.
 
 use crate::{
-    Answer, Location, Question, antigravity_taken, locate, locate_known, records::RecordMemory,
+    Answer, Location, OpenConversation, Question, RunProbe, SideExchange,
+    antigravity::{
+        run_files::{RunReader, run_starting},
+        written::AnswerReader,
+    },
+    antigravity_open, antigravity_opened, antigravity_taken,
+    conversations::SideReader,
+    locate, locate_known,
+    records::RecordMemory,
 };
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPlace,
-    AgentConversationPresence as Presence,
+    AgentConversationPresence as Presence, AgentConversationProvider,
 };
 use std::{
     collections::HashMap,
@@ -16,8 +24,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How long what is kept of a subject outlasts the last question about it.
-const KEPT: Duration = Duration::from_secs(60);
+/// How long the conversation a run has open is taken for the open one, while its record does not hold
+/// the side question looked for.
+const RELOCATE_AFTER: Duration = Duration::from_secs(1);
+/// How long where a record was read last is kept, which spares reading the whole again who asks after
+/// a pause.
+const PLACES_KEPT: Duration = Duration::from_secs(60);
 
 /// Reads the files of the Agents of one home folder.
 #[derive(Debug, Default)]
@@ -31,13 +43,47 @@ pub struct Reader {
 #[derive(Debug)]
 struct Kept {
     asked: Instant,
+    /// How long it stays after that.
+    stays: Duration,
     memory: Arc<Mutex<Memory>>,
 }
 
-/// What spares reading the same again.
+/// What spares reading the same again. Each subject uses the one part that its question is about.
 #[derive(Debug, Default)]
 struct Memory {
     records: RecordMemory,
+    run: RunReader,
+    written: AnswerReader,
+    side: Side,
+}
+
+/// The side question beside the conversation a run has open.
+#[derive(Debug, Default)]
+struct Side {
+    /// When that conversation was looked for last, and which it was, if any. A side question asked
+    /// before the first message opens one that has no record of its own.
+    open: Option<(Instant, Option<String>)>,
+    reader: SideReader,
+}
+
+impl Side {
+    /// The question the screen of the run `probe` shows as `shown`, as the record holds it.
+    fn read(&mut self, home: &Path, probe: &RunProbe, shown: &str) -> Option<SideExchange> {
+        let known = self.asked(home, shown);
+        let stands = |(looked, _): &(Instant, Option<String>)| looked.elapsed() < RELOCATE_AFTER;
+        if known.is_some() || self.open.as_ref().is_some_and(stands) {
+            return known;
+        }
+        let open = antigravity_open(home, probe).ok().flatten();
+        let open = open.map(|open| open.conversation.conversation_id);
+        self.open = Some((Instant::now(), open));
+        self.asked(home, shown)
+    }
+
+    fn asked(&mut self, home: &Path, shown: &str) -> Option<SideExchange> {
+        let open = self.open.as_ref()?.1.as_deref()?;
+        (self.reader.read(home, open)).filter(|exchange| exchange.asks(shown))
+    }
 }
 
 impl Reader {
@@ -56,9 +102,14 @@ impl Reader {
         let Some(home) = &self.home else {
             return nothing(question);
         };
-        let memory = self.memory(question.subject());
+        let memory = self.memory(question);
         let mut memory = memory.lock().unwrap_or_else(PoisonError::into_inner);
         answer(home, question, &mut memory)
+    }
+
+    /// Forgets what nobody has asked about for a while, as each answer does too.
+    pub fn settle(&self) {
+        settle(&mut self.kept.lock().unwrap_or_else(PoisonError::into_inner));
     }
 
     /// Forgets everything, as once nobody asks any more.
@@ -69,17 +120,25 @@ impl Reader {
             .clear();
     }
 
-    fn memory(&self, subject: String) -> Arc<Mutex<Memory>> {
-        let now = Instant::now();
+    fn memory(&self, question: &Question) -> Arc<Mutex<Memory>> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|_, kept| now.saturating_duration_since(kept.asked) < KEPT);
-        let kept = kept.entry(subject).or_insert_with(|| Kept {
-            asked: now,
+        settle(&mut kept);
+        let kept = kept.entry(question.subject()).or_insert_with(|| Kept {
+            asked: Instant::now(),
+            // Only what was read of a side question holds any words of it.
+            stays: match question {
+                Question::Side { .. } => question.outlasts(),
+                _ => PLACES_KEPT,
+            },
             memory: Arc::default(),
         });
-        kept.asked = now;
+        kept.asked = Instant::now();
         Arc::clone(&kept.memory)
     }
+}
+
+fn settle(kept: &mut HashMap<String, Kept>) {
+    kept.retain(|_, kept| kept.asked.elapsed() < kept.stays);
 }
 
 fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
@@ -108,11 +167,32 @@ fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
                 &mut memory.records,
             ),
         },
+        Question::Run {
+            agent,
+            anchor,
+            patient,
+        } => Answer::Run {
+            starting: run_starting(*anchor),
+            files: memory.run.read(home, *agent, *anchor, *patient),
+        },
+        Question::Open { probe, wanted } => {
+            let (open, deleted) = antigravity_opened(home, probe, wanted.as_deref());
+            Answer::Open { open, deleted }
+        }
+        // What cannot be read this time is read the next.
+        Question::Written { conversation } => Answer::Written {
+            answer: (conversation.provider == AgentConversationProvider::Antigravity)
+                .then(|| memory.written.read(home, &conversation.conversation_id))
+                .and_then(|read| read.ok().flatten()),
+        },
+        Question::Side { probe, shown } => Answer::Side {
+            exchange: memory.side.read(home, probe, shown),
+        },
     }
 }
 
 /// The answer to `question` where there is no file.
-const fn nothing(question: &Question) -> Answer {
+fn nothing(question: &Question) -> Answer {
     match question {
         Question::Record { .. } => Answer::Record {
             location: Location {
@@ -124,5 +204,15 @@ const fn nothing(question: &Question) -> Answer {
             },
         },
         Question::Known { .. } => Answer::Known { conversation: None },
+        Question::Run { anchor, .. } => Answer::Run {
+            starting: run_starting(*anchor),
+            files: None,
+        },
+        Question::Open { .. } => Answer::Open {
+            open: OpenConversation::Untold,
+            deleted: false,
+        },
+        Question::Written { .. } => Answer::Written { answer: None },
+        Question::Side { .. } => Answer::Side { exchange: None },
     }
 }

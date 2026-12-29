@@ -20,6 +20,8 @@ mod way;
 
 use std::num::NonZeroU8;
 
+/// Which conversation agy has open, as the files of its run tell. No screen shows it.
+pub(crate) use orchbee_agent_records::OpenConversation as Open;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface, requests_in_part};
@@ -170,19 +172,6 @@ pub(crate) enum Room {
     /// the box, or agy's queue, to hold them: one of them that the box holds in a way that cannot
     /// be read back is told by it.
     Make { known: Vec<String> },
-}
-
-/// Which conversation agy has open, as the files of its run tell. No screen shows it.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Open {
-    /// None: agy opens the first one with its first message.
-    Nothing,
-    Conversation(String),
-    /// None that its files name, while another agy holds the one the script asks for: agy's files
-    /// tell a conversation only of the first that opens it.
-    Beside,
-    /// The files do not tell, or name several while agy goes from one to another.
-    Untold,
 }
 
 /// A key the Host's gate knows, once or several times in one input, or a paste.

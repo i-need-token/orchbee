@@ -3,12 +3,12 @@
 //! what the Agent's files say of it is read outside it, for a terminal of another machine as that
 //! machine told last.
 
-use super::LocalTerminalService;
+use super::{InterfaceStream, LocalTerminalService};
 use crate::{
     agent_files::Unsaid,
     session_coordinator::{ConversationAgent, comes_back, conversation_name},
 };
-use orchbee_agent_records::Location;
+use orchbee_agent_records::{Location, RunProbe, SideExchange, WrittenAnswer};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationName,
     AgentConversationPlace, AgentConversationPresence as Presence, TerminalPresentationId,
@@ -74,25 +74,34 @@ impl LocalTerminalService {
             .is_ok_and(|coordinator| coordinator.agent_exited(presentation.as_str()))
     }
 
-    /// The conversation the Agent in `presentation`'s terminal has open, which may have no record
-    /// yet. None for an Agent whose open conversation this build does not read, and before one is.
-    pub(crate) fn agent_open_conversation(
+    /// The run of the Agent in `presentation`'s terminal and the machine it is on, for who asks what
+    /// its files say.
+    pub(crate) fn agent_run(
         &self,
         presentation: &TerminalPresentationId,
-    ) -> Option<String> {
-        let probe = self
-            .coordinator
-            .lock()
-            .ok()?
-            .conversation_probe(presentation);
-        let (machine, probe) = probe.ok()?;
-        if machine != WorkbenchPlacement::Local {
-            return None;
-        }
-        crate::session_coordinator::antigravity_open(&probe)
-            .ok()
-            .flatten()
-            .map(|open| open.conversation.conversation_id)
+    ) -> Option<(WorkbenchPlacement, RunProbe)> {
+        let coordinator = self.coordinator.lock().ok()?;
+        coordinator.conversation_probe(presentation).ok()
+    }
+
+    /// The question that the screen of the run `probe` on `machine` shows as `shown` beside the
+    /// conversation it has open, which may have no record yet, as the Agent's record holds it.
+    pub(crate) fn agent_side_question(
+        &self,
+        (machine, probe): &(WorkbenchPlacement, RunProbe),
+        shown: &str,
+    ) -> Option<SideExchange> {
+        self.agent_files.side(machine, probe, shown)
+    }
+
+    /// The answer the Agent in the terminal of `stream` writes now in `conversation`; none while it
+    /// writes none, and where its files cannot be read this time.
+    pub(crate) fn agent_written_answer(
+        &self,
+        stream: &InterfaceStream,
+        conversation: &AgentConversationName,
+    ) -> Option<WrittenAnswer> {
+        self.agent_files.written(stream.machine()?, conversation)
     }
 
     /// The record of the conversation the Agent in `presentation`'s terminal is in, comes back to or

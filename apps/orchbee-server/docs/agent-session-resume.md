@@ -611,11 +611,12 @@ stopping Server refuses the handover, and the final capture carries the referenc
   restoration order. Deliveries are at least 250 ms apart.
 - **Readiness.** Each candidate's attempt has a 10-second deadline from its start. The driver reads
   the terminal every 250 ms through the process observer's on-demand lane, which keeps every
-  temporary viewer serialized with the periodic samples: one fresh frame for the shell's report and
-  reported directory, then one process sample, whose root directory stands in when the shell
-  reports none. Every wait, a refused send's included, sleeps on the driver's own thread, which
-  holds no lock and no shared channel, so neither the Server's dispatch, the Worker channel nor
-  anyone's typing waits for it; stop wakes it.
+  temporary viewer serialized with the periodic samples, or on another machine in
+  [one request beside them](agent-report-model.md#periodic-windows-sampling-owner): one fresh frame
+  for the shell's report and reported directory, then one process sample, whose root directory
+  stands in when the shell reports none. Every wait, a refused send's included, sleeps on the
+  driver's own thread, which holds no lock and no shared channel, so neither the Server's dispatch,
+  the Worker channel nor anyone's typing waits for it; stop wakes it.
 - **Not viewed.** A Panel no Client viewed resumes at its current geometry, 80x24 if no Client sized
   it. The Agent redraws its live region at the next resize; transcript already printed stays
   wrapped.

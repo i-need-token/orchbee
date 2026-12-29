@@ -52,7 +52,8 @@ impl Selected {
         self.created
     }
 
-    pub(super) fn anchor(self) -> RunAnchor {
+    /// The run's own process, as the clock of its machine dates it.
+    pub(crate) fn anchor(self) -> RunAnchor {
         RunAnchor {
             pid: self.pid,
             created: self.created,

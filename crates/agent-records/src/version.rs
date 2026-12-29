@@ -1,9 +1,11 @@
 //! Dotted numeric versions, as an Agent's files name its release and screen rules name theirs.
 
+use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 
 /// A version of numbers with dots between them, in which zeros at the end mean nothing.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Version(Vec<u64>);
 
 impl Version {
@@ -36,6 +38,20 @@ impl Version {
         let zeros = std::iter::repeat_n(0, 3_usize.saturating_sub(self.0.len()));
         let numbers: Vec<_> = named.chain(zeros).map(|part| part.to_string()).collect();
         numbers.join(".")
+    }
+}
+
+impl TryFrom<String> for Version {
+    type Error = &'static str;
+
+    fn try_from(spelled: String) -> Result<Self, Self::Error> {
+        Self::parse(&spelled).ok_or("not a dotted numeric version")
+    }
+}
+
+impl From<Version> for String {
+    fn from(version: Version) -> Self {
+        version.release()
     }
 }
 

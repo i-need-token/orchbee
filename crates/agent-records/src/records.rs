@@ -96,9 +96,24 @@ pub struct Location {
     pub recorded: bool,
 }
 
+/// Which conversation a run has open, as the files of its Agent tell who takes it to another one or
+/// types for the open one. No screen shows it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenConversation {
+    /// None: the Agent opens the first one with its first message.
+    Nothing,
+    Conversation(String),
+    /// None that its files name, while another run holds the one it is to be taken to: the files tell
+    /// a conversation only of the first that opens it.
+    Beside,
+    /// The files do not tell, or name several while the Agent goes from one to another.
+    Untold,
+}
+
 /// What is kept between two locations for one who asks again.
 #[derive(Debug, Default)]
-pub struct RecordMemory {
+pub(crate) struct RecordMemory {
     codex: codex::Headers,
     forks: Forks,
     let_go: LetGo,
@@ -530,6 +545,33 @@ pub fn antigravity_open(home: &Path, probe: &RunProbe) -> Result<Option<Found>, 
     }
 }
 
+/// Which conversation the Antigravity run `probe` has open for who takes it to `wanted`, and whether
+/// the person deleted that one, or without it the open one.
+pub(crate) fn antigravity_opened(
+    home: &Path,
+    probe: &RunProbe,
+    wanted: Option<&str>,
+) -> (OpenConversation, bool) {
+    let open = antigravity_open(home, probe).map_or(OpenConversation::Untold, |open| {
+        // The run holds the lock of its conversation, or is known to share this one.
+        let told = open.as_ref().is_some_and(|open| {
+            !open.shared || wanted == Some(open.conversation.conversation_id.as_str())
+        });
+        if !told && wanted.is_some_and(|wanted| antigravity_taken(home, wanted, &probe.others)) {
+            return OpenConversation::Beside;
+        }
+        open.map_or(OpenConversation::Nothing, |open| {
+            OpenConversation::Conversation(open.conversation.conversation_id)
+        })
+    });
+    let deleted = match (&open, wanted) {
+        (_, Some(id)) => antigravity_deleted(home, id),
+        (OpenConversation::Conversation(id), None) => antigravity_deleted(home, id),
+        _ => false,
+    };
+    (open, deleted)
+}
+
 /// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
 /// only one of the runs `among` counts.
 #[must_use]
@@ -538,8 +580,7 @@ pub fn antigravity_taken(home: &Path, id: &str, among: &[RunAnchor]) -> bool {
 }
 
 /// Whether the person deleted the Antigravity conversation `id`.
-#[must_use]
-pub fn antigravity_deleted(home: &Path, id: &str) -> bool {
+fn antigravity_deleted(home: &Path, id: &str) -> bool {
     identity(id) && deleted(&antigravity_root(home), id)
 }
 

@@ -35,7 +35,7 @@ fn stream(surfaces: &Arc<Surfaces>) -> Watch {
         HostTerminalId::from_bytes([9; 16]).unwrap(),
     );
     let physical = (WorkerGeneration::new(NonZeroU64::MIN), identity);
-    surfaces.watch(TERMINAL, physical, true)
+    surfaces.watch(TERMINAL, physical, WorkbenchPlacement::Local)
 }
 
 /// One whose terminal has told that agy plans.

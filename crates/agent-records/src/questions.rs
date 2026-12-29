@@ -5,9 +5,12 @@
 //! computer. A question is about one run or one conversation, and what is told of a conversation's
 //! content goes only to who asked.
 
-use crate::{Agent, Location, RunProbe, run::identity};
+use crate::{
+    Agent, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, SideExchange, WrittenAnswer,
+    run::identity,
+};
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationName, AgentConversationPlace,
+    AgentConversation, AgentConversationName, AgentConversationPlace, agent_written_answer,
 };
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -51,6 +54,24 @@ pub enum Question {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subagent: Option<String>,
     },
+    /// What the own files of the run `anchor` of `agent` say of it. Which log is the run's can take a
+    /// while to find, which an asker who is not `patient` puts off while the run only starts.
+    Run {
+        agent: Agent,
+        anchor: RunAnchor,
+        patient: bool,
+    },
+    /// Which conversation the run of `probe` has open this moment, for who takes it to `wanted`.
+    Open {
+        probe: Box<RunProbe>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wanted: Option<String>,
+    },
+    /// The answer that is being written in `conversation`.
+    Written { conversation: AgentConversationName },
+    /// The question asked beside the conversation that the run of `probe` has open, where that is the
+    /// one its screen shows as `shown`.
+    Side { probe: Box<RunProbe>, shown: String },
 }
 
 /// What is told.
@@ -69,6 +90,30 @@ pub enum Answer {
     Known {
         conversation: Option<AgentConversation>,
     },
+    Run {
+        /// Whether the run started so lately that its files may not say anything of it yet.
+        starting: bool,
+        files: Option<RunFiles>,
+    },
+    Open {
+        open: OpenConversation,
+        /// Whether the person deleted the conversation wanted, or without one the open one.
+        deleted: bool,
+    },
+    /// None while none is being written.
+    Written {
+        answer: Option<WrittenAnswer>,
+    },
+    /// The answer told last goes on after its first `from` bytes, which are all it had, with `text`.
+    /// Only the way between two machines has this one: see [`Answer::since`].
+    Gained {
+        from: usize,
+        text: String,
+    },
+    /// None while no record holds the question.
+    Side {
+        exchange: Option<SideExchange>,
+    },
 }
 
 impl Question {
@@ -77,24 +122,40 @@ impl Question {
     #[must_use]
     pub fn subject(&self) -> String {
         let of = |subagent: &Option<String>| subagent.clone().unwrap_or_default();
+        let run =
+            |agent: Agent, RunAnchor { pid, created }| format!("{} {pid} {created}", agent.id());
         match self {
             Self::Record { probe, subagent } => {
-                let RunProbe { agent, anchor, .. } = &**probe;
-                let run = (agent.id(), anchor.pid, anchor.created);
-                format!("record {} {} {} {}", run.0, run.1, run.2, of(subagent))
+                format!("record {} {}", run(probe.agent, probe.anchor), of(subagent))
             }
             Self::Known {
                 conversation,
                 subagent,
             } => format!("known {} {}", named(conversation), of(subagent)),
+            Self::Run { agent, anchor, .. } => format!("run {}", run(*agent, *anchor)),
+            Self::Open { probe, .. } => format!("open {}", run(probe.agent, probe.anchor)),
+            Self::Written { conversation } => format!("written {}", named(conversation)),
+            Self::Side { probe, .. } => format!("side {}", run(probe.agent, probe.anchor)),
         }
     }
 
     /// How long to wait before the files are looked at again for who goes on asking.
     #[must_use]
     pub const fn pause(&self) -> Duration {
+        Duration::from_millis(match self {
+            Self::Record { .. } | Self::Known { .. } | Self::Open { .. } => 1000,
+            Self::Run { .. } | Self::Side { .. } => 250,
+            Self::Written { .. } => 100,
+        })
+    }
+
+    /// How long what was read for it is kept once nobody asks any more: words of a conversation for no
+    /// longer than two who ask in turn may be apart.
+    #[must_use]
+    pub const fn outlasts(&self) -> Duration {
         match self {
-            Self::Record { .. } | Self::Known { .. } => Duration::from_secs(1),
+            Self::Written { .. } | Self::Side { .. } => Duration::from_secs(1),
+            _ => Duration::from_secs(5),
         }
     }
 }
@@ -132,8 +193,50 @@ impl Answer {
                 let whose = subagent.as_deref().unwrap_or(&asked.conversation_id);
                 (conversation.as_ref()).is_none_or(|known| carried(known, Some(whose)))
             }
-            (Question::Record { .. } | Question::Known { .. }, _) => false,
+            (Question::Open { .. }, Self::Open { open, .. }) => match open {
+                OpenConversation::Conversation(id) => identity(id),
+                _ => true,
+            },
+            (Question::Written { .. }, Self::Written { answer }) => {
+                (answer.as_ref()).is_none_or(|answer| agent_written_answer(&answer.text))
+            }
+            (Question::Run { .. }, Self::Run { .. })
+            | (Question::Side { .. }, Self::Side { .. }) => true,
+            _ => false,
         }
+    }
+
+    /// What tells it to who was told `last` of the same before, shorter than it is itself: what an
+    /// answer under way gained since. None where it is told whole.
+    #[must_use]
+    pub fn since(&self, last: Option<&Self>) -> Option<Self> {
+        let (Self::Written { answer: Some(now) }, Some(Self::Written { answer: Some(last) })) =
+            (self, last)
+        else {
+            return None;
+        };
+        let gained = now.text.strip_prefix(last.text.as_str());
+        (gained.filter(|_| now.step == last.step)).map(|gained| Self::Gained {
+            from: last.text.len(),
+            text: gained.to_owned(),
+        })
+    }
+
+    /// The answer it tells to who was told `last` before; none where it goes on from another one.
+    #[must_use]
+    pub fn onto(self, last: Option<&Self>) -> Option<Self> {
+        let Self::Gained { from, text } = self else {
+            return Some(self);
+        };
+        let Some(Self::Written { answer: Some(last) }) = last else {
+            return None;
+        };
+        (last.text.len() == from).then(|| Self::Written {
+            answer: Some(WrittenAnswer {
+                step: last.step,
+                text: format!("{}{text}", last.text),
+            }),
+        })
     }
 }
 

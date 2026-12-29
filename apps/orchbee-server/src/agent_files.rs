@@ -2,14 +2,18 @@
 //! on. For this computer it is read on the asking thread. For another machine its `orchbee-files`
 //! process reads it, and who may not wait takes what was heard last: the first question about a run
 //! or a conversation has the machine asked, which then tells each change by itself for as long as
-//! somebody goes on asking here. Questions about the same are one ask.
+//! somebody goes on asking here. Questions about the same are one ask. Who acts for a person has the
+//! machine asked once, for how it is this moment, and waits for that no longer than it says.
 //!
 //! A machine that does not serve is asked nothing, and what was heard of it last stands until it
 //! serves again; one whose process fails is asked again after ever longer pauses. What is heard is
 //! never logged or stored, and goes from memory soon after nobody asks for it any more.
 
 use crate::file_bar::{FileBars, Heard, Hears};
-use orchbee_agent_records::{Answer, Ask, Location, Question, Reader, RunProbe};
+use orchbee_agent_records::{
+    Agent, Answer, Ask, Location, OpenConversation, Question, Reader, RunAnchor, RunFiles,
+    RunProbe, SideExchange, WrittenAnswer,
+};
 use orchbee_files_protocol::CallId;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence, AgentConversationName, AgentConversationPresence,
@@ -18,7 +22,10 @@ use orchbee_workbench_protocol::{
 use std::{
     collections::BTreeMap,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak},
+    sync::{
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak,
+        mpsc::{self, RecvTimeoutError},
+    },
     time::{Duration, Instant},
 };
 
@@ -30,8 +37,6 @@ const LASTS: Duration = Duration::from_secs(60);
 /// How long a machine may take for the first answer. One that has to start its process for it needs
 /// most of that.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
-/// How long an ask goes on once nobody asks here any more.
-const WANTED: Duration = Duration::from_secs(5);
 /// How soon a machine that does not serve is asked again.
 const AWAY: Duration = Duration::from_secs(1);
 /// The longest pause before a machine that failed is asked again.
@@ -81,6 +86,14 @@ impl From<Unsaid> for AgentConversationAbsence {
     }
 }
 
+/// What is known of a run by its own files.
+#[derive(Debug, Default)]
+pub(crate) struct KnownRun {
+    /// Whether it started only a moment ago; none while its machine has yet to say.
+    pub(crate) starting: Option<bool>,
+    pub(crate) files: Option<RunFiles>,
+}
+
 /// Something on a machine that is asked about.
 type Key = (WorkbenchPlacement, String);
 
@@ -105,8 +118,11 @@ struct There {
 struct Subject {
     /// What was heard last, and the question that it answers.
     heard: Option<(Question, Answer)>,
-    /// When somebody last asked here.
+    /// How often something was heard.
+    changes: u64,
+    /// When somebody last asked here, and how long an ask goes on after that.
     wanted: Instant,
+    stays: Duration,
     open: Option<Open>,
     failures: u32,
     /// When the machine may be asked next.
@@ -124,10 +140,12 @@ struct Open {
 }
 
 impl Subject {
-    const fn new(now: Instant) -> Self {
+    const fn new(question: &Question, now: Instant) -> Self {
         Self {
             heard: None,
+            changes: 0,
             wanted: now,
+            stays: question.outlasts(),
             open: None,
             failures: 0,
             again: now,
@@ -217,11 +235,138 @@ impl AgentFiles {
         }
     }
 
-    /// Ends the asks nobody wants any more at `now` and forgets what was heard of them.
+    /// What the own files of the run `anchor` of `agent` on `machine` say of it by now.
+    pub(crate) fn run(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        agent: Agent,
+        anchor: RunAnchor,
+    ) -> KnownRun {
+        let question = Question::Run {
+            agent,
+            anchor,
+            // Another machine looks for them on a thread that nobody waits for.
+            patient: *machine != WorkbenchPlacement::Local,
+        };
+        match self.kept(machine, question, Instant::now()) {
+            Ok((_, Answer::Run { starting, files })) => KnownRun {
+                starting: Some(starting),
+                files,
+            },
+            _ => KnownRun::default(),
+        }
+    }
+
+    /// How often `machine` has told something of that run by now, which this asks for too: what was
+    /// made of [`Self::run`] before is made anew once it told more. This computer's files are read
+    /// only when they are asked about, so it is always zero for them.
+    pub(crate) fn run_changes(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        agent: Agent,
+        anchor: RunAnchor,
+    ) -> u64 {
+        if *machine == WorkbenchPlacement::Local {
+            return 0;
+        }
+        let question = Question::Run {
+            agent,
+            anchor,
+            patient: true,
+        };
+        let key = (machine.clone(), question.subject());
+        let _known = self.kept(machine, question, Instant::now());
+        (self.lock().subjects.get(&key)).map_or(0, |subject| subject.changes)
+    }
+
+    /// [`Self::run`] for an action, which waits up to `within` for a machine that has yet to say.
+    pub(crate) fn run_within(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        agent: Agent,
+        anchor: RunAnchor,
+        within: Duration,
+    ) -> Option<RunFiles> {
+        if *machine != WorkbenchPlacement::Local
+            && let KnownRun {
+                files: Some(files), ..
+            } = self.run(machine, agent, anchor)
+        {
+            return Some(files);
+        }
+        let question = Question::Run {
+            agent,
+            anchor,
+            patient: true,
+        };
+        match self.asked(machine, question, within) {
+            Ok(Answer::Run { files, .. }) => files,
+            _ => None,
+        }
+    }
+
+    /// Which conversation the run of `probe` on `machine` has open this moment, for an action that takes
+    /// it to `wanted`, and whether the person deleted that one, or without it the open one. The files
+    /// do not tell where the machine does not say within `within`.
+    pub(crate) fn open(
+        &self,
+        machine: &WorkbenchPlacement,
+        probe: &RunProbe,
+        wanted: Option<&str>,
+        within: Duration,
+    ) -> (OpenConversation, bool) {
+        let question = Question::Open {
+            probe: Box::new(probe.clone()),
+            wanted: wanted.map(str::to_owned),
+        };
+        match self.asked(machine, question, within) {
+            Ok(Answer::Open { open, deleted }) => (open, deleted),
+            _ => (OpenConversation::Untold, false),
+        }
+    }
+
+    /// The answer that is being written in `conversation` on `machine` now, as far as it was heard.
+    pub(crate) fn written(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        conversation: &AgentConversationName,
+    ) -> Option<WrittenAnswer> {
+        let question = Question::Written {
+            conversation: conversation.clone(),
+        };
+        match self.kept(machine, question, Instant::now()) {
+            Ok((_, Answer::Written { answer })) => answer,
+            _ => None,
+        }
+    }
+
+    /// The question that the screen of the run `probe` on `machine` shows as `shown` beside the
+    /// conversation it has open, as the Agent's record holds it, as far as it was heard.
+    pub(crate) fn side(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        probe: &RunProbe,
+        shown: &str,
+    ) -> Option<SideExchange> {
+        let question = Question::Side {
+            probe: Box::new(probe.clone()),
+            shown: shown.to_owned(),
+        };
+        match self.kept(machine, question, Instant::now()) {
+            Ok((Question::Side { shown: asked, .. }, Answer::Side { exchange })) => {
+                exchange.filter(|_| asked == shown)
+            }
+            _ => None,
+        }
+    }
+
+    /// Ends the asks nobody wants any more at `now` and forgets what was heard of them, and what was
+    /// read here for who asks no more.
     pub(crate) fn settle(&self, now: Instant) {
+        self.here.settle();
         let mut over = Vec::new();
         self.lock().subjects.retain(|(machine, _), subject| {
-            let wanted = now.saturating_duration_since(subject.wanted) < WANTED;
+            let wanted = now.saturating_duration_since(subject.wanted) < subject.stays;
             if !wanted && let Some(call) = subject.open.as_ref().and_then(|open| open.call) {
                 over.push((machine.clone(), call));
             }
@@ -253,7 +398,7 @@ impl AgentFiles {
             let unread = there.unread.get(machine).copied();
             let subject = (there.subjects)
                 .entry(key.clone())
-                .or_insert_with(|| Subject::new(now));
+                .or_insert_with(|| Subject::new(&question, now));
             subject.wanted = now;
             let over = subject.over(&question, now);
             let due = now >= unread.map_or(subject.again, |again| again.max(subject.again));
@@ -284,6 +429,42 @@ impl AgentFiles {
             self.ask(key, id, question);
         }
         known
+    }
+
+    /// What the files on `machine` say to `question` this moment, which another machine is waited for no
+    /// longer than `within`: with no time at all it is not even asked. Call it with no lock held, on a
+    /// thread that serves nobody else meanwhile.
+    fn asked(
+        &self,
+        machine: &WorkbenchPlacement,
+        question: Question,
+        within: Duration,
+    ) -> Result<Answer, Unsaid> {
+        if *machine == WorkbenchPlacement::Local {
+            return Ok(self.here.answer(&question));
+        }
+        let exchange = (self.exchange.get())
+            .filter(|_| !within.is_zero())
+            .ok_or(Unsaid::Yet)?;
+        let ask = Ask { question, lasts: 0 };
+        let json = serde_json::to_vec(&ask).unwrap_or_default();
+        let (tells, told) = mpsc::channel();
+        // Dropped as the ask is over, which ends the wait for one that is lost.
+        let hears: Arc<Hears> = Arc::new(move |heard| {
+            let _waits_no_more = tells.send(heard);
+        });
+        let call = exchange.ask(machine, json, hears).ok_or(Unsaid::Yet)?;
+        match told.recv_timeout(within) {
+            Ok(Heard::Parts(json)) => (serde_json::from_slice::<Answer>(&json).ok())
+                .filter(|answer| answer.answers(&ask.question))
+                .ok_or(Unsaid::Failed),
+            Ok(Heard::Absent) => Err(Unsaid::Unread),
+            Ok(Heard::Run(_)) | Err(RecvTimeoutError::Disconnected) => Err(Unsaid::Failed),
+            Err(RecvTimeoutError::Timeout) => {
+                self.end(machine, call);
+                Err(Unsaid::Yet)
+            }
+        }
     }
 
     /// Puts `question` to the machine of `key` as the ask `id`.
@@ -355,8 +536,7 @@ impl Listener {
             return;
         };
         let answer = match heard {
-            Heard::Parts(json) => (serde_json::from_slice::<Answer>(&json).ok())
-                .filter(|answer| answer.answers(&self.question)),
+            Heard::Parts(json) => serde_json::from_slice::<Answer>(&json).ok(),
             Heard::Absent => {
                 let again = Instant::now() + LONGEST_PAUSE;
                 files.lock().unread.insert(self.key.0.clone(), again);
@@ -372,11 +552,17 @@ impl Listener {
         let Some(subject) = there.subjects.get_mut(&self.key) else {
             return;
         };
-        if let Some(open) = &mut subject.open
-            && open.id == self.id
-        {
+        let Some(open) = subject.open.as_mut().filter(|open| open.id == self.id) else {
+            return;
+        };
+        // What the machine leaves out of an answer, it told this ask before.
+        let before = subject.heard.as_ref().filter(|_| open.told);
+        let answer = (answer.onto(before.map(|(_, answer)| answer)))
+            .filter(|answer| answer.answers(&self.question));
+        if let Some(answer) = answer {
             open.told = true;
             subject.failures = 0;
+            subject.changes += 1;
             subject.heard = Some((self.question.clone(), answer));
         }
     }

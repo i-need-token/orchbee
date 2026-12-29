@@ -1665,11 +1665,10 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
         };
         let mut host = Host::new(agy, seed, Trouble::None);
         let opens = seed % 2 == 0;
-        let mut told = if opens {
-            ToldSettings::opening()
-        } else {
-            ToldSettings::default()
-        };
+        let mut told = ToldSettings::default();
+        if opens {
+            told.starts();
+        }
         for step in 0..60 {
             let agy = &mut host.agy;
             let mut switched = step == 0 && opens;

@@ -25,8 +25,8 @@ const SPARE: usize = 2;
 const MAXIMUM_ASKS: usize = 512;
 /// The longest an ask lasts, whatever the Server says.
 const MAXIMUM_LASTS: Duration = Duration::from_secs(60);
-/// How long a thread waits for another ask once there is none.
-const IDLE: Duration = Duration::from_secs(10);
+/// How long a thread waits for another ask once there is none. What was read goes with the last one.
+const IDLE: Duration = Duration::from_secs(5);
 /// While this much waits for the Server to read it, an ask that was told something waits too.
 const BEHIND_BYTES: usize = 256 * 1024;
 
@@ -145,7 +145,9 @@ impl Shared {
                 Follows::Newer
             };
             if ask.told.as_ref() != Some(&answer) {
-                let news = serde_json::to_vec(&answer).unwrap_or_default();
+                let gained = answer.since(ask.told.as_ref());
+                let news = gained.as_ref().unwrap_or(&answer);
+                let news = serde_json::to_vec(news).unwrap_or_default();
                 self.tell(ask.call, &news, follows);
                 ask.told = Some(answer);
             } else if ends {

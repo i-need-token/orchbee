@@ -1775,9 +1775,9 @@ record holds it where that record holds the question the screen shows, else as t
 its `state`, `answering` while the Agent works on the answer and `answered` once it shows it; and the
 `answer` as that record's Markdown, 1 to 65,536 UTF-8 bytes with no control character but tabs and
 line breaks, or null: while the Agent answers, and wherever the Server does not read the answer whole
-from the record, as on another machine, before the record holds it, past that bound, or for a Client
-the `conversation` action denies. The Server reads that record only for a stream of such a Client
-while it stays open, keeps nothing of it and logs none of it.
+from the record, as before the record holds it, past that bound, or for a Client the `conversation`
+action denies. The Server reads that record only for a stream of such a Client while it stays open,
+keeps nothing of it and logs none of it.
 
 The answer carries words from the Agent's screen: the Server answers it only on a stream that stays
 open, only to a Client whose handshake answer lists the `client-server` capability

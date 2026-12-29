@@ -1,7 +1,7 @@
 //! A run's release comes only from the one log that run made or shares with those started in the same
 //! second, when it compacts from what that log says of its model, and its mode key only from bindings
 //! it can have started with.
-use super::{AntigravityRun, read};
+use super::{Known, read};
 use crate::Version;
 use std::{
     fs,
@@ -58,7 +58,7 @@ impl Home {
     }
 
     /// The files of the process `PID` started `later` milliseconds after this home was made.
-    fn run(&self, later: i64) -> Option<AntigravityRun> {
+    fn run(&self, later: i64) -> Option<Known> {
         let started = self.started.saturating_add_signed(later);
         read(&self.path, PID, started, |_| false)
     }
@@ -66,7 +66,7 @@ impl Home {
     /// The release of the process `PID`, which has the logs `open` open.
     fn holding(&self, open: &[&str]) -> Option<Version> {
         let holds = |log: &Path| open.iter().any(|name| log.ends_with(name));
-        read(&self.path, PID, self.started, holds).map(|run| run.version)
+        read(&self.path, PID, self.started, holds).map(|run| run.release)
     }
 }
 
@@ -90,7 +90,7 @@ impl Drop for Home {
 #[test]
 fn a_release_comes_only_from_the_one_log_its_run_made() {
     let home = Home::new();
-    let release = |later| home.run(later).map(|run| run.version);
+    let release = |later| home.run(later).map(|run| run.release);
     home.log("cli-20261217_015015.log", PID + 1);
     assert!(release(0).is_none(), "another process's log");
     home.log("cli-20261217_015016.log", PID);
@@ -124,7 +124,7 @@ fn a_log_may_name_each_of_the_runs_that_share_it() {
     let shared = |other: &str| {
         let heads = head(PID, "1.5.32") + &head(PID + 1, other);
         home.write("log/cli-20261217_015016.log", &heads);
-        home.run(0).map(|run| run.version)
+        home.run(0).map(|run| run.release)
     };
     assert!(shared("1.5.32") == Version::parse("1.5.32"));
     assert!(shared("1.6.1").is_none(), "two releases");
@@ -205,8 +205,11 @@ fn a_run_compacts_as_its_log_says_of_the_model() {
     ]
     .concat();
     home.write(log, &text);
-    let mut compaction = home.run(0).unwrap().compaction.unwrap();
-    let mut at = |model: &str| compaction.at(model).map(std::num::NonZeroU32::get);
+    let mut run = home.run(0).unwrap();
+    let mut at = |model: &str| {
+        let compacts = run.files().compaction.unwrap().at(model);
+        compacts.map(std::num::NonZeroU32::get)
+    };
     assert_eq!(at("t/small"), Some(62_464));
     assert_eq!(at("t/small · high"), Some(62_464));
     assert_eq!(at("t/short"), Some(216_000));

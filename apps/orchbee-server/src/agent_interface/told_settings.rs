@@ -35,12 +35,9 @@ pub(crate) struct ToldSettings {
 }
 
 impl ToldSettings {
-    /// For an agy that starts and has drawn nothing yet.
-    pub(crate) fn opening() -> Self {
-        Self {
-            opening: true,
-            ..Self::default()
-        }
+    /// agy started only a moment before it was first seen, and had drawn nothing yet.
+    pub(crate) const fn starts(&mut self) {
+        self.opening = self.mode.is_none();
     }
 
     pub(crate) const fn mode(&self) -> Option<Mode> {

@@ -503,7 +503,7 @@ fn ask_nodes(service: &LocalTerminalService, wake: &Arc<Wake>, schedule: &mut Sc
                 wake.changed.notify_all();
             }
         });
-        let sample = service.ask_node_sample(&target, needs, answered);
+        let sample = service.ask_node_sample(&target, needs, Some(answered));
         node.asked = sample.map(|sample| (key, sample));
     }
     schedule.nodes = nodes;

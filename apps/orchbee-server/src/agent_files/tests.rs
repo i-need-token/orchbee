@@ -4,6 +4,7 @@ use std::{
     fs,
     path::Path,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    thread,
 };
 
 /// A conversation of an Antigravity, as its files name it.
@@ -17,7 +18,7 @@ struct Machine {
     reader: Reader,
     serves: AtomicBool,
     asked: AtomicU64,
-    asks: Mutex<Vec<(CallId, Question, Arc<Hears>)>>,
+    asks: Mutex<Vec<(CallId, Ask, Arc<Hears>)>>,
 }
 
 impl Machine {
@@ -53,13 +54,23 @@ impl Machine {
 
     /// Tells every open ask what the files say now.
     fn tells(&self) {
-        let asks: Vec<_> = (self.asks.lock().unwrap().iter())
-            .map(|(_, question, hears)| (question.clone(), Arc::clone(hears)))
-            .collect();
-        for (question, hears) in asks {
-            let answer = self.reader.answer(&question);
+        self.tell(|question| self.reader.answer(question));
+    }
+
+    /// Tells every open ask `answer`.
+    fn says(&self, answer: &Answer) {
+        self.tell(|_| answer.clone());
+    }
+
+    /// Tells every open ask what `answer` says to it, which ends those for how it is this moment.
+    fn tell(&self, answer: impl Fn(&Question) -> Answer) {
+        let asks = std::mem::take(&mut *self.asks.lock().unwrap());
+        for (_, ask, hears) in &asks {
+            let answer = answer(&ask.question);
             hears(Heard::Parts(serde_json::to_vec(&answer).unwrap()));
         }
+        let lasting = asks.into_iter().filter(|(_, ask, _)| ask.lasts > 0);
+        self.asks.lock().unwrap().extend(lasting);
     }
 
     /// Loses its process, or the way to it.
@@ -75,8 +86,8 @@ impl Exchange for Arc<Machine> {
             return None;
         }
         let call = CallId::new(self.asked.fetch_add(1, Ordering::Relaxed) + 1).unwrap();
-        let Ask { question, .. } = serde_json::from_slice(&ask).unwrap();
-        self.asks.lock().unwrap().push((call, question, hears));
+        let ask = serde_json::from_slice(&ask).unwrap();
+        self.asks.lock().unwrap().push((call, ask, hears));
         Some(call)
     }
 
@@ -101,12 +112,16 @@ fn elsewhere() -> WorkbenchPlacement {
     WorkbenchPlacement::Machine(machine.unwrap())
 }
 
+fn mine() -> AgentConversationName {
+    AgentConversationName {
+        provider: AgentConversationProvider::Antigravity,
+        conversation_id: MINE.to_owned(),
+    }
+}
+
 fn question(subagent: Option<&str>) -> Question {
     Question::Known {
-        conversation: AgentConversationName {
-            provider: AgentConversationProvider::Antigravity,
-            conversation_id: MINE.to_owned(),
-        },
+        conversation: mine(),
         subagent: subagent.map(str::to_owned),
     }
 }
@@ -179,4 +194,100 @@ fn a_machine_whose_process_fails_is_asked_again_ever_later() {
     assert_eq!(kept(now + (FAILURES + 1) * LATER), Err(Unsaid::Failed));
     machine.tells();
     assert_eq!(kept(now), Ok(Answer::Known { conversation: None }));
+}
+
+#[test]
+fn an_answer_under_way_grows_by_what_its_machine_tells_of_it() {
+    let machine = Machine::new();
+    let files = AgentFiles::new(None);
+    files.connect(Box::new(Arc::clone(&machine)));
+    let there = elsewhere();
+    let written = || {
+        let answer = files.written(&there, &mine());
+        answer.map(|answer| (answer.step, answer.text))
+    };
+    let answer = |step, text: &str| Answer::Written {
+        answer: Some(WrittenAnswer {
+            step,
+            text: text.to_owned(),
+        }),
+    };
+
+    assert_eq!(written(), None);
+    machine.says(&answer(7, "Mars is"));
+    machine.says(&Answer::Gained {
+        from: 7,
+        text: " red".to_owned(),
+    });
+    assert_eq!(written(), Some((7, "Mars is red".to_owned())));
+
+    // An ask that comes after it hears the whole again, and never goes on from what another was told.
+    machine.fails();
+    assert_eq!(written(), Some((7, "Mars is red".to_owned())));
+    machine.says(&Answer::Gained {
+        from: 11,
+        text: " and cold".to_owned(),
+    });
+    assert_eq!(written(), Some((7, "Mars is red".to_owned())));
+    machine.says(&answer(7, "Mars is red and dry"));
+    assert_eq!(written(), Some((7, "Mars is red and dry".to_owned())));
+}
+
+#[test]
+fn an_action_waits_for_the_machine_no_longer_than_it_says() {
+    let machine = Machine::new();
+    let files = AgentFiles::new(None);
+    files.connect(Box::new(Arc::clone(&machine)));
+    let there = elsewhere();
+    let anchor = RunAnchor {
+        pid: 7,
+        created: u64::MAX,
+    };
+    let probe = RunProbe {
+        agent: Agent::Antigravity,
+        anchor,
+        processes: vec![anchor],
+        directory: None,
+        named: None,
+        returns: None,
+        found: None,
+        shared_directory: false,
+        others: Vec::new(),
+    };
+    let open = |within| files.open(&there, &probe, Some(MINE), within);
+    let untold = (OpenConversation::Untold, false);
+
+    assert_eq!(open(Duration::ZERO), untold);
+    assert_eq!(machine.asked.load(Ordering::Relaxed), 0, "nobody waits");
+    assert_eq!(open(Duration::from_millis(10)), untold);
+    assert_eq!(machine.asked.load(Ordering::Relaxed), 1);
+    assert_eq!(machine.open(), 0, "an ask nobody waits for any more ends");
+
+    let told = Answer::Open {
+        open: OpenConversation::Conversation(MINE.to_owned()),
+        deleted: true,
+    };
+    let heard = thread::scope(|scope| {
+        let waits = scope.spawn(|| open(LATER));
+        while machine.open() == 0 {
+            thread::yield_now();
+        }
+        machine.says(&told);
+        waits.join().unwrap()
+    });
+    assert_eq!(
+        heard,
+        (OpenConversation::Conversation(MINE.to_owned()), true)
+    );
+
+    // One whose process fails meanwhile keeps nobody waiting either.
+    let lost = thread::scope(|scope| {
+        let waits = scope.spawn(|| open(LATER));
+        while machine.open() == 0 {
+            thread::yield_now();
+        }
+        machine.fails();
+        waits.join().unwrap()
+    });
+    assert_eq!(lost, untold);
 }

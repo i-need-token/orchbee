@@ -65,11 +65,9 @@ mod agent_registration;
 mod agent_resume;
 mod conversation_titles;
 pub(crate) use agent_resume::{
-    AnswerReader, AntigravityCompaction, AntigravityRun, ConversationAgent, ConversationHolder,
-    ConversationTitleReader, FoundConversation, ProcessSourceEntry, RunProbe, SideReader,
-    antigravity_deleted, antigravity_open, antigravity_run, antigravity_starting,
-    antigravity_taken, comes_back, conversation_name, earlier_conversations, qoder_program,
-    read_process_sources, resume_arguments,
+    ConversationAgent, ConversationHolder, ConversationTitleReader, FoundConversation,
+    ProcessSourceEntry, antigravity_open, antigravity_taken, comes_back, conversation_name,
+    earlier_conversations, qoder_program, read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;

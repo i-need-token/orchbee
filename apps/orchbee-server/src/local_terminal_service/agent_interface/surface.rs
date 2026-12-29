@@ -2,13 +2,15 @@
 //! streams. A terminal's screen is read into a surface only while a stream reads that terminal:
 //! the sampler reads it every turn while it changes and less often once it stands still, and the
 //! reading goes with the last stream, but for the mode and the model it told. A reading holds words
-//! the Agent's screen shows, so nothing here is logged.
+//! the Agent's screen shows, so nothing here is logged. What a run's own files say of it, another
+//! machine tells later than the first screen, which is then read anew.
 use std::collections::{BTreeMap, VecDeque};
-use std::num::{NonZeroU16, NonZeroU32};
+use std::num::NonZeroU16;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_agent_records::Agent;
 use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::{
@@ -18,13 +20,11 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
+use crate::agent_files::KnownRun;
 use crate::agent_interface::{
     Capture, Exit, Mode, Reading, Surface, ToldSettings, ended, interface, rows, screen_rows,
 };
-use crate::agent_screen::Version;
-use crate::session_coordinator::{
-    AntigravityCompaction, HostAgentRun, antigravity_run, antigravity_starting,
-};
+use crate::session_coordinator::HostAgentRun;
 use crate::terminal_coordinator::BindingViewerTarget;
 
 #[cfg(test)]
@@ -50,6 +50,9 @@ type Shown = (SessionId, TerminalPresentationId, PresentationBinding);
 #[derive(Default)]
 struct Told {
     run: Option<HostAgentRun>,
+    /// The run had drawn nothing when it was first seen, no key went in since, and its machine has yet
+    /// to say whether it had only started.
+    unsettled: bool,
     settings: ToldSettings,
     exit: Exit,
 }
@@ -62,17 +65,14 @@ pub(in crate::local_terminal_service) struct Surfaces {
     left: Mutex<VecDeque<([u8; 16], Told)>>,
 }
 
-#[derive(Default)]
 struct Watched {
+    /// The machine the terminal runs on, where its Agent's own files are.
+    machine: WorkbenchPlacement,
     /// How many open streams read the terminal.
     readers: usize,
     /// Where one of them found it last.
     shown: Option<Shown>,
     read: Option<Read>,
-    /// Whether the terminal runs on this computer, where its Agent's own files are then.
-    here: bool,
-    /// The run whose files were read, and what they told.
-    files: Option<(HostAgentRun, Option<RunFiles>)>,
     /// What the prompt box last held with no intent under way in the terminal.
     draft: Option<AgentInterfaceDraft>,
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
@@ -84,10 +84,9 @@ struct Watched {
 }
 
 /// How the Server stands with the survey agy shows by itself, which it leaves once.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Survey {
     /// None stands there.
-    #[default]
     Gone,
     /// One stands there that it is to leave.
     Met,
@@ -95,39 +94,43 @@ enum Survey {
     Left,
 }
 
-/// What a run's own files told of it.
-#[derive(Clone)]
-struct RunFiles {
-    release: Version,
-    /// Read again as the run's log grows, for which no other terminal waits.
-    compaction: Option<Arc<Mutex<AntigravityCompaction>>>,
-}
-
-impl RunFiles {
-    /// The tokens past which the run compacts a conversation with `model`, as far as its log tells.
-    fn compacts_at(&self, model: &str) -> Option<NonZeroU32> {
-        let compaction = self.compaction.as_ref()?;
-        let mut compaction = compaction.lock().unwrap_or_else(PoisonError::into_inner);
-        compaction.at(model)
-    }
-}
-
 impl Watched {
+    const fn new(machine: WorkbenchPlacement, told: Told) -> Self {
+        Self {
+            machine,
+            readers: 0,
+            shown: None,
+            read: None,
+            draft: None,
+            vim: false,
+            told,
+            keyed: None,
+            survey: Survey::Gone,
+        }
+    }
+
     /// Takes the next `reading` of `run`, none where its screen is not one of agy's, and tells the
     /// mode and the model there where the screen does not, and that the next Ctrl+C ends it.
-    fn follow(&mut self, run: HostAgentRun, mut reading: Option<&mut Reading>, acting: bool) {
+    /// `starting` says whether it started only a moment ago, once its machine said so.
+    fn follow(
+        &mut self,
+        (run, starting): (HostAgentRun, Option<bool>),
+        mut reading: Option<&mut Reading>,
+        acting: bool,
+    ) {
         if self.told.run != Some(run) {
-            let opens = reading.is_none() && antigravity_starting(run);
-            let (settings, exit) = if opens {
-                (ToldSettings::opening(), Exit::Far)
-            } else {
-                Default::default()
-            };
             self.told = Told {
                 run: Some(run),
-                settings,
-                exit,
+                unsettled: reading.is_none(),
+                ..Told::default()
             };
+        }
+        if let Some(starting) = starting
+            && std::mem::take(&mut self.told.unsettled)
+            && starting
+        {
+            self.told.settings.starts();
+            self.told.exit = Exit::Far;
         }
         if let Some(reading) = reading.as_deref_mut() {
             self.told.exit.tell(reading);
@@ -182,6 +185,8 @@ impl Watched {
 struct Read {
     physical: Physical,
     frame: Option<(u64, u64)>,
+    /// How often another machine had told something of the run's own files by then.
+    heard: u64,
     interface: AgentInterface,
     /// The providers whose processes the reading's process sample named, read row by row; none
     /// when a row could hide one.
@@ -222,19 +227,31 @@ impl Surfaces {
             .unwrap_or_default()
     }
 
-    fn watch(self: &Arc<Self>, terminal: [u8; 16], physical: Physical, here: bool) -> Watch {
+    /// Reads `terminal`, which runs on `machine`, for as long as the answer is held.
+    fn watch(
+        self: &Arc<Self>,
+        terminal: [u8; 16],
+        physical: Physical,
+        machine: WorkbenchPlacement,
+    ) -> Watch {
         let mut watched = self.watched();
-        let entry = watched.entry(terminal).or_insert_with(|| Watched {
-            told: self.take_left(terminal),
-            ..Watched::default()
-        });
+        let entry = (watched.entry(terminal))
+            .or_insert_with(|| Watched::new(machine.clone(), self.take_left(terminal)));
         entry.readers += 1;
-        entry.here = here;
+        entry.machine.clone_from(&machine);
         Watch {
             surfaces: Arc::clone(self),
             terminal,
             physical,
+            machine,
         }
+    }
+
+    /// The machine `terminal` runs on, while a stream reads it.
+    fn machine(&self, terminal: [u8; 16]) -> Option<WorkbenchPlacement> {
+        self.watched()
+            .get(&terminal)
+            .map(|entry| entry.machine.clone())
     }
 
     /// Whether the prompt box of `terminal` edits like Vim, as far as the last intent found while a
@@ -270,6 +287,7 @@ impl Surfaces {
     /// screen reads anew, as it may not show that.
     pub(super) fn note_exit(&self, terminal: [u8; 16], exit: Exit) {
         if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.told.unsettled = false;
             entry.told.exit = exit;
             entry.reads_anew();
             // The streams need not wait for the screen to hear that nothing stands any more.
@@ -296,11 +314,6 @@ impl Surfaces {
         read.screen.take()
     }
 
-    /// The release of the Agent `run` in `terminal`, where its own files tell it.
-    pub(super) fn release(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<Version> {
-        self.files(terminal, run).map(|files| files.release)
-    }
-
     /// Where the terminals are whose survey the Server is to leave, of those that are `free`: each is
     /// named once.
     pub(super) fn surveys(&self, free: impl Fn([u8; 16]) -> bool) -> Vec<Shown> {
@@ -318,6 +331,7 @@ impl Surfaces {
     /// nothing on it changes.
     pub(super) fn note_typing(&self, terminal: [u8; 16]) {
         if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.told.unsettled = false;
             entry.told.settings.typed();
             entry.told.exit = Exit::default();
             entry.reads_anew();
@@ -333,32 +347,6 @@ impl Surfaces {
         }
         drop(self.take_left(terminal));
     }
-
-    /// What the own files of `run` in `terminal` told, looked for once; none where they do not name
-    /// it, and for a terminal on another computer.
-    fn files(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<RunFiles> {
-        {
-            let watched = self.watched();
-            let entry = watched.get(&terminal).filter(|entry| entry.here)?;
-            if let Some((known, files)) = &entry.files
-                && *known == run
-            {
-                return files.clone();
-            }
-        }
-        let starting = antigravity_starting(run);
-        let files = antigravity_run(run, !starting).map(|run| RunFiles {
-            release: run.version,
-            compaction: run.compaction.map(Mutex::new).map(Arc::new),
-        });
-        // The next frame looks again while the run may still write what names it.
-        if (files.is_some() || !starting)
-            && let Some(entry) = self.watched().get_mut(&terminal)
-        {
-            entry.files = Some((run, files.clone()));
-        }
-        files
-    }
 }
 
 /// One stream's share in reading a terminal, until it drops.
@@ -366,6 +354,8 @@ struct Watch {
     surfaces: Arc<Surfaces>,
     terminal: [u8; 16],
     physical: Physical,
+    /// The machine the terminal runs on.
+    machine: WorkbenchPlacement,
 }
 
 impl Drop for Watch {
@@ -384,6 +374,7 @@ impl Drop for Watch {
         });
         if let Some(Watched { mut told, .. }) = kept {
             // The next screen may be far from the last one read.
+            told.unsettled = false;
             told.settings.follow(None, false);
             let mut left = self.surfaces.left();
             if left.len() == MAXIMUM_LEFT {
@@ -415,6 +406,11 @@ impl InterfaceStream {
                 .unwrap_or((AgentInterface::Pending {}, None)),
         };
         (self.binding.clone(), interface, size)
+    }
+
+    /// The machine its terminal runs on.
+    pub(crate) fn machine(&self) -> Option<&WorkbenchPlacement> {
+        self.terminal.as_ref().map(|watch| &watch.machine)
     }
 
     /// Whether the terminal's last reading found a process of `provider` running, read row by
@@ -481,6 +477,7 @@ impl LocalTerminalService {
         let observed = Instant::now();
         let acting = self.agent_interfaces.acts(key);
         let mut kept = None;
+        let mut heard = 0;
         let (frame, size, interface) = match (selected, screen) {
             (None, _) => (
                 None,
@@ -497,14 +494,20 @@ impl LocalTerminalService {
                 },
             ),
             (Some(run), Some((agent, frame))) if agent == run => {
+                let Some(machine) = surfaces.machine(key) else {
+                    return;
+                };
+                let (agent, anchor) = (Agent::Antigravity, run.anchor());
+                heard = self.agent_files.run_changes(&machine, agent, anchor);
                 let read = (frame.route.generation.get(), frame.route.revision);
-                // A frame already read reads the same again, unless an intent under way then has ended.
+                // A frame already read reads the same again, unless an intent under way then has
+                // ended, or the run's machine has told more of it.
                 if let Some(last) = surfaces
                     .watched()
                     .get_mut(&key)
                     .and_then(|entry| entry.read.as_mut())
                     .filter(|last| last.physical == physical && last.frame == Some(read))
-                    .filter(|last| acting || !last.acting)
+                    .filter(|last| last.heard == heard && (acting || !last.acting))
                 {
                     last.observed = observed;
                     last.named = named;
@@ -515,7 +518,7 @@ impl LocalTerminalService {
                 else {
                     return;
                 };
-                let files = surfaces.files(key, run);
+                let KnownRun { starting, files } = self.agent_files.run(&machine, agent, anchor);
                 let screen = Capture::new(frame, rows);
                 let rows = &screen.rows;
                 let drawn = (rows.iter()).rposition(|row| !row.trim().is_empty());
@@ -527,7 +530,7 @@ impl LocalTerminalService {
                     .then(|| recognizers.read(&screen.screen(), release))
                     .flatten();
                 let survey = surfaces.watched().get_mut(&key).is_some_and(|entry| {
-                    entry.follow(run, reading.as_mut(), acting);
+                    entry.follow((run, starting), reading.as_mut(), acting);
                     entry.meets_survey(reading.as_ref(), acting)
                 });
                 if survey {
@@ -552,7 +555,8 @@ impl LocalTerminalService {
                                 ..
                             } = surface
                             {
-                                *compacts_at = files.and_then(|files| files.compacts_at(model));
+                                *compacts_at = (files.and_then(|files| files.compaction))
+                                    .and_then(|compaction| compaction.at(model));
                             }
                             *status_line = reading
                                 .map(|reading| reading.status_line)
@@ -587,6 +591,7 @@ impl LocalTerminalService {
             entry.read = Some(Read {
                 physical,
                 frame,
+                heard,
                 interface,
                 named,
                 observed,
@@ -605,17 +610,14 @@ impl LocalTerminalService {
         presentation: &TerminalPresentationId,
         held: Option<InterfaceStream>,
     ) -> Result<InterfaceStream, Failure> {
-        let (shown, here) = {
+        let (shown, machine) = {
             let coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
             let shown = coordinator
                 .presentation_title_targets(session, std::slice::from_ref(presentation))?
                 .pop()
                 .ok_or(Failure::Unavailable)?;
-            (
-                shown,
-                coordinator.presentation_machine(presentation.as_str())
-                    == Some(WorkbenchPlacement::Local),
-            )
+            let machine = coordinator.presentation_machine(presentation.as_str());
+            (shown, machine.ok_or(Failure::Unavailable)?)
         };
         let held = held.and_then(|held| held.terminal);
         let terminal = shown
@@ -628,7 +630,7 @@ impl LocalTerminalService {
                 _ => self
                     .agent_interfaces
                     .surfaces
-                    .watch(terminal, physical, here),
+                    .watch(terminal, physical, machine),
             });
         if let Some(watch) = &terminal
             && let Some(binding) = &shown.binding

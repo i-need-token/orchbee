@@ -52,7 +52,8 @@ struct Earlier {
     last_active: u64,
 }
 
-pub use antigravity::{SideExchange, SideReader};
+pub use antigravity::SideExchange;
+pub(crate) use antigravity::SideReader;
 
 /// Reads the title of one conversation as its record grows.
 #[derive(Debug)]

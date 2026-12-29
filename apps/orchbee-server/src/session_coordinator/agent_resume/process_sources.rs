@@ -1,11 +1,10 @@
 //! The files the Agents on this computer keep, as `orchbee-agent-records` reads them in the home
 //! folder of the Server's own account: what each published run's own files say about the
-//! conversation it holds, read outside every lock before a capture, and for a conversation view
-//! what the run's files say of the run itself. The capture rule decides what an entry is worth.
+//! conversation it holds, read outside every lock before a capture. The capture rule decides what an
+//! entry is worth.
 
 use super::{ProcessSourceEntry, RunProbe};
-use crate::session_coordinator::HostAgentRun;
-use orchbee_agent_records::{self as files, AntigravityRun, Found, RunAnchor};
+use orchbee_agent_records::{self as files, Found, RunAnchor};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationAbsence as Absence, AgentConversationList, AgentConversationProvider,
@@ -40,28 +39,6 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absenc
 /// only one of the runs `among` counts.
 pub(crate) fn antigravity_taken(id: &str, among: &[RunAnchor]) -> bool {
     std::env::home_dir().is_some_and(|home| files::antigravity_taken(&home, id, among))
-}
-
-/// Whether the person deleted the Antigravity conversation `id`.
-pub(crate) fn antigravity_deleted(id: &str) -> bool {
-    std::env::home_dir().is_some_and(|home| files::antigravity_deleted(&home, id))
-}
-
-/// What `run`'s own files say of it, and only with `asks` where the system has to tell its log.
-pub(crate) fn antigravity_run(run: HostAgentRun, asks: bool) -> Option<AntigravityRun> {
-    files::antigravity_run(&std::env::home_dir()?, anchor(run), asks)
-}
-
-/// Whether `run` started so lately that its log may not be there yet.
-pub(crate) fn antigravity_starting(run: HostAgentRun) -> bool {
-    files::antigravity_starting(anchor(run))
-}
-
-fn anchor(run: HostAgentRun) -> RunAnchor {
-    RunAnchor {
-        pid: run.pid(),
-        created: run.created(),
-    }
 }
 
 /// The conversations `provider` held in `folder` on this machine, the most recently active first.

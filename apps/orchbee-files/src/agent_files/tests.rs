@@ -65,7 +65,7 @@ fn an_ask_is_told_each_change_of_its_answer_until_it_ends() {
             let known = (!part.is_empty()).then(|| {
                 match serde_json::from_slice::<Answer>(&part).unwrap() {
                     Answer::Known { conversation } => conversation.is_some(),
-                    answer @ Answer::Record { .. } => panic!("{answer:?} answers nothing asked"),
+                    answer => panic!("{answer:?} answers nothing asked"),
                 }
             });
             (call, follows, known)

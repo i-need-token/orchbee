@@ -5,8 +5,12 @@
 //! far. What agy's builds may lay out otherwise reads as no answer.
 
 use super::protobuf;
-use crate::sqlite_table::{self, Log, Value};
+use crate::{
+    run::identity,
+    sqlite_table::{self, Log, Value},
+};
 use orchbee_workbench_protocol::MAXIMUM_AGENT_WRITTEN_ANSWER_BYTES;
+use serde::{Deserialize, Serialize};
 use std::{io, path::Path};
 
 #[cfg(test)]
@@ -25,7 +29,8 @@ const RESPONSE_FIELD: u64 = 20;
 const TEXT_FIELD: u64 = 1;
 
 /// An answer that is being written, as far as it has come.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WrittenAnswer {
     /// Its step, as the conversation's transcript counts them.
     pub step: u32,
@@ -36,7 +41,7 @@ pub struct WrittenAnswer {
 /// Reads the answers of one conversation while they are written, and each time only what its
 /// database's write-ahead log holds since.
 #[derive(Debug, Default)]
-pub struct AnswerReader {
+pub(crate) struct AnswerReader {
     conversation: String,
     log: Log,
 }
@@ -48,12 +53,15 @@ impl AnswerReader {
     /// # Errors
     ///
     /// Any error reading the conversation's database, or one it reads as damaged.
-    pub fn read(&mut self, home: &Path, id: &str) -> io::Result<Option<WrittenAnswer>> {
+    pub(crate) fn read(&mut self, home: &Path, id: &str) -> io::Result<Option<WrittenAnswer>> {
         if self.conversation != id {
             *self = Self {
                 conversation: id.to_owned(),
                 log: Log::default(),
             };
+        }
+        if !identity(id) {
+            return Ok(None);
         }
         let database = home
             .join(".gemini")

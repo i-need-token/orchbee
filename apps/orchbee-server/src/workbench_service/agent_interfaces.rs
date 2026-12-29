@@ -6,18 +6,18 @@
 //!
 //! For a Client that may read the Agent's records, a stream that reads a side question beside the
 //! prompt box also reads the record of it, which holds the question as the person wrote it and the
-//! answer as Markdown: it locates the conversation the Agent has open at most once a second while
-//! the record does not hold the question the screen shows, and reads the record only as its files
-//! change. While the Agent works in a conversation the connection shows too, by a `conversation`
-//! stream, each evaluation also reads the answer the Agent writes there now from its own files.
-//! What it read goes with the stream; nothing here keeps or logs it.
+//! answer as Markdown: it looks for the Agent's run at most once a second while the record does not
+//! hold the question the screen shows. While the Agent works in a conversation the connection shows
+//! too, by a `conversation` stream, each evaluation also reads the answer the Agent writes there now
+//! from its own files. Both are on the machine of the terminal: another one tells each change, and
+//! no evaluation waits for it. What it read goes with the stream; nothing here keeps or logs it.
 
-use crate::local_terminal_service::{InterfaceStream, StreamReading};
-use crate::session_coordinator::{AnswerReader, SideReader};
+use crate::local_terminal_service::{InterfaceStream, LocalTerminalService, StreamReading};
+use orchbee_agent_records::{RunProbe, WrittenAnswer};
 use orchbee_workbench_protocol::{
-    AgentConversationName, AgentConversationProvider, AgentInterface, AgentInterfaceReply,
-    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface, AgentScreenRow,
-    PanelAgentFailure, TerminalPresentationId, WorkbenchRequestId, agent_message_text,
+    AgentConversationName, AgentInterface, AgentInterfaceReply, AgentInterfaceSideQuestion,
+    AgentInterfaceSideState, AgentInterfaceSurface, AgentScreenRow, PanelAgentFailure, SessionId,
+    TerminalPresentationId, WorkbenchPlacement, WorkbenchRequestId, agent_message_text,
     agent_written_answer,
 };
 use std::{
@@ -72,43 +72,35 @@ impl StreamRead {
     }
 }
 
-/// What a stream read of the record of the side question its terminal shows.
+/// Where the record of a side question is read: when the Agent's run was last looked for, and the
+/// one it was, if any, with its machine.
 #[derive(Default)]
 struct SideRecord {
-    /// When the conversation the Agent has open was last located, and the one it was, if any.
-    /// A side question asked before the first message opens one that has no record of its own.
-    located: Option<(Instant, Option<String>)>,
-    reader: SideReader,
+    run: Option<(Instant, Option<(WorkbenchPlacement, RunProbe)>)>,
 }
 
 impl SideRecord {
-    /// `asked` with what the Agent's record holds of it, once that is the question the screen
-    /// shows: the question as written and, once the screen shows the answer, the answer.
-    /// `open` names the conversation the Agent has open.
+    /// `asked` with what the Agent's record holds of it, once that is the question the screen of
+    /// `presentation` shows: the question as written and, once the screen shows the answer, the
+    /// answer.
     fn fill(
         &mut self,
         asked: &mut AgentInterfaceSideQuestion,
         now: Instant,
-        open: impl FnOnce() -> Option<String>,
+        terminals: &LocalTerminalService,
+        presentation: &TerminalPresentationId,
     ) {
-        let Some(home) = std::env::home_dir() else {
-            return;
+        let read = |record: &Self| {
+            let run = record.run.as_ref()?.1.as_ref()?;
+            terminals.agent_side_question(run, &asked.question)
         };
-        let read = |reader: &mut SideReader, located: &Option<(Instant, Option<String>)>| {
-            let id = located.as_ref()?.1.as_deref()?;
-            reader
-                .read(&home, id)
-                .filter(|exchange| compact(&exchange.question) == compact(&asked.question))
-        };
-        let mut exchange = read(&mut self.reader, &self.located);
+        let mut exchange = read(self);
         if exchange.is_none()
-            && self
-                .located
-                .as_ref()
+            && (self.run.as_ref())
                 .is_none_or(|(at, _)| now.saturating_duration_since(*at) >= RELOCATE_AFTER)
         {
-            self.located = Some((now, open()));
-            exchange = read(&mut self.reader, &self.located);
+            self.run = Some((now, terminals.agent_run(presentation)));
+            exchange = read(self);
         }
         let Some(exchange) = exchange else {
             return;
@@ -124,32 +116,25 @@ impl SideRecord {
     }
 }
 
-/// What a stream read last of the answer its Agent writes.
+/// What a stream read last of a long answer its Agent writes.
 #[derive(Default)]
 struct Reply {
-    reader: AnswerReader,
     long: Option<(Instant, Box<AgentInterfaceReply>)>,
 }
 
 impl Reply {
-    /// The answer the Agent writes now in the conversation `shown`; none while it writes none, and
-    /// where its files cannot be read this time.
+    /// The answer that is `written` now; none while the Agent writes none.
     fn read(
         &mut self,
-        shown: &AgentConversationName,
         now: Instant,
+        written: impl FnOnce() -> Option<WrittenAnswer>,
     ) -> Option<Box<AgentInterfaceReply>> {
-        if shown.provider != AgentConversationProvider::Antigravity {
-            return None;
-        }
         if let Some((read, reply)) = &self.long
             && now.saturating_duration_since(*read) < LONG_ANSWER_PAUSE
         {
             return Some(reply.clone());
         }
-        let home = std::env::home_dir()?;
-        let answer = self.reader.read(&home, &shown.conversation_id);
-        let reply = answer.ok().flatten().map(|answer| {
+        let reply = written().map(|answer| {
             Box::new(AgentInterfaceReply {
                 step: answer.step,
                 text: answer.text,
@@ -163,28 +148,22 @@ impl Reply {
     }
 }
 
-/// Text without its spacing: the screen wraps and indents what the record holds.
-fn compact(text: &str) -> String {
-    text.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 impl AgentInterfaces {
     fn streams(&self) -> MutexGuard<'_, HashMap<WorkbenchRequestId, Stream>> {
         self.streams.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What the stream `request` of `presentation` reads now, from the terminal it held when that
-    /// was located within the last second, else from where `locate`, which runs without the lock,
-    /// finds the Presentation's terminal now. With `records`, a side question comes with what the
-    /// Agent's record holds of it, beside the conversation `open` names. A turn under way comes with
-    /// the answer written in the conversation `shown` names. Both run without the lock too.
+    /// What the stream `request` of `presentation` in `session` reads now among `terminals`, from the
+    /// terminal it held when that was located within the last second, else from the Presentation's
+    /// terminal now. With `records`, a side question comes with what the Agent's record holds of it.
+    /// A turn under way comes with the answer written in the conversation `shown` names. All of that
+    /// is read without the lock.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
-        presentation: &TerminalPresentationId,
+        (session, presentation): (&SessionId, &TerminalPresentationId),
         records: bool,
-        locate: impl FnOnce(Option<InterfaceStream>) -> Result<InterfaceStream, PanelAgentFailure>,
-        open: impl FnOnce() -> Option<String>,
+        terminals: &LocalTerminalService,
         shown: impl FnOnce() -> Option<AgentConversationName>,
     ) -> Result<StreamReading, PanelAgentFailure> {
         let now = Instant::now();
@@ -197,7 +176,7 @@ impl AgentInterfaces {
                 Stream {
                     presentation: presentation.clone(),
                     located: now,
-                    stream: locate(held)?,
+                    stream: terminals.locate_agent_interface(session, presentation, held)?,
                     read: read.unwrap_or_default(),
                 }
             }
@@ -217,7 +196,7 @@ impl AgentInterfaces {
                 ..
             } = &mut interface
         {
-            stream.read.side.fill(asked, now, open);
+            (stream.read.side).fill(asked, now, terminals, presentation);
         }
         if let AgentInterface::Read {
             surface:
@@ -227,7 +206,10 @@ impl AgentInterfaces {
             ..
         } = &mut interface
         {
-            *reply = shown().and_then(|shown| stream.read.reply.read(&shown, now));
+            *reply = shown().and_then(|shown| {
+                let written = || terminals.agent_written_answer(&stream.stream, &shown);
+                stream.read.reply.read(now, written)
+            });
         }
         match &mut interface {
             AgentInterface::Unknown {

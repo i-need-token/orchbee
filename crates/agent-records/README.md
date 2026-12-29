@@ -21,8 +21,9 @@ it: its process ids with their creation times, its folder and its command line. 
 with each other only as this machine's clock gives them.
 
 These files belong to the Agents, which change their form without notice, and hold a person's work.
-So nothing here writes or keeps anything of them, every read is bounded, and what is missing, larger
-than expected, malformed or ambiguous names nothing. A caller that gets nothing goes on without it.
+So nothing here writes anything of them, a `Reader` keeps words of a conversation only while somebody
+goes on asking for them, every read is bounded, and what is missing, larger than expected, malformed
+or ambiguous names nothing. A caller that gets nothing goes on without it.
 Where two runs of one Agent share a folder and nothing tells them apart, no conversation is named
 rather than one guessed.
 

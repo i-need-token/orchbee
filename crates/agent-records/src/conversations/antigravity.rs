@@ -27,7 +27,7 @@ use orchbee_workbench_protocol::{
     AgentLookupExchange, MAXIMUM_AGENT_LAST_ANSWER_BYTES, MAXIMUM_AGENT_LAST_MESSAGE_BYTES,
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -131,7 +131,8 @@ impl Antigravity {
 }
 
 /// The side question agy last asked beside a conversation, as its own record holds it.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SideExchange {
     /// The question as the person wrote it, without the command.
     pub question: String,
@@ -141,7 +142,7 @@ pub struct SideExchange {
 
 /// Reads the side question agy last asked beside one conversation, again only as its files change.
 #[derive(Debug, Default)]
-pub struct SideReader {
+pub(crate) struct SideReader {
     /// The title file as last read: its length and when it changed.
     annotation: Option<(u64, Option<SystemTime>)>,
     /// The side question's conversation the title file named.
@@ -151,10 +152,19 @@ pub struct SideReader {
     exchange: Option<SideExchange>,
 }
 
+impl SideExchange {
+    /// Whether the question is the one a screen shows as `shown`, which wraps and indents what the
+    /// record holds.
+    pub(crate) fn asks(&self, shown: &str) -> bool {
+        let compact = |text: &str| -> String { text.split_whitespace().collect() };
+        compact(&self.question) == compact(shown)
+    }
+}
+
 impl SideReader {
     /// The side question last asked beside the conversation `conversation`, in the files of the
     /// home folder `home`; none while those do not hold it, or cannot be read.
-    pub fn read(&mut self, home: &Path, conversation: &str) -> Option<SideExchange> {
+    pub(crate) fn read(&mut self, home: &Path, conversation: &str) -> Option<SideExchange> {
         let root = root(home);
         let path = annotation(&root, conversation);
         let metadata = fs::metadata(&path).ok()?;

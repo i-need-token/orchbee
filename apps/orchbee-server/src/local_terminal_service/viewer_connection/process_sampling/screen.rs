@@ -160,9 +160,40 @@ fn read_fresh_frame(
     stop: &AtomicBool,
     reading: Reading,
 ) -> Option<TerminalTextFrame> {
-    match read_fresh(viewer, template, stop, reading, None)? {
+    // A sample's Worker asked for no snapshot where its first frame was fresh, which only the
+    // revision it read before that tells.
+    let current = (viewer.sample.is_some())
+        .then(|| lifecycle(viewer, template, stop))
+        .flatten()
+        .map(|(revision, _)| revision);
+    match read_fresh(viewer, template, stop, reading, current)? {
         Read::Frame(frame) => Some(*frame),
         Read::Superseded | Read::Unchanged => None,
+    }
+}
+/// The terminal's revision in the Host's inventory and whether it has ended; none where the answer is
+/// another terminal's or none.
+fn lifecycle(
+    viewer: &ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+) -> Option<(u64, bool)> {
+    let target = viewer.target.identity;
+    match request(
+        viewer,
+        template,
+        stop,
+        WorkerAction::ReadLifecycle { target },
+    )? {
+        (
+            _,
+            WorkerOutcome::LifecycleObserved {
+                target: observed,
+                revision,
+                settled,
+            },
+        ) if observed == target => Some((revision, settled)),
+        _ => None,
     }
 }
 /// A fresh frame, or a sample's word that it shows the screen the sample named as seen. `current`
@@ -308,12 +339,7 @@ pub(super) fn resume_facts(
 /// Whether the Host's inventory says the viewer's terminal has ended, exited or failed. A refused,
 /// unrelated or missing answer is not that word.
 fn ended(viewer: &ViewerAttachment<'_>, template: WorkerRequest, stop: &AtomicBool) -> bool {
-    let target = viewer.target.identity;
-    matches!(
-        request(viewer, template, stop, WorkerAction::ReadLifecycle { target }),
-        Some((_, WorkerOutcome::LifecycleObserved { target: observed, settled: true, .. }))
-            if observed == target
-    )
+    lifecycle(viewer, template, stop).is_some_and(|(_, settled)| settled)
 }
 
 pub(in crate::local_terminal_service) fn configured_capture(
@@ -796,32 +822,7 @@ pub(super) fn observe(
     // Bracket the same fresh projection used for lifecycle/directory observation. Sampling
     // it again after process-before adds latency and can miss a short Working footer entirely.
     let before = process(viewer, template, stop);
-    let lifecycle = request(
-        viewer,
-        template,
-        stop,
-        WorkerAction::ReadLifecycle {
-            target: viewer.target.identity,
-        },
-    )
-    .and_then(|(_, outcome)| match outcome {
-        WorkerOutcome::LifecycleObserved {
-            target,
-            revision,
-            settled,
-        } if target == viewer.target.identity => Some((revision, settled)),
-        WorkerOutcome::Attached
-        | WorkerOutcome::Empty
-        | WorkerOutcome::Record(..)
-        | WorkerOutcome::FeedbackAccepted
-        | WorkerOutcome::LifecycleObserved { .. }
-        | WorkerOutcome::Detached
-        | WorkerOutcome::Rejected(..)
-        | WorkerOutcome::RowsRejected(..)
-        | WorkerOutcome::Sampled(..)
-        | WorkerOutcome::FrameSuperseded
-        | WorkerOutcome::FrameUnchanged => None,
-    });
+    let lifecycle = lifecycle(viewer, template, stop);
     let screen = sampled_screen(
         viewer,
         template,

@@ -54,9 +54,10 @@ with time given by the driver.
 One thread carries every candidate, each due at its own next read, so one start never waits behind
 another's watch. Each read first checks, under the registry and coordinator locks, that the
 Presentation keeps the launch's binding and generation and whether Client input or a shell command
-reached the terminal. It then reads the terminal through the process observer's on-demand lane: one
-fresh frame for the shell's report and marks, then one process sample. Reads are 250 milliseconds
-apart, and 1 second apart in overtime, where a slow command may be read for minutes across several
+reached the terminal. It then reads the terminal through the process observer's on-demand lane, or on
+another machine in [one request](agent-report-model.md#periodic-windows-sampling-owner): one fresh
+frame for the shell's report and marks, then one process sample. Reads are 250 milliseconds apart,
+and 1 second apart in overtime, where a slow command may be read for minutes across several
 candidates. A terminal that shows no sample for 30 seconds ends with no fact, unless a [message
 waits](#a-waiting-first-message): from the launch's acceptance before its first sample, and from the
 last read that had one in overtime.

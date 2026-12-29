@@ -2,8 +2,9 @@
 //! read keeps one active and one waiting request, so no kind waits behind another kind's queue, and
 //! a waiting read takes the sampler before its periodic work continues. A read of a remote node's
 //! terminal waits for that node until its requester stops waiting, and finds nothing while the node
-//! owes the end of an earlier viewer.
-use super::{LocalTerminalService, Wake};
+//! owes the end of an earlier viewer. Those that decide what is typed there wait on their
+//! requester's thread, as one act takes several of them, and only the cleanups are shared.
+use super::{LocalTerminalService, ProcessObservationTarget, Wake};
 use crate::local_terminal_service::viewer_connection::PendingCleanup;
 use std::{
     sync::{
@@ -15,6 +16,9 @@ use std::{
 };
 #[cfg(all(test, windows))]
 mod tests;
+
+/// The wait before a node's owed cleanup is looked at again, which the sampler settles in its turns.
+const OWED_WAIT: Duration = Duration::from_millis(20);
 
 /// One read: `parameters` say what to read and `result` receives it.
 pub(super) struct Job<P, T> {
@@ -144,6 +148,27 @@ impl LocalTerminalService {
             .ok()
             .flatten()
             .ok_or(Refusal::Unavailable)
+    }
+
+    /// What `read` reads of `target`, a remote node's terminal, on the calling thread until `until`:
+    /// nothing where the node still owes the end of an earlier viewer then. A viewer whose end this
+    /// read leaves open is owed too.
+    pub(super) fn request_of_node<T>(
+        &self,
+        target: &ProcessObservationTarget,
+        until: Instant,
+        read: impl FnOnce(&AtomicBool) -> (Option<T>, Option<PendingCleanup>),
+    ) -> Option<T> {
+        let wake = &self.process_observer.wake;
+        while wake.owes(target) {
+            if wake.stop.load(Ordering::Acquire) || Instant::now() + OWED_WAIT >= until {
+                return None;
+            }
+            std::thread::sleep(OWED_WAIT);
+        }
+        let (read, pending) = read(&wake.stop);
+        wake.pending().extend(pending);
+        read
     }
 }
 /// Serves the waiting read in `requests`: settles the retained cleanups first, then samples unless

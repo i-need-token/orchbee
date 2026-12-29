@@ -6,6 +6,7 @@
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_agent_records::{Agent, Version};
 use orchbee_capability_node_protocol::{SendPrecondition, SendRegionKey};
 use orchbee_terminal_protocol::SCREEN_GATE_QUIET_MILLISECONDS;
 use orchbee_workbench_protocol::{
@@ -79,6 +80,7 @@ impl LocalTerminalService {
     ) -> Result<AgentInterfaceResult, Failure> {
         self.require_session(session)?;
         let place = self.interface_place(session, presentation_id, expected)?;
+        let machine = place.machine;
         let physical = (place.physical.worker_generation, place.physical.identity);
         let mut screen = AgentScreen {
             service: self,
@@ -107,6 +109,7 @@ impl LocalTerminalService {
         let mut since = Instant::now();
         let claim = interfaces.claim(terminal, HELD_UP);
         let mut flow = ControlC::new(pressed, surfaces.exit(terminal));
+        let mut release: Option<Version> = None;
         // The person waits for this key, so the first try rests on the screen the stream read last.
         let mut last = (claim.as_ref().and(place.run))
             .and_then(|run| surfaces.take_screen(terminal, physical, run));
@@ -124,7 +127,12 @@ impl LocalTerminalService {
                 if ended(&capture.rows) {
                     return Ok(refused(Stop::AgentGone));
                 }
-                let release = (screen.agent).and_then(|run| surfaces.release(terminal, run));
+                if release.is_none()
+                    && let Some(run) = screen.agent
+                {
+                    let known = (self.agent_files).run(&machine, Agent::Antigravity, run.anchor());
+                    release = known.files.map(|files| files.release);
+                }
                 let reading = recognizers.read(&capture.screen(), release.as_ref());
                 match flow.next(reading.as_ref(), &capture.rows) {
                     Step::Done => return Ok(result(Outcome::Confirmed)),

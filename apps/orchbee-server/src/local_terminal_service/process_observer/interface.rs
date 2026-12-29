@@ -1,4 +1,5 @@
-//! Agent screens read on demand, through the sampler thread, for acting on an Agent's interface.
+//! Agent screens read on demand for acting on an Agent's interface: through the sampler thread, and
+//! those of a remote node's terminals beside it.
 use super::{LocalTerminalService, ProcessObservationTarget, Wake, on_demand};
 use crate::local_terminal_service::viewer_connection::process_sampling::screen::InterfaceRead;
 use crate::session_coordinator::HostAgentRun;
@@ -19,6 +20,11 @@ impl LocalTerminalService {
         run: Option<HostAgentRun>,
     ) -> Option<InterfaceRead> {
         let deadline = Instant::now() + READ_WINDOW;
+        if self.is_node_worker(target.target.worker.worker_id) {
+            return self.request_of_node(target, deadline, |stop| {
+                self.sample_interface_screen(target, run, stop, Some(deadline))
+            });
+        }
         loop {
             let window = deadline.saturating_duration_since(Instant::now());
             match self.request_on_demand(|wake| &wake.interfaces, (target.clone(), run), window) {
