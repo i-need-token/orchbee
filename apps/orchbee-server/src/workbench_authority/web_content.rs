@@ -178,6 +178,12 @@ impl WorkbenchAuthority {
                 browser_profiles::page_profile(snapshot, self.peeks.profiles(), &open.profile)?,
             ),
         };
+        // Desktop shows the files of its own computer alone.
+        if matches!(open.address, Some(WebContentAddress::File(_)))
+            && *machine != WorkbenchPlacement::Local
+        {
+            return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
+        }
         let route = route(snapshot, workspace, &open.destination)?;
         let page = Page {
             open,

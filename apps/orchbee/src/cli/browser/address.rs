@@ -1,6 +1,6 @@
 //! The address `browser open` loads, read from what the Agent typed as a page's address field
 //! reads it: a port alone opens `localhost` on it, an `http`, `https` or `file` address opens as
-//! written, an absolute path opens that file of the page's machine, and a bare host gets `http`
+//! written, an absolute path opens that file of the Session's machine, and a bare host gets `http`
 //! where a development server would answer on it and `https` otherwise. The result is the address
 //! in the form a browser serializes it, which the Server loads as given; anything else opens
 //! nothing.
