@@ -12,6 +12,7 @@ import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import type { ServerPagesConfirmingLeave } from './ServerPagesConfirmingLeave';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { serverWorkbenchResult } from './serverWorkbenchResult';
+import { submitServerMachineChange } from './submitServerMachineChange';
 
 type ServerBrowserProfiles = WorkbenchSnapshot['navigation']['browserProfiles'];
 
@@ -87,7 +88,7 @@ export function createServerWebContents(
 		setMachine: async (context, { contentId, leaveConfirmed, machine }) =>
 			serverWorkbenchResult<void>(
 				context,
-				await session.submit(() =>
+				await submitServerMachineChange(session, () =>
 					handOverServerWorkbenchAction(
 						context,
 						readServerWorkbenchAction({

@@ -15,6 +15,29 @@ export const enUSWorkbenchMessages = {
 	'workbench.machines.disconnectedNamed':
 		"{machine} is disconnected. To connect it, select Connect on its page in Settings › Machines, or run 'orchbee machine connect'.",
 	'workbench.machines.changeFailed': "Couldn't change the machine.",
+	'workbench.machines.moveAlong':
+		'Also move {terminals, plural, =0 {} one {# idle terminal} other {# idle terminals}}{both, select, true { and } other {}}{pages, plural, =0 {} one {# web page} other {# web pages}}',
+	'workbench.machines.moveAlongUntold':
+		'Also move its idle terminals{pages, plural, =0 {} one { and # web page} other { and # web pages}}',
+	'workbench.machines.moveConfirm': 'Move',
+	'workbench.machines.moveLeft':
+		"{failed, plural, =0 {} other {Couldn't move {failedNames}{reason, select, disconnected {; {machine} is disconnected} limit {; this session reached its terminal limit} other {}}.}}{running, plural, =0 {} one {{failed, plural, =0 {} other { }}{runningNames} is running something now, so it stays where it is.} other {{failed, plural, =0 {} other { }}{runningNames} are running something now, so they stay where they are.}}",
+	'workbench.machines.moveName': '“{name}”{count, plural, =1 {} other { (#)}}',
+	'workbench.machines.moveNamesMore': '{count, plural, one {# more} other {# more}}',
+	'workbench.machines.moveNewTerminals': 'New terminals will open there.',
+	'workbench.machines.movePages':
+		'{count, plural, one {{names} loads again there.} other {{names} load again there.}}',
+	'workbench.machines.moveReading': 'Checking which terminals are idle…',
+	'workbench.machines.moveRunning':
+		'{count, plural, one {{names} is running something and stays where it is.} other {{names} are running something and stay where they are.}}',
+	'workbench.machines.moveTerminals':
+		'{count, plural, one {{names} starts again there, without its output so far.} other {{names} start again there, without their output so far.}}',
+	'workbench.machines.moveTitle': 'Move “{workspace}” to {machine}?',
+	'workbench.machines.moveTitleHere': 'Move “{workspace}” to this computer?',
+	'workbench.machines.moveUnknown':
+		"{count, plural, one {Couldn't tell whether {names} is idle, so it stays where it is.} other {Couldn't tell whether {names} are idle, so they stay where they are.}}",
+	'workbench.machines.moveUntold':
+		'Terminals that run something stay where they are; the others start again there, without their output so far.',
 	'workbench.machines.restart': 'Restart',
 	'workbench.machines.restartStops': '{program} will be stopped. Files are not moved.',
 	'workbench.machines.restartStopsProgram':

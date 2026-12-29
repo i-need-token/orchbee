@@ -30,6 +30,7 @@ function WorkbenchHarness({ actionRuntime, isUserInteraction, storage }: Workben
 		configuredCommandCatalog: [],
 		configuredCommandKeys: NO_CONFIGURED_COMMAND_KEYS,
 		isShortcutScopeActive: true,
+		nameTerminals: () => [],
 		onSettings: undefined,
 		projectWorkspaceRuntime: createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)])),
 		searchFilesOffered: false,

@@ -68,7 +68,8 @@ interface PublicationWaiter {
 /**
  * The Workbench authority one Client connection observes. The Server's State stream is the only
  * source of its snapshot: a command never edits it, so every Client converges on what was
- * published. Commands run one at a time because each one names the revision it was decided from.
+ * published. Commands run one at a time because each one names the revision it was decided from; the
+ * few the Server checks against no revision may run together.
  */
 export class ServerWorkbenchSession {
 	readonly #connection: ServerWorkbenchConnection;
@@ -77,6 +78,8 @@ export class ServerWorkbenchSession {
 	readonly #stopConnectionWatch: () => void;
 	#end: ServerWorkbenchEnd | null = null;
 	#queue: Promise<unknown> = Promise.resolve();
+	/** What the last turn waited for, while more commands may still share that turn. */
+	#sharedTurn: Promise<unknown> | null = null;
 	#snapshot: WorkbenchSnapshot;
 	#subscription: ServerSubscription | null = null;
 	#waiters: PublicationWaiter[] = [];
@@ -170,12 +173,21 @@ export class ServerWorkbenchSession {
 	 * Each time a page names itself or moves to another address, up to once a second for each, the
 	 * Workbench is newer, though nothing a person chose from has changed. A command that only this
 	 * overtook, which the Server refuses before any effect, is decided and sent again.
+	 *
+	 * Commands the Server checks against no revision may go `together`: those submitted one after the
+	 * other share a turn and run at the same time. Any other command waits for all of them, and those
+	 * submitted after it wait for that one.
 	 */
 	submit(
 		decide: (snapshot: WorkbenchSnapshot) => ServerWorkbenchAction | null,
+		{ together = false }: { readonly together?: boolean } = {},
 	): Promise<ServerWorkbenchSubmission> {
-		const submission = this.#queue.then(() => this.#submitNext(decide));
-		this.#queue = submission.catch(() => undefined);
+		const shared = together ? this.#sharedTurn : null;
+		const turn = shared ?? this.#queue;
+		const submission = turn.then(() => this.#submitNext(decide));
+		const settled = submission.catch(() => undefined);
+		this.#queue = shared === null ? settled : Promise.all([this.#queue, settled]);
+		this.#sharedTurn = together ? turn : null;
 		return submission;
 	}
 

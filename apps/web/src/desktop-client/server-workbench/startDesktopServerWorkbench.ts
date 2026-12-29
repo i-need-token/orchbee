@@ -595,6 +595,7 @@ async function run(
 		},
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
+		workspaceIdle: serverSessionServes(bootstrap.negotiatedCapabilities, 'read-busy-terminals'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
 		webPageCommands: carriesWebPages,
 		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),

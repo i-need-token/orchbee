@@ -34,8 +34,11 @@ export type TerminalPresentationLifecycle =
 			readonly failure: TerminalPresentationFailure;
 			readonly kind: 'launch-failed';
 	  }
-	/** No terminal runs yet; one that is `held` waits for a person to start it, as after a restart. */
-	| { readonly held: boolean; readonly kind: 'unbound' };
+	/**
+	 * No terminal runs yet; one that is `held` waits for a person to start it, as after a restart, and
+	 * with `agentWaits` the conversation of the Agent it ran goes on in it then.
+	 */
+	| { readonly agentWaits?: true; readonly held: boolean; readonly kind: 'unbound' };
 
 /** @internal Builds presentation IDs for tests in this package and `apps/web`; production boundaries parse them with `TerminalPresentationIdSchema`. */
 export function terminalPresentationId(value: string): TerminalPresentationId {

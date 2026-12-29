@@ -117,6 +117,7 @@ import {
 	type WorkbenchProjectNewInput,
 	type WorkbenchTerminalCreateInput,
 } from '../actions/workbench-action-ids';
+import type { WorkbenchMachineMovePorts } from '../actions/changeWorkspaceMachine';
 import type { WorkbenchTabTitleEditorRequest } from '../actions/registerWorkbenchTabTitleAction';
 import type { WorkbenchPanelNameEditorRequest } from '../actions/registerWorkbenchPanelNameAction';
 import {
@@ -209,6 +210,7 @@ import {
 	useWorkbenchWorktreeRemoval,
 	type WorkbenchWorktreeRemovalModel,
 } from './useWorkbenchWorktreeRemoval';
+import { useWorkbenchMachineMove, type WorkbenchMachineMoveModel } from './useWorkbenchMachineMove';
 import {
 	useWorkbenchAuthorityNotice,
 	type WorkbenchAuthorityNoticeView,
@@ -370,6 +372,8 @@ export interface WorkbenchView {
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
 	/** Present while the question before a Worktree removal is open. */
 	readonly worktreeRemoval: WorkbenchWorktreeRemovalModel | undefined;
+	/** Present while the question before a Workspace goes to another machine is open. */
+	readonly machineMove: WorkbenchMachineMoveModel | undefined;
 	/** Opens Settings at one of the New Worktree form's defaults. */
 	readonly openWorktreeSetting: ((settingId: WorkbenchWorktreeSettingId) => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
@@ -679,6 +683,8 @@ interface UseWorkbenchOptions {
 	readonly isShortcutScopeActive: boolean;
 	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
+	/** Every terminal by the name the person finds it by; keep it stable across renders. */
+	readonly nameTerminals: WorkbenchMachineMovePorts['nameTerminals'];
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly onSettingOpen?: WorkbenchSettingOpenCallback | undefined;
 	readonly onSettings: WorkbenchHostActionCallback | undefined;
@@ -717,6 +723,7 @@ export function useWorkbench({
 	hostActionScope,
 	isShortcutScopeActive,
 	leaveWorkspaces,
+	nameTerminals,
 	navigation,
 	onSettingOpen,
 	onSettings,
@@ -1096,6 +1103,30 @@ export function useWorkbench({
 	}, [focusRegion, tabListOpen]);
 	const worktreeForm = useWorkbenchWorktreeForm({ projectWorkspaceRuntime });
 	const worktreeRemoval = useWorkbenchWorktreeRemoval({ projectWorkspaceRuntime });
+	const { move: machineMove, request: askMachineMove } = useWorkbenchMachineMove({
+		projectWorkspaceRuntime,
+	});
+	const { reportMachineMove, track } = authorityNotice;
+	const machineMovePorts = React.useMemo<WorkbenchMachineMovePorts>(
+		() => ({
+			ask: askMachineMove,
+			change: (context, change) => guardedAuthority.change(context, change),
+			nameTerminals,
+			track: async ({ machine, workspaceId }, move) => {
+				const left = await track(
+					{
+						level: { kind: 'workspace', workspaceId },
+						machine,
+						type: 'machine-set',
+						whenIdle: true,
+					},
+					move,
+				);
+				reportMachineMove(machine, left);
+			},
+		}),
+		[askMachineMove, guardedAuthority, nameTerminals, reportMachineMove, track],
+	);
 	const worktreeLabel = useMemoizedFn((ordinal: number) =>
 		intl.formatMessage(workbenchMessages.worktreeDefaultLabel, { ordinal }),
 	);
@@ -1353,6 +1384,7 @@ export function useWorkbench({
 		hostActionScope,
 		isSidebarVisible,
 		leaveWorkspaces,
+		machineMove: machineMovePorts,
 		navigation,
 		onNewTerminal: createTerminal,
 		onSettingOpen,
@@ -2182,6 +2214,7 @@ export function useWorkbench({
 		conversationStart,
 		worktreeForm: worktreeForm.form,
 		worktreeRemoval: worktreeRemoval.removal,
+		machineMove,
 		openWorktreeSetting: onSettingOpen === undefined ? undefined : openWorktreeSetting,
 		authority: authorityNotice.authority,
 		authorityNotice: authorityNotice.notice,

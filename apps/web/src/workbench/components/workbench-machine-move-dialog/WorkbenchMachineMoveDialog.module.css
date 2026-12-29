@@ -1,0 +1,67 @@
+.content {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.header {
+	padding-inline-end: var(--ob-ref-space-6);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+	overflow-wrap: anywhere;
+}
+
+.description {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.along {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	overflow-wrap: anywhere;
+}
+
+.outcome {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+/* Lines up with the label, past the box and its gap. */
+.outcome[data-under='checkbox'] {
+	padding-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-2));
+}
+
+.outcome p {
+	margin: 0;
+}
+
+.reading {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.footer :global([data-slot='alert-dialog-action']),
+.footer :global([data-slot='alert-dialog-cancel']) {
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.shortcut {
+	color: currentColor;
+	background: transparent;
+	font: var(--ob-sys-typography-label-xs);
+	opacity: var(--ob-sys-opacity-muted);
+}

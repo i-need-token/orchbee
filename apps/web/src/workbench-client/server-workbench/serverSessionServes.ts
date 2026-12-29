@@ -25,6 +25,7 @@ type ServerSessionAction =
 	| 'hold-agent-drafts'
 	| 'keep-navigation-icons'
 	| 'open-file-sessions'
+	| 'read-busy-terminals'
 	| 'release-machines'
 	| 'report-client-kind'
 	| 'send-agent-first-message'
@@ -130,6 +131,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Without it, each Workspace shows without its web pages, closing what holds one is refused, and
 	// Settings shows no page setting.
 	['workbench-web-pages', ['use-web-pages']],
+	// The question before a Workspace goes to another machine names the terminals that run something
+	// and stay only where it is listed; elsewhere it says that such terminals stay.
+	['workspace-idle', ['read-busy-terminals']],
 	// A new worktree without a path goes where the Session's `worktrees.path` rule puts it only where
 	// it is listed; elsewhere this window places it under the folder the Session's configuration
 	// names, if any, and the location line and its setting stay hidden.

@@ -239,6 +239,35 @@ describe('ServerWorkbenchSession', () => {
 		});
 	});
 
+	it('runs the commands submitted together at once, after those before and before those after', async () => {
+		const connection = new FakeConnection();
+		const session = await openSession(connection);
+		const nothingElse = { kind: 'unchanged', revision: '5' };
+		void session.submit(() => RENAME);
+		void session.submit(() => RENAME, { together: true });
+		void session.submit(() => RENAME, { together: true });
+		void session.submit(() => RENAME);
+		void session.submit(() => RENAME, { together: true });
+		await flush();
+		expect(connection.exchanges).toHaveLength(1);
+
+		answer(connection.exchanges[0], nothingElse);
+		await flush();
+		expect(connection.exchanges).toHaveLength(3);
+
+		answer(connection.exchanges[2], nothingElse);
+		await flush();
+		expect(connection.exchanges).toHaveLength(3);
+
+		answer(connection.exchanges[1], nothingElse);
+		await flush();
+		expect(connection.exchanges).toHaveLength(4);
+
+		answer(connection.exchanges[3], nothingElse);
+		await flush();
+		expect(connection.exchanges).toHaveLength(5);
+	});
+
 	it('sends a command again that only a page naming itself overtook', async () => {
 		const connection = new FakeConnection();
 		const session = await openSession(connection);

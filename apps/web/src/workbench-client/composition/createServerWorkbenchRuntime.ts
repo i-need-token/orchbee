@@ -239,6 +239,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly machinePlacement?: boolean | undefined;
 	/**
+	 * Whether the Session's Server reads which terminals of a Workspace run something, as its
+	 * handshake answer lists `workspace-idle`.
+	 */
+	readonly workspaceIdle?: boolean | undefined;
+	/**
 	 * Whether the Session's Server names another machine's home for a new Workspace beside one there,
 	 * as its handshake answer lists `current-directory-home`.
 	 */
@@ -357,6 +362,7 @@ export function createServerWorkbenchRuntime({
 	clientKind = false,
 	machineHome = false,
 	machinePlacement = false,
+	workspaceIdle = false,
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
 	webPageCommands = false,
@@ -572,6 +578,7 @@ export function createServerWorkbenchRuntime({
 		childTerminalActions,
 		machineHome,
 		machinePlacement,
+		workspaceIdle,
 		worktreesPath,
 		worktreeRemovalFacts,
 		pagesConfirmingLeave,

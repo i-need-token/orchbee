@@ -144,6 +144,7 @@ export type {
 	WorkbenchAuthorityTabDuplication,
 	WorkbenchAuthorityTabDuplicationReport,
 	WorkbenchAuthorityTabReceipt,
+	WorkbenchBusyTerminals,
 	WorkbenchHeldRestoreOutcome,
 	WorkbenchHeldRestores,
 	WorkbenchTabDuplicationStop,

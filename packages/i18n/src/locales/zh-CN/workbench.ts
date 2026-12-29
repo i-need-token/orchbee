@@ -16,6 +16,27 @@ export const zhCNWorkbenchMessages = {
 	'workbench.machines.disconnectedNamed':
 		'{machine} 已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。',
 	'workbench.machines.changeFailed': '没能更换机器。',
+	'workbench.machines.moveAlong':
+		'同时移动{terminals, plural, =0 {} other { # 个空闲终端}}{both, select, true {和} other {}}{pages, plural, =0 {} other { # 个网页}}',
+	'workbench.machines.moveAlongUntold':
+		'同时移动其中空闲的终端{pages, plural, =0 {} other {和 # 个网页}}',
+	'workbench.machines.moveConfirm': '移动',
+	'workbench.machines.moveLeft':
+		'{failed, plural, =0 {} other {没能移动{failedNames}{reason, select, disconnected {，{machine} 已断开} limit {，此会话已达到终端数量上限} other {}}。}}{running, plural, =0 {} other {{runningNames}现在正在运行程序，因此留在原处。}}',
+	'workbench.machines.moveName': '“{name}”{count, plural, =1 {} other {（# 个）}}',
+	'workbench.machines.moveNamesMore': '{count, plural, other {另外 # 个}}',
+	'workbench.machines.moveNewTerminals': '新终端会在那里打开。',
+	'workbench.machines.movePages': '{count, plural, other {{names}会在那里重新加载。}}',
+	'workbench.machines.moveReading': '正在检查哪些终端空闲…',
+	'workbench.machines.moveRunning': '{count, plural, other {{names}正在运行程序，会留在原处。}}',
+	'workbench.machines.moveTerminals':
+		'{count, plural, other {{names}会在那里重新打开，之前的输出不保留。}}',
+	'workbench.machines.moveTitle': '把“{workspace}”移到 {machine}？',
+	'workbench.machines.moveTitleHere': '把“{workspace}”移到这台电脑？',
+	'workbench.machines.moveUnknown':
+		'{count, plural, other {没能确认{names}是否空闲，因此会留在原处。}}',
+	'workbench.machines.moveUntold':
+		'正在运行程序的终端会留在原处，其余的会在那里重新打开，之前的输出不保留。',
 	'workbench.machines.restart': '重开',
 	'workbench.machines.restartStops': '{program} 会被停止。文件不会被移动。',
 	'workbench.machines.restartStopsProgram': '其中正在运行的程序会被停止。文件不会被移动。',

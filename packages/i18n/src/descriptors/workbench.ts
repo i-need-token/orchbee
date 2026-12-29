@@ -56,6 +56,94 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.machines.changeFailed',
 		defaultMessage: enUSWorkbenchMessages['workbench.machines.changeFailed'],
 	},
+	machineMoveAlong: {
+		description:
+			'Checkbox, on at first, in the question before a Workspace goes to another machine: whether what is idle goes along, {terminals} terminals and {pages} web pages; {both} is true when there are some of each, and at least one of the two counts is not 0.',
+		id: 'workbench.machines.moveAlong',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveAlong'],
+	},
+	machineMoveAlongUntold: {
+		description:
+			'The same checkbox while nobody has told which terminals are idle, with the {pages} web pages that go along, 0 for none.',
+		id: 'workbench.machines.moveAlongUntold',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveAlongUntold'],
+	},
+	machineMoveConfirm: {
+		description: 'Primary button of the question before a Workspace goes to another machine.',
+		id: 'workbench.machines.moveConfirm',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveConfirm'],
+	},
+	machineMoveLeft: {
+		description:
+			'What did not go along with a Workspace to its new machine, said once after everything else has moved. {failedNames} names the {failed} terminals or web pages that could not be moved, for {reason}: {machine}, the new one, is not connected, the Session is full of terminals, or anything else. {runningNames} names the {running} terminals that started a program after the person was asked. Either count may be 0, and both sentences may show.',
+		id: 'workbench.machines.moveLeft',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveLeft'],
+	},
+	machineMoveName: {
+		description:
+			'A terminal or web page by its name among those a Workspace leaves behind or takes along to another machine; {count} is how many share the name.',
+		id: 'workbench.machines.moveName',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveName'],
+	},
+	machineMoveNamesMore: {
+		description: 'The end of a list of three such names: {count} is how many more there are.',
+		id: 'workbench.machines.moveNamesMore',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveNamesMore'],
+	},
+	machineMoveNewTerminals: {
+		description:
+			"What a Workspace's change to another machine always does; the title above names the machine.",
+		id: 'workbench.machines.moveNewTerminals',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveNewTerminals'],
+	},
+	machineMovePages: {
+		description:
+			'What going along to another machine means for the {count} web pages {names} names.',
+		id: 'workbench.machines.movePages',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.movePages'],
+	},
+	machineMoveReading: {
+		description:
+			'Progress in the question before a Workspace goes to another machine, until the Session has told which of its terminals are idle.',
+		id: 'workbench.machines.moveReading',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveReading'],
+	},
+	machineMoveRunning: {
+		description:
+			'The {count} terminals {names} names run a program, so they stay on the machine their Workspace leaves and go on there.',
+		id: 'workbench.machines.moveRunning',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveRunning'],
+	},
+	machineMoveTerminals: {
+		description:
+			'What going along to another machine means for the {count} idle terminals {names} names: a new shell in the same place, without what they show now.',
+		id: 'workbench.machines.moveTerminals',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveTerminals'],
+	},
+	machineMoveTitle: {
+		description:
+			"Question before a Workspace goes to another machine: {workspace} is its name and {machine} the machine's.",
+		id: 'workbench.machines.moveTitle',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveTitle'],
+	},
+	machineMoveTitleHere: {
+		description:
+			'Question before a Workspace goes from another machine to this computer; {workspace} is its name.',
+		id: 'workbench.machines.moveTitleHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveTitleHere'],
+	},
+	machineMoveUnknown: {
+		description:
+			'The Session could not tell whether the {count} terminals {names} names run a program, as on a machine it does not reach, so they stay on the machine their Workspace leaves.',
+		id: 'workbench.machines.moveUnknown',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveUnknown'],
+	},
+	machineMoveUntold: {
+		description:
+			'What going along to another machine means for terminals while nobody has told which of them are idle; each is asked as its turn comes.',
+		id: 'workbench.machines.moveUntold',
+		defaultMessage: enUSWorkbenchMessages['workbench.machines.moveUntold'],
+	},
 	machineRestart: {
 		description:
 			'Destructive button that restarts a terminal on the machine chosen in its Change machine list, stopping what it runs.',

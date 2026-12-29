@@ -143,6 +143,12 @@ export interface WorkbenchAuthorityMachineChange {
 	readonly whenIdle: boolean;
 }
 
+/**
+ * The terminals of a Workspace that are neither idle nor ended, by Presentation: `running` where one
+ * runs something, `unknown` where nobody could tell in time, as on a machine nothing reaches.
+ */
+export type WorkbenchBusyTerminals = ReadonlyMap<string, 'running' | 'unknown'>;
+
 /** A Workspace with its first terminal. The authority names it and commits it as one change. */
 export type WorkbenchAuthorityCreation =
 	/**
@@ -642,6 +648,13 @@ export interface WorkbenchAuthority {
 	readonly childTerminalActions?: boolean | undefined;
 	/** Whether this Server changes the machine each level runs on, where remote nodes run. */
 	readonly machinePlacement?: boolean | undefined;
+	/**
+	 * Reads which terminals of a Workspace run something now, a Workspace's terminals on every machine;
+	 * null without an answer. Absent where no Server reads it.
+	 */
+	readonly busyTerminals?:
+		| ((workspaceId: string) => Promise<WorkbenchBusyTerminals | null>)
+		| undefined;
 	/**
 	 * The Session's commands on web pages, where it serves them; Settings then shows the settings that
 	 * govern pages.

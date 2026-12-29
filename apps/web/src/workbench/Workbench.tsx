@@ -47,6 +47,7 @@ import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
 import { WorkbenchUpdatedNotice } from './components/workbench-updated-notice/WorkbenchUpdatedNotice';
+import { nameWorkbenchTerminals } from './model/nameWorkbenchTerminals';
 import { WorkbenchNoticePlace } from './model/WorkbenchNoticePlace';
 import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 import { workspaceIconReader } from './model/workbench-navigation-icon-views';
@@ -88,6 +89,7 @@ import { WorkbenchWindowStartPlace } from './components/workbench-window-start-p
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
 import { WorkbenchWorktreeRemovalDialog } from './components/workbench-worktree-removal-dialog/WorkbenchWorktreeRemovalDialog';
+import { WorkbenchMachineMoveDialog } from './components/workbench-machine-move-dialog/WorkbenchMachineMoveDialog';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchAgentConfirmationChooseInput,
@@ -403,6 +405,10 @@ export function Workbench({
 		(workspaceIds: readonly string[]): Promise<boolean> =>
 			fileBarView?.leaveWorkspaces(workspaceIds) ?? Promise.resolve(true),
 	);
+	// The names the sidebar's Agent rows give, which the view below leads to.
+	const nameTerminals = useMemoizedFn(() =>
+		nameWorkbenchTerminals(projectWorkspaceRuntime, agentPresentation.agentRows),
+	);
 	// The floating window, or the file overlay in its place, is what shows in front of the layout.
 	const coveredByFrame = useMemoizedFn((element: HTMLElement): boolean =>
 		floatingFrame.covers(element),
@@ -431,6 +437,7 @@ export function Workbench({
 		hostActionScope,
 		isShortcutScopeActive,
 		leaveWorkspaces,
+		nameTerminals,
 		navigation,
 		onSettingOpen,
 		onSettings,
@@ -2676,6 +2683,9 @@ export function Workbench({
 					key={view.worktreeRemoval.key}
 					removal={view.worktreeRemoval}
 				/>
+			)}
+			{view.machineMove === undefined ? null : (
+				<WorkbenchMachineMoveDialog key={view.machineMove.key} move={view.machineMove} />
 			)}
 			{projectWorkspaceConfirmationSurface}
 			{hostReplacementSurface}

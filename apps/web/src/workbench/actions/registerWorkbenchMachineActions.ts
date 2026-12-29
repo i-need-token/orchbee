@@ -18,8 +18,10 @@ import {
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
 import { movePageConfirmingLeave } from '../web-pages/movePageConfirmingLeave';
+import { changeWorkspaceMachine, type WorkbenchMachineMovePorts } from './changeWorkspaceMachine';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
@@ -37,6 +39,9 @@ interface RegisterWorkbenchMachineActionsOptions {
 	readonly authority: WorkbenchAuthority;
 	/** Asks about the File Bar's unsaved edits of Workspaces whose files follow them elsewhere. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
+	/** Takes along what is open in a Workspace that goes to another machine. */
+	readonly machineMove: WorkbenchMachineMovePorts;
+	readonly otherMachines?: Pick<WorkbenchOtherMachines, 'getSnapshot'> | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
@@ -44,17 +49,19 @@ interface RegisterWorkbenchMachineActionsOptions {
 
 /**
  * Change machine where remote nodes run, at every level of the Session. A Workspace's or a Tab's new
- * terminals open on the machine chosen while every running terminal stays where it runs, so neither
- * asks first; a Workspace's files follow it, so the File Bar first asks about its unsaved edits. A
- * terminal starts again on the machine, so its change asks first while it runs a program, as its
- * own Action once the Server has said so, with Restart focused in the destructive tone; the question
- * appears on its own, so a key meant for the terminal never answers it. Where the Session serves web
- * pages, a page opens its address again on the machine chosen with the same profile, in a new
- * instance, and asks nothing.
+ * terminals open on the machine chosen while every running terminal stays where it runs, so a Tab
+ * asks nothing first; a Workspace asks whether the idle terminals and web pages open in it go along,
+ * while there are any. A terminal starts again on the machine, so its change asks first while it runs
+ * a program, as its own Action once the Server has said so, with Restart focused in the destructive
+ * tone; the question appears on its own, so a key meant for the terminal never answers it. Where the
+ * Session serves web pages, a page opens its address again on the machine chosen with the same
+ * profile, in a new instance, and asks nothing.
  */
 export function registerWorkbenchMachineActions({
 	authority,
 	leaveWorkspaces,
+	machineMove,
+	otherMachines,
 	projectWorkspaceRuntime,
 	scope,
 	typedRuntime,
@@ -141,18 +148,14 @@ export function registerWorkbenchMachineActions({
 				},
 				getAvailability: enabled,
 				handler: {
-					execute: async (context, input) => {
-						// Its files follow it, so the edits they hold are settled first.
-						if (leaveWorkspaces !== undefined && !(await leaveWorkspaces([input.workspaceId]))) {
-							return { kind: 'cancelled' };
-						}
-						return authority.change(context, {
-							level: { kind: 'workspace', workspaceId: input.workspaceId },
-							machine: input.machine,
-							type: 'machine-set',
-							whenIdle: false,
-						});
-					},
+					execute: (context, input) =>
+						changeWorkspaceMachine(context, input, {
+							authority,
+							leaveWorkspaces,
+							machineMove,
+							otherMachines,
+							projectWorkspaceRuntime,
+						}),
 				},
 				id: WORKBENCH_ACTION_IDS.setWorkspaceMachine,
 				input: workbenchWorkspaceMachineInput,

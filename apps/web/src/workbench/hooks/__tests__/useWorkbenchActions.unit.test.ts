@@ -22,6 +22,7 @@ import {
 	workbenchSnapshot,
 } from '../../../__tests__/server-workbench-snapshot';
 import { inertWorkbenchAuthority } from '../../../__tests__/inertWorkbenchAuthority';
+import type { WorkbenchMachineMovePorts } from '../../actions/changeWorkspaceMachine';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { WorkbenchAgentPanelViews } from '../../model/WorkbenchAgentPanelViews';
@@ -54,6 +55,12 @@ const unavailableFocusRouting = {
 const worktreeTestLabel = (ordinal: number) => `Worktree ${ordinal}`;
 const closeWarningTestText = () => 'Ends its terminals.';
 const startsHere = () => false;
+const takesNothingAlong: WorkbenchMachineMovePorts = {
+	ask: () => Promise.resolve(null),
+	change: () => Promise.resolve({ kind: 'unchanged' }),
+	nameTerminals: () => [],
+	track: () => Promise.resolve(),
+};
 
 function createTerminalRuntime(): WorkbenchProjectWorkspaceRuntime {
 	return createSnapshotRuntime(oneWorkspaceSnapshot(1, [snapshotTab(1)]));
@@ -131,6 +138,7 @@ function WorkbenchActionsHarness({
 		focusRouting,
 		formatCloseWarning: closeWarningTestText,
 		isSidebarVisible,
+		machineMove: takesNothingAlong,
 		navigation,
 		onNewTerminal,
 		onSettings: undefined,

@@ -558,7 +558,12 @@ function projectTerminalLifecycle(
 		return { failure: { code: presentation.launchFailure.reason }, kind: 'launch-failed' };
 	}
 	if (presentation.binding === null) {
-		return { held: presentation.launchFailure !== undefined, kind: 'unbound' };
+		const { launchFailure } = presentation;
+		return {
+			...(launchFailure?.agentResume === true ? { agentWaits: true } : {}),
+			held: launchFailure !== undefined,
+			kind: 'unbound',
+		};
 	}
 	return observedServerTerminalEnd(presentation, observedEnds) ?? { kind: 'running' };
 }

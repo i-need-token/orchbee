@@ -50,6 +50,7 @@ import { registerWorkbenchFocusActions } from '../actions/registerWorkbenchFocus
 import { registerWorkbenchLastPanelAction } from '../actions/registerWorkbenchLastPanelAction';
 import type { WorkbenchWorktreeFormRequest } from '../types/workbench-worktree-form';
 import type { WorkbenchWorktreeRemovalRequest } from '../types/workbench-worktree-removal';
+import type { WorkbenchMachineMovePorts } from '../actions/changeWorkspaceMachine';
 import { registerWorkbenchMachineActions } from '../actions/registerWorkbenchMachineActions';
 import { registerWorkbenchWorktreeActions } from '../actions/registerWorkbenchWorktreeActions';
 import {
@@ -132,6 +133,8 @@ interface UseWorkbenchActionsOptions {
 	readonly isSidebarVisible: boolean;
 	/** Asks about what closing Workspaces would lose; keep it stable across renders. */
 	readonly leaveWorkspaces?: WorkbenchLeaveWorkspaces | undefined;
+	/** Takes along what is open in a Workspace that goes to another machine; keep it stable across renders. */
+	readonly machineMove: WorkbenchMachineMovePorts;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly onNewTerminal: WorkbenchTerminalCreateCallback | undefined;
 	readonly getNewTerminalAvailability?:
@@ -205,6 +208,7 @@ export function useWorkbenchActions({
 	hostActionScope,
 	isSidebarVisible,
 	leaveWorkspaces,
+	machineMove,
 	navigation,
 	onNewTerminal,
 	getNewTerminalAvailability,
@@ -442,6 +446,8 @@ export function useWorkbenchActions({
 				? registerWorkbenchMachineActions({
 						authority,
 						leaveWorkspaces,
+						machineMove,
+						otherMachines,
 						projectWorkspaceRuntime,
 						scope,
 						typedRuntime,
@@ -683,6 +689,7 @@ export function useWorkbenchActions({
 		formatCloseWarning,
 		isSidebarVisible,
 		leaveWorkspaces,
+		machineMove,
 		navigation,
 		getNewTerminalAvailability,
 		onNewTerminal,

@@ -49,6 +49,7 @@ import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchNavigationIconRefusal } from '../types/workbench-navigation-icons';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
+import type { WorkbenchMachineMoveLeft } from '../types/workbench-machine-move';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchAgentNotResumed,
@@ -72,6 +73,7 @@ import type {
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktrees,
 } from '../types/workbench-worktrees';
+import { formatWorkbenchMachineMoveNames } from '../utils/formatWorkbenchMachineMoveNames';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
 import { isWorkbenchTerminalUnderFloatingFrame } from '../utils/workbench-floating-frame-dom';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
@@ -101,6 +103,11 @@ export interface WorkbenchAuthorityNoticeView {
 		start: () => Execution,
 		named?: WorkbenchAuthorityNotice['descriptor'],
 	) => Execution;
+	/**
+	 * What stayed behind although the person was told that it goes along with its Workspace to
+	 * `machine`, by name; it stays until a press. The TUI says the same.
+	 */
+	readonly reportMachineMove: (machine: string, left: WorkbenchMachineMoveLeft) => void;
 	/** An Agent destination failed revalidation, so nothing moved; the TUI says the same. */
 	readonly reportAgentNavigationUnavailable: () => void;
 	readonly reportDuplicationStopped: (stop: WorkbenchTabDuplicationStop) => void;
@@ -482,6 +489,7 @@ export function useWorkbenchAuthorityNotice(
 			areaCommands: authority.areaCommands,
 			childTerminalActions: authority.childTerminalActions,
 			machinePlacement: authority.machinePlacement,
+			busyTerminals: authority.busyTerminals,
 			webContents: authority.webContents,
 			processes: authority.processes,
 			navigationIcons: authority.navigationIcons,
@@ -680,6 +688,22 @@ export function useWorkbenchAuthorityNotice(
 	const reportDuplicationStopped = useMemoizedFn((stop: WorkbenchTabDuplicationStop) => {
 		setNotice(workbenchTabDuplicationStoppedNotice(stop));
 	});
+	const reportMachineMove = useMemoizedFn((machine: string, left: WorkbenchMachineMoveLeft) => {
+		const { failed, reason, running } = left;
+		if (failed.length + running.length === 0) return;
+		setNotice({
+			descriptor: workbenchMessages.machineMoveLeft,
+			lifetime: 'until-press',
+			values: {
+				failed: failed.length,
+				failedNames: formatWorkbenchMachineMoveNames(intl, failed),
+				machine: machineName(machine),
+				reason,
+				running: running.length,
+				runningNames: formatWorkbenchMachineMoveNames(intl, running),
+			},
+		});
+	});
 	const reportAgentNavigationUnavailable = useMemoizedFn(() => {
 		setNotice({
 			descriptor: workbenchMessages.workspaceAgentNavigationUnavailable,
@@ -869,6 +893,7 @@ export function useWorkbenchAuthorityNotice(
 		reportActionOutcome,
 		reportAgentNavigationUnavailable,
 		reportDuplicationStopped,
+		reportMachineMove,
 		reportSessionSwitcherFailure,
 		reportSessionUpdate,
 		reportUpdateFailed,

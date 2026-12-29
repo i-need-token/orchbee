@@ -369,7 +369,7 @@ interface WorkbenchWorkspaceProjectCreateInput extends WorkbenchWorkspaceInput {
 }
 
 /** Where remote nodes run, the machine a level changes to: `local` for this computer, else a saved machine. */
-interface WorkbenchWorkspaceMachineInput extends WorkbenchWorkspaceInput {
+export interface WorkbenchWorkspaceMachineInput extends WorkbenchWorkspaceInput {
 	readonly machine: string;
 }
 
