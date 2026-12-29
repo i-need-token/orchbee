@@ -28,5 +28,5 @@ fn has_policies(root: &w::HKEY) -> bool {
 /// The value a terminal starts with unless its launch names one: the Terminal Host takes it from the
 /// registry.
 pub(super) fn inherited(name: &str) -> Option<String> {
-    crate::shell_path::variable(name)
+    orchbee_local_runtime::shell_variable(name)
 }

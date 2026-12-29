@@ -678,11 +678,13 @@ letters, digits, `.`, `_` and `-`, and each `--settings` value goes in quoted. O
 the default PowerShell, with its profile, reads the script on standard input with `-NoLogo
 -NonInteractive -Command -`, in the person's home folder, with the registry search path above and
 no window, in a kill-on-close Job; on macOS and Linux the system shell above runs `-i -l -c` with
-the command line in `ORCHBEE_AGENT_MODELS`, which it evaluates, so the person's shell parses it
-there; fish gets the line in its own grammar. The script first prints `orchbee-agent-models` and what the name resolved to, so the Server
-can tell the person's own wrapper from the program. The run gets 14 seconds and at most 256 KiB of
-output; the lines from the marker on, up to 128, are the answer only when the command exits 0, and
-none otherwise. Nothing it prints is logged.
+the command line in `ORCHBEE_TYPED_COMMAND`, which it evaluates, so the person's shell parses it
+there; fish gets the line in its own grammar. The script first prints a marker and what the name
+resolved to, which the answer's first line, `orchbee-agent-models`, repeats, so the Server can tell
+the person's own wrapper from the program. The run gets 14 seconds and at most 256 KiB of output;
+the lines after the marker are the answer, up to 128 with that first one, only when the command
+exits 0, and none otherwise. Nothing it prints is logged. The run itself is
+`orchbee_local_runtime::TypedCommand`, which `orchbee-files` shares.
 
 ## orchbee-files process
 

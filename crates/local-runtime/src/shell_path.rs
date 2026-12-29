@@ -1,22 +1,22 @@
 //! The search path a shell launched now on Windows starts with, before its profile runs. The
 //! Terminal Host builds every shell's environment from the registry when it launches it
-//! (`apps/terminal-host/src/platform/windows_environment.zig`), so this Worker's own `PATH`,
-//! inherited when the Session started, can lack a directory an installer added since. This module
+//! (`apps/terminal-host/src/platform/windows_environment.zig`), so the `PATH` a process of this
+//! Session inherited when it started can lack a directory an installer added since. This module
 //! repeats the Host's projection for `PATH`: the Machine `Path`, then the User `Path`, each
 //! expanded when stored as `REG_EXPAND_SZ`, joined by `;`. A directory stored there, such as a
 //! version manager's shim directory, is part of it; a directory the shell's profile adds once it
 //! runs, such as a version manager's activation, is not. Any other single variable, which the User
-//! value sets alone where both scopes hold one, is projected the same way by [`variable`].
+//! value sets alone where both scopes hold one, is projected the same way by [`shell_variable`].
 //!
 //! A `%NAME%` reference expands, in order: `%PATH%` in the User value to the projected Machine
 //! value; a reference to a value already being expanded, or nested 128 deep, stays literal; an
 //! inherited `ORCHBEE_` value; a registry value, User over Machine and expanded in turn when
-//! expandable; one of the runtime values the Host keeps from its inherited environment, which is
-//! this Worker's environment unchanged; otherwise it stays literal. The Host also drops repeated
+//! expandable; one of the runtime values the Host keeps from its inherited environment, which
+//! every process of the Session inherits unchanged; otherwise it stays literal. The Host also drops repeated
 //! directories, which cannot change whether a command is found, so they are kept here. A registry
 //! scope that cannot be read, or a projection past the Host's bounds, answers `None`: the Host
 //! then refuses the launch, so no shell would find anything.
-use orchbee_local_runtime::{EnvironmentKind, current_executable, environment_kind};
+use crate::{EnvironmentKind, current_executable, environment_kind};
 use std::{collections::HashMap, ffi::OsString};
 use winsafe::{self as w, co};
 
@@ -83,8 +83,8 @@ struct Value {
 /// The `PATH` a development build names for its terminals: the folder of its cohort that holds its
 /// Client as `orchbee`, then what the shell would start with anyway. That lists the installed
 /// release's own folder, whose `orchbee` would act on the person's own Session. `None` in every
-/// other build, for a cohort without that folder, and where [`current`] has no answer.
-pub(crate) fn of_development_terminal() -> Option<String> {
+/// other build, for a cohort without that folder, and where [`shell_search_path`] has no answer.
+pub fn development_terminal_path() -> Option<String> {
     if environment_kind() != EnvironmentKind::Development {
         return None;
     }
@@ -92,13 +92,13 @@ pub(crate) fn of_development_terminal() -> Option<String> {
     if !commands.join("orchbee.exe").exists() {
         return None;
     }
-    let path = current()?.into_string().ok()?;
+    let path = shell_search_path()?.into_string().ok()?;
     Some(format!("{};{path}", commands.to_str()?))
 }
 
 /// The `PATH` a shell launched now would start with, or `None` when the Host would refuse the
 /// launch.
-pub(crate) fn current() -> Option<OsString> {
+pub fn shell_search_path() -> Option<OsString> {
     let stored = Stored::read()?;
     let mut projection = stored.projection();
     let machine = match &stored.machine_path {
@@ -120,7 +120,7 @@ pub(crate) fn current() -> Option<OsString> {
 /// The value of `name`, a variable other than `PATH` and those the Host keeps from its inherited
 /// environment, that a shell launched now would start with. A reference to `PATH` in it stays
 /// literal here.
-pub(crate) fn variable(name: &str) -> Option<String> {
+pub fn shell_variable(name: &str) -> Option<String> {
     let stored = Stored::read()?;
     let key = fold(name);
     let value = stored.registry.get(&key)?;
@@ -140,7 +140,7 @@ struct Stored {
     user_path: Option<Value>,
     /// Registry values by folded name, User over Machine; `PATH` is held apart.
     registry: HashMap<String, Value>,
-    /// Runtime and `ORCHBEE_` values of this Worker's environment, by folded name.
+    /// Runtime and `ORCHBEE_` values of this process's environment, by folded name.
     inherited: HashMap<String, String>,
 }
 

@@ -1,0 +1,106 @@
+//! A command run the way a person's new terminal runs it: typed by its name into the shell that
+//! terminal starts, after its profile or startup files, so the person's own alias or function of
+//! that name applies, as it does when they type it. The caller owns the deadline, the cancellation
+//! and what the output means; nothing of it is logged here.
+
+use std::{io, path::Path, time::Instant};
+
+use crate::{CommandFailure, resolve_default_interactive_launch};
+
+#[cfg(unix)]
+mod unix;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(unix)]
+use unix as platform;
+#[cfg(windows)]
+use windows as platform;
+
+/// Startup files may print before the command; output past this is dropped.
+const OUTPUT_LIMIT: usize = 256 * 1024;
+/// Begins the line that the shell prints between its startup files' output and the command's.
+const MARKER: &str = "orchbee-typed-command";
+/// Holds the value of [`TypedCommand::variable`] on its way to the shell, which reads it whatever
+/// the encoding of its script is.
+const VALUE: &str = "ORCHBEE_TYPED_VALUE";
+
+/// What is typed, and where.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TypedCommand<'a> {
+    /// Typed without quotes, so that an alias of it applies: ASCII letters and digits, `.`, `_` and
+    /// `-` alone, which no shell reads anything into.
+    pub name: &'a str,
+    /// Each reaches the command as it stands here.
+    pub arguments: &'a [&'a str],
+    /// A variable the command gets once the startup files ran, or without a value does not get.
+    pub variable: Option<(&'a str, Option<&'a Path>)>,
+    /// Where the shell starts; the person's home folder without one.
+    pub folder: Option<&'a Path>,
+}
+
+/// What came of it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TypedOutput {
+    /// What the name stood for, as PowerShell or the POSIX `type` calls it, such as `Application`,
+    /// `Alias` or `Function`.
+    pub kind: String,
+    /// What the command printed on its standard output.
+    pub printed: String,
+    pub exit_code: Option<i32>,
+    pub failure: Option<CommandFailure>,
+}
+
+impl TypedOutput {
+    /// Whether the command ended by itself and well.
+    #[must_use]
+    pub fn succeeded(&self) -> bool {
+        self.exit_code == Some(0) && self.failure.is_none()
+    }
+}
+
+impl TypedCommand<'_> {
+    /// Runs it until `deadline` at the latest. What it started ends with it. None when the shell
+    /// did not get as far as the command.
+    pub fn run(
+        &self,
+        deadline: Instant,
+        interrupted: impl FnMut() -> io::Result<bool>,
+    ) -> Option<TypedOutput> {
+        let mut bytes = self.name.bytes();
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"._-".contains(&byte);
+        if self.name.is_empty() || !bytes.all(plain) {
+            return None;
+        }
+        let shell = resolve_default_interactive_launch().ok()?;
+        let output = platform::run(&shell.executable, self, deadline, interrupted)?;
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let (kind, printed) = after_marker(&stdout)?;
+        Some(TypedOutput {
+            kind: kind.to_owned(),
+            printed: printed.to_owned(),
+            exit_code: output.exit_code,
+            failure: output.failure,
+        })
+    }
+}
+
+/// Whether a person's new terminal finds the command `name`, as far as that is known by `deadline`.
+#[must_use]
+pub fn finds_command(name: &str, deadline: Instant) -> bool {
+    platform::finds(name, deadline)
+}
+
+/// What the marker's line in `stdout` says, and all that follows it.
+fn after_marker(stdout: &str) -> Option<(&str, &str)> {
+    let mut rest = stdout;
+    while !rest.is_empty() {
+        let (line, next) = rest.split_once('\n').unwrap_or((rest, ""));
+        let kind = line.strip_prefix(MARKER).map(str::trim);
+        if let Some(kind) = kind.filter(|kind| !kind.is_empty()) {
+            return Some((kind, next));
+        }
+        rest = next;
+    }
+    None
+}

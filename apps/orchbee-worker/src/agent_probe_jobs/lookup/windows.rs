@@ -1,11 +1,11 @@
 //! Windows Agent probe lookup, copied from the Client's empty-board `PATH` hint
 //! (`workbench-client` `agent_board/start/jobs/client_path.rs` and `client_path/windows.rs`).
 //! Path resolution runs in the fixed system `where.exe` process, not in this process, on the
-//! search path [`shell_path`](crate::shell_path) projects. A Job owns each query so a mapped
+//! search path [`shell_search_path`] projects. A Job owns each query so a mapped
 //! drive, reparse target, or provider filesystem stall remains killable at the probe deadline.
-use crate::shell_path;
 use ::windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use orchbee_capability_node_protocol::AgentProbeResult;
+use orchbee_local_runtime::shell_search_path;
 use process_wrap::std::{ChildWrapper, CommandWrap, CreationFlags, JobObject, KillOnJobClose};
 use std::{
     ffi::OsStr,
@@ -32,7 +32,7 @@ const TEARDOWN: Duration = Duration::from_millis(600);
 pub(super) fn run(commands: &[String], cancelled: &AtomicBool) -> Vec<AgentProbeResult> {
     let deadline = Instant::now() + DEADLINE;
     let mut results = vec![AgentProbeResult::Unavailable; commands.len()];
-    if let Some(path) = shell_path::current() {
+    if let Some(path) = shell_search_path() {
         probe(commands, &mut results, &path, cancelled, deadline);
     }
     results

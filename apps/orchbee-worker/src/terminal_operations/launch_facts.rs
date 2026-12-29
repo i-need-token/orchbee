@@ -98,7 +98,7 @@ pub(super) fn resolve(
     if !environment
         .iter()
         .any(|entry| entry.name.eq_ignore_ascii_case("PATH"))
-        && let Some(path) = crate::shell_path::of_development_terminal()
+        && let Some(path) = orchbee_local_runtime::development_terminal_path()
     {
         environment.push(LaunchEnvironmentEntry {
             name: "PATH".into(),
