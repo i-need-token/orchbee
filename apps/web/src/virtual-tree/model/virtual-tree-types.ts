@@ -223,7 +223,10 @@ export interface VirtualTreeModelOptions<K, T> {
 	 * read so the model can hold it like any other item.
 	 */
 	readonly input: T;
-	/** Whether a newly loaded item starts expanded; the model loads its children right away. */
+	/**
+	 * Whether a newly loaded item starts expanded; the model loads its children right away. One that
+	 * starts collapsed stays so also where its parent's row comes to join it.
+	 */
 	readonly expandedByDefault?: (item: T) => boolean;
 	/**
 	 * Whether items the source calls compressible join their parent's row, true unless set; VS Code's

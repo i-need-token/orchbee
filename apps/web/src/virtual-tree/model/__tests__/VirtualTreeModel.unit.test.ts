@@ -553,7 +553,8 @@ class NaiveTree {
 
 	/**
 	 * Takes the source's children, refreshes the expanded ones it kept, and expands an only child the
-	 * node comes to share its row with, fetching that child's children again when it had some.
+	 * node comes to share its row with, fetching that child's children again when it had some; one
+	 * that starts collapsed stays so.
 	 */
 	private load(node: NaiveNode, recursive: boolean): void {
 		const joined = this.merged(node) ? node.children[0] : undefined;
@@ -563,7 +564,8 @@ class NaiveTree {
 			if (this.attached(child)) this.refreshSubtree(child, recursive);
 		}
 		const only = this.merged(node) ? node.children[0] : undefined;
-		if (only !== undefined && only !== joined && only.collapsible && only.collapsed) {
+		const starts = !this.defaults || only?.item.expanded === true;
+		if (only !== undefined && only !== joined && only.collapsible && only.collapsed && starts) {
 			const stale = only.stale;
 			this.expandNode(only, false);
 			if (!stale) this.refreshSubtree(only, recursive);

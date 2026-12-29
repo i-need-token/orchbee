@@ -714,9 +714,15 @@ export class VirtualTreeModel<K, T> {
 		}
 		// A row that comes to join its only child expands the child, as VS Code's compressed
 		// asynchronous tree does, so the row shows what is inside it; a child it joined already keeps
-		// the expansion it was given.
+		// the expansion it was given, and one the tree starts collapsed stays so.
 		const only = node.merged ? node.children[0] : undefined;
-		if (only !== undefined && only !== joined && only.collapsible && only.collapsed) {
+		if (
+			only !== undefined &&
+			only !== joined &&
+			only.collapsible &&
+			only.collapsed &&
+			this.expandedByDefault?.(only.element) !== false
+		) {
 			const stale = only.stale;
 			try {
 				collect(pending, this.expandNode(only, false));
