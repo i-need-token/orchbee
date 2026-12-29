@@ -891,6 +891,45 @@ fn a_trusted_host_then_a_password_reaching_online_ends_the_episode_succeeded() {
     assert_eq!(machine.login(), None);
 }
 
+/// A new computer without Orchbee was announced as a failed connection to the person who had just
+/// logged in to it, over the offer to install Orchbee there.
+#[test]
+fn a_login_ends_succeeded_when_the_machine_says_what_it_lacks() {
+    type Tell = fn(&mut Machine, u64, &mut Context<'_>) -> Vec<Effect>;
+    let lacking: [Tell; 2] = [
+        |machine, carrier, cx| {
+            let not_installed = End::Exited {
+                code: Some(125),
+                stderr: Vec::new(),
+            };
+            machine.ended(carrier, &not_installed, cx)
+        },
+        |machine, carrier, cx| {
+            machine.failed(carrier, refusal(RejectionReason::InitiatorTooNew), cx)
+        },
+    ];
+    for tell in lacking {
+        let mut hub = Hub::new(false);
+        let mut machine = machine();
+        let carrier = started(&machine.connect(asker(1, 1, Answers::User), &mut hub.cx())).unwrap();
+        question(
+            &mut machine,
+            carrier,
+            raised(QuestionKind::Password),
+            &mut hub.cx(),
+        );
+        machine.taken(carrier, &hub.cx());
+        let effects = tell(&mut machine, carrier, &mut hub.cx());
+        assert_eq!(login_end(&effects), Some(LoginEnd::Succeeded));
+        assert!(matches!(
+            replies(&effects)[..],
+            [ConnectOutcome::NotOnline(
+                ConnectFailure::RemoteNotInstalled | ConnectFailure::VersionIncompatible
+            )]
+        ));
+    }
+}
+
 #[test]
 fn a_helper_that_cannot_be_asked_ends_its_carrier_before_it_is_closed() {
     let needs_login = MachineState::NeedsLogin {

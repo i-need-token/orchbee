@@ -463,13 +463,6 @@ impl Machine {
         }
         self.state = install.state(None);
         attempt.deadline = cx.now.at + bound;
-        if attempt
-            .episode
-            .as_ref()
-            .is_some_and(super::Episode::answered_secret)
-        {
-            self.holds.logged_in();
-        }
         self.platform = Some(platform);
         self.architecture = Some(architecture);
         self.close_episode(LoginEnd::Succeeded)

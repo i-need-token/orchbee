@@ -761,13 +761,6 @@ impl Machine {
         }
         attempt.answered = Some(version.clone());
         attempt.commit = commit;
-        if attempt
-            .episode
-            .as_ref()
-            .is_some_and(Episode::answered_secret)
-        {
-            self.holds.logged_in();
-        }
         if !attempt.copies() {
             self.version = Some(version);
         }
@@ -1672,10 +1665,12 @@ impl Machine {
     }
 
     /// Ends the attempt of `carrier` with `failure`; an episode ends `failed` when `ssh` refused
-    /// the claimant's answers and `unavailable` otherwise.
+    /// the claimant's answers, `succeeded` when the Machine itself says what it lacks, which it
+    /// can only once `ssh` authenticated, and `unavailable` otherwise.
     fn fail(&mut self, carrier: u64, failure: Failure, cx: &Context<'_>) -> Vec<Effect> {
         let end = match failure {
             Failure::LoginFailed(LoginFailedCause::PasswordRejected) => LoginEnd::Failed,
+            _ if failure.told_by_the_machine() => LoginEnd::Succeeded,
             _ => LoginEnd::Unavailable,
         };
         self.conclude(carrier, failure, end, None, cx)
@@ -1757,7 +1752,8 @@ impl Machine {
     }
 
     /// Ends the running episode, if any, with `end`: an open question's helper is closed, the
-    /// audience receives the ended `login`, and the waiters no longer wait for a person.
+    /// audience receives the ended `login`, and the waiters no longer wait for a person. A secret
+    /// answered in a login that succeeded clears what held the remembered ones back.
     fn close_episode(&mut self, end: LoginEnd) -> Vec<Effect> {
         let Phase::Attempting(attempt) = &mut self.phase else {
             return Vec::new();
@@ -1773,6 +1769,9 @@ impl Machine {
         };
         if episode.question_open() {
             effects.push(Effect::Close { carrier });
+        }
+        if end == LoginEnd::Succeeded && episode.answered_secret() {
+            self.holds.logged_in();
         }
         for waiter in &mut self.waiters {
             waiter.until = None;

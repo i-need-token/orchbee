@@ -197,7 +197,10 @@ function MachineLoginQuestion({ login, request }: MachineLoginQuestionProps): Re
 							</Kbd>
 						</Button>
 					)}
+					{/* The question's field goes with the login's end, so Close takes the keyboard. */}
 					<Button
+						key={ended ? 'close' : 'submit'}
+						autoFocus={ended}
 						className={styles['action']}
 						disabled={!ended && login.sending}
 						form={formId}

@@ -56,6 +56,18 @@ impl Failure {
         }
     }
 
+    /// Whether the Machine's own answer brought this failure, so `ssh` had authenticated.
+    pub(super) const fn told_by_the_machine(&self) -> bool {
+        matches!(
+            self,
+            Self::NotInstalled
+                | Self::Unsupported(UnsupportedCause::RemotePlatform)
+                | Self::NeedsUpdate(_)
+                | Self::LocalNeedsUpdate
+                | Self::Incompatible
+        )
+    }
+
     /// The state the Machine reads after this failure, when nothing retries it.
     pub(super) fn state(&self) -> MachineState {
         match self {
