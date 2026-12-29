@@ -49,7 +49,7 @@ impl Usage {
         Self {
             outbound,
             inbox: Arc::default(),
-            allowances: Arc::new(Allowances::new(folder.clone())),
+            allowances: Arc::new(Allowances::new(root)),
             folder,
         }
     }

@@ -13,6 +13,7 @@ mod claude;
 mod codex;
 mod copilot;
 mod gemini;
+mod handed_over;
 mod kimi;
 mod latest;
 mod lines;
@@ -22,7 +23,8 @@ mod titles;
 mod whole;
 
 use crate::files::modified;
-pub use latest::{claude_account, claude_transcript, homes, last_used, newest_codex_records};
+pub use handed_over::{HandedOver, Word};
+pub use latest::{homes, last_used, newest_codex_records};
 pub use lines::Place;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -243,6 +245,18 @@ pub struct Window {
     pub used: u32,
     /// When it starts again, in Unix milliseconds.
     pub resets_at: Option<u64>,
+}
+
+impl Window {
+    /// `percent` in hundredths, within what a window holds.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the value is clamped to 0–10000 first"
+    )]
+    fn hundredths(percent: f64) -> u32 {
+        (percent * 100.0).round().clamp(0.0, 10_000.0) as u32
+    }
 }
 
 /// What a reading finds in a record.

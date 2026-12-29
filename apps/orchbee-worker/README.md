@@ -999,6 +999,20 @@ is added when the host lacks the locale (`/usr/share/locale/en_US.UTF-8` on macO
 the shared runtime's `character_locale_entry`; a Worker on another machine applies it to that
 machine's environment.
 
+### Claude Code's limits
+
+Every launch of a Session has Claude Code hand over what its provider told it of the plan's limits,
+which [`orchbee-files`](../orchbee-files/README.md#what-the-agents-used) reads. Claude Code loads the
+plugins in the folders that `CLAUDE_CODE_PLUGIN_DIRS` names for one process alone, so the environment
+gains that variable: the folder of the plugin in `claude-code-limits/`, as the Worker lays it down in
+the data root of its machine, in front of the folders the launch or the person's environment names.
+Nothing is written into the settings of Claude Code, and a version that does not know the variable
+ignores it.
+
+An organization's managed settings can make Claude Code refuse to start with such a folder. Where any
+exist, of which the Worker looks at nothing else, the variable therefore stays what it was. So it
+does when the files cannot be laid down within half a second: no terminal fails for them.
+
 Resolution considers an inherited `SHELL`, then the effective operating-system account's shell,
 then `/bin/sh`. A candidate is valid only when its path is nonempty, absolute, valid UTF-8, free of
 U+0000, no longer than 4,096 bytes, resolves to a regular file, and is executable by the process's

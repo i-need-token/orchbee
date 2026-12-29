@@ -218,7 +218,7 @@ impl RateLimits<'_> {
             .flatten()
             .map(|window| Window {
                 minutes: window.window_minutes,
-                used: hundredths(window.used_percent),
+                used: Window::hundredths(window.used_percent),
                 resets_at: window.resets_at.map(|at| at.saturating_mul(1_000)),
             })
             .collect();
@@ -231,16 +231,6 @@ impl RateLimits<'_> {
             windows,
         })
     }
-}
-
-/// `percent` in hundredths, within what a window holds.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the value is clamped to 0–10000 first"
-)]
-fn hundredths(percent: f64) -> u32 {
-    (percent * 100.0).round().clamp(0.0, 10_000.0) as u32
 }
 
 /// The folders of rollouts in the home `CODEX_HOME` names, the default `~/.codex`, and each

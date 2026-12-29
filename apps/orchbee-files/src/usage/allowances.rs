@@ -1,7 +1,8 @@
 //! What the accounts of this machine may still use, known without the ledger and within
 //! milliseconds, so that a Client may ask whenever an Agent did something: from the ends of the
-//! records Codex wrote last, and from a small file of what was known before, which a look at all
-//! records brings up to date too. Nobody but this machine is asked.
+//! records Codex wrote last, from what Claude Code handed over, and from a small file of what was
+//! known before, which a look at all records brings up to date too. Nobody but this machine is
+//! asked.
 
 use std::{
     path::PathBuf,
@@ -11,10 +12,10 @@ use std::{
 
 use orchbee_agent_records::{
     system_milliseconds,
-    usage::{Record, UsageAgent, homes, last_used, newest_codex_records},
+    usage::{HandedOver, Record, UsageAgent, homes, last_used, newest_codex_records},
 };
 use orchbee_files_protocol::{UsageAllowances, UsageAnswer};
-use orchbee_local_runtime::{LogLevel, LogValue, PrivateCache, log_event};
+use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
 use sha2::{Digest, Sha256};
 
 use super::{
@@ -43,12 +44,15 @@ const LISTED: u64 = 30 * DAY;
 pub(super) struct Allowances {
     /// Where the register is kept; without it every process starts from nothing.
     folder: Option<PathBuf>,
+    /// Where Agents hand over what they were told.
+    told: Option<PathBuf>,
     state: Mutex<State>,
 }
 
 #[derive(Default)]
 struct State {
     register: Register,
+    handed_over: HandedOver,
     /// The file as it was last read or written, and the accounts it holds.
     stored: Vec<u8>,
     stored_accounts: Vec<Known>,
@@ -58,9 +62,10 @@ struct State {
 
 impl Allowances {
     /// Reads nothing until it is asked.
-    pub(super) fn new(folder: Option<PathBuf>) -> Self {
+    pub(super) fn new(root: Option<&DataRoot>) -> Self {
         Self {
-            folder,
+            folder: root.map(DataRoot::usage),
+            told: root.map(DataRoot::told_limits),
             state: Mutex::default(),
         }
     }
@@ -112,9 +117,14 @@ impl Allowances {
 
     /// Brings what is known up to date.
     fn look(&self) -> MutexGuard<'_, State> {
+        let now = now();
         let mut state = self.lock();
         self.load(&mut state);
-        let register = &mut state.register;
+        let State {
+            register,
+            handed_over,
+            ..
+        } = &mut *state;
         for agent in TOLD {
             for home in homes(agent) {
                 if let Some(name) = home.to_str() {
@@ -122,8 +132,18 @@ impl Allowances {
                 }
             }
         }
+        let words = self
+            .told
+            .iter()
+            .flat_map(|told| handed_over.news(told, now));
+        for word in words {
+            if let Some(home) = word.home.to_str() {
+                let who = (UsageAgent::ClaudeCode, word.account, home);
+                register.hear(who, word.limits.at, vec![word.limits]);
+            }
+        }
         register.read_ends(newest_codex_records());
-        register.let_go(now());
+        register.let_go(now);
         self.save(&mut state);
         state
     }

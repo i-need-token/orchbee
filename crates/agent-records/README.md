@@ -65,6 +65,10 @@ provider charges:
   which day or model it belongs to, or whether it was counted before. That leaves out Droid, Crush
   and Goose. Cursor, Kiro and Amp keep no use on the machine at all.
 
+What an account may still use stands at the ends of the records Codex writes, and in what Claude Code
+hands over through [Orchbee's plugin](../../apps/orchbee-worker/README.md#claude-codes-limits).
+`usage` gives both without reading a record whole.
+
 OpenCode, Antigravity CLI and others keep databases. `sqlite` reads those files itself, because
 SQLite would create a file beside one, take a lock its Agent might wait for, or need a C compiler in
 every build. It reads committed changes from the write-ahead log and starts again when the database

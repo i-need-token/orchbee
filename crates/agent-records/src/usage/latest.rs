@@ -83,8 +83,7 @@ pub fn last_used(home: &Path) -> u64 {
 }
 
 /// The record of the conversation `id` that Claude Code keeps in its folder `home`.
-#[must_use]
-pub fn claude_transcript(home: &Path, id: &str) -> Option<PathBuf> {
+pub(super) fn claude_transcript(home: &Path, id: &str) -> Option<PathBuf> {
     if !is_conversation_id(id) {
         return None;
     }
@@ -96,22 +95,36 @@ pub fn claude_transcript(home: &Path, id: &str) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-/// The account the last turn in `transcript`, a record of Claude Code, belongs to, by the key that
-/// [`Found::Account`] gives. `None` where nothing near its end says so.
-///
-/// # Errors
-///
-/// The record cannot be opened or read.
-pub fn claude_account(transcript: &Path) -> io::Result<Option<u64>> {
-    let size = std::fs::metadata(transcript)?.len();
-    for end in OWNER_ENDS {
-        let from = size.saturating_sub(end);
-        let owner = claude::last_owner(transcript, from)?;
-        if owner.is_some() || from == 0 {
-            return Ok(owner);
+/// Whose a conversation of Claude Code is, as far as its record was read.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Owner {
+    /// Where the next look begins, in bytes.
+    from: u64,
+    account: Option<u64>,
+}
+
+impl Owner {
+    /// The account the last turn in `transcript`, the conversation's record, belongs to, by the key
+    /// that [`Found::Account`] gives. `None` where nothing near its end says so. After the first look
+    /// it reads only what was added.
+    pub(super) fn look(&mut self, transcript: &Path) -> io::Result<Option<u64>> {
+        let size = std::fs::metadata(transcript)?.len();
+        if (1..=size).contains(&self.from) {
+            let (owner, from) = claude::last_owner(transcript, self.from)?;
+            self.account = owner.or(self.account);
+            self.from = from;
+            return Ok(self.account);
         }
+        for end in OWNER_ENDS {
+            let begin = size.saturating_sub(end);
+            let (account, from) = claude::last_owner(transcript, begin)?;
+            *self = Self { from, account };
+            if begin == 0 || account.is_some() {
+                break;
+            }
+        }
+        Ok(self.account)
     }
-    Ok(None)
 }
 
 impl Record {

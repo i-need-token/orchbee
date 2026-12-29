@@ -52,8 +52,9 @@ impl PrivateCache {
         Self::acquire_parts(directory, record, directory, lock)
     }
     /// Like [`Self::acquire`], but keeps the persistent lock in `lock_directory`, so a record in a
-    /// folder a person reads gains only a staging file, and only while a write runs.
-    pub(crate) fn acquire_with_lock_in(
+    /// folder a person or another program reads gains only a staging file, and only while a write
+    /// runs.
+    pub fn acquire_with_lock_in(
         directory: &Path,
         record: &str,
         lock_directory: &Path,

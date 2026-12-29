@@ -33,6 +33,8 @@ use windows as platform;
 pub const HOME_VARIABLE: &str = "ORCHBEE_HOME";
 const CONFIG_FILE: &str = "config.toml";
 const INTERNAL: &str = "internal";
+const LIMITS: &str = "limits";
+const CLAUDE_CODE: &str = "claude-code";
 /// The record name of the TUI position a Session keeps in its folder: `tui-position.json`, beside
 /// its `tui-position.lock` and `tui-position.pending`.
 pub const TUI_POSITION_RECORD: &str = "tui-position";
@@ -295,6 +297,23 @@ impl DataRoot {
     /// What the Agents of this machine used, as far as `orchbee-files` has read their records.
     pub fn usage(&self) -> PathBuf {
         self.internal().join("usage")
+    }
+
+    /// The files in which the Agents of this machine hand over what they were told of their
+    /// accounts' limits, one for each folder of an Agent. The Agents write them themselves.
+    pub fn told_limits(&self) -> PathBuf {
+        self.internal().join(LIMITS).join("told")
+    }
+
+    /// The plugin that has Claude Code hand over its limits, which the environment of every terminal
+    /// names. It finds [`Self::told_limits`] beside its own folder.
+    pub fn claude_code_limits(&self) -> PathBuf {
+        self.internal().join(LIMITS).join(CLAUDE_CODE)
+    }
+
+    /// Whether `path` is [`Self::claude_code_limits`] of any root.
+    pub fn is_claude_code_limits(path: &Path) -> bool {
+        path.ends_with(Path::new(INTERNAL).join(LIMITS).join(CLAUDE_CODE))
     }
 
     /// The plugin store; `PluginStorePaths` places what it holds.

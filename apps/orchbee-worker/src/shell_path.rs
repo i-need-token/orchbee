@@ -2,10 +2,11 @@
 //! Terminal Host builds every shell's environment from the registry when it launches it
 //! (`apps/terminal-host/src/platform/windows_environment.zig`), so this Worker's own `PATH`,
 //! inherited when the Session started, can lack a directory an installer added since. This module
-//! repeats the Host's projection for `PATH` alone: the Machine `Path`, then the User `Path`, each
+//! repeats the Host's projection for `PATH`: the Machine `Path`, then the User `Path`, each
 //! expanded when stored as `REG_EXPAND_SZ`, joined by `;`. A directory stored there, such as a
 //! version manager's shim directory, is part of it; a directory the shell's profile adds once it
-//! runs, such as a version manager's activation, is not.
+//! runs, such as a version manager's activation, is not. Any other single variable, which the User
+//! value sets alone where both scopes hold one, is projected the same way by [`variable`].
 //!
 //! A `%NAME%` reference expands, in order: `%PATH%` in the User value to the projected Machine
 //! value; a reference to a value already being expanded, or nested 128 deep, stays literal; an
@@ -98,58 +99,14 @@ pub(crate) fn of_development_terminal() -> Option<String> {
 /// The `PATH` a shell launched now would start with, or `None` when the Host would refuse the
 /// launch.
 pub(crate) fn current() -> Option<OsString> {
-    let machine = read_scope(&w::HKEY::LOCAL_MACHINE, MACHINE_KEY)?;
-    let user = read_scope(&w::HKEY::CURRENT_USER, USER_KEY)?;
-    if machine.count + user.count > MAXIMUM_VALUES {
-        return None;
-    }
-    let mut snapshot = 0_usize;
-    let mut registry = HashMap::new();
-    let mut machine_path = None;
-    let mut user_path = None;
-    for (scope, is_machine) in [(machine.values, true), (user.values, false)] {
-        for (name, value) in scope {
-            if name.len() > MAXIMUM_NAME_BYTES || value.text.len() > MAXIMUM_VALUE_BYTES {
-                return None;
-            }
-            snapshot += name.len() + value.text.len() + 2;
-            if snapshot > MAXIMUM_SNAPSHOT_BYTES {
-                return None;
-            }
-            let key = fold(&name);
-            // HKLM commonly records USERNAME=SYSTEM, which is not the interactive identity.
-            if is_machine && key == "USERNAME" {
-                continue;
-            }
-            if key == "PATH" {
-                *(if is_machine {
-                    &mut machine_path
-                } else {
-                    &mut user_path
-                }) = Some(value);
-                continue;
-            }
-            registry.insert(key, value);
-        }
-    }
-    // A name or value that is not Unicode cannot be named by a registry reference.
-    let inherited: HashMap<String, String> = std::env::vars_os()
-        .filter_map(|(name, value)| Some((fold(name.to_str()?), value.into_string().ok()?)))
-        .filter(|(key, _)| {
-            key.starts_with(PRIVATE_PREFIX) || RUNTIME_NAMES.iter().any(|name| fold(name) == *key)
-        })
-        .collect();
-    let mut projection = Projection {
-        registry: &registry,
-        inherited: &inherited,
-        work: 0,
-    };
-    let machine = match machine_path {
-        Some(value) => Some(projection.project(&value, None)?),
+    let stored = Stored::read()?;
+    let mut projection = stored.projection();
+    let machine = match &stored.machine_path {
+        Some(value) => Some(projection.project(value, None)?),
         None => None,
     };
-    let user = match user_path {
-        Some(value) => Some(projection.project(&value, machine.as_deref())?),
+    let user = match &stored.user_path {
+        Some(value) => Some(projection.project(value, machine.as_deref())?),
         None => None,
     };
     let path = match (machine, user) {
@@ -158,6 +115,94 @@ pub(crate) fn current() -> Option<OsString> {
         (None, None) => String::new(),
     };
     (path.len() <= MAXIMUM_EXPANDED_BYTES).then(|| path.into())
+}
+
+/// The value of `name`, a variable other than `PATH` and those the Host keeps from its inherited
+/// environment, that a shell launched now would start with. A reference to `PATH` in it stays
+/// literal here.
+pub(crate) fn variable(name: &str) -> Option<String> {
+    let stored = Stored::read()?;
+    let key = fold(name);
+    let value = stored.registry.get(&key)?;
+    if value.expandable {
+        stored
+            .projection()
+            .expand(&key, &value.text, &mut Vec::new(), None)
+    } else {
+        Some(value.text.clone())
+    }
+}
+
+/// What the Host projects from: both scopes of the registry and what it keeps of its inherited
+/// environment.
+struct Stored {
+    machine_path: Option<Value>,
+    user_path: Option<Value>,
+    /// Registry values by folded name, User over Machine; `PATH` is held apart.
+    registry: HashMap<String, Value>,
+    /// Runtime and `ORCHBEE_` values of this Worker's environment, by folded name.
+    inherited: HashMap<String, String>,
+}
+
+impl Stored {
+    fn projection(&self) -> Projection<'_> {
+        Projection {
+            registry: &self.registry,
+            inherited: &self.inherited,
+            work: 0,
+        }
+    }
+
+    fn read() -> Option<Self> {
+        let machine = read_scope(&w::HKEY::LOCAL_MACHINE, MACHINE_KEY)?;
+        let user = read_scope(&w::HKEY::CURRENT_USER, USER_KEY)?;
+        if machine.count + user.count > MAXIMUM_VALUES {
+            return None;
+        }
+        let mut snapshot = 0_usize;
+        let mut registry = HashMap::new();
+        let mut machine_path = None;
+        let mut user_path = None;
+        for (scope, is_machine) in [(machine.values, true), (user.values, false)] {
+            for (name, value) in scope {
+                if name.len() > MAXIMUM_NAME_BYTES || value.text.len() > MAXIMUM_VALUE_BYTES {
+                    return None;
+                }
+                snapshot += name.len() + value.text.len() + 2;
+                if snapshot > MAXIMUM_SNAPSHOT_BYTES {
+                    return None;
+                }
+                let key = fold(&name);
+                // HKLM commonly records USERNAME=SYSTEM, which is not the interactive identity.
+                if is_machine && key == "USERNAME" {
+                    continue;
+                }
+                if key == "PATH" {
+                    *(if is_machine {
+                        &mut machine_path
+                    } else {
+                        &mut user_path
+                    }) = Some(value);
+                    continue;
+                }
+                registry.insert(key, value);
+            }
+        }
+        // A name or value that is not Unicode cannot be named by a registry reference.
+        let inherited: HashMap<String, String> = std::env::vars_os()
+            .filter_map(|(name, value)| Some((fold(name.to_str()?), value.into_string().ok()?)))
+            .filter(|(key, _)| {
+                key.starts_with(PRIVATE_PREFIX)
+                    || RUNTIME_NAMES.iter().any(|name| fold(name) == *key)
+            })
+            .collect();
+        Some(Self {
+            machine_path,
+            user_path,
+            registry,
+            inherited,
+        })
+    }
 }
 
 struct Scope {
@@ -209,9 +254,7 @@ fn read_scope(root: &w::HKEY, sub_key: &str) -> Option<Scope> {
 }
 
 struct Projection<'a> {
-    /// Registry values by folded name, User over Machine; `PATH` is held apart.
     registry: &'a HashMap<String, Value>,
-    /// Runtime and `ORCHBEE_` values of this Worker's environment, by folded name.
     inherited: &'a HashMap<String, String>,
     work: usize,
 }

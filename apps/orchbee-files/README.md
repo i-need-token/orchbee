@@ -156,7 +156,7 @@ before the first ask. [`orchbee-agent-records`](../../crates/agent-records/READM
 finds what each answer used; this service adds it up, prices it and keeps the sums.
 
 **Nothing leaves the machine to learn a number.** Every token and every limit comes from a file an
-Agent wrote here by itself. The owner's condition (2026-12-23) is that nobody may lose an account
+Agent wrote here. The owner's condition (2026-12-23) is that nobody may lose an account
 because Orchbee looked at a quota. Accounts were lost to programs that used an Agent's sign-in
 outside of that Agent, and Google asks companion programs not to poll even through its own command.
 So this service asks no provider, starts no Agent, and opens neither a file with credentials nor
@@ -169,8 +169,15 @@ can be signed in on several machines. Only a hash of that leaves the ledger, for
 accounts apart by; people read the name of the folder. Codex writes nothing of the kind, so there a
 folder stands for an account.
 
-**Claude Code's share of a week is an estimate.** It writes a limit down only once it is reached,
-with the time it starts again. The next weeks start on the same day and hour, so the report lists
+**Claude Code hands its limits over.** No record of it holds them, so a terminal of Orchbee names it
+a small plugin for that one process ([Worker](../orchbee-worker/README.md#claude-codes-limits)).
+After an answer the plugin writes what the provider sent beside it into the data root's
+`internal/limits/told/`, one file for each configuration folder: the share and the end of each
+window, the time, the folder, and the conversation, whose record says whose they are. A Claude Code
+that runs elsewhere, or that an organization manages, hands over nothing.
+
+**Without that, Claude Code's share of a week is an estimate.** Its records name a limit only once it
+is reached, with the time it starts again. The next weeks start on the same day and hour, so the report lists
 the weeks that were used up. The Clients, which know what every machine used, compare the cost of
 the present week at list prices with that of the last one the account used up. They say nothing
 where that would mislead: more than 60 days after, when some of that week was deleted before it was
@@ -179,9 +186,9 @@ more than it could then. Three such weeks in a row of one real account ended wit
 other.
 
 **What an account may still use is known without the ledger.** A Client asks for that after every
-turn of an Agent, so the answer comes from the ends of the records Codex wrote last and from
-`limits-1`, a small file beside the ledger with the names of the accounts and the last word about
-each allowance. Every finished look at all records renews that file, and a report takes from it what
+turn of an Agent, so the answer comes from the ends of the records Codex wrote last, from what Claude
+Code handed over, and from `limits-1`, a small file beside the ledger with the names of the accounts
+and the last word about each allowance. Every finished look at all records renews that file, and a report takes from it what
 was heard since. The later word counts, and Codex repeats with every event what a thread was told
 last, so there a word is as old as the first time its thread said it. A window that started again
 since is left out: how much of it is used nobody said.

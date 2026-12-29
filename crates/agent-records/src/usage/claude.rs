@@ -306,14 +306,14 @@ pub(super) fn read(
 }
 
 /// The account that the last turn of the conversation at `path` belongs to, when the record says so
-/// after the first `from` bytes.
-pub(super) fn last_owner(path: &Path, from: u64) -> io::Result<Option<u64>> {
+/// after the first `from` bytes, and where the lines read end.
+pub(super) fn last_owner(path: &Path, from: u64) -> io::Result<(Option<u64>, u64)> {
     let mut last = None;
     let mut place = lines::Place::midst(from);
     lines::read(path, &mut place, &Watch::default(), |text| {
         last = owner(text).or(last);
     })?;
-    Ok(last)
+    Ok((last, place.offset))
 }
 
 /// The key of the account that `text` says the turn after it belongs to. One person's account has a
@@ -335,14 +335,19 @@ fn speed(usage: &Usage<'_>) -> Speed {
     }
 }
 
+/// How long the window that Claude Code calls `kind` lasts, when it holds for all models.
+pub(super) fn window_minutes(kind: &str) -> Option<u32> {
+    match kind {
+        "five_hour" => Some(5 * 60),
+        "seven_day" => Some(7 * 24 * 60),
+        _ => None,
+    }
+}
+
 /// The limit that `text`, written at `at`, says is reached, when it holds for all models.
 fn reached(text: &str, at: u64) -> Option<Limits> {
     let Refused { limit } = serde_json::from_str(text).ok()?;
-    let minutes = match &*limit.kind {
-        "five_hour" => 5 * 60,
-        "seven_day" => 7 * 24 * 60,
-        _ => return None,
-    };
+    let minutes = window_minutes(&limit.kind)?;
     (limit.status == "rejected").then(|| Limits {
         id: limit.kind.into_owned(),
         models: None,
