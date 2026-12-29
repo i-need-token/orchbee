@@ -1,11 +1,17 @@
 //! The evidence a conditional Tab or Panel Close reads through the sampler thread: for each live
 //! terminal, the shell's report in one fresh frame and then one process sample.
-use super::{LocalTerminalService, ProcessObservationTarget, Wake, on_demand};
+use super::{
+    LocalTerminalService, ProcessObservationTarget, Wake,
+    on_demand::{self, Refusal},
+};
 use crate::local_terminal_service::tab_close::evidence::CloseFacts;
 use std::{
     sync::{Arc, Mutex, PoisonError, atomic::Ordering},
-    time::Instant,
+    time::{Duration, Instant},
 };
+
+/// The wait before a read asks for its turn again.
+const TURN_WAIT: Duration = Duration::from_millis(10);
 
 /// The live terminals of one close, in membership order, and what was read of each so far. Facts
 /// are published as they arrive, so a read the budget cuts short still keeps what it learned.
@@ -46,17 +52,22 @@ impl LocalTerminalService {
         every: bool,
     ) -> Vec<CloseFacts> {
         let facts = Arc::new(Mutex::new(vec![CloseFacts::default(); targets.len()]));
-        let read = CloseRead {
-            targets,
-            facts: Arc::clone(&facts),
-            every,
-        };
-        // The answer itself carries nothing: every fact the read reached is already published.
-        let _ = self.request_on_demand(
-            |wake| &wake.closes,
-            read,
-            deadline.saturating_duration_since(Instant::now()),
-        );
+        loop {
+            let read = CloseRead {
+                targets: targets.clone(),
+                facts: Arc::clone(&facts),
+                every,
+            };
+            let left = deadline.saturating_duration_since(Instant::now());
+            // The answer itself carries nothing: every fact the read reached is already published.
+            let asked = self.request_on_demand(|wake| &wake.closes, read, left);
+            // Refused only because others are read first, as where a Workspace moves several idle
+            // terminals at once, it takes its turn after them.
+            if !matches!(asked, Err(Refusal::Busy)) || left <= TURN_WAIT {
+                break;
+            }
+            std::thread::sleep(TURN_WAIT);
+        }
         facts.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
