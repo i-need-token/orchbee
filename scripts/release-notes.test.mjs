@@ -117,22 +117,22 @@ test('a version is released with notes in every language, and an older one may l
 
 test('the notes of the coming release have no number, and a number says the day', (t) => {
 	const { 'release.json': facts, ...words } = notes('next', '2026-10-02');
-	const released = notes('2026.10.20930', '2026-10-02');
+	const released = notes('1.261002.930', '2026-10-02');
 	const root = repository(t, {
-		'2026.10.20930': released,
+		'1.261002.930': released,
 		next: { ...words, 'release.json': { entries: facts.entries } },
 	});
 	const read = readReleaseNotes({ root });
 	assert.deepEqual(read.problems, []);
 	assert.deepEqual(
 		read.versions.map(({ version }) => version),
-		['2026.10.20930'],
+		['1.261002.930'],
 	);
 	assert.equal(read.upcoming.facts.entries.length, 3);
 	assert.equal(readReleaseNotes({ root, release: 'next' }).problems.length, languages.length - 2);
-	assert.equal(JSON.parse(notesDocument('2026.10.20930', root)).versions.length, 1);
+	assert.equal(JSON.parse(notesDocument('1.261002.930', root)).versions.length, 1);
 	const wrong = repository(t, {
-		'2026.10.20930': {
+		'1.261002.930': {
 			...released,
 			'release.json': { ...released['release.json'], date: '2026-10-03' },
 		},

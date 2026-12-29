@@ -54,7 +54,7 @@ pub(crate) enum ExpectedValue {
     PortNumber,
     ProcessId,
     OtherMachine,
-    /// The `install` operand: a release version such as `2026.12.291530`.
+    /// The `install` operand: a release version such as `1.261229.1337`.
     ReleaseVersion,
     /// The operand of `--skill`: a topic of the Agent guide.
     GuideTopic,

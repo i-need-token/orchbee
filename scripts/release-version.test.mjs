@@ -190,17 +190,17 @@ describe('release-version', () => {
 	});
 
 	it('numbers a release by its UTC minute, above every release cut before it', () => {
-		assert.equal(versionAt(new Date('2026-12-29T15:30:45Z')), '2026.12.291530');
-		assert.equal(windowsFileVersion('2026.12.291530'), '2026.12.29.1530');
+		assert.equal(versionAt(new Date('2026-12-29T13:37:22Z')), '1.261229.1337');
+		assert.equal(windowsFileVersion('1.261229.1337'), '1.26.1229.1337');
 		let earlier = '0.1.0-beta.38';
 		for (const moment of [
 			'2026-12-31T23:59',
 			'2027-01-01T00:00',
 			'2027-01-01T00:07',
+			'2027-01-01T08:30',
+			'2027-01-01T12:05',
 			'2027-01-02T00:00',
-			'2027-01-09T23:59',
-			'2027-01-10T00:00',
-			'2027-01-31T12:05',
+			'2027-01-10T00:07',
 			'2027-02-01T08:30',
 			'2027-10-11T10:11',
 		]) {
@@ -247,7 +247,7 @@ describe('release-cut', () => {
 	it('gives the notes, the registry and every recorded place the same number', () => {
 		const root = cutTree(ORCHBEE_LOCALES);
 		const version = cutRelease(new Date('2099-01-05T08:30:59Z'), root);
-		assert.equal(version, '2099.1.50830');
+		assert.equal(version, '1.990105.830');
 		assert.equal(runReleaseVersion(['check', `v${version}`], root).status, 0);
 		const { versions, upcoming, problems } = readReleaseNotes({ root, release: version });
 		assert.deepEqual(problems, []);

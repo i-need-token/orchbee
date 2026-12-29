@@ -30,8 +30,9 @@ Unix socket on macOS and Linux. Each connection starts with one [`OBHS`](../conn
 `connection` is `keeper`. After the `answer`, both directions carry only `OBKP` frames until either
 side closes. The frame has no version field: the answer's generation selects this contract.
 
-- **Generations.** `keeper` is at generation 1. Like `worker-host`, it drops no generation,
-  because a Host released with generation 1 may hold a terminal for as long as its program runs.
+- **Generations.** `keeper` is at generation 1. Like `worker-host`, it drops no generation within
+  1.x, because a Host released with generation 1 may hold a terminal for as long as its program
+  runs.
 - **Capabilities.** A request, member, event, or enumerated value added later comes under a
   capability name and is sent only when the answer lists that name. `recovery` adds the Worker's
   `assign` and `discard` and the reason `not-orphaned`; `programs` adds the Host's `hold-program`

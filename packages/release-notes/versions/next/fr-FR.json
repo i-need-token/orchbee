@@ -1,7 +1,7 @@
 {
 	"dated-versions": {
-		"title": "Le numéro de version est désormais une date",
-		"text": "Il indique quand la version a été créée : l’année, le mois, puis le jour et l’heure accolés, en UTC. La version précédente est la 0.1.0-beta.38."
+		"title": "Version 1, numérotée par date",
+		"text": "Après le 1, le numéro indique quand la version a été créée : année, mois et jour, puis l’heure en UTC. La version précédente est la 0.1.0-beta.38."
 	},
 	"fresh-windows": {
 		"title": "Démarre sur un Windows tout neuf",

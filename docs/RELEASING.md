@@ -77,13 +77,13 @@ repository>`. Print each public half with the command in
    `README.<locale>.md` files up to `README.md` too: `git diff <last release tag> -- README.md` shows
    what changed.
 2. Cut the release, commit what it writes, and take the commit to `main`:
-   `node scripts/release-cut.mjs`. It takes the number, which says the UTC year, month, and day with
-   hour and minute (`2026.12.291530` is 29 December 2026, 15:30), and writes it into the recorded
-   versions, the notes and the [connection registry](../schemas/connection/README.md#generation-registry).
-   A fix before the tag keeps the number. A number that is not released after all gives its notes
-   back: rename their folder to `next`, take `version` and `date` out of `release.json`, and cut
-   again. Numbers only rise, because no installation takes a lower one, so a line like `1.0` cannot
-   follow.
+   `node scripts/release-cut.mjs`. It takes the number, `1.` and the UTC date and time
+   (`1.261229.1337` is 29 December 2026, 13:37), and writes it into the recorded versions, the
+   notes and the [connection registry](../schemas/connection/README.md#generation-registry). A fix
+   before the tag keeps the number. A number that is not released after all gives its notes back:
+   rename their folder to `next`, take `version` and `date` out of `release.json`, and cut again.
+   Numbers only rise, because no installation takes a lower one, and the first of them rises only
+   when the owner says so.
 3. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
    workflow starts a run named "Release candidate" for that commit by itself, unless the version the
    commit records is released or has no release notes yet. It builds, signs and
@@ -96,8 +96,8 @@ repository>`. Print each public half with the command in
    the candidate is still building waits for it. A tag of a commit with no passed
    candidate builds everything. Never install a candidate's files: unless a tag reuses them, the
    release is another build of the same version. A rehearsal does the same by hand: Actions ›
-   Release › Run workflow on `main` with `version` `2026.12.291530`, or
-   `gh workflow run release.yml --ref main -f version=2026.12.291530`; `-f rebuild=true` builds even
+   Release › Run workflow on `main` with `version` `1.261229.1337`, or
+   `gh workflow run release.yml --ref main -f version=1.261229.1337`; `-f rebuild=true` builds even
    when a passed run can be reused. Start a rehearsal that builds once the newest Verify run on
    `main` has finished: both workflows use macOS runners, GitHub runs at most five macOS jobs of
    this account at once, and a rehearsal started beside Verify waited 17 minutes for its macOS
@@ -106,8 +106,8 @@ repository>`. Print each public half with the command in
 4. Tag the commit with the release notes as its message, and push the tag:
 
    ```sh
-   node scripts/release-notes.mjs message 2026.12.291530 | git tag -a v2026.12.291530 --cleanup=verbatim -F -
-   git push origin v2026.12.291530
+   node scripts/release-notes.mjs message 1.261229.1337 | git tag -a v1.261229.1337 --cleanup=verbatim -F -
+   git push origin v1.261229.1337
    ```
 
    The message is the version's English notes under New, Changes and Fixes, then what every version
@@ -118,8 +118,8 @@ repository>`. Print each public half with the command in
    jobs, before any build: delete the tag, commit the missing notes, and tag again.
 
 5. The run then needs no human step. To stop a release, cancel the run (Cancel workflow on the run
-   page) before its job "Publish v2026.12.291530" starts; until then nothing is public. Publication
-   also waits until Verify passed for the tagged commit (job "Verify passed for v2026.12.291530"), so
+   page) before its job "Publish v1.261229.1337" starts; until then nothing is public. Publication
+   also waits until Verify passed for the tagged commit (job "Verify passed for v1.261229.1337"), so
    tag a commit that Verify on `main` checks, such as the newest one.
 6. After packaging, each job "Release feed <platform>" signs its row's update feed document and the
    release gate's copy of it with the release key, in a rehearsal too; the gate copy names the
@@ -136,11 +136,11 @@ repository>`. Print each public half with the command in
    "Release version" names the older releases it selected, or says a gate runs no path when no
    qualifying release exists yet, which lets publication go on. Publication places the
    feed's signature beside it, then creates
-   a draft release `v2026.12.291530` holding the setup file, the `.zip`, the
-   window archive `orchbee-desktop-2026.12.291530-windows-x86_64.zip`, the feed
-   document `orchbee-2026.12.291530-windows-x86_64.feed.json` and its `.sig`, for each macOS row
+   a draft release `v1.261229.1337` holding the setup file, the `.zip`, the
+   window archive `orchbee-desktop-1.261229.1337-windows-x86_64.zip`, the feed
+   document `orchbee-1.261229.1337-windows-x86_64.feed.json` and its `.sig`, for each macOS row
    the disk image, the `.tar.gz`, the window archive, the feed document and its `.sig`, the release
-   notes `orchbee-2026.12.291530.notes.json`, which installations of older versions read, the npm
+   notes `orchbee-1.261229.1337.notes.json`, which installations of older versions read, the npm
    tarballs and `SHA256SUMS`, then publishes the platform packages (`@orchbee/cli-win32-x64`,
    `@orchbee/cli-darwin-arm64` and `@orchbee/cli-darwin-x64`) and `orchbee` under the dist-tag
    `latest`, moves their `next` along while it names an older version, and then
@@ -153,7 +153,7 @@ repository>`. Print each public half with the command in
    both feeds carry `extensions.desktop`—and updates it to the release through `orchbee update`
    from the published assets ([update check workflow](../.github/workflows/update-check.yml)). To
    run it again by hand, Run workflow with the tag, or
-   `gh workflow run update-check.yml --ref main -f tag=v2026.12.291530`.
+   `gh workflow run update-check.yml --ref main -f tag=v1.261229.1337`.
 8. Automatic website rollout and live verification: once every `update-check` row passes, the
    `website-release` job in `update-check.yml` checks `node scripts/website-release.mjs should-advance <version>`
    against `main` (skipping cleanly with exit 0 when `main`'s `release.ts` is already above
@@ -175,7 +175,7 @@ repository>`. Print each public half with the command in
 ## When a step fails
 
 - Before publication nothing is public. Fix the cause on `main`; for a tag run, delete the tag
-  (`git push origin :refs/tags/v2026.12.291530` and `git tag -d v2026.12.291530`) and tag the fixed
+  (`git push origin :refs/tags/v1.261229.1337` and `git tag -d v1.261229.1337`) and tag the fixed
   commit. A failed precondition names the missing secret, key or table entry; a lightweight tag or
   an empty tag message gives the tag command, and missing release notes name the files to write.
 - If "Apple notarize desktop <platform>" times out, use "Re-run failed jobs" while the run's
@@ -196,7 +196,7 @@ repository>`. Print each public half with the command in
   the job refuses them.
 - If the artifacts have expired, or the job reports a release or npm version with other content, the
   version cannot be finished: npm never accepts the same version twice. Delete the draft release, run
-  `npm deprecate @orchbee/cli-win32-x64@2026.12.291530 "Incomplete release; install the next version"`
+  `npm deprecate @orchbee/cli-win32-x64@1.261229.1337 "Incomplete release; install the next version"`
   for each package that was published, and release the next version.
 - An npm refusal to publish over an existing version just after a failed attempt can come from the
   registry's cache: wait five minutes and re-run the failed job.

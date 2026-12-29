@@ -245,7 +245,7 @@ starts empty. From that release a superseded generation stays supported for at l
 `supersededOn`; a later release may then drop it by raising `lowest`. The Rust binding's registry
 test, judged on the day it runs, refuses a registry that drops a generation without a `superseded`
 entry or within those 90 days, and refuses any dropped `worker-host`, `keeper`, `obhr`, or `obtj`
-generation, each of which stays supported in every release. The registry records no early end: a
+generation, each of which stays supported in every 1.x release. The registry records no early end: a
 security fix that ends a generation sooner changes this check together with its own decision.
 
 ### Frozen fixtures

@@ -17,8 +17,8 @@ use crate::{
 
 /// The shortest time a superseded generation stays supported after its superseding release.
 const WINDOW_DAYS: i64 = 90;
-/// The contracts whose superseded generations stay supported in every release.
-const NEVER_DROPPED: [&str; 4] = ["keeper", "obhr", "obtj", "worker-host"];
+/// The contracts whose superseded generations stay supported in every 1.x release.
+const KEPT_THROUGH_MAJOR_VERSION: [&str; 4] = ["keeper", "obhr", "obtj", "worker-host"];
 
 #[test]
 fn no_generation_leaves_inside_its_compatibility_window() -> TestResult {
@@ -57,7 +57,7 @@ fn the_window_check_counts_ninety_days_from_the_superseding_release() -> TestRes
         )?,
         "a dropped generation names its supersession"
     );
-    for kept in NEVER_DROPPED {
+    for kept in KEPT_THROUGH_MAJOR_VERSION {
         assert!(
             !admitted(kept, &entry(2, 2, "2026-01-01"))?,
             "{kept} keeps its superseded generations"
@@ -170,10 +170,10 @@ fn window_violations(
         }
     }
     for dropped in 1..generations.lowest().get() {
-        if NEVER_DROPPED.contains(&name) {
+        if KEPT_THROUGH_MAJOR_VERSION.contains(&name) {
             violations.push(format!(
                 "{name}: generation {dropped} is dropped, but a superseded {name} generation stays \
-                 supported in every release"
+                 supported in every 1.x release"
             ));
             continue;
         }

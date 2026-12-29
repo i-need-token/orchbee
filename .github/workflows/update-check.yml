@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: A published release tag, such as v2026.12.291530
+        description: A published release tag, such as v1.261229.1337
         required: true
         type: string
 

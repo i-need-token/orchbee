@@ -118,7 +118,7 @@ export function planRelease({ event, ref, version: requested, platforms }) {
 		// A candidate (workflow_run) rehearses the version its commit records.
 		if (requested === undefined || !SEMVER.test(requested))
 			throw new StepFailure(
-				`A rehearsal names a version such as 2026.12.291530, without the v, not ${JSON.stringify(requested ?? '')}`,
+				`A rehearsal names a version such as 1.261229.1337, without the v, not ${JSON.stringify(requested ?? '')}`,
 			);
 		version = requested;
 	} else {

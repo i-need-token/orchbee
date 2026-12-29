@@ -1,6 +1,4 @@
 {
-	"version": "2026.12.291337",
-	"date": "2026-12-29",
 	"entries": [
 		{ "id": "dated-versions", "kind": "improved" },
 		{ "id": "fresh-windows", "kind": "fixed" },

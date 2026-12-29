@@ -263,7 +263,7 @@ fn an_older_client_retains_versions_and_arranges_nothing() {
     let stem = environment_stem();
     let entry_name = format!("{stem}-desktop.exe");
     let entry = desktop.join(&entry_name);
-    let newer = "9999.0.0";
+    let newer = "99.0.0";
     let older_launcher = b"the older launcher".as_slice();
     write(&entry, older_launcher);
     write(

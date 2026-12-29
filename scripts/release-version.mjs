@@ -1,14 +1,14 @@
 // Keeps the Orchbee product version in one place per ecosystem and checks every recorded version
 // against a release tag.
 //
-//   node scripts/release-version.mjs set <version>   <version>: such as 2026.12.291530
+//   node scripts/release-version.mjs set <version>   <version>: such as 1.261229.1337
 //   node scripts/release-version.mjs check <tag>     <tag>: v<version>
 //
-// A version says when its release was cut, in UTC: the year, the month, and the day with the hour and
-// the minute, so 2026.12.291530 was cut on 29 December 2026 at 15:30. SemVer, which Cargo, npm and
-// every updater already out read, admits three numbers without leading zeros, so the last one holds
-// day and time together. The numbers rise with time and rank above the 0.1.0-beta line before them.
-// scripts/release-cut.mjs takes the number; between two releases the tree keeps the released one.
+// Behind its major number a version says when its release was cut, in UTC: the date, then the time,
+// so 1.261229.1337 was cut on 29 December 2026 at 13:37. SemVer, which Cargo, npm and every updater
+// already out read, admits no leading zeros, so 08:30 reads 830. The numbers rise with time and rank
+// above the 0.1.0-beta line before them. scripts/release-cut.mjs takes the number; between two
+// releases the tree keeps the released one.
 //
 // The root Cargo.toml records the version under [workspace.package], and the Rust programs inherit
 // it with `version.workspace = true`. The Desktop package, the Terminal Host default version and the
@@ -69,26 +69,30 @@ export function compareVersions(left, right) {
 	return a.pre.length < b.pre.length ? -1 : 1;
 }
 
-// The year, the month, the day, and the hour with the minute.
-const CUT = /^(20\d{2})\.(1[0-2]|[1-9])\.([12]\d|3[01]|[1-9])((?:[01]\d|2[0-3])[0-5]\d)$/u;
+// Only the owner raises it: contracts name what stays supported in every 1.x release.
+const MAJOR = 1;
+// The major number, the year, the month and the day, then the time.
+const CUT = /^([1-9]\d*)\.(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.(\d{1,4})$/u;
 
 /** The version of a release cut at `moment`. */
 export function versionAt(moment) {
 	const [day, time] = moment.toISOString().split('T');
-	return `${day.split('-').map(Number).join('.')}${time.slice(0, 5).replace(':', '')}`;
+	const date = day.slice(2).replaceAll('-', '');
+	return `${MAJOR}.${date}.${Number(time.slice(0, 5).replace(':', ''))}`;
 }
 
 /** The UTC day `version` was cut on, as `2026-12-29`; undefined for one of the 0.1.0-beta line. */
 export function cutDay(version) {
-	const [, year, month, day] = CUT.exec(version) ?? [];
-	if (year === undefined) return undefined;
-	return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+	const [, , year, month, day] = CUT.exec(version) ?? [];
+	return year === undefined ? undefined : `20${year}-${month}-${day}`;
 }
 
 /** `version` as the properties of a Windows file hold it: numbers of at most 65535, up to four. */
 export function windowsFileVersion(version) {
 	const cut = CUT.exec(version);
-	return cut === null ? version.replace(/-.*$/u, '') : cut.slice(1).map(Number).join('.');
+	if (cut === null) return version.replace(/-.*$/u, '');
+	const [, major, year, month, day, time] = cut;
+	return [major, year, `${month}${day}`, time].map(Number).join('.');
 }
 
 const CARGO_MANIFEST = 'Cargo.toml';
@@ -122,9 +126,9 @@ const RECORDED_VERSIONS = [
 ];
 
 const SET_FORM =
-	'expected: node scripts/release-version.mjs set <version>, for example 2026.12.291530';
+	'expected: node scripts/release-version.mjs set <version>, for example 1.261229.1337';
 const CHECK_FORM =
-	'expected: node scripts/release-version.mjs check v<version>, for example v2026.12.291530';
+	'expected: node scripts/release-version.mjs check v<version>, for example v1.261229.1337';
 const USAGE = 'expected: node scripts/release-version.mjs set <version> or check v<version>';
 
 /** The product version the root Cargo.toml records under [workspace.package]. */
