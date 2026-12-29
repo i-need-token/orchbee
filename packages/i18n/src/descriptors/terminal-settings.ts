@@ -168,6 +168,8 @@ export const terminalSettingsMessages = defineMessages({
 	pageDismiss: message('terminal.settings.page.dismiss'),
 	pageBack: message('terminal.settings.page.back'),
 	pageConfigFileLabel: message('terminal.settings.page.configFile.label'),
+	pageConfigFileDescription: message('terminal.settings.page.configFile.description'),
+	pageConfigFileOpen: message('terminal.settings.page.configFile.open'),
 	pageConfigFileCopy: message('terminal.settings.page.configFile.copy'),
 	pageConfigFileCopied: message('terminal.settings.page.configFile.copied'),
 	pageCategoryGeneral: message('terminal.settings.page.categories.general'),

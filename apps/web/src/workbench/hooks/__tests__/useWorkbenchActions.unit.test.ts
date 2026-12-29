@@ -419,6 +419,7 @@ describe('useWorkbenchActions', () => {
 						// overlay's and Quick Open's.
 						!actionId.startsWith('workbench.file-bar.') &&
 						actionId !== WORKBENCH_ACTION_IDS.showListHover &&
+						actionId !== WORKBENCH_ACTION_IDS.openSettingsFile &&
 						!actionId.startsWith('file-overlay.') &&
 						!actionId.startsWith('file-search.') &&
 						// A composite whose lower Action no surface here registers has nothing to lend.

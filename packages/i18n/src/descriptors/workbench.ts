@@ -1544,6 +1544,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.settings'],
 		description: 'Label for the settings entry in the Workbench sidebar footer.',
 	},
+	settingsFileOpen: {
+		id: 'workbench.settings.actions.openFile',
+		defaultMessage: enUSWorkbenchMessages['workbench.settings.actions.openFile'],
+		description:
+			'Action, listed by Search, that opens the settings file, config.toml, in the window’s own editor.',
+	},
 	settingOpen: {
 		id: 'workbench.settings.actions.openSetting',
 		defaultMessage: enUSWorkbenchMessages['workbench.settings.actions.openSetting'],

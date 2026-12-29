@@ -134,6 +134,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openSearch: 'workbench.search.open',
 	openSettings: 'workbench.settings.open',
 	openSetting: 'workbench.settings.open-setting',
+	openSettingsFile: 'workbench.settings.open-file',
 	openShortcuts: 'workbench.shortcuts.open',
 	updateClient: 'workbench.client.update',
 	starRepository: 'workbench.repository.star',
@@ -268,6 +269,12 @@ export interface WorkbenchAgentNavigateInput {
 	/** Opens a main terminal that runs no Agent, without asking that it runs one. */
 	readonly terminal?: true | undefined;
 	readonly workspaceId: string;
+}
+
+/** Where in the settings file the cursor goes: the place it cannot be read from. */
+export interface WorkbenchSettingsFilePlace {
+	readonly column: number;
+	readonly line: number;
 }
 
 /** The setting whose row Settings opens at, by the row's id. */
@@ -852,6 +859,9 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.openSearch]: ActionSignature<WorkbenchSearchOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openSettings]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.openSetting]: ActionSignature<WorkbenchSettingOpenInput>;
+	readonly [WORKBENCH_ACTION_IDS.openSettingsFile]: ActionSignature<
+		WorkbenchSettingsFilePlace | undefined
+	>;
 	readonly [WORKBENCH_ACTION_IDS.openShortcuts]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.updateClient]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.starRepository]: ActionSignature<void>;
@@ -1036,12 +1046,29 @@ export const workbenchSettingOpenInput: ActionInputValidation<WorkbenchSettingOp
 			: { code: 'expected-workbench-setting-open-input', success: false },
 };
 
+export const workbenchSettingsFileOpenInput: ActionInputValidation<
+	WorkbenchSettingsFilePlace | undefined
+> = {
+	name: 'WorkbenchSettingsFileOpenInput',
+	parse: (input) => {
+		if (input === undefined) return { data: undefined, success: true };
+		return isRecord(input) && isTextPosition(input['column']) && isTextPosition(input['line'])
+			? { data: { column: input['column'], line: input['line'] }, success: true }
+			: { code: 'expected-workbench-settings-file-open-input', success: false };
+	},
+};
+
 function isRecord(input: unknown): input is Readonly<Record<string, unknown>> {
 	return typeof input === 'object' && input !== null && !Array.isArray(input);
 }
 
 function isId(value: unknown): value is string {
 	return typeof value === 'string' && value.length > 0;
+}
+
+/** A line or a column of a text, counted from one. */
+function isTextPosition(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
 function webContentProfileChoice(input: unknown): WorkbenchWebContentProfileChoice | null {

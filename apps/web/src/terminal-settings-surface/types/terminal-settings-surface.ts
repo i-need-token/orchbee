@@ -479,6 +479,13 @@ export interface TerminalSettingsSurfaceProps {
 	/** The configured command holding each default shortcut it took, by shortcut id. */
 	readonly keyboardShortcutsTakenByConfiguredCommands?: ReadonlyMap<string, string> | undefined;
 	readonly macosTerminalInputSettingsController?: MacosTerminalInputSettingsController | undefined;
+	/**
+	 * Closes Settings and opens the settings file in the window's own editor, with the cursor at `place`;
+	 * absent while the window opens no file of this computer.
+	 */
+	readonly onOpenSettingsFile?:
+		| ((place?: { readonly column: number; readonly line: number }) => void)
+		| undefined;
 	readonly onRequestClose: () => void;
 	/** Opens the page where more Agents are requested; absent where no external browser is wired. */
 	readonly requestAgent?: (() => void) | undefined;

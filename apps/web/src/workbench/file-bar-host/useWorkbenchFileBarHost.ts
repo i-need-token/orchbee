@@ -58,6 +58,7 @@ import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
 import { useWorkbenchSearchUndo } from './useWorkbenchSearchUndo';
 import { useWorkbenchSearchViews } from './useWorkbenchSearchViews';
+import { useWorkbenchSettingsFile } from './useWorkbenchSettingsFile';
 import { useWorkbenchShowIn, type WorkbenchShowIn } from './useWorkbenchShowIn';
 import { useWorkbenchSourceControlNotifications } from './useWorkbenchSourceControlNotifications';
 import { useWorkbenchSourceControlWorktrees } from './useWorkbenchSourceControlWorktrees';
@@ -96,6 +97,7 @@ export function useWorkbenchFileBarHost({
 	updateFileContent,
 	desktopFileHost,
 	fileSessionPort,
+	hostActionScope,
 	layoutStorage,
 	layoutPlace,
 	machineMenu,
@@ -756,6 +758,17 @@ export function useWorkbenchFileBarHost({
 		tabMachine,
 		terminal,
 		workspaceId,
+	});
+	useWorkbenchSettingsFile({
+		actionScope: view.actionScope,
+		fileOverlay,
+		machineOf,
+		projectWorkspaceRuntime,
+		registrationScope: hostActionScope,
+		sessions,
+		userSettings,
+		workspaceId,
+		workspaces: view.projectWorkspaceState.workspaces,
 	});
 	const showInWorkspace = useWorkbenchShowIn({
 		activateWorkspace: view.activateWorkspace,

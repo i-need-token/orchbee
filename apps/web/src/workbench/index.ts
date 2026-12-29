@@ -4,6 +4,7 @@ export { useWorkbenchNotificationQueue } from './components/workbench-notificati
 export { loadWorkbenchFileBarHost } from './file-bar-host/loadWorkbenchFileBarHost';
 export type { WorkbenchFileBarHost } from './file-bar-host/workbench-file-bar-host-contract';
 export { useWorkbenchConfiguredCommandKeys } from './hooks/useWorkbenchConfiguredCommandKeys';
+export { useWorkbenchSettingsFileDoor } from './hooks/useWorkbenchSettingsFileDoor';
 
 export { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
 export { matchesWorkbenchProjectCreation } from './model/matchesWorkbenchProjectCreation';

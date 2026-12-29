@@ -190,6 +190,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 										control={userSettings}
 										dismissed={page.isBannerDismissed('settings-file')}
 										onDismiss={banner('settings-file').onDismiss}
+										onOpen={props.onOpenSettingsFile}
 									/>
 									{page.category === 'terminal' &&
 									props.terminalDefaultSettingsControl !== undefined ? (
@@ -246,7 +247,11 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 										</section>
 									))}
 									<section className={styles['searchCategory']}>
-										<ConfigFileRow filePath={filePath} query={page.query} />
+										<ConfigFileRow
+											filePath={filePath}
+											query={page.query}
+											onOpen={props.onOpenSettingsFile}
+										/>
 									</section>
 									<p className={styles['noMatches']} role='status'>
 										{intl.formatMessage(terminalSettingsMessages.pageNoMatches)}
@@ -262,7 +267,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 										onUpdateThisComputer={updateThisComputer}
 									/>
 									{currentCategory?.configFile === true ? (
-										<ConfigFileRow filePath={filePath} query='' />
+										<ConfigFileRow filePath={filePath} query='' onOpen={props.onOpenSettingsFile} />
 									) : null}
 								</div>
 							)}

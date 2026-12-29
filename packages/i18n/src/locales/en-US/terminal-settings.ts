@@ -154,6 +154,9 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': 'Dismiss',
 	'terminal.settings.page.back': 'Back',
 	'terminal.settings.page.configFile.label': 'More options in config.toml',
+	'terminal.settings.page.configFile.description':
+		'Run orchbee config default to see every option and its default.',
+	'terminal.settings.page.configFile.open': 'Open',
 	'terminal.settings.page.configFile.copy': 'Copy path',
 	'terminal.settings.page.configFile.copied': 'Copied',
 	'terminal.settings.page.categories.general': 'General',

@@ -92,6 +92,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.items.search': '搜索',
 	'workbench.sidebar.items.settings': '设置',
 	'workbench.settings.actions.openSetting': '打开设置项',
+	'workbench.settings.actions.openFile': '打开设置文件',
 	'workbench.sidebar.items.shortcuts': '快捷键',
 	'workbench.sidebar.items.update': '更新',
 	'workbench.sidebar.items.updateTooltip': '切换到 Orchbee {version}，终端继续运行。',

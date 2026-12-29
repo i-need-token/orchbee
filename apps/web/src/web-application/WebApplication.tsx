@@ -30,6 +30,7 @@ import {
 	type WorkbenchWebPages,
 	type WorkbenchWorkspaceLocationSource,
 	useWorkbenchConfiguredCommandKeys,
+	useWorkbenchSettingsFileDoor,
 } from '../workbench';
 import type { WorkbenchLayoutStorage } from '../workbench-layout-storage';
 import type { DesktopFileHostPort, FileSessionPort } from '../file-session';
@@ -193,6 +194,18 @@ export const WebApplication = React.memo(function WebApplication({
 	const hostActionScope = React.useMemo(
 		() => actionRuntime.createScope('web-application'),
 		[actionRuntime],
+	);
+	const settingsFileDoor = useWorkbenchSettingsFileDoor(
+		actionRuntime,
+		hostActionScope,
+		view.settingsOpen,
+	);
+	// The file shows in the Workbench, which takes the keys only once Settings has left it.
+	const openSettingsFile = useMemoizedFn(
+		(...place: Parameters<NonNullable<typeof settingsFileDoor>>): void => {
+			view.closeSettings();
+			settingsFileDoor?.(...place);
+		},
 	);
 	const [aboutUpdateFailureCount, setAboutUpdateFailureCount] = React.useState(0);
 	const [wasSettingsOpen, setWasSettingsOpen] = React.useState(view.settingsOpen);
@@ -378,6 +391,7 @@ export const WebApplication = React.memo(function WebApplication({
 				keyboardShortcutPlatform={shortcutPlatform}
 				macosTerminalInputSettingsController={macosTerminalInputSettingsController}
 				machines={machines}
+				onOpenSettingsFile={settingsFileDoor === undefined ? undefined : openSettingsFile}
 				onRequestClose={view.closeSettings}
 				terminalFeedbackSettingsController={terminalFeedbackSettingsController}
 				terminalLaunchProfileClient={terminalLaunchProfileClient}

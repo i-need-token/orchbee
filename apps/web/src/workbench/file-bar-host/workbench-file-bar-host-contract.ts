@@ -1,4 +1,4 @@
-import type { ActionRuntime } from '@orchbee/actions';
+import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 
 import type { FileBarFileEditors, FileBarFileOperations, FileBarTerminals } from '../../file-bar';
 import type { FileHover, FileHoverCard } from '../../file-hover';
@@ -84,6 +84,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly desktopFileHost: DesktopFileHostPort | undefined;
 	/** Where the File Bar's file sessions come from; without it the File Bar opens none. */
 	readonly fileSessionPort: FileSessionPort | undefined;
+	/** The scope of the Actions that the host's own surfaces, such as Settings, run too. */
+	readonly hostActionScope: ActionScope;
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
 	readonly layoutPlace: WorkbenchFileBarLayoutPlace;
 	/** Each level's Change machine list; absent where the Session changes no machine. */

@@ -94,6 +94,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.items.search': 'Search',
 	'workbench.sidebar.items.settings': 'Settings',
 	'workbench.settings.actions.openSetting': 'Open Setting',
+	'workbench.settings.actions.openFile': 'Open Settings File',
 	'workbench.sidebar.items.shortcuts': 'Shortcuts',
 	'workbench.sidebar.items.update': 'Update',
 	'workbench.sidebar.items.updateTooltip': 'Switch to Orchbee {version}. Terminals keep running.',

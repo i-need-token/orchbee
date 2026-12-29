@@ -593,6 +593,7 @@ export function Workbench({
 		configuredCommandKeys: configuredCommandKeys.keys,
 		desktopFileHost,
 		fileSessionPort,
+		hostActionScope: hostActionScope ?? view.actionScope,
 		layoutPlace: fileBarLayoutPlace,
 		layoutStorage,
 		machineMenu,

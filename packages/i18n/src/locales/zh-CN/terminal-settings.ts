@@ -149,6 +149,9 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': '关闭提示',
 	'terminal.settings.page.back': '返回',
 	'terminal.settings.page.configFile.label': '更多选项在 config.toml 中',
+	'terminal.settings.page.configFile.description':
+		'运行 orchbee config default 可以看到全部选项和默认值。',
+	'terminal.settings.page.configFile.open': '打开',
 	'terminal.settings.page.configFile.copy': '复制路径',
 	'terminal.settings.page.configFile.copied': '已复制',
 	'terminal.settings.page.categories.general': '通用',

@@ -451,9 +451,12 @@ window opens the TUI's notice the same way, Log in or Not now, and a choice coun
 notice has shown for a second with no other key pressed on it.
 
 Every category but Themes, File Bar, Machines and About ends with a "More options in config.toml" row that shows the path of
-the settings file the Session reads, taken from its snapshot, with a copy action. The renderer has
-no port that opens a file, so the row copies the path instead; Copy is unavailable until the first
-snapshot arrives.
+the settings file the Session reads, taken from its snapshot. Its Open closes Settings and runs Open
+Settings File, which Search lists too: the file opens as a tab of the shown Workspace in the window's
+own editor, made empty first where none exists yet. The notice of a file that cannot be read has the
+same button, which puts the cursor where the error is. The file is always this computer's, so a
+Workspace on another machine opens it through one of its terminals here; where none runs, and in a
+window without a File Bar, the row copies the path instead.
 
 Navigation and search expose only categories and rows whose required capabilities are present: the
 Terminal category needs at least one of its controls, Notifications needs the feedback
