@@ -74,7 +74,7 @@ function noRow(): null {
  * How much of their plans the person's accounts have used, at the Sidebar's foot: a row for each, with
  * the short allowance over the long one and a mark where the time of each has come to. The pointer
  * brings a row's card, with everything its account may use; a press opens those of all accounts, where
- * the person has the Sidebar show and hide them.
+ * the person has the Sidebar show and hide them, and has an Agent say what nobody was told yet.
  */
 export function SidebarLimits({ machineMarks, menu, view }: SidebarLimitsProps): React.ReactNode {
 	const { choice, limits, onChoose, onOpenUsage } = view;
@@ -86,10 +86,9 @@ export function SidebarLimits({ machineMarks, menu, view }: SidebarLimitsProps):
 	const time = useNow(true);
 	const now = minuteOnClock(time);
 	const accounts = React.useMemo(() => limitAccounts(machines, time), [machines, time]);
-	const told = accounts.filter(({ parts }) => parts.length > 0);
 	const shown = shownLimitAccounts(accounts, choice);
-	const more = told.length - shown.length;
-	if (told.length === 0 || choice.off) return null;
+	const more = accounts.length - shown.length;
+	if (accounts.length === 0 || choice.off) return null;
 	const markOf = ({ machine }: LimitAccount): WorkbenchMachineMark | undefined =>
 		machine === HERE ? undefined : machineMarks?.machines[machine];
 	const card = (account: LimitAccount): React.ReactNode => (

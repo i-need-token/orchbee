@@ -376,9 +376,10 @@ const AnswerSchema = z.discriminatedUnion('kind', [
 			/**
 			 * `signed-out`: the Agent is not signed in to that account now. `no-plan`: the account has no
 			 * plan whose limits its provider tells. `too-soon`: it ran a short while ago, and what it said
-			 * then is what is known.
+			 * then is what is known. `outdated`: the Agent there is older than the first version whose
+			 * command is run for this.
 			 */
-			reason: z.enum(['signed-out', 'no-plan', 'too-soon', 'failed']),
+			reason: z.enum(['signed-out', 'no-plan', 'too-soon', 'outdated', 'failed']),
 			/** When a press may run it again, in Unix milliseconds. */
 			until: CountSchema.optional(),
 		})

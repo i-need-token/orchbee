@@ -233,7 +233,7 @@
 					}
 				},
 				{
-					"$comment": "The Agent's command did not run, or did not say what the account may use. signed-out is an Agent that is not signed in to that account now, no-plan an account without a plan whose limits its provider tells, too-soon a command that ran a short while ago.",
+					"$comment": "The Agent's command did not run, or did not say what the account may use. signed-out is an Agent that is not signed in to that account now, no-plan an account without a plan whose limits its provider tells, too-soon a command that ran a short while ago, outdated an Agent older than the first version whose command is run for this.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind", "reason"],
@@ -242,7 +242,7 @@
 							"const": "refused"
 						},
 						"reason": {
-							"enum": ["signed-out", "no-plan", "too-soon", "failed"]
+							"enum": ["signed-out", "no-plan", "too-soon", "outdated", "failed"]
 						},
 						"until": {
 							"$comment": "When a press may run it again.",

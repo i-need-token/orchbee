@@ -54,6 +54,8 @@ function refusalOf(
 			return intl.formatMessage(workbenchMessages.sidebarLimitsTooSoon, {
 				time: formatTime(intl, minuteOnClock(asking.until)),
 			});
+		case 'outdated':
+			return intl.formatMessage(workbenchMessages.sidebarLimitsOutdated, product);
 		case 'failed':
 			return intl.formatMessage(workbenchMessages.sidebarLimitsFailed, product);
 	}
@@ -146,7 +148,7 @@ export function AccountLimits({
 			</div>
 			{parts.length === 0 ? (
 				<p className={styles['note']}>
-					{intl.formatMessage(workbenchMessages.sidebarLimitsUntold, { agent: product })}
+					{intl.formatMessage(workbenchMessages.sidebarLimitsUntold)}
 				</p>
 			) : (
 				<div className={styles['limits']}>

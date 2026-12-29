@@ -3230,6 +3230,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Button at the foot of the list of all accounts' limits that opens the usage page.",
 	},
+	sidebarLimitsOutdated: {
+		id: 'workbench.sidebar.limits.outdated',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.outdated'],
+		description:
+			"Line under an account after a refresh: the Agent's version there is too old for Orchbee to run its usage command.",
+	},
 	sidebarLimitsPace: {
 		id: 'workbench.sidebar.limits.pace',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.pace'],
@@ -3274,7 +3280,8 @@ export const workbenchMessages = defineMessages({
 	sidebarLimitsUntold: {
 		id: 'workbench.sidebar.limits.untold',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.limits.untold'],
-		description: "Stands in place of an account's limits while its Agent was not told of any yet.",
+		description:
+			"Stands in place of an account's limits while nobody was told of any yet, beside the refresh button.",
 	},
 	sidebarLimitsUsed: {
 		id: 'workbench.sidebar.limits.used',

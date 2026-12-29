@@ -111,7 +111,10 @@ pub(super) fn ask(
     };
     let version = run(&["--version"], LOCAL).ok_or_else(|| failed("program"))?;
     if !command.admits(&version.printed) {
-        return Err(failed("version"));
+        return Err(Refusal {
+            reason: UsageRefusal::Outdated,
+            ..failed("version")
+        });
     }
     if let Some(sign_in) = command.sign_in {
         let printed = run(sign_in, LOCAL).map_or_else(String::new, |status| status.printed);

@@ -126,6 +126,8 @@ pub enum UsageRefusal {
     NoPlan,
     /// It ran a short while ago, and what it said then is what is known.
     TooSoon,
+    /// The Agent there is older than the first version whose command is run for this.
+    Outdated,
     Failed,
 }
 
