@@ -29,7 +29,7 @@ its slice 1 switch, and a search lists it alone. Agents holds the Allow routine 
 described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
-GitHub issue. Agents' Plan quota group holds the Show Claude Code's plan quota switch
+GitHub issue. Agents' Plan limits group holds the Read how much of your plans is left switch
 (`agents.plan_limits`), only while the Server publishes its key. Agents' Web pages group holds the Allow Agents to use web pages switch
 (`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists

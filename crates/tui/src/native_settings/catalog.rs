@@ -209,7 +209,7 @@ impl Group {
                 "其他电脑在这里运行的终端。Orchbee 不显示其中的内容，但登录这台电脑的用户仍能像其他进程一样看到并结束它们。",
             ),
             Self::AfterRestart => titled("After a restart", "重启之后"),
-            Self::PlanLimits => titled("Plan quota", "套餐额度"),
+            Self::PlanLimits => titled("Plan limits", "套餐额度"),
             Self::WebPages => titled("Web pages", "网页"),
             Self::Worktrees => titled("Location", "位置").described(
                 "Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",

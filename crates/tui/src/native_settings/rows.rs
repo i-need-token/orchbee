@@ -432,10 +432,10 @@ impl Row {
             Self::OpenLinks => {
                 row("Open links", "链接打开方式").key(crate::link_opening::KEY, KeyControl::Choice)
             }
-            Self::PlanLimits => row("Show Claude Code's plan quota", "显示 Claude Code 的套餐额度")
+            Self::PlanLimits => row("Read how much of your plans is left", "读取套餐额度")
                 .described(
-                    "New terminals give Claude Code a small plugin that passes its quota on to Orchbee.",
-                    "新终端会给 Claude Code 加上一个小插件，把它收到的额度交给 Orchbee。",
+                    "Claude Code in new terminals passes on the limits it is told.",
+                    "新终端里的 Claude Code 每次回答后，把它收到的额度交给 Orchbee。",
                 )
                 .key("agents.plan_limits", KeyControl::Flag { default: true }),
             Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")
