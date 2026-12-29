@@ -7,6 +7,7 @@ import {
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-layout-types';
 import type { WorkbenchMachineLevels } from '../types/workbench-other-machines';
 import { listWorkspaceWebPages } from '../web-pages/listWorkspaceWebPages';
+import { webPageFilePath } from '../web-pages/webPageFilePath';
 import type { WorkbenchNamedTerminal } from './nameWorkbenchTerminals';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
@@ -33,7 +34,8 @@ function holdsAgentStart({ agentDraft, lifecycle }: TerminalPresentation): boole
 /**
  * The terminals and web pages of a Workspace, in every Area of it, that run on `machine`. What the
  * person put on another machine is not among them, nor is a terminal in which an Agent waits to
- * start: another machine starts none.
+ * start: another machine starts none. A page that shows a file of this computer stays too, as another
+ * machine has none by its name.
  */
 export function listWorkspaceMachineMove(
 	runtime: Pick<WorkbenchProjectWorkspaceRuntime, 'getTerminalContext'>,
@@ -58,7 +60,10 @@ export function listWorkspaceMachineMove(
 	);
 	return {
 		pages: listWorkspaceWebPages(runtime, workspace)
-			.filter(({ content }) => content.machine === machine)
+			.filter(
+				({ content: { machine: runsOn, url } }) =>
+					runsOn === machine && (url === null || webPageFilePath(url) === null),
+			)
 			.map(({ content }) => ({ id: content.contentId, name: panelContentTitle(content) })),
 		terminals: terminals
 			.filter(({ destination }) => there.has(destination.presentationId))

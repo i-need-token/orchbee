@@ -25,10 +25,10 @@ use orchbee_client_exchange::workbench::web_command::{
 use orchbee_connection_handshake::WORKSPACE_IDLE;
 use orchbee_workbench_protocol::{
     Presentation, ProtocolVersion, Snapshot, TerminalId, TerminalPresentationId, WebContent,
-    WorkbenchAction, WorkbenchCommand, WorkbenchCommandUnavailableReason as Unavailable,
-    WorkbenchContentId, WorkbenchPlacement, WorkbenchRejectionReason as Rejection,
-    WorkbenchRequest, WorkbenchResponse, WorkbenchRevision, WorkbenchWorkspaceId,
-    WorkspaceIdleOutcome, WorkspaceIdleReason, WorkspaceIdleRequest,
+    WebContentAddress, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandUnavailableReason as Unavailable, WorkbenchContentId, WorkbenchPlacement,
+    WorkbenchRejectionReason as Rejection, WorkbenchRequest, WorkbenchResponse, WorkbenchRevision,
+    WorkbenchWorkspaceId, WorkspaceIdleOutcome, WorkspaceIdleReason, WorkspaceIdleRequest,
 };
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -231,7 +231,8 @@ fn holds_agent_start(member: &Presentation) -> bool {
 
 /// The terminals and web pages of `workspace`, in every Area of it, that run on `machine`, in the
 /// Workspace's order. What the person put on another machine is not among them, nor is a terminal in
-/// which an Agent waits to start: another machine starts none.
+/// which an Agent waits to start: another machine starts none. A page that shows a file of this
+/// computer stays too, as another machine has none by its name.
 fn open_on<'a>(
     snapshot: &'a Snapshot,
     workspace: &WorkbenchWorkspaceId,
@@ -252,7 +253,11 @@ fn open_on<'a>(
             .flat_map(|area| &area.tabs);
         for tab in tabs {
             for panel in tab.root.panels() {
-                if let Some(page) = panel.content.web().filter(|page| page.machine == *machine) {
+                let goes = |page: &&WebContent| {
+                    page.machine == *machine
+                        && !matches!(page.address, Some(WebContentAddress::File(_)))
+                };
+                if let Some(page) = panel.content.web().filter(goes) {
                     open.push((MemberId::Page(page.content_id.clone()), Open::Page(page)));
                 }
                 for terminal in panel.terminals() {
