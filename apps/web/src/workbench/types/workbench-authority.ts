@@ -385,6 +385,8 @@ export interface WorkbenchAgentResumeNotices {
 
 /** The Agent start a new Tab, split or Worktree carried did not happen, as the Server found. */
 export interface WorkbenchAgentStartFailure {
+	/** The terminal the Agent was to run in. */
+	readonly presentationId: TerminalPresentationId;
 	readonly providerId: WorkbenchAgentStartProvider;
 	readonly reason:
 		| 'exited'

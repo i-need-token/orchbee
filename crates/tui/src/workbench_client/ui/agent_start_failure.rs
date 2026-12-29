@@ -1,12 +1,13 @@
 //! Shows the Server's one-shot fact that the Agent start a new Tab, split or Worktree carried did
-//! not happen, as the start notice its reason names, whichever Panel has focus. Each fact shows
+//! not happen, as the start notice its reason names, whichever Panel has focus; an Agent that
+//! exited in a Panel of the active Tab is not said, since the person saw it exit. Each fact shows
 //! once and only while fresh, as a resume fact does; a fact found before this Client attached is
 //! old, so attaching or reconnecting never repeats one. The Server marks a not-found provider's
 //! catalog row itself, which lists it under not found in the Start Agent picker.
 
-use super::{WorkbenchClientUi, presentation_facts};
+use super::{WorkbenchClientUi, agent_confirmations, presentation_facts};
 use crate::localization::{AgentStartRefusal, AgentStartStatus};
-use orchbee_workbench_protocol::{AgentStartFailureReason, Snapshot};
+use orchbee_workbench_protocol::{AgentStartFailureReason, Presentation, Snapshot};
 
 /// The start facts this Client already decided on.
 #[derive(Default)]
@@ -20,19 +21,20 @@ impl AgentStartFailureNotices {
         self.facts.hold_back_before(now);
     }
 
-    /// Records every fact in `snapshot` and returns the provider and reason of the newest one that
-    /// is new to this Client, found since it attached and fresh at `now` Unix milliseconds.
-    fn observe(
+    /// Records every fact in `snapshot` and returns the Presentation, provider and reason of the
+    /// newest one that is new to this Client, found since it attached and fresh at `now` Unix
+    /// milliseconds.
+    fn observe<'a>(
         &mut self,
-        snapshot: &Snapshot,
+        snapshot: &'a Snapshot,
         now: u64,
-    ) -> Option<(&'static str, AgentStartFailureReason)> {
-        self.facts
-            .observe(snapshot, now, |presentation| {
-                let fact = presentation.agent_start_failure.as_deref()?;
-                Some((fact, fact.at))
-            })
-            .map(|fact| (fact.provider_id.agent().id(), fact.reason))
+    ) -> Option<(&'a Presentation, &'static str, AgentStartFailureReason)> {
+        let presentation = self.facts.observe(snapshot, now, |presentation| {
+            let fact = presentation.agent_start_failure.as_deref()?;
+            Some((presentation, fact.at))
+        })?;
+        let fact = presentation.agent_start_failure.as_deref()?;
+        Some((presentation, fact.provider_id.agent().id(), fact.reason))
     }
 }
 
@@ -65,9 +67,17 @@ impl WorkbenchClientUi {
         let Some(now) = self.clock.unix_millis() else {
             return;
         };
-        let Some((provider, reason)) = self.agent_start_failure.observe(snapshot, now) else {
+        let Some((presentation, provider, reason)) =
+            self.agent_start_failure.observe(snapshot, now)
+        else {
             return;
         };
+        let in_sight = self.state.as_ref().is_some_and(|state| {
+            agent_confirmations::shown(state).any(|(_, id)| id == &presentation.presentation_id)
+        });
+        if reason == AgentStartFailureReason::Exited && in_sight {
+            return;
+        }
         let product =
             crate::agent_provider::choice(provider).map_or("Agent", |choice| choice.product);
         self.board.start_state().set_notice(notice(reason, product));

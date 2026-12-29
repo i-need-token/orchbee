@@ -141,7 +141,8 @@ open on another machine; then the refusal's own "Nothing was typed" notice stand
 never installs a provider, inspects an integration or changes configuration. Success shows no
 notice; the Panel's Agent row shows the Agent opening. A failure is a short status notice, such as
 "Codex not found · Ctrl+b Shift+G choose another" or "Codex exited · see its Tab"; the key it names
-is the effective Start Agent binding's label, and its shorter form drops the key. A provider not
+is the effective Start Agent binding's label, and its shorter form drops the key. An Agent that
+exited in the active Tab brings none, since the person saw it exit. A provider not
 found is listed under not found afterwards: the Server marks its catalog row for a new Panel, and
 the Client marks it for the focused Panel until the connection ends. Recent follows the catalog,
 which moves a provider to the front when one of its runs starts, typed or not. See

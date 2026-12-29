@@ -2,6 +2,7 @@
 
 import type { ActionExecution, ActionResult } from '@orchbee/actions';
 import { OrchbeeI18nProvider, workbenchMessages } from '@orchbee/i18n';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import {
 	FIXTURE_INTL,
 	fixtureContextId,
 	fixtureDirectoryId,
+	fixturePresentationId,
 	fixtureTabId,
 	fixtureWorkspaceId,
 	publishSnapshot,
@@ -23,6 +25,7 @@ import {
 	workbenchSnapshot,
 } from '../../../__tests__/server-workbench-snapshot';
 import type {
+	WorkbenchAgentStartFailure,
 	WorkbenchAuthority,
 	WorkbenchAuthorityCloseContext,
 	WorkbenchAuthorityClosure,
@@ -278,6 +281,38 @@ describe('useWorkbenchAuthorityNotice', () => {
 			});
 		},
 	);
+
+	it('says that a started Agent exited only where its terminal is not in front', () => {
+		let tell: ((failure: WorkbenchAgentStartFailure) => void) | undefined;
+		const authority = inertWorkbenchAuthority({
+			agentStartNotices: {
+				subscribe: (listener) => {
+					tell = listener;
+					return () => undefined;
+				},
+			},
+		});
+		const runtime = createSnapshotRuntime(workspacesSnapshot(1, [1, 2]));
+		const { result } = renderHook(
+			() =>
+				useWorkbenchAuthorityNotice(
+					authority,
+					runtime,
+					new WorkbenchFloatingWindows(),
+					new WorkbenchHiddenDockedAreas(),
+				),
+			{ wrapper: I18nWrapper },
+		);
+		const exitedIn = (sequence: number) =>
+			act(() => {
+				const presentationId = fixturePresentationId(sequence) as TerminalPresentationId;
+				tell?.({ presentationId, providerId: 'codex', reason: 'exited' });
+			});
+		exitedIn(1);
+		expect(result.current.notice).toBeNull();
+		exitedIn(2);
+		expect(result.current.notice).not.toBeNull();
+	});
 
 	it.each(['en-US', 'zh-CN'] as const)(
 		'says a refused button-run Action in %s, and keeps a notice a surface already wrote',

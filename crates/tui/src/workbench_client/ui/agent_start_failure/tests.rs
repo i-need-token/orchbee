@@ -36,10 +36,10 @@ fn a_fact_shows_once_and_never_one_found_before_attaching() {
     let now = 1_800_000_000_000;
     let mut notices = AgentStartFailureNotices::default();
     notices.attached(now - 10_000);
-    assert_eq!(
+    assert!(matches!(
         notices.observe(&snapshot(now - 1_000), now),
-        Some(("codex", AgentStartFailureReason::NotFound))
-    );
+        Some((_, "codex", AgentStartFailureReason::NotFound))
+    ));
     // Every later snapshot still carries it; it never shows again.
     assert_eq!(notices.observe(&snapshot(now - 1_000), now + 1_000), None);
     // A Client that attaches after the fact was found says nothing, however fresh it is.

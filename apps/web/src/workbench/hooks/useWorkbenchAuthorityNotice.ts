@@ -761,6 +761,14 @@ export function useWorkbenchAuthorityNotice(
 			}),
 		[agentResumeNotices, intl, setNotice],
 	);
+	/** Tells which terminals are in front of the person now. */
+	const readInFront = useMemoizedFn((): ((presentationId: string) => boolean) => {
+		const shown = new Set<string>(
+			listShownTerminalPresentationIds(projectWorkspaceRuntime, floatingWindows, hiddenDockedAreas),
+		);
+		// One the large floating window lies over is not in front of the person.
+		return (id) => shown.has(id) && !isWorkbenchTerminalUnderFloatingFrame(document, id);
+	});
 	const agentStartNotices = authority.agentStartNotices;
 	const startNoticeFor = useMemoizedFn((failure: WorkbenchAgentStartFailure) =>
 		agentStartFailureNotice(intl, failure, authority.agentCatalog, startAgentShortcutLabel),
@@ -768,12 +776,14 @@ export function useWorkbenchAuthorityNotice(
 	React.useEffect(
 		() =>
 			agentStartNotices?.subscribe((failure) => {
+				// The person saw that Agent exit, and mostly had it do so.
+				if (failure.reason === 'exited' && readInFront()(failure.presentationId)) return;
 				const next = startNoticeFor(failure);
 				setNotice((current) =>
 					current?.lifetime === 'until-press' || sameWords(current, next) ? current : next,
 				);
 			}),
-		[agentStartNotices, startNoticeFor, setNotice],
+		[agentStartNotices, readInFront, startNoticeFor, setNotice],
 	);
 	const navigationIconRefusals = authority.navigationIcons?.subscribeToRefusals;
 	React.useEffect(
@@ -794,18 +804,7 @@ export function useWorkbenchAuthorityNotice(
 		if (agentConfirmations === undefined) return undefined;
 		const news = createWorkbenchAgentConfirmationNews();
 		const read = (): void => {
-			const shown = new Set(
-				listShownTerminalPresentationIds(
-					projectWorkspaceRuntime,
-					floatingWindows,
-					hiddenDockedAreas,
-				),
-			);
-			// One the large floating window lies over is not in front of the person.
-			const next = news(
-				agentConfirmations.getSnapshot(),
-				(id) => shown.has(id) && !isWorkbenchTerminalUnderFloatingFrame(document, id),
-			);
+			const next = news(agentConfirmations.getSnapshot(), readInFront());
 			if (next === null) return;
 			// As in the TUI, a newer answer replaces an older one and nothing else still being read.
 			setNotice((current) =>
@@ -814,7 +813,7 @@ export function useWorkbenchAuthorityNotice(
 		};
 		read();
 		return agentConfirmations.subscribe(read);
-	}, [agentConfirmations, floatingWindows, hiddenDockedAreas, projectWorkspaceRuntime, setNotice]);
+	}, [agentConfirmations, readInFront, setNotice]);
 	const reportSessionSwitcherFailure = useMemoizedFn(
 		({ descriptor, values }: WorkbenchSessionSwitcherNotice) => {
 			setNotice(

@@ -19,8 +19,8 @@ export function createServerAgentStartNotices(
 			subscribeServerPresentationFacts(
 				session,
 				(presentation) => presentation.agentStartFailure,
-				({ providerId, reason }) => {
-					const notice: WorkbenchAgentStartFailure = { providerId, reason };
+				({ providerId, reason }, presentationId) => {
+					const notice: WorkbenchAgentStartFailure = { presentationId, providerId, reason };
 					listener(notice);
 				},
 				{ now, since: now() },

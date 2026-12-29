@@ -92,7 +92,7 @@ pub(super) const fn applied(choice: AgentConfirmationChoice) -> ConfirmationAnsw
 }
 
 /// The Presentation each Panel of the active Tab shows, each with whether its Panel is focused.
-fn shown(
+pub(super) fn shown(
     state: &WorkbenchClientState,
 ) -> impl Iterator<Item = (bool, &TerminalPresentationId)> + '_ {
     let tab = state

@@ -102,7 +102,7 @@ describe('createServerAgentStartNotices', () => {
 		expect(heard).toEqual([]);
 		now = NOW + 5_000;
 		session.publish(startAt(NOW + 5_000));
-		expect(heard).toEqual([{ providerId: 'codex', reason: 'not-found' }]);
+		expect(heard).toMatchObject([{ providerId: 'codex', reason: 'not-found' }]);
 		// Every later snapshot still carries it; it is never said again.
 		session.publish(startAt(NOW + 5_000));
 		expect(heard).toHaveLength(1);
