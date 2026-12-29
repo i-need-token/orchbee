@@ -18,9 +18,8 @@ use orchbee_files_protocol::{UsageAllowances, UsageAnswer, UsageRefusal};
 use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
 
 use super::{
-    accounts::Accounts,
+    accounts::{Accounts, IN_USE},
     known::{Known, Register},
-    ledger::DAY,
     press::{self, Refusal},
     programs::Programs,
     stamp::{digest, now},
@@ -40,9 +39,6 @@ const TOLD: [UsageAgent; 3] = [
 ];
 /// How long a press waits for its run, a little less than the Server waits for the press.
 const PRESSED: Duration = Duration::from_secs(100);
-/// How long an account of which nothing is told stays in an answer after its last use, in
-/// milliseconds: a plan is paid by the month.
-const LISTED: u64 = 30 * DAY;
 
 /// What is known, shared by every question of one process.
 pub(super) struct Allowances {
@@ -171,7 +167,7 @@ impl Allowances {
         let asks = self.programs.found(&TOLD);
         let now = now();
         let mut known = self.look().register.accounts.clone();
-        known.retain(|known| !known.told.is_empty() || known.used + LISTED > now);
+        known.retain(|known| !known.told.is_empty() || known.used + IN_USE > now);
         // In an order that does not change with what is learned.
         known.sort_by(|one, other| (one.agent, &one.name).cmp(&(other.agent, &other.name)));
         let accounts = Accounts::told(&known);

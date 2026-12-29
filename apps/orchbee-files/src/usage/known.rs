@@ -137,22 +137,18 @@ impl Register {
     pub(super) fn name(&mut self, named: Vec<Known>) {
         let known = std::mem::replace(&mut self.accounts, named);
         for mut known in known {
-            let mut same = self.accounts.iter_mut().filter(|own| own.can_be(&known));
-            match (same.next(), same.next()) {
-                (Some(account), None) => {
-                    account.key = account.key.or(known.key);
-                    account.seen(&known.home, known.used);
-                    account.told_whole(known.whole);
-                    for limits in known.told {
-                        account.hear(limits);
-                    }
+            let same = self.places(|own| own.can_be(&known));
+            if let Some(place) = self.whose(&same, &known.told) {
+                let account = &mut self.accounts[place];
+                account.key = account.key.or(known.key);
+                account.seen(&known.home, known.used);
+                account.told_whole(known.whole);
+                for limits in known.told {
+                    account.hear(limits);
                 }
-                (None, _) if !known.told.is_empty() => {
-                    known.name = self.free_name(known.agent, &known.home);
-                    self.accounts.push(known);
-                }
-                // Nobody knows which of a folder's accounts it stood for.
-                _ => {}
+            } else if same.is_empty() && !known.told.is_empty() {
+                known.name = self.free_name(known.agent, &known.home);
+                self.accounts.push(known);
             }
         }
         self.changes += 1;
@@ -196,29 +192,16 @@ impl Register {
     }
 
     /// Takes `told`, all that a provider says now of the account that is signed in where `pressed`
-    /// was used last, and answers whether it is that one. A folder does not say which of its accounts
-    /// is signed in: it is one whose week ends when `told` says, else the one used last of those that
-    /// this does not rule out.
+    /// was used last, and answers whether it is that one.
     pub(super) fn told_all(&mut self, pressed: &Known, told: Vec<Limits>) -> bool {
         let Some(at) = told.first().map(|limits| limits.at) else {
             return false;
         };
-        let accounts = self.accounts.iter().enumerate();
-        let own = accounts
-            .filter(|(_, known)| known.agent == pressed.agent && known.home == pressed.home)
-            .map(|(place, known)| (place, known.agrees(&told), known.used));
-        let own: Vec<_> = own.collect();
-        let whose = match own.as_slice() {
-            [only] => Some(only),
-            several => several
-                .iter()
-                .filter(|(_, agrees, _)| *agrees != Some(false))
-                .max_by_key(|(_, agrees, used)| (agrees.is_some(), *used)),
-        };
-        let Some((place, ..)) = whose else {
+        let own = self.places(|own| own.agent == pressed.agent && own.home == pressed.home);
+        let Some(place) = self.whose(&own, &told) else {
             return false;
         };
-        let known = &mut self.accounts[*place];
+        let known = &mut self.accounts[place];
         known.seen(&pressed.home, at);
         known.told_whole(at);
         for limits in told {
@@ -226,6 +209,30 @@ impl Register {
         }
         self.changes += 1;
         known.can_be(pressed)
+    }
+
+    /// The places of the accounts that are `wanted`.
+    fn places(&self, wanted: impl Fn(&Known) -> bool) -> Vec<usize> {
+        let accounts = self.accounts.iter().enumerate();
+        accounts
+            .filter_map(|(place, known)| wanted(known).then_some(place))
+            .collect()
+    }
+
+    /// Which of the accounts at `places`, those of one folder, `told` is about. A folder does not
+    /// say which of them is signed in: it is one whose week ends when `told` says, else the one used
+    /// nearest to that time of those that this does not rule out.
+    fn whose(&self, places: &[usize], told: &[Limits]) -> Option<usize> {
+        if let [only] = places {
+            return Some(*only);
+        }
+        let at = told.first()?.at;
+        let accounts = places.iter().map(|place| (*place, &self.accounts[*place]));
+        let accounts = accounts.map(|(place, known)| (place, known.agrees(told), known.used));
+        accounts
+            .filter(|(_, agrees, _)| *agrees != Some(false))
+            .min_by_key(|(_, agrees, used)| (agrees.is_none(), used.abs_diff(at)))
+            .map(|(place, ..)| place)
     }
 
     /// The place of the account `key` that works in `home`, which is new where nobody knows it.

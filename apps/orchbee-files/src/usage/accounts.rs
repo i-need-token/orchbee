@@ -9,10 +9,13 @@ use orchbee_files_protocol::{UsageAccount, UsageLimits, UsageReached, UsageWindo
 
 use super::{
     known::{Known, account_id, folder_name},
-    ledger::{DAY, Entry, LONG_WINDOW, Ledger, STEP, USED_UP, UsedUp},
+    ledger::{DAY, Entry, LONG_WINDOW, Ledger, Row, STEP, USED_UP, UsedUp},
 };
 
 const MINUTE: u64 = 60_000;
+/// How long an account stays in sight after its last use, in milliseconds: a plan is paid by the
+/// month.
+pub(super) const IN_USE: u64 = 30 * DAY;
 /// For how long after it was used up a window is taken to begin anew at the same time.
 const KNOWN: u64 = 60 * DAY;
 /// How long after a refused request an answer may still arrive that was asked for before it, in
@@ -49,8 +52,18 @@ struct Account<'a> {
 /// Where and when an account was seen that records name.
 struct Seen<'a> {
     first: u64,
+    last: u64,
     /// The records of each folder that are known to be of that folder.
     folders: BTreeMap<&'a str, usize>,
+}
+
+impl<'a> Seen<'a> {
+    /// The folder that most of its records are of: the first of those that hold as many.
+    fn home(&self) -> Option<&'a str> {
+        let folders = self.folders.iter().rev();
+        let most = folders.max_by_key(|(_, records)| **records);
+        most.map(|(home, _)| *home)
+    }
 }
 
 /// Whose the answers of one record are: each account from a time on, the first for all before.
@@ -125,18 +138,24 @@ impl<'a> Accounts<'a> {
     }
 
     /// Takes up the accounts that conversations name. Each is called by the folder most of its
-    /// records are known to be of, and a second one of a folder has a number behind it.
+    /// records are known to be of, and a second one of a folder has a number behind it: in the order
+    /// they were first seen, after them those that were out of use when the folder was used last.
     fn take_named(&mut self, ledger: &'a Ledger) {
         let mut seen: BTreeMap<(UsageAgent, u64), Seen<'a>> = BTreeMap::new();
         for entry in ledger.records.values() {
-            let begins = entry.rows.first();
-            let begins = begins.map_or(u64::MAX, |row| u64::from(row.kind.step) * STEP);
-            for (since, account) in &entry.accounts {
+            let at = |row: &Row| u64::from(row.kind.step) * STEP;
+            let begins = entry.rows.first().map_or(u64::MAX, at);
+            let ends = entry.rows.last().map_or(0, at);
+            for (place, (since, account)) in entry.accounts.iter().enumerate() {
                 let seen = seen.entry((entry.agent, *account)).or_insert_with(|| Seen {
                     first: u64::MAX,
+                    last: 0,
                     folders: BTreeMap::new(),
                 });
+                let next = entry.accounts.get(place + 1);
+                let until = next.map_or(ends, |(next, _)| ends.min(*next));
                 seen.first = seen.first.min(begins.max(*since));
+                seen.last = seen.last.max(until);
                 *seen.folders.entry(&entry.home).or_default() += usize::from(!entry.shared);
             }
             if let Some(conversation) = &entry.reading.conversation
@@ -145,14 +164,17 @@ impl<'a> Accounts<'a> {
                 self.named.insert(conversation, &entry.accounts);
             }
         }
-        let mut seen: Vec<_> = seen.into_iter().collect();
-        seen.sort_by_key(|(_, seen)| seen.first);
-        for ((agent, key), seen) in seen {
-            // The first of the folders that hold as many.
-            let folders = seen.folders.iter().rev();
-            let Some((home, _)) = folders.max_by_key(|(_, records)| **records) else {
-                continue;
-            };
+        let seen = seen.into_iter();
+        let mut seen: Vec<_> = seen
+            .filter_map(|((agent, key), seen)| Some(((agent, seen.home()?), key, seen)))
+            .collect();
+        let mut used: HashMap<(UsageAgent, &str), u64> = HashMap::new();
+        for (folder, _, seen) in &seen {
+            let used = used.entry(*folder).or_default();
+            *used = seen.last.max(*used);
+        }
+        seen.sort_by_key(|(folder, _, seen)| (seen.last + IN_USE < used[folder], seen.first));
+        for ((agent, home), key, _) in seen {
             let of_folder = self.folders.entry((agent, home)).or_default();
             of_folder.push(self.list.len());
             self.places.insert((agent, key), self.list.len());
@@ -305,12 +327,13 @@ impl<'a> Account<'a> {
     }
 
     /// What the windows of one length say that were `used_up`. The last one is still used up until it
-    /// starts again, or until it lets an answer through: then it was raised. A long one begins anew
-    /// at the same time as before, and how much of it is used nobody says.
+    /// starts again, or until it lets an answer through: then it was raised. A long one of an account
+    /// in use begins anew at the same time as before, and how much of it is used nobody says.
     fn used_up(&self, place: usize, used_up: &[UsedUp], now: u64) -> Option<UsageLimits> {
         let last = used_up.last()?;
         let holds = now < last.resets_at && self.answered <= last.last + LATE_ANSWER;
-        let begins_anew = last.minutes >= LONG_WINDOW && now < last.resets_at + KNOWN;
+        let in_use = now < self.answered.max(last.last) + IN_USE;
+        let begins_anew = last.minutes >= LONG_WINDOW && in_use && now < last.resets_at + KNOWN;
         if !holds && !begins_anew {
             return None;
         }

@@ -10,6 +10,8 @@ use orchbee_files_protocol::{UsageOffset, UsageReached, UsageReport, UsageWindow
 use sha2::{Digest, Sha256};
 
 use super::{
+    accounts::Accounts,
+    known::Register,
     ledger::{Batch, DAY, Given, Ledger, Sum},
     prices::Prices,
     report::Making,
@@ -218,6 +220,29 @@ fn answers_belong_to_the_account_the_conversation_was_signed_in_to_then() {
     assert_eq!(sums, [101, 11_010, 100_000]);
     let limits: Vec<_> = report.limits.iter().map(|limits| limits.account).collect();
     assert_eq!(limits, [0]);
+}
+
+/// What a folder was told before any record was read is not lost once two accounts are found there.
+#[test]
+fn a_folder_stands_for_the_account_that_is_in_use_there() {
+    let mut ledger = Ledger::default();
+    let used = [("a", 7, MORNING - 40 * DAY), ("b", 8, MORNING)];
+    for (answer, (name, account, at)) in (1..).zip(used) {
+        ledger.sign_in(&source(name), account);
+        let answers = batch("claude-opus-5-6", &[(answer, at, 1)]);
+        ledger.count(&source(name), &answers);
+    }
+    let told = refused(7 * 24 * 60, MORNING + HOUR, MORNING + DAY);
+    let mut register = Register::default();
+    let folder = (UsageAgent::Codex, None, "/home/.codex");
+    register.hear(folder, told.at, vec![told]);
+    register.name(Accounts::of(&ledger, &[]).known(&ledger));
+    let accounts = register.accounts.iter();
+    let told: Vec<_> = accounts
+        .filter(|account| !account.told.is_empty())
+        .map(|account| (account.key, &*account.name))
+        .collect();
+    assert_eq!(told, [(Some(8), ".codex")]);
 }
 
 #[test]
