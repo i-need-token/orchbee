@@ -83,7 +83,7 @@ impl SessionCoordinator {
         };
         let result = authority.set_workspace_machine(Some(&grant), command, directory);
         // Its first terminal may come to stand in a folder that is called alike on both machines.
-        if let WorkbenchCommandOutcome::NavigationConfigured { .. } = result.outcome
+        if let WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. } = result.outcome
             && let Some(workspace_id) = workspace_id
         {
             self.followed_directories.remove(&workspace_id);
