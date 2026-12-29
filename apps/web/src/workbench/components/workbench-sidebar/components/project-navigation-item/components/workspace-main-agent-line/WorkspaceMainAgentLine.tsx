@@ -2,7 +2,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
-import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchMainAgentRowView } from '../../../../../../types/workbench-agent-overview';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import { useAgentStateClock } from '../../../../hooks/useAgentStateClock';
@@ -14,7 +14,7 @@ interface WorkspaceMainAgentLineProps {
 	readonly machine: WorkbenchMachineMark | null;
 	readonly row: WorkbenchMainAgentRowView;
 	/** What the person has every Agent row show at its end, and so this line, which stands for one. */
-	readonly rowEnd: WorkbenchAgentRowEnd;
+	readonly rowEnd: WorkbenchSidebarRowEnd;
 }
 
 /**

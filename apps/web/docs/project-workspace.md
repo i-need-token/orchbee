@@ -141,16 +141,19 @@ watched stops when the sidebar goes. Workbench words these facts and decides not
 A Workspace row shows them in two lines, and a third while its Agents are folded
 (see [Workspace Agent overview](#workspace-agent-overview)). The first line leads with a folder,
 open while the Agent rows show; a Workspace on another machine leads with a globe in the folder's
-color instead, or a disconnect sign in the warning role while that machine is
-disconnected, and under the pointer or focus a Workspace with Agents shows its fold control there.
+color instead unless the person [hides the machine](#row-cards), or with a disconnect sign in the
+warning role while that machine is disconnected, and under the pointer or focus a Workspace with
+Agents shows its fold control there.
 A Workspace's own [icon](#project-and-workspace-icons) leads in place of the folder and of the
 globe, never of the disconnect sign.
 The name follows. Hover, keyboard focus, or an open menu shows the row tools at the line's end, in
 room kept for them, so the name never moves. The second line always shows, under the name: the
-branch, otherwise the folder, `~` for home, also where the branch repeats the Workspace name. While
-the Workspace's machine is disconnected, Disconnected in the warning role ends that line, and the
-name and the lines below it dim, but not the lead or that word. The row leaves the rest to its
-[card](#row-cards): the machine's name, the whole folder and the counts of changed lines. The row's
+branch, otherwise the folder, `~` for home, also where the branch repeats the Workspace name. On
+another machine that line ends with the [machine mark](../../orchbee/docs/machines.md#machine-marks),
+unless the person hides it. While the Workspace's machine is disconnected, Disconnected in the
+warning role stands in the mark's place, hidden or not, and the name and the lines below it dim, but
+not the lead or that word. The row leaves the rest to its [card](#row-cards): the machine's whole
+name, the whole folder and the counts of changed lines. The row's
 accessible name includes the name, the machine, the branch or folder, the counts in words or the
 disconnection, and the Agents. The current Workspace carries `aria-current="page"` and the current
 surface: the list's one raised row, on the overlay surface with the hairline and shadow of what is
@@ -195,11 +198,12 @@ It never shows content of a conversation; its title is the only text of one.
 A folder is written with `~` for home and stays on one line; a long one is cut in its middle, so its
 start and its last folder both show. The machine is named in its color.
 
-Rows leave these facts out until the person wants them there. In an Agent's card the time, the product
-and the machine each end with an eye, open while the rows show that fact at their end and closed while
-they do not; all three start closed. A press on one changes every Agent row at once and leaves the card
-open. The choice is one for the whole list and the device, and touch and the keyboard, which have no
-card, make it under Show at Row End in [the list's own menu](#project-navigation-action-menus).
+A line of a card ends with an eye where the person chooses whether the rows show its fact too, open
+while they do and closed while they do not: in an Agent's card the time, the product and the machine,
+which start closed, and in a Workspace's card the machine, which starts open. A press on one changes
+every row of that kind at once and leaves the card open. The choice is one for the whole list and the
+device, and touch and the keyboard, which have no card, make it under Show at Row End in
+[the list's own menu](#project-navigation-action-menus).
 
 A tile on the [rail](workbench.md#rail) shows the same card with the same timing: the Project's name,
 or that the tile is the Workspaces' in none, how many Workspaces it has, and their Agents' states in
@@ -287,9 +291,9 @@ model too, whatever the list shows or hides; the icon chooser then stands beside
 The rest of the list, below its rows and between them, and the rail outside its Projects' tiles open
 one menu, the list's own: New Workspace; New Project ▸ with Select Folder… and New Folder…, or New
 Project… alone where the host cannot create a folder; Show at Row End ▸ with a check item for the
-time, the Agent type and, once the Session has another machine, the machine, which leave the menu
-open; and Hide Sidebar or Show Sidebar. The list's empty part takes no focus, so the keyboard opens
-this menu from the rail's mark.
+time, the Agent type and, once the Session has another machine, the Agents' machine and the
+Workspaces' machine, which leave the menu open; and Hide Sidebar or Show Sidebar. The list's empty
+part takes no focus, so the keyboard opens this menu from the rail's mark.
 
 Opening either menu does not activate a Workspace, toggle Project disclosure, or otherwise mutate
 Project and Workspace state. Dismissal invokes no action. The product suppresses the native browser

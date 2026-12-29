@@ -102,7 +102,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
-import { useWorkbenchAgentRowEnd } from './hooks/useWorkbenchAgentRowEnd';
+import { useWorkbenchSidebarRowEnd } from './hooks/useWorkbenchSidebarRowEnd';
 import { useWorkbenchConversationTitles } from './hooks/useWorkbenchConversationTitles';
 import { useWorkbenchFileBarKeys } from './hooks/useWorkbenchFileBarKeys';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
@@ -874,7 +874,7 @@ export function Workbench({
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
 	const [statusLineLook] = React.useState(() => new WorkbenchStatusLineLook(layoutStorage));
 	React.useEffect(() => statusLineLook.follow(), [statusLineLook]);
-	const agentRowEnd = useWorkbenchAgentRowEnd(layoutStorage);
+	const sidebarRowEnd = useWorkbenchSidebarRowEnd(layoutStorage);
 	const [noticePlace] = React.useState(() => new WorkbenchNoticePlace());
 	// Desktop tells where files of this computer are, which only an Agent that runs here can read.
 	const localFiles = desktopFileHost?.local;
@@ -1436,7 +1436,7 @@ export function Workbench({
 		newFolderAvailable: view.newFolderAvailable,
 		newProject: view.newProject,
 		newWorkspaceShortcutLabel: view.newWorkspaceShortcutLabel,
-		rowEnd: agentRowEnd,
+		rowEnd: sidebarRowEnd,
 		sidebarShortcutLabel: view.sidebarShortcutLabel,
 		sidebarToggleLabel: view.sidebarToggleLabel,
 		toggleSidebar: view.toggleSidebar,
@@ -1518,7 +1518,7 @@ export function Workbench({
 			<div className={styles['sidebarList']} data-workbench-focus-region='sidebar'>
 				<WorkbenchSidebar
 					progress={view.progress}
-					agentRowEnd={agentRowEnd}
+					rowEnd={sidebarRowEnd}
 					contentDragHover={movesContents ? contentHover : undefined}
 					subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 					activateWorkspace={view.activateWorkspace}

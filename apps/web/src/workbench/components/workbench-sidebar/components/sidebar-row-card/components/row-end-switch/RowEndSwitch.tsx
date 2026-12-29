@@ -2,14 +2,14 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { WorkbenchAgentRowEnd } from '../../../../../../../../../workbench-layout-storage';
-import type { WorkbenchAgentRowEndChoice } from '../../../../../../../../types/workbench-agent-row-end';
+import type { WorkbenchSidebarRowEnd } from '../../../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEndChoice } from '../../../../../../types/workbench-sidebar-row-end';
 import styles from './RowEndSwitch.module.css';
 
 interface RowEndSwitchProps {
-	readonly choice: WorkbenchAgentRowEndChoice;
+	readonly choice: WorkbenchSidebarRowEndChoice;
 	/** What the card's line says, which the rows show at their end or not. */
-	readonly part: keyof WorkbenchAgentRowEnd;
+	readonly part: keyof WorkbenchSidebarRowEnd;
 }
 
 const WORDS = {
@@ -25,12 +25,16 @@ const WORDS = {
 		hide: workbenchMessages.sidebarRowEndHideTime,
 		show: workbenchMessages.sidebarRowEndShowTime,
 	},
+	workspaceMachine: {
+		hide: workbenchMessages.sidebarRowEndHideMachine,
+		show: workbenchMessages.sidebarRowEndShowMachine,
+	},
 } as const;
 
 /**
- * The eye that ends a line of an Agent's card: open while every Agent row shows at its end what the
- * line says. A press changes all rows at once and leaves the card where it is. Its tooltip stands
- * outside the card, which the person is still reading.
+ * The eye that ends a line of a card: open while every row of the card's kind shows at its end what
+ * the line says. A press changes all of them at once and leaves the card where it is. Its tooltip
+ * stands outside the card, which the person is still reading.
  */
 export function RowEndSwitch({ choice: { shown, toggle }, part }: RowEndSwitchProps): ReactNode {
 	const intl = useOrchbeeIntl();

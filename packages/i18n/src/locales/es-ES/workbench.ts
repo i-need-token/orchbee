@@ -808,7 +808,6 @@ export const esESWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': 'Ocultar la máquina en la lista',
 	'workbench.sidebar.rowEnd.hideTime': 'Ocultar el tiempo en la lista',
 	'workbench.sidebar.rowEnd.label': 'Mostrar al final de la fila',
-	'workbench.sidebar.rowEnd.machine': 'Máquina',
 	'workbench.sidebar.rowEnd.showAgent': 'Mostrar el tipo de agente en la lista',
 	'workbench.sidebar.rowEnd.showMachine': 'Mostrar la máquina en la lista',
 	'workbench.sidebar.rowEnd.showTime': 'Mostrar el tiempo en la lista',

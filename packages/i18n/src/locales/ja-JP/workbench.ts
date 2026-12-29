@@ -794,7 +794,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': '一覧でマシンを非表示',
 	'workbench.sidebar.rowEnd.hideTime': '一覧で経過時間を非表示',
 	'workbench.sidebar.rowEnd.label': '行末に表示',
-	'workbench.sidebar.rowEnd.machine': 'マシン',
 	'workbench.sidebar.rowEnd.showAgent': '一覧にエージェントの種類を表示',
 	'workbench.sidebar.rowEnd.showMachine': '一覧にマシンを表示',
 	'workbench.sidebar.rowEnd.showTime': '一覧に経過時間を表示',

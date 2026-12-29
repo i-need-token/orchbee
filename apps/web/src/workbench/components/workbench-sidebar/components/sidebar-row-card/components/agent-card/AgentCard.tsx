@@ -7,15 +7,15 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
 } from '../../../../../../types/workbench-agent-overview';
-import type { WorkbenchAgentRowEndChoice } from '../../../../../../types/workbench-agent-row-end';
+import type { WorkbenchSidebarRowEndChoice } from '../../../../../../types/workbench-sidebar-row-end';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchProjectNavigationMessages } from '../../../../types/workbench-sidebar-types';
 import { SidebarCardFrame } from '../../../../../sidebar-card-frame/SidebarCardFrame';
 import { SidebarCardLine } from '../../../../../sidebar-card-line/SidebarCardLine';
 import { CardMachine } from '../card-machine/CardMachine';
 import { CardPath } from '../card-path/CardPath';
+import { RowEndSwitch } from '../row-end-switch/RowEndSwitch';
 import { AgentCardTime } from './components/agent-card-time/AgentCardTime';
-import { RowEndSwitch } from './components/row-end-switch/RowEndSwitch';
 import styles from './AgentCard.module.css';
 
 interface AgentCardProps {
@@ -27,7 +27,7 @@ interface AgentCardProps {
 	/** An Agent's row, or a main row whose terminal runs no Agent, which has no state or type. */
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
 	/** What every Agent row shows at its end, which the card's eyes choose. */
-	readonly rowEnd: WorkbenchAgentRowEndChoice;
+	readonly rowEnd: WorkbenchSidebarRowEndChoice;
 	/** A main Agent row's sub-Agents' states in words; null without sub-Agents. */
 	readonly subStatusLabel: string | null;
 }

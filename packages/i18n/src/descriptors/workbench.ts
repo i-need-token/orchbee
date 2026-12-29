@@ -3080,13 +3080,19 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.rowEnd.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.label'],
 		description:
-			"Submenu of the Sidebar's own menu, whose checks choose what every Agent row shows at its end.",
+			"Submenu of the Sidebar's own menu, whose checks choose what the Agent rows and the Workspace rows show at their end.",
 	},
 	sidebarRowEndAgent: {
 		id: 'workbench.sidebar.rowEnd.agent',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.agent'],
 		description:
 			"Check in that submenu: whether Agent rows end with the mark of the Agent's product, such as Codex's.",
+	},
+	sidebarRowEndAgentMachine: {
+		id: 'workbench.sidebar.rowEnd.agentMachine',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.agentMachine'],
+		description:
+			'Check in that submenu: whether Agent rows end with the name of the other machine they run on.',
 	},
 	sidebarRowEndHideAgent: {
 		id: 'workbench.sidebar.rowEnd.hideAgent',
@@ -3098,19 +3104,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.rowEnd.hideMachine',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.hideMachine'],
 		description:
-			"Tooltip of the eye beside the machine in an Agent row's card while Agent rows show the machine.",
+			"Tooltip of the eye beside the machine in a row's card, an Agent's or a Workspace's, while the rows of that kind show the machine.",
 	},
 	sidebarRowEndHideTime: {
 		id: 'workbench.sidebar.rowEnd.hideTime',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.hideTime'],
 		description:
 			"Tooltip of the eye beside the state in an Agent row's card while Agent rows show how long the state has lasted.",
-	},
-	sidebarRowEndMachine: {
-		id: 'workbench.sidebar.rowEnd.machine',
-		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.machine'],
-		description:
-			'Check in that submenu: whether Agent rows end with the name of the other machine they run on.',
 	},
 	sidebarRowEndShowAgent: {
 		id: 'workbench.sidebar.rowEnd.showAgent',
@@ -3122,7 +3122,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.rowEnd.showMachine',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.showMachine'],
 		description:
-			"Name of the eye beside the machine in an Agent row's card, and its tooltip while Agent rows do not show the machine.",
+			"Name of the eye beside the machine in a row's card, an Agent's or a Workspace's, and its tooltip while the rows of that kind do not show the machine.",
 	},
 	sidebarRowEndShowTime: {
 		id: 'workbench.sidebar.rowEnd.showTime',
@@ -3135,6 +3135,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.time'],
 		description:
 			"Check in that submenu: whether Agent rows end with how long the Agent's state has lasted, such as 5m.",
+	},
+	sidebarRowEndWorkspaceMachine: {
+		id: 'workbench.sidebar.rowEnd.workspaceMachine',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.rowEnd.workspaceMachine'],
+		description:
+			'Check in that submenu: whether Workspace rows end with the name of the other machine they run on.',
 	},
 	agentViewLabel: {
 		description:

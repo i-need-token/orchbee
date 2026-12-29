@@ -817,7 +817,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': 'Maschine in der Liste ausblenden',
 	'workbench.sidebar.rowEnd.hideTime': 'Dauer in der Liste ausblenden',
 	'workbench.sidebar.rowEnd.label': 'Am Zeilenende anzeigen',
-	'workbench.sidebar.rowEnd.machine': 'Maschine',
 	'workbench.sidebar.rowEnd.showAgent': 'Agent-Typ in der Liste anzeigen',
 	'workbench.sidebar.rowEnd.showMachine': 'Maschine in der Liste anzeigen',
 	'workbench.sidebar.rowEnd.showTime': 'Dauer in der Liste anzeigen',

@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
 import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
-import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import type {
 	WorkbenchWorkspaceAgentRowView,
@@ -19,7 +19,7 @@ interface WorkspaceAgentEndProps {
 	readonly machine: WorkbenchMachineMark | null;
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
 	/** What the person has every row show. */
-	readonly shown: WorkbenchAgentRowEnd;
+	readonly shown: WorkbenchSidebarRowEnd;
 }
 
 /**

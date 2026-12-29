@@ -782,7 +782,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': '목록에서 머신 숨기기',
 	'workbench.sidebar.rowEnd.hideTime': '목록에서 시간 숨기기',
 	'workbench.sidebar.rowEnd.label': '행 끝에 표시',
-	'workbench.sidebar.rowEnd.machine': '머신',
 	'workbench.sidebar.rowEnd.showAgent': '목록에 에이전트 유형 표시',
 	'workbench.sidebar.rowEnd.showMachine': '목록에 머신 표시',
 	'workbench.sidebar.rowEnd.showTime': '목록에 시간 표시',

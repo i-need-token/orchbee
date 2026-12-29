@@ -303,7 +303,16 @@
 	visibility: visible;
 }
 
-/* Line 2's end: the word that says the machine is disconnected. */
+/* Line 2's end: the machine the Workspace runs on. The mark gives way long before the branch or folder,
+   down to the least it reads as. */
+.machine {
+	display: flex;
+	flex: 0 1000 auto;
+	margin-inline-start: auto;
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+/* In its place, the word that says the machine is disconnected. */
 .disconnected {
 	flex: none;
 	margin-inline-start: auto;

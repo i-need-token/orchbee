@@ -16,11 +16,11 @@ export {
 } from './workbench-agent-recent-commands-storage';
 export type { WorkbenchAgentRecentCommands } from './workbench-agent-recent-commands-storage';
 export {
-	followWorkbenchAgentRowEnd,
-	readWorkbenchAgentRowEnd,
-	writeWorkbenchAgentRowEnd,
-} from './workbench-agent-row-end-storage';
-export type { WorkbenchAgentRowEnd } from './workbench-agent-row-end-storage';
+	followWorkbenchSidebarRowEnd,
+	readWorkbenchSidebarRowEnd,
+	writeWorkbenchSidebarRowEnd,
+} from './workbench-sidebar-row-end-storage';
+export type { WorkbenchSidebarRowEnd } from './workbench-sidebar-row-end-storage';
 export {
 	followWorkbenchAgentStatusLine,
 	readWorkbenchAgentStatusLine,

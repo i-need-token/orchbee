@@ -3,7 +3,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
-import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import type {
 	WorkbenchMainAgentRowView,
@@ -43,7 +43,7 @@ interface WorkspaceAgentListProps {
 	readonly navigate: WorkspaceAgentNavigate;
 	readonly overview: WorkbenchWorkspaceAgentOverviewView;
 	/** What the person has every row show at its end. */
-	readonly rowEnd: WorkbenchAgentRowEnd;
+	readonly rowEnd: WorkbenchSidebarRowEnd;
 	readonly toggleMainAgentRow: (panelId: string) => void;
 }
 
@@ -183,7 +183,7 @@ interface WorkspaceAgentRowProps {
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
-	readonly rowEnd: WorkbenchAgentRowEnd;
+	readonly rowEnd: WorkbenchSidebarRowEnd;
 	/** A folded main Agent row's sub-Agents' states, beneath its line. */
 	readonly statusLine?: ReactNode;
 }

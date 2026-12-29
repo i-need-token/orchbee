@@ -45,7 +45,7 @@ import type {
 } from './types/workbench-sidebar-types';
 import type { WorkbenchActionContextMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
-import type { WorkbenchAgentRowEndChoice } from '../../types/workbench-agent-row-end';
+import type { WorkbenchSidebarRowEndChoice } from '../../types/workbench-sidebar-row-end';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
@@ -55,8 +55,8 @@ import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
 	readonly progress: readonly WorkbenchProgress[];
-	/** What every Agent row shows at its end, which its card and the list's menu choose. */
-	readonly agentRowEnd: WorkbenchAgentRowEndChoice;
+	/** What the rows show at their end, which their cards and the list's menu choose. */
+	readonly rowEnd: WorkbenchSidebarRowEndChoice;
 	/** Shows a Workspace a dragged content or Panel rests over; absent where contents do not move. */
 	readonly contentDragHover?: WorkbenchDragHover | undefined;
 	readonly activateWorkspace: (
@@ -133,7 +133,7 @@ interface WorkbenchSidebarProps {
 // only when one of its inputs changes.
 export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	progress,
-	agentRowEnd,
+	rowEnd,
 	contentDragHover,
 	activateWorkspace,
 	createWorkspace,
@@ -338,7 +338,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										toggleWorkspaceAgents={toggleWorkspaceAgents}
 										workspaceAgentOverviews={workspaceAgentOverviews}
 										agentMenu={agentMenu}
-										agentRowEnd={agentRowEnd.shown}
+										rowEnd={rowEnd.shown}
 										machineMenu={workspaceMachineMenu}
 										fileBarMenu={fileBarMenu}
 										workspaceLocations={workspaceLocations}
@@ -434,7 +434,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				locations={workspaceLocations}
 				machineMarks={machineMarks}
 				messages={projectNavigationMessages}
-				rowEnd={agentRowEnd}
+				rowEnd={rowEnd}
 				shortenFolder={workspaceLocationSource?.shortenFolder}
 				state={projectWorkspaceState}
 			/>

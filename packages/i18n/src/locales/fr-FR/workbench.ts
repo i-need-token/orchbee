@@ -813,7 +813,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': 'Masquer la machine dans la liste',
 	'workbench.sidebar.rowEnd.hideTime': 'Masquer la durée dans la liste',
 	'workbench.sidebar.rowEnd.label': 'Afficher en fin de ligne',
-	'workbench.sidebar.rowEnd.machine': 'Machine',
 	'workbench.sidebar.rowEnd.showAgent': 'Afficher le type d’agent dans la liste',
 	'workbench.sidebar.rowEnd.showMachine': 'Afficher la machine dans la liste',
 	'workbench.sidebar.rowEnd.showTime': 'Afficher la durée dans la liste',

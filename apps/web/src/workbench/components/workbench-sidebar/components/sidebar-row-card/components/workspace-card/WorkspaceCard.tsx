@@ -2,11 +2,13 @@ import { sourceControlMessages, useOrchbeeIntl, workbenchMessages } from '@orchb
 import type { ReactNode } from 'react';
 
 import type { WorkbenchWorkspaceMachineMark } from '../../../../../../types/workbench-other-machines';
+import type { WorkbenchSidebarRowEndChoice } from '../../../../../../types/workbench-sidebar-row-end';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import { SidebarCardFrame } from '../../../../../sidebar-card-frame/SidebarCardFrame';
 import { SidebarCardLine } from '../../../../../sidebar-card-line/SidebarCardLine';
 import { CardMachine } from '../card-machine/CardMachine';
 import { CardPath } from '../card-path/CardPath';
+import { RowEndSwitch } from '../row-end-switch/RowEndSwitch';
 import styles from './WorkspaceCard.module.css';
 
 interface WorkspaceCardProps {
@@ -17,15 +19,21 @@ interface WorkspaceCardProps {
 	readonly machine: WorkbenchWorkspaceMachineMark | null;
 	/** The Project it is in; null outside one. */
 	readonly projectName: string | null;
+	/** What the rows show at their end, whose Workspace part the card's eye chooses. */
+	readonly rowEnd: WorkbenchSidebarRowEndChoice;
 	readonly workspaceName: string;
 }
 
-/** The card of a Workspace row. A line whose value is absent or zero is left out. */
+/**
+ * The card of a Workspace row. A line whose value is absent or zero is left out. The machine ends with
+ * the eye that has every Workspace row name its machine too.
+ */
 export function WorkspaceCard({
 	agentStatusLabel,
 	location,
 	machine,
 	projectName,
+	rowEnd,
 	workspaceName,
 }: WorkspaceCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -43,7 +51,10 @@ export function WorkspaceCard({
 						</SidebarCardLine>
 					)}
 					{machine === null ? null : (
-						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}>
+						<SidebarCardLine
+							end={<RowEndSwitch choice={rowEnd} part='workspaceMachine' />}
+							label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}
+						>
 							<CardMachine mark={machine} />
 						</SidebarCardLine>
 					)}

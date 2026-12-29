@@ -15,7 +15,7 @@ import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../../project-workspace';
-import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import { workspaceIconView } from '../../../../../../model/workbench-navigation-icon-views';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
@@ -30,6 +30,7 @@ import type {
 } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
 import type { WorkspaceWorktreeMenu } from '../../../../../../hooks/useWorkspaceWorktrees';
@@ -118,8 +119,8 @@ interface WorkspaceNavigationRowProps {
 	) => void;
 	readonly agentOverview: WorkbenchWorkspaceAgentOverviewView | undefined;
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
-	/** What the person has every Agent row show at its end. */
-	readonly agentRowEnd: WorkbenchAgentRowEnd;
+	/** What the person has the rows show at their end. */
+	readonly rowEnd: WorkbenchSidebarRowEnd;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes, where the window offers them. */
@@ -129,7 +130,7 @@ interface WorkspaceNavigationRowProps {
 	readonly dragging: boolean;
 	/** The icons of Projects and Workspaces, where the Session keeps what people choose for them. */
 	readonly icons: SidebarNavigationIcons | undefined;
-	/** The machine the Workspace runs on where it is another than this computer. */
+	/** The machine the Workspace runs on where it is another than this computer, shown here or not. */
 	readonly machineMark: WorkbenchWorkspaceMachineMark | null;
 	/** Each level's machine, which the rows of its Agents may name. */
 	readonly machineMarks: WorkbenchMachineMarks | null;
@@ -163,8 +164,10 @@ interface WorkspaceNavigationRowProps {
  * A Workspace's own icon leads in place of the folder and of the other machine's sign: the letters of
  * its name in a color of its own while it is in a Project, and whatever a person chose for it
  * anywhere. The name follows; under the pointer or focus the row tools end the line, in room kept for
- * them, so the name keeps its width. Line 2 names the branch, else the folder. On a disconnected
- * machine it ends with a warning, Blocked while an Orchbee running as administrator keeps the machine
+ * them, so the name keeps its width. Line 2 names the branch, else the folder, and ends with the other
+ * machine, as `@` alone until the Workspace is current, under the pointer or focused; neither that mark
+ * nor the server sign shows where the person hides the machine. On a disconnected machine line 2 ends
+ * with a warning instead, Blocked while an Orchbee running as administrator keeps the machine
  * connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph and title,
  * which end as its own row does, or the main Agents' status lines. The Sidebar's card beside the row
  * says the rest: the whole folder, the machine, the changes and the Agents' states in words. The fold
@@ -203,7 +206,7 @@ export function WorkspaceNavigationRow(
 		activateWorkspace,
 		agentOverview,
 		agentMenu,
-		agentRowEnd,
+		rowEnd,
 		machineMenu,
 		fileBarMenu,
 		deleteWorkspace,
@@ -260,8 +263,11 @@ export function WorkspaceNavigationRow(
 		machineMark?.blocked === true
 			? messages.workspaceMachineBlocked
 			: messages.workspaceMachineDisconnected;
+	// Another machine shows in the row unless the person hides it, and then once it is disconnected.
+	const machineShown = machineMark !== null && rowEnd.workspaceMachine;
 	let lead: WorkspaceLead = 'folder';
-	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
+	if (disconnected) lead = 'disconnected';
+	else if (machineShown) lead = 'machine';
 	// A Workspace's own icon leads its name, on another machine too, whose name the row's card says;
 	// only the disconnect sign still takes the icon's place.
 	const icon = lead === 'disconnected' ? null : workspaceIconView(icons?.choices, workspace, name);
@@ -541,6 +547,16 @@ export function WorkspaceNavigationRow(
 							{disconnected ? (
 								<span className={styles['disconnected']}>{disconnectedWord}</span>
 							) : null}
+							{machineShown && !disconnected ? (
+								<span className={styles['machine']}>
+									<WorkbenchMachineMarkText
+										besideGlyph
+										folds={!active}
+										lineEnd
+										mark={machineMark}
+									/>
+								</span>
+							) : null}
 						</span>
 						{folded ? (
 							// Folded Agents are no targets: a press on them is a press on the row, whose
@@ -552,12 +568,13 @@ export function WorkspaceNavigationRow(
 							>
 								{mainLineRow === undefined ? null : (
 									<WorkspaceMainAgentLine
+										// The line above names the Workspace's machine already where the rows show it.
 										machine={sidebarRowMachine(machineMarks, [
 											machineMarks?.agents[mainLineRow.main.presentationId],
-											machineMark ?? undefined,
+											machineShown ? undefined : (machineMark ?? undefined),
 										])}
 										row={mainLineRow}
-										rowEnd={agentRowEnd}
+										rowEnd={rowEnd}
 									/>
 								)}
 								{mainLineRow === undefined && singleStatusLine ? (
@@ -594,7 +611,7 @@ export function WorkspaceNavigationRow(
 					messages={messages}
 					navigate={navigateTerminal}
 					overview={agentOverview}
-					rowEnd={agentRowEnd}
+					rowEnd={rowEnd}
 					toggleMainAgentRow={toggleMainAgentRow}
 				/>
 			)}

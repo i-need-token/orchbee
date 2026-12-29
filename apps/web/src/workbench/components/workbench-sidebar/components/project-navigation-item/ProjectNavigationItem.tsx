@@ -13,7 +13,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 
 import { NavigationIcon } from '../../../../../navigation-icon';
 import type { ProjectWorkspaceState } from '../../../../../project-workspace';
-import type { WorkbenchAgentRowEnd } from '../../../../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../../../../workbench-layout-storage';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchProgress } from '../../../../hooks/useWorkbenchProgress';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
@@ -106,8 +106,8 @@ interface ProjectNavigationItemProps {
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
-	/** What the person has every Agent row show at its end. */
-	readonly agentRowEnd: WorkbenchAgentRowEnd;
+	/** What the person has the rows show at their end. */
+	readonly rowEnd: WorkbenchSidebarRowEnd;
 	/** Change machine in each Workspace's menu, where remote nodes run. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
@@ -166,7 +166,7 @@ export function ProjectNavigationItem({
 	toggleWorkspaceAgents,
 	workspaceAgentOverviews,
 	agentMenu,
-	agentRowEnd,
+	rowEnd,
 	machineMenu,
 	fileBarMenu,
 	workspaceLocations,
@@ -401,7 +401,7 @@ export function ProjectNavigationItem({
 									(overview) => overview.workspaceId === workspace.id,
 								)}
 								agentMenu={agentMenu}
-								agentRowEnd={agentRowEnd}
+								rowEnd={rowEnd}
 								machineMenu={machineMenu}
 								fileBarMenu={fileBarMenu}
 								deleteWorkspace={deleteWorkspace}

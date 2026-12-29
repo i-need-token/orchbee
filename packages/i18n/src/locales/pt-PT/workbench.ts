@@ -814,7 +814,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': 'Ocultar a máquina na lista',
 	'workbench.sidebar.rowEnd.hideTime': 'Ocultar o tempo na lista',
 	'workbench.sidebar.rowEnd.label': 'Mostrar no fim da linha',
-	'workbench.sidebar.rowEnd.machine': 'Máquina',
 	'workbench.sidebar.rowEnd.showAgent': 'Mostrar o tipo de agente na lista',
 	'workbench.sidebar.rowEnd.showMachine': 'Mostrar a máquina na lista',
 	'workbench.sidebar.rowEnd.showTime': 'Mostrar o tempo na lista',

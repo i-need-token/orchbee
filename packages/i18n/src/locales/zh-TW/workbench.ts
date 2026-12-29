@@ -729,7 +729,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.hideMachine': '在清單中隱藏機器',
 	'workbench.sidebar.rowEnd.hideTime': '在清單中隱藏持續時間',
 	'workbench.sidebar.rowEnd.label': '在列尾顯示',
-	'workbench.sidebar.rowEnd.machine': '機器',
 	'workbench.sidebar.rowEnd.showAgent': '在清單中顯示代理程式類型',
 	'workbench.sidebar.rowEnd.showMachine': '在清單中顯示機器',
 	'workbench.sidebar.rowEnd.showTime': '在清單中顯示持續時間',

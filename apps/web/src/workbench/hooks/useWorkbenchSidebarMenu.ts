@@ -1,9 +1,9 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { WorkbenchAgentRowEnd } from '../../workbench-layout-storage';
+import type { WorkbenchSidebarRowEnd } from '../../workbench-layout-storage';
 import type { WorkbenchActionContextMenuEntry } from '../types/workbench-action-menu';
-import type { WorkbenchAgentRowEndChoice } from '../types/workbench-agent-row-end';
+import type { WorkbenchSidebarRowEndChoice } from '../types/workbench-sidebar-row-end';
 
 interface UseWorkbenchSidebarMenuOptions {
 	/** Does what a row is for once the menu has closed and given the keyboard back. */
@@ -15,7 +15,7 @@ interface UseWorkbenchSidebarMenuOptions {
 	readonly newFolderAvailable: boolean;
 	readonly newProject: (folder: 'existing' | 'new') => void;
 	readonly newWorkspaceShortcutLabel: string | undefined;
-	readonly rowEnd: WorkbenchAgentRowEndChoice;
+	readonly rowEnd: WorkbenchSidebarRowEndChoice;
 	readonly sidebarShortcutLabel: string | undefined;
 	readonly sidebarToggleLabel: string;
 	readonly toggleSidebar: () => void;
@@ -23,8 +23,8 @@ interface UseWorkbenchSidebarMenuOptions {
 
 /**
  * The menu of the Sidebar's list as a whole, which its empty part opens, and so do the rail's mark
- * and what the rail leaves empty: what can be created, what every Agent row shows at its end, which
- * the eyes in an Agent's card switch too, and whether the Sidebar shows.
+ * and what the rail leaves empty: what can be created, what the rows show at their end, which the eyes
+ * in their cards switch too, and whether the Sidebar shows.
  */
 export function useWorkbenchSidebarMenu({
 	afterMenu,
@@ -41,7 +41,7 @@ export function useWorkbenchSidebarMenu({
 	const intl = useOrchbeeIntl();
 	return React.useMemo((): readonly WorkbenchActionContextMenuEntry[] => {
 		const check = (
-			part: keyof WorkbenchAgentRowEnd,
+			part: keyof WorkbenchSidebarRowEnd,
 			label: string,
 		): { checked: boolean; id: string; label: string; onToggle: () => void } => ({
 			checked: rowEnd.shown[part],
@@ -99,7 +99,13 @@ export function useWorkbenchSidebarMenu({
 					check('time', intl.formatMessage(workbenchMessages.sidebarRowEndTime)),
 					check('agent', intl.formatMessage(workbenchMessages.sidebarRowEndAgent)),
 					...(machinesSaved
-						? [check('machine', intl.formatMessage(workbenchMessages.sidebarRowEndMachine))]
+						? [
+								check('machine', intl.formatMessage(workbenchMessages.sidebarRowEndAgentMachine)),
+								check(
+									'workspaceMachine',
+									intl.formatMessage(workbenchMessages.sidebarRowEndWorkspaceMachine),
+								),
+							]
 						: []),
 				],
 				icon: 'eye',
