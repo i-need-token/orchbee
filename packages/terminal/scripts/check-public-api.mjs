@@ -15,7 +15,6 @@ const expectedRuntimeExports = [
 	'TerminalBufferRowDetail',
 	'TerminalOptionAsAltMode',
 	'beginHistoryScrollbarDrag',
-	'drawTerminalPicture',
 	'isTerminalOptionAsAltMode',
 	'measureMountedTerminalGeometry',
 	'normalizePermittedExternalTerminalUrl',

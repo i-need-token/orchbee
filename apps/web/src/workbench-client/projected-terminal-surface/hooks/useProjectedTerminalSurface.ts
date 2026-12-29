@@ -324,6 +324,7 @@ export function useProjectedTerminalSurface(
 		const controller = new ProjectedTerminalRecoveryController({
 			onActivationReady: () => reportPresentationReady('activation-ready'),
 			onDisplayReady: () => reportPresentationReady('display-ready'),
+			onRedrawn: () => reportPresentationReady('redraw-ready'),
 			onRetainedSnapshot: (snapshot) => {
 				capability.presentationSnapshots?.set(presentation.presentationId, snapshot);
 			},
@@ -494,6 +495,7 @@ export function useProjectedTerminalSurface(
 		if (!projectable || currentRecovery?.kind === 'failed' || !served) {
 			reportPresentationReady('display-ready');
 			reportPresentationReady('activation-ready');
+			reportPresentationReady('redraw-ready');
 		}
 	}, [currentRecovery?.kind, presentationMode, projectable, reportPresentationReady, served]);
 	React.useEffect(() => {

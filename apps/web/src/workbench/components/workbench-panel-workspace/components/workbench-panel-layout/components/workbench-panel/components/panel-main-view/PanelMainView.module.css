@@ -1,0 +1,21 @@
+/* What stands in the main terminal's place. The view that leaves lies over the one that comes, and
+   under the drawer of the child terminals, which stands after it. */
+.root {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	isolation: isolate;
+}
+
+.root[data-leaves] {
+	z-index: var(--ob-ref-layer-raised);
+}
+
+/* The picture of a view lies here as the view itself did. */
+.picture {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+}

@@ -17,7 +17,15 @@ import type { WorkbenchPanelTerminal } from './workbench-focused-panel';
 
 export type WorkbenchTerminalPresentation = TerminalPresentation;
 export type WorkbenchTerminalPresentationMode = 'active' | 'incoming' | 'retained';
-export type WorkbenchTerminalPresentationReadiness = 'activation-ready' | 'display-ready';
+/**
+ * How far a surface is, in this order: `display-ready` with something to show, which may be what the
+ * terminal showed last; `activation-ready` with what it shows now, taking input; `redraw-ready` once
+ * what runs in a terminal that came with another size has drawn itself for the surface's.
+ */
+export type WorkbenchTerminalPresentationReadiness =
+	| 'activation-ready'
+	| 'display-ready'
+	| 'redraw-ready';
 
 interface WorkbenchTerminalActionContextCaptureRequest {
 	readonly altKey: boolean;

@@ -32,6 +32,7 @@ interface ManagedProjectedTerminalSession extends ManagedProjectionRequest {
 export interface ProjectedTerminalRecoveryControllerOptions {
 	readonly onActivationReady?: (() => void) | undefined;
 	readonly onDisplayReady?: (() => void) | undefined;
+	readonly onRedrawn?: (() => void) | undefined;
 	readonly onRetainedSnapshot?:
 		| ((snapshot: ProjectedTerminalPresentationSnapshot) => void)
 		| undefined;
@@ -48,6 +49,7 @@ type RecoveryAttemptSource = 'automatic' | 'initial' | 'manual';
 export class ProjectedTerminalRecoveryController {
 	readonly #onActivationReady: () => void;
 	readonly #onDisplayReady: () => void;
+	readonly #onRedrawn: () => void;
 	readonly #onRetainedSnapshot: (snapshot: ProjectedTerminalPresentationSnapshot) => void;
 	readonly #onStateChange: ProjectedTerminalRecoveryControllerOptions['onStateChange'];
 	readonly #open: ProjectedTerminalRecoveryControllerOptions['open'];
@@ -75,6 +77,7 @@ export class ProjectedTerminalRecoveryController {
 	constructor(options: ProjectedTerminalRecoveryControllerOptions) {
 		this.#onActivationReady = options.onActivationReady ?? (() => undefined);
 		this.#onDisplayReady = options.onDisplayReady ?? (() => undefined);
+		this.#onRedrawn = options.onRedrawn ?? (() => undefined);
 		this.#onRetainedSnapshot = options.onRetainedSnapshot ?? (() => undefined);
 		this.#onStateChange = options.onStateChange;
 		this.#open = options.open;
@@ -421,6 +424,9 @@ export class ProjectedTerminalRecoveryController {
 		if (!this.#ownsActive(managed)) return;
 		this.#onActivationReady();
 		if (!this.#ownsActive(managed)) return;
+		void Promise.resolve(session.redrawn).then(() => {
+			if (this.#ownsActive(managed)) this.#onRedrawn();
+		});
 		void session.transportUnavailable.then(() => this.#handleTransportUnavailable(managed));
 	}
 

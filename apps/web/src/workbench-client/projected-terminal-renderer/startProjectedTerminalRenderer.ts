@@ -70,6 +70,7 @@ import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
 import { offerTransferredImage, transferredFileText } from './terminal-file-transfer';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
+import { TerminalRedraw } from './TerminalRedraw';
 import {
 	MobileTerminalInputController,
 	type MobileTerminalInputSubscription,
@@ -294,6 +295,11 @@ export interface ProjectedTerminalRendererSession {
 	getMobileInputState?(): MobileTerminalInputState;
 	isTransportAvailable(): boolean;
 	readonly presentationReady: Promise<void>;
+	/**
+	 * Settles, where `presentationReady` has, once what runs in a terminal that came with another size
+	 * has drawn itself for this surface's, or is waited for no longer.
+	 */
+	readonly redrawn?: Promise<void> | undefined;
 	readonly transportUnavailable: Promise<void>;
 	/** Retire transport and interaction while retaining the already painted frame DOM. */
 	freeze(): void;
@@ -462,12 +468,17 @@ export async function startProjectedTerminalRenderer(
 	let resolveDisplayReady: (() => void) | undefined;
 	let resolveTransportUnavailable: (() => void) | undefined;
 	let resolvePresentationReady: (() => void) | undefined;
+	let resolveRedrawn: (() => void) | undefined;
 	const displayReady = new Promise<void>((resolve) => {
 		resolveDisplayReady = resolve;
 	});
 	const presentationReady = new Promise<void>((resolve) => {
 		resolvePresentationReady = resolve;
 	});
+	const redrawn = new Promise<void>((resolve) => {
+		resolveRedrawn = resolve;
+	});
+	const redraw = new TerminalRedraw(() => resolveRedrawn?.());
 	const transportUnavailable = new Promise<void>((resolve) => {
 		resolveTransportUnavailable = resolve;
 	});
@@ -1151,7 +1162,7 @@ export async function startProjectedTerminalRenderer(
 		let pendingActions: ReturnType<typeof createProjectedTerminalActionComposition> | undefined;
 		let pendingContextRegistration: ActionDisposable | undefined;
 		let pendingFindController: TerminalFindController | undefined;
-		const pendingSubscriptions: Array<ReturnType<ProjectedTerminalDriver['onBell']>> = [];
+		const pendingSubscriptions: Array<ReturnType<ProjectedTerminalDriver['onBell']>> = [redraw];
 		const disposePendingActions = (): void => {
 			pendingContextRegistration?.dispose();
 			pendingActions?.dispose();
@@ -1347,6 +1358,8 @@ export async function startProjectedTerminalRenderer(
 						presentationGeometryCurrent,
 					);
 					if (presentationGeometryCurrent || isViewer()) reportPresentationDrawn();
+					if (presentationGeometryCurrent) redraw.observePicture(event.revision);
+					else if (isViewer()) redraw.end();
 				}),
 			);
 			pendingSubscriptions.push(
@@ -1375,6 +1388,7 @@ export async function startProjectedTerminalRenderer(
 			pendingSubscriptions.push(
 				terminal.onMetadataChange((metadata) => {
 					observeMetadata?.(metadata);
+					redraw.observeSize(metadata);
 					const previousMetadata = lastMetadata;
 					lastMetadata = metadata;
 					syncRootBackground();
@@ -1877,6 +1891,7 @@ export async function startProjectedTerminalRenderer(
 		},
 		isTransportAvailable: () => transportAvailable,
 		presentationReady,
+		redrawn,
 		presentFocus: (focused) => {
 			if (disposed || frozen) return;
 			terminal.setFocusPresentation?.(focused);

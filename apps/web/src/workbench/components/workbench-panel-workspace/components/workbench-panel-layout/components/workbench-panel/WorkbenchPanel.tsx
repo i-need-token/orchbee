@@ -9,9 +9,13 @@ import {
 } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
-import { AgentViewTransition } from '../../../../../../../agent-view-transition';
 import type { WorkbenchAgentPanelView } from '../../../../../../../workbench-layout-storage';
-import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
+import type { WorkbenchConversationAgent } from '../../../../../../types/workbench-agent-conversations';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../types/workbench-panel-agent-conversations';
+import type {
+	WorkbenchTerminalPresentationReadiness,
+	WorkbenchTerminalSurface,
+} from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
 import { subscribeToNothing } from '../../../../../../utils/subscribeToNothing';
 import {
@@ -21,6 +25,7 @@ import {
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
 import { PanelAgentStart } from './components/panel-agent-start/PanelAgentStart';
 import { PanelConversation } from './components/panel-conversation/PanelConversation';
+import { PanelMainView } from './components/panel-main-view/PanelMainView';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
 import { WorkbenchPanelContentDrop } from './components/workbench-panel-content-drop/WorkbenchPanelContentDrop';
@@ -33,6 +38,7 @@ import { WorkbenchPanelProcesses } from './components/workbench-panel-processes/
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchPanelWebPage } from './components/workbench-panel-web-page/WorkbenchPanelWebPage';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
+import { useMainViewChange } from './hooks/useMainViewChange';
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
 import { useWorkbenchPanelContentDrop } from './hooks/useWorkbenchPanelContentDrop';
 import styles from './WorkbenchPanel.module.css';
@@ -40,12 +46,12 @@ import styles from './WorkbenchPanel.module.css';
 /** The version of what the Panels running Agents show, where nothing can show a conversation. */
 const noViews = (): number => 0;
 
+/** What a conversation that leaves tells the header, which goes on naming it while its picture shows. */
+const keepHeading = (): void => undefined;
+
 /** Where the file views draw into a Panel: its body, and the file's own place in its title bar. */
 const FILE_VIEW_SLOTS =
 	'[data-slot="workbench-panel-file"], [data-slot="workbench-panel-header-content-actions"]';
-
-/** The header's switch between the conversation and the terminal. */
-const AGENT_VIEW_SWITCH = '[data-slot="workbench-panel-agent-view"]';
 
 interface WorkbenchPanelProps {
 	readonly layer: TerminalTabPresentationLayer;
@@ -74,8 +80,8 @@ export function WorkbenchPanel({
 			? undefined
 			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
 	// The Agent in the main terminal whose conversation the Panel can show in the terminal's place,
-	// and which of the two it shows; a Panel whose Agent leaves shows its terminal again, unless it
-	// showed a conversation that outlives its Agent.
+	// and which of the two it shows; a Panel whose Agent leaves shows its terminal again, unless the
+	// Agent exited by itself and it showed a conversation that outlives that one.
 	const conversations = view.agentConversations;
 	const viewsVersion = conversations?.views.getSnapshot ?? noViews;
 	React.useSyncExternalStore(
@@ -185,14 +191,25 @@ export function WorkbenchPanel({
 			? moveTarget.contentId
 			: null;
 
+	let mainView: 'conversation' | 'start' | 'terminal' | null = null;
+	if (startShown) mainView = 'start';
+	else if (content !== null) mainView = agentView;
+	const mainChange = useMainViewChange(
+		presentation?.presentationId ?? null,
+		mainView,
+		conversationAgent,
+	);
+
 	const renderTerminal = (
 		terminal: TerminalPresentation,
 		terminalRole: 'child' | 'primary',
 		displayed: boolean,
+		reportReadiness?: (readiness: WorkbenchTerminalPresentationReadiness) => void,
+		of = layer,
 	) => (
 		<WorkbenchTerminalViewport
 			displayed={displayed}
-			layer={layer}
+			layer={of}
 			layoutSettled={layoutSettled}
 			panelId={panel.id}
 			terminal={terminal}
@@ -201,6 +218,7 @@ export function WorkbenchPanel({
 			terminalFocusRequest={terminalFocusRequest}
 			terminalSurface={terminalSurface}
 			view={view}
+			reportReadiness={reportReadiness}
 		/>
 	);
 
@@ -214,9 +232,11 @@ export function WorkbenchPanel({
 
 	// The main terminal's place: the page of a new conversation before its Agent runs, the Agent's
 	// conversation, or the terminal. The conversation takes the main terminal's place, which leaves
-	// this window's view of the terminal; the terminal keeps running at its size.
+	// this window's view of the terminal; the terminal keeps running at its size. The one of the two
+	// that leaves lies over the one that comes until that shows something, and holds nothing any more.
 	let primary: React.ReactNode = null;
-	let surface: 'conversation' | 'terminal' | undefined;
+	let leaving: React.ReactNode = null;
+	const retained: TerminalTabPresentationLayer = { ...layer, mode: 'retained' };
 	if (content !== null) {
 		const mainAutoFocus =
 			content.activeChildPresentationId === null &&
@@ -228,8 +248,26 @@ export function WorkbenchPanel({
 			terminalFocusRequest?.presentationId === content.primaryPresentation.presentationId
 				? terminalFocusRequest.sequence
 				: 0;
+		const renderConversation = (
+			agent: WorkbenchConversationAgent,
+			of: WorkbenchPanelAgentConversations,
+			leaves: boolean,
+		) => (
+			<PanelConversation
+				agent={agent}
+				autoFocus={mainAutoFocus && !leaves}
+				conversations={of}
+				focusRequest={mainFocusRequest}
+				layer={leaves ? retained : layer}
+				layoutSettled={layoutSettled}
+				panelId={panel.id}
+				presentation={content.primaryPresentation}
+				reportShown={leaves ? undefined : mainChange.reportShown}
+				showHeading={leaves ? keepHeading : conversationHeading.show}
+				view={view}
+			/>
+		);
 		if (startShown && conversations !== undefined && starts !== undefined) {
-			surface = 'conversation';
 			primary = (
 				<PanelAgentStart
 					autoFocus={mainAutoFocus}
@@ -251,30 +289,32 @@ export function WorkbenchPanel({
 			conversations !== undefined &&
 			conversationAgent !== undefined
 		) {
-			surface = 'conversation';
-			primary = (
-				<PanelConversation
-					agent={conversationAgent}
-					autoFocus={mainAutoFocus}
-					conversations={conversations}
-					focusRequest={mainFocusRequest}
-					layer={layer}
-					layoutSettled={layoutSettled}
-					panelId={panel.id}
-					presentation={content.primaryPresentation}
-					showHeading={conversationHeading.show}
-					view={view}
-				/>
-			);
+			primary = renderConversation(conversationAgent, conversations, false);
 		} else {
-			surface = 'terminal';
 			primary = renderTerminal(
 				content.primaryPresentation,
 				'primary',
 				content.activeChildPresentationId === null,
+				(readiness) => {
+					// The shell of an Agent that is gone draws nothing again for another size.
+					const last = conversationAgent === undefined ? 'activation-ready' : 'redraw-ready';
+					if (readiness === last) mainChange.reportShown();
+				},
 			);
 		}
+		if (mainChange.leaves?.view === 'terminal') {
+			leaving = renderTerminal(content.primaryPresentation, 'primary', false, undefined, retained);
+		} else if (mainChange.leaves !== null && conversations !== undefined) {
+			leaving = renderConversation(mainChange.leaves.agent, conversations, true);
+		}
 	}
+	// The Panel is the color of the view in sight.
+	const inSight = mainChange.leaves?.view ?? mainView;
+	let surface: 'conversation' | 'terminal' | undefined;
+	if (inSight !== null) surface = inSight === 'terminal' ? 'terminal' : 'conversation';
+	React.useEffect(() => {
+		if (surface !== 'conversation') conversationHeading.show(null);
+	}, [conversationHeading, surface]);
 
 	if (isDropPlaceholder) {
 		return (
@@ -313,7 +353,7 @@ export function WorkbenchPanel({
 				<WorkbenchPanelHeader
 					agentView={headerAgentView}
 					fileMenuRows={fileMenuRows}
-					conversation={headerAgentView?.shown === 'conversation' ? conversationHeading : undefined}
+					conversation={surface === 'conversation' ? conversationHeading : undefined}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
@@ -383,13 +423,14 @@ export function WorkbenchPanel({
 				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
-						{primary}
-						{conversations === undefined || headerAgentView === undefined ? null : (
-							<AgentViewTransition
-								control={() => element?.querySelector(AGENT_VIEW_SWITCH) ?? null}
-								presentationId={content.primaryPresentation.presentationId}
-								subscribeSwitches={conversations.views.subscribeSwitches}
-							/>
+						<PanelMainView key={mainView}>{primary}</PanelMainView>
+						{mainChange.leaves === null ? null : (
+							<PanelMainView
+								key={mainChange.leaves.view}
+								leaves={mainChange.leaves.view === 'conversation' ? 'picture' : 'view'}
+							>
+								{leaving}
+							</PanelMainView>
 						)}
 						{warmChildren.length === 0 ? null : (
 							<WorkbenchChildTerminalDrawer

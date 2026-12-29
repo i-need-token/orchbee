@@ -11,6 +11,7 @@ import {
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import type {
+	WorkbenchTerminalPresentationReadiness,
 	WorkbenchTerminalSurface,
 	WorkbenchTerminalSurfaceProps,
 } from '../../../../../../../../types/workbench-terminal-surface';
@@ -37,6 +38,10 @@ interface WorkbenchTerminalViewportProps {
 	readonly terminalRole: 'child' | 'primary';
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	readonly view: WorkbenchPanelWorkspaceView;
+	/** Hears how far the terminal is, as it comes. */
+	readonly reportReadiness?:
+		| ((readiness: WorkbenchTerminalPresentationReadiness) => void)
+		| undefined;
 }
 
 export function WorkbenchTerminalViewport({
@@ -50,6 +55,7 @@ export function WorkbenchTerminalViewport({
 	terminalRole,
 	terminalSurface: TerminalSurface,
 	view,
+	reportReadiness,
 }: WorkbenchTerminalViewportProps): React.ReactNode {
 	const viewportRef = React.useRef<HTMLDivElement>(null);
 	const terminalFileLinks = view.terminalFileLinks;
@@ -234,6 +240,7 @@ export function WorkbenchTerminalViewport({
 									: { presentationId: terminal.presentationId, surface: TerminalSurface },
 							);
 							layer.reportPresentationReady(terminal.presentationId, readiness);
+							reportReadiness?.(readiness);
 						}}
 						presentation={terminal}
 						presentationMode={layer.mode}

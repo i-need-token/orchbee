@@ -168,7 +168,6 @@ import {
 	type ProjectedPromptNavigationDirection,
 } from './projected-prompt-navigation';
 import { cropLiveGrid, type LiveCrop } from './cropLiveGrid';
-import { offerTerminalPicture } from './terminal-picture';
 import { trailingBlankRowsToTrim } from './trailingBlankRowsToTrim';
 import { TrailingBlankRowsTrim } from './TrailingBlankRowsTrim';
 
@@ -1518,7 +1517,6 @@ export class ProjectedTerminal {
 			canvas.style.touchAction = 'none';
 			root.appendChild(canvas);
 			this.#canvas = canvas;
-			offerTerminalPicture(canvas, () => this.#drawPicture());
 			const inputHelper = document.createElement('div');
 			inputHelper.style.position = 'absolute';
 			inputHelper.style.left = '0px';
@@ -3781,8 +3779,35 @@ export class ProjectedTerminal {
 			this.#frameHandle = undefined;
 			const renderForceAll = this.#scheduledRenderForceAll;
 			this.#scheduledRenderForceAll = false;
-			if (this.#isDisposed() || this.#renderer === undefined) return;
-			this.#paint(this.#renderer, renderForceAll);
+			if (this.#isDisposed()) return;
+			const renderer = this.#renderer;
+			if (renderer === undefined) return;
+			try {
+				const visibleStore = this.#visibleStore();
+				const openingPresentationSnapshot =
+					visibleStore.metadata === null ? this.#openingPresentationSnapshot : undefined;
+				if (openingPresentationSnapshot !== undefined) {
+					this.#openingPresentationSnapshot = undefined;
+					renderer.renderPacked(openingPresentationSnapshot, true);
+					this.#lastPresentedMetadata = openingPresentationSnapshot.metadata;
+					this.#lastPresentedSnapshot = openingPresentationSnapshot;
+					this.#lastPresentedSource = undefined;
+					this.#syncLiveCrop();
+					this.#updateInputPosition(true);
+				} else {
+					if (visibleStore.metadata !== null) this.#openingPresentationSnapshot = undefined;
+					this.#renderingLiveMetadata = visibleStore.metadata ?? undefined;
+					this.#renderingLiveSource = visibleStore;
+					try {
+						renderer.renderPacked(visibleStore, renderForceAll);
+					} finally {
+						this.#renderingLiveMetadata = undefined;
+						this.#renderingLiveSource = undefined;
+					}
+				}
+			} catch (error) {
+				this.#errorEmitter.fire({ error, operation: 'render' });
+			}
 		};
 		const view = this.#root?.ownerDocument.defaultView;
 		this.#frameHandle =
@@ -3790,51 +3815,6 @@ export class ProjectedTerminal {
 				? { kind: 'animation-frame', value: view.requestAnimationFrame(callback) }
 				: { kind: 'timeout', value: globalThis.setTimeout(callback, 16) };
 		return true;
-	}
-
-	/** Draws what shows; false when that failed, which the terminal's error listeners hear. */
-	#paint(renderer: WebGPURenderer, forceAll: boolean): boolean {
-		try {
-			const visibleStore = this.#visibleStore();
-			const openingPresentationSnapshot =
-				visibleStore.metadata === null ? this.#openingPresentationSnapshot : undefined;
-			if (openingPresentationSnapshot !== undefined) {
-				this.#openingPresentationSnapshot = undefined;
-				renderer.renderPacked(openingPresentationSnapshot, true);
-				this.#lastPresentedMetadata = openingPresentationSnapshot.metadata;
-				this.#lastPresentedSnapshot = openingPresentationSnapshot;
-				this.#lastPresentedSource = undefined;
-				this.#syncLiveCrop();
-				this.#updateInputPosition(true);
-			} else {
-				if (visibleStore.metadata !== null) this.#openingPresentationSnapshot = undefined;
-				this.#renderingLiveMetadata = visibleStore.metadata ?? undefined;
-				this.#renderingLiveSource = visibleStore;
-				try {
-					renderer.renderPacked(visibleStore, forceAll);
-				} finally {
-					this.#renderingLiveMetadata = undefined;
-					this.#renderingLiveSource = undefined;
-				}
-			}
-			return true;
-		} catch (error) {
-			this.#errorEmitter.fire({ error, operation: 'render' });
-			return false;
-		}
-	}
-
-	/** Draws what shows once more, for the task that takes its picture; false with nothing to show. */
-	#drawPicture(): boolean {
-		const renderer = this.#renderer;
-		if (this.#isDisposed() || renderer === undefined) return false;
-		if (renderer.getBackend() === 'uninitialized') return false;
-		if (this.#visibleStore().metadata === null) {
-			// Until the first live frame the terminal shows its opening one, which is drawn only once.
-			this.#openingPresentationSnapshot ??= this.#lastPresentedSnapshot;
-			if (this.#openingPresentationSnapshot === undefined) return false;
-		}
-		return this.#paint(renderer, false);
 	}
 
 	#flushOpeningFrameAcknowledgement(): void {

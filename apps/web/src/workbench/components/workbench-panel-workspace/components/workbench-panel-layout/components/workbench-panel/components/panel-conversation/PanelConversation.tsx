@@ -46,6 +46,8 @@ interface PanelConversationProps {
 	/** The main terminal, whose Agent's conversation shows in its place. */
 	readonly presentation: TerminalPresentation;
 	readonly view: WorkbenchPanelWorkspaceView;
+	/** Hears that the conversation shows, or why there is none, rather than that it is on its way. */
+	readonly reportShown?: (() => void) | undefined;
 	/** Shows what names the conversation and the ways from it in the Panel's header. */
 	readonly showHeading: (heading: ConversationHeading | null) => void;
 }
@@ -81,11 +83,11 @@ const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
  * Agent's own record while it shows, and there from the first frame where the window showed it before.
  * Where the Session acts on the Agent's screen, the person does everything from it and never meets that
- * screen, and once the Agent exited it stays, with the way to open the Agent again; otherwise the
- * conversation is only read, and the line below it says so, with the way to the terminal. Where there
- * is none to show it says why, in the Agent's name, and that one is on its way only once that takes
- * long. It takes the keys as the terminal would, and counts as ready for a Tab to show at once, so a
- * Tab switch never waits on the Agent's machine.
+ * screen, and once the Agent exited by itself it stays, with the way to open the Agent again; otherwise
+ * the conversation is only read, and the line below it says so, with the way to the terminal. Where
+ * there is none to show it says why, in the Agent's name, and that one is on its way only once that
+ * takes long. It takes the keys as the terminal would, and counts as ready for a Tab to show at once,
+ * so a Tab switch never waits on the Agent's machine.
  */
 export function PanelConversation({
 	agent,
@@ -96,6 +98,7 @@ export function PanelConversation({
 	layoutSettled,
 	panelId,
 	presentation,
+	reportShown,
 	showHeading,
 	view,
 }: PanelConversationProps): React.ReactNode {
@@ -213,6 +216,9 @@ export function PanelConversation({
 	}, [autoFocus, conversation, layer.mode, shown.kind, takeKeys]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
 	const comes = shown.kind === 'locating' || shown.kind === 'opening';
+	React.useLayoutEffect(() => {
+		if (!comes) reportShown?.();
+	}, [comes, reportShown]);
 	// Where a conversation showed before, that one stayed for as long as the words would wait.
 	const waited = viewed.serial > 0;
 	const long = useLongWait(comes && !waited);
