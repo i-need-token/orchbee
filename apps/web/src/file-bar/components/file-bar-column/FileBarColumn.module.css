@@ -81,9 +81,12 @@
 	margin-inline-end: var(--ob-ref-space-2);
 }
 
-/* Below the band, the row is level with the title rows of the Panels beside it. */
+/* Below the band, the toggles are level with the title rows of the Panels beside it, and stand as far
+   above the sheet as in a row of a Tab row's height. */
 :global(:root[data-window-controls='trailing']) .togglesRow[data-trailing-places] {
-	height: var(--ob-comp-workbench-panel-header-height);
+	box-sizing: border-box;
+	height: calc(var(--ob-comp-workbench-panel-header-height) + var(--ob-ref-space-0-5));
+	padding-block-end: var(--ob-ref-space-0-5);
 }
 
 /* Touch sizes (D18, D19), which only the mobile layout's fill takes: both rows are 44 px, as the

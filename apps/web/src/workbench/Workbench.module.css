@@ -398,16 +398,18 @@ the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 }
 
 /* Under the band a desktop window's caption buttons keep above the File Bar's row, where the row is
-   as tall as a Panel's title row, the sheet starts below both. */
+   2 px taller than a Panel's title row, the sheet starts below both. */
 :global(:root[data-window-controls='trailing'])
 	.fileBarPanel[data-docked][data-trailing-places]
 	> .fileBarInstead {
 	height: calc(
 		100% - var(--ob-comp-workbench-horizontal-chrome-height) -
-			var(--ob-comp-workbench-panel-header-height) - var(--ob-comp-workbench-sheet-inset)
+			var(--ob-comp-workbench-panel-header-height) - var(--ob-ref-space-0-5) -
+			var(--ob-comp-workbench-sheet-inset)
 	);
 	margin-block-start: calc(
-		var(--ob-comp-workbench-horizontal-chrome-height) + var(--ob-comp-workbench-panel-header-height)
+		var(--ob-comp-workbench-horizontal-chrome-height) +
+			var(--ob-comp-workbench-panel-header-height) + var(--ob-ref-space-0-5)
 	);
 }
 

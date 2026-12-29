@@ -340,8 +340,8 @@ is 4 ms.
   floating over it: at the window's start the Sidebar button's while the list hides, after a desktop
   window's own as far as they reach past the rail, and the File Bar button's at its end. Only where a
   desktop window's caption buttons stand at that end does the column keep a band above the row for
-  those places and the caption buttons', and the row below it is as tall as a Panel's title row and
-  level with the title rows beside it.
+  those places and the caption buttons', and in the row below it the toggles are level with the title
+  rows of the Panels beside it, as far above the sheet as everywhere else.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It stays at the window's top end, before the caption buttons, and follows the layout and
   the File Bar over it in the document because Electron folds app regions in document order and its
