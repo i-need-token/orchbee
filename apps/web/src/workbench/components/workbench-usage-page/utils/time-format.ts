@@ -162,9 +162,8 @@ export function formatReset(intl: IntlShape, at: number, now: number): string {
 /** When an Agent was told something: within an hour how long ago, else its time or its day. */
 export function formatTold(intl: IntlShape, at: number, now: number): string {
 	const ago = now - at;
-	if (ago < MINUTES_AN_HOUR) {
-		return intl.formatRelativeTime(-Math.max(1, ago), 'minute', { style: 'narrow' });
-	}
+	if (ago < 1) return intl.formatRelativeTime(0, 'second', { numeric: 'auto' });
+	if (ago < MINUTES_AN_HOUR) return intl.formatRelativeTime(-ago, 'minute', { style: 'narrow' });
 	return at >= dayStart(now)
 		? intl.formatTime(clockDate(at), { ...ON_CLOCK, hour: 'numeric', minute: '2-digit' })
 		: formatDay(intl, at, now);
