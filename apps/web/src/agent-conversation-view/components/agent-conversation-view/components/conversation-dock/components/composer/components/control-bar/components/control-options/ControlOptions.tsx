@@ -116,9 +116,7 @@ function OptionRows({
 		>
 			{options.map((option) => {
 				const name = controlValueName(intl, source, control, option.original);
-				let description =
-					name.description ??
-					(control.category === 'model' ? modelDescription(options, option) : option.description);
+				let description = name.description ?? option.description;
 				if (description === null && option.danger) {
 					description = intl.formatMessage(messages.modeAsksNothing);
 				}
@@ -164,30 +162,36 @@ function ModelName({ name }: { readonly name: string }): ReactNode {
 	);
 }
 
-/** The models whose name or description holds every word typed. */
-function matchingModels(
-	options: readonly ConversationControlOption[],
-	typed: string,
-): readonly ConversationControlOption[] {
-	const words = typed.toLowerCase().split(/\s+/u).filter(Boolean);
-	return options.filter(({ description, original }) => {
-		const said = `${original}\n${description ?? ''}`.toLowerCase();
-		return words.every((word) => said.includes(word));
-	});
-}
-
-/** The models as `children` shows them, found by a field that heads them once there are several. */
+/**
+ * The models as `children` shows them, found by a field that heads them once there are several. A model
+ * is found by what its row says and by the Agent's own name of it: a match in what the Agent says of it
+ * and the list leaves out would stand there without a reason the person can see.
+ */
 function FoundModels({
 	children,
+	control,
 	options,
+	source,
 }: {
 	readonly children: (found: readonly ConversationControlOption[], headed: boolean) => ReactNode;
+	readonly control: Pick<ConversationControl, 'category' | 'groupLabel'>;
 	readonly options: readonly ConversationControlOption[];
+	readonly source: AgentConversationSource;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
 	const [query, setQuery] = useState('');
-	if (options.length < FOUND_BY_FIELD) return children(options, false);
-	const found = matchingModels(options, query);
+	// Told by the whole list, so that a row says the same whatever is typed.
+	const listed = options.map((option) => ({
+		...option,
+		description: modelDescription(options, option),
+	}));
+	if (options.length < FOUND_BY_FIELD) return children(listed, false);
+	const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
+	const found = listed.filter(({ description, original }) => {
+		const { name } = controlValueName(intl, source, control, original);
+		const said = `${name}\n${original}\n${description ?? ''}`.toLowerCase();
+		return words.every((word) => said.includes(word));
+	});
 	return (
 		<MenuSearch
 			emptyLabel={found.length === 0 ? intl.formatMessage(messages.modelNoMatch) : undefined}
@@ -246,7 +250,9 @@ function ListedValues({
 	);
 	return (
 		<>
-			<FoundModels options={options}>{models}</FoundModels>
+			<FoundModels control={control} options={options} source={source}>
+				{models}
+			</FoundModels>
 			{efforts === null && notes.length === 0 ? null : <DropdownMenuSeparator />}
 			{efforts === null ? null : (
 				<EffortScale
@@ -331,7 +337,9 @@ export function ControlOptions({
 			</DropdownMenuGroup>
 		);
 		return control.category === 'model' ? (
-			<FoundModels options={options}>{values}</FoundModels>
+			<FoundModels control={control} options={options} source={source}>
+				{values}
+			</FoundModels>
 		) : (
 			values(options, false)
 		);

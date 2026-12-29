@@ -75,6 +75,8 @@ not implement parallel mutations for those invocation paths.
 - A menu that lists a whole catalog heads it with `MenuSearch` from `@orchbee/ui`, which holds the
   keyboard wherever the pointer rests in the menu and scrolls the rows, and nothing else of the menu,
   at `--ob-ref-size-menu-list`. What else such a menu offers stands below the rows and stays in sight.
+  A row is found by what it shows, or by another name of the same thing, never by a text the menu
+  leaves out: a match nobody can see the reason of reads as a search that does not work.
 - Use the shared overlay surface, radius, shadow, padding, and collision behavior from
   `@orchbee/ui`; feature styles do not redraw the menu container.
 - The primitives show every menu in `--ob-ref-layer-modal`, above a modal or an overlay it opens from

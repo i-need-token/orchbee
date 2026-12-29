@@ -1,5 +1,6 @@
 import {
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 	type CSSProperties,
@@ -33,8 +34,13 @@ function aimedRow(listed: readonly HTMLElement[], query: string): HTMLElement | 
 	return listed.find((row) => row.getAttribute('aria-checked') === 'true');
 }
 
-/** Scrolls the list alone, so that the field above it and what the menu has below it stay in sight. */
-function showInMiddle(list: HTMLElement, row: Element): void {
+/**
+ * Shows the row that is set, if any, in the middle of the list. It scrolls the list alone, so that the
+ * field above it and what the menu has below it stay in sight.
+ */
+function showSetRow(list: HTMLElement): void {
+	const row = list.querySelector('[role="menuitemradio"][aria-checked="true"]');
+	if (row === null) return;
 	const place = row.getBoundingClientRect();
 	const room = list.getBoundingClientRect();
 	list.scrollTop += place.top - room.top - (room.height - place.height) / 2;
@@ -43,7 +49,7 @@ function showInMiddle(list: HTMLElement, row: Element): void {
 /**
  * A search field heading a menu that lists a whole catalog. The field stays where it is and the rows
  * scroll below it, at the menu list length or in what room the menu has, open where the value that is
- * set stands. The field holds the keyboard, wherever the pointer rests in the menu: Enter runs the first
+ * set stands, and from the first match on once something is typed. The field holds the keyboard, wherever the pointer rests in the menu: Enter runs the first
  * row, or the one that is set until something is typed, and the arrows move into the list from there.
  * A touch does not raise the on-screen keyboard.
  */
@@ -64,15 +70,19 @@ export function MenuSearch({
 	useEffect(() => {
 		// After the menu has placed itself and its own focus on opening.
 		const frame = requestAnimationFrame(() => {
-			const list = results.current;
-			const set = list?.querySelector('[role="menuitemradio"][aria-checked="true"]');
-			if (list && set) showInMiddle(list, set);
+			if (results.current !== null) showSetRow(results.current);
 			if (!window.matchMedia?.('(pointer: coarse)').matches) {
 				field.current?.focus({ preventScroll: true });
 			}
 		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
+	useLayoutEffect(() => {
+		const list = results.current;
+		if (list === null) return;
+		if (query === '') showSetRow(list);
+		else list.scrollTop = 0;
+	}, [query]);
 	const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (!event.nativeEvent.isComposing) {
 			if (event.key === 'Escape' || event.key === 'Tab') return;
