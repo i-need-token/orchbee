@@ -14,5 +14,6 @@ export const NOTHING_REMEMBERED = {
 	noteRewind: () => undefined,
 	noteTurnEnd: () => undefined,
 	rewinds: [],
+	showTerminal: () => undefined,
 	turnEnds: new Map(),
 } satisfies Partial<LiveConversationOptions>;

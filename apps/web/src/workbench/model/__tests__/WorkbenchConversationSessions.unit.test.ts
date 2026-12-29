@@ -208,6 +208,7 @@ async function shownIn(
 	let screen = INPUT_BOX;
 	const keepConversation =
 		vi.fn<(terminal: string, agent: string, conversationId: string | null) => void>();
+	const leaveConversation = vi.fn<(terminal: string) => void>();
 	const panels = new Map(
 		kept === undefined
 			? []
@@ -240,7 +241,7 @@ async function shownIn(
 			},
 		},
 		undefined,
-		{ keepConversation, panels },
+		{ exitedAtStart: () => undefined, leaveConversation, records: { keepConversation, panels } },
 	);
 	const hold = (does: LiveConversationActivity = 'idle') =>
 		sessions.hold(TERMINAL, {

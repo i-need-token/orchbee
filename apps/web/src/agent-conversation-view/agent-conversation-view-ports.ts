@@ -323,8 +323,8 @@ export interface ConversationActions {
 	readonly stop: () => Promise<ConversationActionResult>;
 	/**
 	 * Types the person's Ctrl+C into the Agent's terminal, where the Agent does with it what it always
-	 * does, but ends by none that comes after anything `noteGoingOn` heard of; done once it went in, or
-	 * where no Agent runs to take it.
+	 * does, but ends by none that comes after anything `noteGoingOn` heard of; done once it went in.
+	 * Once the Agent exited it shows that terminal instead, and does nothing while the Agent opens again.
 	 */
 	readonly typeControlC: () => Promise<ConversationActionResult>;
 	/**

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
 	LiveFirstCommand,
+	LiveInterfaceReading,
 	LiveInterfaceReply,
 	LiveReturnedMessage,
 } from '../../../agent-conversation-live';
@@ -39,7 +40,9 @@ const CONFIRMED: LiveInterfaceReply = {
  */
 function startedDraft(started: WorkbenchAgentDraftStart) {
 	let start: WorkbenchAgentStartProgress | null = null;
+	let screen: LiveInterfaceReading = { kind: 'none' };
 	let heard = (): void => undefined;
+	const exited: LiveReturnedMessage[] = [];
 	const returned: LiveReturnedMessage[] = [];
 	const handed: string[] = [];
 	const answered: LiveFirstCommand[] = [];
@@ -58,6 +61,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 			},
 		},
 		{
+			exitedAtStart: (_presentationId, message) => exited.push(message),
 			handDraft: (_presentationId, text) => handed.push(text),
 			returnMessage: (_presentationId, message) => returned.push(message),
 			showFirstCommand: (_presentationId, command) => answered.push(command),
@@ -65,7 +69,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		{
 			watch: () => ({
 				close: () => undefined,
-				getSnapshot: () => ({ kind: 'none' }),
+				getSnapshot: () => screen,
 				getStart: () => start,
 				subscribe: (listener) => {
 					heard = listener;
@@ -86,7 +90,12 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		heard();
 	};
 	const reply = (given: LiveInterfaceReply): void => replies.shift()?.(given);
-	return { answered, drafts, handed, reply, report, returned, sent, starts };
+	/** What the Agent's screen shows from now on. */
+	const setScreen = (next: LiveInterfaceReading): void => {
+		screen = next;
+		heard();
+	};
+	return { answered, drafts, exited, handed, reply, report, returned, sent, setScreen, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {
@@ -107,6 +116,21 @@ describe('WorkbenchAgentStarts', () => {
 		starts.sawDraft(TERMINAL);
 		expect(starts.shows(TERMINAL)).toBe(false);
 		expect(returned).toEqual([]);
+	});
+
+	it('gives the message back in the conversation of an Agent that took it and exited at once', async () => {
+		const { exited, report, setScreen, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		await vi.waitFor(() => expect(starts.view(TERMINAL).first?.step).toBe('starting'));
+		setScreen({ kind: 'unknown', request: false });
+		report({ state: 'delivered' });
+		expect(starts.view(TERMINAL).first?.step).toBe('taken');
+		setScreen({ kind: 'none' });
+
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		expect(exited).toEqual([{ refusal: null, text: FIRST.text }]);
+		expect(starts.shows(TERMINAL)).toBe(false);
+		expect(starts.agentOf(TERMINAL)).toBeUndefined();
 	});
 
 	it('shows what the terminal shows while the command that starts the Agent runs there without it', async () => {

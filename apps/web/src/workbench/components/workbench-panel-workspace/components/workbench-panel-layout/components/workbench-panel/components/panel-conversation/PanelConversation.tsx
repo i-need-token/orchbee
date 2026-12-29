@@ -227,6 +227,13 @@ export function PanelConversation({
 		views.set(presentationId, 'terminal');
 		view.requestTerminalFocus();
 	});
+	// The conversation, where one shows, takes this key itself.
+	const leaveByKey = useMemoizedFn((event: React.KeyboardEvent): void => {
+		if (shown.kind !== 'exited' || shown.opening) return;
+		if (!shown.module.isInterrupt(event.nativeEvent, conversations.shortcutPlatform)) return;
+		event.preventDefault();
+		shown.showTerminal();
+	});
 	const { earlier, input, openInTab } = useConversationSources(
 		conversations,
 		view,
@@ -283,6 +290,7 @@ export function PanelConversation({
 			data-slot='workbench-panel-conversation'
 			data-status=''
 			ref={root}
+			onKeyDown={leaveByKey}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
 				<p className={styles['statusText']} data-coming={long ? '' : undefined} role='status'>

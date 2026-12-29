@@ -27,6 +27,7 @@ export type {
 	PendingAnswer,
 	UnreadAgentScreen,
 } from './agent-conversation-view-ports';
+export { conversationShortcutAction } from './agent-conversation-shortcuts';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
 export type {
 	ConversationSight,

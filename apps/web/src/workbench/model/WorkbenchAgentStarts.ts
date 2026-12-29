@@ -47,7 +47,7 @@ type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
  */
 type HandedOver = Pick<
 	WorkbenchConversationSessions,
-	'handDraft' | 'returnMessage' | 'showFirstCommand'
+	'exitedAtStart' | 'handDraft' | 'returnMessage' | 'showFirstCommand'
 >;
 
 /**
@@ -181,6 +181,10 @@ interface Run {
 	goes: boolean;
 	/** Ends the wait for the conversation to show: the page says it is late, or it goes. */
 	lateTimer: ReturnType<typeof setTimeout> | null;
+	/** Whether the Agent's screen was there to read, so that none any more says that the Agent is gone. */
+	drew: boolean;
+	/** Looks once more whether that screen is gone; null while it is there. */
+	goneTimer: ReturnType<typeof setTimeout> | null;
 	cards: LiveRequestCards | null;
 	watch: WorkbenchAgentInterfaceWatch | null;
 	stop: (() => void) | null;
@@ -269,6 +273,8 @@ const LOCATE_MS = 5_000;
  * takes over all the same.
  */
 const RECORD_MS = 1_500;
+/** How long the screen of an Agent that took its first message is gone before the Agent counts as exited. */
+const GONE_MS = 1_000;
 /** The Agents whose conversations show, by the Agent a draft starts, working as they start. */
 const STARTED_AGENTS = new Map<WorkbenchAgentStartProvider, WorkbenchConversationAgent>([
 	['antigravity', { provider: 'antigravity', state: 'working' }],
@@ -793,8 +799,10 @@ export class WorkbenchAgentStarts {
 				command: message?.kind === 'send' && message.text.trimStart().startsWith('/'),
 				done: false,
 				draft,
+				drew: false,
 				first,
 				goes: false,
+				goneTimer: null,
 				late: false,
 				lateTimer: null,
 				next: NOTHING_NEXT,
@@ -882,10 +890,13 @@ export class WorkbenchAgentStarts {
 	#read(presentationId: TerminalPresentationId, place: Place, run: Run): void {
 		const watch = run.watch;
 		if (run.done || watch === null) return;
-		run.cards?.read(watch.getSnapshot());
+		const reading = watch.getSnapshot();
+		run.cards?.read(reading);
+		if (reading.kind === 'read' || reading.kind === 'unknown') run.drew = true;
 		// Once the Agent took the message, only what its screen asks changes until its conversation
-		// takes over, which also shows the page a command opened.
+		// takes over, which also shows the page a command opened, unless the Agent exits before that.
 		if (run.step === 'taken') {
+			if (run.drew && reading.kind === 'none') this.#lookForExit(presentationId, place, run);
 			this.#cardsChanged(presentationId, place, run);
 			return;
 		}
@@ -915,6 +926,21 @@ export class WorkbenchAgentStarts {
 				}
 				this.#handOver(presentationId, place, run);
 		}
+	}
+
+	/**
+	 * Once the screen of an Agent that took the first message stays gone, so is the Agent, though its
+	 * conversation never held the message: that takes over from the page all the same, says so, and
+	 * gives the message back as one that may have gone.
+	 */
+	#lookForExit(presentationId: TerminalPresentationId, place: Place, run: Run): void {
+		run.goneTimer ??= setTimeout(() => {
+			run.goneTimer = null;
+			if (run.first === null || run.watch?.getSnapshot().kind !== 'none') return;
+			place.agent = null;
+			this.#sessions.exitedAtStart(presentationId, { refusal: null, text: run.first.text });
+			this.#handOver(presentationId, place, run);
+		}, GONE_MS);
 	}
 
 	/** Shows what the starting Agent asks now, or has the conversation show the page a command opened. */
@@ -1096,7 +1122,7 @@ export class WorkbenchAgentStarts {
 		run.settle(end);
 	}
 
-	/** The Agent runs, and its conversation or terminal takes over the Panel. */
+	/** The Agent runs, or did until just now, and its conversation or terminal takes over the Panel. */
 	#end(place: Place, run: Run): void {
 		this.#close(run);
 		place.run = null;
@@ -1113,6 +1139,7 @@ export class WorkbenchAgentStarts {
 	#close(run: Run): void {
 		run.done = true;
 		this.#endWait(run);
+		if (run.goneTimer !== null) clearTimeout(run.goneTimer);
 		run.stopped?.();
 		run.stop?.();
 		run.watch?.close();

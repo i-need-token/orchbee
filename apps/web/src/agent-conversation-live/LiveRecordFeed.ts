@@ -406,6 +406,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			noteRewind,
 			noteTurnEnd,
 			rewinds: known,
+			showTerminal,
 			takes,
 			turnEnds,
 			typeControlC = null,
@@ -423,6 +424,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			| 'noteRewind'
 			| 'noteTurnEnd'
 			| 'rewinds'
+			| 'showTerminal'
 			| 'takes'
 			| 'turnEnds'
 		> & {
@@ -460,8 +462,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				? {}
 				: {
 						noteGoingOn: () => controlC.goOn(),
-						typeControlC: async () =>
-							agentAway(this.#activity) || (await controlC.type()) ? DONE : NOT_TYPED,
+						typeControlC: async () => {
+							if (!agentAway(this.#activity)) return (await controlC.type()) ? DONE : NOT_TYPED;
+							if (this.#activity === 'ended') showTerminal();
+							return DONE;
+						},
 					};
 		if (act === null) {
 			this.#background = null;

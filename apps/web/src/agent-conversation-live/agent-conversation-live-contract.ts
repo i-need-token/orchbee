@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { IntlShape } from '@orchbee/i18n';
+import type { KeyboardShortcutEvent, KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
 import type {
 	AgentConversation,
@@ -191,6 +192,8 @@ export interface LiveConversationOptions {
 	 */
 	readonly subagents: LiveSubagentRecords | null;
 	readonly takes: LiveIntentsTaken;
+	/** Shows the terminal in the conversation's place, by the person's Ctrl+C once the Agent exited. */
+	readonly showTerminal: () => void;
 	/**
 	 * Takes a text that came out of the Agent's own input box or queue once the conversation no
 	 * longer shows, for the draft of its input box, so that it is not lost.
@@ -586,6 +589,11 @@ export interface AgentConversationLiveModule {
 	readonly agentOwnSetting: string;
 	/** The view itself, for a conversation the window builds, as a new one's before its Agent starts. */
 	readonly AgentConversationView: (props: AgentConversationViewProps) => ReactNode;
+	/** Whether a key is the person's Ctrl+C for the Agent, as the view takes it. */
+	readonly isInterrupt: (
+		event: KeyboardShortcutEvent,
+		platform: KeyboardShortcutPlatform,
+	) => boolean;
 	readonly openLiveConversation: (options: LiveConversationOptions) => LiveConversation;
 	/** What a window's conversations are read by, one for all of them. */
 	readonly openRecordReader: () => LiveRecordReader;

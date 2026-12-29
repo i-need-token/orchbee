@@ -23,9 +23,11 @@ function armed(): LiveInterfaceReading {
 function atRest(reads: { readonly screen: boolean } = { screen: true }) {
 	const waiting: ((reply: LiveInterfaceReply) => void)[] = [];
 	const act = vi.fn<LiveInterfaceAct>(() => new Promise((resolve) => waiting.push(resolve)));
+	const showTerminal = vi.fn<() => void>();
 	const feed = new LiveRecordFeed(record(['Before']), 0, 'idle', {
 		...NOTHING_REMEMBERED,
 		act: reads.screen ? act : null,
+		showTerminal,
 		takes: { commands: true, controlC: true, trust: false },
 		typeControlC: act,
 	});
@@ -51,12 +53,14 @@ function atRest(reads: { readonly screen: boolean } = { screen: true }) {
 			}),
 		/** The menu of the Agent's models closes, and its own list with it. */
 		closeModels: () => feed.terminal?.closeControl('model'),
+		exit: () => feed.setActivity('ended'),
 		/** The person types a letter in the conversation, or presses something there. */
 		goOn: noteGoingOn,
 		press: typeControlC,
 		read: (reading: LiveInterfaceReading) => feed.setInterface(reading),
 		/** Whether the conversation says that the next one ends the Agent. */
 		says: () => feed.current().exitArmed === true,
+		showTerminal,
 	};
 }
 
@@ -137,6 +141,14 @@ describe('the person’s Ctrl+C in a conversation', () => {
 		read(inputBox());
 		void press();
 		expect(asked()).toEqual(['first', 'first', 'first']);
+	});
+
+	it('shows the terminal once the Agent has exited', async () => {
+		const { asked, exit, press, showTerminal } = atRest();
+		exit();
+		expect(await press()).toEqual({ kind: 'done' });
+		expect(showTerminal).toHaveBeenCalledOnce();
+		expect(asked()).toEqual([]);
 	});
 
 	it('has nothing to take back at an Agent whose screen nobody reads', async () => {

@@ -110,6 +110,27 @@ describe('a Panel that shows a conversation, once its Agent exited', () => {
 	});
 });
 
+describe('a Panel that shows the conversation of an Agent that exited by itself', () => {
+	it('goes on showing it though nothing ever reported that the Agent ran', () => {
+		const views = device().open('home');
+		views.starts(CHAT, 'antigravity', null);
+		views.exitedAtStart(CHAT);
+		views.retain(NONE, true, CONVERSATIONS, () => true);
+		expect(views.leftOf(CHAT)).toEqual({ provider: 'antigravity', state: 'ended' });
+		expect(views.starting(NONE).size).toBe(0);
+	});
+
+	it('shows the terminal once the person goes on to it, in the next window too', () => {
+		const { open } = device();
+		const views = open();
+		views.retain(NONE, true, CONVERSATIONS, () => true);
+		expect(views.leftOf(CHAT)).toBeDefined();
+		views.leaveConversation(CHAT);
+		expect(views.leftOf(CHAT)).toBeUndefined();
+		expect(open().leftOf(CHAT)).toBeUndefined();
+	});
+});
+
 describe('the title of the conversation a Panel shows', () => {
 	it('stays the one the Session sent once the Agent exited, and never names another conversation', () => {
 		const views = device().open();

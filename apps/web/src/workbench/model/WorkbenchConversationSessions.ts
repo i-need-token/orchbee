@@ -80,6 +80,8 @@ export type WorkbenchConversationShown =
 			/** Whether it starts there again. */
 			readonly opening: boolean;
 			readonly reopening: LiveReopening;
+			/** Shows the terminal in its place, by the person's Ctrl+C. */
+			readonly showTerminal: () => void;
 	  }
 	| {
 			readonly kind: 'shown';
@@ -378,13 +380,24 @@ interface ConversationToOpen {
 	readonly workspace: string | null;
 }
 
+/** What the window's Panels show, as far as their conversations have a say in it. */
+interface ConversationPanelViews {
+	/** Has the Panel of an Agent that exited as it started go on showing its conversation. */
+	exitedAtStart(presentationId: string): void;
+	/** Has the Panel of an Agent that exited show its terminal, and its conversation no more. */
+	leaveConversation(presentationId: string): void;
+	/** Keeps for the windows after this one which conversation each terminal's Agent was in last. */
+	readonly records: Pick<WorkbenchAgentPanelRecords, 'keepConversation' | 'panels'>;
+}
+
 /** The Ports a Panel's conversation takes from the window, each absent where its Session lacks it. */
 interface ConversationPorts {
 	readonly act: AgentInterfaceAct | undefined;
 	readonly conversations: WorkbenchAgentConversations;
 	readonly interfaces: WorkbenchAgentInterfaces | undefined;
-	/** Keeps for the windows after this one which conversation each terminal's Agent was in last. */
-	readonly records: Pick<WorkbenchAgentPanelRecords, 'keepConversation' | 'panels'> | undefined;
+	readonly records: ConversationPanelViews['records'] | undefined;
+	/** Has the Panel of an Agent that exited go from its conversation to its terminal. */
+	readonly showTerminal: (presentationId: string) => void;
 	/** What `act` takes beyond the intents it always does. */
 	readonly takes: LiveIntentsTaken;
 }
@@ -491,6 +504,8 @@ class WorkbenchConversationSession {
 	#provider: WorkbenchConversationProvider;
 	#readAgain = true;
 	readonly #records: ConversationPorts['records'];
+	/** The person's Ctrl+C once the Agent exited. */
+	readonly #showTerminal: () => void;
 	#refreshing = false;
 	/** The Agent's screen as the conversation last took it. */
 	#screen: LiveInterfaceReading = NO_SCREEN;
@@ -539,6 +554,7 @@ class WorkbenchConversationSession {
 			this.#act === null ? null : new WorkbenchAgentExit(this.#act, () => this.#refresh());
 		this.#interfaces = ports.interfaces;
 		this.#records = ports.records;
+		this.#showTerminal = () => ports.showTerminal(presentationId);
 		this.#takes = ports.takes;
 		this.#memory = memory;
 		this.#presentationId = presentationId;
@@ -993,6 +1009,7 @@ class WorkbenchConversationSession {
 			},
 			reader,
 			rewinds: rewinds.get(key) ?? [],
+			showTerminal: this.#showTerminal,
 			source: provider,
 			subagents: this.#subagents,
 			takes: this.#takes,
@@ -1060,7 +1077,14 @@ class WorkbenchConversationSession {
 			shown.conversationId === conversationId &&
 			shown.opening === opening
 			? shown
-			: { conversationId, kind: 'exited', module, opening, reopening: this.#reopening };
+			: {
+					conversationId,
+					kind: 'exited',
+					module,
+					opening,
+					reopening: this.#reopening,
+					showTerminal: this.#showTerminal,
+				};
 	}
 
 	#shownAs(
@@ -1190,21 +1214,28 @@ export class WorkbenchConversationSessions {
 	/** The terminals that their Panels have stand beneath the conversations they show. */
 	readonly readied = this.#memory.readied;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
+	readonly #views: ConversationPanelViews | undefined;
 
 	/**
 	 * `act` carries out what the person does in a conversation on its Agent's screen, with the
 	 * intents beyond its usual ones that `takes` names, and `interfaces` reads what that screen asks
-	 * of them, where the Session serves each. `records` keeps which conversation each terminal's Agent
-	 * was in last for the windows after this one.
+	 * of them, where the Session serves each. `views` keeps which conversation each terminal's Agent was
+	 * in last for the windows after this one, and has a Panel go back to its terminal.
 	 */
 	constructor(
 		conversations: WorkbenchAgentConversations,
 		act: AgentInterfaceAct | undefined,
 		interfaces: WorkbenchAgentInterfaces | undefined,
 		takes: LiveIntentsTaken = TAKES_NOTHING_MORE,
-		records?: ConversationPorts['records'],
+		views?: ConversationPanelViews,
 	) {
-		this.#ports = { act, conversations, interfaces, records, takes };
+		const records = views?.records;
+		const showTerminal = (presentationId: string): void => {
+			this.over(presentationId);
+			views?.leaveConversation(presentationId);
+		};
+		this.#ports = { act, conversations, interfaces, records, showTerminal, takes };
+		this.#views = views;
 		for (const [presentationId, { agent, conversationId }] of records?.panels ?? []) {
 			if (conversationId === null) continue;
 			this.#memory.last.set(presentationId, { conversationId, provider: agent });
@@ -1308,6 +1339,15 @@ export class WorkbenchConversationSessions {
 	 */
 	returnMessage(presentationId: TerminalPresentationId, message: LiveReturnedMessage): void {
 		this.#memory.returned.set(presentationId, message);
+	}
+
+	/**
+	 * The Agent that started in a terminal took its first message and exited before its conversation
+	 * held that, which the conversation goes on showing there now gives back.
+	 */
+	exitedAtStart(presentationId: TerminalPresentationId, message: LiveReturnedMessage): void {
+		this.returnMessage(presentationId, message);
+		this.#views?.exitedAtStart(presentationId);
 	}
 
 	/**

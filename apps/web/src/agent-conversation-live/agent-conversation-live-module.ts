@@ -1,4 +1,8 @@
-import { AGENT_OWN_SETTING, AgentConversationView } from '../agent-conversation-view';
+import {
+	AGENT_OWN_SETTING,
+	AgentConversationView,
+	conversationShortcutAction,
+} from '../agent-conversation-view';
 import { SharedTranscriptClient } from '../agent-transcripts';
 import type {
 	AgentConversationLiveModule,
@@ -19,6 +23,8 @@ export const agentConversationLiveModule: AgentConversationLiveModule = {
 	agentOwnSetting: AGENT_OWN_SETTING,
 	inputActions,
 	inputCapabilities,
+	isInterrupt: (event, platform) =>
+		conversationShortcutAction(event, platform, true) === 'interrupt',
 	openLiveConversation: (options: LiveConversationOptions): LiveConversation =>
 		new RecordConversation(options),
 	openRecordReader: () => new SharedTranscriptClient(),

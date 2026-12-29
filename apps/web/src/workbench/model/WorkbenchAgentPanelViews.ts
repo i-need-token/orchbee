@@ -196,6 +196,34 @@ export class WorkbenchAgentPanelViews {
 			: undefined;
 	}
 
+	/**
+	 * The Agent that started from its conversation's page exited again before anything reported it to
+	 * run, and the Panel goes on showing its conversation, as that of any that exited by itself.
+	 */
+	exitedAtStart(presentationId: string): void {
+		const agent = this.#starting.get(presentationId);
+		if (agent === undefined) return;
+		this.#starting.delete(presentationId);
+		this.#left.add(presentationId);
+		this.#outlived.set(presentationId, { provider: agent.provider, state: 'ended' });
+		this.#changed();
+	}
+
+	/**
+	 * The person goes on from the conversation of an Agent that exited to its terminal, which is all the
+	 * Panel shows from then on, as once they had the Agent exit.
+	 */
+	leaveConversation(presentationId: string): void {
+		if (this.#agents.has(presentationId)) {
+			this.show(presentationId, 'terminal');
+			return;
+		}
+		this.#left.delete(presentationId);
+		this.#outlived.delete(presentationId);
+		this.#drop(presentationId);
+		this.#changed();
+	}
+
 	/** The Panels that show the conversation of an Agent that exited there, by that Agent. */
 	left(running: ReadonlyMap<string, unknown>): ReadonlyMap<string, WorkbenchConversationAgent> {
 		return new Map(
@@ -279,16 +307,9 @@ export class WorkbenchAgentPanelViews {
 			this.#starting.has(presentationId) ||
 			this.#left.has(presentationId) ||
 			waits(presentationId);
-		for (const presentationId of this.#views.keys()) {
-			if (kept(presentationId)) continue;
-			this.#views.delete(presentationId);
-			this.#unseen.delete(presentationId);
-			this.records.forget(presentationId);
-		}
-		for (const titles of [this.#sentTitles, this.#titles]) {
-			for (const presentationId of titles.keys()) {
-				if (!kept(presentationId)) titles.delete(presentationId);
-			}
+		const known = [this.#views, this.#sentTitles, this.#titles].flatMap((of) => [...of.keys()]);
+		for (const presentationId of new Set(known)) {
+			if (!kept(presentationId)) this.#drop(presentationId);
 		}
 		this.#keepViews();
 		for (const presentationId of before.keys()) {
@@ -308,6 +329,14 @@ export class WorkbenchAgentPanelViews {
 	/** The conversation the Panel's Agent is in, or was in last; null before one is known. */
 	#conversationOf(presentationId: string): string | null {
 		return this.records.panels.get(presentationId)?.conversationId ?? null;
+	}
+
+	/** Lets go of what the Panel showed of its Agent, for the next one there to start anew. */
+	#drop(presentationId: string): void {
+		this.#sentTitles.delete(presentationId);
+		this.#titles.delete(presentationId);
+		this.#unseen.delete(presentationId);
+		if (this.#views.delete(presentationId)) this.records.forget(presentationId);
 	}
 
 	#first(presentationId: string): WorkbenchAgentPanelView {

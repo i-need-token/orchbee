@@ -785,7 +785,7 @@ export function Workbench({
 						actOnAgentInterface,
 						agentInterfaces,
 						agentInterfaceIntents,
-						agentPanelViews.records,
+						agentPanelViews,
 					),
 		[
 			actOnAgentInterface,
