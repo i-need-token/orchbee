@@ -4,10 +4,8 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-	electronGrantsFilePrivileges,
-	withdrawElectronFilePrivileges,
-} from '../electron-file-privileges';
+import { electronGrantsFilePrivileges } from '../../electronGrantsFilePrivileges';
+import { withdrawElectronFilePrivileges } from '../withdrawElectronFilePrivileges';
 
 const SENTINEL = 'dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX';
 /** The fuses as Electron 45 lists them: its version, how many there are, and the state of each. */

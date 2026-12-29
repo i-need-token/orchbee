@@ -1,4 +1,4 @@
-import { open, type FileHandle } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -48,7 +48,7 @@ async function fuseLists(program: FileHandle): Promise<readonly number[]> {
 }
 
 /** Where the fuse's byte stands in each list of `program`, and whether it is on there. */
-async function filePrivileges(
+export async function filePrivilegeFuses(
 	program: FileHandle,
 ): Promise<readonly { readonly on: boolean; readonly position: number }[]> {
 	const lists = await fuseLists(program);
@@ -71,29 +71,4 @@ async function filePrivileges(
 	);
 	if (fuses.length === 0) throw new Error('The program holds no Electron fuses.');
 	return fuses;
-}
-
-/** Whether a page loaded over `file:` may read other files in the Electron program at `program`. */
-export async function electronGrantsFilePrivileges(program: string): Promise<boolean> {
-	const file = await open(program, 'r');
-	try {
-		return (await filePrivileges(file)).some((fuse) => fuse.on);
-	} finally {
-		await file.close();
-	}
-}
-
-/**
- * Turns the fuse off in the Electron program at `program`, a copy of Orchbee's own that nothing runs
- * or has signed yet.
- */
-export async function withdrawElectronFilePrivileges(program: string): Promise<void> {
-	const file = await open(program, 'r+');
-	try {
-		for (const { on, position } of await filePrivileges(file)) {
-			if (on) await file.write(Buffer.from([OFF]), 0, 1, position);
-		}
-	} finally {
-		await file.close();
-	}
 }

@@ -34,16 +34,14 @@ import {
 	resolveDesktopDevelopmentApplicationName,
 	resolveDesktopDistributionProfile,
 } from '../src/distribution/desktop-distribution-profile.ts';
-import {
-	electronProgramPath,
-	withdrawElectronFilePrivileges,
-} from '../src/distribution/electron-file-privileges.ts';
+import { electronProgramPath } from '../src/distribution/electron-file-privileges.ts';
 import {
 	createDesktopTestArtifactStem,
 	encodeDesktopDistributionDescriptor,
 	parseDesktopPackagingArguments,
 	resolveDesktopTestApplicationName,
 	resolveDesktopWindowsInstallerIdentity,
+	withdrawElectronFilePrivileges,
 } from '../src/distribution/tooling/index.ts';
 import { writeLinuxMenuFiles, writeLinuxPackages } from './linux-packages.mjs';
 import { macDiskImageName, writeMacDiskImage } from './mac-disk-image.mjs';

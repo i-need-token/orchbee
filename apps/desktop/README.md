@@ -729,7 +729,7 @@ other refusal of a page, and has no site a permission could be asked for.
 A file's page reads no other file by script, as in Chrome. Electron grants its own pages that by the
 `grant_file_protocol_extra_privileges` fuse of its program, which is on as Electron ships it, so the
 packages and the development shells of Windows and macOS turn it off in theirs
-(`electron-file-privileges.ts`), before macOS signs the application. Main reads the fuse of the program
+(`withdrawElectronFilePrivileges`), before macOS signs the application. Main reads the fuse of the program
 it runs as before the first such page loads, and loads none where it is on, as in any shell that runs
 Electron's own program, the development shell of Linux among them.
 

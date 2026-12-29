@@ -23,10 +23,8 @@ import {
 	resolveDesktopDevelopmentApplicationName,
 	resolveDesktopDistributionProfile,
 } from '../src/distribution/desktop-distribution-profile.ts';
-import {
-	electronProgramPath,
-	withdrawElectronFilePrivileges,
-} from '../src/distribution/electron-file-privileges.ts';
+import { electronProgramPath } from '../src/distribution/electron-file-privileges.ts';
+import { withdrawElectronFilePrivileges } from '../src/distribution/tooling/index.ts';
 
 const executeFile = promisify(execFile);
 const DEVELOPMENT_APPLICATION_IDENTITY_SCHEMA_VERSION = 2;

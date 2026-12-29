@@ -9,4 +9,5 @@ export {
 	resolveDesktopSessionName,
 } from './desktop-distribution-profile';
 export type { DesktopDistributionProfile } from './desktop-distribution-profile';
-export { electronGrantsFilePrivileges, electronProgramPath } from './electron-file-privileges';
+export { electronProgramPath } from './electron-file-privileges';
+export { electronGrantsFilePrivileges } from './electronGrantsFilePrivileges';
