@@ -6,8 +6,8 @@
 use super::SessionCoordinator;
 use orchbee_server::{WorkbenchGrant, WorkspaceMachineDirectory, WorkspaceMachinePreflight};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
-    WorkbenchCommandUnavailableReason, WorkerId,
+    ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkerId,
 };
 
 impl SessionCoordinator {
@@ -20,16 +20,10 @@ impl SessionCoordinator {
         };
         let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone())
             .with_directory_association();
-        if matches!(
-            &command.action,
-            orchbee_workbench_protocol::WorkbenchAction::PanelRelocate { .. }
-        ) {
+        if matches!(&command.action, WorkbenchAction::PanelRelocate { .. }) {
             return authority.preflight_relocation_directory(Some(&grant), command);
         }
-        if matches!(
-            command.action,
-            orchbee_workbench_protocol::WorkbenchAction::WorkspaceLaunch { .. }
-        ) {
+        if matches!(command.action, WorkbenchAction::WorkspaceLaunch { .. }) {
             let grant = WorkbenchGrant::manage_navigation_and_terminal_create(
                 authority.session_id().clone(),
             )
@@ -45,10 +39,7 @@ impl SessionCoordinator {
         command: WorkbenchCommand,
         worker: WorkerId,
     ) -> WorkbenchCommandResult {
-        if matches!(
-            &command.action,
-            orchbee_workbench_protocol::WorkbenchAction::PanelRelocate { .. }
-        ) {
+        if matches!(&command.action, WorkbenchAction::PanelRelocate { .. }) {
             let fallback = unavailable(&command);
             return self
                 .execute_terminal_panel_relocate_validated(command, Some(worker))
@@ -86,7 +77,18 @@ impl SessionCoordinator {
         };
         let grant = WorkbenchGrant::manage_navigation(authority.session_id().clone())
             .with_directory_association();
-        authority.set_workspace_machine(Some(&grant), command, directory)
+        let workspace_id = match &command.action {
+            WorkbenchAction::WorkspaceSetMachine { workspace_id, .. } => Some(workspace_id.clone()),
+            _ => None,
+        };
+        let result = authority.set_workspace_machine(Some(&grant), command, directory);
+        // Its first terminal may come to stand in a folder that is called alike on both machines.
+        if let WorkbenchCommandOutcome::NavigationConfigured { .. } = result.outcome
+            && let Some(workspace_id) = workspace_id
+        {
+            self.followed_directories.remove(&workspace_id);
+        }
+        result
     }
 }
 

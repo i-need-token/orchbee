@@ -302,7 +302,7 @@ impl super::CliText {
                 Argument::Ssh => ("<address>", "user@host, host:port, a Host alias from the SSH configuration, or a whole ssh command as one quoted argument, such as 'ssh -p 2222 user@host'.", "user@host、host:端口、SSH 配置中的 Host 别名，或作为一个带引号参数的整条 ssh 命令，例如 'ssh -p 2222 user@host'。"),
                 Argument::Machine => ("<id|label>", "Saved machine ID, or its exact name when no other machine shares it.", "已保存机器的 ID，或没有其他机器重名时的完整名称。"),
                 Argument::LentNode => ("<id>", "The ID orchbee lent list prints for the Session whose terminals to reclaim.", "orchbee lent list 为要收回其终端的会话输出的 ID。"),
-                Argument::Url => ("<url>", "Address to open: an http or https address, a host such as localhost:5173 or example.com, or a port alone.", "要打开的地址：http 或 https 地址、localhost:5173 或 example.com 这样的主机，或单独一个端口。"),
+                Argument::Url => ("<url>", "Address to open: an http or https address, a host such as localhost:5173 or example.com, a port alone, or the whole path of a file on this computer.", "要打开的地址：http 或 https 地址、localhost:5173 或 example.com 这样的主机、单独一个端口，或本机文件的完整路径。"),
                 Argument::Page => ("<page>", "Page ID or content:0x<hex>; list pages with orchbee browser list.", "网页 ID 或 content:0x<hex>；使用 orchbee browser list 列出网页。"),
                 Argument::Port => ("<port>", "Port number.", "端口号。"),
                 Argument::Process => ("<id>", "Process ID as orchbee process list prints it, such as 4321-j7k2m9x4pq.", "orchbee process list 输出的进程 ID，例如 4321-j7k2m9x4pq。"),
