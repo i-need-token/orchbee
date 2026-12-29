@@ -5,10 +5,11 @@ mod workspace;
 pub(super) use member::Member;
 use object::Object;
 use orchbee_connection_handshake::{
-    WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES,
+    WORKBENCH_AREAS, WORKBENCH_LOCAL_PAGES, WORKBENCH_PROCESSES, WORKBENCH_USAGE,
+    WORKBENCH_WEB_PAGES,
 };
 use orchbee_workbench_protocol::{
-    ClientSplitPath, ClientSplitRatio, PanelOrientation, ProcessesView, WebContentUrl,
+    ClientSplitPath, ClientSplitRatio, PanelOrientation, ProcessesView, WebContentAddress,
     WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutTemplate,
     WorkbenchPanelSplitDirection, WorkbenchPlacement,
 };
@@ -65,7 +66,7 @@ pub(super) enum Content {
         label: WorkbenchLabel,
     },
     Web {
-        url: Option<WebContentUrl>,
+        address: Option<WebContentAddress>,
         machine: WorkbenchPlacement,
     },
     /// The page of ports and processes.
@@ -79,6 +80,10 @@ impl Content {
     const fn capability(&self) -> &'static str {
         match self {
             Self::File { .. } => WORKBENCH_AREAS,
+            Self::Web {
+                address: Some(WebContentAddress::File(_)),
+                ..
+            } => WORKBENCH_LOCAL_PAGES,
             Self::Web { .. } => WORKBENCH_WEB_PAGES,
             Self::Processes { .. } => WORKBENCH_PROCESSES,
             Self::Usage => WORKBENCH_USAGE,
@@ -142,10 +147,16 @@ impl Node {
                 label: label.clone(),
                 editor: None,
             },
-            Self::Panel(Leaf::Content(Content::Web { url, machine })) => WorkbenchLayoutNode::Web {
-                url: url.clone(),
-                machine: machine.clone(),
-            },
+            Self::Panel(Leaf::Content(Content::Web { address, machine })) => {
+                let (url, file_url) = address
+                    .clone()
+                    .map_or((None, None), WebContentAddress::members);
+                WorkbenchLayoutNode::Web {
+                    url,
+                    file_url,
+                    machine: machine.clone(),
+                }
+            }
             Self::Panel(Leaf::Content(Content::Processes { view })) => {
                 WorkbenchLayoutNode::Processes { view: *view }
             }
@@ -467,7 +478,10 @@ fn content(mut fields: Object) -> Result<Content, &'static str> {
             label: WorkbenchLabel::parse(&fields.string("label")?).map_err(|_| "invalid-layout")?,
         },
         "web" => Content::Web {
-            url: fields.decode("url")?,
+            address: fields
+                .decode::<Option<String>>("url")?
+                .map(|url| WebContentAddress::parse(&url).ok_or("invalid-layout"))
+                .transpose()?,
             machine: fields.decode("machine")?,
         },
         "processes" => Content::Processes {

@@ -511,6 +511,20 @@
 									}
 								},
 								{
+									"$comment": "A file of the page's machine, sent only to a Server and a page host that read workbench-local-pages.",
+									"type": "object",
+									"additionalProperties": false,
+									"required": ["kind", "fileUrl"],
+									"properties": {
+										"kind": {
+											"const": "file"
+										},
+										"fileUrl": {
+											"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentFileUrl"
+										}
+									}
+								},
+								{
 									"type": "object",
 									"additionalProperties": false,
 									"required": ["kind"],

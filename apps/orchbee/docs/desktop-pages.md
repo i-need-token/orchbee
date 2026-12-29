@@ -61,9 +61,9 @@ Main writes and expects none of them, and every `report` of its own has `peek` f
 The members of `report`, `answer`, `register-peek`, `operation`, `unload` and `reload` keep the
 shapes `workbench.page-host` gives them in the [Workbench protocol](../../../schemas/workbench/README.md).
 A title the Workbench keeps has no line breaks or control characters, so each becomes a space, and
-it is cut at 512 characters; an address that is not an absolute `http` or `https` address is left
-out. After the process attaches again, it reports every page again, and the address and title go
-only when they changed.
+it is cut at 512 characters. An address is left out unless it is an absolute `http` or `https` one
+or, to a Session that lists `workbench-local-pages`, that of a file. After the process attaches
+again, it reports every page again, and the address and title go only when they changed.
 
 ## Remote Machines
 

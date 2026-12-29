@@ -1,10 +1,11 @@
 //! Who reads the Session's Workbench publication. The capabilities a Client's handshake answer
 //! lists decide how much of the projection, and of the event journal beside it, that Client reads.
 
-use orchbee_workbench_protocol::PanelContent;
+use orchbee_workbench_protocol::{PanelContent, WebContent, WebContentAddress};
 
 /// Kinds of content that a Client knows only by a capability of their own. Every Client with
-/// `workbench-areas` knows terminals and files, which are none of them.
+/// `workbench-areas` knows terminals and files, which are none of them. A web page that shows a file
+/// is of a kind of its own, which only a Client that knows web pages can know.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ContentKinds(u8);
 
@@ -17,8 +18,13 @@ impl ContentKinds {
     pub const PROCESSES: Self = Self(1 << 1);
     /// `workbench-usage`: the usage pages.
     pub const USAGE: Self = Self(1 << 2);
+    /// `workbench-local-pages`: the web pages that show a file.
+    pub const LOCAL_PAGES: Self = Self(1 << 3);
 
-    const EVERY: Self = Self::WEB_PAGES.with(Self::PROCESSES).with(Self::USAGE);
+    const EVERY: Self = Self::WEB_PAGES
+        .with(Self::PROCESSES)
+        .with(Self::USAGE)
+        .with(Self::LOCAL_PAGES);
 
     /// These kinds and those of `other`.
     #[must_use]
@@ -30,6 +36,10 @@ impl ContentKinds {
     pub(crate) const fn of(content: &PanelContent) -> Self {
         match content {
             PanelContent::Terminal(_) | PanelContent::File(_) => Self::NONE,
+            PanelContent::Web(WebContent {
+                address: Some(WebContentAddress::File(_)),
+                ..
+            }) => Self::LOCAL_PAGES,
             PanelContent::Web(_) => Self::WEB_PAGES,
             PanelContent::Processes(_) => Self::PROCESSES,
             PanelContent::Usage(_) => Self::USAGE,
@@ -46,6 +56,16 @@ impl ContentKinds {
 
     const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+
+    /// Every kind a Client cannot know that does not know these: one that knows no web page knows
+    /// none that shows a file.
+    const fn all_unknown(self) -> Self {
+        if self.shared_with(Self::WEB_PAGES).is_empty() {
+            self
+        } else {
+            self.with(Self::LOCAL_PAGES)
+        }
     }
 }
 
@@ -97,7 +117,7 @@ impl PublicationReader {
     const fn unknown(self) -> ContentKinds {
         match self {
             Self::Full => ContentKinds::NONE,
-            Self::Without(kinds) => kinds,
+            Self::Without(kinds) => kinds.all_unknown(),
             Self::WithoutAreas => ContentKinds::EVERY,
         }
     }
@@ -105,11 +125,11 @@ impl PublicationReader {
 
 /// A set of readers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct PublicationReaders(u16);
+pub(crate) struct PublicationReaders(u32);
 
 impl PublicationReaders {
     pub(crate) const NONE: Self = Self(0);
-    pub(crate) const EVERY: Self = Self(u16::MAX);
+    pub(crate) const EVERY: Self = Self(u32::MAX);
 
     const fn of(reader: PublicationReader) -> Self {
         Self(match reader {
@@ -138,9 +158,9 @@ pub(crate) struct PartialReading {
     pub(crate) readers: PublicationReaders,
 }
 
-/// The readings that can be less than all of a projection whose contents are of the kinds `held`.
-/// Clients that differ only in a kind it does not hold read the same, so a kind costs a commit
-/// nothing while no page of it is open.
+/// The readings that can be less than all of a projection whose contents are of the kinds `held`,
+/// each with a reader at least. Clients that differ only in a kind it does not hold read the same,
+/// so a kind costs a commit nothing while no page of it is open.
 pub(crate) fn partial_readings(held: ContentKinds) -> Vec<PartialReading> {
     let combinations = || (1..=ContentKinds::EVERY.0).map(ContentKinds);
     combinations()
@@ -148,11 +168,12 @@ pub(crate) fn partial_readings(held: ContentKinds) -> Vec<PartialReading> {
         .map(|missed| PartialReading {
             reader: PublicationReader::Without(missed),
             readers: combinations()
-                .filter(|unknown| unknown.shared_with(held) == missed)
+                .filter(|unknown| unknown.all_unknown().shared_with(held) == missed)
                 .fold(PublicationReaders::NONE, |readers, unknown| {
                     readers.with(PublicationReaders::of(PublicationReader::Without(unknown)))
                 }),
         })
+        .filter(|reading| reading.readers != PublicationReaders::NONE)
         .chain(std::iter::once(PartialReading {
             reader: PublicationReader::WithoutAreas,
             readers: PublicationReaders::of(PublicationReader::WithoutAreas),

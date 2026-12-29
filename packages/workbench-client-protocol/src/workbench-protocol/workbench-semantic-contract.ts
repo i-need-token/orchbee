@@ -511,6 +511,11 @@ type WorkbenchWebContentOpener =
 /** A web page, which runs in Desktop on its machine; only a Client reading `workbench-web-pages` sees one. */
 interface WorkbenchWebContent {
 	readonly contentId: WorkbenchContentId;
+	/**
+	 * The address of the file of its machine it shows, never beside `url`; only a Client reading
+	 * `workbench-local-pages` sees such a page.
+	 */
+	readonly fileUrl?: string | undefined;
 	readonly kind: 'web';
 	/** The machine `localhost` and LAN names resolve on, and every request of the page leaves from. */
 	readonly machine: WorkbenchPlacement;
@@ -519,7 +524,7 @@ interface WorkbenchWebContent {
 	readonly profile: WorkbenchWebContentProfile;
 	/** The title the page last named, empty while it names none. */
 	readonly title: string;
-	/** The address it shows, absent for a new blank page. */
+	/** The address on the web it shows, absent for a new blank page and for one that shows a file. */
 	readonly url?: string | undefined;
 }
 
@@ -624,6 +629,30 @@ export const WorkbenchWebContentUrlSchema = z
 		"A web content's address must be an absolute http or https URL of printable ASCII",
 	);
 
+/**
+ * The address of a file on a page's machine as a browser serializes it: `file:///`, the path from the
+ * root, and a query and fragment, printable ASCII with valid escapes. It names no computer, and its
+ * path holds no backslash, no escaped separator or control character and no `.` or `..` segment,
+ * escaped or not.
+ */
+export const WorkbenchWebContentFileUrlSchema = z
+	.string()
+	.max(WORKBENCH_MAXIMUM_WEB_CONTENT_URL_BYTES)
+	.regex(
+		/^file:\/\/\/(?!\/)(?!(?:[^?#]*\/)?(?:\.|%2[Ee]){1,2}(?:[/?#]|$))(?:[!"$&->@-[\]-~]|%(?:2[0-9A-Ea-e]|[34][0-9A-Fa-f]|5[0-9ABD-Fabd-f]|6[0-9A-Fa-f]|7[0-9A-Ea-e]|[89A-Fa-f][0-9A-Fa-f]))*(?:[?#][!-~]*)?$/u,
+		"A file's address must be a file URL without a host, of printable ASCII and valid escapes, without . or .. segments",
+	);
+
+/** What a document names a page's address by: `url` on the web, `fileUrl` for a file, never both. */
+export function namesOneWebContentAddress(value: {
+	readonly fileUrl?: string | undefined;
+	readonly url?: string | undefined;
+}): boolean {
+	return value.url === undefined || value.fileUrl === undefined;
+}
+
+export const ONE_WEB_CONTENT_ADDRESS = 'A web page shows one address';
+
 /** Control characters and line breaks, which a page host replaces before reporting a title. */
 const controlsOrBreaksLine = /[\p{Cc}\u2028\u2029\uD800-\uDFFF]/u;
 
@@ -675,6 +704,7 @@ export const WorkbenchWebContentOpenerSchema = z.discriminatedUnion('kind', [
 const WorkbenchWebContentSchema = z
 	.strictObject({
 		contentId: WorkbenchContentIdSchema,
+		fileUrl: WorkbenchWebContentFileUrlSchema.optional(),
 		kind: z.literal('web'),
 		machine: WorkbenchPlacementSchema,
 		opener: WorkbenchWebContentOpenerSchema.optional(),
@@ -682,6 +712,7 @@ const WorkbenchWebContentSchema = z
 		title: WorkbenchWebContentTitleSchema,
 		url: WorkbenchWebContentUrlSchema.optional(),
 	})
+	.refine(namesOneWebContentAddress, ONE_WEB_CONTENT_ADDRESS)
 	.readonly();
 
 /** The services that listen on a port, or the processes of each terminal. */

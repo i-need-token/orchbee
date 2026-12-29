@@ -1,6 +1,6 @@
 //! Opens a web page as a Panel content of its Workspace, moves one to another machine or browser
-//! profile, and records what one shows as its page host reports it. A page's address must name a
-//! host a page can load. `beside` places a page by the layout's split structure around the
+//! profile, and records what one shows as its page host reports it. A page's web address must name
+//! a host a page can load. `beside` places a page by the layout's split structure around the
 //! caller's Panel and falls back to a new Tab after the caller's when the Server refuses the new
 //! Area or split. A page of the Area a new one would join with the same address, machine and
 //! profile is the same page, so opening it again names it and opens nothing. A window's Peek page
@@ -9,10 +9,10 @@
 
 use orchbee_workbench_protocol::{
     AreaNode, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_REGISTERED_PAGES, Panel, PanelContent,
-    PanelNode, PanelOrientation, Snapshot, Tab, TerminalContext, WebContent, WebContentOpener,
-    WebContentPlacement, WebContentPlacementFallback, WebContentProfile, WebContentProfileChoice,
-    WebContentTitle, WebContentUrl, WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchPlacement,
+    PanelNode, PanelOrientation, Snapshot, Tab, TerminalContext, WebContent, WebContentAddress,
+    WebContentOpener, WebContentPlacement, WebContentPlacementFallback, WebContentProfile,
+    WebContentProfileChoice, WebContentTitle, WorkbenchCommandOutcome, WorkbenchContentId,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchPlacement,
     WorkbenchRejectionReason, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
     WorkbenchTemporaryProfileId, WorkbenchTerminalContextId, WorkbenchWebOpenDestination,
     WorkbenchWorkspaceId, Workspace,
@@ -32,7 +32,7 @@ pub(super) struct WebOpen {
     pub(super) workspace_id: WorkbenchWorkspaceId,
     pub(super) machine: WorkbenchPlacement,
     pub(super) profile: WebContentProfileChoice,
-    pub(super) url: Option<WebContentUrl>,
+    pub(super) address: Option<WebContentAddress>,
     pub(super) opener: Option<WebContentOpener>,
     pub(super) adopt: Option<WorkbenchContentId>,
     pub(super) destination: WorkbenchWebOpenDestination,
@@ -141,7 +141,9 @@ impl WorkbenchAuthority {
         last_identity: &mut u128,
         open: &WebOpen,
     ) -> Result<WebOpenPlan, PlanFailure> {
-        if open.url.as_ref().is_some_and(|url| !names_host(url)) {
+        if let Some(WebContentAddress::Web(url)) = &open.address
+            && !names_host(url)
+        {
             return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
         }
         let snapshot = self.projection.snapshot();
@@ -278,12 +280,12 @@ impl WorkbenchAuthority {
         let panel_id = parse(WorkbenchPanelId::parse, top - 1)?;
         let root = PanelNode::Panel(Panel {
             content: PanelContent::Web(WebContent {
+                address: page.open.address.clone(),
                 content_id: content_id.clone(),
                 machine: page.machine.clone(),
                 opener: page.open.opener.clone(),
                 profile,
                 title,
-                url: page.open.url.clone(),
             }),
             panel_id: panel_id.clone(),
         });
@@ -632,7 +634,7 @@ fn same_page(
     terminal_context_id: &WorkbenchTerminalContextId,
     page: &Page<'_>,
 ) -> Option<PagePlace> {
-    let url = page.open.url.as_ref()?;
+    let address = page.open.address.as_ref()?;
     let profile = page.profile?;
     let context = snapshot
         .terminal_contexts
@@ -644,7 +646,7 @@ fn same_page(
                 .content
                 .web()
                 .filter(|web| {
-                    web.url.as_ref() == Some(url)
+                    web.address.as_ref() == Some(address)
                         && &web.machine == page.machine
                         && &web.profile == profile
                 })
@@ -667,7 +669,7 @@ impl WorkbenchAuthority {
     pub fn update_web_content(
         &mut self,
         content_id: &WorkbenchContentId,
-        url: Option<WebContentUrl>,
+        address: Option<WebContentAddress>,
         title: Option<WebContentTitle>,
     ) -> Option<WorkbenchCommandOutcome> {
         if self.retired {
@@ -681,13 +683,13 @@ impl WorkbenchAuthority {
                 reason: WorkbenchRejectionReason::ContentUnavailable,
             });
         };
-        let url = url.filter(|url| page.url.as_ref() != Some(url));
+        let address = address.filter(|address| page.address.as_ref() != Some(address));
         let title = title.filter(|title| &page.title != title);
-        if url.is_none() && title.is_none() {
+        if address.is_none() && title.is_none() {
             return Some(WorkbenchCommandOutcome::Unchanged { revision: current });
         }
-        if let Some(url) = url {
-            page.url = Some(url);
+        if let Some(address) = address {
+            page.address = Some(address);
         }
         if let Some(title) = title {
             page.title = title;

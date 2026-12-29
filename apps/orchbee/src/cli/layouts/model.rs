@@ -171,7 +171,7 @@ fn content(panel: &Panel) -> Result<Value, &'static str> {
             let url = match web.profile {
                 WebContentProfile::Temporary { .. } => None,
                 WebContentProfile::Default {} | WebContentProfile::Named { .. } => {
-                    web.url.as_ref().map(|url| url.without_query())
+                    web.address.as_ref().map(|address| address.without_query())
                 }
             };
             json!({"kind":"web","url":url,"machine":web.machine})

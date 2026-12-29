@@ -46,6 +46,7 @@ const binds = (test: z.infer<typeof caseSchema>) =>
 describe('Web pages', () => {
 	it.each([
 		['workbench-pages', ['workbench-pages']],
+		['workbench-local-page-operations', ['workbench-pages']],
 		[
 			'workbench-page-leave',
 			['workbench-tab-set-close', 'workbench-workspace-group-close', 'workbench-worktree'],

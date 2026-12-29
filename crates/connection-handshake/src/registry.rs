@@ -404,6 +404,13 @@ pub const RECONNECT: &str = "reconnect";
 /// that lists it.
 pub const WORKBENCH_AREAS: &str = "workbench-areas";
 
+/// The `client-server` capability of a Client that reads a web page's `fileUrl`, the address of a
+/// file on the page's machine in place of its `url`, and before a Client may open a page at one,
+/// record one or navigate to one. A Server shows a Client without it each Workspace without such
+/// pages, as it leaves out every web page for one without `workbench-web-pages`, and hands a page
+/// host without it no navigation to one.
+pub const WORKBENCH_LOCAL_PAGES: &str = "workbench-local-pages";
+
 /// The `client-server` capability of a Client that reads the Ports & Processes page, a Panel's
 /// `processes` content, and before a Client may read a Session's services and processes, end one,
 /// or forward a machine's port. A Server leaves the page out of what a Client without it reads, as
@@ -626,6 +633,7 @@ impl ConnectionKind {
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
+                WORKBENCH_LOCAL_PAGES,
                 WORKBENCH_PROCESSES,
                 WORKBENCH_USAGE,
                 WORKSPACE_GIT_CHANGES,
@@ -729,6 +737,7 @@ impl ConnectionKind {
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
+                WORKBENCH_LOCAL_PAGES,
                 WORKBENCH_PROCESSES,
                 WORKBENCH_USAGE,
                 WORKBENCH_WEB_PAGES,

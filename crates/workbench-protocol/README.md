@@ -558,7 +558,11 @@ carry `leave_confirmed`, omitted while false; `TabSetCloseRejection`,
 `PageHostRequest`/`PageHostResult` carry the page host's `PageHostAction`s and `PageHostInbox` on
 kinds 91/92; `answers` correlates each result with its request and `PageOperation::admits` an
 outcome with its operation. `names_web_pages` says which requests, actions and rejection reasons
-only a peer that lists `workbench-web-pages` sends or reads. `MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES`
+only a peer that lists `workbench-web-pages` sends or reads. A page shows one `WebContentAddress`, a
+`WebContentUrl` or a `WebContentFileUrl`, which documents spell as `url` and `fileUrl`;
+`names_local_pages` says which requests, actions and leaves name a file, for a peer that lists
+`workbench-local-pages`, and `shown` gives what a person reads for an address.
+`MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES`
 bounds a request carrying a page address or text for a page, the regular Client view frame 25
 included, and each new kind has its own bound. The
 [schema and shared corpora](../../schemas/workbench/README.md#web-page-commands) cover both Rust and

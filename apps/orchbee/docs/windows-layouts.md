@@ -63,10 +63,10 @@ Client's focused one. Apply opens a layout's terminals, files and pages: a file 
 machine and label, whose view a window names as opening it from the File Bar would; a page at its
 exported address, or blank, on its machine in the Default profile; the page of ports and processes on
 its category; and the usage page. A Session that does not list `workbench-areas` for files,
-`workbench-web-pages` for web pages, `workbench-processes` for the page of ports and processes or
-`workbench-usage` for the usage page is refused with `incompatible` and
-`content-unsupported` before any effect, and the Session refuses pages as `content.web.open` does,
-with `url-invalid`, `agent-pages-disabled` or `resource-limit`. Replacement requires confirmation; exported
+`workbench-web-pages` for web pages, `workbench-local-pages` for a page that shows a file,
+`workbench-processes` for the page of ports and processes or `workbench-usage` for the usage page is
+refused with `incompatible` and `content-unsupported` before any effect, and the Session refuses
+pages as `content.web.open` does, with `url-invalid`, `agent-pages-disabled` or `resource-limit`. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or
 `--focus` run headlessly (v1), including confirmed replacement. Ratios use the shared Server CAS.
 An omitted destination, `--client` or `--focus` requires a Ready Client (v1). Default focus is false;

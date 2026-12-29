@@ -67,6 +67,7 @@ fn hosting(pages: &[(u128, bool)], now: Instant) -> Registry {
             HostStream {
                 connection: HOST,
                 request_id: WorkbenchRequestId::parse(&identity(10)).unwrap(),
+                local_pages: true,
             },
             None,
             at(now),

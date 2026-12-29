@@ -3186,7 +3186,10 @@ pub(super) fn content_row(content: &PanelContent) -> ContentRow {
         PanelContent::Web(web) => ContentRow::Web {
             content_id: web.content_id.as_str().to_owned(),
             title: web.title.as_str().to_owned(),
-            url: web.url.as_ref().map(|url| url.without_query().to_owned()),
+            url: web
+                .address
+                .as_ref()
+                .map(|address| address.without_query().to_owned()),
             machine: web.machine.as_str().to_owned(),
         },
         PanelContent::Processes(processes) => ContentRow::Processes {
@@ -3199,14 +3202,14 @@ pub(super) fn content_row(content: &PanelContent) -> ContentRow {
     }
 }
 
-/// A page's name: its title, else its address without its query and fragment, as the TUI names
-/// its card.
+/// A page's name: its title, else its address without its query and fragment or the path of its
+/// file, as the TUI names its card.
 fn page_label(web: &WebContent) -> String {
     if web.title.as_str().is_empty() {
-        web.url
-            .as_ref()
-            .map_or("about:blank", |url| url.without_query())
-            .to_owned()
+        web.address.as_ref().map_or_else(
+            || "about:blank".to_owned(),
+            |address| address.shown().into_owned(),
+        )
     } else {
         web.title.as_str().to_owned()
     }

@@ -56,6 +56,7 @@ fn template() -> WorkbenchWorkspaceLayoutTemplate {
                 "docs",
                 WorkbenchLayoutNode::Web {
                     url: None,
+                    file_url: None,
                     machine: WorkbenchPlacement::Local,
                 },
             )],

@@ -12,6 +12,7 @@ use crate::{
         console_interrupt::SignalWatch,
         execution, failure_output, output, query,
         schema_export::{PublishFailure, publish},
+        stage_reason_details,
     },
     cli_text::CliText,
     invocation::{
@@ -22,10 +23,12 @@ use crate::{
     localization::Locale,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use orchbee_connection_handshake::WORKBENCH_LOCAL_PAGES;
 use orchbee_workbench_protocol::{
     PageCaller, PageElement, PageElementCause, PageInput, PageNavigation, PageOperation,
     PageOperationFailure, PageOperationOutcome, PageOperationRequest, PageRaised, PageReadSource,
-    PageWaitCondition, ProtocolVersion, TerminalPresentationId, WorkbenchContentId,
+    PageWaitCondition, ProtocolVersion, TerminalPresentationId, WebContentAddress,
+    WorkbenchContentId,
 };
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
@@ -115,8 +118,9 @@ fn protocol_operation(operation: &BrowserOperation) -> Option<PageOperation> {
         },
         BrowserOperation::Navigate(navigation) => PageOperation::Navigate {
             to: match navigation {
-                BrowserNavigation::Url(url) => PageNavigation::Url {
-                    url: address::complete(url)?,
+                BrowserNavigation::Url(url) => match address::complete(url)? {
+                    WebContentAddress::Web(url) => PageNavigation::Url { url },
+                    WebContentAddress::File(file_url) => PageNavigation::File { file_url },
                 },
                 BrowserNavigation::Back => PageNavigation::Back {},
                 BrowserNavigation::Forward => PageNavigation::Forward {},
@@ -144,6 +148,10 @@ fn operate(
     let connected = query::stream_snapshot(read_by, signals.poll_fd());
     signals.check_before(read_by)?;
     let (mut client, snapshot) = connected?;
+    if operation.names_local_pages() && !client.server_serves(WORKBENCH_LOCAL_PAGES) {
+        return Err(Failure::new(FailureKind::Incompatible)
+            .details(stage_reason_details("capability", WORKBENCH_LOCAL_PAGES)));
+    }
     let registry = registry(&mut client, &snapshot, read_by, signals)?;
     let pages = listing::pages(&snapshot, registry.as_ref());
     let page = listing::resolve(&snapshot, &pages, &command.page)?;
@@ -272,6 +280,9 @@ fn operate(
                 "to",
                 match to {
                     PageNavigation::Url { url } => json!({"kind": "url", "url": url.as_str()}),
+                    PageNavigation::File { file_url } => {
+                        json!({"kind": "url", "url": file_url.as_str()})
+                    }
                     PageNavigation::Back {} => json!({"kind": "back"}),
                     PageNavigation::Forward {} => json!({"kind": "forward"}),
                     PageNavigation::Reload {} => json!({"kind": "reload"}),

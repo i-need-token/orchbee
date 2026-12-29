@@ -5,9 +5,10 @@ use orchbee_workbench_protocol::{
     AgentDraft, AgentStartSelector, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel,
     Presentation, PresentationConversationTitle, PresentationLaunchFailure,
     PresentationLaunchProgram, ProcessesContent, ProcessesView, TerminalPresentationId, WebContent,
-    WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
-    WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
+    WebContentAddress, WebContentProfile, WebContentTitle, WorkbenchContentId,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
+use std::borrow::Cow;
 
 /// Why a placeholder stands where a member's terminal would: a restore held the terminal, or the
 /// member holds an Agent's start until a person starts it, which only Desktop's conversation view
@@ -473,37 +474,45 @@ impl ClientProcesses {
 /// A web page a Panel shows, which only Desktop runs; this Client shows its card.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClientWebPage {
+    pub(super) address: Option<WebContentAddress>,
     pub(super) content_id: WorkbenchContentId,
     /// What it goes by, as [`web_page_label`] tells.
     pub(super) label: WorkbenchLabel,
     pub(super) machine: WorkbenchPlacement,
     pub(super) profile: WebContentProfile,
+    /// The address as a card says it.
+    pub(super) shown: String,
     pub(super) title: WebContentTitle,
-    pub(super) url: Option<WebContentUrl>,
 }
 
-/// What the web page `value` goes by: its title, else its address without query and fragment, each
-/// cut to a label's length.
+/// What the web page `value` goes by: its title, else its address as a card says it, each cut to a
+/// label's length.
 pub(crate) fn web_page_label(value: &WebContent) -> Option<WorkbenchLabel> {
-    let address = value
-        .url
-        .as_ref()
-        .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query);
     let cut = |text: &str| {
         WorkbenchLabel::parse(&text.chars().take(MAXIMUM_LABEL_LENGTH).collect::<String>()).ok()
     };
-    cut(value.title.as_str()).or_else(|| cut(address))
+    cut(value.title.as_str()).or_else(|| cut(&page_address(value)))
+}
+
+/// The address of the web page `value` as a card says it.
+fn page_address(value: &WebContent) -> Cow<'_, str> {
+    value
+        .address
+        .as_ref()
+        .map_or(BLANK_PAGE_ADDRESS.into(), WebContentAddress::shown)
 }
 
 impl ClientWebPage {
     fn project(value: &WebContent) -> Result<Self, ClientProjectionError> {
+        let shown = page_address(value);
         Ok(Self {
+            address: value.address.clone(),
             content_id: value.content_id.clone(),
             label: web_page_label(value).ok_or(ClientProjectionError)?,
             machine: value.machine.clone(),
             profile: value.profile.clone(),
+            shown: shown.into_owned(),
             title: value.title.clone(),
-            url: value.url.clone(),
         })
     }
 
@@ -526,13 +535,12 @@ impl ClientWebPage {
         self.title.as_str()
     }
     /// The whole address it shows, absent for a new blank page.
-    pub(crate) fn url(&self) -> Option<&WebContentUrl> {
-        self.url.as_ref()
+    pub(crate) fn url(&self) -> Option<&str> {
+        self.address.as_ref().map(WebContentAddress::as_str)
     }
-    /// The address it shows without query and fragment, as a card says it.
+    /// The address it shows as a card says it: without query and fragment, or the path of the file
+    /// it shows.
     pub(crate) fn address(&self) -> &str {
-        self.url
-            .as_ref()
-            .map_or(BLANK_PAGE_ADDRESS, WebContentUrl::without_query)
+        &self.shown
     }
 }

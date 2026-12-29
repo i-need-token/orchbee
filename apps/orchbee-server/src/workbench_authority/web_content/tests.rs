@@ -7,8 +7,8 @@ use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationRequest};
 use orchbee_workbench_protocol::{
-    AreaSlot, PresentationBinding, ProtocolVersion, SessionId, TerminalId, WorkbenchAction,
-    WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchCommand,
+    AreaSlot, PresentationBinding, ProtocolVersion, SessionId, TerminalId, WebContentUrl,
+    WorkbenchAction, WorkbenchAreaId, WorkbenchAreaSlotId, WorkbenchAreaSplitId, WorkbenchCommand,
     WorkbenchMachineId, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
     WorkbenchSplitRatio, WorkerId,
 };
@@ -62,6 +62,7 @@ fn open(
         machine,
         profile,
         url: url.map(|url| WebContentUrl::parse(url).unwrap()),
+        file_url: None,
         opener: None,
         adopt: None,
         destination,

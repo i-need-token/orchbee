@@ -14,7 +14,7 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     PageRegistry, PanelContent, RegisteredPage, Snapshot, WebContentProfile, WebContentTitle,
-    WebContentUrl, WorkbenchPlacement,
+    WorkbenchPlacement,
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -43,7 +43,8 @@ pub(super) fn get(page: &Target, format: OutputFormat, locale: Locale) -> Output
 pub(super) struct Page<'a> {
     pub(super) content_id: &'a str,
     place: Value,
-    url: Option<&'a WebContentUrl>,
+    /// The address it shows, whole and without its query and fragment.
+    address: Option<(&'a str, &'a str)>,
     title: &'a WebContentTitle,
     machine: &'a WorkbenchPlacement,
     profile: &'a WebContentProfile,
@@ -154,7 +155,10 @@ pub(super) fn pages<'a>(
                         "tabId": tab.tab_id.as_str(),
                         "panelId": panel.panel_id.as_str(),
                     }),
-                    url: web.url.as_ref(),
+                    address: web
+                        .address
+                        .as_ref()
+                        .map(|address| (address.as_str(), address.without_query())),
                     title: &web.title,
                     machine: &web.machine,
                     profile: &web.profile,
@@ -170,7 +174,10 @@ pub(super) fn pages<'a>(
         pages.push(Page {
             content_id: page.content_id.as_str(),
             place: json!({"kind": "peek", "clientId": peek.client_id.as_str()}),
-            url: peek.url.as_ref(),
+            address: peek
+                .url
+                .as_ref()
+                .map(|url| (url.as_str(), url.without_query())),
             title: &peek.title,
             machine: &peek.machine,
             profile: &peek.profile,
@@ -186,7 +193,7 @@ fn row(snapshot: &Snapshot, page: &Page<'_>, own: &WorkbenchPlacement, whole: bo
     json!({
         "contentId": page.content_id,
         "handle": crate::invocation::handles::content(page.content_id),
-        "url": page.url.map(|url| if whole { url.as_str() } else { url.without_query() }),
+        "url": page.address.map(|(address, shown)| if whole { address } else { shown }),
         "title": page.title.as_str(),
         "machine": page.machine.as_str(),
         "machineLabel": machine_label(page.machine),

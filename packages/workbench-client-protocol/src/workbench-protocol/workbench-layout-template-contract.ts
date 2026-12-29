@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+	ONE_WEB_CONTENT_ADDRESS,
 	WorkbenchDirectoryPathSchema,
 	WorkbenchFileContentEditorSchema,
 	WorkbenchLabelSchema,
@@ -7,7 +8,9 @@ import {
 	WorkbenchPresentationSchema,
 	WorkbenchProcessesViewSchema,
 	WorkbenchSplitRatioSchema,
+	WorkbenchWebContentFileUrlSchema,
 	WorkbenchWebContentUrlSchema,
+	namesOneWebContentAddress,
 } from './workbench-semantic-contract';
 
 export const WORKBENCH_MAXIMUM_ENCODED_LAYOUT_COMMAND_BYTES = 1024 * 1024;
@@ -32,15 +35,17 @@ const WorkbenchLayoutFileSchema = z
 	})
 	.readonly();
 /**
- * A Panel holding a page in the Default profile, blank without `url`, sent only to a Server that
- * lists `workbench-web-pages`.
+ * A Panel holding a page in the Default profile, blank without `url` or `fileUrl`, sent only to a
+ * Server that lists `workbench-web-pages`, and with `fileUrl` `workbench-local-pages`.
  */
 const WorkbenchLayoutWebSchema = z
 	.strictObject({
 		kind: z.literal('web'),
 		url: WorkbenchWebContentUrlSchema.optional(),
+		fileUrl: WorkbenchWebContentFileUrlSchema.optional(),
 		machine: WorkbenchPlacementSchema,
 	})
+	.refine(namesOneWebContentAddress, ONE_WEB_CONTENT_ADDRESS)
 	.readonly();
 /** A Panel holding the page of ports and processes, sent only to a Server that lists `workbench-processes`. */
 const WorkbenchLayoutProcessesSchema = z

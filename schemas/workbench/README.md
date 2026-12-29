@@ -240,11 +240,19 @@ every binding.
 A `web` content is a page that runs in Desktop on its `machine`, where `localhost` and LAN names
 resolve and every request of the page leaves from. Its `contentId` is unique among every
 Presentation and content identity, as a file content's is. It holds the `profile` whose logins it
-uses; its `title`, which is empty while the page names none; the `url` it shows, an absolute `http`
-or `https` address of printable ASCII, absent for a new blank page; and, when a terminal or another
-page opened it, its `opener`, `{kind: "terminal", presentationId}` or `{kind: "page", contentId}`,
-which may name what has closed since. Its load state, marks and debug connection are volatile and
-never published here.
+uses; its `title`, which is empty while the page names none; the address it shows, `url`, an absolute
+`http` or `https` one of printable ASCII, or in its place `fileUrl`, that of a file of its machine,
+and neither for a new blank page; and, when a terminal or another page opened it, its `opener`,
+`{kind: "terminal", presentationId}` or `{kind: "page", contentId}`, which may name what has closed
+since. Its load state, marks and debug connection are volatile and never published here.
+
+A `fileUrl` is `file:///`, the file's path from the root and an optional query and fragment, as a
+browser serializes them: printable ASCII whose escapes are all valid, at most 8 KiB. It never names a
+computer, since Windows hands the person's login to one it is asked for a file of, and it reads one
+way only: its path holds no backslash, no escaped separator or control character and no `.` or `..`
+segment, escaped or not. The [address corpus](v1/web-content-file-url-conformance-v1.json) holds the
+addresses every binding admits and refuses, the path a person reads for one, and the addresses an
+address field and `orchbee browser open` make of the text a person writes.
 
 A `profile` is `{kind: "default"}`, the Session's Default profile; `{kind: "named", profileId}`, a
 profile of the Session's catalog; or `{kind: "temporary", temporaryId}`, a Temporary instance that
@@ -262,6 +270,11 @@ with any Tab group only it held, and an Area of Tabs left without a Tab leaves t
 emptied one does. The Server refuses that Client's closes of what holds a page. Releases offer
 `workbench-web-pages` from 0.1.0-beta.36 on. The
 [web pages corpus](v1/workbench-web-pages-conformance-v1.json) holds the cases for every binding.
+
+A Server sends a page that shows a file only to a Client whose answer also lists
+`workbench-local-pages`. One that lists `workbench-web-pages` alone reads the Workspace without that
+page, as above, while it shows a file, and with it again once it shows the web. The
+[local pages corpus](v1/workbench-local-pages-conformance-v1.json) holds the cases.
 
 ### Page of ports and processes
 
@@ -978,13 +991,13 @@ every binding.
 ## Web page commands
 
 A Client sends these commands, and `leaveConfirmed`, only to a Server whose `client-server`
-handshake answer lists `workbench-web-pages`. Optional fields are omitted, and explicit null is
-invalid. A command gives a page a profile as `{"kind":"default"}`, `{"kind":"named","profileId":…}`,
+handshake answer lists `workbench-web-pages`, and `fileUrl` only to one that lists
+`workbench-local-pages`. Optional fields are omitted, and explicit null is invalid. A command gives a page a profile as `{"kind":"default"}`, `{"kind":"named","profileId":…}`,
 `{"kind":"temporary"}`, a new Temporary instance, or `{"kind":"temporary","temporaryId":…}`, the
 live instance whose logins the page shares.
 
-- `content.web.open` opens a page of `workspaceId` on `machine` with `profile`: at `url`, else
-  blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window shows
+- `content.web.open` opens a page of `workspaceId` on `machine` with `profile`: at `url`, or at the
+  file of `machine` that `fileUrl` names, else blank, with an optional `opener`. With `adopt`, the `contentId` of the page a Desktop window shows
   as its Peek, that page enters the layout under its identity, on the machine it runs on and with
   the profile it uses, its Temporary instance included, whatever `machine` and `profile` name. Its
   `destination` is `beside`, the caller's `terminalContextId`, `tabId` and `panelId`; `new-tab`, a
@@ -1002,13 +1015,13 @@ live instance whose logins the page shares.
 - `web-content-opened` names the page's Panel and how it was shown: `placed` is `new-tab`,
   `new-area`, `split` or `float`. When the Server refuses the new Area or split, the page opens in
   a new Tab after the caller's, and `fallback`, `area-limit` or `split-limit`, says why; only
-  `new-tab` carries one. A page of the Workspace that already shows `url` on the same machine and
-  profile in the Area the new one would join is shown again without loading: the answer names it
+  `new-tab` carries one. A page of the Workspace that already shows that address on the same machine
+  and profile in the Area the new one would join is shown again without loading: the answer names it
   with `existing: true` and without `placed`.
-- `content.web.update` records the `url` or `title` a page of the layout shows now, at least one
-  of them, at most once a second for each page: one within that second answers `unchanged`, and
-  the latest values commit when it is over. Only the Session's page host sends it; from any other
-  connection it is `denied`.
+- `content.web.update` records the address, `url` or `fileUrl`, or the `title` a page of the layout
+  shows now, at least one of them, at most once a second for each page: one within that second
+  answers `unchanged`, and the latest values commit when it is over. Only the Session's page host
+  sends it; from any other connection it is `denied`.
 - `content.web.set-machine` and `content.web.set-profile` move a page to another `machine` or give
   it another `profile`, with which it loads its address again as a new instance, answered
   `web-content-updated`, or `unchanged` when the page already runs there or uses that profile.
@@ -1043,8 +1056,8 @@ live instance whose logins the page shares.
 - `profile-unavailable` rejects a profile a page cannot take: no named profile of the catalog, one
   being deleted, or no live Temporary instance. `url-invalid` rejects an address whose host a page cannot
   load: an empty host, one holding anything but letters, digits, hyphens, dots and underscores
-  outside an IPv6 address's brackets, or a port past 65535; an address of any other scheme than
-  `http` or `https` is not one at all. `agent-pages-disabled` rejects `content.web.open`, `content.web.set-machine` and
+  outside an IPv6 address's brackets, or a port past 65535; a `url` of any other scheme than `http`
+  or `https`, and a `fileUrl` of any other form, is no address at all. `agent-pages-disabled` rejects `content.web.open`, `content.web.set-machine` and
   `content.web.set-profile` that come through the Session API, from a connection on which no
   window publishes its view, while the Session setting `agents.web_pages` is off; a person's own
   commands from the Desktop or the TUI, closing and moving pages and the profile catalog are never
@@ -1052,7 +1065,9 @@ live instance whose logins the page shares.
 
 `content.web.open` and `content.web.update` take the 32 KiB bound of a page request, so the
 longest address fits. The [web page command corpus](v1/workbench-command-web-pages-conformance-v1.json)
-holds their cases for every binding, and the
+holds their cases for every binding, the
+[local page command corpus](v1/workbench-command-local-pages-conformance-v1.json) those of `fileUrl`,
+and the
 [page leave corpus](v1/workbench-page-leave-conformance-v1.json) those of `leaveConfirmed` and
 `page-unsaved` in the Tab set Close, Workspace group Close and Worktree contracts, whose own
 corpora are sealed. So are the Areas corpora, so the web page ones hold the cases of `raised` too.
@@ -1213,13 +1228,14 @@ A validated recursive template carries labels, manual overrides, files, pages an
 Split orientation, with no caller-provided identities or bindings. A `file` leaf names its `path`,
 `machine` and `label`, and optionally its `editor` text; a Client sends one only to a Server whose
 `client-server` handshake answer lists `workbench-areas`. A `web` leaf names its `machine` and
-optionally its `url`, and opens in the Default profile; a Client sends one only to a Server that
-lists `workbench-web-pages`, which refuses a template holding a page as `content.web.open` refuses
+optionally its `url` or `fileUrl`, and opens in the Default profile; a Client sends one only to a
+Server that lists `workbench-web-pages`, and `workbench-local-pages` for a `fileUrl`, which refuses a template holding a page as `content.web.open` refuses
 a page: `url-invalid`, `resource-limit` and `agent-pages-disabled`. A `processes` leaf names its
 `view`; a Client sends one only to a Server that lists `workbench-processes`. A `usage` leaf names
 nothing more; a Client sends one only to a Server that lists `workbench-usage`. The
 [Area command corpus](v1/workbench-command-areas-conformance-v1.json), the
 [web page command corpus](v1/workbench-command-web-pages-conformance-v1.json), the
+[local page command corpus](v1/workbench-command-local-pages-conformance-v1.json), the
 [processes command corpus](v1/workbench-command-processes-conformance-v1.json) and the
 [usage command corpus](v1/workbench-command-usage-conformance-v1.json) hold their cases. Rust
 and TypeScript enforce 24 leaves of any content, 16 levels and 16 children per terminal leaf in
@@ -2203,7 +2219,9 @@ while the page waits its turn and the page host runs it. `read` of the `snapshot
 `element`, which `type`, `key` and `scroll` may omit, by the number of its `@eN` reference. Text an input sends or a wait looks for has no
 control characters but tab and line breaks and at most 8 KiB of UTF-8, which also bounds a
 `select`'s 1–64 values together; a `key` is 1–64 printable ASCII characters, such as `Control+a`.
-`navigate` goes `to` a `url`, `back`, `forward` or `reload`; `wait` waits `until` `load`, a `text` or
+`navigate` goes `to` a `url`, a `file` of the page's machine by its `fileUrl`, `back`, `forward` or
+`reload`; a Client sends a `file` only to a Server that lists `workbench-local-pages`, which answers
+`unavailable` while the page host does not. `wait` waits `until` `load`, a `text` or
 a `url` pattern. An outcome is `snapshot` or `text` with the `loadId` and at most 1 MiB of text;
 `console` with the `loadId` and at most 500 `error` or `warning` entries of at most 2 KiB;
 `screenshot` with the `loadId`, the `mediaType` `image/png`, a `width` and `height` of 1 to 16,384
@@ -2257,7 +2275,9 @@ longer waits.
 The request is bounded to the operation result's bound and 1 KiB more, the result to 2 MiB.
 
 The [shared corpus](v1/workbench-pages-conformance-v1.json) checks closed shapes, the vocabulary,
-the byte budgets and the frame kinds in Rust, TypeScript and JSON Schema.
+the byte budgets and the frame kinds in Rust, TypeScript and JSON Schema, and the
+[local page operation corpus](v1/workbench-local-page-operations-conformance-v1.json) the `navigate`
+to a file.
 
 ## Agent integration jobs
 

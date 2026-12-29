@@ -1326,12 +1326,14 @@ pub enum WorkbenchAction {
     /// name cardinality (not-found/single/ambiguous).
     #[serde(rename = "launch-profile.delete")]
     LaunchProfileDelete { selector: LaunchProfileSelector },
-    /// Open a web page in a Workspace: a new page at `url`, or a blank one without it, or, with
-    /// `adopt`, the page a Desktop window shows as its Peek, which enters the layout under its
-    /// identity, on the machine it runs on and with the profile it uses, its Temporary instance
-    /// included, whatever `machine` and `profile` name. A page of the Workspace already showing
-    /// `url` on the same machine and profile in the Area the new one would join is shown again
-    /// instead, without loading. Sent only to a Server that lists `workbench-web-pages`.
+    /// Open a web page in a Workspace: a new page at `url` or at the file `file_url` of `machine`,
+    /// never both, or a blank one without either, or, with `adopt`, the page a Desktop window shows
+    /// as its Peek, which enters the layout under its identity, on the machine it runs on and with
+    /// the profile it uses, its Temporary instance included, whatever `machine` and `profile` name.
+    /// A page of the Workspace already showing the address on the same machine and profile in the
+    /// Area the new one would join is shown again instead, without loading. Sent only to a Server
+    /// that lists `workbench-web-pages`, and with `file_url` to one that lists
+    /// `workbench-local-pages`.
     #[serde(rename = "content.web.open")]
     WebContentOpen {
         workspace_id: WorkbenchWorkspaceId,
@@ -1348,6 +1350,12 @@ pub enum WorkbenchAction {
             skip_serializing_if = "Option::is_none",
             deserialize_with = "deserialize_present"
         )]
+        file_url: Option<crate::WebContentFileUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
         opener: Option<crate::WebContentOpener>,
         #[serde(
             default,
@@ -1357,8 +1365,10 @@ pub enum WorkbenchAction {
         adopt: Option<WorkbenchContentId>,
         destination: WorkbenchWebOpenDestination,
     },
-    /// Record the address or title a page shows now. Only the Session's page host sends it, which
-    /// the Server may coalesce. Sent only to a Server that lists `workbench-web-pages`.
+    /// Record the address or title a page shows now, its address as `url` or, for a file, as
+    /// `file_url`, never both. Only the Session's page host sends it, which the Server may
+    /// coalesce. Sent only to a Server that lists `workbench-web-pages`, and with `file_url` to one
+    /// that lists `workbench-local-pages`.
     #[serde(rename = "content.web.update")]
     WebContentUpdate {
         content_id: WorkbenchContentId,
@@ -1368,6 +1378,12 @@ pub enum WorkbenchAction {
             deserialize_with = "deserialize_present"
         )]
         url: Option<crate::WebContentUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        file_url: Option<crate::WebContentFileUrl>,
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
@@ -2590,9 +2606,15 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
         }
         | WorkbenchAction::WebContentUpdate {
             url: None,
+            file_url: None,
             title: None,
             ..
         } => true,
+        // A page has one address.
+        WorkbenchAction::WebContentOpen { url, file_url, .. }
+        | WorkbenchAction::WebContentUpdate { url, file_url, .. } => {
+            url.is_some() && file_url.is_some()
+        }
         // A relocation moves one Tab or one Tab Group.
         WorkbenchAction::TabRelocate {
             tab_id, group_id, ..

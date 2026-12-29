@@ -160,7 +160,7 @@ impl WorkbenchClientUi {
                     file.path().map(|path| path.as_str().to_owned())
                 }
                 (ContentCardAction::CopyUrl, ShownContent::Web(page)) => {
-                    page.url().map(|url| url.as_str().to_owned())
+                    page.url().map(str::to_owned)
                 }
                 _ => None,
             }

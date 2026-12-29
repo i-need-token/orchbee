@@ -2113,6 +2113,13 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "workbench-web-pages")));
         }
+        // Nor a page that shows a file of its machine.
+        if resolved.action.names_local_pages()
+            && !client.server_serves(orchbee_connection_handshake::WORKBENCH_LOCAL_PAGES)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "workbench-local-pages")));
+        }
         // Nor the page of ports and processes.
         if matches!(
             &resolved.action,

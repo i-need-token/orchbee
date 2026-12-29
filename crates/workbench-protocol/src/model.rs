@@ -23,8 +23,9 @@ pub use panel_content::{
 pub use processes_content::{ProcessesContent, ProcessesView};
 pub use usage_content::UsageContent;
 pub use web_content::{
-    MAXIMUM_WEB_CONTENT_TITLE_LENGTH, MAXIMUM_WEB_CONTENT_URL_BYTES, WebContent, WebContentOpener,
-    WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,
+    MAXIMUM_WEB_CONTENT_TITLE_LENGTH, MAXIMUM_WEB_CONTENT_URL_BYTES, WebContent, WebContentAddress,
+    WebContentFileUrl, WebContentFileUrlError, WebContentOpener, WebContentProfile,
+    WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,
 };
 
 use crate::directory::WorkbenchDirectoryPath;

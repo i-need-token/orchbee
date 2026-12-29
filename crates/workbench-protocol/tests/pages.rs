@@ -14,6 +14,13 @@ fn page_leave_shared_corpus_and_carrier_kinds() {
     ));
 }
 
+#[test]
+fn local_page_operations_shared_corpus_and_carrier_kinds() {
+    check(include_str!(
+        "../../../schemas/workbench/v1/workbench-local-page-operations-conformance-v1.json"
+    ));
+}
+
 /// Every valid case decodes, keeps its bytes' meaning through a round trip and travels in its own
 /// frame kind; every invalid case is refused.
 fn check(corpus: &str) {

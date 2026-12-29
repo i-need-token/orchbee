@@ -4,10 +4,10 @@ use orchbee_workbench_protocol::{
     FileContent, FileContentEditor, Panel, PanelContent, PanelCustomLabel, PanelNode,
     PanelOrientation, PanelSlot, Presentation, PresentationBinding, ProcessesContent,
     ProcessesView, Tab, TabGroup, TerminalContent, TerminalContext, TerminalPresentationId,
-    UsageContent, WebContent, WebContentOpener, WebContentProfile, WebContentTitle, WebContentUrl,
-    WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId,
-    WorkbenchTerminalContextId,
+    UsageContent, WebContent, WebContentAddress, WebContentFileUrl, WebContentOpener,
+    WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
+    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchSplitId,
+    WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -109,10 +109,13 @@ enum StoredContent {
         #[serde(deserialize_with = "Option::deserialize")]
         path: Option<WorkbenchDirectoryPath>,
     },
-    /// A web page of a named profile or the Default one, which only version 4 spells; a page of a
-    /// Temporary profile is never written.
+    /// A web page of a named profile or the Default one, which version 4 and later spell; a page of
+    /// a Temporary profile is never written.
     Web {
         content_id: WorkbenchContentId,
+        /// The address of the file it shows, in place of `url`, which only version 7 spells.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file_url: Option<WebContentFileUrl>,
         machine: WorkbenchPlacement,
         #[serde(deserialize_with = "Option::deserialize")]
         opener: Option<WebContentOpener>,
@@ -469,14 +472,18 @@ impl From<PanelContent> for StoredContent {
                 machine: file.machine,
                 path: file.path,
             },
-            PanelContent::Web(web) => Self::Web {
-                content_id: web.content_id,
-                machine: web.machine,
-                opener: web.opener,
-                profile: web.profile,
-                title: web.title,
-                url: web.url,
-            },
+            PanelContent::Web(web) => {
+                let (url, file_url) = web.address.map_or((None, None), WebContentAddress::members);
+                Self::Web {
+                    content_id: web.content_id,
+                    file_url,
+                    machine: web.machine,
+                    opener: web.opener,
+                    profile: web.profile,
+                    title: web.title,
+                    url,
+                }
+            }
             PanelContent::Processes(processes) => Self::Processes {
                 content_id: processes.content_id,
                 view: processes.view,
@@ -516,18 +523,19 @@ impl From<StoredContent> for PanelContent {
             }),
             StoredContent::Web {
                 content_id,
+                file_url,
                 machine,
                 opener,
                 profile,
                 title,
                 url,
             } => Self::Web(WebContent {
+                address: WebContentAddress::named(url, file_url),
                 content_id,
                 machine,
                 opener,
                 profile,
                 title,
-                url,
             }),
             StoredContent::Processes { content_id, view } => {
                 Self::Processes(ProcessesContent { content_id, view })

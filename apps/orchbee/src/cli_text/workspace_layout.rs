@@ -3,8 +3,9 @@
 use super::Locale;
 use crate::cli_text::escape::{display_width, escape, quoted, unquoted};
 use crate::invocation::handles;
-use orchbee_workbench_protocol::ClientKind;
+use orchbee_workbench_protocol::{ClientKind, WebContentFileUrl};
 use serde_json::Value;
+use std::borrow::Cow;
 
 /// The furthest column marks start at; a wider line keeps two spaces before its marks.
 const MARK_COLUMN: usize = 60;
@@ -255,16 +256,20 @@ fn text(value: &Value) -> &str {
 }
 
 /// A page's address as the tree names it, which the document already gives without its query and
-/// fragment: without its scheme, and a site's root without its lone `/`.
-fn address(url: &str) -> &str {
+/// fragment: without its scheme, and a site's root without its lone `/`; a page that shows a file
+/// goes by the file's path.
+fn address(url: &str) -> Cow<'_, str> {
+    if let Ok(file) = WebContentFileUrl::parse(url) {
+        return Cow::Owned(file.path());
+    }
     let rest = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
         .unwrap_or(url);
-    match rest.split_once('/') {
+    Cow::Borrowed(match rest.split_once('/') {
         Some((host, "")) => host,
         _ => rest,
-    }
+    })
 }
 
 impl super::CliText {
@@ -792,7 +797,7 @@ impl<'a> Tree<'a> {
                     self.words.page,
                     content["url"].as_str().map_or_else(
                         || self.words.blank_page.to_owned(),
-                        |url| unquoted(address(url))
+                        |url| unquoted(&address(url))
                     )
                 );
                 if content["machine"] != self.shared["machine"] {

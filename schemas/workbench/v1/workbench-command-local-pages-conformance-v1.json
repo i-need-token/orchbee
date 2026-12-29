@@ -1,0 +1,254 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "web-open-local-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"fileUrl": "file:///C:/My%20Site/index.html?page=2#top",
+					"destination": {
+						"kind": "float"
+					}
+				}
+			}
+		},
+		{
+			"name": "web-update-to-local-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.update",
+					"contentId": "0000000000000000000000000000000a",
+					"fileUrl": "file:///home/me/index.html"
+				}
+			}
+		},
+		{
+			"name": "web-update-local-page-with-title",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.update",
+					"contentId": "0000000000000000000000000000000a",
+					"fileUrl": "file:///home/me/index.html",
+					"title": "Report"
+				}
+			}
+		},
+		{
+			"name": "layout-local-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"fileUrl": "file:///home/me/index.html",
+								"machine": "local"
+							}
+						]
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "web-open-both-addresses",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"url": "https://example.com/",
+					"fileUrl": "file:///home/me/index.html",
+					"destination": {
+						"kind": "float"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "web-open-web-address-as-file",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"fileUrl": "https://example.com/",
+					"destination": {
+						"kind": "float"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "web-open-file-of-another-computer",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"fileUrl": "file://server/share/index.html",
+					"destination": {
+						"kind": "float"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "web-open-null-file",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"profile": {
+						"kind": "default"
+					},
+					"fileUrl": null,
+					"destination": {
+						"kind": "float"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "web-update-both-addresses",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.web.update",
+					"contentId": "0000000000000000000000000000000a",
+					"url": "https://example.com/",
+					"fileUrl": "file:///home/me/index.html"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "layout-page-both-addresses",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create-layout",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "Layout",
+					"automaticLabel": false,
+					"layout": {
+						"kind": "split",
+						"orientation": "horizontal",
+						"children": [
+							{
+								"kind": "panel",
+								"primary": {
+									"label": "Shell",
+									"customLabel": null
+								},
+								"children": []
+							},
+							{
+								"kind": "web",
+								"url": "https://example.com/",
+								"fileUrl": "file:///home/me/index.html",
+								"machine": "local"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

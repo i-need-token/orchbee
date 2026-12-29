@@ -264,6 +264,7 @@ impl WorkbenchClientUi {
             machine: shown.card.machine.clone(),
             profile: WebContentProfileChoice::Default {},
             url: Some(shown.card.url.clone()),
+            file_url: None,
             opener: Some(WebContentOpener::Terminal {
                 presentation_id: member.presentation.clone(),
             }),

@@ -1787,6 +1787,7 @@ impl WorkbenchClientConnection<'_> {
     ) -> WorkbenchExecution {
         let owner = crate::local_terminal_service::PopupOwner::new(self.generation, lane);
         if (!self.named.workbench_web_pages && request.names_web_pages())
+            || (!self.named.workbench_local_pages && request.names_local_pages())
             || (!self.named.workbench_processes && request.names_processes())
             || (!self.named.workbench_usage && request.names_usage())
         {
@@ -1811,10 +1812,14 @@ impl WorkbenchClientConnection<'_> {
                 WorkbenchAction::WebContentUpdate {
                     content_id,
                     url,
+                    file_url,
                     title,
                 } => {
                     let update = crate::page_registry::PageUpdate {
-                        url: url.clone(),
+                        address: orchbee_workbench_protocol::WebContentAddress::named(
+                            url.clone(),
+                            file_url.clone(),
+                        ),
                         title: title.clone(),
                     };
                     return WorkbenchExecution::Response(WorkbenchResponse::Command(
@@ -2247,6 +2252,8 @@ pub(crate) struct Naming {
     pub(crate) workbench_areas: bool,
     /// `workbench-web-pages`: web pages and browser profiles.
     pub(crate) workbench_web_pages: bool,
+    /// `workbench-local-pages`: web pages that show a file of their machine.
+    pub(crate) workbench_local_pages: bool,
     /// `workbench-processes`: the processes content and what runs in the Session's terminals.
     pub(crate) workbench_processes: bool,
     /// `workbench-usage`: the usage content and what a machine's Agents used.
@@ -2285,6 +2292,7 @@ impl Naming {
         use orchbee_server::ContentKinds;
         let known = [
             (self.workbench_web_pages, ContentKinds::WEB_PAGES),
+            (self.workbench_local_pages, ContentKinds::LOCAL_PAGES),
             (self.workbench_processes, ContentKinds::PROCESSES),
             (self.workbench_usage, ContentKinds::USAGE),
         ]

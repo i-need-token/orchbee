@@ -313,9 +313,10 @@ pub use model::{
     PresentationLaunchFailureReason, PresentationNewConversation, PresentationTerminalEnd,
     ProcessesContent, ProcessesView, Project, RESERVED_BROWSER_PROFILE_NAMES, Snapshot,
     SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContent, TerminalContext,
-    UsageContent, WebContent, WebContentOpener, WebContentProfile, WebContentTitle,
-    WebContentTitleError, WebContentUrl, WebContentUrlError, WorkbenchProtocolDocument,
-    WorkbenchPublicationDocument, Workspace, WorkspaceLayout, tab_display_label,
+    UsageContent, WebContent, WebContentAddress, WebContentFileUrl, WebContentFileUrlError,
+    WebContentOpener, WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl,
+    WebContentUrlError, WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace,
+    WorkspaceLayout, tab_display_label,
 };
 pub use validation::{
     MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,

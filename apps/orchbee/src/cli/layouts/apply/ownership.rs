@@ -74,8 +74,8 @@ pub(super) fn with_content_reports(expected: &Tab, fresh: &Tab) -> Tab {
                     (PanelContent::Web(page), PanelContent::Web(after))
                         if page.content_id == after.content_id =>
                     {
-                        if after.url.is_some() {
-                            page.url.clone_from(&after.url);
+                        if after.address.is_some() {
+                            page.address.clone_from(&after.address);
                         }
                         page.title.clone_from(&after.title);
                     }

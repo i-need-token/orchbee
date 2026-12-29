@@ -2099,7 +2099,7 @@
 					"additionalProperties": false
 				},
 				{
-					"$comment": "Open a web page in a Workspace: a new page at url, a blank one without it, or with adopt the page a Desktop window shows as its Peek, which enters the layout under its identity. A page of the Workspace already showing url on the same machine and profile in the Area the new one would join shows again instead. Sent only to a Server that lists workbench-web-pages.",
+					"$comment": "Open a web page in a Workspace: a new page at url, a blank one without it, or with adopt the page a Desktop window shows as its Peek, which enters the layout under its identity. A page of the Workspace already showing url on the same machine and profile in the Area the new one would join shows again instead. fileUrl takes the place of url for a file of the machine. Sent only to a Server that lists workbench-web-pages, and with fileUrl workbench-local-pages.",
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -2117,6 +2117,9 @@
 						"url": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
 						},
+						"fileUrl": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentFileUrl"
+						},
 						"opener": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentOpener"
 						},
@@ -2128,10 +2131,17 @@
 						}
 					},
 					"required": ["kind", "workspaceId", "machine", "profile", "destination"],
-					"additionalProperties": false
+					"additionalProperties": false,
+					"not": {
+						"required": ["fileUrl", "url"],
+						"properties": {
+							"fileUrl": {},
+							"url": {}
+						}
+					}
 				},
 				{
-					"$comment": "Record the address or title a page shows now; only the Session's page host sends it. Sent only to a Server that lists workbench-web-pages.",
+					"$comment": "Record the address or title a page shows now, fileUrl for a file of its machine; only the Session's page host sends it. Sent only to a Server that lists workbench-web-pages, and with fileUrl workbench-local-pages.",
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -2143,17 +2153,33 @@
 						"url": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
 						},
+						"fileUrl": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentFileUrl"
+						},
 						"title": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentTitle"
 						}
 					},
 					"required": ["kind", "contentId"],
 					"additionalProperties": false,
+					"not": {
+						"required": ["fileUrl", "url"],
+						"properties": {
+							"fileUrl": {},
+							"url": {}
+						}
+					},
 					"anyOf": [
 						{
 							"required": ["url"],
 							"properties": {
 								"url": {}
+							}
+						},
+						{
+							"required": ["fileUrl"],
+							"properties": {
+								"fileUrl": {}
 							}
 						},
 						{
@@ -5332,7 +5358,7 @@
 					"additionalProperties": false
 				},
 				{
-					"$comment": "A Panel holding a page in the Default profile, blank without url, sent only to a Server that lists workbench-web-pages.",
+					"$comment": "A Panel holding a page in the Default profile, blank without url or fileUrl, sent only to a Server that lists workbench-web-pages, and with fileUrl workbench-local-pages.",
 					"type": "object",
 					"properties": {
 						"kind": {
@@ -5341,12 +5367,22 @@
 						"url": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentUrl"
 						},
+						"fileUrl": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/webContentFileUrl"
+						},
 						"machine": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
 						}
 					},
 					"required": ["kind", "machine"],
-					"additionalProperties": false
+					"additionalProperties": false,
+					"not": {
+						"required": ["fileUrl", "url"],
+						"properties": {
+							"fileUrl": {},
+							"url": {}
+						}
+					}
 				},
 				{
 					"$comment": "A Panel holding the page of ports and processes, sent only to a Server that lists workbench-processes.",

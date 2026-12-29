@@ -11,10 +11,11 @@ use orchbee_workbench_protocol::WorkbenchAction;
 use orchbee_workbench_protocol::{
     FileContentEditor, PresentationBinding, ProtocolVersion, PublicationReadIntent,
     SemanticEventFilter, SemanticEventKind, SemanticEventMatch, SemanticEventScope, SessionId,
-    SnapshotReadIntent, TerminalId, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchPlacement, WorkbenchPublicationDocument,
-    WorkbenchPublicationOutcome, WorkbenchRequestId, WorkbenchResponse, WorkbenchSnapshotOutcome,
-    WorkbenchWorkspaceId, WorkerId, apply_workbench_delta,
+    SnapshotReadIntent, TerminalId, WebContentAddress, WebContentProfileChoice, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchFileOpenDestination, WorkbenchLabel, WorkbenchPlacement,
+    WorkbenchPublicationDocument, WorkbenchPublicationOutcome, WorkbenchRequestId,
+    WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchWebOpenDestination, WorkbenchWorkspaceId,
+    WorkerId, apply_workbench_delta,
 };
 
 fn command(authority: &WorkbenchAuthority, id: u128, action: WorkbenchAction) -> WorkbenchRequest {
@@ -312,5 +313,94 @@ fn a_client_that_knows_no_usage_page_reads_the_session_without_it_and_does_not_c
         let close = command(&authority, 12, close);
         assert!(authority.closes_unread(&close, earlier));
         assert!(!authority.closes_unread(&close, PublicationReader::Full));
+    }
+}
+
+/// A page goes from the web to a file and back while it stays the same content.
+#[test]
+fn a_client_that_knows_no_page_of_a_file_reads_a_page_only_while_it_shows_the_web() {
+    let mut authority =
+        WorkbenchAuthority::workspace_fixture(SessionId::parse(&identity(100)).unwrap()).unwrap();
+    authority
+        .append_fixture_tab(PresentationBinding {
+            worker_id: WorkerId::parse(&identity(2000)).unwrap(),
+            terminal_id: TerminalId::parse(&identity(700)).unwrap(),
+        })
+        .unwrap();
+    let others = ContentKinds::PROCESSES.with(ContentKinds::USAGE);
+    // Each reader, and whether it reads the page while it shows the web and while it shows a file.
+    let mut readers = [
+        (PublicationReader::Full, true, true),
+        (
+            PublicationReader::of(true, others.with(ContentKinds::WEB_PAGES)),
+            true,
+            false,
+        ),
+        (
+            PublicationReader::of(true, others.with(ContentKinds::LOCAL_PAGES)),
+            false,
+            false,
+        ),
+    ]
+    .map(|(reader, web, file)| (reader, web, file, authority.projection.snapshot().clone()));
+    let mut follow = |authority: &mut WorkbenchAuthority, shows_file: bool| {
+        for (reader, web, file, read) in &mut readers {
+            let (now, replayed) = read_and_replayed(authority, read.clone(), *reader);
+            assert_eq!(replayed, now);
+            let pages = now
+                .terminal_contexts
+                .iter()
+                .flat_map(|context| &context.tabs)
+                .flat_map(|tab| tab.root.panels())
+                .filter(|panel| panel.content.web().is_some())
+                .count();
+            assert_eq!(
+                pages == 1,
+                if shows_file { *file } else { *web },
+                "{reader:?}"
+            );
+            *read = now;
+        }
+    };
+
+    let workspace = authority.projection.snapshot().navigation.workspaces[0].clone();
+    let open = WorkbenchAction::WebContentOpen {
+        workspace_id: workspace.workspace_id,
+        machine: WorkbenchPlacement::Local,
+        profile: WebContentProfileChoice::Default {},
+        url: WebContentAddress::parse("https://example.com/")
+            .and_then(|address| address.members().0),
+        file_url: None,
+        opener: None,
+        adopt: None,
+        destination: WorkbenchWebOpenDestination::NewTab {
+            terminal_context_id: workspace.terminal_context_id,
+            index: None,
+        },
+    };
+    let WorkbenchCommandOutcome::WebContentOpened {
+        content_id,
+        terminal_context_id,
+        tab_id,
+        ..
+    } = command_outcome(&mut authority, 10, open)
+    else {
+        panic!("a new page")
+    };
+    let close = WorkbenchAction::TabClose {
+        terminal_context_id,
+        tab_id,
+        leave_confirmed: false,
+    };
+    let earlier = PublicationReader::of(true, others.with(ContentKinds::WEB_PAGES));
+    follow(&mut authority, false);
+    for (address, shows_file) in [
+        ("file:///home/me/index.html", true),
+        ("https://example.com/", false),
+    ] {
+        authority.update_web_content(&content_id, WebContentAddress::parse(address), None);
+        follow(&mut authority, shows_file);
+        let close = command(&authority, 12, close.clone());
+        assert_eq!(authority.closes_unread(&close, earlier), shows_file);
     }
 }

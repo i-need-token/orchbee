@@ -201,10 +201,7 @@ impl WorkbenchClientConnection<'_> {
         let hosts = service.with_pages(|registry| registry.hosts(connection));
         match &request.action {
             PageHostAction::Attach { .. } => {
-                let stream = HostStream {
-                    connection,
-                    request_id: request.request_id.clone(),
-                };
+                let stream = self.host_stream(&request.request_id);
                 match service.with_pages(|registry| registry.attach(stream, desktop, at)) {
                     Ok(inbox) => PageHostOutcome::Attached { inbox },
                     Err(reason) => failed(reason),
@@ -297,6 +294,15 @@ impl WorkbenchClientConnection<'_> {
         }
     }
 
+    /// The attach stream `request_id` of this connection.
+    fn host_stream(&self, request_id: &WorkbenchRequestId) -> HostStream {
+        HostStream {
+            connection: self.generation,
+            request_id: request_id.clone(),
+            local_pages: self.named.workbench_local_pages,
+        }
+    }
+
     /// The Peek pages end with the attachment of the page host that registered them.
     fn host_left(&self, gate: &mut WebPagesGate<'_>, at: At) {
         if gate.end_peeks() {
@@ -311,10 +317,7 @@ impl WorkbenchClientConnection<'_> {
         let at = service.page_moment();
         // The gate is held across the departure, so no later page host's Peek pages end with it.
         let mut gate = service.terminals.web_pages();
-        let stream = HostStream {
-            connection: self.generation,
-            request_id: request_id.clone(),
-        };
+        let stream = self.host_stream(request_id);
         if service.with_pages(|registry| registry.stream_ended(&stream, at))
             && let Some(gate) = &mut gate
         {

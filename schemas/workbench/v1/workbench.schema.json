@@ -527,13 +527,16 @@
 			}
 		},
 		"webContent": {
-			"$comment": "A web page, sent only to a Client that reads workbench-web-pages. A named profile must be listed in the snapshot's navigation.browserProfiles, which the independent bindings enforce; opener may name what has closed since. url is absent for a new blank page.",
+			"$comment": "A web page, sent only to a Client that reads workbench-web-pages. A named profile must be listed in the snapshot's navigation.browserProfiles, which the independent bindings enforce; opener may name what has closed since. url is absent for a new blank page and for one that shows a file, whose address fileUrl names; only a Client that reads workbench-local-pages is sent such a page.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["contentId", "kind", "machine", "profile", "title"],
 			"properties": {
 				"contentId": {
 					"$ref": "#/$defs/contentId"
+				},
+				"fileUrl": {
+					"$ref": "#/$defs/webContentFileUrl"
 				},
 				"kind": {
 					"const": "web"
@@ -552,6 +555,13 @@
 				},
 				"url": {
 					"$ref": "#/$defs/webContentUrl"
+				}
+			},
+			"not": {
+				"required": ["fileUrl", "url"],
+				"properties": {
+					"fileUrl": {},
+					"url": {}
 				}
 			}
 		},
@@ -595,6 +605,12 @@
 			"type": "string",
 			"maxLength": 8192,
 			"pattern": "^https?://[!\"$-.0->@-~][!-~]*$"
+		},
+		"webContentFileUrl": {
+			"$comment": "The address of a file on a page's machine as a browser serializes it: file:///, the path from the root, and a query and fragment, printable ASCII with valid escapes. It names no computer, and its path holds no backslash, no escaped separator or control character and no . or .. segment, escaped or not.",
+			"type": "string",
+			"maxLength": 8192,
+			"pattern": "^file:///(?!/)(?!(?:[^?#]*/)?(?:\\.|%2[Ee]){1,2}(?:[/?#]|$))(?:[!\"$&->@-\\[\\]-~]|%(?:2[0-9A-Ea-e]|[34][0-9A-Fa-f]|5[0-9ABD-Fabd-f]|6[0-9A-Fa-f]|7[0-9A-Ea-e]|[89A-Fa-f][0-9A-Fa-f]))*(?:[?#][!-~]*)?$"
 		},
 		"webContentTitle": {
 			"$comment": "The title the page last named, empty while it names none. The page host replaces control characters and line breaks before reporting it.",

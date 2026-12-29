@@ -410,8 +410,8 @@ fn materialization_places_files_by_path_and_blank_or_addressed_default_pages() {
         assert_eq!(page.opener, None);
     }
     assert_eq!(
-        addressed.url.as_ref().map(|url| url.as_str()),
+        addressed.address.as_ref().map(|address| address.as_str()),
         Some("https://example.com/docs")
     );
-    assert_eq!(blank.url, None);
+    assert_eq!(blank.address, None);
 }

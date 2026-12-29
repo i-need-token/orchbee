@@ -47,7 +47,8 @@ The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, `ver
 [Web pages and browser profiles](#web-pages-and-browser-profiles), `version: 5` for
 [Agent drafts](#agent-drafts), `version: 6` for the
 [Page of ports and processes](#page-of-ports-and-processes), or `version: 7` for the
-[Usage page](#usage-page); the reader also takes `version: 1`, for
+[Usage page](#usage-page) and [pages that show a file](#web-pages-and-browser-profiles); the reader
+also takes `version: 1`, for
 its [step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
 `endedTerminals`, `layoutLineage`, `recentAgents`, `machineStops`, `terminalPrograms` and
@@ -135,6 +136,10 @@ it out with what only it filled, as a Client without `workbench-web-pages` reads
 such pages end with the Session, and a document holding one is invalid. Every page and profile
 identity lies within `lastIdentity` and is unique among the document's identities.
 
+Version 7 adds the `fileUrl` of a page that shows a file, in place of its `url`. The writer writes
+version 7 while some page it keeps shows one, and an earlier version's document that holds a
+`fileUrl` is invalid.
+
 ### Agent drafts
 
 Version 5 adds a primary Presentation's `agentDraft`, spelled as the
@@ -160,7 +165,7 @@ for an earlier build.
 Version 7 adds a Panel's `usage` content, spelled as the
 [Workbench projection](../../../schemas/workbench/README.md#usage-page) spells it: its identity
 alone. A version 6 document is a version 7 document without one, so no step converts it, and the
-writer writes version 7 only while some Panel holds the page.
+writer writes version 7 while some Panel holds the page.
 
 Canonical split ratios remain retained; see [shared ratios](shared-split-ratios.md).
 `lastIdentity` and each profile `counter` are canonical nonzero 32-character lowercase hex.

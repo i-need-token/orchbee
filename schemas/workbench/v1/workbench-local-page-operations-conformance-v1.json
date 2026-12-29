@@ -1,0 +1,66 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "operation-navigate-to-file",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"contentId": "0000000000000000000000000000000a",
+				"timeoutMs": 30000,
+				"operation": {
+					"kind": "navigate",
+					"to": {
+						"kind": "file",
+						"fileUrl": "file:///home/me/index.html"
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "operation-navigate-to-file-of-another-computer",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"contentId": "0000000000000000000000000000000a",
+				"timeoutMs": 30000,
+				"operation": {
+					"kind": "navigate",
+					"to": {
+						"kind": "file",
+						"fileUrl": "file://server/share/index.html"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "operation-navigate-to-file-as-url",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.page-operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"contentId": "0000000000000000000000000000000a",
+				"timeoutMs": 30000,
+				"operation": {
+					"kind": "navigate",
+					"to": {
+						"kind": "file",
+						"url": "file:///home/me/index.html"
+					}
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

@@ -100,6 +100,7 @@ fn deleting_a_profile_waits_for_its_pages_and_the_page_host() {
             profile_id: profile_id.clone(),
         },
         url: Some(WebContentUrl::parse("https://example.com/").unwrap()),
+        file_url: None,
         opener: None,
         adopt: None,
         destination: WorkbenchWebOpenDestination::NewTab {

@@ -144,6 +144,22 @@ impl super::WorkbenchAction {
     }
 }
 
+impl super::WorkbenchAction {
+    /// Whether the action names a page that shows a file, which only a Client whose handshake
+    /// answer lists `workbench-local-pages` sends.
+    #[must_use]
+    pub fn names_local_pages(&self) -> bool {
+        match self {
+            Self::WebContentOpen { file_url, .. } | Self::WebContentUpdate { file_url, .. } => {
+                file_url.is_some()
+            }
+            Self::TabCreateLayout { layout, .. } => layout.root().holds_local_page(),
+            Self::WorkspaceReplaceLayout { layout, .. } => layout.holds_local_page(),
+            _ => false,
+        }
+    }
+}
+
 impl super::WorkbenchRejectionReason {
     /// Whether only a Client whose handshake answer lists `workbench-web-pages` reads the reason.
     #[must_use]
@@ -169,6 +185,17 @@ impl super::WorkbenchRequest {
             Self::Pages(_) | Self::PageOperation(_) | Self::PageHost(_) => true,
             Self::Command(command) => command.action.names_web_pages(),
             Self::ClientView(request) => request.action.names_web_pages(),
+            _ => false,
+        }
+    }
+
+    /// Whether only a Client whose handshake answer lists `workbench-local-pages` sends the
+    /// request: a command naming a page that shows a file, or a navigation to one.
+    #[must_use]
+    pub fn names_local_pages(&self) -> bool {
+        match self {
+            Self::Command(command) => command.action.names_local_pages(),
+            Self::PageOperation(request) => request.operation.names_local_pages(),
             _ => false,
         }
     }

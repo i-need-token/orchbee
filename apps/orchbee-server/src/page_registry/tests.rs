@@ -2,13 +2,14 @@
 //! over is never run twice and ends unknown when its page host or instance goes, a read runs again
 //! where the page now is, an operation waits only while a Desktop can run it, one runs per page at
 //! a time within its timeout, the Agent switch ends an Agent's operations, the inbox advances once
-//! for each change of the profiles being deleted or of the switch, and a Desktop that left for
-//! another Session counts only while that same process runs.
+//! for each change of the profiles being deleted or of the switch, a Desktop that left for another
+//! Session counts only while that same process runs, and a page host that reads no address of a file
+//! is handed none.
 
 use super::*;
 use orchbee_workbench_protocol::{
     PageLoadId, PageNavigation, PageReadSource, PageReadText, TerminalPresentationId,
-    WorkbenchMachineId,
+    WebContentFileUrl, WorkbenchMachineId,
 };
 
 const HOST: NonZeroU64 = NonZeroU64::MIN;
@@ -51,6 +52,7 @@ fn stream(request: u128) -> HostStream {
     HostStream {
         connection: HOST,
         request_id: WorkbenchRequestId::parse(&identity(request)).unwrap(),
+        local_pages: true,
     }
 }
 
@@ -265,6 +267,36 @@ fn an_operation_waits_only_while_a_desktop_can_run_it_and_an_action_never_runs_t
 }
 
 #[test]
+fn a_page_host_that_reads_no_address_of_a_file_is_handed_none() {
+    let now = Instant::now();
+    let timeout = Duration::from_secs(5);
+    let to_a_file = PageOperation::Navigate {
+        to: PageNavigation::File {
+            file_url: WebContentFileUrl::parse("file:///home/me/index.html").unwrap(),
+        },
+    };
+    let mut registry = Registry::new(9);
+    registry.live(pages(&[(1, local())]), None, at(now));
+    registry.desktop_views(true);
+    let waiting = submit(&mut registry, 1, to_a_file.clone(), timeout, now);
+    let host = HostStream {
+        local_pages: false,
+        ..stream(10)
+    };
+    registry.attach(host, None, at(now)).unwrap();
+    let new = submit(&mut registry, 1, to_a_file, timeout, now);
+    assert!(registry.inbox().operations.is_empty());
+    for ticket in [waiting, new] {
+        assert_eq!(
+            failure(registry.poll(ticket, at(now))),
+            Some(PageOperationFailure::Unavailable)
+        );
+    }
+    submit(&mut registry, 1, reload(), timeout, now);
+    assert_eq!(handed(&registry, 1).unwrap().operation, reload());
+}
+
+#[test]
 fn a_desktop_that_left_for_another_session_counts_while_that_process_runs() {
     let now = Instant::now();
     let mut registry = Registry::new(9);
@@ -379,10 +411,9 @@ fn what_a_page_shows_is_committed_at_most_once_a_second() {
     let now = Instant::now();
     let mut registry = Registry::new(9);
     registry.live(pages(&[(1, local())]), None, at(now));
-    let url =
-        |path: &str| Some(WebContentUrl::parse(&format!("https://example.com/{path}")).unwrap());
+    let address = |path: &str| WebContentAddress::parse(&format!("https://example.com/{path}"));
     let update = |path: &str| PageUpdate {
-        url: url(path),
+        address: address(path),
         title: None,
     };
     assert_eq!(
@@ -399,7 +430,7 @@ fn what_a_page_shows_is_committed_at_most_once_a_second() {
         UpdateTurn::Held
     );
     let title = PageUpdate {
-        url: None,
+        address: None,
         title: Some(WebContentTitle::default()),
     };
     assert_eq!(
@@ -413,7 +444,7 @@ fn what_a_page_shows_is_committed_at_most_once_a_second() {
         vec![(
             content(1),
             PageUpdate {
-                url: url("b"),
+                address: address("b"),
                 title: Some(WebContentTitle::default()),
             }
         )]

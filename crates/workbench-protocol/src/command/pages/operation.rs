@@ -9,8 +9,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use super::super::graphics_base64_bytes;
 use super::super::json_fields::deserialize_present;
 use crate::{
-    ContractError, ProtocolVersion, SessionId, TerminalPresentationId, WebContentUrl,
-    WorkbenchContentId, WorkbenchRequestId,
+    ContractError, ProtocolVersion, SessionId, TerminalPresentationId, WebContentFileUrl,
+    WebContentUrl, WorkbenchContentId, WorkbenchRequestId,
 };
 
 use super::PageLoadId;
@@ -197,7 +197,14 @@ pub enum PageInput {
     deny_unknown_fields
 )]
 pub enum PageNavigation {
-    Url { url: WebContentUrl },
+    Url {
+        url: WebContentUrl,
+    },
+    /// To a file of the page's machine. Sent only to a Server, and by one only to a page host, that
+    /// lists `workbench-local-pages`.
+    File {
+        file_url: WebContentFileUrl,
+    },
     Back {},
     Forward {},
     Reload {},
@@ -273,6 +280,18 @@ impl PageOperation {
         matches!(
             self,
             Self::Read { .. } | Self::Screenshot {} | Self::Wait { .. }
+        )
+    }
+
+    /// Whether the operation navigates to a file, which only a Server and a page host that list
+    /// `workbench-local-pages` read.
+    #[must_use]
+    pub const fn names_local_pages(&self) -> bool {
+        matches!(
+            self,
+            Self::Navigate {
+                to: PageNavigation::File { .. }
+            }
         )
     }
 

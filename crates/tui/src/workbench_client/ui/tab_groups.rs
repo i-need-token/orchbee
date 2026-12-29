@@ -23,7 +23,7 @@ pub(super) enum MenuPage {
 pub(super) fn page_url(tab: &ClientTab) -> Option<&str> {
     match tab.panel(0).map(|panel| panel.contents()) {
         Some([crate::workbench_projection::ClientContent::Web(page)]) if tab.panel_count() == 1 => {
-            page.url().map(|url| url.as_str())
+            page.url()
         }
         _ => None,
     }

@@ -1,0 +1,189 @@
+{
+	"contractVersion": 1,
+	"addresses": [
+		{
+			"url": "file:///home/me/index.html",
+			"path": "/home/me/index.html"
+		},
+		{
+			"url": "file:///",
+			"path": "/"
+		},
+		{
+			"url": "file:///C:/My%20Site/index.html?page=2#top",
+			"path": "C:\\My Site\\index.html"
+		},
+		{
+			"url": "file:///C:/",
+			"path": "C:\\"
+		},
+		{
+			"url": "file:///d:",
+			"path": "d:"
+		},
+		{
+			"url": "file:///c%3A/site/a.html",
+			"path": "c:\\site\\a.html"
+		},
+		{
+			"url": "file:///srv/%e9%A1%B5/50%25%20off%20%231.html",
+			"path": "/srv/页/50% off #1.html"
+		},
+		{
+			"url": "file:///srv/a...b/..hidden",
+			"path": "/srv/a...b/..hidden"
+		},
+		{
+			"url": "file:///srv//twice.html",
+			"path": "/srv//twice.html"
+		},
+		{
+			"url": "file:///srv/a.html?q=%#../b",
+			"path": "/srv/a.html"
+		},
+		{
+			"url": "file:///srv/%ff%E9%A1.html",
+			"path": "/srv/%FF%E9%A1.html"
+		},
+		{
+			"url": "file:///srv/%E2%80%AElmth.exe",
+			"path": "/srv/%E2%80%AElmth.exe"
+		},
+		{
+			"url": "file:///srv/a%E2%80%A8b%C2%85c.html",
+			"path": "/srv/a%E2%80%A8b%C2%85c.html"
+		}
+	],
+	"refused": [
+		"",
+		"http://example.com/index.html",
+		"data:text/html,a",
+		"file:",
+		"file:index.html",
+		"file:/home/me/index.html",
+		"file://",
+		"FILE:///home/me/index.html",
+		"file://localhost/home/me/index.html",
+		"file://server/share/index.html",
+		"file:////server/share/index.html",
+		"file:///%2Fserver/share/index.html",
+		"file:///%5C%5Cserver/share/index.html",
+		"file:///\\server\\share\\index.html",
+		"file:///C:\\site\\index.html",
+		"file:///srv/a%2fb.html",
+		"file:///srv/a%5Cb.html",
+		"file:///srv/../index.html",
+		"file:///srv/./index.html",
+		"file:///..",
+		"file:///srv/%2e%2E/index.html",
+		"file:///srv/.%2e?q=1",
+		"file:///srv/%2E#top",
+		"file:///srv/a%00.html",
+		"file:///srv/a%0Ab.html",
+		"file:///srv/a%7Fb.html",
+		"file:///srv/100%",
+		"file:///srv/100%2",
+		"file:///srv/100%zz.html",
+		"file:///srv/a b.html",
+		"file:///srv/页.html",
+		"file:///srv/a.html\n"
+	],
+	"written": [
+		{
+			"text": "/home/me/index.html",
+			"url": "file:///home/me/index.html"
+		},
+		{
+			"text": " /home/me/index.html\n",
+			"url": "file:///home/me/index.html"
+		},
+		{
+			"text": "C:\\My Site\\50% off #1.html",
+			"url": "file:///C:/My%20Site/50%25%20off%20%231.html"
+		},
+		{
+			"text": "c:/site/页.html",
+			"url": "file:///c:/site/%E9%A1%B5.html"
+		},
+		{
+			"text": "\"C:\\site\\index.html\"",
+			"url": "file:///C:/site/index.html"
+		},
+		{
+			"text": "/home/me/../you/./a?b.html",
+			"url": "file:///home/you/a%3Fb.html"
+		},
+		{
+			"text": "C:\\..\\..\\a.html",
+			"url": "file:///C:/a.html"
+		},
+		{
+			"text": "/home/me/..",
+			"url": "file:///home/"
+		},
+		{
+			"text": "file:///C:/My Site/a%20b 100%.html?q=1#top",
+			"url": "file:///C:/My%20Site/a%20b%20100%25.html?q=1#top"
+		},
+		{
+			"text": "file:///C:\\site\\index.html",
+			"url": "file:///C:/site/index.html"
+		},
+		{
+			"text": "FILE://LocalHost/etc/hosts",
+			"url": "file:///etc/hosts"
+		},
+		{
+			"text": "file:/etc/hosts",
+			"url": "file:///etc/hosts"
+		},
+		{
+			"text": "file:///srv/%2e%2E/index.html",
+			"url": "file:///index.html"
+		},
+		{
+			"text": "file://server/share/index.html",
+			"url": null
+		},
+		{
+			"text": "file:////server/share/index.html",
+			"url": null
+		},
+		{
+			"text": "file:///.//server/share/index.html",
+			"url": null
+		},
+		{
+			"text": "file:\\\\server\\share\\index.html",
+			"url": null
+		},
+		{
+			"text": "\\\\server\\share\\index.html",
+			"url": null
+		},
+		{
+			"text": "//server/share/index.html",
+			"url": null
+		},
+		{
+			"text": "file:///%5C%5Cserver/share/index.html",
+			"url": null
+		},
+		{
+			"text": "file://localhost",
+			"url": null
+		},
+		{
+			"text": "/home/me/a\\b.html",
+			"url": null
+		},
+		{
+			"text": "/home/me/a\nb.html",
+			"url": null
+		},
+		{
+			"text": "file:notes.html",
+			"url": null
+		}
+	]
+}

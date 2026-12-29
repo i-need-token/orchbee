@@ -3,8 +3,8 @@
 //! that its outcome answers it: the correlated request, a committed revision that succeeds the
 //! expected one or a revision that stays where it was, either of them later once a moved page
 //! passed its leave check, and the identities the command named. It sends only what the caller
-//! admitted for a Server that lists `workbench-web-pages`, and it does not authorize replay after
-//! unknown delivery.
+//! admitted for a Server that lists `workbench-web-pages`, and `workbench-local-pages` for a page
+//! at a file, and it does not authorize replay after unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};

@@ -4,7 +4,10 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
+
+mod file_address;
+pub use file_address::{WebContentAddress, WebContentFileUrl, WebContentFileUrlError};
 
 use super::present;
 use crate::identity::{
@@ -18,31 +21,77 @@ pub const MAXIMUM_WEB_CONTENT_URL_BYTES: usize = 8 * 1024;
 pub const MAXIMUM_WEB_CONTENT_TITLE_LENGTH: usize = 512;
 
 /// A web page, which runs in Desktop on its machine.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
+#[serde(try_from = "WebContentWire")]
 pub struct WebContent {
+    /// The address it shows, absent for a new blank page. A Server sends a page that shows a file
+    /// only to a Client that reads `workbench-local-pages`.
+    pub address: Option<WebContentAddress>,
     /// Its identity, which a change of machine or profile and a Peek page entering the layout keep.
     pub content_id: WorkbenchContentId,
-    /// The machine `localhost` and LAN names resolve on, and every request of the page leaves from.
+    /// The machine `localhost` and LAN names resolve on, every request of the page leaves from and
+    /// whose files it shows.
     pub machine: WorkbenchPlacement,
     /// What opened it, when a terminal or another page did. It may have closed since.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "present"
-    )]
     pub opener: Option<WebContentOpener>,
     /// Whose logins it uses.
     pub profile: WebContentProfile,
     /// The title the page last named, empty while it names none.
     pub title: WebContentTitle,
-    /// The address it shows, absent for a new blank page.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "present"
-    )]
-    pub url: Option<WebContentUrl>,
+}
+
+impl Serialize for WebContent {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry("contentId", &self.content_id)?;
+        if let Some(WebContentAddress::File(file_url)) = &self.address {
+            map.serialize_entry("fileUrl", file_url)?;
+        }
+        map.serialize_entry("machine", &self.machine)?;
+        if let Some(opener) = &self.opener {
+            map.serialize_entry("opener", opener)?;
+        }
+        map.serialize_entry("profile", &self.profile)?;
+        map.serialize_entry("title", &self.title)?;
+        if let Some(WebContentAddress::Web(url)) = &self.address {
+            map.serialize_entry("url", url)?;
+        }
+        map.end()
+    }
+}
+
+/// The members as they travel, at most one of `url` and `fileUrl` among them.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WebContentWire {
+    content_id: WorkbenchContentId,
+    #[serde(default, deserialize_with = "present")]
+    file_url: Option<WebContentFileUrl>,
+    machine: WorkbenchPlacement,
+    #[serde(default, deserialize_with = "present")]
+    opener: Option<WebContentOpener>,
+    profile: WebContentProfile,
+    title: WebContentTitle,
+    #[serde(default, deserialize_with = "present")]
+    url: Option<WebContentUrl>,
+}
+
+impl TryFrom<WebContentWire> for WebContent {
+    type Error = &'static str;
+
+    fn try_from(wire: WebContentWire) -> Result<Self, Self::Error> {
+        if wire.url.is_some() && wire.file_url.is_some() {
+            return Err("both url and fileUrl");
+        }
+        Ok(Self {
+            address: WebContentAddress::named(wire.url, wire.file_url),
+            content_id: wire.content_id,
+            machine: wire.machine,
+            opener: wire.opener,
+            profile: wire.profile,
+            title: wire.title,
+        })
+    }
 }
 
 /// The browser profile a web page uses.
@@ -137,9 +186,7 @@ impl WebContentUrl {
     /// and exports show it.
     #[must_use]
     pub fn without_query(&self) -> &str {
-        self.0
-            .find(['?', '#'])
-            .map_or(self.0.as_str(), |end| &self.0[..end])
+        file_address::without_query(&self.0)
     }
 }
 

@@ -11,6 +11,7 @@ import {
 	WorkbenchPlacementSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
+	WorkbenchWebContentFileUrlSchema,
 	WorkbenchWebContentOpenerSchema,
 	WorkbenchWebContentProfileChoiceSchema,
 	WorkbenchWebContentProfileSchema,
@@ -244,6 +245,10 @@ const PageOperationSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('navigate'),
 			to: z.discriminatedUnion('kind', [
 				z.strictObject({ kind: z.literal('url'), url: WorkbenchWebContentUrlSchema }).readonly(),
+				// A file of the page's machine, for a Server that lists `workbench-local-pages`.
+				z
+					.strictObject({ kind: z.literal('file'), fileUrl: WorkbenchWebContentFileUrlSchema })
+					.readonly(),
 				z.strictObject({ kind: z.literal('back') }).readonly(),
 				z.strictObject({ kind: z.literal('forward') }).readonly(),
 				z.strictObject({ kind: z.literal('reload') }).readonly(),

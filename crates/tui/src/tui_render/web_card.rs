@@ -1,9 +1,10 @@
 //! The card a Panel shows in place of a web page, which only Desktop runs: the page's address
-//! without its query and fragment, and the machine its requests leave from unless both it and its
-//! Workspace are this computer, marked as every level marks its machine; then the page's title,
-//! with the browser profile it uses unless that is the Default one, as Desktop's address bar says
-//! it; then a line saying pages show only in Desktop. Below them sit its buttons, as every card's
-//! do: Show in Desktop, and Copy URL, which copies the whole address, while the page has one.
+//! without its query and fragment, or the path of the file it shows, and the machine its requests
+//! leave from unless both it and its Workspace are this computer, marked as every level marks its
+//! machine; then the page's title, with the browser profile it uses unless that is the Default one,
+//! as Desktop's address bar says it; then a line saying pages show only in Desktop. Below them sit
+//! its buttons, as every card's do: Show in Desktop, and Copy URL, which copies the whole address,
+//! while the page has one.
 use super::content_card;
 use super::machine_marks::Mark;
 use super::{HitMapBuilder, Locale, Role, Theme};
@@ -38,7 +39,8 @@ pub(super) fn render(
     let base = theme.style(Role::TextPrimary);
     let secondary = theme.style(Role::TextSecondary);
     let page = card.page;
-    let mut spans = vec![Span::styled(page.address().to_owned(), base)];
+    let address = sanitize_terminal_text(page.address()).into_owned();
+    let mut spans = vec![Span::styled(address, base)];
     if let Some(mark) = card.mark {
         spans.extend(mark.spans(mark.width(), base, None, theme));
     }

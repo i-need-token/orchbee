@@ -19,8 +19,8 @@ use crate::{cli::Output, workbench_client::UiWakeup};
 use orchbee_machine_protocol::MachineId;
 use orchbee_workbench_protocol::{
     MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES, MAXIMUM_WEB_CONTENT_TITLE_LENGTH, PageHostAction,
-    PageHostDeparture, PageOperationOutcome, PageRaised, PageState, WebContentOpener,
-    WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchAction,
+    PageHostDeparture, PageOperationOutcome, PageRaised, PageState, WebContentAddress,
+    WebContentOpener, WebContentProfileChoice, WebContentTitle, WebContentUrl, WorkbenchAction,
     WorkbenchBrowserProfileId, WorkbenchClientId, WorkbenchContentId, WorkbenchPlacement,
     WorkbenchRequestId,
 };
@@ -141,7 +141,7 @@ struct Shows {
 struct Facts {
     registry: Option<(PageState, bool, bool)>,
     title: Option<WebContentTitle>,
-    url: Option<WebContentUrl>,
+    address: Option<WebContentAddress>,
 }
 
 /// One page as Main last reported it, and what the Server has of it.
@@ -187,7 +187,7 @@ impl Pages {
 
 /// Queues the changes of `page` the Server does not have: the registry's report, and once the page
 /// is loaded, its address and title, as `content.web.update` names a content and `update-peek` a
-/// Peek page.
+/// Peek page, which shows no file.
 fn send_changes(content_id: &WorkbenchContentId, page: &mut Reported, host: &mut Host) {
     if page.latest == page.sent {
         return;
@@ -212,20 +212,19 @@ fn send_changes(content_id: &WorkbenchContentId, page: &mut Reported, host: &mut
         .title
         .clone()
         .filter(|title| ready && page.sent.title.as_ref() != Some(title));
-    let url = page
-        .latest
-        .url
-        .clone()
-        .filter(|url| ready && page.sent.url.as_ref() != Some(url));
-    if title.is_none() && url.is_none() {
+    let address = page.latest.address.clone().filter(|address| {
+        ready && page.sent.address.as_ref() != Some(address) && host.keeps(address)
+    });
+    if title.is_none() && address.is_none() {
         return;
     }
     if let Some(title) = &title {
         page.sent.title = Some(title.clone());
     }
-    if let Some(url) = &url {
-        page.sent.url = Some(url.clone());
+    if let Some(address) = &address {
+        page.sent.address = Some(address.clone());
     }
+    let (url, file_url) = address.map_or((None, None), WebContentAddress::members);
     let content_id = content_id.clone();
     if page.peek {
         host.page_host(
@@ -240,6 +239,7 @@ fn send_changes(content_id: &WorkbenchContentId, page: &mut Reported, host: &mut
         let action = WorkbenchAction::WebContentUpdate {
             content_id,
             url,
+            file_url,
             title,
         };
         host.command(action, Purpose::Plain);
@@ -407,7 +407,7 @@ fn receive(line: Line, host: Option<&mut Host>, pages: &mut Pages, now: Instant)
             page.latest.registry = Some((state, confirms_leaving, debug_connection));
             if let Some(shows) = shows {
                 page.latest.title = kept_title(&shows.title);
-                page.latest.url = shows.url.and_then(|url| WebContentUrl::parse(&url).ok());
+                page.latest.address = shows.url.and_then(|url| WebContentAddress::parse(&url));
             }
             if let Some(host) = host
                 && hosting

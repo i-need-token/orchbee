@@ -13,9 +13,9 @@ use orchbee_workbench_protocol::{
     LaunchProfileName, LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES,
     MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_RECENT_AGENTS, PanelContent, PanelNode, Presentation,
     PresentationBinding, PresentationTerminalEnd, ProtocolVersion, SessionId, Snapshot,
-    TerminalContext, TerminalPresentationId, WebContentProfile, WorkbenchDirectoryPath,
-    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId,
-    serialize_document,
+    TerminalContext, TerminalPresentationId, WebContent, WebContentAddress, WebContentProfile,
+    WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement, WorkbenchProtocolDocument,
+    WorkbenchRevision, WorkerId, serialize_document,
 };
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +64,8 @@ const DRAFTS: u32 = 5;
 /// The version this build writes once a Panel holds the page of ports and processes, which version
 /// 5 cannot spell.
 const PROCESSES: u32 = 6;
-/// The version this build writes once a Panel holds the usage page, which version 6 cannot spell.
+/// The version this build writes once a Panel holds the usage page or a web page that shows a file,
+/// which version 6 cannot spell.
 const VERSION: u32 = 7;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -874,7 +875,8 @@ impl Identities {
 /// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, a
 /// Panel holds a web page or the Session keeps a browser profile, which version 4 spells, a
 /// Presentation holds a draft of an Agent's start, which version 5 spells, or a Panel holds the page
-/// of ports and processes, which version 6 spells, or the usage page, which only version 7 spells.
+/// of ports and processes, which version 6 spells, or the usage page or a web page that shows a file,
+/// which only version 7 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
@@ -892,7 +894,12 @@ fn written_version(snapshot: &Snapshot) -> u32 {
     let drafts = panels()
         .filter_map(|panel| panel.sole_terminal())
         .any(|terminal| terminal.primary_presentation.agent_draft.is_some());
-    if panels().any(|panel| matches!(panel.content, PanelContent::Usage(_))) {
+    let shows_file =
+        |web: &WebContent| web.address.as_ref().is_some_and(WebContentAddress::is_file);
+    if panels().any(|panel| {
+        matches!(panel.content, PanelContent::Usage(_))
+            || panel.content.web().is_some_and(shows_file)
+    }) {
         VERSION
     } else if panels().any(|panel| panel.content.processes().is_some()) {
         PROCESSES

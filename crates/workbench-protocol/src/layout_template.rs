@@ -2,8 +2,8 @@
 use crate::{
     ContractError, FileBarSide, FileContentEditor, MAXIMUM_AREA_NODE_DEPTH,
     MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_TABS_PER_CONTEXT, PanelCustomLabel, PanelOrientation,
-    ProcessesView, WebContentUrl, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPlacement,
-    WorkbenchSplitRatio, model::present,
+    ProcessesView, WebContentFileUrl, WebContentUrl, WorkbenchDirectoryPath, WorkbenchLabel,
+    WorkbenchPlacement, WorkbenchSplitRatio, model::present,
 };
 use serde::{Deserialize, Deserializer, Serialize, de};
 
@@ -48,8 +48,9 @@ pub enum WorkbenchLayoutNode {
         )]
         editor: Option<FileContentEditor>,
     },
-    /// A Panel holding a page at `url`, else a blank one, that runs on `machine` in the Default
-    /// profile. Sent only to a Server that lists `workbench-web-pages`.
+    /// A Panel holding a page at `url` or at the file `file_url` of `machine`, never both, else a
+    /// blank one, that runs on `machine` in the Default profile. Sent only to a Server that lists
+    /// `workbench-web-pages`, and with `file_url` to one that lists `workbench-local-pages`.
     Web {
         #[serde(
             default,
@@ -57,6 +58,12 @@ pub enum WorkbenchLayoutNode {
             deserialize_with = "present"
         )]
         url: Option<WebContentUrl>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present"
+        )]
+        file_url: Option<WebContentFileUrl>,
         machine: WorkbenchPlacement,
     },
     /// A Panel holding the page of ports and processes. Sent only to a Server that lists
@@ -75,6 +82,20 @@ impl WorkbenchLayoutNode {
     #[must_use]
     pub fn holds_page(&self) -> bool {
         self.holds(|panel| matches!(panel, Self::Web { .. }))
+    }
+
+    /// Whether it holds a web page that shows a file.
+    #[must_use]
+    pub fn holds_local_page(&self) -> bool {
+        self.holds(|panel| {
+            matches!(
+                panel,
+                Self::Web {
+                    file_url: Some(_),
+                    ..
+                }
+            )
+        })
     }
 
     /// Whether it holds the page of ports and processes.
@@ -124,8 +145,16 @@ impl WorkbenchLayoutNode {
                     + label.owned_capacity()
                     + editor.as_ref().map_or(0, FileContentEditor::owned_capacity)
             }
-            Self::Web { url, machine } => {
-                url.as_ref().map_or(0, WebContentUrl::owned_capacity) + machine.owned_capacity()
+            Self::Web {
+                url,
+                file_url,
+                machine,
+            } => {
+                url.as_ref().map_or(0, WebContentUrl::owned_capacity)
+                    + file_url
+                        .as_ref()
+                        .map_or(0, WebContentFileUrl::owned_capacity)
+                    + machine.owned_capacity()
             }
             Self::Processes { .. } | Self::Usage {} => 0,
             Self::Split { children, .. } => {
@@ -151,6 +180,12 @@ impl WorkbenchLayoutTemplate {
                     *leaves += 1;
                     children.len() <= MAXIMUM_LAYOUT_CHILDREN && *leaves <= MAXIMUM_LAYOUT_PANELS
                 }
+                // A page has one address.
+                WorkbenchLayoutNode::Web {
+                    url: Some(_),
+                    file_url: Some(_),
+                    ..
+                } => false,
                 WorkbenchLayoutNode::File { .. }
                 | WorkbenchLayoutNode::Web { .. }
                 | WorkbenchLayoutNode::Processes { .. }
@@ -365,6 +400,12 @@ impl WorkbenchWorkspaceLayoutTemplate {
     #[must_use]
     pub fn holds_page(&self) -> bool {
         self.tabs().any(|tab| tab.layout.root().holds_page())
+    }
+
+    /// Whether a Tab of it holds a web page that shows a file.
+    #[must_use]
+    pub fn holds_local_page(&self) -> bool {
+        self.tabs().any(|tab| tab.layout.root().holds_local_page())
     }
 
     /// Whether a Tab holds the page of ports and processes.

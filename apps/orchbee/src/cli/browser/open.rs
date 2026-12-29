@@ -25,17 +25,18 @@ use crate::{
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    ClientKind, ClientViewRecord, PageRegistry, Snapshot, TerminalPresentationId, WebContentOpener,
-    WebContentPlacement, WebContentPlacementFallback, WebContentProfileChoice, WebContentUrl,
-    WorkbenchAction, WorkbenchContentId, WorkbenchPanelId, WorkbenchPlacement,
-    WorkbenchTabInsertIndex, WorkbenchWebOpenDestination, WorkbenchWorkspaceId, Workspace,
+    ClientKind, ClientViewRecord, PageRegistry, Snapshot, TerminalPresentationId,
+    WebContentAddress, WebContentOpener, WebContentPlacement, WebContentPlacementFallback,
+    WebContentProfileChoice, WorkbenchAction, WorkbenchContentId, WorkbenchPanelId,
+    WorkbenchPlacement, WorkbenchTabInsertIndex, WorkbenchWebOpenDestination, WorkbenchWorkspaceId,
+    Workspace,
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 pub(super) fn run(open: &BrowserOpen, format: OutputFormat, locale: Locale) -> Output {
     // The address is read before anything reaches the Session.
-    let Some(url) = address::complete(&open.url) else {
+    let Some(address) = address::complete(&open.url) else {
         return failure_output(
             refusal(FailureKind::Rejected, "url-invalid"),
             Some(format),
@@ -55,14 +56,14 @@ pub(super) fn run(open: &BrowserOpen, format: OutputFormat, locale: Locale) -> O
         execution::Capability::WorkbenchMutation,
         Duration::from_secs(10),
         (format, locale),
-        |deadline, signals| execute(open, &url, machine.as_ref(), deadline, signals),
+        |deadline, signals| execute(open, &address, machine.as_ref(), deadline, signals),
         |text, document| text.cli_browser_opened(document),
     )
 }
 
 fn execute(
     open: &BrowserOpen,
-    url: &WebContentUrl,
+    address: &WebContentAddress,
     machine: Option<&WorkbenchPlacement>,
     deadline: Instant,
     signals: &mut ArmedSignals,
@@ -78,7 +79,7 @@ fn execute(
     let mut prepared = None;
     let receipt =
         mutation::submit_fresh_action(&mut client, &mut snapshot, deadline, signals, |snapshot| {
-            let place = prepare(open, url, machine, caller.as_ref(), snapshot)?;
+            let place = prepare(open, address, machine, caller.as_ref(), snapshot)?;
             let action = place.action.clone();
             prepared = Some(place);
             Ok(action)
@@ -132,7 +133,7 @@ fn execute(
         },
         "result": {
             "outcome": if placement.is_some() { "opened" } else { "existing" },
-            "url": url.as_str(),
+            "url": address.as_str(),
             "contentId": placed.content.as_str(),
             "handle": crate::invocation::handles::content(placed.content.as_str()),
             "placed": placement.map(|(placed, _)| placement_token(placed)),
@@ -180,7 +181,7 @@ enum Anchor<'a> {
 
 fn prepare(
     open: &BrowserOpen,
-    url: &WebContentUrl,
+    address: &WebContentAddress,
     machine: Option<&WorkbenchPlacement>,
     caller: Option<&CallerTerminal>,
     snapshot: &Snapshot,
@@ -266,12 +267,14 @@ fn prepare(
             .context_placement(&workspace.terminal_context_id),
     };
     let profile = profile_choice(snapshot, &open.profile)?;
+    let (url, file_url) = address.clone().members();
     Ok(Prepared {
         action: WorkbenchAction::WebContentOpen {
             workspace_id: workspace.workspace_id.clone(),
             machine: machine.clone(),
             profile: profile.clone(),
-            url: Some(url.clone()),
+            url,
+            file_url,
             opener: opener(row.as_ref())?,
             adopt: None,
             destination,

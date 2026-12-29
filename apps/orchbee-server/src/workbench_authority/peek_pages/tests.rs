@@ -80,6 +80,7 @@ fn open(
         machine: WorkbenchPlacement::Local,
         profile,
         url: Some(url()),
+        file_url: None,
         opener: None,
         adopt,
         destination: WorkbenchWebOpenDestination::NewTab {

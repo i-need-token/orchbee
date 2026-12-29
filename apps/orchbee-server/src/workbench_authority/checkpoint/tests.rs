@@ -2,8 +2,9 @@ use super::super::WorkbenchGrant;
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use orchbee_workbench_protocol::{
-    LaunchProfileSelector, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchLabel, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    LaunchProfileSelector, WebContentProfileChoice, WorkbenchAction, WorkbenchCommand,
+    WorkbenchCommandOutcome, WorkbenchLabel, WorkbenchRequest, WorkbenchRequestId,
+    WorkbenchResponse, WorkbenchWebOpenDestination,
 };
 use serde_json::{Value, json};
 
@@ -200,6 +201,43 @@ fn preserves_the_graph_and_profiles_without_retaining_process_authority() {
         assert!(!text.contains(omitted), "checkpoint retained {omitted}");
     }
     assert_eq!(restored.checkpoint(&worker(400)).unwrap(), encoded);
+}
+
+/// A build that reads no later version refuses a whole document over a member it does not know, so
+/// a page that shows a file, whose address is such a member, moves the document to version 7.
+#[test]
+fn a_page_that_shows_a_file_keeps_its_address_in_the_version_that_spells_it() {
+    let mut source = fixture();
+    let workspace = &source.snapshot().navigation.workspaces[0];
+    let address = WebContentAddress::parse("file:///home/me/index.html");
+    let (url, file_url) = address.clone().unwrap().members();
+    let open = WorkbenchAction::WebContentOpen {
+        workspace_id: workspace.workspace_id.clone(),
+        machine: WorkbenchPlacement::Local,
+        profile: WebContentProfileChoice::Default {},
+        url,
+        file_url,
+        opener: None,
+        adopt: None,
+        destination: WorkbenchWebOpenDestination::NewTab {
+            terminal_context_id: workspace.terminal_context_id.clone(),
+            index: None,
+        },
+    };
+    let outcome = command(&mut source, open);
+    assert!(
+        matches!(outcome, WorkbenchCommandOutcome::WebContentOpened { .. }),
+        "{outcome:?}"
+    );
+    let encoded = source.checkpoint(&worker(200)).unwrap();
+    let document: Value = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(document["version"], json!(VERSION));
+    let restored = restore(&encoded).unwrap();
+    let addresses = restored
+        .web_pages()
+        .map(|page| page.address.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(addresses, [address]);
 }
 
 /// Builds before the right-click owner was removed wrote it on every Panel; their

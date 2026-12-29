@@ -197,6 +197,7 @@ import {
 } from './workbench-workspace-close-contract';
 
 import {
+	ONE_WEB_CONTENT_ADDRESS,
 	SessionIdSchema,
 	WORKBENCH_MAXIMUM_ENCODED_INTENT_BYTES,
 	WORKBENCH_MAXIMUM_TABS_PER_CONTEXT,
@@ -237,10 +238,12 @@ import {
 	WorkbenchFileContentEditorSchema,
 	WorkbenchBrowserProfileIdSchema,
 	WorkbenchBrowserProfileNameSchema,
+	WorkbenchWebContentFileUrlSchema,
 	WorkbenchWebContentOpenerSchema,
 	WorkbenchWebContentProfileChoiceSchema,
 	WorkbenchWebContentTitleSchema,
 	WorkbenchWebContentUrlSchema,
+	namesOneWebContentAddress,
 } from './workbench-semantic-contract';
 import {
 	PageHostRequestSchema,
@@ -1087,22 +1090,29 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			machine: WorkbenchPlacementSchema,
 			profile: WorkbenchWebContentProfileChoiceSchema,
 			url: WorkbenchWebContentUrlSchema.optional(),
+			// The address of a file of `machine`, in place of `url`, for a Server that lists
+			// `workbench-local-pages`.
+			fileUrl: WorkbenchWebContentFileUrlSchema.optional(),
 			opener: WorkbenchWebContentOpenerSchema.optional(),
 			// The Peek page a window shows, which enters the layout under its identity, on its own machine
 			// and with its own profile, whatever `machine` and `profile` name.
 			adopt: WorkbenchContentIdSchema.optional(),
 			destination: WorkbenchWebOpenDestinationSchema,
 		})
+		.refine(namesOneWebContentAddress, ONE_WEB_CONTENT_ADDRESS)
 		.readonly(),
 	z
 		.strictObject({
 			kind: z.literal('content.web.update'),
 			contentId: WorkbenchContentIdSchema,
 			url: WorkbenchWebContentUrlSchema.optional(),
+			fileUrl: WorkbenchWebContentFileUrlSchema.optional(),
 			title: WorkbenchWebContentTitleSchema.optional(),
 		})
+		.refine(namesOneWebContentAddress, ONE_WEB_CONTENT_ADDRESS)
 		.refine(
-			(value) => value.url !== undefined || value.title !== undefined,
+			(value) =>
+				value.url !== undefined || value.fileUrl !== undefined || value.title !== undefined,
 			'An update changes at least one thing',
 		)
 		.readonly(),

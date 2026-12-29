@@ -115,7 +115,7 @@ impl<'a> WebPagesGate<'a> {
         self.0
             .workbench
             .as_mut()?
-            .update_web_content(content_id, update.url, update.title)
+            .update_web_content(content_id, update.address, update.title)
     }
 
     /// What a page operation from the terminal `presentation_id` shows as its operator, by the name

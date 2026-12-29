@@ -17,8 +17,9 @@ use orchbee_connection_handshake::{
     TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, UPDATE_AVAILABLE, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS,
-    WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
-    WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREES_PATH,
+    WORKBENCH_LOCAL_PAGES, WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES,
+    WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
+    WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -185,6 +186,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // offers none of them, and the Server shows it each Workspace's first Area of Tabs alone and
     // each Panel's first terminal.
     (WORKBENCH_AREAS, &[]),
+    // The Server reads it itself: without it, each Workspace shows without the pages that show a
+    // file, which the TUI shows as a card like any other page.
+    (WORKBENCH_LOCAL_PAGES, &[]),
     // The Ports & Processes page reads it itself through `serves_processes`: without it, no menu
     // offers the page, and the Server shows each Workspace without one.
     (WORKBENCH_PROCESSES, &[]),

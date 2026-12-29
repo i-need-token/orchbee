@@ -5,9 +5,9 @@ use orchbee_workbench_protocol::{
     FileContent, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_REGISTERED_PAGES,
     MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation,
     ProcessesContent, Tab, TerminalContext, TerminalPresentationId, UsageContent, WebContent,
-    WebContentProfile, WebContentTitle, WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode,
-    WorkbenchLayoutPresentation, WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId,
-    WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
+    WebContentAddress, WebContentProfile, WebContentTitle, WorkbenchContentId, WorkbenchLabel,
+    WorkbenchLayoutNode, WorkbenchLayoutPresentation, WorkbenchLayoutTemplate, WorkbenchPanelId,
+    WorkbenchPanelSlotId, WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
 };
 
 /// Refuses a template holding a page whose address no page can load, `url-invalid`, or more pages
@@ -170,14 +170,18 @@ fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, Plan
                 path: Some(path.clone()),
             })
         })?,
-        WorkbenchLayoutNode::Web { url, machine } => content_panel(cursor, |content_id| {
+        WorkbenchLayoutNode::Web {
+            url,
+            file_url,
+            machine,
+        } => content_panel(cursor, |content_id| {
             PanelContent::Web(WebContent {
+                address: WebContentAddress::named(url.clone(), file_url.clone()),
                 content_id,
                 machine: machine.clone(),
                 opener: None,
                 profile: WebContentProfile::Default {},
                 title: WebContentTitle::default(),
-                url: url.clone(),
             })
         })?,
         WorkbenchLayoutNode::Processes { view } => content_panel(cursor, |content_id| {

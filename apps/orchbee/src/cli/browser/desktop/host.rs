@@ -7,13 +7,14 @@ use crate::{
     local_client::{LocalClient, LocalClientOrigin, StreamEvent, Subscription},
     workbench_client::UiWakeup,
 };
+use orchbee_connection_handshake::WORKBENCH_LOCAL_PAGES;
 use orchbee_workbench_protocol::{
     PageHostAction, PageHostDeparture, PageHostInbox, PageHostOperation, PageHostOutcome,
     PageHostReload, PageHostRequest, PageHostUnload, PageOperationFailure, PageOperationOutcome,
-    PageRaised, ProtocolVersion, SessionId, StreamMode, WebContentProfile, WorkbenchAction,
-    WorkbenchBrowserProfileId, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchContentId,
-    WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
-    WorkbenchRevision, read_workbench_response,
+    PageRaised, ProtocolVersion, SessionId, StreamMode, WebContentAddress, WebContentProfile,
+    WorkbenchAction, WorkbenchBrowserProfileId, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchContentId, WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId,
+    WorkbenchResponse, WorkbenchRevision, read_workbench_response,
 };
 use std::{
     collections::{BTreeSet, VecDeque},
@@ -164,6 +165,8 @@ pub(super) struct Host {
     _client: LocalClient,
     origin: LocalClientOrigin,
     session_id: SessionId,
+    /// Whether the Session keeps the address of a page that shows a file.
+    local_pages: bool,
     /// The revision a command names: the connection's snapshot's, or the one the last refusal named.
     /// A page host's update only names it, while a profile's deletion completes at the current one.
     revision: WorkbenchRevision,
@@ -183,12 +186,14 @@ impl Host {
     /// the Desktop whose main process is `desktop`.
     pub(super) fn connect(desktop: NonZeroU32, wakeup: UiWakeup) -> Option<Self> {
         let (client, snapshot) = query::stream_snapshot(Instant::now() + CONNECT, None).ok()?;
+        let local_pages = client.server_serves(WORKBENCH_LOCAL_PAGES);
         let client = client.into_multiplexed().ok()?;
         let origin = client.origin();
         let mut host = Self {
             _client: client,
             origin,
             session_id: snapshot.session_id,
+            local_pages,
             revision: snapshot.revision,
             desktop,
             wakeup,
@@ -240,6 +245,11 @@ impl Host {
         self.attachment
             .as_ref()
             .is_some_and(|attachment| attachment.hosting)
+    }
+
+    /// Whether the Session keeps `address` for a page.
+    pub(super) fn keeps(&self, address: &WebContentAddress) -> bool {
+        self.local_pages || !address.is_file()
     }
 
     pub(super) fn lost(&self) -> bool {

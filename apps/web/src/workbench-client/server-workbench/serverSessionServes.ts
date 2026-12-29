@@ -25,6 +25,7 @@ type ServerSessionAction =
 	| 'hold-agent-drafts'
 	| 'keep-navigation-icons'
 	| 'open-file-sessions'
+	| 'open-local-pages'
 	| 'read-busy-terminals'
 	| 'release-machines'
 	| 'report-client-kind'
@@ -122,6 +123,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['update-phases', ['follow-update-phases']],
 	// The Area commands ask serverServesAreaCommands, which reads it itself.
 	['workbench-areas', []],
+	// A file opens as a web page only where it is listed; elsewhere nothing offers to, and each
+	// Workspace shows without the pages that show one.
+	['workbench-local-pages', ['open-local-pages']],
 	// The page of ports and processes opens, and lists what runs, only where it is listed; elsewhere
 	// each Workspace shows without it.
 	['workbench-processes', ['show-processes']],

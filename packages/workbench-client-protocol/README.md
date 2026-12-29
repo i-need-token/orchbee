@@ -547,7 +547,11 @@ as the Rust binding does. A command or Peek carrying a page address and a page o
 [Peek](../../schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json),
 [page request](../../schemas/workbench/v1/workbench-pages-conformance-v1.json) and
 [page leave](../../schemas/workbench/v1/workbench-page-leave-conformance-v1.json) corpora with the
-independent Rust binding.
+independent Rust binding, and for pages that show a file the
+[content](../../schemas/workbench/v1/workbench-local-pages-conformance-v1.json),
+[command](../../schemas/workbench/v1/workbench-command-local-pages-conformance-v1.json),
+[operation](../../schemas/workbench/v1/workbench-local-page-operations-conformance-v1.json) and
+[address](../../schemas/workbench/v1/web-content-file-url-conformance-v1.json) corpora.
 
 ## Agent integration jobs
 

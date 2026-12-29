@@ -13,8 +13,8 @@ use orchbee_workbench_protocol::{
     DesktopPresence, MAXIMUM_PAGE_HOST_OPERATIONS, MAXIMUM_PAGE_TIMEOUT_MS,
     MAXIMUM_REGISTERED_PAGES, PageHostDeparture, PageHostFailure, PageHostInbox, PageHostOperation,
     PageOperation, PageOperationFailure, PageOperationOutcome, PageOperator, PageRaised,
-    PageRegistry, PageState, PeekPage, RegisteredPage, WebContentProfile, WebContentTitle,
-    WebContentUrl, WorkbenchBrowserProfileId, WorkbenchContentId, WorkbenchPlacement,
+    PageRegistry, PageState, PeekPage, RegisteredPage, WebContentAddress, WebContentProfile,
+    WebContentTitle, WorkbenchBrowserProfileId, WorkbenchContentId, WorkbenchPlacement,
     WorkbenchRequestId, WorkbenchRevision,
 };
 use std::{
@@ -60,6 +60,9 @@ pub(crate) type LivePages = BTreeMap<WorkbenchContentId, LivePage>;
 pub(crate) struct HostStream {
     pub(crate) connection: NonZeroU64,
     pub(crate) request_id: WorkbenchRequestId,
+    /// Whether the connection reads the address of a file: one that does not would refuse the
+    /// whole inbox for an operation that names one.
+    pub(crate) local_pages: bool,
 }
 
 /// The moment an event happens: the time, and whether the Agent switch lets Agents use pages.
@@ -89,7 +92,7 @@ pub(crate) type Ticket = u64;
 /// What a page of the layout shows now, as its page host reports it; an absent field stays.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct PageUpdate {
-    pub(crate) url: Option<WebContentUrl>,
+    pub(crate) address: Option<WebContentAddress>,
     pub(crate) title: Option<WebContentTitle>,
 }
 
@@ -97,7 +100,7 @@ impl PageUpdate {
     /// `later` over this one, field by field.
     fn then(self, later: Self) -> Self {
         Self {
-            url: later.url.or(self.url),
+            address: later.address.or(self.address),
             title: later.title.or(self.title),
         }
     }
@@ -753,7 +756,10 @@ impl Registry {
             self.changed = true;
         }
         let presence = self.presence();
-        let attached = matches!(self.host, Host::Attached { .. });
+        let (attached, local_pages) = match &self.host {
+            Host::Attached { stream, .. } => (true, stream.local_pages),
+            Host::Detached { .. } => (false, true),
+        };
         let mut handed_back = Vec::new();
         for operation in self.operations.values_mut() {
             let submission = &operation.submission;
@@ -769,6 +775,8 @@ impl Registry {
                         Some(PageOperationFailure::ContentUnavailable)
                     } else if at.now >= submission.deadline {
                         Some(PageOperationFailure::TimedOut)
+                    } else if !local_pages && submission.operation.names_local_pages() {
+                        Some(PageOperationFailure::Unavailable)
                     } else if attached {
                         None
                     } else {
