@@ -7,7 +7,7 @@ import {
 } from '../model/project-workbench-agent-overview';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentNotification } from '../types/workbench-agent-notification';
-import { formatWorkbenchAgentLocation } from './formatWorkbenchAgentLocation';
+import { formatWorkbenchAgentNoticePlace } from './formatWorkbenchAgentNoticePlace';
 import { formatWorkbenchAgentName } from './workbench-agent-names';
 
 interface ProjectWorkbenchAgentNotificationOptions {
@@ -39,20 +39,17 @@ export function projectWorkbenchAgentNotification({
 		runtime
 			.getTerminalContext(destination.terminalContextId)
 			?.panelWorkspaceStore.getTabNoticeTitle(destination.tabId) ?? destination.tabTitle;
-	const place = {
-		location: formatWorkbenchAgentLocation(intl, { ...destination, tabTitle }),
-		workspace: destination.workspaceName,
-	};
 	return {
 		key: `${destination.presentationId}\0${binding}\0${sequence}`,
 		notification: {
-			body:
-				session === null
-					? intl.formatMessage(agentObservationMessages.notificationBody, place)
-					: intl.formatMessage(agentObservationMessages.notificationSessionBody, {
-							...place,
-							session,
-						}),
+			body: formatWorkbenchAgentNoticePlace(intl, {
+				panelPosition: destination.panelPosition,
+				provider,
+				session,
+				tabTitle,
+				terminalPosition: destination.terminalPosition,
+				workspace: destination.workspaceName,
+			}),
 			onActivate: () =>
 				navigateAgent({
 					binding,

@@ -2,7 +2,7 @@ import { agentObservationMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { WorkbenchSessionAgentCandidate } from '../model/WorkbenchSessionAgentNotifications';
 import type { WorkbenchAgentNotification } from '../types/workbench-agent-notification';
-import { formatWorkbenchAgentLocation } from './formatWorkbenchAgentLocation';
+import { formatWorkbenchAgentNoticePlace } from './formatWorkbenchAgentNoticePlace';
 import { formatWorkbenchAgentName } from './workbench-agent-names';
 
 interface ProjectWorkbenchSessionAgentNotificationOptions {
@@ -26,18 +26,18 @@ export function projectWorkbenchSessionAgentNotification({
 	switchTo,
 }: ProjectWorkbenchSessionAgentNotificationOptions): WorkbenchAgentNotification {
 	const { name } = row;
+	const provider = formatWorkbenchAgentName(intl, agent.agent);
 	const binding = `${agent.generation}:${agent.hostEpoch}:${agent.hostTerminalId}`;
 	return {
 		key: `${agent.presentationId}\0${binding}\0${agent.sequence}`,
 		notification: {
-			body: intl.formatMessage(agentObservationMessages.notificationSessionBody, {
-				location: formatWorkbenchAgentLocation(intl, {
-					panelPosition: agent.panel,
-					tabTitle: agent.tab,
-					terminalPosition:
-						agent.child === null ? { kind: 'primary' } : { kind: 'child', position: agent.child },
-				}),
+			body: formatWorkbenchAgentNoticePlace(intl, {
+				panelPosition: agent.panel,
+				provider,
 				session,
+				tabTitle: agent.tab,
+				terminalPosition:
+					agent.child === null ? { kind: 'primary' } : { kind: 'child', position: agent.child },
 				workspace: agent.workspace,
 			}),
 			onActivate: () => switchTo(name, agent.presentationId),
@@ -47,7 +47,7 @@ export function projectWorkbenchSessionAgentNotification({
 				kind === 'done'
 					? agentObservationMessages.notificationDoneTitle
 					: agentObservationMessages.notificationRequestTitle,
-				{ provider: formatWorkbenchAgentName(intl, agent.agent) },
+				{ provider },
 			),
 		},
 	};

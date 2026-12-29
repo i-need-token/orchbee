@@ -3,11 +3,6 @@ import { defineMessages } from 'react-intl';
 import { enUSAgentObservationMessages } from '../locales';
 
 export const agentObservationMessages = defineMessages({
-	notificationBody: {
-		id: 'agent.observation.notification.body',
-		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.body'],
-		description: 'Agent system notification body naming the Workspace and the terminal location.',
-	},
 	notificationDoneTitle: {
 		id: 'agent.observation.notification.done.title',
 		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.done.title'],
@@ -19,11 +14,11 @@ export const agentObservationMessages = defineMessages({
 		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.request.title'],
 		description: 'System notification title when a terminal Agent waits for the person.',
 	},
-	notificationSessionBody: {
-		id: 'agent.observation.notification.sessionBody',
-		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.sessionBody'],
+	notificationPanel: {
+		id: 'agent.observation.notification.panel',
+		defaultMessage: enUSAgentObservationMessages['agent.observation.notification.panel'],
 		description:
-			'Agent system notification body while two or more Sessions exist: {session} is the label of the Session the Agent runs in, followed by its Workspace and terminal location.',
+			'Which Panel of its Tab an Agent is in, in the second line of a system notification, after the Workspace and the Tab. Only for a Panel that is not the first.',
 	},
 	providerAgents: {
 		id: 'agent.observation.provider.agents',
