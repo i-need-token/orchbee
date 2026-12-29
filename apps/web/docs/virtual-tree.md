@@ -76,9 +76,10 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
   menu or a drop there acts on the empty space.
 - The scroll offset is model state: `scrollTop`, `setScrollTop` and the view state carry it, so a
   tree shown again opens where it was left, and the view pulls an offset that the rows and the room
-  below them no longer reach back within them. `reveal(key, { relativeTop })` expands a row's
-  parents and asks the view to scroll it into sight as VS Code does; a request that arrives before
-  the view has a height waits for it.
+  below them no longer reach back within them. Rows that come and go above those in sight leave these
+  where they show, unless the tree is at its top; VS Code keeps the offset, which moves them.
+  `reveal(key, { relativeTop })` expands a row's parents and asks the view to scroll it into sight as
+  VS Code does; a request that arrives before the view has a height waits for it.
 - The wheel scrolls as VS Code's lists do, without smoothing: 50 px a notch, Alt five times as far,
   never sideways, and a list keeps every wheel event. The scrollbar is the Panels' scrollbar as the
   Sidebar shows it.

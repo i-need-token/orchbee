@@ -12,9 +12,10 @@ window, outlives its view, and stays as it was while no session serves the repos
 Where the session a graph reads through shows several repositories, the bar names the one shown and
 lists the others as Source Control nests them. Choosing one changes the tab and opens no second
 one: the tab is that repository's from then on, in its place, and a Panel's content follows it as it
-follows a renamed file; a tab that shows that repository already comes forward instead. The graph
-that is left goes with what it had read, so it starts at its top when the person comes back, while
-how its view was set up stays, as that is kept by repository.
+follows a renamed file; a tab that shows that repository already comes forward instead. The three
+graphs left last, whose tab closed or went on to another repository, stay with what they had read, up
+to 32 MB together, so one that is opened again is as it was left. How a graph's view was set up stays
+longer, as that is kept by repository.
 
 VS Code's own graph of commits stays in Source Control as VS Code has it. This one is Orchbee's: its
 look and behavior come from what people ask of such tools. The extension Git Graph
@@ -36,7 +37,11 @@ works on this module reads its source.
   differs; the client drops what no reference reaches any more. A fetch into that repository is then
   read in 0.25 s and under 1 KB instead of 11 MB.
 - **Words by name.** Subjects, authors and dates are read for the rows in sight and a little beyond.
-  A commit never changes, so what was read of one is kept.
+  A commit never changes, so what was read of one is kept, for the 20,000 read last.
+- **Back where one was.** A commit's folds, chosen file and scroll places belong to that commit, and a
+  comparison's to that comparison, as do the lists of labels someone had shown whole: the 48 looked at
+  last keep theirs. The files read for the last 64 stay too, up to 50,000 of them. The changes not
+  committed are read again behind the ones last known.
 - **Finds soon, then all of them.** To find the commits that changed a file by part of its path, Git
   opens every folder each commit changed: 45 s for the 36,000 commits of one repository. So the
   search looks first at the files the checkout has, which takes about a second, and tells of those

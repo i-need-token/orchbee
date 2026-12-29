@@ -166,7 +166,7 @@ is 4 ms.
 | Its scroll frames at 22, 220 and 1,100 px                     | 2.0, 2.4 and 3.1 ms, 3.6 ms at most                                              |
 | Select All in it; a find keystroke                            | 20–31 ms to paint; 10–16 ms                                                      |
 | A refresh of it with every tenth renamed                      | One task of 106–167 ms                                                           |
-| 5,000 changes after a switch of Workspace                     | 330–374 ms to the first rows                                                     |
+| 5,000 changes of a Workspace first shown                      | 330–374 ms to the first rows                                                     |
 | Their scroll frames at 22, 220 and 1,100 px                   | 1.7, 2.4 and 2.8 ms, 4.6 ms at most                                              |
 | Their refresh with every tenth changed                        | 1.0 s to the rows, no task over 68 ms                                            |
 | 10,000 changes, the most listed                               | 0.5 s to the first rows; frames of 1.4, 2.0 and 2.6 ms                           |
@@ -196,8 +196,8 @@ is 4 ms.
   prefetch. The File Bar therefore starts hidden, and the session waits for the first display; a File
   Bar restored as docked and an overlay restored with its tabs are displays. From then on the
   Workbench holds the session the File Bar shows while the Workspace is active, for the editors and
-  Source Control's questions and notices, also while both hide, and lets it go as another Workspace
-  becomes active.
+  Source Control's questions and notices, also while both hide. As another Workspace becomes active,
+  the session stays open for what the File Bar remembers and follows nothing.
 - The File Bar follows the terminal this window focuses in the active Workspace: the one the focused
   Panel shows in the Area of Tabs the keys act on, or, while that Panel shows a file or a web page,
   the last one it followed, as long as the Workspace holds it. It keeps to it while the keys go
@@ -210,8 +210,22 @@ is 4 ms.
 - Views, tabs, terminal file links, Quick Open and Search's Files share those sessions through one
   `FileSessionRegistry`; a session opens on its first hold and closes on its last release. Quick
   Open and search editors read the Workspace's own files whichever terminal the File Bar follows.
-- The File Bar keeps the last four sessions it showed in the active Workspace open and their trees
-  listed, so going back to a recent terminal shows its tree at once; another Workspace lets them go.
+- What the File Bar showed of a Workspace's files, or of a terminal's, shows again in its first frame
+  as it was left, whichever way it went: the Explorer's tree, the Changes, the graph of commits, the
+  timeline and a search's results, with their folds, choice and scroll place. Each is read again
+  behind that, where what turns out the same is not drawn again, except a search's results, which
+  stay what the search found. `FileBarPlaces` remembers them as data and state, never as open views:
+  while nothing shows a place, it follows no stream and its machine watches no folder for it. Only
+  the roots of the four places shown last in the active Workspace stay followed.
+- Beside the place shown, the twelve shown last are remembered until the window goes, with 16 MB of
+  trees, changes and graphs together, the one shown longest ago going first. A place keeps four
+  repositories' graphs, five timelines with 500 items together, and a tree of up to 6 MB. Eight
+  searches stay, with 10,000 results together.
+- A place never shows another's rows as its own. It starts afresh once its machine changed, its
+  Workspace stands in another folder than it did, or its root moved while nothing showed it. Where a
+  terminal stands only its machine knows, unless it is the Workspace's first one, so a terminal shown
+  again after another Workspace waits until its machine says that it stands where it did: one round
+  trip, and after a second it starts afresh.
 - A Workspace's session follows the machine that holds the Workspace's files. A Workspace that
   changes machine lets go of what it loaded and was granted on the old one and lists its root on the
   new one. When a machine connects again, or the process serving its files ends while the Session
@@ -627,6 +641,11 @@ Beyond those:
   numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
   find, cancelled a cut and cleared the selection.
+- The Explorer reveals the active tab's file as another file becomes active, and not again as the
+  Explorer or its Workspace comes back to show, which leaves the person where they were. VS Code
+  reveals it each time the Explorer shows.
+- A view that reads again what it shows says so only once that takes a second, where nobody asked for
+  it.
 - Files dropped on a terminal are typed in the format of the machine that holds them. Where a Panel
   shows its Agent's conversation in the terminal's place, they join the next message there, and so do
   those Insert Path into Terminal gives, which the menus call Add to Conversation then.
