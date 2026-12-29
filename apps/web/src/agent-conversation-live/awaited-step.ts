@@ -91,7 +91,29 @@ function isPartOf(shown: ConversationFileChange, whole: ConversationFileChange):
 	);
 }
 
-/** `approval` with all of what `step` asks for, the call it is about. */
+/** The lines of a diff's hunks, whatever line of the file each says it starts at. */
+function hunkLines(diff: string): string {
+	return diff
+		.split('\n')
+		.filter((line) => !line.startsWith('@@'))
+		.join('\n');
+}
+
+/** Whether `shown`, what the Agent's screen draws of a change, is already all of `whole`. */
+function isAllOf(shown: ConversationFileChange, whole: ConversationFileChange): boolean {
+	return (
+		shown.change === whole.change &&
+		shown.diff?.kind === 'inline' &&
+		whole.diff?.kind === 'inline' &&
+		(shown.unshown ?? 0) === 0 &&
+		hunkLines(shown.diff.text) === hunkLines(whole.diff.text)
+	);
+}
+
+/**
+ * `approval` with all of what `step` asks for, the call it is about. A change its screen drew whole
+ * stays as it is, since a card whose content changes takes no answer for a moment.
+ */
 function withCall(
 	approval: ConversationApproval,
 	step: ConversationToolStep,
@@ -104,9 +126,12 @@ function withCall(
 	if (whole === undefined || (subject.kind !== 'create' && subject.kind !== 'edit')) {
 		return approval;
 	}
-	return shown === undefined || isPartOf(shown, whole)
-		? { ...approval, changes: [whole], subject: calledSubject(subject, step) }
-		: approval;
+	if (shown !== undefined && !isPartOf(shown, whole)) return approval;
+	return {
+		...approval,
+		changes: shown !== undefined && isAllOf(shown, whole) ? changes : [whole],
+		subject: calledSubject(subject, step),
+	};
 }
 
 /**

@@ -699,13 +699,12 @@ describe('a change to a file the Agent asks to make', () => {
 			'edit',
 			[added, undefined],
 		]);
-		const created = '@@ -0,0 +1,1 @@\n+more';
-		expect(
-			asked(
-				[changes(created, { change: 'created' })],
-				asks(['', '  1  +  more', ''], 'file-write'),
-			),
-		).toEqual(['create', [created, undefined]]);
+	});
+
+	it('stays as the screen drew it once that is all of it, since a card that changes takes no answer for a moment', () => {
+		const reading = asks(['', '  1  +  more', ''], 'file-write');
+		const recorded = changes('@@ -0,0 +1,1 @@\n+more', { change: 'created' });
+		expect(asked([recorded], reading)).toEqual(asked([], reading));
 	});
 });
 
