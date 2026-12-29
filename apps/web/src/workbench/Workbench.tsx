@@ -961,12 +961,12 @@ export function Workbench({
 	useWorkbenchConversationTitles(projectWorkspaceRuntime, agentConversations);
 	// A Panel whose Agent leaves shows its terminal, and the next Agent there starts as this device's,
 	// unless it goes on showing the conversation; an Agent started from its conversation's page counts
-	// as running until the Session reports it.
-	React.useEffect(() => {
+	// as running until the Session reports it. Which of the two it is shows from the first frame on.
+	React.useLayoutEffect(() => {
 		agentPanelViews.retain(
 			conversationAgents,
 			agentsComplete,
-			(provider) => conversationSessions?.outlives(provider) ?? false,
+			conversationSessions,
 			(presentationId) => projectWorkspaceRuntime.holdsPresentation(presentationId),
 		);
 		agentStarts?.retain(conversationAgents);

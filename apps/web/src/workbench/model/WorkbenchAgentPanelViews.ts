@@ -10,6 +10,16 @@ import type {
 } from '../types/workbench-agent-conversations';
 import { WorkbenchAgentPanelRecords } from './WorkbenchAgentPanelRecords';
 
+/** What says whether the conversation of an Agent that is gone goes on showing in its Panel. */
+export interface OutlivingConversations {
+	/** Whether the person had the Agent exit that is gone from this main Presentation. */
+	exitAsked(presentationId: string): boolean;
+	/** Whether the conversation of an Agent of this provider can go on showing without it. */
+	outlives(provider: WorkbenchConversationProvider): boolean;
+	/** Hears that the Agent is gone from this main Presentation, and its conversation with it. */
+	over(presentationId: string): void;
+}
+
 /** Hears that a person switched the Panel whose main Presentation this is to `view`. */
 type PanelSwitchListener = (presentationId: string, view: WorkbenchAgentPanelView) => void;
 
@@ -18,8 +28,9 @@ type PanelSwitchListener = (presentationId: string, view: WorkbenchAgentPanelVie
  * Presentation. A Panel shows first what the person last switched one to on this device, else the
  * conversation, and where nothing reads the conversation, as on another machine, the terminal; from
  * then on it keeps its own until switched, also in a window that opens anew, so switching one never
- * changes another already shown. A Panel whose Agent exited goes on showing the conversation it
- * showed, where that outlives its Agent.
+ * changes another already shown. A Panel whose Agent exited by itself goes on showing the
+ * conversation it showed, where that outlives its Agent; once the person had the Agent exit, it shows
+ * the terminal.
  */
 export class WorkbenchAgentPanelViews {
 	/** The Agents that run now, by their Panels. */
@@ -222,18 +233,22 @@ export class WorkbenchAgentPanelViews {
 
 	/**
 	 * Takes which Agents run now, `complete` once every terminal was looked at. A Panel that showed the
-	 * conversation of one that exited keeps what it shows, where that conversation `outlives` its Agent
-	 * and the Panel still `stands`. Any other whose Agent left shows its terminal, and an Agent that
-	 * starts there again shows first as this device's next one does, or as another window showed it
-	 * there where this one never saw it run. A Panel whose Agent is starting keeps its own until it runs.
+	 * conversation of one that exited by itself keeps what it shows, where that is one of
+	 * `conversations` that outlives its Agent and the Panel still `stands`. Any other whose Agent left
+	 * shows its terminal, and an Agent that starts there again shows first as this device's next one
+	 * does, or as another window showed it there where this one never saw it run. A Panel whose Agent is
+	 * starting keeps its own until it runs.
 	 */
 	retain(
 		running: ReadonlyMap<string, WorkbenchConversationAgent>,
 		complete: boolean,
-		outlives: (provider: WorkbenchConversationProvider) => boolean,
+		conversations: OutlivingConversations | undefined,
 		stands: (presentationId: string) => boolean,
 	): void {
+		const before = this.#agents;
 		this.#agents = running;
+		const outlives = (provider: WorkbenchConversationProvider): boolean =>
+			conversations?.outlives(provider) === true;
 		const waits = (presentationId: string): boolean =>
 			this.#unseen.has(presentationId) && (!complete || stands(presentationId));
 		let fell = false;
@@ -247,18 +262,16 @@ export class WorkbenchAgentPanelViews {
 			}
 		}
 		for (const [presentationId, { provider }] of this.#outlived) {
-			const unseen = this.#unseen.has(presentationId);
-			if (running.has(presentationId) || (unseen && !complete)) continue;
-			if (
-				outlives(provider) &&
-				this.leftOf(presentationId) !== undefined &&
-				stands(presentationId)
-			) {
+			if (running.has(presentationId)) continue;
+			if (this.#unseen.has(presentationId) && !complete) continue;
+			const shows = this.leftOf(presentationId) !== undefined;
+			const asked = conversations?.exitAsked(presentationId) === true;
+			if (shows && !asked && outlives(provider) && stands(presentationId)) {
 				this.#left.add(presentationId);
 			} else {
 				this.#left.delete(presentationId);
 				this.#outlived.delete(presentationId);
-				fell ||= unseen;
+				fell ||= shows;
 			}
 		}
 		const kept = (presentationId: string): boolean =>
@@ -278,7 +291,10 @@ export class WorkbenchAgentPanelViews {
 			}
 		}
 		this.#keepViews();
-		// Only such a Panel changes what it shows without the Agents that run having changed.
+		for (const presentationId of before.keys()) {
+			if (!kept(presentationId)) conversations?.over(presentationId);
+		}
+		// Such a Panel was taken to go on showing its conversation until now.
 		if (fell) this.#changed();
 	}
 

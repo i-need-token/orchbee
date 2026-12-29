@@ -44,6 +44,7 @@ import type {
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { WorkbenchAgentExit } from './WorkbenchAgentExit';
 import type { WorkbenchAgentPanelRecords } from './WorkbenchAgentPanelRecords';
+import { WorkbenchAskedExits } from './WorkbenchAskedExits';
 import { CONVERSATION_COMES_MS } from './workbench-conversation-wait';
 import {
 	WorkbenchConversationDraft,
@@ -205,6 +206,8 @@ class ConversationChunk {
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	/** The commands run in each conversation that its record leaves out, by `conversationKey`. */
 	readonly commands: Map<string, readonly LiveKeptCommand[]>;
+	/** The Agents the person had exit from their conversations, by their terminals. */
+	readonly exits: WorkbenchAskedExits;
 	/** A command that started each terminal's Agent before a conversation showed there. */
 	readonly firstCommands: Map<TerminalPresentationId, LiveFirstCommand>;
 	/** The conversations shown last, as they stood when they showed no more. */
@@ -388,6 +391,12 @@ interface ConversationPorts {
  */
 const SENDING_MS = 90_000;
 
+/**
+ * How long the conversation of an Agent that the person had exit stays as it is for its Panel to go to
+ * the terminal, as it does once the window hears that the Agent is gone.
+ */
+const LEAVES_MS = 2_000;
+
 const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, controlC: false, trust: false };
 const NO_SCREEN: LiveInterfaceReading = { kind: 'none' };
 const UNSUPPORTED: LiveActResult = { kind: 'refused', reason: 'unsupported' };
@@ -427,7 +436,8 @@ function showsInputBox(reading: LiveInterfaceReading | undefined): boolean {
  * moment. The one the window kept as it ended before shows at once, before the Session says where
  * the Agent is, and goes on as that one, or gives way to the one the Agent is in by then. Such an
  * Agent's conversation shows before its first message, which the person can send from it, and goes on
- * showing once the Agent exited, with the way to open the Agent again in it.
+ * showing once the Agent exited by itself, with the way to open the Agent again in it. That of one the
+ * person had exit ends with it: it says nothing of that before its Panel shows the terminal.
  */
 class WorkbenchConversationSession {
 	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
@@ -443,8 +453,15 @@ class WorkbenchConversationSession {
 	readonly #follow: WorkbenchAgentConversationFollow;
 	#holds = 0;
 	readonly #interfaces: WorkbenchAgentInterfaces | undefined;
+	/**
+	 * Runs out where the Panel does not leave the conversation of an Agent that the person had exit,
+	 * which is `over` for it then; null while there is none.
+	 */
+	#leaves: { over: boolean; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	readonly #listeners = new Set<() => void>();
 	readonly #memory: ConversationMemory;
+	/** Whether its Agent is gone and the conversation over with it, of which the window keeps nothing. */
+	#over = false;
 	readonly #presentationId: TerminalPresentationId;
 	#provider: WorkbenchConversationProvider;
 	#readAgain = true;
@@ -480,6 +497,7 @@ class WorkbenchConversationSession {
 			act === undefined
 				? null
 				: async (intent, known) => {
+						memory.exits.goes(presentationId, intent, this.#watch?.watch.getSnapshot() ?? null);
 						const reply = await act(presentationId, intent, known);
 						const { outcome } = reply;
 						const none = outcome.kind === 'refused' && outcome.reason === 'no-effect';
@@ -537,6 +555,7 @@ class WorkbenchConversationSession {
 
 	hold(): void {
 		this.#holds += 1;
+		this.#over = false;
 	}
 
 	/** Ends one hold; true once none is left. */
@@ -566,6 +585,11 @@ class WorkbenchConversationSession {
 		this.#provider = provider;
 		this.#watchScreen();
 		this.#refresh();
+	}
+
+	/** The Agent is gone, and its Panel shows its conversation no more. */
+	setOver(): void {
+		this.#over = true;
 	}
 
 	/** Whether the person went to the Agent's terminal from the conversation, or came back from it. */
@@ -599,13 +623,16 @@ class WorkbenchConversationSession {
 		this.#stopFollow();
 		this.#stopChunk();
 		this.#follow.close();
+		this.#endLeaving();
 		this.#endStay();
 		const act =
 			this.#toTerminal && showsInputBox(this.#watch?.watch.getSnapshot()) ? this.#act : null;
 		const draft = this.#conversation?.draft;
 		const held = this.#conversation?.live.agentDraft();
-		this.#keep();
+		if (!this.#over) this.#keep();
 		this.#endConversation();
+		// Its Agent's input box went with it.
+		if (this.#over) this.#memory.inAgentBox.delete(this.#presentationId);
 		this.#endWatch();
 		// Only now does the draft hold what the conversation gave back as it ended.
 		if (act !== null) void draft?.handOver(act, held?.text ?? null);
@@ -696,7 +723,11 @@ class WorkbenchConversationSession {
 	#readScreen(): void {
 		const watched = this.#watch;
 		if (this.#away !== null) this.#refresh();
-		else if (watched !== null) this.#conversation?.live.setInterface(watched.watch.getSnapshot());
+		else if (watched !== null) {
+			const screen = watched.watch.getSnapshot();
+			if (screen.kind === 'none' && this.#isLeaving()) return;
+			this.#conversation?.live.setInterface(screen);
+		}
 	}
 
 	#endWatch(): void {
@@ -746,6 +777,28 @@ class WorkbenchConversationSession {
 		);
 	}
 
+	/**
+	 * Whether the conversation stays as it is now that its Agent is gone, since the person had that exit
+	 * and the Panel is about to show the terminal; false once it did not for a while.
+	 */
+	#isLeaving(): boolean {
+		if (this.#shown.kind !== 'shown' || !this.#memory.exits.has(this.#presentationId)) return false;
+		this.#leaves ??= {
+			over: false,
+			timer: setTimeout(() => {
+				if (this.#leaves !== null) this.#leaves.over = true;
+				this.#readScreen();
+				this.#refresh();
+			}, LEAVES_MS),
+		};
+		return !this.#leaves.over;
+	}
+
+	#endLeaving(): void {
+		if (this.#leaves !== null) clearTimeout(this.#leaves.timer);
+		this.#leaves = null;
+	}
+
 	/** Whether the conversation to show is the one the Session names, as where none is open here yet. */
 	#showsLocated(followed: WorkbenchAgentConversationState): boolean {
 		return (
@@ -761,6 +814,8 @@ class WorkbenchConversationSession {
 		if (followed.kind === 'locating' && this.#conversation === null) return LOCATING;
 		const was = this.#away;
 		const away = this.#lookAway(followed);
+		if (away === null) this.#endLeaving();
+		else if (away === 'ended' && was === null && this.#isLeaving()) return this.#shown;
 		this.#away = away;
 		if (away !== null && !this.#showsLocated(followed)) return this.#takeAway(away, was);
 		if (followed.kind === 'locating') return this.#takeKept();
@@ -1056,6 +1111,7 @@ export class WorkbenchConversationSessions {
 		commands: new Map(),
 		drafts: new Map(),
 		endings: new Map(),
+		exits: new WorkbenchAskedExits(),
 		firstCommands: new Map(),
 		handed: new Map(),
 		inAgentBox: new Map(),
@@ -1142,9 +1198,26 @@ export class WorkbenchConversationSessions {
 		};
 	}
 
-	/** Whether the conversation of this Agent goes on showing once it exited, for it to open again. */
+	/**
+	 * Whether the conversation of this Agent can go on showing once it exited, for it to open again, as
+	 * it does unless the person had it exit.
+	 */
 	outlives(provider: WorkbenchConversationProvider): boolean {
 		return this.#ports.act !== undefined && actsOn(provider);
+	}
+
+	/** Whether the Agent that is gone from this terminal now is so because the person had it exit. */
+	exitAsked(presentationId: string): boolean {
+		return this.#memory.exits.has(presentationId);
+	}
+
+	/**
+	 * The Agent is gone from this terminal and its conversation shows no more, so the next one there
+	 * starts with nothing of it in sight.
+	 */
+	over(presentationId: string): void {
+		this.#memory.kept.forget(presentationId);
+		this.#sessions.get(presentationId)?.setOver();
 	}
 
 	/**
@@ -1191,7 +1264,7 @@ export class WorkbenchConversationSessions {
 	}
 
 	/** Drops what is kept of the conversations in terminals that do not stand any more. */
-	retain(stands: (presentationId: TerminalPresentationId) => boolean): void {
+	retain(stands: (presentationId: string) => boolean): void {
 		this.#memory.kept.retain(stands);
 	}
 

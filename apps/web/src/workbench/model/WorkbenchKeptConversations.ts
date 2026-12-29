@@ -1,5 +1,3 @@
-import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
-
 import type { LiveKeptConversation } from '../../agent-conversation-live';
 import { contentLength } from '../../agent-conversation-model';
 import type { ConversationSight } from '../../agent-conversation-view';
@@ -58,15 +56,15 @@ function fitting(
 export class WorkbenchKeptConversations {
 	/** By the terminals they are of, the one that showed last at the end, each with how long it is. */
 	readonly #kept = new Map<
-		TerminalPresentationId,
+		string,
 		{ readonly kept: KeptPanelConversation; readonly length: number }
 	>();
 	/** Which terminals stand, once the window said. */
-	#stands: (presentationId: TerminalPresentationId) => boolean = () => true;
+	#stands: (presentationId: string) => boolean = () => true;
 	/** How much text of each is to be kept. */
 	readonly text = KEPT_TEXT;
 
-	keep(presentationId: TerminalPresentationId, { sight, ...shown }: KeptPanelConversation): void {
+	keep(presentationId: string, { sight, ...shown }: KeptPanelConversation): void {
 		// A terminal that closes while its conversation shows is gone before that shows no more.
 		if (!this.#stands(presentationId)) return;
 		const contents = fitting(sight?.contents ?? new Map(), KEPT_SIGHT);
@@ -88,14 +86,19 @@ export class WorkbenchKeptConversations {
 	}
 
 	/** Takes out the conversation that a terminal's Agent showed last; null for none. */
-	take(presentationId: TerminalPresentationId): KeptPanelConversation | null {
+	take(presentationId: string): KeptPanelConversation | null {
 		const kept = this.#kept.get(presentationId)?.kept ?? null;
 		this.#kept.delete(presentationId);
 		return kept;
 	}
 
+	/** Drops the conversation of a terminal whose Agent is gone. */
+	forget(presentationId: string): void {
+		this.#kept.delete(presentationId);
+	}
+
 	/** Drops the conversations of the terminals that do not stand any more, and keeps none of theirs. */
-	retain(stands: (presentationId: TerminalPresentationId) => boolean): void {
+	retain(stands: (presentationId: string) => boolean): void {
 		this.#stands = stands;
 		for (const presentationId of this.#kept.keys()) {
 			if (!stands(presentationId)) this.#kept.delete(presentationId);

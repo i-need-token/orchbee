@@ -657,6 +657,23 @@ describe('the conversation of an Agent that exited', () => {
 		},
 	);
 
+	it('says nothing of an exit the person asked for, unless its Panel stays with it all the same', async () => {
+		const { goTo, shown } = await shownIn(located('first'));
+		const before = shown();
+		await person.act?.({ again: true, kind: 'control-c' }, []);
+		vi.useFakeTimers();
+		try {
+			goTo(EXITED, 'in the terminal');
+			expect(shown()).toBe(before);
+			expect(activity.shown).toBe('idle');
+
+			vi.advanceTimersByTime(5_000);
+			expect(activity.shown).toBe('ended');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('is named by the way on where the Panel comes to the terminal later', async () => {
 		const { act, goTo, release, show, snapshot } = await shownIn(located('first'));
 		release('as its Tab closes');

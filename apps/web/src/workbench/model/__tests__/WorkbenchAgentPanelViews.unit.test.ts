@@ -5,7 +5,7 @@ import {
 	type WorkbenchLayoutStorage,
 } from '../../../workbench-layout-storage';
 import type { WorkbenchConversationAgent } from '../../types/workbench-agent-conversations';
-import { WorkbenchAgentPanelViews } from '../WorkbenchAgentPanelViews';
+import { WorkbenchAgentPanelViews, type OutlivingConversations } from '../WorkbenchAgentPanelViews';
 
 const CHAT = '00000000000000000000000000000001';
 const SHELL = '00000000000000000000000000000002';
@@ -17,9 +17,11 @@ function runs(provider: WorkbenchConversationAgent['provider']): WorkbenchConver
 }
 
 /** Only the first Agent's conversations outlive it here, as Orchbee opens it in them again. */
-function outlives(provider: string): boolean {
-	return provider === 'antigravity';
-}
+const CONVERSATIONS: OutlivingConversations = {
+	exitAsked: () => false,
+	outlives: (provider) => provider === 'antigravity',
+	over: () => undefined,
+};
 
 /** A device whose windows open one after another, the first with three Panels that show Agents. */
 function device() {
@@ -39,7 +41,7 @@ function device() {
 			[READ_ONLY, runs('codex')],
 		]),
 		true,
-		outlives,
+		CONVERSATIONS,
 		() => true,
 	);
 	first.set(CHAT, 'conversation');
@@ -60,18 +62,18 @@ describe('what a Panel that shows an Agent shows in a window that opens anew', (
 			['codex', 'conversation'],
 		];
 		expect(shown()).toEqual(before);
-		views.retain(NONE, false, outlives, () => true);
+		views.retain(NONE, false, CONVERSATIONS, () => true);
 		expect(shown()).toEqual(before);
 	});
 
 	it('stays a conversation that outlives its Agent, and is any other again once its Agent runs', () => {
 		const { open } = device();
 		const views = open();
-		views.retain(NONE, true, outlives, () => true);
+		views.retain(NONE, true, CONVERSATIONS, () => true);
 		expect(views.leftOf(CHAT)).toEqual({ provider: 'antigravity', state: 'ended' });
 		expect(views.leftOf(READ_ONLY)).toBeUndefined();
 
-		views.retain(new Map([[READ_ONLY, runs('codex')]]), true, outlives, () => true);
+		views.retain(new Map([[READ_ONLY, runs('codex')]]), true, CONVERSATIONS, () => true);
 		expect(views.of(READ_ONLY)).toBe('conversation');
 	});
 
@@ -80,7 +82,7 @@ describe('what a Panel that shows an Agent shows in a window that opens anew', (
 		expect(open('home').leftOf(CHAT)).toBeUndefined();
 		expect(open('home').of(CHAT)).toBe('terminal');
 
-		open().retain(NONE, true, outlives, (panel) => panel !== CHAT);
+		open().retain(NONE, true, CONVERSATIONS, (panel) => panel !== CHAT);
 		expect(open().leftOf(CHAT)).toBeUndefined();
 		expect(open().leftOf(READ_ONLY)?.provider).toBe('codex');
 
@@ -94,6 +96,20 @@ describe('what a Panel that shows an Agent shows in a window that opens anew', (
 	});
 });
 
+describe('a Panel that shows a conversation, once its Agent exited', () => {
+	it('shows the terminal where the person had it exit, and a next Agent as this device does', () => {
+		const views = device().open();
+		const running = new Map([[CHAT, runs('antigravity')]]);
+		views.retain(running, true, CONVERSATIONS, () => true);
+		const over: string[] = [];
+		const asked = { ...CONVERSATIONS, exitAsked: () => true, over: (id: string) => over.push(id) };
+		views.retain(NONE, true, asked, () => true);
+		expect(views.leftOf(CHAT)).toBeUndefined();
+		expect(over).toEqual([CHAT]);
+		expect(views.of(CHAT)).toBe('terminal');
+	});
+});
+
 describe('the title of the conversation a Panel shows', () => {
 	it('stays the one the Session sent once the Agent exited, and never names another conversation', () => {
 		const views = device().open();
@@ -102,14 +118,14 @@ describe('the title of the conversation a Panel shows', () => {
 			views.records.keepConversation(CHAT, 'antigravity', conversationId);
 			views.setTitle(CHAT, firstMessage);
 		};
-		views.retain(running, true, outlives, () => true);
+		views.retain(running, true, CONVERSATIONS, () => true);
 		shows('one', 'please fix the login');
 		expect(views.titleOf(CHAT)).toBe('please fix the login');
 		views.setSentTitle(CHAT, 'Login fix');
-		views.retain(NONE, true, outlives, () => true);
+		views.retain(NONE, true, CONVERSATIONS, () => true);
 		expect(views.titleOf(CHAT)).toBe('Login fix');
 
-		views.retain(running, true, outlives, () => true);
+		views.retain(running, true, CONVERSATIONS, () => true);
 		shows('two', 'now the logout');
 		views.setSentTitle(CHAT, 'Login fix');
 		expect(views.titleOf(CHAT)).toBe('now the logout');

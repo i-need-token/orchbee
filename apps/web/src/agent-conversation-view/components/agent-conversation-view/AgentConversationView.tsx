@@ -452,9 +452,7 @@ export function AgentConversationView({
 		platform: ports.shortcutPlatform,
 	});
 	useKeysAcrossExit({
-		byKey: controlC.pressedLast,
 		focusInput,
-		frame,
 		list: listReference,
 		state: agentState,
 		touch,
