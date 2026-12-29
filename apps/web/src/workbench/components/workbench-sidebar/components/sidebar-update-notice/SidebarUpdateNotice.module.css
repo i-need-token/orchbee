@@ -9,9 +9,9 @@
 	margin: var(--ob-ref-space-2) var(--ob-ref-space-2)
 		calc(var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset));
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
-	border: var(--ob-ref-border-width-default) solid var(--ob-comp-workbench-update-border);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-notice);
 	border-radius: var(--ob-ref-radius-ui-lg);
-	background: var(--ob-comp-workbench-update-surface);
+	background: var(--ob-sys-color-surface-notice);
 	animation: sidebar-update-arrives var(--ob-sys-motion-duration-slow)
 		var(--ob-sys-motion-easing-enter);
 }

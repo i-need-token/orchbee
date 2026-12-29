@@ -4,7 +4,7 @@
 	gap: var(--ob-ref-space-3);
 	padding: var(--ob-ref-space-3) var(--ob-ref-space-2-5) var(--ob-ref-space-3) var(--ob-ref-space-4);
 	border-radius: var(--ob-ref-radius-xl);
-	background: var(--ob-sys-color-status-info-surface);
+	background: var(--ob-sys-color-surface-notice);
 }
 
 .root + .root {

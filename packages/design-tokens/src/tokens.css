@@ -1556,14 +1556,14 @@
 		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-surface-sidebar),
 		0 1px 3px 0 color-mix(in srgb, var(--ob-sys-color-surface-scrim) 10%, transparent);
 
-	/* What says at the Sidebar's foot that an update waits: the theme color over the canvas, so pale
-	   that words read on it as on a sheet, and its edge. */
-	--ob-comp-workbench-update-surface: color-mix(
+	/* The ground of what waits for the person, such as an update or a settings file to repair: the
+	   theme color over the canvas, so pale that words read on it as on a sheet, and its edge. */
+	--ob-sys-color-surface-notice: color-mix(
 		in oklab,
 		var(--ob-sys-color-action-primary) 10%,
 		var(--ob-sys-color-surface-canvas)
 	);
-	--ob-comp-workbench-update-border: color-mix(
+	--ob-sys-color-border-notice: color-mix(
 		in oklab,
 		var(--ob-sys-color-action-primary) 26%,
 		transparent
