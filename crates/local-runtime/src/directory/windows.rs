@@ -12,6 +12,9 @@
 // of Orchbee's own once the profile has defined the person's. The text clears the variable itself:
 // the startup is so close to the limit below that it holds no more than the call.
 //
+// A profile may leave the shell in strict mode, in which reading a variable that is not set is an
+// error, so what is Orchbee's own turns that off for itself.
+//
 // The start asset runs an Agent as the shell's first command when the launch sets
 // `ORCHBEE_AGENT_START` to the line [`windows_agent_start_command`] composes. It clears the
 // variable before anything runs, marks the run like a typed line, and runs the line as if it
@@ -29,7 +32,7 @@ const INITIALIZATION: &str = concat!(
 );
 /// The one of the versions up to 0.1.0-beta.38, whose terminals stay open for weeks.
 const EARLIER_INITIALIZATION: &str = concat!(
-    include_str!("windows/initialization.ps1"),
+    include_str!("windows/earlier-initialization.ps1"),
     include_str!("windows/reader.ps1"),
     include_str!("windows/start.ps1")
 );

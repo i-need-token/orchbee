@@ -1596,7 +1596,7 @@ line for a start typed at the prompt. No asset writes a profile or changes an ex
 prompt, first-command and PTY startup witnesses cover the managed path; arbitrary startup scripts
 remain outside it.
 The assets stay compact, without comments and with tab indentation, so the complete interactive
-command line fits the Host's 4096 UTF-16 process-text limit with an executable path of up to 190
+command line fits the Host's 4096 UTF-16 process-text limit with an executable path of up to 149
 characters. A longer command line is sampled as unreadable, and Agent start can no longer recognize
 the idle managed shell.
 
@@ -1606,8 +1606,9 @@ installation cannot abort the enclosing initializer. The modern adapter preserve
 command's status before marker output, and passes it to native ReadLine with the original module
 context; the legacy reader retains its original two-argument behavior.
 
-Retained-shell admission recognizes only the exact shared PowerShell startup: the current one and,
-without `commands.ps1`, the one of the versions up to 0.1.0-beta.38, whose terminals may still run.
+Retained-shell admission recognizes only the exact shared PowerShell startup: the current one and the
+one of the versions up to 0.1.0-beta.38, whose terminals may still run. That one has no
+`commands.ps1` and begins with `earlier-initialization.ps1`, which nothing else uses.
 Historical directory-only/UTF-8 argv fingerprints, arbitrary suffixes and extra argv are rejected.
 Initialization and encoded helpers consume only the owned assets.
 

@@ -413,8 +413,8 @@ requires permission to create file symbolic links. The stager checks this before
 Zig; enable Windows Developer Mode or run the staging command from an elevated terminal so Zig can
 unpack the pinned Ghostty source dependency.
 
-The build requires the repository's two `crates/local-runtime/src/directory/windows/*.ps1`
-startup assets. Tracked copy steps embed their exact concatenation, so asset-only edits change the
+The build requires the startup assets in `crates/local-runtime/src/directory/windows/`, all but
+`earlier-initialization.ps1`. Tracked copy steps embed their exact concatenation, so asset-only edits change the
 Host module. Encoded command helpers consume only the common initialization asset.
 
 Run from the repository root:
