@@ -130,3 +130,40 @@ fn an_agent_of_a_session_in_the_background_notifies_and_its_card_switches_there(
     );
     assert!(!there.open_agent(&opening));
 }
+
+/// `Enter` submits the form from every field, and on Add a Display Name it must not: the Session
+/// would be made without the display name the person asked to add.
+#[test]
+fn a_new_session_takes_a_display_name_only_from_a_person_who_adds_one() {
+    let press = |code| KeyEvent::press(code, Modifiers::NONE);
+    let named = || {
+        let mut switcher = open_switcher();
+        for code in [KeyCode::Down, KeyCode::Down, KeyCode::Enter] {
+            switcher.key(press(code));
+        }
+        switcher.paste("blog");
+        switcher
+    };
+    let request = |label: Option<&str>| {
+        Some(Request::Create {
+            name: "blog".to_owned(),
+            label: label.map(str::to_owned),
+            copy: None,
+        })
+    };
+
+    let mut without = named();
+    without.key(press(KeyCode::Enter));
+    assert_eq!(without.take_request(), request(None));
+
+    for (typed, label) in [("博客", Some("博客")), ("", None)] {
+        let mut switcher = named();
+        switcher.key(press(KeyCode::Tab));
+        assert!(!switcher.paste("lost"));
+        switcher.key(press(KeyCode::Enter));
+        assert_eq!(switcher.take_request(), None);
+        switcher.paste(typed);
+        switcher.key(press(KeyCode::Enter));
+        assert_eq!(switcher.take_request(), request(label));
+    }
+}

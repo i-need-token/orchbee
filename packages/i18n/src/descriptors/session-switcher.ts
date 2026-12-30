@@ -38,6 +38,10 @@ export const sessionSwitcherMessages = defineMessages({
 	machineUnreachable: message('session.switcher.machineUnreachable'),
 	moreActions: message('session.switcher.moreActions'),
 	new: message('session.switcher.new'),
+	newAddLabel: message(
+		'session.switcher.new.addLabel',
+		'Button in the New Session form that shows the field for the optional display name.',
+	),
 	newCopyHelp: message('session.switcher.new.copyHelp'),
 	newCopyOf: message('session.switcher.new.copyOf', 'Starting point that copies another Session.'),
 	newDefaults: message(

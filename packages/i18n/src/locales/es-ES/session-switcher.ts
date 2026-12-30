@@ -32,7 +32,6 @@ export const esESSessionSwitcherMessages = {
 	'session.switcher.new.label': 'Nombre para mostrar (opcional)',
 	'session.switcher.new.labelHelp': 'Se muestra en el selector, en cualquier idioma.',
 	'session.switcher.new.name': 'Nombre',
-	'session.switcher.new.name.characters': 'Usa solo letras, dígitos, ., _ y -.',
 	'session.switcher.new.name.dot': 'No puede empezar ni terminar con un punto.',
 	'session.switcher.new.name.required': 'Escribe un nombre.',
 	'session.switcher.new.name.reserved': '{name} es un nombre reservado en Windows; elige otro.',

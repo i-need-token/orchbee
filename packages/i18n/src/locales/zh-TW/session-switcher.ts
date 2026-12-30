@@ -29,7 +29,6 @@ export const zhTWSessionSwitcherMessages = {
 	'session.switcher.new.label': '顯示名稱（選填）',
 	'session.switcher.new.labelHelp': '切換器會顯示此名稱，可以使用中文。',
 	'session.switcher.new.name': '名稱',
-	'session.switcher.new.name.characters': '只能使用英文字母、數字、.、_ 和 -。',
 	'session.switcher.new.name.dot': '開頭或結尾不能是 .。',
 	'session.switcher.new.name.required': '請輸入名稱。',
 	'session.switcher.new.name.reserved': '{name} 是 Windows 的保留名稱，請改用其他名稱。',

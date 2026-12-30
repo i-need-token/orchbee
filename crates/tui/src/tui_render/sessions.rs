@@ -12,7 +12,7 @@ use super::controls::{
 use super::modal::{
     Dialog, DialogClass, DialogFooter, DialogRow, DialogTargets, FieldTone, ModalAction,
     NAME_FIELD_WIDTH, dialog_layout, field_value_area, modal_key_label, paint_dialog, paint_field,
-    pointer_presentation,
+    paint_modal_action, pointer_presentation,
 };
 use super::{OverlayFrame, overlay_heading, overlay_surface};
 use crate::action_projection::ActionTone;
@@ -812,11 +812,6 @@ fn paint_create(
         Some(problem) => DialogRow::Error(name_problem(problem, name, locale).into()),
         None => DialogRow::Help(Some(locale.sessions_name_help().into())),
     };
-    let label_row = if long {
-        DialogRow::Error(locale.sessions_label_too_long().into())
-    } else {
-        DialogRow::Help(Some(locale.sessions_label_help().into()))
-    };
     let from = form.copy.as_deref().map_or_else(
         || locale.sessions_defaults().to_owned(),
         |copy| {
@@ -838,14 +833,29 @@ fn paint_create(
         },
         name_row,
         DialogRow::Blank,
-        DialogRow::Label(
+    ];
+    // The display name's field, or the row its button takes until then.
+    let label_at = if form.label_shown {
+        rows.push(DialogRow::Label(
             locale.sessions_label().into(),
             form.focus == CreateField::Label,
-        ),
-        DialogRow::Field {
+        ));
+        let at = rows.len();
+        rows.push(DialogRow::Field {
             minimum: NAME_FIELD_WIDTH,
-        },
-        label_row,
+        });
+        rows.push(if long {
+            DialogRow::Error(locale.sessions_label_too_long().into())
+        } else {
+            DialogRow::Help(Some(locale.sessions_label_help().into()))
+        });
+        at
+    } else {
+        rows.push(DialogRow::Item("".into(), Role::TextPrimary));
+        rows.len() - 1
+    };
+    let from_at = rows.len() + 2;
+    rows.extend([
         DialogRow::Blank,
         DialogRow::Label(
             locale.sessions_from().into(),
@@ -859,7 +869,7 @@ fn paint_create(
                 .is_some()
                 .then(|| locale.sessions_copy_help().into()),
         ),
-    ];
+    ]);
     rows.extend(failure_row(
         form.failure,
         locale.sessions_create_failed().to_owned(),
@@ -881,7 +891,26 @@ fn paint_create(
         footer: DialogFooter::Actions(&actions),
     };
     let layout = dialog_layout(frame.area(), &dialog, theme)?;
-    let fields = [layout.row(1)?, layout.row(5)?, layout.row(9)?];
+    let name_field = layout.row(1)?;
+    let label_row = layout.row(label_at)?;
+    let from_field = layout.row(from_at)?;
+    let add = ModalAction::new(
+        locale.sessions_add_label(),
+        ActionKind::Auxiliary,
+        menu.pending.is_none(),
+    )
+    .focused(form.focus == CreateField::Label);
+    let add_rect = if form.label_shown {
+        None
+    } else {
+        let spec = add.spec(PointerPresentation::Rest);
+        Some(super::controls::action_rect(
+            frame.area(),
+            label_row,
+            spec,
+            theme,
+        )?)
+    };
     let back = target(menu, Control::Back);
     paint_dialog(
         frame,
@@ -898,24 +927,36 @@ fn paint_create(
     );
     paint_editor(
         frame,
-        fields[0],
+        name_field,
         &form.name,
         form.focus == CreateField::Name,
         theme,
     );
-    paint_editor(
-        frame,
-        fields[1],
-        &form.label,
-        form.focus == CreateField::Label,
-        theme,
-    );
+    if let Some(rect) = add_rect {
+        paint_modal_action(
+            frame,
+            label_row,
+            rect,
+            add,
+            target(menu, Control::AddLabel),
+            theme,
+            hits,
+        );
+    } else {
+        paint_editor(
+            frame,
+            label_row,
+            &form.label,
+            form.focus == CreateField::Label,
+            theme,
+        );
+    }
     // The starting point is a picker: its value and the ▾ that opens the list.
-    let value = field_value_area(fields[2], theme);
+    let value = field_value_area(from_field, theme);
     let room = usize::from(value.width.saturating_sub(2));
     paint_field(
         frame,
-        fields[2],
+        from_field,
         &truncate_display(&from, room, theme.glyphs.ellipsis),
         FieldTone::Value,
         theme,
@@ -929,7 +970,7 @@ fn paint_create(
         1,
         theme.style(Role::TextSecondary),
     );
-    record(hits, fields[2], target(menu, Control::Item(0)), true);
+    record(hits, from_field, target(menu, Control::Item(0)), true);
     Some(layout.area)
 }
 

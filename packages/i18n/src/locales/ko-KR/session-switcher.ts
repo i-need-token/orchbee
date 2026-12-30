@@ -30,7 +30,6 @@ export const koKRSessionSwitcherMessages = {
 	'session.switcher.new.label': '표시 이름(선택 사항)',
 	'session.switcher.new.labelHelp': '전환기에 표시되며, 한국어 등 모든 언어를 사용할 수 있습니다.',
 	'session.switcher.new.name': '이름',
-	'session.switcher.new.name.characters': '영문자, 숫자, ., _, -만 사용할 수 있습니다.',
 	'session.switcher.new.name.dot': '마침표(.)로 시작하거나 끝날 수 없습니다.',
 	'session.switcher.new.name.required': '이름을 입력하세요.',
 	'session.switcher.new.name.reserved':

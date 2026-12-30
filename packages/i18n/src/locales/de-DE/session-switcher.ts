@@ -33,7 +33,6 @@ export const deDESessionSwitcherMessages = {
 	'session.switcher.new.label': 'Anzeigename (optional)',
 	'session.switcher.new.labelHelp': 'Wird im Umschalter angezeigt, in jeder Sprache möglich.',
 	'session.switcher.new.name': 'Name',
-	'session.switcher.new.name.characters': 'Verwenden Sie nur Buchstaben, Ziffern, ., _ und -.',
 	'session.switcher.new.name.dot': 'Der Name darf nicht mit einem Punkt beginnen oder enden.',
 	'session.switcher.new.name.required': 'Geben Sie einen Namen ein.',
 	'session.switcher.new.name.reserved':
