@@ -45,6 +45,7 @@ fn snapshot(values: &UserSettingsValues) -> SettingsSnapshot {
             .collect(),
         set: Vec::new(),
         launch_profiles: values.launch_profiles.clone(),
+        worktree_repositories: None,
         diagnostics: Default::default(),
     }
 }

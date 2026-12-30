@@ -358,7 +358,7 @@ impl Editor {
         // About's rows hold no setting: the TUI takes what Updates asked for, and the UI opens a
         // page.
         match row {
-            Row::Version => return None,
+            Row::Version | Row::WorktreeRepository(_) => return None,
             Row::Updates => {
                 if self.about.press() {
                     self.redraw();

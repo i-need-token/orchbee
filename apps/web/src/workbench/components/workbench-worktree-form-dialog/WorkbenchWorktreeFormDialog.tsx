@@ -25,9 +25,12 @@ import {
 } from 'react';
 
 import {
+	findWorktreeRepository,
 	isSettingSet,
 	readSetting,
 	readWorktreePath,
+	readWorktreeRepositories,
+	WORKTREE_REPOSITORIES_KEY,
 	type UserSettingsControl,
 } from '../../../user-settings';
 import type {
@@ -74,13 +77,33 @@ function refusal(text: string): Refusal | null {
 	return WorktreeReferenceSchema.safeParse(text).success ? null : 'invalid';
 }
 
+/** Whether a repository may have settings of its own that this window cannot tell apart yet. */
+function mayHaveOwnSettings(
+	snapshot: SettingsSnapshot,
+	repositoryRoot: string | null,
+	own: 'base' | 'path',
+): boolean {
+	const repositories = readWorktreeRepositories(snapshot);
+	// An earlier Server names no repository, and knows no location of their own either.
+	if (repositories === null)
+		return own === 'base' && isSettingSet(snapshot, WORKTREE_REPOSITORIES_KEY);
+	return repositoryRoot === null && repositories.some((entry) => entry[own] !== undefined);
+}
+
 /**
- * What a blank Base takes. Only the Server matches a repository with the base its own settings
- * name, so the placeholder stays general while there are any.
+ * What a blank Base takes: the repository's own base, which a create there needs, else the one for
+ * every repository. The placeholder stays general until this window can tell which.
  */
-function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string {
-	if (snapshot === null || isSettingSet(snapshot, 'worktrees.repositories'))
+function defaultBase(
+	intl: IntlShape,
+	snapshot: SettingsSnapshot | null,
+	repositoryRoot: string | null,
+): string {
+	if (snapshot === null || mayHaveOwnSettings(snapshot, repositoryRoot, 'base'))
 		return intl.formatMessage(workbenchMessages.worktreeFormBaseDefault);
+	const own =
+		repositoryRoot === null ? undefined : findWorktreeRepository(snapshot, repositoryRoot)?.base;
+	if (own !== undefined) return own;
 	const base = readSetting(snapshot, 'worktrees.base');
 	return base === null
 		? 'HEAD'
@@ -90,7 +113,8 @@ function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string
 /**
  * Defaults come from the Session at creation time. Only explicit overrides leave the form. Closed,
  * Base and location sums up where the checkout starts and goes as the person types: what they
- * entered, or the default base and the folder `worktrees.path` gives this repository and branch.
+ * entered, or the default base and the folder the location rule, the repository's own or
+ * `worktrees.path`, gives this repository and branch.
  * Open, the fields show the same defaults as placeholders.
  */
 export function WorkbenchWorktreeFormDialog({
@@ -113,7 +137,10 @@ export function WorkbenchWorktreeFormDialog({
 		() => settings?.getSnapshot().snapshot ?? null,
 		() => null,
 	);
-	const pattern = readWorktreePath(snapshot);
+	const own =
+		repositoryRoot === null ? undefined : findWorktreeRepository(snapshot, repositoryRoot);
+	const everyPattern = readWorktreePath(snapshot);
+	const pattern = everyPattern === null ? null : (own?.path ?? everyPattern);
 	const [expanded, setExpanded] = useState(false);
 	const options = useRef<HTMLDetailsElement>(null);
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
@@ -131,10 +158,11 @@ export function WorkbenchWorktreeFormDialog({
 		branch: refusal(branch),
 		path: path === '' || WorkbenchDirectoryPathSchema.safeParse(path).success ? null : 'invalid',
 	};
-	// The folder `worktrees.path` gives this repository and branch, or the rule until Git names the
-	// repository.
+	// The folder the rule gives this repository and branch, or the rule until Git names the
+	// repository, unless that repository may have a rule of its own.
 	let ruleLocation: string | null = null;
-	if (pattern !== null && repositoryRoot === null) ruleLocation = pattern;
+	if (pattern !== null && snapshot !== null && repositoryRoot === null)
+		ruleLocation = mayHaveOwnSettings(snapshot, null, 'path') ? null : pattern;
 	else if (pattern !== null && repositoryRoot !== null) {
 		const named = branch !== '' && errors.branch === null;
 		ruleLocation = worktreePathExample(pattern, repositoryRoot, named ? branch : null);
@@ -142,7 +170,8 @@ export function WorkbenchWorktreeFormDialog({
 	const location = path !== '' && errors.path === null ? path : ruleLocation;
 	// The Session's rule gives this repository no folder, so creating without a path would fail.
 	const unplaceable = location === null && pattern !== null && repositoryRoot !== null;
-	const startsFrom = base !== '' && errors.base === null ? base : defaultBase(intl, snapshot);
+	const startsFromDefault = defaultBase(intl, snapshot, repositoryRoot);
+	const startsFrom = base !== '' && errors.base === null ? base : startsFromDefault;
 	const summary =
 		location === null
 			? startsFrom
@@ -308,7 +337,7 @@ export function WorkbenchWorktreeFormDialog({
 								id: baseId,
 								input: baseInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
-								placeholder: defaultBase(intl, snapshot),
+								placeholder: startsFromDefault,
 								setValue: setBase,
 								value: base,
 							})}

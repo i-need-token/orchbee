@@ -1,0 +1,17 @@
+.root {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.root output {
+	overflow-wrap: anywhere;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.root output[data-refused] {
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}

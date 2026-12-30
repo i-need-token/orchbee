@@ -10,24 +10,56 @@ fn worktree_setup_is_private_and_ambiguous_or_invalid_rules_grant_nothing() {
         "/code/example"
     };
     let rule = format!(
-        "[[worktrees.repositories]]\nroot = '{root}'\nbase = 'main'\nafter_create = ['echo sensitive-marker', 'pnpm install']\n"
+        "[[worktrees.repositories]]\nroot = '{root}'\nbase = 'main'\npath = '~/trees/{{branch}}'\nafter_create = ['echo sensitive-marker', 'pnpm install']\n"
     );
-    let read = |text: &str| parse(text, Path::new("config.toml"), &|_| None);
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    let file = Path::new(root).with_file_name("config.toml");
+    let read = |text: &str| parse(text, &file, &|key| (key == home).then(|| root.into()));
     let loaded = read(&rule);
     let [repo] = loaded.worktree_repositories.as_slice() else {
         panic!("one repository")
     };
-    assert_eq!(repo.base.as_ref().unwrap().as_str(), "main");
+    assert_eq!(repo.settings.base.as_ref().unwrap().as_str(), "main");
     assert_eq!(
-        repo.after_create.as_deref(),
+        repo.setup_line().as_deref(),
         Some("echo sensitive-marker && pnpm install")
+    );
+    // The file's spelling stays for the page that edits it; a create follows the resolved rule.
+    assert_eq!(
+        repo.settings.path.as_ref().unwrap().as_str(),
+        "~/trees/{branch}"
+    );
+    assert!(
+        repo.destination
+            .as_ref()
+            .unwrap()
+            .as_str()
+            .starts_with(&root[..2])
     );
     assert!(
         !format!("{loaded:?} {:?}", settings_snapshot(&loaded, 1)).contains("sensitive-marker")
     );
+    // A relative folder is below the settings file's own, so the reader says so and keeps the rest.
+    let read_root = |spelling: &str| {
+        let load = read(&rule.replace(&format!("'{root}'"), &format!("'{spelling}'")));
+        assert_eq!(load.worktree_repositories.len(), 1, "{spelling}");
+        load.diagnostics
+            .items()
+            .iter()
+            .map(|item| (item.field.clone(), item.reason))
+            .collect::<Vec<_>>()
+    };
+    for named in [root, "~", "~/example"] {
+        assert_eq!(read_root(named), [], "{named}");
+    }
+    assert_eq!(
+        read_root("code/example"),
+        [("worktrees.repositories[].root".into(), "relative-path")]
+    );
     for invalid in [
         format!("{rule}{rule}"),
         rule.replace("'main'", "'--help'"),
+        rule.replace("{branch}", "{user}"),
         rule.replace("'pnpm install'", "'  '"),
     ] {
         let rejected = read(&invalid);

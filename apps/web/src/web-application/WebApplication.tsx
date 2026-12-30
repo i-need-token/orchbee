@@ -379,6 +379,11 @@ export const WebApplication = React.memo(function WebApplication({
 				macosTerminalInputSettingsController={macosTerminalInputSettingsController}
 				machines={machines}
 				onRequestClose={view.closeSettings}
+				selectFolder={
+					projectFolderAcquisition === undefined
+						? undefined
+						: () => projectFolderAcquisition.selectExistingFolder()
+				}
 				terminalFeedbackSettingsController={terminalFeedbackSettingsController}
 				terminalLaunchProfileClient={terminalLaunchProfileClient}
 				terminalDefaultSettingsControl={terminalDefaultSettingsControl}

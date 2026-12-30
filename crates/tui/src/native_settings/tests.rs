@@ -43,6 +43,7 @@ fn snapshot(revision: u64, values: &UserSettingsValues, set: &[&str]) -> Setting
             .map(|key| SettingPath::parse(key).unwrap())
             .collect(),
         launch_profiles: values.launch_profiles.clone(),
+        worktree_repositories: None,
         diagnostics: Default::default(),
     }
 }
@@ -182,6 +183,7 @@ fn every_common_setting_has_one_row_with_one_place_on_the_page() {
                 &defaults,
                 catalog::Offers::default(),
                 &[],
+                None,
             ),
             None,
             true,

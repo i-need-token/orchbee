@@ -56,7 +56,14 @@ pub(super) fn entries(
     saved_machines: bool,
     locale: Locale,
 ) -> Vec<SearchEntry> {
-    let filter = Filter::of("", locale, &confirmed.values, offers, &confirmed.published);
+    let filter = Filter::of(
+        "",
+        locale,
+        &confirmed.values,
+        offers,
+        &confirmed.published,
+        None,
+    );
     let categories = Category::all(saved_machines);
     catalog(saved_machines)
         .enumerate()

@@ -7,8 +7,8 @@ use crate::one_time_hint::OneTimeHint;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use orchbee_workbench_protocol::{
-    SettingScalar, SettingsFile, SettingsOperation, SettingsPlatform, SettingsSnapshot,
-    UserSettingsValues,
+    ConfigurationDiagnosticDisposition, SettingScalar, SettingsFile, SettingsOperation,
+    SettingsPlatform, SettingsSnapshot, UserSettingsValues,
 };
 mod about;
 use about::About;
@@ -132,6 +132,10 @@ pub(crate) struct Confirmed {
     published: Vec<&'static str>,
     /// The platform of the Session's computer, whose paths an example on the page uses.
     platform: Option<SettingsPlatform>,
+    /// The repositories with Worktree settings of their own; none from a Server that does not say.
+    repositories: Option<Vec<orchbee_workbench_protocol::WorktreeRepositorySettings>>,
+    /// The reader refuses the file's list of repositories, so none of it applies.
+    repositories_refused: bool,
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
@@ -147,6 +151,21 @@ const PUBLISHED_ROWS: [&str; 10] = [
     "agents.quota_resume.enabled",
     "agents.quota_resume.prompt",
 ];
+/// Whether the reader refuses the file's list of repositories. The refusal can be among the
+/// diagnostics a snapshot has no room for, so a list that is set and came back empty then counts as
+/// refused too.
+fn repositories_refused(snapshot: &SettingsSnapshot) -> bool {
+    const KEY: &str = "worktrees.repositories";
+    let diagnostics = &snapshot.diagnostics;
+    diagnostics.items.iter().any(|item| {
+        item.field == KEY && item.disposition == ConfigurationDiagnosticDisposition::Defaulted
+    }) || (diagnostics.omitted_count > 0
+        && snapshot.set.iter().any(|key| key.as_str() == KEY)
+        && snapshot
+            .worktree_repositories
+            .as_ref()
+            .is_some_and(Vec::is_empty))
+}
 impl Confirmed {
     pub(crate) fn of(snapshot: &SettingsSnapshot) -> Self {
         let scalar = |key: &'static str| {
@@ -187,6 +206,8 @@ impl Confirmed {
                 .filter(|key| snapshot.values.keys().any(|path| path.as_str() == *key))
                 .collect(),
             platform: Some(snapshot.platform),
+            repositories: snapshot.worktree_repositories.clone(),
+            repositories_refused: repositories_refused(snapshot),
         }
     }
     fn sets(&self, key: &str) -> bool {

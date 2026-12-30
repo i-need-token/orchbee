@@ -31,6 +31,9 @@ pub enum Row {
     WorktreePath,
     /// Where a new worktree's branch starts when its create names no base (`worktrees.base`).
     WorktreeBase,
+    /// Worktrees: the repository at this place in the file's list, with what it sets; the row
+    /// shows it and edits nothing.
+    WorktreeRepository(u16),
     Reminders,
     CompletionReminders,
     CompletionThreshold,
@@ -468,6 +471,7 @@ impl Row {
                     "例如 main。没有它的仓库使用 HEAD。",
                 )
                 .key("worktrees.base", KeyControl::Text),
+            Self::WorktreeRepository(_) => row("Repository", "仓库"),
             Self::PrefixKey => row("Prefix key", "前缀键")
                 .described(
                     "Press it first, then a command key.",

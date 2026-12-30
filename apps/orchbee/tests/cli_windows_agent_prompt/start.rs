@@ -467,6 +467,7 @@ fn prompt(stream: &mut LocalStream, arguments: &str) {
                     .into(),
                     set: Vec::new(),
                     launch_profiles: UserSettingsValues::default().launch_profiles,
+                    worktree_repositories: None,
                     diagnostics: ConfigurationDiagnostics::default(),
                 }),
             },

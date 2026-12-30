@@ -1,11 +1,6 @@
-import { terminalSettingsMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Input } from '@orchbee/ui/components';
-import {
-	worktreePathExample,
-	worktreePathPatternRefusal,
-	type SettingsSnapshot,
-	type WorktreePathPatternRefusal,
-} from '@orchbee/workbench-client-protocol';
+import { worktreePathPatternRefusal } from '@orchbee/workbench-client-protocol';
 import type * as React from 'react';
 
 import {
@@ -19,32 +14,20 @@ import {
 import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSettingDraft } from '../../hooks/useSettingDraft';
 import { useUserSettings } from '../../hooks/useUserSettings';
+import type { TerminalSettingsFolderPicker } from '../../types/terminal-settings-surface';
 import { settingsFailureMessage } from '../../utils/settings-failure-message';
 import { SettingFailure } from '../setting-failure/SettingFailure';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
 import { SettingsRow } from '../settings-row/SettingsRow';
 import { WorktreeBaseSetting } from './components/worktree-base-setting/WorktreeBaseSetting';
+import { WorktreePathPreview } from './components/worktree-path-preview/WorktreePathPreview';
+import { WorktreeRepositorySettings } from './components/worktree-repository-settings/WorktreeRepositorySettings';
+import { WORKTREE_PATH_VARIABLES } from './constants/worktree-path-variables';
 import styles from './WorktreeSettings.module.css';
-
-/** The repository the example places, spelled as the Session's computer spells paths. */
-const EXAMPLE_REPOSITORIES = {
-	linux: '/home/me/code/my-app',
-	macos: '/Users/me/code/my-app',
-	windows: 'C:\\code\\my-app',
-} as const satisfies Readonly<Record<SettingsSnapshot['platform'], string>>;
-const EXAMPLE_BRANCH = 'feature/login';
-
-const REFUSAL_MESSAGES = {
-	'invalid-path': terminalSettingsMessages.pageWorktreePathInvalid,
-	'missing-branch': terminalSettingsMessages.pageWorktreePathMissingBranch,
-	'unknown-variable': terminalSettingsMessages.pageWorktreePathUnknownVariable,
-} as const satisfies Readonly<Record<WorktreePathPatternRefusal, MessageDescriptor>>;
-
-/** The variables, given to messages as values so the braces show as written. */
-const VARIABLES = { branch: '{branch}', repo: '{repo}' } as const;
 
 interface WorktreeSettingsProps {
 	readonly query: string;
+	readonly selectFolder: TerminalSettingsFolderPicker | undefined;
 	readonly userSettings: UserSettingsControl;
 }
 
@@ -52,9 +35,13 @@ interface WorktreeSettingsProps {
  * Where new worktrees go: one rule the Server fills in with each repository and branch, shown with
  * where it puts a branch of an example repository as the person types. Saving it retires the
  * earlier `worktrees.directory`, whose rule the field shows until then. Where their branches start
- * follows it.
+ * follows it, then the repositories with values of their own.
  */
-export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps): React.ReactNode {
+export function WorktreeSettings({
+	query,
+	selectFolder,
+	userSettings,
+}: WorktreeSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const state = useUserSettings(userSettings);
 	const { snapshot } = state;
@@ -67,16 +54,6 @@ export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps)
 	const label = intl.formatMessage(entry.label);
 	const draft = editor.draft;
 	const refusal = draft === '' ? null : worktreePathPatternRefusal(draft);
-	const repository = EXAMPLE_REPOSITORIES[snapshot.platform];
-	const example =
-		refusal === null
-			? worktreePathExample(draft === '' ? pattern : draft, repository, EXAMPLE_BRANCH)
-			: null;
-	let preview: string;
-	if (refusal !== null) preview = intl.formatMessage(REFUSAL_MESSAGES[refusal], VARIABLES);
-	else if (example === null)
-		preview = intl.formatMessage(terminalSettingsMessages.pageWorktreePathUnresolvable);
-	else preview = example;
 	const commit = (): void => {
 		if (readOnly || refusal !== null || draft === pattern) return;
 		// A blank field takes the default back.
@@ -89,21 +66,14 @@ export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps)
 				<SettingsRow
 					description={intl.formatMessage(
 						terminalSettingsMessages.pageWorktreePathDescription,
-						VARIABLES,
+						WORKTREE_PATH_VARIABLES,
 					)}
 					modified={isWorktreePathSet(snapshot)}
 					preview={
-						<div className={styles['example']}>
-							<span>
-								{intl.formatMessage(terminalSettingsMessages.pageWorktreePathExample, {
-									branch: EXAMPLE_BRANCH,
-									repository,
-								})}
-							</span>
-							<output data-refused={refusal !== null || example === null || undefined}>
-								{preview}
-							</output>
-						</div>
+						<WorktreePathPreview
+							pattern={draft === '' ? pattern : draft}
+							platform={snapshot.platform}
+						/>
 					}
 					query={query}
 					setting={entry}
@@ -152,6 +122,11 @@ export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps)
 				</SettingsRow>
 			</SettingsGroup>
 			<WorktreeBaseSetting query={query} userSettings={userSettings} />
+			<WorktreeRepositorySettings
+				query={query}
+				selectFolder={selectFolder}
+				userSettings={userSettings}
+			/>
 		</>
 	);
 }

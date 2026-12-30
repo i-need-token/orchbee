@@ -11,7 +11,10 @@ const read = async (name: string): Promise<unknown> =>
 			'utf8',
 		),
 	);
-it('shares key-path reads, edits and closed refusals with Rust and JSON Schema', async () => {
+it.each([
+	'workbench-settings-conformance-v1',
+	'workbench-settings-worktree-repositories-conformance-v1',
+])('shares %s with Rust and JSON Schema', async (fixture) => {
 	const entry = z.strictObject({
 		name: z.string(),
 		direction: z.enum(['request', 'response']),
@@ -19,7 +22,7 @@ it('shares key-path reads, edits and closed refusals with Rust and JSON Schema',
 	});
 	const corpus = z
 		.strictObject({ contractVersion: z.literal(1), valid: z.array(entry), invalid: z.array(entry) })
-		.parse(await read('workbench-settings-conformance-v1'));
+		.parse(await read(fixture));
 	const ajv = new Ajv2020({ strict: true, allErrors: true });
 	ajv.addFormat('orchbee-uint64', {
 		type: 'string',

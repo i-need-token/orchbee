@@ -4,6 +4,7 @@
 //! rule, which the shared conformance corpus pins for the TypeScript mirror.
 
 use crate::{WorkbenchDirectoryPath, WorkbenchDirectoryPathError, directory::is_absolute_path};
+use serde::{Deserialize, Deserializer, Serialize, de};
 
 /// Checkouts go into a folder beside the repository, one subfolder per branch.
 pub const DEFAULT_WORKTREE_PATH: &str = "../{repo}-worktrees/{branch}";
@@ -79,8 +80,16 @@ fn parts(text: &str) -> Result<Vec<Part<'_>>, WorktreePathPatternError> {
 /// An admitted `worktrees.path`: a relative path starts in the repository's folder, `~` starts
 /// in the home folder, and `{repo}` and `{branch}` stand for the repository's folder name and
 /// the branch's folder name.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[serde(transparent)]
 pub struct WorktreePathPattern(String);
+
+impl<'de> Deserialize<'de> for WorktreePathPattern {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::parse(&String::deserialize(deserializer)?)
+            .map_err(|error| de::Error::custom(error.reason()))
+    }
+}
 
 impl WorktreePathPattern {
     /// # Errors

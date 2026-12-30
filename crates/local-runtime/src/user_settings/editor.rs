@@ -37,6 +37,7 @@ use unix as platform;
 mod windows;
 #[cfg(windows)]
 use windows as platform;
+mod entries;
 
 /// How long an edit waits for another writer's lock.
 const LOCK_WAIT: Duration = Duration::from_secs(2);
@@ -547,6 +548,16 @@ fn candidate(
     let mut document = text
         .parse::<DocumentMut>()
         .map_err(|_| SettingsEditError::Io(io::ErrorKind::InvalidData))?;
+    for change in changes {
+        if let SettingChange::Set {
+            key,
+            value: toml::Value::Array(next),
+        } = change
+        {
+            let segments: Vec<&str> = key.iter().map(String::as_str).collect();
+            entries::hold_comments_below(&mut document, &segments, next.len());
+        }
+    }
     // Comments that end the file stay above a table the edit adds there, so a file that began as
     // the printed reference gains its settings below the reference.
     let trailing = document.trailing().as_str().unwrap_or_default().to_owned();
@@ -556,8 +567,15 @@ fn candidate(
     if leading.is_some() {
         document.set_trailing("");
     }
+    // Comments that stood above a list the edit removes, and end the file from then on.
+    let mut beside = String::new();
     for change in changes {
         let segments: Vec<&str> = change.key().iter().map(String::as_str).collect();
+        if matches!(change, SettingChange::Restore { .. })
+            && let Some(written) = entries::list(document.as_table(), &segments)
+        {
+            beside += &entries::comments_beside(written);
+        }
         match change {
             // A set to the default leaves the file as a restore does, so the key follows a later
             // default instead of pinning today's.
@@ -571,7 +589,24 @@ fn candidate(
                     reason: "wrong-type",
                 };
                 let pattern = find_setting(&segments).map_or("", |setting| setting.path);
-                let item = item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
+                let mut item = item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
+                if let Item::ArrayOfTables(next) = &mut item
+                    && let Some(written) = entries::list(document.as_table(), &segments)
+                {
+                    // A field this version does not know stays, unless the reader refuses the list
+                    // as it stands, perhaps for that field.
+                    let key = dotted(change.key());
+                    let ignored = !before_load.diagnostics.items().iter().any(|diagnostic| {
+                        diagnostic.field == key
+                            && diagnostic.disposition
+                                == super::SettingsDiagnosticDisposition::Defaulted
+                    });
+                    let entry = format!("{key}[]");
+                    let known = |field: &str| {
+                        !ignored || super::registry::user_config_has_child(&entry, field)
+                    };
+                    *next = entries::keep_written(written, std::mem::take(next), &known);
+                }
                 set_in(document.as_table_mut(), &segments, item, "", &mut leading)
                     .map_err(refused)?;
             }
@@ -582,6 +617,10 @@ fn candidate(
     }
     if leading.is_some() {
         document.set_trailing(trailing);
+    }
+    if !beside.is_empty() {
+        let end = document.trailing().as_str().unwrap_or_default().to_owned();
+        document.set_trailing(format!("{beside}{end}"));
     }
     let after = document.to_string();
     if after == text {

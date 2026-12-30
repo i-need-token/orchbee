@@ -215,6 +215,12 @@ pub const WORKSPACE_IDLE: &str = "workspace-idle";
 /// sends the sealed `worktreesDirectory` instead, where a Client joins a configured folder itself.
 pub const WORKTREES_PATH: &str = "worktrees-path";
 
+/// The `client-server` capability of a peer that reads each repository's Worktree settings: a
+/// Server's settings snapshots carry `worktreeRepositories`, and a Client may edit
+/// `worktrees.repositories`, whose entries then admit a `path` of their own. A Client without it
+/// reads the snapshot without them, and one whose Server lacks it shows no repository settings.
+pub const WORKTREE_REPOSITORIES: &str = "worktree-repositories";
+
 /// The `client-server` capability before a Client may send `workbench.worktree-removal-facts`,
 /// which reads what removing a Workspace's checkout would discard, and a removal's
 /// `deleteBranch`, which also deletes its branch; the Server then answers a removal that deleted
@@ -626,6 +632,7 @@ impl ConnectionKind {
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
                 WORKTREE_PROGRESS,
+                WORKTREE_REPOSITORIES,
                 WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
@@ -729,6 +736,7 @@ impl ConnectionKind {
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
                 WORKTREE_PROGRESS,
+                WORKTREE_REPOSITORIES,
                 WORKTREES_PATH,
             ]),
             Self::WorkerHost => capability_set(&[

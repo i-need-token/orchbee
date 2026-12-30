@@ -1,0 +1,68 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-4);
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.label {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.description,
+.refusal,
+.confirmation {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.refusal {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.confirmation {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.code {
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+}
+
+/* A field with its own action at its end: Select Folder…, or a command's removal. */
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+	margin-block-start: var(--ob-ref-space-2);
+}
+
+.removal {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+}
+
+/* The ghost action's icon lines up with the fields' start edge, as Back does with the title. */
+.remove {
+	margin-inline-start: calc(-1 * var(--ob-ref-space-2-5));
+}

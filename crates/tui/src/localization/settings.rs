@@ -297,6 +297,40 @@ impl Locale {
             Self::ZhCn => format!("示例：{path}（my-app 的 {branch} 分支）"),
         }
     }
+    /// What a listed repository sets for itself, in the order its create follows them.
+    pub(crate) fn settings_worktree_repository(
+        self,
+        repository: &orchbee_workbench_protocol::WorktreeRepositorySettings,
+    ) -> String {
+        let base = repository.base.as_ref().map(|base| {
+            let label = self.setting("Base", "起点");
+            format!("{label} {}", base.as_str())
+        });
+        let path = repository.path.as_ref().map(|path| {
+            let label = self.setting("Location", "位置");
+            format!("{label} {}", path.as_str())
+        });
+        let commands = match (self, repository.after_create.len()) {
+            (_, 0) => None,
+            (Self::EnUs, 1) => Some("1 setup command".to_owned()),
+            (Self::EnUs, count) => Some(format!("{count} setup commands")),
+            (Self::ZhCn, count) => Some(format!("{count} 条初始化命令")),
+        };
+        let own: Vec<String> = [base, path, commands].into_iter().flatten().collect();
+        if own.is_empty() {
+            self.setting("Uses the defaults above.", "使用上面的默认值。")
+                .to_owned()
+        } else {
+            own.join(" · ")
+        }
+    }
+    /// The file's list of repositories breaks a rule, so the reader takes none of it.
+    pub(crate) fn settings_worktree_repositories_refused(self) -> &'static str {
+        self.setting(
+            "config.toml's list has a mistake, so none of it applies.",
+            "config.toml 里的仓库列表有误，全部没有生效。",
+        )
+    }
     pub(crate) fn settings_no_color(self) -> &'static str {
         self.setting(
             "NO_COLOR: terminal colors disabled.",

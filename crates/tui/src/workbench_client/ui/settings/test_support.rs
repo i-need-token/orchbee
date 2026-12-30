@@ -68,6 +68,7 @@ pub(crate) fn settings_snapshot(revision: u64, values: &UserSettingsValues) -> S
             .collect(),
         set: Vec::new(),
         launch_profiles: values.launch_profiles.clone(),
+        worktree_repositories: None,
         diagnostics: Default::default(),
     }
 }

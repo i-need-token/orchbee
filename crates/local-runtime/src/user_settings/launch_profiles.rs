@@ -13,7 +13,7 @@ use super::{
 use orchbee_workbench_protocol::{UserLaunchCommand, UserLaunchProfiles};
 use serde_json::{Map, Value, json};
 
-const SYSTEM_DEFAULT: &str = "system-default";
+pub(super) const SYSTEM_DEFAULT: &str = "system-default";
 
 /// Whether `platform` (`windows`, `macos` or `linux`) can start `command`: a custom executable
 /// names an absolute path in that platform's form, and Windows has no login shell. The rule is

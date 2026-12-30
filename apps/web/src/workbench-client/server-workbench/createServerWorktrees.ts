@@ -15,6 +15,7 @@ import type {
 import {
 	panelPresentations,
 	parseWorkbenchRequest,
+	sameDirectorySpelling,
 	WORKBENCH_PROTOCOL_VERSION,
 	type WorkbenchPanelNode,
 	type WorkbenchResponse,
@@ -26,7 +27,6 @@ import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import { readServerCurrentDirectory } from './readServerCurrentDirectory';
 import type { ServerWorkbenchAnswer, ServerWorkbenchSession } from './ServerWorkbenchSession';
 import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
-import { sameDirectorySpelling } from './sameDirectorySpelling';
 import { worktreeDestination } from './worktreeDestination';
 
 type WorktreeSession = Pick<ServerWorkbenchSession, 'ask' | 'snapshot'>;

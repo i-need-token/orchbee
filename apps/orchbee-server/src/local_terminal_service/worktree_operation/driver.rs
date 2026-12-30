@@ -420,16 +420,21 @@ impl Driver<'_> {
             || format!("worktree/{}", self.plan.operation_id.as_str()),
             |branch| branch.as_str().to_owned(),
         );
-        // A create without a path of its own goes where the Session's `worktrees.path` puts it,
-        // resolved once from the source and kept in progress for every later step.
+        // A create without a path of its own goes where its repository's own rule puts it, else
+        // the Session's `worktrees.path`, resolved once from the source and kept in progress for
+        // every later step.
         let path = path
             .clone()
             .or_else(|| self.plan.progress.path.clone())
             .or_else(|| {
-                let pattern = self
-                    .service
-                    .configuration
-                    .with_settings(|settings| settings.worktree_destination.clone())
+                let own = self.repository.as_ref();
+                let pattern = own
+                    .and_then(|repository| repository.defaults.destination.clone())
+                    .or_else(|| {
+                        self.service
+                            .configuration
+                            .with_settings(|settings| settings.worktree_destination.clone())
+                    })
                     .unwrap_or_else(WorktreePathPattern::default_pattern);
                 pattern.resolve(&source?.repository_root, &branch).ok()
             })
@@ -439,7 +444,7 @@ impl Driver<'_> {
     /// Where a new branch starts: the base the create names, else its repository's own, else
     /// `worktrees.base`, which a repository may lack.
     fn create_base(&self, named: Option<&WorktreeReference>) -> Result<Base, Failure> {
-        let named = named.or_else(|| self.repository.as_ref()?.defaults.base.as_ref());
+        let named = named.or_else(|| self.repository.as_ref()?.defaults.settings.base.as_ref());
         if let Some(named) = named {
             return Ok(Base {
                 reference: reference(named.as_str())?,

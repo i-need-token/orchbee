@@ -396,13 +396,19 @@ theme list that is one setting carries the dot after its heading.
 No action changes a row's height. A refusal, a failed save, or an invalid shortcut appears on the
 notice line, a dismissible line that floats at the content column's foot and stays in view while the
 page scrolls; it is the Desktop counterpart of the TUI's Settings status line. A launch profile's
-editor and an Agent's diagnosis open as a child page that replaces the category's content under a
+editor, a repository's Worktree settings and an Agent's diagnosis open as a child page that replaces the category's content under a
 Back action; Escape goes back first, and going back restores the list's scroll offset and focus.
 Every finite choice but the themes and the theme color, which are chosen by sight, is
 the shared Select from `@orchbee/ui`: a filled trigger whose list opens below it, end-aligned, with a
 check on the chosen entry. Every change applies at once; the
 page has no Save, Discard, or footer. Shell-profile edits save on the editor's Done, because the
-Session's catalog mutation is a separate transaction.
+Session's catalog mutation is a separate transaction. A repository's Worktree settings save the same
+way, since the settings file admits the list of repositories whole or not at all: Done or Back
+writes the draft, a draft that cannot be saved stays and says why, and Back once more drops it. A
+list the reader refuses is not edited, because the snapshot does not hold what saving would drop; one
+that is set and came back empty counts as refused while the snapshot leaves diagnostics out. A folder
+is a full path or starts with `~`. The
+Repositories group appears only where the Session's settings snapshot names repositories.
 
 ## Settings information architecture and capability admission
 
@@ -414,6 +420,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Appearance    | App appearance; Terminal colors, with custom text and background colors; Terminal text |
 | Themes        | Theme color; Light theme; Dark theme                                                   |
 | Terminal      | Selection and keys; Output: terminal history; After a restart; Launch profiles         |
+| Worktrees     | Location; Base; Repositories, each with its folder, base, location and setup commands  |
 | File Bar      | Layout: position; Explorer: confirmations; Source Control: Git questions and warnings  |
 | Notifications | When to notify; Sound and delivery                                                     |
 | Keyboard      | Window and panel shortcuts                                                             |
@@ -573,7 +580,8 @@ to compatibility form and lower case, and a row matches when every term appears 
 name in the other application language, one of its reviewed aliases, or its description. Aliases
 ship in both languages and never show. A row draws what a term matched in the link color, and a
 name in the other language that a term matched follows the row's own name. A row of the person's
-own, such as a launch profile, has only the name it shows. A non-empty
+own, such as a launch profile, has only the name it shows; the repositories with Worktree settings
+are found together as the one setting they are, never by a folder a person entered. A non-empty
 query replaces the selected category with every available category's matching rows, grouped under
 their category names in navigation order, and each match keeps its working control. A long list's
 own filter box hides while the page is searched. Zero matches show a plain-words empty state.
