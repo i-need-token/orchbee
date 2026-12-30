@@ -183,6 +183,11 @@ export type FileTabsEvent =
 			 */
 			readonly area?: string | undefined;
 			readonly before?: string | null | undefined;
+			/**
+			 * The tab whose Panel the file stands right of, in its Tab, where both show in Panels; absent
+			 * for a tab of its own.
+			 */
+			readonly beside?: string | undefined;
 			/** The editor a new tab shows its file in; absent for the one the file's name opens in. */
 			readonly editor?: FileTabChosenEditor | undefined;
 			readonly input: FileTabInput;

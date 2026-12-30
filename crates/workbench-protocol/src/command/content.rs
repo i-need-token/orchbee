@@ -89,6 +89,15 @@ pub enum WorkbenchFileOpenDestination {
         )]
         index: Option<WorkbenchTabInsertIndex>,
     },
+    /// A new Panel on the `direction` side of the Panel `panel_id` of the Tab `tab_id`, in an Area of
+    /// Tabs of the Workspace, docked or floating. Sent only to a Server that lists
+    /// `file-content-split`.
+    Split {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        direction: WorkbenchPanelSplitDirection,
+    },
     /// A new Tab at the end of the Workspace's floating window, which opens for it when there is
     /// none.
     Float {},

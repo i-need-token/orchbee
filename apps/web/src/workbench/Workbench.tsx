@@ -587,6 +587,7 @@ export function Workbench({
 	const fileBarView = useFileBarView({
 		actionRuntime,
 		areaCommands: authority.areaCommands === true,
+		changeAreas: authority.changeAreas,
 		closeContent: view.authority.close,
 		openFileContent: authority.openFileContent,
 		updateFileContent: authority.updateFileContent,

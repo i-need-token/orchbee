@@ -1,0 +1,240 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "file-open-split-right",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-above",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "above"
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "file-open-split-without-area",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-without-tab",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-without-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-null-panel",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": null,
+						"direction": "right"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-without-direction",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-unknown-direction",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "beside"
+					}
+				}
+			}
+		},
+		{
+			"name": "file-open-split-with-index",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "content.file.open",
+					"workspaceId": "00000000000000000000000000000003",
+					"machine": "local",
+					"label": "Preview notes.md",
+					"editor": "{\"input\":{\"kind\":\"markdown-preview\",\"locked\":false,\"resource\":{\"key\":\"/work/notes.md\",\"path\":\"/work/notes.md\"}},\"v\":1}",
+					"path": "/work/notes.md",
+					"destination": {
+						"kind": "split",
+						"terminalContextId": "00000000000000000000000000000004",
+						"tabId": "00000000000000000000000000000005",
+						"panelId": "00000000000000000000000000000006",
+						"direction": "right",
+						"index": 1
+					}
+				}
+			}
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

@@ -45,9 +45,8 @@ const OPEN_TO_SIDE: readonly FileTabTitleItem[] = [
 ];
 
 /**
- * VS Code's Markdown commands on an editor of Markdown text: its file's preview in a tab of its own,
- * which the overlay's one row of tabs holds to the side as well, and the preview in the text's place. It
- * draws nothing.
+ * VS Code's Markdown commands on an editor of Markdown text: its file's preview in a tab of its own or
+ * in a Panel beside the text's, and the preview in the text's place. It draws nothing.
  */
 export function FileTabMarkdown({
 	contents,
@@ -59,7 +58,7 @@ export function FileTabMarkdown({
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const markdown = useFileTabIsMarkdown(document);
-	const open =
+	const opening = (toSide: boolean): (() => void) | undefined =>
 		!markdown || resource === null
 			? undefined
 			: (): void => {
@@ -73,6 +72,7 @@ export function FileTabMarkdown({
 								from: tabId,
 								markdownPreview: { kind: 'markdown-preview', locked: false, resource },
 								preview: false,
+								toSide,
 								workspaceId,
 							},
 							invocation,
@@ -87,8 +87,8 @@ export function FileTabMarkdown({
 					focusRequest.ask();
 				};
 	useFileTabMarkdownActions({
-		openPreview: open,
-		openPreviewToSide: open,
+		openPreview: opening(false),
+		openPreviewToSide: opening(true),
 		reopenAsPreview: reopen,
 	});
 	useFileTabViews('markdown', reopen === undefined ? null : 'code', () => reopen?.());
