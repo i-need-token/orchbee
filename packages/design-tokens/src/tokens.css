@@ -1730,10 +1730,14 @@
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 8%, var(--ob-sys-color-surface-canvas))
 	);
 
-	/* The gauges of an Agent's allowances have its color, set where they stand. Use that runs ahead of
-	   its time, and the mark of an allowance that comes to its end, look the same on all of them. */
-	--ob-comp-limit-hue: var(--ob-sys-color-text-muted);
+	/* The gauges of allowances are one blue, whichever Agent they belong to and whatever the theme. Only
+	   use that runs ahead of its time, and an allowance that comes to its end, stand out from it. */
+	--ob-comp-limit-hue: light-dark(
+		var(--ob-ref-color-data-blue-on-light),
+		var(--ob-ref-color-data-blue)
+	);
 	--ob-comp-limit-share: 0%;
+	--ob-comp-limit-opacity-rest: var(--ob-ref-opacity-50);
 	--ob-comp-limit-ahead: light-dark(var(--ob-ref-color-amber-500), var(--ob-ref-color-amber-400));
 	--ob-comp-limit-scarce: var(--ob-sys-color-status-agent-error);
 }

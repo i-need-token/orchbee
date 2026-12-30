@@ -114,7 +114,6 @@ export function QuotaList({
 	};
 	const meter = (account: UsageAccount, name: string, window: 'long' | 'short') => (
 		<QuotaMeter
-			agent={account.agent}
 			label={intl.formatMessage(usagePageMessages.quotaShow, { account: name })}
 			now={now}
 			shown={shown?.account === account.key && shown.window === window}

@@ -173,7 +173,7 @@ export function AccountLimits({
 												})}
 									</span>
 									<span className={styles['share']}>{formatShare(intl, used)}</span>
-									<LimitMeter agent={agent} now={now} window={window} />
+									<LimitMeter now={now} window={window} />
 									{end === null ? null : (
 										<span className={styles['pace']}>
 											{intl.formatMessage(workbenchMessages.limitsPace, {

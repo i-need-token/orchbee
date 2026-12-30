@@ -119,7 +119,7 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 								/>
 							}
 						>
-							<LimitRing agent={account.agent} now={now} windows={account.parts[0]?.windows ?? []}>
+							<LimitRing now={now} windows={account.parts[0]?.windows ?? []}>
 								<AgentProviderIcon
 									agents={[account.agent]}
 									gradientPrefix={`${gradientPrefix}-${account.agent}`}
@@ -145,10 +145,16 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 				{shown.length > 0 ? null : (
 					<PopoverTrigger
 						render={
-							<button aria-label={all} className={styles['tile']} title={all} type='button' />
+							<button
+								aria-label={all}
+								className={styles['tile']}
+								data-empty=''
+								title={all}
+								type='button'
+							/>
 						}
 					>
-						<LimitRing agent={null} now={now} windows={[]}>
+						<LimitRing now={now} windows={[]}>
 							<ProductIcon name='ellipsis' />
 						</LimitRing>
 					</PopoverTrigger>

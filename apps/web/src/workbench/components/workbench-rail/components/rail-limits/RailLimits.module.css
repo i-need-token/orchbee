@@ -26,6 +26,10 @@
 	cursor: default;
 }
 
+.tile[data-empty] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
 .tile:hover,
 .tile[data-popup-open] {
 	background: var(--ob-sys-color-surface-hovered);

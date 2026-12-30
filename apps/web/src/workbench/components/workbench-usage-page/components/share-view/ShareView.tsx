@@ -132,7 +132,7 @@ export function ShareView<Split extends string>({
 						<span className={styles['line']} data-hue={picture.lineHue} />
 						<span className={styles['edge']} />
 						<span className={styles['scarce']} />
-						<GaugeInks agents={agents} />
+						<GaugeInks />
 						{picture.colors.map(({ hue, part, step }) => (
 							<span
 								key={part}

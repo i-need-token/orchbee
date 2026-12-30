@@ -109,6 +109,7 @@ export const designTokenNames = [
 	'--ob-comp-lasting-element-inline-size',
 	'--ob-comp-limit-ahead',
 	'--ob-comp-limit-hue',
+	'--ob-comp-limit-opacity-rest',
 	'--ob-comp-limit-scarce',
 	'--ob-comp-limit-share',
 	'--ob-comp-machine-color',

@@ -168,7 +168,7 @@ function drawAccount(
 		if (window === null) continue;
 		context.save();
 		context.translate(from + place * (each + COLUMN_GAP), 0);
-		drawMeter(context, write, window, measures, each, inks, inks.gauges.get(agent));
+		drawMeter(context, write, window, measures, each, inks);
 		context.restore();
 	}
 }
@@ -180,7 +180,6 @@ function drawMeter(
 	{ label, meter, reset: below, share: large, thick, words }: Measures,
 	width: number,
 	inks: PictureInks,
-	tones: ReadonlyMap<string, string> | undefined,
 ): void {
 	const quiet = { color: inks.muted, size: label };
 	write(name, 0, words, quiet);
@@ -195,7 +194,7 @@ function drawMeter(
 	const most = marked ? width - thick * (1 + CLEAR) : width;
 	for (const { to, tone } of layers) {
 		const length = tone === 'mark' ? thick : Math.max(thick, to * width);
-		context.fillStyle = tones?.get(tone) ?? inks.muted;
+		context.fillStyle = inks.gauges.get(tone) ?? inks.muted;
 		context.beginPath();
 		context.roundRect(
 			tone === 'mark' ? width - thick : 0,
@@ -222,7 +221,7 @@ function drawKeys(
 		['used', used],
 		['time', time],
 	] as const) {
-		context.fillStyle = inks.gauges.get('')?.get(tone) ?? inks.muted;
+		context.fillStyle = inks.gauges.get(tone) ?? inks.muted;
 		context.beginPath();
 		context.roundRect(x, middle - KEYS.high / 2, KEYS.wide, KEYS.high, KEYS.high / 2);
 		context.fill();

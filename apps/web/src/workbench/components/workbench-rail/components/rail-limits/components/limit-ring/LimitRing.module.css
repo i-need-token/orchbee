@@ -11,6 +11,7 @@
 	height: 100%;
 	fill: none;
 	stroke-linecap: round;
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 .tone {
@@ -29,4 +30,14 @@
 .middle > svg {
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
+}
+
+/* At rest a ring stays behind the rail's doors, however full it is. Where a person points at it, it is
+   as strong as the meters in its card. */
+button:not(:hover, :focus-visible, [data-popup-open]) > .root > svg {
+	opacity: var(--ob-comp-limit-opacity-rest);
+}
+
+button:not(:hover, :focus-visible, [data-popup-open]) > .root > .middle {
+	opacity: var(--ob-sys-opacity-muted);
 }

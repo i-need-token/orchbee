@@ -5,8 +5,8 @@ export interface PictureInks {
 	/** What parts the product's mark from the ground. */
 	readonly edge: string;
 	readonly font: string;
-	/** The tones of each Agent's gauges by their names, and under no name those of a legend. */
-	readonly gauges: ReadonlyMap<string, ReadonlyMap<string, string>>;
+	/** The tones of a gauge by their names. */
+	readonly gauges: ReadonlyMap<string, string>;
 	readonly ground: string;
 	readonly line: string;
 	readonly muted: string;

@@ -1,13 +1,10 @@
 import type * as React from 'react';
 
-import { limitHue } from '../../../../../limit-meter/utils/limitHue';
 import { limitLayers } from '../../../../../limit-meter/utils/limitLayers';
 import type { UsageWindow } from '../../../../../workbench-usage-page/model/usageAccounts';
 import styles from './LimitRing.module.css';
 
 interface LimitRingProps {
-	/** Whose account it is, which has its color. */
-	readonly agent: string | null;
 	/** What stands in the middle. */
 	readonly children: React.ReactNode;
 	/** The minute it is on the person's clock. */
@@ -57,7 +54,7 @@ function arc({ from, to }: Gauge, start: number, end: number): string {
  * one its right half, both filled from the bottom, so that their levels compare. One alone goes all
  * the way round.
  */
-export function LimitRing({ agent, children, now, windows }: LimitRingProps): React.ReactNode {
+export function LimitRing({ children, now, windows }: LimitRingProps): React.ReactNode {
 	const [short = UNKNOWN, long] = [windows[0], windows.length > 1 ? windows.at(-1) : undefined];
 	const gauges =
 		long === undefined
@@ -67,14 +64,7 @@ export function LimitRing({ agent, children, now, windows }: LimitRingProps): Re
 					{ gauge: RIGHT, window: long },
 				];
 	return (
-		<span
-			className={styles['root']}
-			style={
-				{
-					'--ob-comp-limit-hue': agent === null ? undefined : limitHue(agent),
-				} satisfies React.CSSProperties
-			}
-		>
+		<span className={styles['root']}>
 			<svg aria-hidden='true' strokeWidth={THICK} viewBox={`0 0 ${SIZE} ${SIZE}`}>
 				{gauges.flatMap(({ gauge, window }) => {
 					const [layers, pixel] = [limitLayers(window, now), pixelOf(gauge)];

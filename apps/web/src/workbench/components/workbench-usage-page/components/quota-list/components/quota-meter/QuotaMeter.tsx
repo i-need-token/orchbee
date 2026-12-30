@@ -9,8 +9,6 @@ import { formatShare } from '../../../../utils/usage-format';
 import styles from './QuotaMeter.module.css';
 
 interface QuotaMeterProps {
-	/** Whose allowance it is. */
-	readonly agent: string;
 	/** What a press does. */
 	readonly label: string;
 	/** The minute it is on the person's clock. */
@@ -27,7 +25,6 @@ const NOTHING = '–';
 
 /** The cells of one allowance: how much of it and of its time is gone, and when it starts again. */
 export function QuotaMeter({
-	agent,
 	label,
 	now,
 	onShow,
@@ -47,7 +44,7 @@ export function QuotaMeter({
 	const said = (
 		<>
 			<span className={styles['level']}>
-				<LimitMeter agent={agent} now={now} window={window} />
+				<LimitMeter now={now} window={window} />
 			</span>
 			<span className={styles['share']}>{share}</span>
 			<span className={styles['reset']}>

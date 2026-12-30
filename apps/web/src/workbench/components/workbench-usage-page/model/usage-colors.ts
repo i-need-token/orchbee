@@ -78,7 +78,7 @@ export function plainColor(place: number, part: number = place): UsageColor {
 }
 
 /** The color of an Agent, by its key. */
-export function agentHue(agent: string): UsageHue {
+function agentHue(agent: string): UsageHue {
 	return HUE_OF_AGENT.get(agent) ?? 'unknown';
 }
 
