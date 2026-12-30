@@ -8,15 +8,21 @@ import {
 	type WorkbenchLayoutStorage,
 	type WorkbenchShownLimits,
 } from '../../workbench-layout-storage';
+import { readSetting, type UserSettingsControl } from '../../user-settings';
 import { WorkbenchLimitsWatch } from '../model/WorkbenchLimitsWatch';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type { WorkbenchLimitsView } from '../types/workbench-limits';
 import type { WorkbenchUsage } from '../types/workbench-usage';
+import { limitsAgents } from '../utils/limitsAgents';
 
 interface UseWorkbenchLimitsOptions {
 	/** The Agents, whose turns are what moves their accounts' limits. */
 	readonly agents: WorkbenchAgentSource | undefined;
+	/** The machine a terminal runs on, by its Presentation ID. */
+	readonly machineOf: (presentationId: string) => string;
 	readonly onOpenUsage: () => void;
+	/** Hold whether an Agent is to say the limits without a press. */
+	readonly settings: UserSettingsControl | undefined;
 	/** Where the device keeps which accounts the rail shows. */
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	/** Absent where the Session does not ask its machines. */
@@ -29,7 +35,9 @@ interface UseWorkbenchLimitsOptions {
  */
 export function useWorkbenchLimits({
 	agents,
+	machineOf,
 	onOpenUsage,
+	settings,
 	storage,
 	usage,
 }: UseWorkbenchLimitsOptions): WorkbenchLimitsView | undefined {
@@ -37,27 +45,31 @@ export function useWorkbenchLimits({
 		() => (usage === undefined ? undefined : new WorkbenchLimitsWatch(usage)),
 		[usage],
 	);
+	const [choice, setChoice] = React.useState(() => readWorkbenchShownLimits(storage));
+	const hear = useMemoizedFn((): void => {
+		const now = limitsAgents(agents?.getSnapshot().presentations ?? new Map(), machineOf);
+		const reads = readSetting(settings?.getSnapshot().snapshot ?? null, 'agents.plan_limits');
+		// No Agent is asked for what the person does not want to see.
+		limits?.hear(reads === false || choice.off ? { ...now, codex: new Map() } : now);
+	});
 	React.useEffect(() => {
 		if (limits === undefined) return undefined;
 		const follow = (): void => limits.show(document.visibilityState === 'visible');
-		const working = (): boolean =>
-			[...(agents?.getSnapshot().presentations.values() ?? [])].some(
-				({ state }) => state === 'working',
-			);
-		const hear = (): void => limits.hear(working());
 		follow();
 		hear();
 		const ignore = agents?.subscribe(hear);
+		const forget = settings?.subscribe(hear);
 		document.addEventListener('visibilitychange', follow);
 		window.addEventListener('focus', hear);
 		return () => {
 			ignore?.();
+			forget?.();
 			document.removeEventListener('visibilitychange', follow);
 			window.removeEventListener('focus', hear);
 			limits.show(false);
 		};
-	}, [agents, limits]);
-	const [choice, setChoice] = React.useState(() => readWorkbenchShownLimits(storage));
+	}, [agents, hear, limits, settings]);
+	React.useEffect(hear, [choice.off, hear]);
 	React.useEffect(() => followWorkbenchShownLimits(storage, setChoice), [storage]);
 	const onChoose = useMemoizedFn((next: WorkbenchShownLimits) => {
 		setChoice(next);

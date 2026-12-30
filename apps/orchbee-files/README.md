@@ -155,14 +155,14 @@ The Server asks for a report while a Client shows a usage page, and nothing here
 before the first ask. [`orchbee-agent-records`](../../crates/agent-records/README.md#what-the-answers-used)
 finds what each answer used; this service adds it up, prices it and keeps the sums.
 
-**Nothing leaves the machine to learn a number, unless a person asks for it.** Every token and every
-limit comes from a file an Agent wrote here. The owner's condition (2026-12-23) is that nobody may
-lose an account because Orchbee looked at a quota. Accounts were lost to programs that used an
-Agent's sign-in outside of that Agent, and Google asks companion programs not to poll even through
-its own command. So by itself this service asks no provider and starts no Agent, and it never opens a
-file with credentials or Claude Code's `.claude.json`, which can hold an API key beside its copy of
-the limits. A limit an Agent does not write down is therefore missing until a person has the Agent
-ask.
+**Nothing leaves the machine to learn a number, unless an Agent of the person's is had to ask for
+it.** Every token and every limit comes from a file an Agent wrote here. The owner's condition
+(2026-12-23) is that nobody may lose an account because Orchbee looked at a quota. Accounts were lost
+to programs that used an Agent's sign-in outside of that Agent, and Google asks companion programs
+not to poll even through its own command. So by itself this service asks no provider and starts no
+Agent, and it never opens a file with credentials or Claude Code's `.claude.json`, which can hold an
+API key beside its copy of the limits. A limit an Agent does not write down is therefore missing until
+the Agent is had to ask.
 
 **An account is what the records say, not a folder.** Claude Code writes into a conversation whose
 sign-in asks, and does so again at every turn, so one folder can hold two accounts and one account
@@ -197,16 +197,27 @@ ten minutes a lower share of the same window does not count; in one account's re
 taken back 35 points. A window that started again since is left out: how much of it is used nobody
 said.
 
-**A press has the Agent ask.** Claude Code and Antigravity each have a command that asks their
+**A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks their
 provider how much the account may still use, the limits of single models included. A person's press
-runs it once, for the account the Agent is signed in to in that folder, and nothing else ever starts
-it. It is the person's own program, typed into their own shell, so that it goes the way their Agent
-goes. Claude Code is first asked how it is signed in, which it knows by itself, so a press where
-there is no plan to ask about costs no request. A folder of an Agent has one run at a time and some
-minutes between two, noted in `internal/usage/` for every Session of the root. A version of the
-Agent whose short runs could lose the sign-in or go on with a conversation of the person's is not
-asked, and a run that takes long is not stopped but finishes unseen. Its answer does not say whose it
-is; where a folder has several accounts, the end of the week tells.
+runs it once, for the account the Agent is signed in to in that folder. It is the person's own
+program, typed into their own shell, so that it goes the way their Agent goes. No model is asked, so
+it uses nothing of the plan. Claude Code is first asked how it is signed in, which it knows by itself,
+so a press where there is no plan to ask about costs no request. A folder of an Agent has one run at
+a time and some time between two, noted in `internal/usage/` for every Session of the root. A version
+of the Agent whose short runs could lose the sign-in or go on with a conversation of the person's is
+not asked, and a run that takes long is not stopped but finishes unseen. Its answer does not say whose
+it is; where a folder has several accounts, the end of the week tells.
+
+**An open Codex is asked without a press once it was told nothing new for ten minutes.** Its records
+know nothing of an account that is in use on another device. The owner's rule (2026-12-29) is that the
+word that came with an answer here counts while it is recent, that no Agent is asked while the person
+has none open, and that a question uses no tokens. A Client with limits in sight keeps that rule
+(`WorkbenchLimitsWatch`), and does so for Codex alone, whose own window asks its provider once a
+minute. Ten minutes also keep the question clear of a Codex that is just starting and may be renewing
+the sign-in both use. What is asked is `codex app-server`, which answers another program over its
+input: it begins no thread, ends with its input, and drops an answer it has not given by then, so the
+input stays open until the answer is there. Its greeting tells its version, so it is not run for that
+first.
 
 **The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
 added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the

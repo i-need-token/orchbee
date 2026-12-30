@@ -5,7 +5,7 @@
 	},
 	"plan-limits": {
 		"title": "Your plans' limits at a glance",
-		"text": "Each account has a ring in the narrow bar: the left half is its 5-hour limit, the right half its weekly one, and the paler part shows how far the time has come. Point at a ring for the rest, such as the limits of single models. The numbers come from the Agents themselves; **Refresh** runs an Agent's own usage command once."
+		"text": "Each account has a ring in the narrow bar: the left half is its 5-hour limit, the right half its weekly one, and the paler part shows how far the time has come. Point at a ring for the rest, such as the limits of single models. The numbers come from the Agents themselves: **Refresh** has one ask, and an open Codex that was told nothing new for a while is asked by itself. Neither uses tokens."
 	},
 	"machine-conversations": {
 		"title": "Conversations on your other machines",
