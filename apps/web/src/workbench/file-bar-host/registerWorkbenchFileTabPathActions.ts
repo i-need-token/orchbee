@@ -72,7 +72,9 @@ function namedFile(tab: FileTab | undefined): FileResource | null {
  * Workspace's overlay: the one its menu is for, or the active one. A menu's Copy Path copies the files
  * of the tabs selected with its tab too, one to a line. The paths below the root of the tab's files,
  * the Workspace's or its terminal's, as it is when they run, are relative to it; a file outside it
- * keeps its whole path and is not in the Explorer, where VS Code reveals nothing either.
+ * keeps its whole path and is not in the Explorer, where VS Code reveals nothing either. That root
+ * moves as a shell changes directory, so a Panel's title, which stays, names the folder it says its
+ * file is in, and its copy starts there.
  */
 export function registerWorkbenchFileTabPathActions({
 	clipboard,
@@ -163,11 +165,15 @@ export function registerWorkbenchFileTabPathActions({
 						const read = await snapshot(tab(input), context.signal);
 						if (read === null) return ROOT_UNAVAILABLE;
 						const { root, rules } = read;
+						const folder = input?.folder;
 						return copy(
 							context,
-							root.state === 'none'
-								? paths
-								: paths.map((path) => relativeFilePath(path, root.path, rules)),
+							paths.map((path) => {
+								if (folder !== undefined && isFilePathWithin(path, folder, rules)) {
+									return relativeFilePath(path, folder, rules);
+								}
+								return root.state === 'none' ? path : relativeFilePath(path, root.path, rules);
+							}),
 						);
 					},
 				},

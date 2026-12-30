@@ -11,6 +11,7 @@ import {
 } from '../../../floating-frame';
 import { useTabRowShare } from '../../hooks/useTabRowShare';
 import type { WorkbenchFloatingDockCommand } from '../../hooks/useWorkbenchAreaLayout';
+import type { WorkbenchMoves } from '../../hooks/useWorkbenchMoves';
 import type {
 	WorkbenchFloatingWindowFront,
 	WorkbenchFloatingWindows,
@@ -66,6 +67,8 @@ interface WorkbenchFloatingWindowProps {
 	/** Where the text of a terminal picture-in-picture shows ends, where this window reads that. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	readonly layout: WorkbenchFloatingFrameLayout;
+	/** Moves a Tab of the window out into a docked row; absent where the authority moves none. */
+	readonly moveTabOut: WorkbenchMoves['tabOutOfWindow'] | undefined;
 	/** Draws what this Client's own views show into the window's places, and file Panels' contents. */
 	readonly renderOwnViews: (place: {
 		readonly front: WorkbenchFloatingWindowFront;
@@ -153,6 +156,7 @@ export function WorkbenchFloatingWindow({
 	keysInFileBar,
 	lastLines,
 	layout,
+	moveTabOut,
 	previewTabs,
 	renderOwnViews,
 	renderPanels,
@@ -280,6 +284,12 @@ export function WorkbenchFloatingWindow({
 		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		if (target.closest(ROW_PART) === null) toggleFullSize();
 	});
+	// A layout that takes the window's Tabs into its own row has the Tab in front there with them.
+	const shownTabId = summary?.tabId ?? null;
+	const tabOut =
+		!areaInFront || shownTabId === null || dock?.asOwnArea !== true
+			? undefined
+			: (moveTabOut?.(context.terminalContextId, shownTabId) ?? undefined);
 	return (
 		<>
 			<FloatingFrame
@@ -361,6 +371,7 @@ export function WorkbenchFloatingWindow({
 								? { label: dock.label, run: () => dock.run('button') }
 								: undefined
 						}
+						dockTab={tabOut}
 						full={mode.tier === 'full'}
 						onToggleFull={toggleFullSize}
 						toggleFullShortcut={toggleFull}

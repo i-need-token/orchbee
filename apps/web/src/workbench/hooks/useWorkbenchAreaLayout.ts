@@ -26,6 +26,8 @@ import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** The floating window's move into the layout, as its button and its menu run it. */
 export interface WorkbenchFloatingDockCommand {
+	/** Whether the Tabs become an Area of their own there, rather than Tabs of the layout's Area. */
+	readonly asOwnArea: boolean;
 	readonly label: string;
 	readonly run: (source: Extract<ActionInvocationSource, 'button' | 'menu'>) => void;
 }
@@ -190,11 +192,12 @@ export function useWorkbenchAreaLayout({
 		(terminalContextId: string): WorkbenchFloatingDockCommand | null => {
 			const workspace = holderOf(terminalContextId);
 			if (!serves || workspace === undefined) return null;
-			const { place } = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
+			const { kind, place } = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
 				floatedAreas,
 				showsOneArea: showsOneArea(),
 			});
 			return {
+				asOwnArea: kind === 'own-area',
 				label: intl.formatMessage(FLOATING_DOCK_LABELS[place]),
 				run: (from) => invoke(WORKBENCH_ACTION_IDS.mergeFloatingArea, { terminalContextId }, from),
 			};

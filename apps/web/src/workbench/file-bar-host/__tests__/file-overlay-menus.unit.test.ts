@@ -273,6 +273,26 @@ describe('file overlay menus', () => {
 		});
 	});
 
+	it("copies from a Panel's title the path it says, wherever the files' root stands", async () => {
+		const { copied, copyRelativePathFromTitle, menu, runs, store } = createFileTabMenuHarness();
+		store.dispatch({
+			input: { kind: 'file', resource: { key: '/work/src/a.ts', path: '/work/src/a.ts' } },
+			preview: false,
+			type: 'file-opened',
+		});
+		const tabId = store.state.getState().tabs.activeId ?? '';
+		copyRelativePathFromTitle(tabId, '/');
+		await Promise.all(runs);
+		copyRelativePathFromTitle(tabId, '/elsewhere');
+		await Promise.all(runs);
+		const entry = menu(tabId).find(
+			(candidate) => candidate.id === WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+		);
+		if (entry?.kind === 'command') entry.run();
+		await Promise.all(runs);
+		expect(copied).toEqual(['work/src/a.ts', 'src/a.ts', 'src/a.ts']);
+	});
+
 	it('acts on the tabs selected with the one right-clicked, that one first, and on no others', async () => {
 		const { copied, menu, opened, runs, store } = createFileTabMenuHarness();
 		const open = (path: string) =>

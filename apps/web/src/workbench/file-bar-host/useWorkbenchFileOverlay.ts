@@ -22,6 +22,7 @@ import {
 	encodeFileContentEditor,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
+	fileContentTab,
 	fileTabFile,
 	fileTabId,
 	fileTabSide,
@@ -102,8 +103,10 @@ import {
 	buildOwnViewRowMenu,
 	buildOwnViewTabRows,
 	buildPanelFileTabRows,
+	buildPanelTitleRows,
 } from './file-tab-menu-rows';
 import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
+import type { WorkbenchPanelFile, WorkbenchPanelFileFolder } from '../types/workbench-panel-file';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -345,7 +348,17 @@ export interface WorkbenchFileOverlayView {
 	/** The rows the menu of a Tab adds for a view this window alone holds in the shown Workspace. */
 	readonly ownViewRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
 	/** The rows the menu of a Tab of the shown Workspace adds for the file its one Panel shows. */
-	readonly panelTabRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
+	readonly panelTabRows: (
+		content: Pick<WorkbenchPanelFile['content'], 'editor' | 'machine'>,
+	) => readonly WorkbenchActionMenuCommand[];
+	/**
+	 * The rows a Panel's title bar adds to its menus for the file content the Panel shows, whose
+	 * relative path starts from `folder`, as the title does.
+	 */
+	readonly panelTitleRows: (
+		content: Pick<WorkbenchPanelFile['content'], 'editor' | 'machine'>,
+		folder: WorkbenchPanelFileFolder | null,
+	) => readonly WorkbenchActionMenuCommand[];
 	/** The Panels that show file contents, as they tell of themselves, with where their views rest. */
 	readonly panelFiles: WorkbenchPanelFiles;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
@@ -841,13 +854,34 @@ export function useWorkbenchFileOverlay({
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabMenuEntries(menuOptions(tabId, workspaceId)),
 	);
-	const panelTabRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] => {
-		if (workspaceId === null) return [];
-		const file = [...fileContents.placesOf(workspaceId)].find(([, place]) => place.tabId === tabId);
-		return file === undefined
-			? []
-			: buildPanelFileTabRows({ ...menuOptions(file[0], workspaceId), others: [] });
-	});
+	// Two Panels may show one file, so its tab is read from the content and not from the file's place.
+	const panelTabRows = useMemoizedFn(
+		(
+			content: Pick<WorkbenchPanelFile['content'], 'editor' | 'machine'>,
+		): readonly WorkbenchActionMenuCommand[] => {
+			if (workspaceId === null) return [];
+			const file = fileContentTab(content, machineOf(workspaceId));
+			return file === null
+				? []
+				: buildPanelFileTabRows({ ...menuOptions(file.id, workspaceId), others: [] });
+		},
+	);
+	const panelTitleRows = useMemoizedFn(
+		(
+			content: Pick<WorkbenchPanelFile['content'], 'editor' | 'machine'>,
+			folder: WorkbenchPanelFileFolder | null,
+		): readonly WorkbenchActionMenuCommand[] => {
+			if (workspaceId === null) return [];
+			const file = fileContentTab(content, machineOf(workspaceId));
+			return file === null
+				? []
+				: buildPanelTitleRows({
+						...menuOptions(file.id, workspaceId),
+						folder: folder?.machine === content.machine ? folder.path : undefined,
+						others: [],
+					});
+		},
+	);
 	/**
 	 * The row that moves a view of this window's own between the row of a docked Area and the floating
 	 * window, so that either move has its way back: one a docked row holds goes into the window, and a
@@ -1320,6 +1354,7 @@ export function useWorkbenchFileOverlay({
 		ownViewRows,
 		panelFiles: fileContents.panelFiles,
 		panelTabRows,
+		panelTitleRows,
 		peekWorkspace: registry.peek,
 		previewTab,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,

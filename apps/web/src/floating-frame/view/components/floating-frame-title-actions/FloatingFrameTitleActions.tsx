@@ -13,6 +13,11 @@ interface FloatingFrameTitleActionsProps {
 	readonly contentActions?: Ref<HTMLDivElement> | undefined;
 	/** Moves what the frame holds into the layout; absent where none of it can go there. */
 	readonly dock?: { readonly label: string; readonly run: () => void } | undefined;
+	/**
+	 * Moves the Tab in front alone into a row of the layout; absent where none goes there, or where
+	 * `dock` puts it there already.
+	 */
+	readonly dockTab?: { readonly label: string; readonly run: () => void } | undefined;
 	/** Whether the frame covers the whole width, so that Restore shows in place of Expand. */
 	readonly full: boolean;
 	/** Shrinks the frame to picture-in-picture, which a click shows again at the same place and size. */
@@ -26,14 +31,15 @@ interface FloatingFrameTitleActionsProps {
 /**
  * The end of a floating frame's row. As VS Code's editor title, it has the title actions of what the
  * frame shows, then, past a divider, the frame's own, as VS Code's modal editor ends with them: the
- * move into the layout, Picture in Picture, Expand, or Restore while the frame covers the whole
- * width, then Close, which closes everything it holds.
+ * moves into the layout, of the Tab in front and of all it holds, Picture in Picture, Expand, or
+ * Restore while the frame covers the whole width, then Close, which closes everything it holds.
  */
 export function FloatingFrameTitleActions({
 	children,
 	close,
 	contentActions,
 	dock,
+	dockTab,
 	full,
 	onShrink,
 	onToggleFull,
@@ -46,6 +52,16 @@ export function FloatingFrameTitleActions({
 				{children}
 			</div>
 			<div className={styles['frameActions']} data-tab-row-fixed='end'>
+				{dockTab === undefined ? null : (
+					<TitleActionButton
+						icon='layout'
+						label={dockTab.label}
+						shortcut={undefined}
+						size='icon-sm'
+						slot='floating-frame-dock-tab'
+						onPress={dockTab.run}
+					/>
+				)}
 				{dock === undefined ? null : (
 					<TitleActionButton
 						icon='panels'

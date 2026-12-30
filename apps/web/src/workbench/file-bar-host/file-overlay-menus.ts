@@ -313,6 +313,8 @@ const FILE_OVERLAY_TITLE_MENU: {
 };
 
 export interface FileOverlayMenuOptions {
+	/** The folder a relative path starts from for a file below it; absent, the root of its tab's files. */
+	readonly folder?: string | undefined;
 	/** Formats a label with the values its Action's title reads, such as the system it names. */
 	readonly formatMessage: (
 		descriptor: MessageDescriptor,
@@ -352,6 +354,7 @@ function commandOf(
 	item: FileOverlayMenuItem,
 	source: ActionInvocationSource,
 	{
+		folder,
 		formatMessage,
 		others,
 		report,
@@ -375,8 +378,8 @@ function commandOf(
 		if (tabId === null || (item.unsavedOnly === 'shown' && !unsaved)) return null;
 		const input =
 			others === undefined
-				? { tabId, withSelected: true, workspaceId }
-				: { list: 'pointer' as const, others, tabId, workspaceId };
+				? { folder, tabId, withSelected: true, workspaceId }
+				: { folder, list: 'pointer' as const, others, tabId, workspaceId };
 		const resolved = typedRuntime.resolveAction(item.actionId, input, invocation);
 		if (item.unsavedOnly === 'enabled' && !unsaved) {
 			offer = { checked: undefined, disabled: true, run: () => undefined, values: undefined };

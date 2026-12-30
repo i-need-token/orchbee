@@ -68,6 +68,7 @@ import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-te
 import type { WorkspaceFileBarMenu } from './components/workbench-sidebar/types/workbench-sidebar-types';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
+import type { WorkbenchPanelFileTitles } from './types/workbench-panel-file';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
 import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/WorkbenchPanelWorkspace';
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
@@ -1141,6 +1142,18 @@ export function Workbench({
 	const tabMaximizeRow = view.mobileLayout ? undefined : view.areaLayout.maximizeRow;
 	const previewTab = fileOverlay?.previewTab ?? undefined;
 	const fileTabRows = fileOverlay?.panelTabRows;
+	const fileTitleRows = fileOverlay?.panelTitleRows;
+	const shownFolder = shownWorkspace?.directory?.path;
+	const shownFolderMachine =
+		shownWorkspace === undefined
+			? THIS_COMPUTER
+			: (fileSessionPort?.machineOf(shownWorkspace.id) ?? THIS_COMPUTER);
+	const fileTitles = React.useMemo((): WorkbenchPanelFileTitles | undefined => {
+		if (fileTitleRows === undefined) return undefined;
+		const folder =
+			shownFolder === undefined ? null : { machine: shownFolderMachine, path: shownFolder };
+		return { folder, pathRows: (content) => fileTitleRows(content, folder) };
+	}, [fileTitleRows, shownFolder, shownFolderMachine]);
 	const pagesChangeMachine = authority.webContents !== undefined;
 	const tabMenuItemsOf = React.useMemo(() => {
 		const byArea = new Map<string, (tabId: string) => React.ReactNode>();
@@ -1201,7 +1214,7 @@ export function Workbench({
 					page === null || webPageProfiles === undefined
 						? undefined
 						: webPageProfileChoice(page, webPageProfiles);
-				const fileRows = content?.kind === 'file' ? (fileTabRows?.(tabId) ?? []) : [];
+				const fileRows = content?.kind === 'file' ? (fileTabRows?.(content) ?? []) : [];
 				const contentRows: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
 					page === null
 						? fileRows
@@ -1769,6 +1782,7 @@ export function Workbench({
 			childTerminalDrawerStart={view.childTerminalDrawerStart}
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}
+			fileTitles={fileTitles}
 			fileViews={fileBarView?.fileOverlay.panelFiles}
 			focusFileContent={view.focusFileContent}
 			webPageMenu={webPageMenu}
@@ -2311,6 +2325,7 @@ export function Workbench({
 				keysInFileBar={fileBarHoldsKeys}
 				lastLines={terminalLastLines}
 				layout={floatingFrame.layout}
+				moveTabOut={view.moves?.tabOutOfWindow}
 				renderOwnViews={({ front: shown, slots }) =>
 					renderFileOverlay({
 						front: shown === 'own-views',

@@ -64,7 +64,9 @@
 
 /* Text beside the glyph sits on its center line (G19): trimmed to cap height, raised by the shared
    shift, and padded so ascenders and descenders stay inside the truncation clip. */
-.title {
+.title,
+.fileFolder,
+.fileName {
 	min-width: 0;
 	overflow: hidden;
 	padding-block: var(--ob-ref-space-1);
@@ -72,6 +74,22 @@
 	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
 	white-space: nowrap;
+}
+
+/* A file's folder gives way first, from its end, so that the file's name stays whole as long as it
+   fits by itself. */
+.fileTitle {
+	display: flex;
+	min-width: 0;
+}
+
+.fileFolder {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.fileName {
+	max-width: 100%;
+	flex: none;
 }
 
 /* The machine's `@` alone, where its name would leave the title no room. */

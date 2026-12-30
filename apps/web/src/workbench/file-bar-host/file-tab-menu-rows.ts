@@ -14,8 +14,8 @@ interface FileTabMenuRow {
 	readonly item: FileOverlayMenuItem;
 }
 
-/** Where a file is, which VS Code's tab menu copies and shows. */
-const PATH_ROWS: readonly FileTabMenuRow[] = [
+/** A file's path, which VS Code's tab menu copies. */
+const COPY_PATH_ROWS: readonly FileTabMenuRow[] = [
 	{
 		icon: 'copy',
 		item: {
@@ -32,6 +32,11 @@ const PATH_ROWS: readonly FileTabMenuRow[] = [
 			target: 'tab',
 		},
 	},
+];
+
+/** Where a file is, which VS Code's tab menu copies and shows. */
+const PATH_ROWS: readonly FileTabMenuRow[] = [
+	...COPY_PATH_ROWS,
 	{
 		icon: 'folder-opened',
 		item: {
@@ -128,6 +133,13 @@ export function buildPanelFileTabRows(
 	options: FileOverlayMenuOptions,
 ): readonly WorkbenchActionMenuCommand[] {
 	return commandsOf(PATH_ROWS, options);
+}
+
+/** The rows the menus of a Panel's title bar add for the file the Panel shows, as they open. */
+export function buildPanelTitleRows(
+	options: FileOverlayMenuOptions,
+): readonly WorkbenchActionMenuCommand[] {
+	return commandsOf(COPY_PATH_ROWS, options);
 }
 
 /**

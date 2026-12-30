@@ -679,6 +679,11 @@ export interface WorkbenchSearchOpenInput {
 /** One file overlay tab, named with the Workspace whose overlay holds it. */
 export interface WorkbenchFileOverlayTabTargetInput {
 	/**
+	 * The folder that Copy Relative Path starts from for a file below it, as a Panel's title names the
+	 * file; absent, the root of the tab's files.
+	 */
+	readonly folder?: string | undefined;
+	/**
 	 * What in a list of the tabs names it: the keys, from which Close Editor spares the sticky tabs, or a
 	 * button or menu. Where that closes the active tab, the one shown next takes the keys.
 	 */
@@ -1283,12 +1288,13 @@ export const workbenchTabSetTargetInput: ActionInputValidation<WorkbenchTabSetTa
 
 function fileOverlayTabTarget(input: unknown): WorkbenchFileOverlayTabTargetInput | null {
 	if (!isRecord(input)) return null;
-	const { list, others, tabId, withSelected, workspaceId } = input;
+	const { folder, list, others, tabId, withSelected, workspaceId } = input;
 	if (!isId(tabId) || !isId(workspaceId)) return null;
+	if (folder !== undefined && !isId(folder)) return null;
 	if (list !== undefined && list !== 'keys' && list !== 'pointer') return null;
 	if (withSelected !== undefined && typeof withSelected !== 'boolean') return null;
 	if (others !== undefined && !(Array.isArray(others) && others.every(isId))) return null;
-	return { list, others, tabId, withSelected, workspaceId };
+	return { folder, list, others, tabId, withSelected, workspaceId };
 }
 
 function fileOverlayTabOpening(input: unknown): WorkbenchFileOverlayTabOpening | null {

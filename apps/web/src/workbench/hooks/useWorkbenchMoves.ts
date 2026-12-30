@@ -58,6 +58,14 @@ export interface WorkbenchMoves {
 		terminalContextId: string,
 		tabId: string,
 	) => WorkbenchActionMenuCommand | null;
+	/**
+	 * What `tabFloatRow` does with a Tab of the floating window, for a button of that window; null for
+	 * a docked Tab.
+	 */
+	readonly tabOutOfWindow: (
+		terminalContextId: string,
+		tabId: string,
+	) => { readonly label: string; readonly run: () => void } | null;
 	/** The Tab whose keyboard Move to menu is open in this window, beside it in its Tab row. */
 	readonly tabMenuTarget: WorkbenchTabMoveMenuTarget | null;
 }
@@ -199,6 +207,26 @@ export function useWorkbenchMoves({
 	const tabFloatRow = useMemoizedFn((terminalContextId: string, tabId: string) =>
 		relocateRow(terminalContextId, { tabId }, 'context-menu'),
 	);
+	const tabOutOfWindow = useMemoizedFn((terminalContextId: string, tabId: string) => {
+		if (readScene(terminalContextId)?.floating !== true) return null;
+		return {
+			label: intl.formatMessage(workbenchMessages.floatingWindowMoveOut),
+			run: () => {
+				// The docked Area the keys last acted on may be another by the press.
+				const beside = readScene(terminalContextId)?.beside;
+				if (beside === undefined) return;
+				invoke(
+					WORKBENCH_ACTION_IDS.relocateTab,
+					{
+						destination: { kind: 'area', terminalContextId: beside.terminalContextId },
+						tabId,
+						terminalContextId,
+					},
+					'button',
+				);
+			},
+		};
+	});
 	const groupFloatRow = useMemoizedFn((terminalContextId: string, groupId: string) =>
 		relocateRow(terminalContextId, { groupId }, 'context-menu'),
 	);
@@ -249,6 +277,7 @@ export function useWorkbenchMoves({
 						groupFloatRow,
 						tabEntries,
 						tabFloatRow,
+						tabOutOfWindow,
 						tabMenuTarget,
 					},
 		[
@@ -259,6 +288,7 @@ export function useWorkbenchMoves({
 			groupFloatRow,
 			tabEntries,
 			tabFloatRow,
+			tabOutOfWindow,
 			tabMenuTarget,
 		],
 	);
