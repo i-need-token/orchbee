@@ -116,8 +116,8 @@ pub use directory::{
     AGENT_START_VARIABLE, long_form_of_short_name, other_machine_reported_directory,
     posix_reported_directory, reported_directory, same_existing_folder,
     windows_agent_start_command, windows_cmd_agent_start_line,
-    windows_interactive_powershell_initialization, windows_powershell_agent,
-    windows_powershell_agent_start_line, windows_reported_directory,
+    windows_interactive_powershell_initialization, windows_interactive_powershell_initializations,
+    windows_powershell_agent, windows_powershell_agent_start_line, windows_reported_directory,
 };
 mod command_outcome;
 pub use command_outcome::{CommandFailure, CommandOutput};

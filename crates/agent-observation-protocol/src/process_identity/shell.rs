@@ -19,9 +19,9 @@ pub enum ShellRoot {
 /// reads only its own family, so a POSIX shell rooting a Windows terminal stays another program.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InteractiveShells<'a> {
-    /// `cmd`, `powershell` and `pwsh`. `initialization` is the Worker's fixed PowerShell
-    /// initialization, which finishes before the interactive prompt.
-    Windows { initialization: &'a str },
+    /// `cmd`, `powershell` and `pwsh`. `initializations` are the fixed PowerShell initializations of
+    /// the Workers whose terminals may still run. Each finishes before the interactive prompt.
+    Windows { initializations: &'a [&'a str] },
     /// `sh`, `bash`, `zsh` and `fish`.
     Posix,
 }
@@ -38,14 +38,14 @@ pub fn classify_shell_root(
         return ShellRoot::Unreadable;
     };
     let shell = native_agent_basename(image);
-    let initialization = match shells {
+    let initializations = match shells {
         InteractiveShells::Posix if POSIX_SHELLS.contains(&shell.as_str()) => {
             return posix_shell_root(&shell, argv);
         }
-        InteractiveShells::Windows { initialization }
+        InteractiveShells::Windows { initializations }
             if matches!(shell.as_str(), "cmd" | "powershell" | "pwsh") =>
         {
-            initialization
+            initializations
         }
         InteractiveShells::Posix | InteractiveShells::Windows { .. } => return ShellRoot::Other,
     };
@@ -61,7 +61,7 @@ pub fn classify_shell_root(
     let runtime_initialization = shell != "cmd"
         && switches
             .last()
-            .is_some_and(|script| script == initialization);
+            .is_some_and(|script| initializations.contains(&script.as_str()));
     let flags = if switches.len() >= 3
         && runtime_initialization
         && switches[switches.len() - 2].eq_ignore_ascii_case("-Command")

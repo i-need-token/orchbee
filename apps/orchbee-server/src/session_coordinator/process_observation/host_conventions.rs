@@ -24,7 +24,7 @@ fn quoted(argument: &str) -> Cow<'_, str> {
 }
 
 /// How a sampled terminal root reads among the interactive shells its Host starts, where a Windows
-/// one includes the Worker's fixed PowerShell initialization.
+/// one includes the fixed PowerShell initialization of this Worker or an earlier one.
 pub(crate) fn root_shell(root: &TerminalProcess) -> ShellRoot {
     let (image, argv) = (root.image.as_deref(), root.arguments());
     let classify = |shells| classify_shell_root(image, argv.as_deref(), shells);
@@ -32,7 +32,8 @@ pub(crate) fn root_shell(root: &TerminalProcess) -> ShellRoot {
         None => ShellRoot::Unreadable,
         Some(TerminalHostSystem::Posix) => classify(InteractiveShells::Posix),
         Some(TerminalHostSystem::Windows) => classify(InteractiveShells::Windows {
-            initialization: &orchbee_local_runtime::windows_interactive_powershell_initialization(),
+            initializations: &orchbee_local_runtime::windows_interactive_powershell_initializations(
+            ),
         }),
     }
 }

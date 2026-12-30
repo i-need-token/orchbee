@@ -15,6 +15,9 @@ function q([string]$v, [bool]$batch) {
 	$out += ('\' * (2 * $slashes)) + [char]34
 	return $out
 }
+if ($c.CommandType -eq 'Alias' -and $c.ResolvedCommand) {
+	$c = $c.ResolvedCommand
+}
 if ($c.CommandType -in 'Alias', 'Function', 'Filter', 'Cmdlet') {
 	& $c @a
 } elseif ($c.CommandType -eq 'ExternalScript') {

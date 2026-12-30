@@ -209,7 +209,8 @@ pub fn readable_command(process: &Process<'_>) -> Option<String> {
             let mut argv: &[String] = argv;
             if let [rest @ .., switch, script] = argv
                 && switch.eq_ignore_ascii_case("-Command")
-                && *script == orchbee_local_runtime::windows_interactive_powershell_initialization()
+                && orchbee_local_runtime::windows_interactive_powershell_initializations()
+                    .contains(&script.as_str())
             {
                 argv = rest;
             }

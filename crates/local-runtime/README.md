@@ -150,7 +150,7 @@ the rule in [Rust](../../docs/RUST.md#localized-product-copy).
 
 ## Windows literal command encoding
 
-The pure Windows command encoder is shared by CLI Agent start and Server restart. It emits a bounded UTF-16LE Base64 script with one literal argument array. Native, batch and PowerShell script dispatch preserve argument boundaries, including empty values, quotes and percent signs. A configured executable resolves only as an application or script, never as an alias, function or cmdlet of that name, so `curl` is never Windows PowerShell's built-in alias; an Agent's command name resolves as a typed line does, the person's own alias or function first, which takes the literal values as its arguments. It rejects control characters, caps encoded text at 30,000 characters and refuses batch command lines over 8,000 characters. Applications select programs, shells, interactive flags and stricter carrier limits; this library starts no process. Helper functions and error preferences remain in a child scope when the caller keeps PowerShell open. The embedded PowerShell asset is maintained with this encoder and the CLI's real Windows argv test.
+The pure Windows command encoder is shared by CLI Agent start and Server restart. It emits a bounded UTF-16LE Base64 script with one literal argument array. Native, batch and PowerShell script dispatch preserve argument boundaries, including empty values, quotes and percent signs. A configured executable resolves only as an application or script, never as an alias, function or cmdlet of that name, so `curl` is never Windows PowerShell's built-in alias; an Agent's command name resolves as a typed line does, the person's own alias or function first: an alias is taken as the command it names, and a function takes the literal values as its arguments. It rejects control characters, caps encoded text at 30,000 characters and refuses batch command lines over 8,000 characters. Applications select programs, shells, interactive flags and stricter carrier limits; this library starts no process. Helper functions and error preferences remain in a child scope when the caller keeps PowerShell open. The embedded PowerShell asset is maintained with this encoder and the CLI's real Windows argv test.
 
 ## Retained commands
 
@@ -564,7 +564,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 | `internal/backups/<date>-upgrade-<version>/`         | Originals of the records one product version migrated, at their paths relative to the root; the three newest folders stay                                                                                                                                                                                                                                  |
 | `internal/local-history/`                            | Local History, which [`orchbee-files`](../../apps/orchbee-files/README.md#local-history) places and keeps                                                                                                                                                                                                                                                  |
 | `internal/usage/`                                    | What the Agents of the machine used, which [`orchbee-files`](../../apps/orchbee-files/README.md#what-the-agents-used) adds up and keeps                                                                                                                                                                                                                    |
-| `internal/limits/`                                   | The plugin that has Claude Code hand over its plan's limits, which the [Worker](../../apps/orchbee-worker/README.md#claude-codes-limits) lays down, the settings that have [Antigravity](../../apps/orchbee-worker/README.md#antigravitys-limits) do so, in `told/` what was handed over, and for our questions `ask/`, kept empty, and `ask-antigravity/` |
+| `internal/limits/`                                   | The plugin that has Claude Code hand over its plan's limits, which the [Worker](../../apps/orchbee-worker/README.md#claude-codes-limits) lays down, the program that makes [Antigravity](../../apps/orchbee-worker/README.md#antigravitys-limits) do so, in `told/` what was handed over, and for our questions `ask/`, kept empty, and `ask-antigravity/` |
 | `internal/plugins/registry.json`                     | Plugin registry, folder assignments, recorded cleanup, and the enabled flags each Session that reads the shared copies reads until it keeps its own choice                                                                                                                                                                                                 |
 | `internal/plugins/<folder>/`                         | One plugin's `config/`, `data/`, and `source/<version>/`                                                                                                                                                                                                                                                                                                   |
 | `internal/plugins/source.pending/`                   | The source a running install fetches before it moves                                                                                                                                                                                                                                                                                                       |
@@ -1579,21 +1579,26 @@ stop processes, acquire lifecycle authority, or perform automatic recovery.
 read-phase markers. While it waits for a line, it swaps in a PSReadLine `AddToHistoryHandler`
 that rejects a run-prefixed line and passes every other line to the handler it replaced, then
 restores that handler. Orchbee-submitted lines therefore never reach PSReadLine history, its
-saved file or Up-arrow recall. `directory/windows/start.ps1` comes last: when the launch sets
+saved file or Up-arrow recall. `directory/windows/commands.ps1` then runs the text of
+`ORCHBEE_SHELL_COMMANDS`, in which the Worker defines
+[a command of Orchbee's own](../../apps/orchbee-worker/README.md#antigravitys-limits) once the
+profile has defined the person's; the text clears the variable itself.
+`directory/windows/start.ps1` comes last: when the launch sets
 `AGENT_START_VARIABLE`, it clears the variable, mints a run token, writes the run's start
 marker and runs the line `windows_agent_start_command` composed, so an Agent starts as the shell's
 first command with the same resolution a typed start uses (`windows_powershell_agent`).
 A command that is not found ends only the startup script; the interactive shell and its first
 prompt follow. Without the variable it does nothing. `AGENT_START_VARIABLE` is not Windows-only:
 the Terminal Host's managed zsh, bash and fish startup on macOS and Linux reads the same variable. The Worker prepares this exact startup for
-admitted plain PowerShell argv; the Host build reads the same three assets, in the same order, for
+admitted plain PowerShell argv; the Host build reads the same four assets, in the same order, for
 injection and exact recognition. `windows_powershell_agent_start_line` gives the same command as one
 line for a start typed at the prompt. No asset writes a profile or changes an external PowerShell process. Actual 5.1/7 pipeline,
 prompt, first-command and PTY startup witnesses cover the managed path; arbitrary startup scripts
 remain outside it.
 The assets stay compact, without comments and with tab indentation, so the complete interactive
-command line with a `MAX_PATH` executable fits the Host's 4096 UTF-16 process-text limit. A longer
-command line is sampled as unreadable, and Agent start can no longer recognize the idle managed shell.
+command line fits the Host's 4096 UTF-16 process-text limit with an executable path of up to 190
+characters. A longer command line is sampled as unreadable, and Agent start can no longer recognize
+the idle managed shell.
 
 Reader admission requires standard PSReadLine module/export identity and a recognized definition
 fingerprint; custom and unsupported definitions stay untouched and unknown. Repeated/skipped reader
@@ -1601,7 +1606,8 @@ installation cannot abort the enclosing initializer. The modern adapter preserve
 command's status before marker output, and passes it to native ReadLine with the original module
 context; the legacy reader retains its original two-argument behavior.
 
-Retained-shell admission recognizes only the exact current shared PowerShell startup.
+Retained-shell admission recognizes only the exact shared PowerShell startup: the current one and,
+without `commands.ps1`, the one of the versions up to 0.1.0-beta.38, whose terminals may still run.
 Historical directory-only/UTF-8 argv fingerprints, arbitrary suffixes and extra argv are rejected.
 Initialization and encoded helpers consume only the owned assets.
 

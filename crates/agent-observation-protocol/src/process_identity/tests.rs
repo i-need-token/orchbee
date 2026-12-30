@@ -1812,7 +1812,7 @@ fn bin_links_of_shared_aliases_prove_a_provider_only_through_their_real_path() {
 fn interactive_shell_roots_follow_their_platform_family() {
     const INIT: &str = "initialization";
     let windows = InteractiveShells::Windows {
-        initialization: INIT,
+        initializations: &[INIT, "earlier"],
     };
     let posix = InteractiveShells::Posix;
     let interactive = ShellRoot::Interactive;
@@ -1859,6 +1859,12 @@ fn interactive_shell_roots_follow_their_platform_family() {
         (
             "powershell.exe",
             Some(&["powershell", "-NoExit", "-Command", INIT]),
+            windows,
+            interactive,
+        ),
+        (
+            "pwsh.exe",
+            Some(&["pwsh", "-NoExit", "-Command", "earlier"]),
             windows,
             interactive,
         ),

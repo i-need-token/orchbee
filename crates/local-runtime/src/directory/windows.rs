@@ -8,6 +8,10 @@
 // submitted with the run prefix stays out of PSReadLine history while the reader holds
 // it, and the next prompt removes its session-history entry.
 //
+// The commands asset runs the text of `ORCHBEE_SHELL_COMMANDS`, in which a launch defines commands
+// of Orchbee's own once the profile has defined the person's. The text clears the variable itself:
+// the startup is so close to the limit below that it holds no more than the call.
+//
 // The start asset runs an Agent as the shell's first command when the launch sets
 // `ORCHBEE_AGENT_START` to the line [`windows_agent_start_command`] composes. It clears the
 // variable before anything runs, marks the run like a typed line, and runs the line as if it
@@ -17,16 +21,31 @@
 // The assets carry no comments and indent with tabs: the interactive startup is one
 // `-Command` argument, and the Host samples a command line longer than 4096 UTF-16 units
 // as unreadable, which hides the idle managed shell from Agent start.
+const INITIALIZATION: &str = concat!(
+    include_str!("windows/initialization.ps1"),
+    include_str!("windows/reader.ps1"),
+    include_str!("windows/commands.ps1"),
+    include_str!("windows/start.ps1")
+);
+/// The one of the versions up to 0.1.0-beta.38, whose terminals stay open for weeks.
+const EARLIER_INITIALIZATION: &str = concat!(
+    include_str!("windows/initialization.ps1"),
+    include_str!("windows/reader.ps1"),
+    include_str!("windows/start.ps1")
+);
+
 /// Fixed initialization for runtime-owned interactive PowerShell processes.
 /// Shared assets are also the Host's exact interactive-launch recognition input.
 #[must_use]
 pub fn windows_interactive_powershell_initialization() -> String {
-    concat!(
-        include_str!("windows/initialization.ps1"),
-        include_str!("windows/reader.ps1"),
-        include_str!("windows/start.ps1")
-    )
-    .to_owned()
+    INITIALIZATION.to_owned()
+}
+
+/// Every [initialization](windows_interactive_powershell_initialization) that a terminal which
+/// still runs may have been started with.
+#[must_use]
+pub fn windows_interactive_powershell_initializations() -> [&'static str; 2] {
+    [INITIALIZATION, EARLIER_INITIALIZATION]
 }
 
 /// How PowerShell resolves an Agent's command name: as a line the person types at the prompt

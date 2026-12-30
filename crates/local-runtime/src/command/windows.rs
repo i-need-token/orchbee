@@ -25,9 +25,9 @@ pub(crate) fn windows_program_invocation(program: &str, args: &[String]) -> Opti
     invocation(program, args, "-CommandType Application,ExternalScript ")
 }
 
-/// Resolves an Agent's command name as a line typed at the prompt resolves it, the person's own
-/// alias or function of that name first, and starts it with literal argv: an alias or function
-/// takes the literal values as its arguments, and an application or script is started as
+/// Resolves an Agent's command name as a line typed at the prompt resolves it, an alias or function
+/// of that name first, and starts it with literal argv: an alias is taken as the command it names, a
+/// function takes the literal values as its arguments, and an application or script is started as
 /// [`windows_program_invocation`] starts it.
 pub(crate) fn windows_agent_invocation(program: &str, args: &[String]) -> Option<String> {
     invocation(program, args, "")
