@@ -111,6 +111,7 @@ export const enUSUsagePageMessages = {
 	'usagePage.reading': 'Reading older records: {share}',
 	'usagePage.reading.start': 'Looking for the records of your Agents…',
 	'usagePage.share': 'Share',
+	'usagePage.share.close': 'Close',
 	'usagePage.share.copied': 'Copied',
 	'usagePage.share.copy': 'Copy Picture',
 	'usagePage.share.dark': 'Dark',

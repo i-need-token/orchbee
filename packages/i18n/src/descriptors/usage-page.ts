@@ -190,7 +190,11 @@ export const usagePageMessages = defineMessages({
 	),
 	reading: message('usagePage.reading'),
 	readingStart: message('usagePage.reading.start'),
-	share: message('usagePage.share', 'Button that shows the picture to share.'),
+	share: message(
+		'usagePage.share',
+		'Button that opens a window with the picture to share, and the title of that window.',
+	),
+	shareClose: message('usagePage.share.close', 'Closes the window with the picture to share.'),
 	shareCopied: message('usagePage.share.copied'),
 	shareCopy: message('usagePage.share.copy'),
 	shareDark: message('usagePage.share.dark'),

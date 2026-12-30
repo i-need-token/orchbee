@@ -1,0 +1,43 @@
+/*
+ * A sheet over the page that stays under the window's top band, where the system's buttons are. It is
+ * as wide as its picture is at the height that the window leaves for it, so a low window has a narrow
+ * one.
+ */
+.root {
+	inset-block-start: calc(
+		50% + (var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-space-3)) / 2
+	);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	box-sizing: border-box;
+	inline-size: min(100% - 2 * var(--ob-ref-space-6), var(--ob-ref-container-4xl));
+	max-inline-size: none;
+	max-block-size: calc(
+		100% - var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-space-3) -
+			var(--ob-ref-space-6)
+	);
+}
+
+.title {
+	flex: none;
+	padding-inline-end: var(--ob-ref-space-8);
+}
+
+@media (max-height: 48rem) {
+	.root {
+		inline-size: min(100% - 2 * var(--ob-ref-space-6), var(--ob-ref-container-3xl));
+	}
+}
+
+@media (max-height: 40rem) {
+	.root {
+		inline-size: min(100% - 2 * var(--ob-ref-space-6), var(--ob-ref-container-xl));
+	}
+}
+
+@media (max-width: 40rem) {
+	.root {
+		inline-size: calc(100% - 2 * var(--ob-ref-space-2));
+	}
+}

@@ -5,7 +5,7 @@ import {
 	usagePageMessages,
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
+import { Button, DialogFooter } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
@@ -24,6 +24,8 @@ type Look = 'dark' | 'light';
 type Subject = 'limits' | 'usage';
 
 interface ShareViewProps<Split extends string> extends UsageChartLook {
+	/** The button that copies the picture, as most people do. */
+	readonly copy: React.RefObject<HTMLButtonElement | null>;
 	/** What the picture's file is called, after what it shows. */
 	readonly fileName: (subject: Subject) => string;
 	/** What is used of the accounts' plans, which a person can share too; null where nobody knows. */
@@ -39,9 +41,10 @@ type Outcome = 'copied' | 'failed' | 'idle';
 
 const SAID_MILLISECONDS = 1_500;
 
-/** The picture a person shares, as it will be, with all that can be chosen about it below. */
+/** The picture a person shares, as it will be, between all that can be chosen about it and its use. */
 export function ShareView<Split extends string>({
 	chart,
+	copy,
 	fileName,
 	limits,
 	onChart,
@@ -79,8 +82,42 @@ export function ShareView<Split extends string>({
 	});
 	return (
 		<div className={styles['root']} data-slot='workbench-usage-share'>
+			<div className={styles['choices']}>
+				{limits === null ? null : (
+					<PageSwitch
+						choices={[
+							{ label: intl.formatMessage(usagePageMessages.shareUsage), value: 'usage' },
+							{ label: intl.formatMessage(usagePageMessages.quota), value: 'limits' },
+						]}
+						label={intl.formatMessage(usagePageMessages.shareSubject)}
+						value={subject}
+						onChoose={setSubject}
+					/>
+				)}
+				<PageSwitch
+					choices={[
+						{ label: intl.formatMessage(usagePageMessages.shareLight), value: 'light' },
+						{ label: intl.formatMessage(usagePageMessages.shareDark), value: 'dark' },
+					]}
+					label={intl.formatMessage(usagePageMessages.shareLook)}
+					value={look}
+					onChoose={setLook}
+				/>
+				{shared === null ? <ChartFormSwitch chart={chart} onChart={onChart} /> : null}
+				{shared !== null || splits.length < 2 ? null : (
+					<PageSwitch
+						choices={splits.map(({ name, split: value }) => ({
+							label: intl.formatMessage(name),
+							value,
+						}))}
+						label={intl.formatMessage(usagePageMessages.shareSplit)}
+						value={split}
+						onChoose={onSplit}
+					/>
+				)}
+			</div>
 			<div className={styles['stage']}>
-				<div data-theme={look} ref={frame}>
+				<div className={styles['frame']} data-theme={look} ref={frame}>
 					<canvas
 						aria-label={shared === null ? usageInWords(intl, picture) : limitsInWords(shared)}
 						className={styles['picture']}
@@ -114,61 +151,28 @@ export function ShareView<Split extends string>({
 						))}
 					</div>
 				</div>
-				<div className={styles['choices']}>
-					{limits === null ? null : (
-						<PageSwitch
-							choices={[
-								{ label: intl.formatMessage(usagePageMessages.shareUsage), value: 'usage' },
-								{ label: intl.formatMessage(usagePageMessages.quota), value: 'limits' },
-							]}
-							label={intl.formatMessage(usagePageMessages.shareSubject)}
-							value={subject}
-							onChoose={setSubject}
-						/>
-					)}
-					<PageSwitch
-						choices={[
-							{ label: intl.formatMessage(usagePageMessages.shareLight), value: 'light' },
-							{ label: intl.formatMessage(usagePageMessages.shareDark), value: 'dark' },
-						]}
-						label={intl.formatMessage(usagePageMessages.shareLook)}
-						value={look}
-						onChoose={setLook}
-					/>
-					{shared === null ? <ChartFormSwitch chart={chart} onChart={onChart} /> : null}
-					{shared !== null || splits.length < 2 ? null : (
-						<PageSwitch
-							choices={splits.map(({ name, split: value }) => ({
-								label: intl.formatMessage(name),
-								value,
-							}))}
-							label={intl.formatMessage(usagePageMessages.shareSplit)}
-							value={split}
-							onChoose={onSplit}
-						/>
-					)}
-					<span className={styles['said']} role='status'>
-						{outcome === 'failed' ? intl.formatMessage(usagePageMessages.shareFailed) : ''}
-					</span>
-					<Button
-						size='sm'
-						variant='ghost'
-						onClick={() =>
-							run(
-								(drawn) => savePicture(drawn, fileName(shared === null ? 'usage' : 'limits')),
-								'idle',
-							)
-						}
-					>
-						{intl.formatMessage(usagePageMessages.shareSave)}
-					</Button>
-					<Button size='sm' onClick={() => run(copyPicture, 'copied')}>
-						{intl.formatMessage(
-							outcome === 'copied' ? usagePageMessages.shareCopied : usagePageMessages.shareCopy,
-						)}
-					</Button>
-				</div>
 			</div>
+			<DialogFooter className={styles['foot']}>
+				<span className={styles['said']} role='status'>
+					{outcome === 'failed' ? intl.formatMessage(usagePageMessages.shareFailed) : ''}
+				</span>
+				<Button
+					variant='outline'
+					onClick={() =>
+						run(
+							(drawn) => savePicture(drawn, fileName(shared === null ? 'usage' : 'limits')),
+							'idle',
+						)
+					}
+				>
+					{intl.formatMessage(usagePageMessages.shareSave)}
+				</Button>
+				<Button ref={copy} onClick={() => run(copyPicture, 'copied')}>
+					{intl.formatMessage(
+						outcome === 'copied' ? usagePageMessages.shareCopied : usagePageMessages.shareCopy,
+					)}
+				</Button>
+			</DialogFooter>
 		</div>
 	);
 }

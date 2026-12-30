@@ -1,27 +1,36 @@
-/*
- * The picture is as large as both sides of the page allow, in whole pixels so that it stays sharp, and
- * the choices are as wide as it.
- */
+/* Where the window is low the picture gives way, and what stands above and below it never does. */
 .root {
 	display: flex;
+	min-width: 0;
 	min-height: 0;
-	flex: 1;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+}
+
+.choices {
+	display: flex;
+	min-width: 0;
+	flex: none;
+	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
-	container-type: size;
-	margin: var(--ob-ref-space-6);
+	gap: var(--ob-ref-space-2);
 }
 
 .stage {
 	display: flex;
-	width: round(
-		down,
-		min(100cqw, calc((100cqh - var(--ob-ref-space-12)) * 1.5), var(--ob-ref-breakpoint-lg)),
-		var(--ob-ref-border-width-default)
-	);
+	min-height: 0;
+	flex: 0 1 auto;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 3 / 2;
+	container-type: size;
+}
+
+/* As large as both sides of its room allow, in whole pixels so that the picture stays sharp. */
+.frame {
+	width: round(down, min(100cqw, 100cqh * 1.5), var(--ob-ref-border-width-default));
 	flex: none;
-	flex-direction: column;
-	gap: var(--ob-ref-space-4);
 }
 
 .picture {
@@ -68,17 +77,14 @@
 	composes: part from '../part-swatch/PartSwatch.module.css';
 }
 
-.choices {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
+.foot {
+	flex: none;
 }
 
 .said {
 	min-width: 0;
 	flex: 1;
+	align-self: center;
 	color: var(--ob-sys-color-status-danger-text);
-	font: var(--ob-sys-typography-label-sm);
-	text-align: end;
+	font: var(--ob-sys-typography-body-sm);
 }

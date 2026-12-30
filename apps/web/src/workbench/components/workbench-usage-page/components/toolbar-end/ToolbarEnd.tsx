@@ -9,10 +9,10 @@ interface ToolbarEndProps {
 	readonly chosen: readonly string[];
 	/** How far older records are read; null once they all are. */
 	readonly reading: string | null;
-	/** Whether the page shows the picture to share; null while there is nothing to share. */
-	readonly sharing: boolean | null;
+	readonly shareButton: React.RefObject<HTMLButtonElement | null>;
 	readonly onClear: () => void;
-	readonly onShare: () => void;
+	/** Opens the picture to share; null while there is nothing to share. */
+	readonly onShare: (() => void) | null;
 }
 
 /** The end of the page's toolbar: all that the page is narrowed to, taken off in one press. */
@@ -21,7 +21,7 @@ export function ToolbarEnd({
 	onClear,
 	onShare,
 	reading,
-	sharing,
+	shareButton,
 }: ToolbarEndProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [first, ...others] = chosen;
@@ -47,12 +47,13 @@ export function ToolbarEnd({
 					<ProductIcon name='close' />
 				</button>
 			)}
-			{sharing === null ? null : (
+			{onShare === null ? null : (
 				<Button
-					aria-pressed={sharing}
+					ref={shareButton}
+					aria-haspopup='dialog'
 					className={styles['share']}
 					size='xs'
-					variant={sharing ? 'secondary' : 'ghost'}
+					variant='ghost'
 					onClick={onShare}
 				>
 					{intl.formatMessage(usagePageMessages.share)}

@@ -1,10 +1,11 @@
 /* The switch of a page's toolbar, as every switch of the window: a subtle track on which what is chosen
-   is filled with the sheet's color. */
+   is filled with the sheet's color. Where it is wider than its place it takes a second line. */
 .root {
 	display: flex;
 	box-sizing: border-box;
-	height: var(--ob-ref-size-control-xs);
+	max-width: 100%;
 	flex: none;
+	flex-wrap: wrap;
 	align-items: stretch;
 	padding: var(--ob-ref-space-0-5);
 	border-radius: var(--ob-ref-radius-md);
@@ -20,6 +21,7 @@
 }
 
 .choice {
+	height: calc(var(--ob-ref-size-control-xs) - 2 * var(--ob-ref-space-0-5));
 	padding: 0 var(--ob-ref-space-2);
 	border: none;
 	border-radius: var(--ob-ref-radius-sm);

@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { type MessageDescriptor, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { UsageChartLook, UsagePageSource } from '../../types/workbench-usage-page';
@@ -11,7 +11,7 @@ import { KindList } from './components/kind-list/KindList';
 import { MetricTiles } from './components/metric-tiles/MetricTiles';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { QuotaList } from './components/quota-list/QuotaList';
-import { ShareView } from './components/share-view/ShareView';
+import { ShareDialog } from './components/share-dialog/ShareDialog';
 import { TimeBar } from './components/time-bar/TimeBar';
 import { ToolbarEnd } from './components/toolbar-end/ToolbarEnd';
 import { TrendChart } from './components/trend-chart/TrendChart';
@@ -20,23 +20,20 @@ import { useShownUsage } from './hooks/useShownUsage';
 import { accountTokens } from './model/accountTokens';
 import { estimatedAccounts } from './model/estimatedAccounts';
 import { usageAccounts } from './model/usageAccounts';
-import { clockDate, minuteOnClock } from './model/usage-clock';
+import { minuteOnClock } from './model/usage-clock';
 import type { UsageMoment } from './model/usage-range';
-import { addsUp } from './model/usage-series';
 import {
 	USAGE_DIMENSIONS,
 	type UsageDimension,
 	type UsageMember,
 	usageTable,
 } from './model/usage-table';
-import { type UsageSplit, usageSums } from './model/usage-view';
+import { usageSums } from './model/usage-view';
 import { UsagePageModel } from './model/UsagePageModel';
 import type { MachineReading } from './model/UsageReports';
 import { memberName } from './utils/memberName';
 import { formatShare } from './utils/usage-format';
 import { usageNotes } from './utils/usageNotes';
-import { limitsPicture } from './utils/limitsPicture';
-import { usagePicture } from './utils/usagePicture';
 import styles from './WorkbenchUsagePage.module.css';
 
 export interface WorkbenchUsagePageProps extends UsageChartLook {
@@ -51,14 +48,6 @@ const [LISTS_BEFORE_KINDS, LISTS_AFTER_KINDS] = [
 	['project', 'conversation', 'worktree'],
 	['writer', 'speed', 'account'],
 ] as const;
-
-/** What a picture may be divided by: names of folders, machines and accounts stay with the person. */
-const SHARED_SPLITS: readonly { readonly name: MessageDescriptor; readonly split: UsageSplit }[] = [
-	{ name: usagePageMessages.listAgents, split: 'agent' },
-	{ name: usagePageMessages.listModels, split: 'model' },
-	{ name: usagePageMessages.listKinds, split: 'kind' },
-	{ name: usagePageMessages.listWriters, split: 'writer' },
-];
 
 /** The Agents that show their limits in the terminal and keep no record of them. */
 const UNKNOWN_LIMITS = ['claude-code', 'antigravity'] as const;
@@ -81,6 +70,7 @@ export function WorkbenchUsagePage({
 	const named = React.useSyncExternalStore(titles.subscribe, titles.getSnapshot);
 	const now = useNow(inSight);
 	const [sharing, setSharing] = React.useState(false);
+	const shareButton = React.useRef<HTMLButtonElement>(null);
 	React.useEffect(() => {
 		reports.show(inSight);
 		return () => reports.show(false);
@@ -106,9 +96,7 @@ export function WorkbenchUsagePage({
 		[accounts, moment, table],
 	);
 	const { metric } = choice;
-	const open = SHARED_SPLITS.some((shared) => shared.split === choice.split);
-	const split = sharing && !open ? 'agent' : choice.split;
-	const shown = useShownUsage(table, choice, split, moment, complete);
+	const shown = useShownUsage(table, choice, choice.split, moment, complete);
 
 	const nameOf = React.useMemo(
 		() =>
@@ -125,6 +113,8 @@ export function WorkbenchUsagePage({
 	const { account, chosen, filters, span, time, view } = shown;
 	const reached = (account?.long ?? account?.short)?.reached;
 	const limits = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
+	// A picture lasts, so it waits for all records and for the machines that have not answered yet.
+	const onShare = empty || !complete ? null : () => setSharing(true);
 	const toolbar = (
 		<TimeBar
 			account={account}
@@ -149,9 +139,9 @@ export function WorkbenchUsagePage({
 						? null
 						: intl.formatMessage(usagePageMessages.reading, { share: formatShare(intl, reading) })
 				}
-				sharing={empty || !complete ? null : sharing}
+				shareButton={shareButton}
 				onClear={() => model.widen()}
-				onShare={() => setSharing(!sharing)}
+				onShare={onShare}
 			/>
 		</TimeBar>
 	);
@@ -172,40 +162,6 @@ export function WorkbenchUsagePage({
 					)}
 				</div>
 				<PageNotices machineName={source.machineName} readings={readings} />
-			</div>
-		);
-	}
-
-	// A picture lasts, so it waits for all records and for the machines that have not answered yet.
-	if (sharing && complete) {
-		return (
-			<div
-				className={styles['root']}
-				data-slot='workbench-usage-page'
-				onKeyDown={(event) => {
-					if (event.key === 'Escape') setSharing(false);
-				}}
-			>
-				{toolbar}
-				<ShareView
-					chart={chart}
-					onChart={onChart}
-					fileName={(subject) =>
-						`orchbee-${subject}-${clockDate(minute).toISOString().slice(0, 10)}.png`
-					}
-					limits={limitsPicture(intl, accounts, minute)}
-					picture={usagePicture(intl, {
-						form: chart.form,
-						metric,
-						nameOf,
-						now: minute,
-						shown,
-						table,
-					})}
-					split={split}
-					splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric))}
-					onSplit={(next) => model.divide(next)}
-				/>
 			</div>
 		);
 	}
@@ -286,6 +242,19 @@ export function WorkbenchUsagePage({
 				</div>
 			</div>
 			<PageNotices machineName={source.machineName} readings={readings} />
+			<ShareDialog
+				chart={chart}
+				choice={choice}
+				complete={complete}
+				moment={moment}
+				nameOf={nameOf}
+				open={sharing}
+				opener={shareButton}
+				table={table}
+				onChart={onChart}
+				onClose={() => setSharing(false)}
+				onDivide={(next) => model.divide(next)}
+			/>
 		</div>
 	);
 }

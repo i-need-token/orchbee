@@ -107,6 +107,7 @@ export const zhCNUsagePageMessages = {
 	'usagePage.reading': '正在读取更早的记录：{share}',
 	'usagePage.reading.start': '正在查找各个 Agent 的记录…',
 	'usagePage.share': '分享',
+	'usagePage.share.close': '关闭',
 	'usagePage.share.copied': '已复制',
 	'usagePage.share.copy': '复制图片',
 	'usagePage.share.dark': '深色',

@@ -127,7 +127,9 @@ A large view of something the page already shows, such as a picture, a diagram, 
 Agent's turn changed, opens over the page for one look and needs none of the reasons above. Its one
 control of its own closes it, as Escape and a press beside it do; it holds no draft, is not kept, and
 gives the keyboard back to where it was. What leads on from it, such as opening a file, closes it
-first.
+first. A picture of the page that a person takes along, such as the one of their usage, is such a
+view too: it also holds the few choices of how the picture looks and, at its foot, what copies and
+saves it, after which it stays open.
 
 Prefer direct execution with undo for readily reversible actions. Use an Alert Dialog only when a
 brief important message requires a decision, typically before an irreversible or difficult-to-
