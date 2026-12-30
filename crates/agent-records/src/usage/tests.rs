@@ -723,6 +723,8 @@ fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
     let off = own.replace(r#""type""#, r#""enabled":false,"type""#);
     assert_eq!(settings(&off), Some(None), "one that is turned off");
     assert_eq!(settings(&own[1..]), None, "settings that cannot be read");
+    let key = r#"{"modelProvider":"gemini"}"#;
+    assert_eq!(settings(key), None, "an API key, which has no limits");
 }
 
 #[test]

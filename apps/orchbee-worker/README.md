@@ -1055,6 +1055,9 @@ Antigravity starts as it would alone where:
   opens a console window for each run of the command and fails over its quotes;
 - the person's settings cannot be read, or name a command that means something else behind another
   one;
+- those settings have it use a key of the Gemini API, which has no limits to tell. While an answer is
+  written Antigravity runs the command three times a second, which on Windows takes about a fifth of
+  one core, so no run is asked for in vain;
 - on Windows the first `cmd` on the search path is not the system's own, since Antigravity gives the
   command to that one.
 

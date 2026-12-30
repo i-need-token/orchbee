@@ -56,7 +56,8 @@ struct Session {
 
 /// The status line that the settings of the home folder `home` name for a run of Antigravity: empty
 /// where they name none or turned it off. None where Orchbee must not name one itself, since the
-/// settings cannot be read or the release that ran there last is too old.
+/// settings cannot be read or the release that ran there last is too old, and where there is nothing
+/// to hear, since they have Antigravity use an API key.
 #[must_use]
 pub fn antigravity_status_line(home: &Path) -> Option<Map<String, Value>> {
     let recent = last_release(home) >= Version::parse(SINCE);

@@ -58,7 +58,7 @@ impl LocalTerminalService {
             None
         } else {
             values(&configured, "model").pop().or_else(|| {
-                // The last `--settings` value replaces the settings file for the run.
+                // Of several `--settings` only the last one counts for the run.
                 let settings = settings.last().map(String::as_str);
                 (self.agent_files).model(machine, Agent::Antigravity, settings, READS_WITHIN)
             })
