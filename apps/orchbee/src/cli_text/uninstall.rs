@@ -50,6 +50,10 @@ impl super::CliText {
                 "Deleted Orchbee's data from ",
                 "已删除 Orchbee 的数据，位于 ",
             ),
+            "in-use" => (
+                "Still in use, delete it yourself later: ",
+                "仍在使用，请稍后自行删除：",
+            ),
             "disabled" => ("Disabled Agent integrations: ", "已停用 Agent 集成："),
             "program-not-found" => (
                 "Not checked, their program is not on PATH: ",

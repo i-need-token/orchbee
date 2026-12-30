@@ -47,13 +47,18 @@ const DATA_ENTRIES: [&str; 5] = [
 pub(super) const DATA_MARK: [&str; 2] = ["internal", "version.json"];
 
 /// The data-root entries a default uninstall removes, in removal order; everything else stays.
-pub(super) const REMOVED_DATA: [&[&str]; 5] = [
+pub(super) const REMOVED_DATA: [&[&str]; 6] = [
     &["logs"],
     &["internal", "integrations"],
+    &LIMITS,
     &["internal", "cache"],
     &["internal", "runtime"],
     &["internal", "tmp"],
 ];
+
+/// The data-root entry with the program that starts an Agent which tells its account's limits. One may
+/// still run, and Windows removes no such file, so what stays there does not stop the run.
+pub(super) const LIMITS: [&str; 2] = ["internal", "limits"];
 
 /// What one path holds, read without following a link.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

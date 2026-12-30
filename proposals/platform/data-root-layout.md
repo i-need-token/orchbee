@@ -218,9 +218,9 @@ ships, and the person removes it.
 
 - The default uninstall stops the environment's Sessions after the person confirms, runs the
   integration disable, removes program files and installer entries, and removes `logs/`,
-  `internal/integrations/`, `internal/cache/`, `internal/runtime/`, and `internal/tmp/`. Everything
-  else stays, so a reinstall finds settings and Sessions again; the person enables Agent
-  integrations again.
+  `internal/integrations/`, `internal/limits/`, `internal/cache/`, `internal/runtime/`, and
+  `internal/tmp/`. Everything else stays, so a reinstall finds settings and Sessions again; the
+  person enables Agent integrations again.
 - Deleting all data additionally removes every top-level entry the Tree names, `internal/version.json`
   last, then the root when nothing else is in it.
 - Uninstall acts only on its own environment's root, and only when the root carries the layout

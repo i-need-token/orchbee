@@ -377,12 +377,21 @@ impl Report {
                 lines.push(format!("{}{}", phrase(key), display(store)));
             }
         }
+        // A run is complete with the files of a program that still runs.
+        let in_use = self
+            .data
+            .iter()
+            .find(|(_, outcome)| *outcome == Outcome::Failed);
         let data_root = self.data_root.as_deref().map(display).unwrap_or_default();
-        lines.push(match (self.delete_data, keeps(&self.data_root)) {
-            (true, false) => format!("{}{data_root}", phrase("data-deleted")),
-            (true, true) => format!("{}{data_root}", phrase("data-files-deleted")),
+        let whole = in_use.is_none() && !keeps(&self.data_root);
+        lines.push(match (self.delete_data, whole) {
+            (true, true) => format!("{}{data_root}", phrase("data-deleted")),
+            (true, false) => format!("{}{data_root}", phrase("data-files-deleted")),
             (false, _) => format!("{}{data_root}", phrase("keeps")),
         });
+        if let Some((path, _)) = in_use {
+            lines.push(format!("{}{}", phrase("in-use"), display(path)));
+        }
         lines.extend(self.kept_lines(text));
         for (outcome, key) in [
             (IntegrationOutcome::Disabled, "disabled"),

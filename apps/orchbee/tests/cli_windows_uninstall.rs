@@ -20,6 +20,7 @@ mod session_start;
 
 use serde_json::Value;
 use std::fs;
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -565,12 +566,23 @@ impl Profile {
                 fs::write(root.join(name), b"not Orchbee's").unwrap();
             }
         }
+        // The program that starts an Agent may still run, which Windows removes no file of.
+        let in_use = self.data().join(r"internal\limits\ob-test-agy.exe");
+        fs::create_dir_all(in_use.parent().unwrap()).unwrap();
+        let running = fs::File::options()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .share_mode(0)
+            .open(&in_use)
+            .unwrap();
         let mut arguments = vec!["uninstall", "--confirm", "--format", "json"];
         if delete_data {
             arguments.push("--delete-data");
         }
         let started = Instant::now();
         let (output, document) = self.run(&launcher, &arguments);
+        drop(running);
         assert_eq!(output.status.code(), Some(0), "{}", describe(&output));
         let schema: Value =
             serde_json::from_str(include_str!("../src/cli/schemas/orchbee.uninstall.json"))
@@ -585,6 +597,11 @@ impl Profile {
         assert_eq!(result["storeRoot"], self.store().display().to_string());
         assert_eq!(result["dataRoot"], self.data().display().to_string());
         assert_eq!(result["error"], Value::Null, "{document}");
+        assert_eq!(
+            result["remaining"][0],
+            in_use.display().to_string(),
+            "{document}"
+        );
         assert_eq!(result["store"], "scheduled", "{document}");
         let sessions = result["sessions"].as_array().unwrap();
         assert!(
@@ -636,12 +653,18 @@ impl Profile {
         );
         assert!(!self.registered());
         assert!(!self.shortcut().exists());
+        // A second run finds nothing left of the program, and removes what is no longer in use.
+        let (output, again) = self.run(&self.client, &arguments);
+        assert_eq!(output.status.code(), Some(0), "{}", describe(&output));
+        assert_eq!(again["result"]["store"], "absent", "{again}");
+        assert_eq!(again["result"]["pathEntry"]["result"], "absent", "{again}");
         if delete_data {
             assert_eq!(entries(&self.data()), Some(names(other)));
         } else {
             for removed in [
                 "logs",
                 r"internal\integrations",
+                r"internal\limits",
                 r"internal\cache",
                 r"internal\runtime",
                 r"internal\tmp",
@@ -651,11 +674,6 @@ impl Profile {
             assert!(self.data().join("config.toml").is_file());
             assert!(self.data().join("sessions").is_dir());
         }
-        // A second run finds nothing left and changes nothing.
-        let (output, again) = self.run(&self.client, &arguments);
-        assert_eq!(output.status.code(), Some(0), "{}", describe(&output));
-        assert_eq!(again["result"]["store"], "absent", "{again}");
-        assert_eq!(again["result"]["pathEntry"]["result"], "absent", "{again}");
     }
 
     fn remove_the_only_entry(&self, kind: &str) {

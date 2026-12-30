@@ -46,6 +46,12 @@ impl Leftovers {
         self.files.is_empty() && self.folders.is_empty()
     }
 
+    /// Whether nothing stays but what `folder` holds, with the folders on the way to it.
+    pub(super) fn only_in(&self, folder: &Path) -> bool {
+        let around = |kept: &PathBuf| kept.starts_with(folder) || folder.starts_with(kept);
+        self.files.iter().all(|file| file.starts_with(folder)) && self.folders.iter().all(around)
+    }
+
     pub(super) fn extend(&mut self, other: Self) {
         self.files.extend(other.files);
         self.folders.extend(other.folders);

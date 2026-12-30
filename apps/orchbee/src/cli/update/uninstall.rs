@@ -766,6 +766,7 @@ fn remove_data(
         forget_answers(&inventory.data);
     }
     let part = &inventory.plan.data;
+    let limits = (plan::LIMITS.iter()).fold(part.root.clone(), |path, name| path.join(name));
     for (index, target) in part.targets.iter().enumerate() {
         check(report, signals)?;
         // Read again: admission's destructive record may have created `logs` since the plan.
@@ -777,13 +778,13 @@ fn remove_data(
         report.changed = true;
         if leftovers.is_empty() {
             report.data[index].1 = Outcome::Removed;
-        } else {
-            report.data[index].1 = Outcome::Failed;
-            report.remaining = leftovers
-                .files
-                .into_iter()
-                .chain(leftovers.folders)
-                .collect();
+            continue;
+        }
+        report.data[index].1 = Outcome::Failed;
+        let stops = !leftovers.only_in(&limits);
+        let remaining = leftovers.files.into_iter().chain(leftovers.folders);
+        report.remaining.extend(remaining);
+        if stops {
             report.stop(Stop::Data, report::display(&target.path), "");
             return Err(());
         }
@@ -904,11 +905,8 @@ fn remove_store(
         return Ok(());
     }
     report.store = Outcome::Failed;
-    report.remaining = leftovers
-        .files
-        .into_iter()
-        .chain(leftovers.folders)
-        .collect();
+    let remaining = leftovers.files.into_iter().chain(leftovers.folders);
+    report.remaining.extend(remaining);
     match running {
         Some(process) => report.stop(
             Stop::StillRunning,
@@ -924,7 +922,7 @@ fn remove_store(
 /// and the plan counted it.
 fn remove_root(report: &mut Report, root: &Path, stop: Stop) -> Result<(), ()> {
     if removal::remove_empty_folder(root).is_err() {
-        report.remaining = vec![root.to_owned()];
+        report.remaining.push(root.to_owned());
         report.stop(stop, report::display(root), "");
         return Err(());
     }
