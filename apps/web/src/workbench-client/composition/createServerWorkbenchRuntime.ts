@@ -427,6 +427,9 @@ export function createServerWorkbenchRuntime({
 		const binding = findServerTerminalBinding(session.snapshot, presentationId);
 		return binding === null ? null : serverTerminalBindingKey(binding);
 	};
+	/** The Agent observed in a Presentation's terminal, by its reported label. */
+	const agentIn = (presentationId: TerminalPresentationId): string | undefined =>
+		agentObservationSource.getSnapshot().presentations.get(presentationId)?.agent;
 	// Each Presentation's title, from its mounted surface or from the titles the Server publishes for
 	// every terminal, whichever arrived last for the terminal it shows.
 	const titleCursors = new Map<TerminalPresentationId, ServerTerminalTitleCursor>();
@@ -437,13 +440,14 @@ export function createServerWorkbenchRuntime({
 	): void => {
 		let naturalTask: string | null = null;
 		let naturalTitle: string | null = null;
+		const agent = agentIn(presentationId);
 		// The Server already stripped what it published, so only a surface's own title is stripped.
 		if (title?.published === true) {
-			naturalTask = readServerPublishedTask(title.text);
-			naturalTitle = nameServerPublishedTitle(title.text, intl);
+			naturalTask = readServerPublishedTask(title.text, agent);
+			naturalTitle = nameServerPublishedTitle(title.text, intl, agent);
 		} else if (title !== null) {
-			naturalTask = readServerTerminalTask(title.text);
-			naturalTitle = nameServerTerminalTitle(title.text, intl);
+			naturalTask = readServerTerminalTask(title.text, agent);
+			naturalTitle = nameServerTerminalTitle(title.text, intl, agent);
 		}
 		projectWorkspaceRuntime.applyTerminalMetadataObservation(presentationId, {
 			currentDirectory,
@@ -691,16 +695,22 @@ export function createServerWorkbenchRuntime({
 			readonly terminal: string | null;
 		}
 	>();
+	const reapplyTerminalTitle = (
+		presentationId: TerminalPresentationId,
+		{ shown }: ServerTerminalTitleCursor,
+	): void => {
+		const cursor = metadataCursors.get(presentationId);
+		applyTerminalTitle(
+			presentationId,
+			cursor === undefined
+				? { kind: 'ignored' }
+				: resolveTerminalMetadataObservation(cursor.metadata, terminalHostName).currentDirectory,
+			shown,
+		);
+	};
 	const reapplyTerminalMetadata = (): void => {
-		for (const [presentationId, { shown }] of titleCursors) {
-			const cursor = metadataCursors.get(presentationId);
-			applyTerminalTitle(
-				presentationId,
-				cursor === undefined
-					? { kind: 'ignored' }
-					: resolveTerminalMetadataObservation(cursor.metadata, terminalHostName).currentDirectory,
-				shown,
-			);
+		for (const [presentationId, cursor] of titleCursors) {
+			reapplyTerminalTitle(presentationId, cursor);
 		}
 	};
 	const titleSource = new ServerTerminalTitleSource(connection, session, (rows) => {
@@ -746,7 +756,9 @@ export function createServerWorkbenchRuntime({
 							cursor.metadata,
 							terminalHostName,
 						);
-						return naturalTitle === null ? null : nameServerTerminalTitle(naturalTitle, intl);
+						return naturalTitle === null
+							? null
+							: nameServerTerminalTitle(naturalTitle, intl, agentIn(presentationId));
 					},
 					titleWindow,
 				});
@@ -761,6 +773,18 @@ export function createServerWorkbenchRuntime({
 					ownerDocument: documentElement.ownerDocument,
 				});
 
+	// What a title names depends on the terminal's Agent, which is observed apart from the title.
+	let namedAgents = agentObservationSource.getSnapshot().presentations;
+	const stopTitleAgentObservation = agentObservationSource.subscribe(() => {
+		const previous = namedAgents;
+		namedAgents = agentObservationSource.getSnapshot().presentations;
+		if (disposed) return;
+		for (const [presentationId, cursor] of titleCursors) {
+			if (previous.get(presentationId)?.agent === namedAgents.get(presentationId)?.agent) continue;
+			reapplyTerminalTitle(presentationId, cursor);
+			windowTitle?.terminalTitleChanged(presentationId);
+		}
+	});
 	const stopLocaleObservation = applicationLocaleSource.subscribe(() => {
 		const next = applicationLocaleSource.current();
 		if (disposed || next === locale) return;
@@ -831,7 +855,7 @@ export function createServerWorkbenchRuntime({
 					transferFiles: terminalFileTransfer,
 				};
 			}
-			const agent = agentObservationSource.getSnapshot().presentations.get(presentationId)?.agent;
+			const agent = agentIn(presentationId);
 			return {
 				checkedPastes: webPageCommands,
 				copiedFilePaths: true,
@@ -920,6 +944,7 @@ export function createServerWorkbenchRuntime({
 					() => clientView?.dispose(),
 					() => terminalEnds.dispose(),
 					() => stopLocaleObservation(),
+					() => stopTitleAgentObservation(),
 					() => windowTitle?.dispose(),
 					() => focusControl?.dispose(),
 					() => stopFocusRecoveryTopologyObservation?.(),

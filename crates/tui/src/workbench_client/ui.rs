@@ -751,10 +751,11 @@ impl<'a> WorkbenchClientView<'a> {
                     .find(|panel| panel.panel_id() == id)
             })
         });
-        let manual = pane
-            .and_then(|panel| self.selected_presentation(panel))
+        let member = pane.and_then(|panel| self.selected_presentation(panel));
+        let manual = member
             .and_then(|member| member.custom_label())
             .unwrap_or("");
+        let agent = member.and_then(|member| self.agent_in(member.presentation_id()));
         let title = self
             .focus_panel_id()
             .filter(|panel| {
@@ -764,7 +765,7 @@ impl<'a> WorkbenchClientView<'a> {
             .and_then(|panel| self.pane_projection(panel))
             .and_then(|projection| projection.frame())
             .and_then(|frame| frame.title.as_deref())
-            .and_then(ChromeName::of_title)
+            .and_then(|title| ChromeName::of_title(title, agent))
             .map(|title| locale.chrome_name(title))
             .unwrap_or_default();
         orchbee_workbench_protocol::WindowTitleContext::new(workspace, &label, manual, &title)
@@ -1089,11 +1090,21 @@ impl<'a> WorkbenchClientView<'a> {
         };
         match shown {
             presentation_titles::ShownTitle::Program => None,
-            presentation_titles::ShownTitle::Live(title) => ChromeName::of_title(title),
+            presentation_titles::ShownTitle::Live(title) => {
+                ChromeName::of_title(title, self.agent_in(presentation))
+            }
             presentation_titles::ShownTitle::Projected(title) => {
-                Some(ChromeName::of_stripped(title))
+                ChromeName::of_stripped(title, self.agent_in(presentation))
             }
         }
+    }
+
+    /// The Agent last observed in a Presentation's terminal, as it is reported.
+    fn agent_in(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> Option<&'a str> {
+        self.attention?.last_agent(presentation.as_str())
     }
 
     /// The raw title of the live frame this Client holds for `member`'s current terminal:

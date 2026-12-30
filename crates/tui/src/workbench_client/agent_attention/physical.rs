@@ -69,6 +69,11 @@ impl PhysicalAttentionState {
                     && entry.current.binding.host_terminal_id.as_str() == terminal
             })
     }
+
+    pub(super) fn last_agent(&self, presentation: &str) -> Option<&str> {
+        self.entries.get(presentation)?.current.agent.as_deref()
+    }
+
     pub(super) fn view_version(&self) -> Option<(u64, usize)> {
         self.readable.then(|| {
             (

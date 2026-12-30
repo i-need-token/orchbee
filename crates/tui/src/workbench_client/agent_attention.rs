@@ -78,6 +78,11 @@ impl AgentAttention {
             .state
             .agent_in_terminal(presentation, epoch, terminal)
     }
+    /// The Agent last observed in `presentation`, kept while the Server cannot be read, so a name
+    /// that depends on it stays.
+    pub(super) fn last_agent(&self, presentation: &str) -> Option<&str> {
+        self.physical.state.last_agent(presentation)
+    }
     pub(super) fn physical_view_version(&self) -> Option<(u64, usize)> {
         self.physical.state.view_version()
     }

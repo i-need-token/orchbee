@@ -1,7 +1,10 @@
 //! The Tab naming rule both Clients share between live frame titles and the Server's published
 //! titles.
+use super::super::WorkbenchClientUi;
 use super::super::presentation_titles::{PresentationTitles, ShownTitle};
 use crate::localization::Locale;
+use crate::terminal_title::ChromeName;
+use crate::workbench_client::agent_attention::PhysicalRound;
 use crate::workbench_projection::ClientTerminalBinding;
 use orchbee_workbench_protocol::{
     PanelNode, PresentationBinding, PresentationLaunchProgram, PresentationTitle,
@@ -217,4 +220,30 @@ fn a_title_applies_only_to_the_terminal_the_snapshot_binds() {
     // A Presentation that leaves the snapshot takes its title with it.
     titles.follow(&session, |_| None);
     assert_eq!(shown(&titles, 2), None);
+}
+
+/// omp writes its brand in front of its session's name. The same text is a title of its own in a
+/// terminal of any other Agent.
+#[test]
+fn a_terminal_goes_by_its_session_alone_once_its_agent_is_known_to_be_omp() {
+    fn name(ui: &WorkbenchClientUi, presentation: &TerminalPresentationId) -> String {
+        match ui
+            .view()
+            .terminal_title_name(presentation, None, Some(Some("π: Fix the login bug")))
+        {
+            Some(ChromeName::Text(name)) => name.to_owned(),
+            other => panic!("{other:?}"),
+        }
+    }
+    let (mut ui, mut state, _) = super::super::focused_physical_agent_fixture();
+    let presentation =
+        TerminalPresentationId::parse(state.binding.presentation_id.as_str()).unwrap();
+    assert_eq!(name(&ui, &presentation), "π: Fix the login bug");
+    state.agent = Some("omp".into());
+    state.sequence = orchbee_workbench_protocol::WorkbenchRevision::new(2);
+    ui.attention.publish_physical_for_test(&PhysicalRound {
+        report_revision: state.sequence,
+        states: vec![state],
+    });
+    assert_eq!(name(&ui, &presentation), "Fix the login bug");
 }

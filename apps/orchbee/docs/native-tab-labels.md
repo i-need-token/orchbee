@@ -47,7 +47,10 @@ committed with the Presentation's binding (`launchProgram`) is the next fallback
 program from this Client's failed-creation record, then from the Presentation's launch failure, then
 the localized position (`Tab 1` in `en-US`, `标签页 1` in `zh-CN`). Titles are
 stripped of one Windows elevation prefix and one activity prefix, and all displayed text is sanitized.
-A title the Server published arrives stripped and is never stripped again.
+A title the Server published arrives stripped and is never stripped again. Where the terminal's Agent
+is omp, both Clients then leave out its brand, the mark of its run state and one ornament before its
+session's name; the [Agent title corpus](../../../schemas/workbench/README.md#cross-client-parity-sources) gives the
+cases. Command-line output keeps them.
 This presentation never renames canonical state or claims an observed title is authoritative process
 identity; raw title observations remain unchanged. Canonical ordinal labels, CLI selectors, and
 launch-profile selection keep their existing semantics.

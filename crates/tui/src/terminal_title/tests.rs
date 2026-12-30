@@ -34,7 +34,7 @@ fn console_default_titles_name_their_program_and_program_set_titles_stay_as_writ
         (r"\\server\share\tool.exe", "tool", "tool"),
         (r"⠋ C:\Windows\System32\wsl.exe", "wsl", "wsl"),
     ] {
-        let name = ChromeName::of_title(raw).unwrap();
+        let name = ChromeName::of_title(raw, None).unwrap();
         assert!(matches!(name, ChromeName::Program { .. }), "{raw}");
         assert_eq!(Locale::EnUs.chrome_name(name), en_us, "{raw}");
         assert_eq!(Locale::ZhCn.chrome_name(name), zh_cn, "{raw}");
@@ -49,12 +49,12 @@ fn console_default_titles_name_their_program_and_program_set_titles_stay_as_writ
         "make test",
     ] {
         assert_eq!(
-            ChromeName::of_title(raw),
+            ChromeName::of_title(raw, None),
             Some(ChromeName::Text(raw)),
             "{raw}"
         );
     }
-    assert_eq!(ChromeName::of_title("  "), None);
+    assert_eq!(ChromeName::of_title("  ", None), None);
 }
 
 #[test]

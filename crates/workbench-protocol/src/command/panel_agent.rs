@@ -80,7 +80,7 @@ pub use titles::{
     MAXIMUM_PRESENTATION_TITLE_BYTES, MAXIMUM_PRESENTATION_TITLE_ROWS,
     MAXIMUM_TERMINAL_TITLE_BYTES, MAXIMUM_TERMINAL_TITLE_ROWS, PresentationTitle,
     PresentationTitleRow, TerminalTitleObservation, TerminalTitleRow, project_terminal_title,
-    strip_terminal_title,
+    strip_agent_title, strip_terminal_title,
 };
 
 pub const MAXIMUM_PANEL_AGENT_READ_ROWS: usize = 4;

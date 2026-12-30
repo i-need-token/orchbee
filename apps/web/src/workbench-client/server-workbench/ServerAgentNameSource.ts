@@ -249,7 +249,7 @@ export class ServerAgentNameSource implements WorkbenchAgentNameSource {
 				if (row !== undefined) {
 					reading.terminalTitle =
 						row.observation.kind === 'observed' && row.observation.title !== null
-							? readServerTerminalTask(row.observation.title)
+							? readServerTerminalTask(row.observation.title, observation.agent)
 							: null;
 				}
 			}
