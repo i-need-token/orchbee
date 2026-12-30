@@ -36,6 +36,7 @@ mod capture;
 mod native;
 mod report;
 mod spawn;
+pub(crate) use capture::run_unix_command_with;
 pub use capture::{
     run_unix_command, run_unix_command_exchange, run_unmasked_unix_command,
     run_unmasked_unix_command_following,

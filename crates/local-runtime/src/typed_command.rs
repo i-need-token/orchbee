@@ -5,7 +5,7 @@
 
 use std::{ffi::OsStr, io, path::Path, time::Instant};
 
-use crate::{CommandFailure, resolve_default_interactive_launch};
+use crate::{CommandFailure, command_child::Dialogue, resolve_default_interactive_launch};
 
 #[cfg(unix)]
 mod unix;
@@ -37,6 +37,17 @@ pub struct TypedCommand<'a> {
     pub variable: Option<(&'a str, Option<&'a OsStr>)>,
     /// Where the shell starts; the person's home folder without one.
     pub folder: Option<&'a Path>,
+    /// What the command is asked on its standard input, if it answers there.
+    pub questions: Option<Questions<'a>>,
+}
+
+/// What a command is asked that serves another program over its standard input and output.
+#[derive(Clone, Copy, Debug)]
+pub struct Questions<'a> {
+    /// Written once the startup files ran, which could read them otherwise.
+    pub lines: &'a str,
+    /// Whether what the command printed so far answers them. Its input ends then, and it with that.
+    pub answered: fn(&str) -> bool,
 }
 
 /// What came of it.
@@ -75,7 +86,19 @@ impl TypedCommand<'_> {
             return None;
         }
         let shell = resolve_default_interactive_launch().ok()?;
-        let output = platform::run(&shell.executable, self, deadline, interrupted)?;
+        let begun = |printed: &[u8]| after_marker(&String::from_utf8_lossy(printed)).is_some();
+        let answered = |printed: &[u8]| {
+            let printed = String::from_utf8_lossy(printed);
+            self.questions
+                .zip(after_marker(&printed))
+                .is_some_and(|(questions, (_, printed))| (questions.answered)(printed))
+        };
+        let dialogue = self.questions.map(|questions| Dialogue {
+            begun: &begun,
+            questions: questions.lines.as_bytes(),
+            answered: &answered,
+        });
+        let output = platform::run(&shell.executable, self, dialogue, deadline, interrupted)?;
         let stdout = String::from_utf8_lossy(&output.stdout);
         let (kind, printed) = after_marker(&stdout)?;
         Some(TypedOutput {

@@ -6,13 +6,18 @@ use std::{io, path::Path, process::Command, time::Instant};
 use nix::sys::signal::SigSet;
 
 use super::{MARKER, OUTPUT_LIMIT, TypedCommand, VALUE};
-use crate::{CommandOutput, posix_shell_word, run_unix_command};
+use crate::{
+    CommandOutput,
+    command_child::{CommandInput, Dialogue, run_unix_command_with},
+    posix_shell_word,
+};
 
 const HANDOFF: &str = "eval \"$ORCHBEE_TYPED_COMMAND\"";
 
 pub(super) fn run(
     shell: &str,
     typed: &TypedCommand<'_>,
+    dialogue: Option<Dialogue<'_>>,
     deadline: Instant,
     interrupted: impl FnMut() -> io::Result<bool>,
 ) -> Option<CommandOutput> {
@@ -55,8 +60,12 @@ pub(super) fn run(
     } else if let Some(home) = std::env::var_os("HOME") {
         child.current_dir(home);
     }
-    Some(run_unix_command(
+    Some(run_unix_command_with(
         child,
+        dialogue.map_or(CommandInput::Nothing, |dialogue| CommandInput::Asked {
+            opening: &[],
+            dialogue,
+        }),
         OUTPUT_LIMIT,
         Some(deadline),
         interrupted,

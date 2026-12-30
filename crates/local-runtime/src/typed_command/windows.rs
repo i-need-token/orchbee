@@ -4,7 +4,11 @@
 use std::{io, path::Path, process::Command, time::Instant};
 
 use super::{MARKER, OUTPUT_LIMIT, TypedCommand, VALUE};
-use crate::{CommandOutput, run_contained_command_exchange, shell_search_path};
+use crate::{
+    CommandOutput,
+    command_child::{CommandInput, Dialogue, run_contained_command},
+    shell_search_path,
+};
 
 /// What PowerShell runs by a name without its extension.
 const EXTENSIONS: [&str; 5] = ["exe", "cmd", "ps1", "bat", "com"];
@@ -12,6 +16,7 @@ const EXTENSIONS: [&str; 5] = ["exe", "cmd", "ps1", "bat", "com"];
 pub(super) fn run(
     shell: &str,
     typed: &TypedCommand<'_>,
+    dialogue: Option<Dialogue<'_>>,
     deadline: Instant,
     interrupted: impl FnMut() -> io::Result<bool>,
 ) -> Option<CommandOutput> {
@@ -30,8 +35,11 @@ pub(super) fn run(
             script.push_str(&format!("Remove-Item Env:{name} -ErrorAction Ignore\n"));
         }
     }
+    // PowerShell reads its script line by line, and the command reads the same input. So nothing of
+    // the script may be left once the marker is printed: the command stands in its line, the last
+    // one where the command is asked something.
     script.push_str(&format!(
-        "$c = Get-Command '{}' -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType\n& $c",
+        "$c = Get-Command '{}' -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType; & $c",
         typed.name
     ));
     for argument in typed.arguments {
@@ -39,15 +47,22 @@ pub(super) fn run(
         script.push_str(&argument.replace('\'', "''"));
         script.push('\'');
     }
-    script.push_str("\nexit $LASTEXITCODE\n");
+    script.push_str(if dialogue.is_some() {
+        "\n"
+    } else {
+        "\nexit $LASTEXITCODE\n"
+    });
     if let Some(folder) = typed.folder {
         child.current_dir(folder);
     } else if let Some(home) = std::env::var_os("USERPROFILE") {
         child.current_dir(home);
     }
-    Some(run_contained_command_exchange(
+    let opening = script.as_bytes();
+    Some(run_contained_command(
         child,
-        Some(script.as_bytes()),
+        dialogue.map_or(CommandInput::Whole(opening), |dialogue| {
+            CommandInput::Asked { opening, dialogue }
+        }),
         OUTPUT_LIMIT,
         Some(deadline),
         interrupted,

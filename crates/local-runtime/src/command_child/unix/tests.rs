@@ -1,3 +1,4 @@
+use super::super::input::{CommandInput, Dialogue};
 use super::*;
 use rustix::process::test_kill_process;
 use std::{
@@ -94,6 +95,36 @@ fn missing_program_reports_that_no_process_was_created() {
 
 /// A command started for a thread that blocks `SIGINT` and `SIGTERM`, as the CLI's signal owner
 /// does, still receives them: a shell that signals itself ends by `SIGTERM` instead of running on.
+/// A program that serves another one drops the answer it works on when its input ends.
+#[test]
+fn a_command_that_is_asked_something_keeps_its_input_until_it_answered() {
+    let mut command = Command::new("/bin/sh");
+    command.arg("-c").arg(
+        "exec 3<&0; echo ready; read line; (cat <&3 >/dev/null; echo closed) & \
+         sleep 0.3; echo \"heard $line\"; wait; echo ended",
+    );
+    let dialogue = Dialogue {
+        begun: &|printed| printed.ends_with(b"ready\n"),
+        questions: b"one\n",
+        answered: &|printed| printed.ends_with(b"heard one\n"),
+    };
+    let output = run_unix_command_with(
+        command,
+        CommandInput::Asked {
+            opening: &[],
+            dialogue,
+        },
+        1024,
+        Some(Instant::now() + Duration::from_secs(10)),
+        || Ok(false),
+    );
+    assert_eq!(output.failure, None);
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "ready\nheard one\nclosed\nended\n"
+    );
+}
+
 #[test]
 fn an_unmasked_command_receives_the_interrupts_its_spawning_thread_blocks() {
     use nix::sys::signal::{SigSet, SigmaskHow, Signal};

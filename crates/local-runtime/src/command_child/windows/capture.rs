@@ -1,11 +1,14 @@
 //! Bounded, nonblocking capture on the retained Windows Job owner thread.
-use super::super::output_drain::{ErrorOutput, drain, drain_tail, ignore_output};
+use super::super::{
+    input::{CommandInput, Feed},
+    output_drain::{ErrorOutput, drain, drain_tail, ignore_output},
+};
 use super::CommandChild;
 use crate::{CommandFailure, CommandOutput};
-use orchbee_local_ipc::{ChildInputWriter, ChildOutputReader};
+use orchbee_local_ipc::ChildOutputReader;
 use std::{
-    io::{self, Write},
-    process::{Command, Stdio},
+    io,
+    process::Command,
     thread,
     time::{Duration, Instant},
 };
@@ -33,7 +36,7 @@ pub fn run_windows_command_exchange(
 ) -> CommandOutput {
     exchange(
         command,
-        input,
+        input.into(),
         output_limit,
         deadline,
         interrupted,
@@ -48,6 +51,17 @@ pub fn run_windows_command_exchange(
 pub fn run_contained_command_exchange(
     command: Command,
     input: Option<&[u8]>,
+    output_limit: usize,
+    deadline: Option<Instant>,
+    interrupted: impl FnMut() -> io::Result<bool>,
+) -> CommandOutput {
+    run_contained_command(command, input.into(), output_limit, deadline, interrupted)
+}
+
+/// [`run_contained_command_exchange`] with any kind of input.
+pub(crate) fn run_contained_command(
+    command: Command,
+    input: CommandInput<'_>,
     output_limit: usize,
     deadline: Option<Instant>,
     interrupted: impl FnMut() -> io::Result<bool>,
@@ -76,7 +90,7 @@ pub fn run_background_command_exchange(
 ) -> CommandOutput {
     exchange(
         command,
-        None,
+        CommandInput::Nothing,
         output_limit,
         deadline,
         interrupted,
@@ -87,7 +101,7 @@ pub fn run_background_command_exchange(
 
 fn exchange(
     mut command: Command,
-    input: Option<&[u8]>,
+    input: CommandInput<'_>,
     output_limit: usize,
     deadline: Option<Instant>,
     mut interrupted: impl FnMut() -> io::Result<bool>,
@@ -113,14 +127,9 @@ fn exchange(
         Ok(v) => v,
         Err(_) => return result.failed(Failure::Io),
     };
-    let (mut writer, stdin) = match input {
-        Some(_) => match ChildInputWriter::pipe() {
-            Ok((writer, stdin)) => (Some(writer), stdin),
-            Err(_) => return result.failed(Failure::Io),
-        },
-        None => (None, Stdio::null()),
+    let Ok((mut feed, stdin)) = Feed::open(input) else {
+        return result.failed(Failure::Io);
     };
-    let mut remaining = input.unwrap_or_default();
     command.stdin(stdin).stdout(stdout).stderr(stderr);
     let mut child = match spawn(command) {
         Ok(child) => child,
@@ -157,7 +166,7 @@ fn exchange(
                     &mut *error_output,
                 )
             })
-            .and_then(|()| feed(&mut writer, &mut remaining))
+            .and_then(|()| feed.write(&result.stdout))
             .err()
             .map(|_| Failure::Io)
         });
@@ -192,31 +201,5 @@ fn exchange(
         }
     }
 }
-fn feed(writer: &mut Option<ChildInputWriter>, remaining: &mut &[u8]) -> io::Result<()> {
-    let Some(pipe) = writer.as_mut() else {
-        return Ok(());
-    };
-    for _ in 0..8 {
-        if remaining.is_empty() {
-            *writer = None; // EOF belongs to this exchange, never inherited stdin.
-            return Ok(());
-        }
-        match pipe.write(&remaining[..remaining.len().min(32 * 1024)]) {
-            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
-            Ok(n) => *remaining = &remaining[n..],
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            // A command can reject without consuming its input. Preserve its
-            // stdout/status; closing its input is not a transport failure.
-            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => {
-                *writer = None;
-                return Ok(());
-            }
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests;

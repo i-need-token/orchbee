@@ -1,11 +1,14 @@
 //! Bounded, nonblocking capture of one Unix command, whose whole process group settles before a
 //! known result.
-use super::super::output_drain::{ErrorOutput, drain, drain_tail, ignore_output};
+use super::super::{
+    input::{CommandInput, Feed},
+    output_drain::{ErrorOutput, drain, drain_tail, ignore_output},
+};
 use super::{CommandChild, SpawnEnvironment};
 use crate::{CommandFailure, CommandOutput, CommandSpawnFailure};
 use orchbee_local_ipc::ChildOutputReader;
 use std::{
-    io::{self, PipeWriter, Write},
+    io,
     os::fd::OwnedFd,
     process::{Command, Stdio},
     thread,
@@ -31,6 +34,17 @@ pub fn run_unix_command(
 pub fn run_unix_command_exchange(
     command: Command,
     input: Option<&[u8]>,
+    output_limit: usize,
+    deadline: Option<Instant>,
+    interrupted: impl FnMut() -> io::Result<bool>,
+) -> CommandOutput {
+    run_unix_command_with(command, input.into(), output_limit, deadline, interrupted)
+}
+
+/// [`run_unix_command_exchange`] with any kind of input.
+pub(crate) fn run_unix_command_with(
+    command: Command,
+    input: CommandInput<'_>,
     output_limit: usize,
     deadline: Option<Instant>,
     interrupted: impl FnMut() -> io::Result<bool>,
@@ -85,7 +99,7 @@ pub fn run_unmasked_unix_command_following(
     mut error_output: impl FnMut(&[u8]),
 ) -> CommandOutput {
     run(
-        None,
+        CommandInput::Nothing,
         output_limit,
         deadline,
         interrupted,
@@ -101,7 +115,7 @@ pub fn run_unmasked_unix_command_following(
 /// read end of the `input` pipe, and the output writers, and drains both outputs until its group
 /// settles.
 fn run(
-    input: Option<&[u8]>,
+    input: CommandInput<'_>,
     output_limit: usize,
     deadline: Option<Instant>,
     mut interrupted: impl FnMut() -> io::Result<bool>,
@@ -125,17 +139,8 @@ fn run(
     let Ok((err, stderr)) = ChildOutputReader::pipe_descriptor() else {
         return result.failed(Failure::Io);
     };
-    let (stdin, mut feed) = match input {
-        None => (Stdio::null(), None),
-        Some(input) => {
-            let Ok((reader, writer)) = io::pipe() else {
-                return result.failed(Failure::Io);
-            };
-            if rustix::io::ioctl_fionbio(&writer, true).is_err() {
-                return result.failed(Failure::Io);
-            }
-            (Stdio::from(reader), Some((writer, input)))
-        }
+    let Ok((mut feed, stdin)) = Feed::open(input) else {
+        return result.failed(Failure::Io);
     };
     let mut child = match start(stdin, stdout, stderr) {
         Ok(child) => child,
@@ -153,7 +158,6 @@ fn run(
     let mut out = Some(out);
     let mut err = Some(err);
     loop {
-        feed_input(&mut feed);
         let reason = stop().or_else(|| {
             drain(
                 &mut out,
@@ -173,6 +177,7 @@ fn run(
                     &mut *error_output,
                 )
             })
+            .and_then(|()| feed.write(&result.stdout))
             .err()
             .map(|_| Failure::Io)
         });
@@ -206,21 +211,4 @@ fn run(
             }
         }
     }
-}
-
-/// Writes what the pipe takes now of the input left, and closes the pipe once it is all written or
-/// the command closed its end.
-fn feed_input(feed: &mut Option<(PipeWriter, &[u8])>) {
-    let Some((writer, rest)) = feed else {
-        return;
-    };
-    while !rest.is_empty() {
-        match writer.write(rest) {
-            Ok(written) if written > 0 => *rest = rest.get(written..).unwrap_or_default(),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => return,
-            Ok(_) | Err(_) => break,
-        }
-    }
-    *feed = None;
 }

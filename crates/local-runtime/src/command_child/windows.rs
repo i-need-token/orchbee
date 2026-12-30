@@ -16,6 +16,7 @@ use winsafe::{HPROCESS, co};
 
 mod capture;
 mod program;
+pub(crate) use capture::run_contained_command;
 pub use capture::{
     run_background_command_exchange, run_contained_command_exchange, run_windows_command,
     run_windows_command_exchange,
