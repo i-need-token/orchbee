@@ -14,6 +14,8 @@ export interface UsageWindow {
 	readonly span: UsageSpan | null;
 	/** The share used, from 0 to 1; null when nothing says so. */
 	readonly used: number | null;
+	/** When that was said, on the person's clock; null where nobody said it. */
+	readonly told: number | null;
 	/** Whether `used` was not told but worked out from an earlier window that was used up. */
 	readonly estimated: boolean;
 	/** The times it was used up, oldest first, each until then. */
@@ -107,13 +109,16 @@ function windowOf(words: readonly Word[], now: number): UsageWindow | null {
 	const { minutes = null, resetsAt, used } = word.window;
 	const reached = reachedOf(words);
 	// It started again since the Agent was last told, and nothing of it was used that one knows of.
-	if (!runs(word, now)) return { estimated: false, minutes, reached, span: null, used: 0 };
+	if (!runs(word, now)) {
+		return { estimated: false, minutes, reached, span: null, told: null, used: 0 };
+	}
 	const to = resetsAt === undefined ? null : endOnClock(resetsAt);
 	return {
 		estimated: false,
 		minutes,
 		reached,
 		span: to === null || minutes === null ? null : { from: to - minutes, to },
+		told: used === undefined ? null : minuteOnClock(word.limits.at),
 		used: used === undefined ? null : used / USED_UP,
 	};
 }

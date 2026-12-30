@@ -10,15 +10,11 @@ import { LimitMeter } from '../../../../../limit-meter/LimitMeter';
 import { isLimitScarce } from '../../../../../limit-meter/utils/isLimitScarce';
 import { usedUpAt } from '../../../../../limit-meter/utils/usedUpAt';
 import { minuteOnClock } from '../../../../../workbench-usage-page/model/usage-clock';
-import {
-	formatReset,
-	formatTime,
-	formatTold,
-} from '../../../../../workbench-usage-page/utils/time-format';
+import { formatReset, formatTime } from '../../../../../workbench-usage-page/utils/time-format';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../../model/limit-accounts';
-import { limitName } from '../../utils/limit-words';
+import { limitName, toldInWords } from '../../utils/limit-words';
 import { RingKey } from '../ring-key/RingKey';
 import styles from './AccountLimits.module.css';
 
@@ -104,7 +100,7 @@ export function AccountLimits({
 					</span>
 				)}
 				<span className={styles['told']}>
-					{told === null ? null : formatTold(intl, minuteOnClock(told), now)}
+					{told === null ? null : toldInWords(intl, told, now)}
 				</span>
 				{onAsk === undefined ? null : (
 					<Tooltip>

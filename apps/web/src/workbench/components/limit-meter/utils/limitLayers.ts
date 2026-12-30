@@ -18,7 +18,7 @@ const REST: LimitLayer = { to: 1, tone: 'rest' };
  * the time stands out. One that is almost used up has a mark at its end, for which its use makes room.
  */
 export function limitLayers(
-	window: Pick<UsageWindow, 'span' | 'used'>,
+	window: Pick<UsageWindow, 'span' | 'told' | 'used'>,
 	now: number,
 ): readonly LimitLayer[] {
 	const { span, used } = window;

@@ -749,6 +749,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.card.workspaces': '工作区',
 	'workbench.limits.all': '{count, number} 个账号的额度',
 	'workbench.limits.asking': '正在问 {agent}…',
+	'workbench.limits.asOf': '截至 {when}',
 	'workbench.limits.failed': '{agent} 没有给出额度，稍后再试。',
 	'workbench.limits.hide': '不在窄栏显示',
 	'workbench.limits.seeAll': '全部 {count, number} 个账号',

@@ -803,6 +803,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.card.workspaces': 'Workspaces',
 	'workbench.limits.all': '{count, plural, one {Limits of # account} other {Limits of # accounts}}',
 	'workbench.limits.asking': 'Asking {agent}…',
+	'workbench.limits.asOf': 'as of {when}',
 	'workbench.limits.failed': "{agent} didn't say. Try again later.",
 	'workbench.limits.hide': 'Hide in the narrow bar',
 	'workbench.limits.seeAll': 'All {count, number} accounts',

@@ -13,7 +13,7 @@ interface LimitRingProps {
 	/** The minute it is on the person's clock. */
 	readonly now: number;
 	/** The allowances, the shorter first; none shows an empty ring. */
-	readonly windows: readonly Pick<UsageWindow, 'span' | 'used'>[];
+	readonly windows: readonly Pick<UsageWindow, 'span' | 'told' | 'used'>[];
 }
 
 /** The rail's slot and the ring in it, in pixels. */
@@ -35,7 +35,7 @@ interface Gauge {
 const LEFT: Gauge = { from: 180 + OPENING, to: 360 - OPENING };
 const RIGHT: Gauge = { from: 180 - OPENING, to: OPENING };
 const ROUND: Gauge = { from: 180 + OPENING, to: 540 - OPENING };
-const UNKNOWN = { span: null, used: null } as const;
+const UNKNOWN = { span: null, told: null, used: null } as const;
 
 /** How long a pixel is as a share of `gauge`. */
 function pixelOf({ from, to }: Gauge): number {

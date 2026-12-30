@@ -40,6 +40,8 @@ interface LimitPart {
 interface LimitWindow {
 	readonly minutes: number | null;
 	readonly span: UsageSpan | null;
+	/** When its Agent was told how much is used, on the person's clock. */
+	readonly told: number | null;
 	/** From 0 to 1. */
 	readonly used: number;
 }
@@ -56,7 +58,7 @@ function knownWindows({ long, short }: UsageAccount): readonly LimitWindow[] {
 	return [short, long].flatMap((window) =>
 		window === null || window.used === null
 			? []
-			: { minutes: window.minutes, span: window.span, used: window.used },
+			: { minutes: window.minutes, span: window.span, told: window.told, used: window.used },
 	);
 }
 

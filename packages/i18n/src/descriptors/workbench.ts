@@ -3200,6 +3200,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Tooltip of the refresh button on an account's limits while the Agent's own usage command runs, which takes some ten seconds. agent is its product name.",
 	},
+	limitsAsOf: {
+		id: 'workbench.limits.asOf',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.asOf'],
+		description:
+			"Beside an account's name, once what is known of its limits is older than an hour; when is a time of today or a day.",
+	},
 	limitsFailed: {
 		id: 'workbench.limits.failed',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.failed'],

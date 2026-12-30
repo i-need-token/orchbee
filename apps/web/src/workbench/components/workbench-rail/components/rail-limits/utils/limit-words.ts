@@ -1,8 +1,12 @@
 import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import { formatWorkbenchAgentProvider } from '../../../../../utils/workbench-agent-names';
-import { MINUTES_A_DAY } from '../../../../workbench-usage-page/model/usage-clock';
-import { formatLength } from '../../../../workbench-usage-page/utils/time-format';
+import {
+	MINUTES_A_DAY,
+	MINUTES_AN_HOUR,
+	minuteOnClock,
+} from '../../../../workbench-usage-page/model/usage-clock';
+import { formatLength, formatTold } from '../../../../workbench-usage-page/utils/time-format';
 import { formatShare } from '../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../model/limit-accounts';
 
@@ -16,6 +20,15 @@ export function limitName(intl: IntlShape, minutes: number | null): string {
 	return minutes === WEEK_MINUTES
 		? intl.formatMessage(usagePageMessages.quotaWeek)
 		: formatLength(intl, minutes);
+}
+
+/** How old what is known of an account is, which was `told` in Unix milliseconds. */
+export function toldInWords(intl: IntlShape, told: number, now: number): string {
+	const at = minuteOnClock(told);
+	const when = formatTold(intl, at, now);
+	return now - at < MINUTES_AN_HOUR
+		? when
+		: intl.formatMessage(workbenchMessages.limitsAsOf, { when });
 }
 
 /** How far all `names` begin alike, in whole words. */

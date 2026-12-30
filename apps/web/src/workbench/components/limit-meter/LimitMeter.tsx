@@ -10,7 +10,7 @@ interface LimitMeterProps {
 	readonly agent: string;
 	/** The minute it is on the person's clock. */
 	readonly now: number;
-	readonly window: Pick<UsageWindow, 'span' | 'used'>;
+	readonly window: Pick<UsageWindow, 'span' | 'told' | 'used'>;
 }
 
 /** Half of how thick a meter is, in pixels, so that it ends round. */
