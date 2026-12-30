@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { ListHoverTarget } from '../../../../../list-hover';
+import { machineColorValue } from '../../../../../machine-color';
 import type { WorkbenchLimitsView } from '../../../../types/workbench-limits';
 import type {
 	WorkbenchMachineMark,
@@ -43,6 +44,11 @@ function ringAt(list: HTMLElement, node: EventTarget | null): LimitsTarget | nul
 	const key = element?.getAttribute('data-limits-account');
 	if (!element || !key || !list.contains(element)) return null;
 	return { element, key, kind: 'card' };
+}
+
+/** The color of the machine an account is on, which its name has: there is no room for both. */
+function colorOf(mark: WorkbenchMachineMark | undefined): string | undefined {
+	return mark === undefined || mark.color === null ? undefined : machineColorValue(mark.color);
 }
 
 /** How far the list of all accounts stands from the rings, so that it opens where their cards do. */
@@ -106,7 +112,7 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 							key={account.keys[0]}
 							render={
 								<button
-									aria-label={limitsInWords(intl, account)}
+									aria-label={limitsInWords(intl, account, mark?.name)}
 									className={styles['tile']}
 									data-limits-account={account.keys[0]}
 									type='button'
@@ -121,8 +127,16 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 							</LimitRing>
 							{name === '' && mark === undefined ? null : (
 								<span className={styles['name']}>
-									{name === '' ? null : <span className={styles['folder']}>{name}</span>}
-									{mark === undefined ? null : <WorkbenchMachineMarkText folds mark={mark} />}
+									{name === '' && mark !== undefined ? (
+										<WorkbenchMachineMarkText folds mark={mark} />
+									) : (
+										<span
+											className={styles['folder']}
+											style={{ '--ob-comp-machine-color': colorOf(mark) }}
+										>
+											{name}
+										</span>
+									)}
 								</span>
 							)}
 						</PopoverTrigger>

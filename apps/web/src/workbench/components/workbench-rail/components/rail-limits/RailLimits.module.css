@@ -50,12 +50,12 @@
 	padding: 0 var(--ob-ref-space-0-5) var(--ob-ref-space-1);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
-	gap: var(--ob-ref-space-0-5);
 }
 
 .folder {
 	overflow: hidden;
 	min-width: 0;
+	color: var(--ob-comp-machine-color);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

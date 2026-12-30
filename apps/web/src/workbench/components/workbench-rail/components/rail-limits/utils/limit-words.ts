@@ -40,13 +40,18 @@ export function accountName(account: LimitAccount, accounts: readonly LimitAccou
 	return account.name.slice(commonStart(names)).replace(/^[-_.]+/u, '');
 }
 
-/** What a ring says, for a person who does not see it. */
-export function limitsInWords(intl: IntlShape, account: LimitAccount): string {
+/** What a ring says, for a person who does not see it; `machine` is another one the account is on. */
+export function limitsInWords(
+	intl: IntlShape,
+	account: LimitAccount,
+	machine: string | undefined,
+): string {
 	const [main] = account.parts;
 	return intl.formatList(
 		[
 			formatWorkbenchAgentProvider(intl, account.agent),
 			account.name,
+			...(machine === undefined ? [] : [`@${machine}`]),
 			...(main?.windows ?? []).map((window) =>
 				intl.formatMessage(workbenchMessages.limitsUsed, {
 					share: formatShare(intl, window.used),
