@@ -47,6 +47,9 @@
 		"title": "Starts on a fresh Windows",
 		"text": "Orchbee no longer needs Microsoft's Visual C++ runtime. Where that was missing, the installer stood still or `orchbee` ended at once with an error."
 	},
+	"strict-powershell": {
+		"text": "A PowerShell profile with `Set-StrictMode` no longer brings up an error in every new terminal."
+	},
 	"ended-agent": {
 		"text": "If an Agent ends by itself while you are in its conversation, Ctrl+C there takes you back to its terminal."
 	},

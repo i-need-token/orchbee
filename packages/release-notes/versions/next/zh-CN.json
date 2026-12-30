@@ -47,6 +47,9 @@
 		"title": "新装的 Windows 也能直接用",
 		"text": "不再需要微软的 Visual C++ 运行库。以前电脑上没有它时，安装程序会停住不动，或者 `orchbee` 一启动就报错退出。"
 	},
+	"strict-powershell": {
+		"text": "PowerShell 配置文件里用了 `Set-StrictMode` 时，新开的终端不再报错。"
+	},
 	"ended-agent": {
 		"text": "Agent 在对话里自己结束后，按 Ctrl+C 就能回到它的终端。"
 	},

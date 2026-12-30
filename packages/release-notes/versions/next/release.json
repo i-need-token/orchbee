@@ -49,6 +49,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "strict-powershell",
+			"kind": "fixed"
+		},
+		{
 			"id": "ended-agent",
 			"kind": "fixed"
 		},
