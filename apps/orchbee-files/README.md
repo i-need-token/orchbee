@@ -181,25 +181,36 @@ After an answer the plugin writes what the provider sent beside it into the data
 window, the time, the folder, and the conversation, whose record says whose they are. A Claude Code
 that runs elsewhere, or that an organization manages, hands over nothing.
 
-**Without that, Claude Code's share of a week is an estimate.** Its records name a limit only once it
-is reached, with the time it starts again. The next weeks start on the same day and hour, so the report lists
-the weeks that were used up. The Clients, which know what every machine used, compare the cost of
-the present week at list prices with that of the last one the account used up. They say nothing
-where that would mislead: more than 60 days after, when some of that week was deleted before it was
-counted, when more than a tenth may belong to an account that nobody knows, or once the account used
-more than it could then. Three such weeks in a row of one real account ended within 5 % of each
-other.
+**Antigravity hands its limits over through its status line.** It tells the command of that line
+what it knows of them whenever its state changes, which Google recommends to companion programs
+instead of asking again and again. A start of Orchbee names this program as the command for the one
+run ([Worker](../orchbee-worker/README.md#antigravitys-limits)), and `orchbee-files --status-line
+tell` keeps the rest of each window, the time it starts again and the time that was news, in the
+same folder, one file for each folder of Antigravity. Nothing else it is told is kept, such as the
+account's address or the title of the conversation. A window that stands still says its last numbers
+again whenever it draws, and a new one begins with those Antigravity kept, so only numbers that none
+of the last 16 conversations said before are news. The command ends well whatever happens, because
+Antigravity shows one that fails to the person.
+
+**Without its plugin, Claude Code's share of a week is an estimate.** Its records name a limit only
+once it is reached, with the time it starts again. The next weeks start on the same day and hour, so
+the report lists the weeks that were used up. The Clients, which know what every machine used,
+compare the cost of the present week at list prices with that of the last one the account used up.
+They say nothing where that would mislead: more than 60 days after, when some of that week was
+deleted before it was counted, when more than a tenth may belong to an account that nobody knows, or
+once the account used more than it could then. Three such weeks in a row of one real account ended
+within 5 % of each other.
 
 **What an account may still use is known without the ledger.** A Client asks for that after every
-turn of an Agent, so the answer comes from the ends of the records Codex wrote last, from what Claude
-Code handed over, and from `limits-1`, a small file beside the ledger with the names of the accounts
-and the last word about each allowance. Every finished look at all records renews that file, and a report takes from it what
-was heard since. The later word counts, and Codex repeats with every event what a thread was told
-last, so there a word is as old as the first time its thread said it. An answer says how much was used
-when it began: beside many others, one that took long ends last and says less than is known. So for
-ten minutes a lower share of the same window does not count; in one account's records it had once
-taken back 35 points. A window that started again since is left out: how much of it is used nobody
-said.
+turn of an Agent, so the answer comes from the ends of the records Codex wrote last, from what
+Claude Code and Antigravity handed over, and from `limits-1`, a small file beside the ledger with
+the names of the accounts and the last word about each allowance. Every finished look at all records
+renews that file, and a report takes from it what was heard since. The later word counts, and Codex
+repeats with every event what a thread was told last, so there a word is as old as the first time
+its thread said it. An answer says how much was used when it began: beside many others, one that
+took long ends last and says less than is known. So for ten minutes a lower share of the same window
+does not count; in one account's records it had once taken back 35 points. A window that started
+again since is left out: how much of it is used nobody said.
 
 **A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks
 their provider how much the account may still use, the limits of single models included. A person's

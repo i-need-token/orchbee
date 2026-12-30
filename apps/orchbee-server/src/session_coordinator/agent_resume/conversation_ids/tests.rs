@@ -226,6 +226,16 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         .is_empty()
     );
     assert!(carried(P::Gemini, &["-i", "write a poem"]).is_empty());
+    // The Worker names the settings by which a run hands over its limits at every start.
+    for own in [
+        r"C:\Users\one\.orchbee\internal\limits\antigravity\settings.json",
+        "/home/one/.orchbee/internal/limits/antigravity/settings.json",
+    ] {
+        assert_eq!(
+            carried(P::Antigravity, &["--settings", own, "--model", "flash"]),
+            ["--model", "flash"]
+        );
+    }
     // A function named `agy` gives its options at every run, beside the carried ones.
     let settings = ["--settings", "C:\\agy.json"];
     let model = ["--model", "flash"];

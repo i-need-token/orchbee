@@ -79,6 +79,19 @@ pub(super) fn resolve(
     let agent_start = powershell::agent_start(&executable, &arguments, launch.agent_start());
     #[cfg(unix)]
     let agent_start = posix::agent_start(&executable, &arguments, launch.agent_start());
+    let limits = preferences.is_some_and(TerminalLaunchPreferences::plan_limits);
+    let agent_start = agent_start.map(|line| {
+        let start = launch.agent_start().filter(|_| limits);
+        let settled = start.and_then(|start| {
+            let settings = crate::antigravity_limits::settings(start)?;
+            #[cfg(windows)]
+            let named = powershell::with_settings(start, &settings);
+            #[cfg(unix)]
+            let named = posix::with_settings(&executable, start, &settings);
+            named
+        });
+        settled.unwrap_or(line)
+    });
     let mut environment = launch_environment(launch.environment(), plugin_environment, agent_start);
     // A program started without a shell gets the `PATH` a new terminal's shell would have, unless
     // the creation names its own.
@@ -105,10 +118,7 @@ pub(super) fn resolve(
             value: Some(path),
         });
     }
-    crate::claude_code_limits::settle(
-        &mut environment,
-        preferences.is_some_and(TerminalLaunchPreferences::plan_limits),
-    );
+    crate::claude_code_limits::settle(&mut environment, limits);
     // An explicit authorized path requires no home-directory lookup or translation.
     let themes = launch_themes(preferences);
     let cwd = match launch.cwd() {

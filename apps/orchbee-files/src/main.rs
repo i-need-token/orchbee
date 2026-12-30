@@ -56,6 +56,10 @@ use crate::{
 
 fn main() -> ExitCode {
     let arguments = std::env::args_os().skip(1).collect::<Vec<_>>();
+    // Antigravity starts this executable for its status line, which only keeps what it is told.
+    if let Some(code) = usage::status_line(&arguments) {
+        return code;
+    }
     // Git starts this executable as its askpass program and editor, which only asks the relay of
     // the process that started Git and reads nothing else.
     if let Some(code) = git::helper(&arguments) {

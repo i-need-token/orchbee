@@ -1087,7 +1087,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         D::Boolean(true),
         (C::Agents, G::PlanLimits),
         SERVER,
-        "Have Claude Code in new terminals hand its plan's limits over to Orchbee, through a plugin that terminal names to it. Nothing is written into its settings, and no provider is asked.",
+        "Have Claude Code and Antigravity in new terminals hand their plans' limits over to Orchbee, through a plugin and a status line that are named to them for that run. Nothing is written into their settings, and no provider is asked.",
     )
     .page()
     .effect(SettingEffect::NewTerminals),

@@ -35,6 +35,7 @@ const CONFIG_FILE: &str = "config.toml";
 const INTERNAL: &str = "internal";
 const LIMITS: &str = "limits";
 const CLAUDE_CODE: &str = "claude-code";
+const ANTIGRAVITY: &str = "antigravity";
 /// The record name of the TUI position a Session keeps in its folder: `tui-position.json`, beside
 /// its `tui-position.lock` and `tui-position.pending`.
 pub const TUI_POSITION_RECORD: &str = "tui-position";
@@ -309,6 +310,20 @@ impl DataRoot {
     /// names. It finds [`Self::told_limits`] beside its own folder.
     pub fn claude_code_limits(&self) -> PathBuf {
         self.internal().join(LIMITS).join(CLAUDE_CODE)
+    }
+
+    /// The settings that have a run of Antigravity hand over its limits, which the start of a terminal
+    /// names to it.
+    pub fn antigravity_limits(&self) -> PathBuf {
+        self.internal().join(LIMITS).join(ANTIGRAVITY)
+    }
+
+    /// Whether `file` lies in [`Self::antigravity_limits`] of any root, on whichever machine that is.
+    pub fn is_antigravity_limits(file: &str) -> bool {
+        let mut folders = file.rsplit(['/', '\\']).skip(1);
+        [ANTIGRAVITY, LIMITS, INTERNAL]
+            .into_iter()
+            .all(|folder| folders.next() == Some(folder))
     }
 
     /// A folder with nothing in it, in which an Agent's own command runs when a person has it ask for

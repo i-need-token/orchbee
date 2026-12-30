@@ -304,7 +304,9 @@ the Panel's process and the Agent its first command, so the process tree, comman
 and resume evidence match a typed start's; a function runs inside the shell, so the program it
 starts is the shell's own child. The person is left at the same shell when the Agent exits. A
 command that is not found ends only the startup script: the shell's own error stays visible above
-its first prompt and the shell keeps working.
+its first prompt and the shell keeps working. Where `agy` stands for Antigravity itself, the line
+also names settings for that run, by which it
+[hands over its account's limits](../../orchbee-worker/README.md#antigravitys-limits).
 
 On macOS and Linux, managed zsh, bash and fish take the same variable. The Worker writes the start's
 tokens as the same [quoted words](#typed-start-in-zsh-bash-and-fish) a typed start uses, and the managed

@@ -7,6 +7,7 @@ mod agent_drain;
 #[cfg(any(unix, windows))]
 mod agent_integration_jobs;
 mod agent_probe_jobs;
+mod antigravity_limits;
 #[cfg(any(unix, windows))]
 mod bounded_helper;
 #[cfg(any(unix, windows))]

@@ -403,7 +403,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.agentPlanLimits.aliases': 'limits, quota, usage, plan, subscription',
 	'terminal.settings.page.agentPlanLimits.label': 'Read how much of your plans is left',
 	'terminal.settings.page.agentPlanLimits.description':
-		'After each answer, Claude Code in new terminals hands Orchbee the limits it was told. Its own settings stay as they are, and nothing more is asked of its provider.',
+		'Claude Code and Antigravity CLI in new terminals hand Orchbee the limits they are told while they work. Their own settings stay as they are, and nothing more is asked of their providers.',
 	'terminal.settings.page.groups.webPages': 'Web pages',
 	'terminal.settings.page.agentWebPages.label': 'Allow Agents to use web pages',
 	'terminal.settings.page.agentWebPages.description':

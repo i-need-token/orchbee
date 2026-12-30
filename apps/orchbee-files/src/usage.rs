@@ -21,11 +21,13 @@ mod scan;
 mod scratch;
 mod source;
 mod stamp;
+mod status_line;
 mod store;
 #[cfg(test)]
 mod tests;
 mod titles;
 
+pub(crate) use status_line::status_line;
 use std::{path::PathBuf, sync::Arc, thread, time::Instant};
 
 use orchbee_files_protocol::{CallId, UsageAnswer, UsageQuestion};

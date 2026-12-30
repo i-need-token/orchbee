@@ -2,7 +2,12 @@
 //! what they answer. Such a command asks the provider, but no model, so it costs nothing of what it
 //! tells. Whatever else it prints, such as whose account it is, is not read.
 
-use super::{Limits, UsageAgent, Window, codex::RateLimits, handed_over::ALL_MODELS};
+use super::{
+    Limits, UsageAgent,
+    codex::RateLimits,
+    quota::Bucket,
+    rows::{FIVE_HOURS, Row, WEEK, gathered, row},
+};
 use crate::{times::rfc3339_milliseconds, version::Version};
 use orchbee_local_runtime::Questions;
 use serde::{Deserialize, de::IgnoredAny};
@@ -11,8 +16,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const FIVE_HOURS: u32 = 5 * 60;
-const WEEK: u32 = 7 * 24 * 60;
 /// What Claude Code is asked, over the channel by which another program steers it. No prompt comes with
 /// it, so no model is asked. The parameter spares it the transcripts of seven days, which would only
 /// tell what the limits went to.
@@ -182,13 +185,6 @@ struct Status {
     config_directory: Option<PathBuf>,
 }
 
-/// One window of an allowance.
-struct Row {
-    /// The models it is for, when it is not for all.
-    models: Option<String>,
-    window: Window,
-}
-
 /// A message of Claude Code to the program that steers it.
 #[derive(Deserialize)]
 struct Steered<T> {
@@ -303,19 +299,17 @@ struct Quota {
 #[derive(Deserialize)]
 struct Group {
     name: String,
-    buckets: Option<Vec<Bucket>>,
+    buckets: Option<Vec<Told>>,
 }
 
 #[derive(Deserialize)]
-struct Bucket {
+struct Told {
     /// Such as `gemini-5h` or `3p-weekly`.
     id: Option<String>,
+    /// Such as `5h` or `weekly`.
     window: Option<String>,
-    #[serde(default)]
-    disabled: bool,
-    /// How much is left, where that is told as a share.
-    remaining_fraction: Option<f64>,
-    reset_time: Option<String>,
+    #[serde(flatten)]
+    bucket: Bucket,
 }
 
 fn antigravity(printed: &str, at: u64) -> Said {
@@ -344,28 +338,11 @@ impl Group {
     fn rows(self) -> impl Iterator<Item = Row> {
         let Self { name, buckets } = self;
         let buckets = buckets.unwrap_or_default().into_iter();
-        buckets.filter_map(move |bucket| bucket.row(&name))
-    }
-}
-
-impl Bucket {
-    /// What it says of a window of the models `group`. Google's own are the Agent's.
-    fn row(self, group: &str) -> Option<Row> {
-        let id = self.id.unwrap_or_default();
-        let window = self.window.unwrap_or_default();
-        let lasts = |name: &str| id.ends_with(name) || window.ends_with(name);
-        let minutes = if lasts("weekly") {
-            WEEK
-        } else if lasts("5h") {
-            FIVE_HOURS
-        } else {
-            return None;
-        };
-        let left = self.remaining_fraction.filter(|_| !self.disabled)?;
-        let own = id.starts_with("gemini") || id.is_empty() && group.starts_with("Gemini");
-        let models = (!own).then(|| group.to_owned());
-        let resets_at = self.reset_time.as_deref().and_then(rfc3339_milliseconds);
-        Some(row(minutes, models, (1.0 - left) * 100.0, resets_at))
+        buckets.filter_map(move |Told { id, window, bucket }| {
+            let names = [id, window].into_iter().flatten();
+            let mut rows = names.filter_map(|window| bucket.row(&window, Some(&name)));
+            rows.next()
+        })
     }
 }
 
@@ -456,35 +433,6 @@ fn codex(printed: &str, at: u64) -> Said {
     } else {
         Said::Limits(limits)
     }
-}
-
-fn row(minutes: u32, models: Option<String>, percent: f64, resets_at: Option<u64>) -> Row {
-    let window = Window {
-        minutes: Some(minutes),
-        used: Window::hundredths(percent),
-        resets_at,
-    };
-    Row { models, window }
-}
-
-/// Puts the windows of the same models together.
-fn gathered(rows: impl Iterator<Item = Row>, at: u64) -> Vec<Limits> {
-    let mut gathered: Vec<Limits> = Vec::new();
-    for Row { models, window } in rows {
-        if let Some(limits) = gathered.iter_mut().find(|limits| limits.models == models) {
-            limits.windows.push(window);
-            continue;
-        }
-        gathered.push(Limits {
-            id: models.clone().unwrap_or_else(|| ALL_MODELS.to_owned()),
-            models,
-            plan: None,
-            at,
-            refused: false,
-            windows: vec![window],
-        });
-    }
-    gathered
 }
 
 /// What the last error in `complained`, an Agent's standard error, comes to.

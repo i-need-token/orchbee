@@ -986,6 +986,21 @@ entries; Worker process environment is never changed. The caller cannot override
 terminal identity variables. This is launch data, separate from the observation-only
 `CreateTerminal.environmentOverlay` described above.
 
+Resolution considers an inherited `SHELL`, then the effective operating-system account's shell,
+then `/bin/sh`. A candidate is valid only when its path is nonempty, absolute, valid UTF-8, free of
+U+0000, no longer than 4,096 bytes, resolves to a regular file, and is executable by the process's
+effective user at resolution time. An invalid or unusable candidate falls through without exposing
+its value. If even `/bin/sh` is unusable, resolution returns the typed `NoUsableShell` failure.
+
+The native adapter reads only `SHELL`, the effective-user account record, and executable metadata
+and access state. It neither canonicalizes a selected path nor starts a process. The result always
+sets exactly `TERM=xterm-256color`, `COLORTERM=truecolor`, and `TERM_PROGRAM=ghostty`; it never
+copies caller-transient or product variables, reads a cwd or launch profile, emits diagnostics,
+opens a Server/OBCN/Host transport, or constructs a Host command. Pure table tests own candidate
+admission, all selection combinations, output facts, and typed failure; native tests cover the
+executable probe and the current-machine resolution boundary. A file can change after this
+observation, so the eventual Host execution boundary still owns typed launch failure.
+
 ### Character locale
 
 On macOS and Linux every launch, default shell or explicit program, also receives a UTF-8 character
@@ -1015,20 +1030,37 @@ An organization's managed settings can make Claude Code refuse to start with suc
 exist, of which the Worker looks at nothing else, the variable therefore stays what it was. So it
 does when the files cannot be laid down within half a second: no terminal fails for them.
 
-Resolution considers an inherited `SHELL`, then the effective operating-system account's shell,
-then `/bin/sh`. A candidate is valid only when its path is nonempty, absolute, valid UTF-8, free of
-U+0000, no longer than 4,096 bytes, resolves to a regular file, and is executable by the process's
-effective user at resolution time. An invalid or unusable candidate falls through without exposing
-its value. If even `/bin/sh` is unusable, resolution returns the typed `NoUsableShell` failure.
+### Antigravity's limits
 
-The native adapter reads only `SHELL`, the effective-user account record, and executable metadata
-and access state. It neither canonicalizes a selected path nor starts a process. The result always
-sets exactly `TERM=xterm-256color`, `COLORTERM=truecolor`, and `TERM_PROGRAM=ghostty`; it never
-copies caller-transient or product variables, reads a cwd or launch profile, emits diagnostics,
-opens a Server/OBCN/Host transport, or constructs a Host command. Pure table tests own candidate
-admission, all selection combinations, output facts, and typed failure; native tests cover the
-executable probe and the current-machine resolution boundary. A file can change after this
-observation, so the eventual Host execution boundary still owns typed launch failure.
+Under the same setting, a start of Antigravity that this Worker composes has it hand over what it
+knows of its account's limits. Antigravity tells them to the command of its status line whenever its
+state changes, and asks nobody for that. So the [line of the start](#agent-start-command) names
+settings for that one run (`--settings`), whose command is the `orchbee-files` beside this Worker.
+All else in the person's settings stays in force, and nothing is written into them. Before the start
+`orchbee-files --status-line prepare` lays the settings down in the data root's
+`internal/limits/antigravity/` and prints their path; no terminal waits for that longer than half a
+second or fails for it.
+
+The person's own status line stays. A command that their settings name gets the same input behind
+this one and writes the line; where they name none, this one prints nothing and Antigravity's own
+line stays as it is. What a person changes by `/statusline` is written into their settings and
+counts at once, so nothing more is handed over in that run.
+
+Antigravity starts as it would alone where:
+
+- the start names settings, since only the last ones count, or runs a command such as `agy usage`;
+- `agy` stands for a function, an alias or a script of the person's, which may name settings too.
+  The shell itself looks, once the person's profile ran, so the line holds both forms;
+- the log of the last run names a release before 1.6.2 or there is none: on Windows an earlier one
+  opens a console window for each run of the command and fails over its quotes;
+- the person's settings cannot be read, or name a command that means something else behind another
+  one;
+- on Windows the first `cmd` on the search path is not the system's own, since Antigravity gives the
+  command to that one.
+
+So does one that a person types themselves. A resumed run takes over the
+[options](../orchbee-server/docs/agent-session-resume.md#carried-options) of the run before it but
+not these settings, which every start names anew.
 
 ### Terminal launch palette
 
@@ -1923,19 +1955,18 @@ A launch's `AgentStartCommand` reaches the shell only when the Host runs it as m
 PowerShell with only plain flags (`-NoLogo`, `-NoProfile`, `-NoExit`, `-Login`, `-l`), which the
 Worker or the Host completes with the managed startup above, or with that exact startup already
 prepared. That startup is the only one that reads it, so the Worker mirrors the Host's
-classification and sets
-`ORCHBEE_AGENT_START` to the line `windows_agent_start_command` composes from the catalog program
-and its literal arguments. Arguments that need quoting use the configured executable's Windows argv
-adapter. Every other Windows launch,
-including cmd, custom launch profiles and PowerShell with unadmitted flags, removes the variable,
-so a value inherited from the Worker's environment never starts anything. The startup clears the
-variable before the Agent runs, so nested shells never repeat it. On macOS and Linux the Worker
-mirrors the Host's managed zsh, bash and fish rule instead: `zsh`, `bash` or `fish` with only `-i`,
-`-l`, `-il`, `-li` or `--login` gets a line whose shell quoting preserves every argument. Every other
-launch removes the variable. A Host without the scripts
-removes it too. A table test covers the
-line per shell kind, and an actual 5.1/7 test covers the marker, the cleared variable and a shell
-that keeps working after a command that is not found.
+classification and sets `ORCHBEE_AGENT_START` to the line `windows_agent_start_command` composes
+from the catalog program and its literal arguments. Arguments that need quoting use the configured
+executable's Windows argv adapter. A line that starts Antigravity can name
+[settings for its limits](#antigravitys-limits). Every other Windows launch, including cmd, custom
+launch profiles and PowerShell with unadmitted flags, removes the variable, so a value inherited
+from the Worker's environment never starts anything. The startup clears the variable before the
+Agent runs, so nested shells never repeat it. On macOS and Linux the Worker mirrors the Host's
+managed zsh, bash and fish rule instead: `zsh`, `bash` or `fish` with only `-i`, `-l`, `-il`, `-li`
+or `--login` gets a line whose shell quoting preserves every argument. Every other launch removes
+the variable. A Host without the scripts removes it too. A table test covers the line per shell
+kind, and an actual 5.1/7 test covers the marker, the cleared variable and a shell that keeps
+working after a command that is not found.
 
 ## Explicit controller takeover
 

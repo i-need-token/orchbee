@@ -385,7 +385,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.agentPlanLimits.aliases': '额度, 用量, 套餐, 订阅, 限额',
 	'terminal.settings.page.agentPlanLimits.label': '读取套餐额度',
 	'terminal.settings.page.agentPlanLimits.description':
-		'新终端里的 Claude Code 每次回答后，会把它收到的额度交给 Orchbee。不改动它自己的设置，也不额外向服务商查询。',
+		'新终端里的 Claude Code 和 Antigravity CLI 工作时，会把收到的额度交给 Orchbee。不改动它们自己的设置，也不额外向服务商查询。',
 	'terminal.settings.page.groups.webPages': '网页',
 	'terminal.settings.page.agentWebPages.label': '允许 Agent 使用网页',
 	'terminal.settings.page.agentWebPages.description':

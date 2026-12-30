@@ -20,6 +20,9 @@ mod latest;
 mod lines;
 mod opencode;
 mod pi;
+mod quota;
+mod rows;
+mod status_line;
 mod titles;
 mod whole;
 
@@ -29,6 +32,7 @@ pub use handed_over::{HandedOver, Word};
 pub use latest::{homes, last_used, named_home, newest_codex_records};
 pub use lines::Place;
 use serde::{Deserialize, Serialize};
+pub use status_line::{antigravity_status_line, antigravity_told};
 use std::{
     collections::HashMap,
     io,

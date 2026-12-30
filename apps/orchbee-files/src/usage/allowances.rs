@@ -1,8 +1,8 @@
 //! What the accounts of this machine may still use, known without the ledger and within
 //! milliseconds, so that a Client may ask whenever an Agent did something: from the ends of the
-//! records Codex wrote last, from what Claude Code handed over, and from a small file of what was
-//! known before, which a look at all records brings up to date too. Nobody but this machine is
-//! asked, unless a Client has an Agent ask (`press`).
+//! records Codex wrote last, from what Claude Code and Antigravity handed over, and from a small file
+//! of what was known before, which a look at all records brings up to date too. Nobody but this
+//! machine is asked, unless a Client has an Agent ask (`press`).
 
 use std::{
     collections::BTreeSet,
@@ -217,9 +217,9 @@ impl Allowances {
             .iter()
             .flat_map(|told| handed_over.news(told, now));
         for word in words {
-            if let Some(home) = word.home.to_str() {
-                let who = (UsageAgent::ClaudeCode, word.account, home);
-                register.hear(who, word.limits.at, vec![word.limits]);
+            let at = word.limits.first().map(|limits| limits.at);
+            if let Some((home, at)) = word.home.to_str().zip(at) {
+                register.hear((word.agent, word.account, home), at, word.limits);
             }
         }
         register.read_ends(newest_codex_records());

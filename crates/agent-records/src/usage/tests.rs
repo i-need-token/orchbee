@@ -4,7 +4,9 @@ use super::{
     Conversation, Found, Layout, Limits, Reading, Record, Said, Speed, Tokens, UsageAgent, Watch,
     Window,
 };
-use super::{claude, codex, records_in, titles};
+use super::{
+    HandedOver, antigravity_status_line, antigravity_told, claude, codex, records_in, titles,
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -643,6 +645,84 @@ fn a_compaction_of_antigravity_is_a_request_to_the_model_before_it() {
         .map(|answer| (answer.model.as_str(), answer.tokens.total()))
         .collect();
     assert_eq!(given, [("gemini-4-argon-high", 135)]);
+}
+
+/// A run of Antigravity that stands still says its last numbers again, and a new one begins with those
+/// it kept.
+#[test]
+fn only_what_no_run_of_antigravity_said_before_is_news() {
+    let folder = Folder::new();
+    let home = folder.0.canonicalize().unwrap();
+    let ends = r#""reset_time":"2026-12-30T12:00:00Z""#;
+    let input = |session: &str, left: f64| {
+        format!(
+            r#"{{"session_id":"{session}","email":"one@example.com","conversation_title":"Mine","quota":{{"gemini-5h":{{"remaining_fraction":{left},{ends},"reset_in_seconds":60}},"gemini-weekly":{{"remaining_fraction":1,"disabled":true}},"3p-weekly":{{"remaining_fraction":0.5,{ends}}}}}}}"#
+        )
+    };
+    let mut file: Option<Vec<u8>> = None;
+    let mut read = |session: &str, left: f64, at: u64| {
+        let told = antigravity_told(file.as_deref(), input(session, left).as_bytes(), &home, at);
+        file = told.or_else(|| file.take());
+        folder.write("told/antigravity-1.json", file.as_deref().unwrap());
+        let mut news = HandedOver::default().news(&folder.0.join("told"), 100);
+        news.remove(0).limits
+    };
+    // Which run says that how much is left at what time, and since when that is known.
+    for (session, left, at, known) in [
+        ("a", 0.75, 1, (0.75, 1)),
+        ("a", 0.75, 2, (0.75, 1)),
+        ("b", 0.75, 3, (0.75, 1)),
+        ("a", 0.5, 4, (0.5, 4)),
+        ("b", 0.75, 5, (0.5, 4)),
+        ("c", 0.5, 6, (0.5, 4)),
+        ("b", 0.25, 7, (0.25, 7)),
+    ] {
+        // The answer to a question names the same limits.
+        let answer = format!(
+            r#"{{"command":{{"data":{{"groups":[{{"name":"Gemini Models","buckets":[{{"id":"gemini-5h","window":"5h","remaining_fraction":{},{ends}}}]}},{{"name":"Claude and GPT Models","buckets":[{{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,{ends}}}]}}]}}}}}}"#,
+            known.0
+        );
+        let command = UsageAgent::Antigravity.own_command().unwrap();
+        assert_eq!(
+            Said::Limits(read(session, left, at)),
+            command.answer(&answer, "", known.1),
+            "{session} at {at}"
+        );
+    }
+    let file = String::from_utf8(file.unwrap()).unwrap();
+    assert!(!file.contains("example.com") && !file.contains("Mine"));
+}
+
+/// Settings for one run take the place of the person's status line, so they must know it.
+#[test]
+fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
+    let folder = Folder::new();
+    let settings = |text: &str| {
+        folder.write(".gemini/antigravity-cli/settings.json", text);
+        antigravity_status_line(&folder.0).map(|line| line.get("command").cloned())
+    };
+    let release = |version: &str| {
+        let log =
+            format!("I1217 01:50:16.506986 27 server.go:1] Language server version: {version}\n");
+        let log = format!(
+            "I1217 01:50:16.506986 27 server.go:1] Starting language server process with pid 9\n{log}"
+        );
+        folder.write(".gemini/antigravity-cli/log/cli-20261217_015016.log", log);
+    };
+    assert_eq!(settings("{}"), None, "a release that is not known");
+    release("1.6.1");
+    assert_eq!(
+        settings("{}"),
+        None,
+        "a release that shows the command's window"
+    );
+    release("1.6.2");
+    assert_eq!(settings("{}"), Some(None));
+    let own = r#"{"statusLine":{"type":"command","command":"mine.cmd"}}"#;
+    assert_eq!(settings(own), Some(Some("mine.cmd".into())));
+    let off = own.replace(r#""type""#, r#""enabled":false,"type""#);
+    assert_eq!(settings(&off), Some(None), "one that is turned off");
+    assert_eq!(settings(&own[1..]), None, "settings that cannot be read");
 }
 
 #[test]

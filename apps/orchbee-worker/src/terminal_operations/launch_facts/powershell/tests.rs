@@ -1,8 +1,9 @@
 use super::*;
 use std::{
+    fs,
     io::Write,
     os::windows::process::CommandExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
@@ -342,4 +343,73 @@ fn actual_powershell_startup_runs_the_agent_once_and_keeps_the_shell() {
             assert!(stdout.contains("start-checked"), "{context}");
         }
     }
+}
+
+/// The person's own `agy` may name settings itself, and Antigravity takes only the last ones. Only a
+/// real shell tells what the name stands for once a profile ran.
+#[test]
+fn actual_powershell_names_settings_only_to_the_program_itself() {
+    let folder = std::env::temp_dir().join(format!("orchbee agy {}", std::process::id()));
+    let (programs, scripts) = (folder.join("programs"), folder.join("scripts"));
+    fs::create_dir_all(&programs).unwrap();
+    fs::create_dir_all(&scripts).unwrap();
+    // This program stands in for Antigravity. It refuses the option, which it does not know, and
+    // otherwise lists its tests.
+    let own = std::env::current_exe().unwrap();
+    let program = programs.join("agy.exe");
+    fs::hard_link(&own, &program)
+        .or_else(|_| fs::copy(&own, &program).map(drop))
+        .unwrap();
+    fs::write(scripts.join("cmd.cmd"), "@exit /b 1\r\n").unwrap();
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    let start = |arguments: &[&str]| {
+        let arguments = arguments.iter().map(|argument| (*argument).to_owned());
+        AgentStartCommand::new("agy".to_owned(), arguments.collect()).unwrap()
+    };
+    let (plain, spaced) = (start(&["--list"]), start(&["--list", "--skip", "a b"]));
+    let settings = folder.join("it's here.json");
+    let (named, theirs, as_ever) = ("'settings'", "theirs --list", ": test");
+    let direct = [programs.as_path(), &system];
+    let behind_a_script = [programs.as_path(), &scripts, &system];
+    // What the profile did, the search path, the start, and what shows which line ran.
+    let rows: [(&str, &[&Path], _, _); 5] = [
+        ("Set-StrictMode -Version Latest", &direct, &plain, named),
+        ("", &direct, &spaced, named),
+        ("function agy { \"theirs $args\" }", &direct, &plain, theirs),
+        (
+            "function own { \"theirs $args\" }; Set-Alias agy own",
+            &direct,
+            &plain,
+            theirs,
+        ),
+        // Antigravity would give its status line to this `cmd`.
+        ("", &behind_a_script, &plain, as_ever),
+    ];
+    for shell in [
+        system.join("WindowsPowerShell/v1.0/powershell.exe"),
+        PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join("PowerShell/7/pwsh.exe"),
+    ] {
+        if !shell.is_file() {
+            continue;
+        }
+        for (profile, path, start, expected) in rows {
+            let line = with_settings(start, settings.to_str().unwrap()).unwrap();
+            let output = Command::new(&shell)
+                .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
+                .arg(format!("{profile}\nInvoke-Expression $env:LINE"))
+                .env("LINE", line)
+                .env("PATH", std::env::join_paths(path).unwrap())
+                .creation_flags(0x0800_0000)
+                .output()
+                .unwrap();
+            let said = [output.stdout, output.stderr].concat();
+            let said = String::from_utf8_lossy(&said);
+            assert!(
+                said.contains(expected) && (expected == named || !said.contains(named)),
+                "{} {profile}: {said}",
+                shell.display()
+            );
+        }
+    }
+    let _ = fs::remove_dir_all(&folder);
 }

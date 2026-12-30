@@ -41,6 +41,9 @@ const HEAD_BYTES: u64 = 4 * 1024;
 const STARTING_MILLISECONDS: u64 = 60_000;
 /// At most this many logs a run could have made are opened.
 const MAXIMUM_LOGS: usize = 64;
+/// So many of the newest logs are opened for the last release: a run that only begins has not written
+/// its own yet.
+const LAST_LOGS: usize = 4;
 /// The action that goes on to the next mode, and the one that goes on from the list of the Agent View
 /// to the open conversation, each with a key it has unless a person binds others.
 const CYCLE_MODE: (&str, &str) = ("cli.cycle_mode", "shift+tab");
@@ -153,8 +156,7 @@ fn release(
         .into_iter()
         .filter(|(name, _, metadata)| {
             metadata.is_file()
-                && name.starts_with("cli-")
-                && name.ends_with(".log")
+                && is_log(name)
                 && modified(metadata).is_some_and(|written| since(written, started))
                 && created(metadata).is_none_or(|made| {
                     since(made, started) && made <= started.saturating_add(STARTING_MILLISECONDS)
@@ -175,6 +177,26 @@ fn release(
         .map(|(_, release, log)| (release, log));
     let found = own.next()?;
     own.next().is_none().then_some(found)
+}
+
+/// The release of the last run in the home folder `home` whose log names one.
+pub(crate) fn last_release(home: &Path) -> Option<Version> {
+    let logs = listed(&home.join(".gemini/antigravity-cli/log")).into_iter();
+    let mut logs: Vec<_> = logs
+        .filter(|(name, _, metadata)| metadata.is_file() && is_log(name))
+        .map(|(name, log, _)| (name, log))
+        .collect();
+    logs.sort_unstable_by(|(one, _), (other, _)| other.cmp(one));
+    let mut releases = logs
+        .iter()
+        .take(LAST_LOGS)
+        .filter_map(|(_, log)| logged(log));
+    releases.next().map(|(_, release)| release)
+}
+
+/// Whether a run's log goes by `name`, in which the second it was made in stands.
+fn is_log(name: &str) -> bool {
+    name.starts_with("cli-") && name.ends_with(".log")
 }
 
 /// The processes that the head of the log at `path` names, as several may that share it, and their

@@ -434,8 +434,8 @@ impl Row {
             }
             Self::PlanLimits => row("Read how much of your plans is left", "读取套餐额度")
                 .described(
-                    "Claude Code in new terminals passes on the limits it is told.",
-                    "新终端里的 Claude Code 每次回答后，把它收到的额度交给 Orchbee。",
+                    "In new terminals, Claude Code and Antigravity pass on their limits.",
+                    "新终端里的 Claude Code 和 Antigravity 会把额度交给 Orchbee。",
                 )
                 .key("agents.plan_limits", KeyControl::Flag { default: true }),
             Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")

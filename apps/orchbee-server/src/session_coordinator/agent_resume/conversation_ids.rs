@@ -6,6 +6,7 @@
 //! capture: the capture rule admits a read id only for the published run it was sampled from.
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_local_runtime::DataRoot;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 
 #[cfg(test)]
@@ -126,7 +127,8 @@ const PROMPT_OPTIONS: [&str; 3] = ["-i", "--prompt-interactive", "--image"];
 /// the interactive run that held the session: every option its mode grammar classifies as
 /// interactive, with the value it takes, in order. It drops positionals, which are prompts or
 /// subcommand words, everything after `--`, the options and flags through which the table above
-/// binds or voids a conversation, prompt options, and any option whose tokens are not inert
+/// binds or voids a conversation, prompt options, the settings that the Worker names to Antigravity
+/// at every start, and any option whose tokens are not inert
 /// ([`RetainedAgentSession::valid_arguments`]), so `claude --model opus "fix it"` carries
 /// `--model opus`. An option repeated with the same value is carried once, in its last place: the
 /// person's alias or function adds its own again each time a resume runs it.
@@ -171,6 +173,7 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
             || binding.voiding.contains(&name)
             || PROMPT_OPTIONS.contains(&name)
             || (valued && value.is_none())
+            || value.is_some_and(|value| DataRoot::is_antigravity_limits(value))
         {
             continue;
         }
