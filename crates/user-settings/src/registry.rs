@@ -592,6 +592,17 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     )
     .page()
     .effect(SettingEffect::NewTerminals),
+    // Both clients read it; a Workspace, a Project and unsaved changes ask whatever it says.
+    key(
+        "terminal.confirm_close",
+        V::Boolean,
+        D::Boolean(true),
+        (C::Terminal, G::Panels),
+        CLIENT,
+        "Ask before closing Tabs, Panels and child terminals ends what may still run in them; off ends running terminals and Agents without a question. Workspaces, Projects and unsaved changes always ask.",
+    )
+    .page()
+    .device(),
     key(
         "terminal.restore_after_restart",
         V::Boolean,

@@ -71,6 +71,7 @@ impl Category {
             Self::Terminal => &[
                 Group::SelectionKeys,
                 Group::Output,
+                Group::TabsAndPanels,
                 Group::AfterRestart,
                 Group::LaunchProfiles,
             ],
@@ -134,6 +135,7 @@ pub enum Group {
     DarkThemes,
     SelectionKeys,
     Output,
+    TabsAndPanels,
     LaunchProfiles,
     WhenToNotify,
     SoundDelivery,
@@ -224,6 +226,7 @@ impl Group {
             ),
             Self::SelectionKeys => titled("Selection and keys", "选择与按键"),
             Self::Output => titled("Output", "输出"),
+            Self::TabsAndPanels => titled("Tabs and Panels", "标签页与面板"),
             Self::LaunchProfiles => titled("Launch profiles", "启动配置").described(
                 "Which shell a new terminal runs, plus your own profiles.",
                 "新终端运行哪个 Shell，以及你自己的启动配置。",
@@ -280,6 +283,7 @@ impl Group {
             Self::DarkThemes => theme_rows(Row::DarkTheme),
             Self::SelectionKeys => vec![Row::CopyOnSelect, Row::OpenLinks],
             Self::Output => vec![Row::Scrollback],
+            Self::TabsAndPanels => vec![Row::ConfirmClose],
             Self::LaunchProfiles => vec![Row::LaunchProfiles],
             Self::WhenToNotify => vec![
                 Row::Reminders,
@@ -425,6 +429,7 @@ impl Filter<'_> {
         match row {
             Row::Foreground | Row::Background => self.custom_colors,
             Row::CompletionThreshold => self.completion_reminders,
+            Row::ConfirmClose => self.publishes("terminal.confirm_close"),
             Row::WorktreePath => self.publishes("worktrees.path"),
             Row::WorktreeBase => self.publishes("worktrees.base"),
             Row::AutoAllowClaude => self.publishes("agents.auto_allow.claude"),

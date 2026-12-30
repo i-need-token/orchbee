@@ -493,7 +493,10 @@ async function closeWorkspace(
 	}
 }
 
-/** One Tab is no set: it closes as its own Close, which asks first in the if-idle form. */
+/**
+ * One Tab is no set: it closes as its own Close. In the if-idle form the Server, as the TUI asks it,
+ * closes the Tab unasked only when nothing runs in it.
+ */
 async function closeTabs(
 	session: CloseSession,
 	context: CloseContext,
@@ -505,20 +508,16 @@ async function closeTabs(
 	if (tabId === undefined) return SCOPE_CHANGED;
 	if (others.length > 0) return closeTabSet(session, context, closure, follow);
 	const { terminalContextId } = closure;
-	if (closure.type === 'tabs-close-if-idle') {
-		return closeTabIfIdle(session, context, { tabId, terminalContextId }, follow);
-	}
-	const submission = await submitClose(
+	const submission = await submitShownClose(
 		session,
 		context,
 		readServerWorkbenchAction({
-			kind: 'tab.close',
+			kind: closure.type === 'tabs-close-if-idle' ? 'tab.close-if-idle' : 'tab.close',
 			tabId,
 			terminalContextId,
 			...leaveConfirmation(context),
 		}),
 		(snapshot) => tabFacts(snapshot, terminalContextId, tabId),
-		tabFacts(session.snapshot, terminalContextId, tabId),
 	);
 	if (submission.kind === 'ended') return submission.result;
 	const { outcome } = submission;
@@ -705,38 +704,6 @@ async function closeTabSet(
 	}
 }
 
-/** As the TUI asks, the Server closes the Tab unasked only when nothing runs in it. */
-async function closeTabIfIdle(
-	session: CloseSession,
-	context: CloseContext,
-	target: TabTarget,
-	follow: TabCloseFollow,
-): Promise<ActionResult<void>> {
-	const { tabId, terminalContextId } = target;
-	const submission = await submitShownClose(
-		session,
-		context,
-		readServerWorkbenchAction({
-			kind: 'tab.close-if-idle',
-			tabId,
-			terminalContextId,
-			...leaveConfirmation(context),
-		}),
-		(snapshot) => tabFacts(snapshot, terminalContextId, tabId),
-	);
-	if (submission.kind === 'ended') return submission.result;
-	const { outcome } = submission;
-	if (outcome.kind !== 'tab-close-accepted') return refused(outcome);
-	return followTabClose(
-		session,
-		follow,
-		target,
-		outcome.closeRequestId,
-		performance.now() + OBSERVATION_BUDGET_MILLISECONDS,
-		context.markLeft,
-	);
-}
-
 /**
  * Follows the accepted close of one Panel of several, or of one child terminal of a Panel. The
  * Server removes either only as its close completes, so the window leaves it out from the acceptance
@@ -779,21 +746,15 @@ async function closePanel(
 		...(presentationId === undefined ? {} : { presentationId }),
 		...leaveConfirmation(context),
 	};
-	const submission =
-		closure.type === 'panel-close-if-idle'
-			? await submitShownClose(
-					session,
-					context,
-					readServerWorkbenchAction({ kind: 'panel.close-if-idle', ...target }),
-					factsOf,
-				)
-			: await submitClose(
-					session,
-					context,
-					readServerWorkbenchAction({ kind: 'panel.close', ...target }),
-					factsOf,
-					factsOf(session.snapshot),
-				);
+	const submission = await submitShownClose(
+		session,
+		context,
+		readServerWorkbenchAction({
+			kind: closure.type === 'panel-close-if-idle' ? 'panel.close-if-idle' : 'panel.close',
+			...target,
+		}),
+		factsOf,
+	);
 	if (submission.kind === 'ended') return submission.result;
 	const { decidedFrom, outcome } = submission;
 	if (outcome.kind !== 'panel-close-accepted') return refused(outcome);
@@ -843,25 +804,16 @@ async function closeContent(
 	const factsOf = (snapshot: WorkbenchSnapshot): string => closureFacts(closure, snapshot);
 	const target = { contentId, panelId, tabId, terminalContextId };
 	// The if-idle form takes no `leaveConfirmed`: a page, which runs no terminal, closes as a whole.
-	const submission =
-		closure.type === 'content-close-if-idle'
-			? await submitShownClose(
-					session,
-					context,
-					readServerWorkbenchAction({ kind: 'content.close-if-idle', ...target }),
-					factsOf,
-				)
-			: await submitClose(
-					session,
-					context,
-					readServerWorkbenchAction({
-						kind: 'content.close',
-						...target,
-						...leaveConfirmation(context),
-					}),
-					factsOf,
-					factsOf(session.snapshot),
-				);
+	const submission = await submitShownClose(
+		session,
+		context,
+		readServerWorkbenchAction(
+			closure.type === 'content-close-if-idle'
+				? { kind: 'content.close-if-idle', ...target }
+				: { kind: 'content.close', ...target, ...leaveConfirmation(context) },
+		),
+		factsOf,
+	);
 	if (submission.kind === 'ended') return submission.result;
 	const { decidedFrom, outcome } = submission;
 	// The Server decided at this snapshot's revision. A Panel holds one content, so the content's

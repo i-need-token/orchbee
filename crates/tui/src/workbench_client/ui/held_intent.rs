@@ -350,7 +350,7 @@ impl WorkbenchClientUi {
         }
     }
 
-    fn submit_confirmed_close(&mut self, close: ConfirmedClose) -> CloseSubmission {
+    pub(super) fn submit_confirmed_close(&mut self, close: ConfirmedClose) -> CloseSubmission {
         // A confirmation whose frozen target drifted while its close waited cancels with its
         // notice instead of closing.
         if let Some(state) = self.state.as_mut() {

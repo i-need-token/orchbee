@@ -10,7 +10,12 @@
 //! machine stopped it or it failed or is held, since no Client controls that leaf. A ReadOnly Client
 //! always presents the confirmation and sends nothing, and so does one whose lost viewer may attach
 //! again, which cannot tell who controls that terminal.
+//!
+//! While `terminal.confirm_close` is off nobody is asked, so the confirmed close goes out at once,
+//! from every Client, and only one that cannot go out presents the confirmation. The Server still
+//! refuses a close that would lose unsaved changes.
 
+use super::held_intent::{CloseSubmission, ConfirmedClose};
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::workbench_client::mailbox::{CloseAdmissionError, MutationAdmissionError};
 use crate::workbench_state::{
@@ -29,6 +34,10 @@ impl WorkbenchClientUi {
     /// Asks the Server whether the just-opened confirmation of `target` may close unasked, keeping
     /// it hidden until the answer. A close the Client cannot send presents the confirmation.
     pub(super) fn begin_idle_close(&mut self, target: Target) {
+        if !self.preferences.confirm_close {
+            self.close_unasked(target);
+            return;
+        }
         let asks = self.state.as_ref().is_some_and(|state| {
             matches!(
                 state.controller_mode(),
@@ -80,6 +89,27 @@ impl WorkbenchClientUi {
         };
         if let Some(closed) = closed {
             self.retire(closed.failure());
+        }
+    }
+
+    /// Submits the just-opened confirmation of `target` as if the person had confirmed it, which
+    /// `terminal.confirm_close` off stands for.
+    fn close_unasked(&mut self, target: Target) {
+        let Some(state) = self.state.as_mut() else {
+            return;
+        };
+        let close = match target {
+            Target::Tab(token) => {
+                state.waive_close_question(token);
+                ConfirmedClose::Tab(token)
+            }
+            Target::Panel(token) => {
+                state.waive_panel_close_question(token);
+                ConfirmedClose::Panel(token)
+            }
+        };
+        if self.submit_confirmed_close(close) == CloseSubmission::Waiting {
+            self.invalidate_close_display();
         }
     }
 }

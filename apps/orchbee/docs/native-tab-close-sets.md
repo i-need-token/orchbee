@@ -85,6 +85,13 @@ A close that ends no running program does not ask. This covers every route to on
 nothing conditional, except to close alone a child terminal with no terminal of its own, failed or
 held, which no Client controls.
 
+While the person has turned `terminal.confirm_close` off, no close under this heading asks, whoever
+controls the terminal: the armed confirmation is submitted at once as if confirmed, with the ordinary
+close, or the set's `confirmed` Start, as its first exchange, and it presents only when that exchange
+cannot go out at once. The Server's refusals stand, so `content-unsaved` and `page-unsaved` still keep
+what they protect. Closing a Workspace or a Project and removing a worktree ask whatever the setting
+says. The rest of this section describes the setting on, its default.
+
 The Server decides, by the rules of its
 [conditional Tab and Panel Close](../../orchbee-server/docs/terminal-tab-close.md#tab-and-panel)
 and of an `if-idle` [Tab set close](../../orchbee-server/docs/terminal-tab-close.md#tab-set-close).

@@ -620,6 +620,16 @@ impl CloseState {
         }
     }
 
+    /// Lets the armed confirmation `token` close undrawn, for the one submission that follows at
+    /// once; [`Self::invalidate_display`] takes it back when that submission cannot go out.
+    fn waive_question(&mut self, token: CloseConfirmationToken) {
+        if let Some(prompt) = &mut self.confirmation
+            && prompt.token == token
+        {
+            prompt.shown = true;
+        }
+    }
+
     pub(crate) fn confirmed_intent(
         &self,
         token: CloseConfirmationToken,
@@ -1034,7 +1044,7 @@ impl super::WorkbenchClientState {
             && !self.setup_blocks_structure()
             && !self.workspace_close_blocks_structure()
             && !self.takeover_pending()
-            && (self.pending_mutation.is_none() || self.panel_close_confirmation_deciding())
+            && (self.pending_mutation.is_none() || self.panel_close_on_its_way())
             && matches!(
                 self.phase,
                 super::ClientPhase::Ready(_)
@@ -1045,14 +1055,15 @@ impl super::WorkbenchClientState {
     }
 
     /// Whether a close initiation only waits for an active close set, refresh, recovery fence,
-    /// leaving selection, or (when idle-close needs the worker slot) an in-flight close exchange.
+    /// leaving selection, a Panel close the Server has yet to answer, or (when idle-close needs the
+    /// worker slot) an in-flight close exchange.
     pub(crate) fn close_wait_pending(&self, wait_for_close_slot: bool) -> bool {
         self.permits_held_close_scope()
             && (self.pending_refresh.is_some()
                 || self.leaving_selection_successor().is_some()
                 || self.recovery_fences(super::recovery_fence::RecoveryFence::Mutation)
                 || self.close.set_active()
-                || self.panel_close_confirmation_deciding()
+                || self.panel_close_on_its_way()
                 || (wait_for_close_slot
                     && (self.close.pending.is_some() || self.close_confirmation_deciding())))
     }
@@ -1161,6 +1172,11 @@ impl super::WorkbenchClientState {
 
     pub(crate) fn cancel_close_confirmation(&mut self) {
         self.close.cancel_confirmation();
+    }
+
+    /// Lets the armed Close go out undrawn, as the person's settings ask for no question.
+    pub(crate) fn waive_close_question(&mut self, token: CloseConfirmationToken) {
+        self.close.waive_question(token);
     }
 
     pub(crate) fn invalidate_close_display(&mut self) {

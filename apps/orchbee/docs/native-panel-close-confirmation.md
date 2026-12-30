@@ -4,7 +4,8 @@
 
 The native Client treats `Ctrl+b Shift+X` (close the selected panel leaf) as a destructive intent
 that must be confirmed before it can reach the workbench carrier, unless the Server finds no program
-running in its terminals ([idle close](native-tab-close-sets.md#idle-close)). It closes the whole
+running in its terminals or the person turned the question off with `terminal.confirm_close`
+([idle close](native-tab-close-sets.md#idle-close)). It closes the whole
 panel even while its drawer shows a child terminal; the pane menu's Close on that child closes the
 child alone, as [native action menus](native-action-menus.md) set out. It also closes every content
 of a Panel that holds several: the prompt names up to three of them by the names their tabs show
@@ -54,8 +55,9 @@ complete-fit, draw-token and cancellation guards continue to authorize the close
   rename draft, or setup draft; opening any of them while another lives refuses as busy.
 - `NoUndrawnExecution`: without a shown acknowledgement bound to the armed token, no ordinary
   close is planned or submitted — undrawn, too-small, or invalidated geometry cannot produce an
-  effect. The only undrawn submission is the conditional close, which the Server admits only when
-  nothing runs in the leaf.
+  effect. The only undrawn submissions are the conditional close, which the Server admits only when
+  nothing runs in the leaf, and, while `terminal.confirm_close` is off, the ordinary close that the
+  setting stands in for the answer to.
 - `FrozenTargetOrRefuse`: the admitted operation always names the frozen leaf and baseline; a
   moved focus or drifted revision refuses instead of redirecting the close.
 - `StaleSettlesCancelled`: a confirmation whose frozen identity no longer matches live state is

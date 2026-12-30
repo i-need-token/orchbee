@@ -164,6 +164,9 @@ export function listTerminalSettingsForSearch({
 						},
 					] as const,
 				]),
+		...(settings === null || !Object.hasOwn(settings.values, 'terminal.confirm_close')
+			? []
+			: [[entries.confirmClose, toggle('terminal.confirm_close')] as const]),
 		[entries.restoreTerminals, toggle('terminal.restore_after_restart')],
 		...(worktreePath === null
 			? []

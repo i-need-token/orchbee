@@ -331,6 +331,10 @@ fn every_key_set() -> SettingsSnapshot {
         }));
     snapshot.values.extend([
         (
+            SettingPath::parse("terminal.confirm_close").unwrap(),
+            Some(SettingScalar::Boolean(true)),
+        ),
+        (
             orchbee_workbench_protocol::SettingPath::parse("agents.quota_resume.enabled").unwrap(),
             Some(SettingScalar::Boolean(false)),
         ),

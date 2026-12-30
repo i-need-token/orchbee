@@ -378,16 +378,24 @@ describe('close', () => {
 		expect(markCommitted).toHaveBeenCalled();
 	});
 
-	it('repeats a close the Server turned away for an unrelated change, but not forever', async () => {
-		const { actions, session } = fakeSession([STALE, STALE, STALE, STALE, STALE]);
+	// While the person's settings ask no question, the last two are the first request of a close.
+	it.each<WorkbenchAuthorityClosure>([
+		CLOSE_WORKSPACE,
+		{ ...CLOSE_TABS, tabIds: [FIRST_TAB] },
+		{ panelId: PANEL, tabId: FIRST_TAB, terminalContextId: CONTEXT, type: 'panel-close' },
+	])(
+		'repeats a $type the Server turned away for an unrelated change, but not forever',
+		async (closure) => {
+			const { actions, session } = fakeSession([STALE, STALE, STALE, STALE, STALE]);
 
-		await expect(closeWith(session, executionContext().context, CLOSE_WORKSPACE)).resolves.toEqual({
-			code: 'scope-changed',
-			kind: 'blocked',
-		});
+			await expect(closeWith(session, executionContext().context, closure)).resolves.toEqual({
+				code: 'scope-changed',
+				kind: 'blocked',
+			});
 
-		expect(actions).toHaveLength(5);
-	});
+			expect(actions).toHaveLength(5);
+		},
+	);
 
 	it('does not repeat a close once what it closes has changed', async () => {
 		const { actions, session } = fakeSession([
