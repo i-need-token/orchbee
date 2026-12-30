@@ -2174,7 +2174,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
 /// failure's cause, a restore's hold of a terminal that had ended before the restart, each Agent
 /// provider that joined the startable catalog after a release sealed it, the configuration
-/// snapshot's Worktree location rule, and a launch kind of a terminal's process sample.
+/// snapshot's Worktree location rule, the settings snapshot's repositories, and a launch kind of a
+/// terminal's process sample.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -2220,6 +2221,8 @@ pub(crate) struct Naming {
     /// `worktree-progress`: how many files a Worktree operation has written or deleted, and what
     /// was in use when one could not be deleted.
     pub(crate) worktree_progress: bool,
+    /// `worktree-repositories`: each repository's Worktree settings in a settings snapshot.
+    pub(crate) worktree_repositories: bool,
     /// `workbench-areas`: Areas of Tabs beside a Workspace's first, Panels whose contents are not
     /// one terminal, the commands over them and the `content-focus` control.
     pub(crate) workbench_areas: bool,
@@ -2565,6 +2568,17 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 }
             }
             WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(result))
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::Settings(mut result))
+            if !named.worktree_repositories =>
+        {
+            use orchbee_workbench_protocol::SettingsOutcome as Outcome;
+            if let Outcome::Current { snapshot } | Outcome::Edited { snapshot, .. } =
+                &mut result.outcome
+            {
+                snapshot.worktree_repositories = None;
+            }
+            WorkbenchExecution::Response(WorkbenchResponse::Settings(result))
         }
         WorkbenchExecution::Response(WorkbenchResponse::WorkspaceGit(mut result))
             if !named.workspace_git_changes =>

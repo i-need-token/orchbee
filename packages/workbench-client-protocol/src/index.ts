@@ -87,6 +87,7 @@ export type {
 	SettingsRefusal,
 	SettingsRefusalReason,
 	SettingsSnapshot,
+	WorktreeRepositorySettings,
 } from './workbench-protocol';
 export {
 	isQuotaResumePrompt,
@@ -108,6 +109,7 @@ export {
 } from './agent-launch-settings';
 /** @internal The file state, for Web fixtures that publish one. */
 export type { SettingsFile } from './workbench-protocol';
+export { sameDirectorySpelling } from './sameDirectorySpelling';
 export { WorktreeReferenceSchema } from './worktree-reference';
 /** The Worktree path rule the Server creates checkouts by, for previews of `worktrees.path`. */
 export {

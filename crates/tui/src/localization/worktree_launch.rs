@@ -50,14 +50,16 @@ pub(crate) enum WorktreeFieldError {
 /// Where a branch starts when its create names no base, as far as the settings tell.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) enum WorktreeDefaultBase {
-    /// The settings have not arrived, or they give repositories bases of their own, which only
-    /// the Server matches with one.
+    /// The settings have not arrived, or an earlier Server's say that repositories have settings of
+    /// their own and not which.
     #[default]
     Unknown,
     /// No setting names a base, so the branch starts at `HEAD`.
     Head,
     /// `worktrees.base`; a repository without it starts at `HEAD`.
     Named(String),
+    /// The repository's own base, without which a create there fails.
+    Own(String),
 }
 
 /// The uncommitted files a removal would discard, as its warning names them.
@@ -118,6 +120,7 @@ impl Locale {
     pub(crate) fn worktree_base_placeholder(self, base: &WorktreeDefaultBase) -> Cow<'static, str> {
         match (self, base) {
             (_, WorktreeDefaultBase::Head) => "HEAD".into(),
+            (_, WorktreeDefaultBase::Own(base)) => base.clone().into(),
             (Self::EnUs, WorktreeDefaultBase::Named(base)) => format!("{base} or HEAD").into(),
             (Self::ZhCn, WorktreeDefaultBase::Named(base)) => format!("{base} 或 HEAD").into(),
             (Self::EnUs, WorktreeDefaultBase::Unknown) => "Default base or HEAD".into(),

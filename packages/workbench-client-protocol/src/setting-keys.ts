@@ -519,7 +519,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'worktrees',
 			group: 'repositories',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'worktrees.repositories[].root',
@@ -531,7 +531,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'worktrees',
 			group: 'repositories',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'worktrees.repositories[].base',
@@ -544,7 +544,20 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'worktrees',
 			group: 'repositories',
-			page: false,
+			page: true,
+		},
+		{
+			path: 'worktrees.repositories[].path',
+			type: 'text',
+			maximumBytes: 4096,
+			default: null,
+			scope: 'server',
+			owner: 'session',
+			clients: 'both',
+			effect: 'immediate',
+			category: 'worktrees',
+			group: 'repositories',
+			page: true,
 		},
 		{
 			path: 'worktrees.repositories[].after_create',
@@ -558,7 +571,7 @@ export const SETTING_KEY_TABLE = {
 			effect: 'immediate',
 			category: 'worktrees',
 			group: 'repositories',
-			page: false,
+			page: true,
 		},
 		{
 			path: 'notifications.agent_reminder',

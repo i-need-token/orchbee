@@ -1744,7 +1744,7 @@ every key's purpose, allowed values and default.
 | `worktrees.path`                                                                            | `"../{repo}-worktrees/{branch}"` | Worktrees / Location                 |
 | `worktrees.directory` (earlier form of `worktrees.path`)                                    | unset                            | file only                            |
 | `worktrees.base`                                                                            | unset (`HEAD`)                   | Worktrees / Base                     |
-| `[[worktrees.repositories]]` `root`, `base`, `after_create`                                 | no repository defaults           | file only                            |
+| `[[worktrees.repositories]]` `root`, `base`, `path`, `after_create`                         | no repository defaults           | Worktrees / Repositories             |
 | `notifications.agent_reminder`                                                              | `"never"`                        | Notifications / When                 |
 | `notifications.completion_reminder`                                                         | `"never"`                        | Notifications / When                 |
 | `notifications.completion_minimum_seconds`                                                  | `5`                              | file only                            |
@@ -1861,10 +1861,12 @@ entries with an exact omitted count, and never retain source values or commands.
 [configuration and precedence](../../apps/orchbee/docs/windows-cli-configuration.md). The reader
 and the editor run on every host and read `config.toml` as a plain file under the data root. Path
 keys (`terminal.new_cwd` folders, `worktrees.directory` and `worktrees.repositories[].root`) use the host's grammar, and
-`worktrees.path` only its home expansion, since its relative rules start in each repository's folder. Windows takes
+`worktrees.path` and `worktrees.repositories[].path` only its home expansion, since its relative rules start in each repository's folder. Windows takes
 the Windows user-path grammar below. macOS and Linux take an absolute path as written, `~` or
 `~/...` under `HOME`, or a path relative to the settings file's folder, resolved lexically; a
-Windows drive or share path there is `invalid-path`.
+Windows drive or share path there is `invalid-path`. A relative `worktrees.repositories[].root` is
+taken and reported as `relative-path`, because no repository is likely to be below the settings
+file's folder; an edit that adds one is refused.
 
 The same reader owns `UpdateChannel` (`stable`/`preview`, default stable) with default/file
 provenance; native `channel show` consumes it offline and infers nothing about the installed
@@ -1895,8 +1897,18 @@ creates a missing Session folder private. `set_setting(key, value, env)` and
 4. Apply every change to one candidate with `toml_edit`: a key already present keeps its comments
    and inline comment; a new key goes into its table, and a missing table is created with a header
    after any comments that end the file. A structured key such as `terminal.profiles.<platform>`
-   takes its whole value, an array of tables written as `[[...]]` entries. Restoring removes the key
-   and any table it leaves empty, unless that table carries a comment. Setting a scalar key at a
+   takes its whole value, an array of tables written as `[[...]]` entries. A list the file already
+   has in that form keeps its text and comments but for what the edit changes. An entry is known by
+   its first key (`root`, `id`). A field that says what leaving it out says (an empty array, `false`,
+   a launch profile's name equal to its id) counts as left out, so an entry another edit leaves alone
+   neither gains nor loses one; a field this version does not know stays, unless the reader refuses
+   the list. A changed field or array element is written in place, and the comments beside a cleared
+   one stay. An entry that goes takes the comment right above it and those among its fields; one that
+   joins goes below the comments that follow the last entry up to a blank line. The launch-profile
+   page leaves the built-in profile out, so an entry that only repeats it goes. A list written as one
+   inline array is written anew. Restoring removes the key
+   and any table it leaves empty, unless that table carries a comment; a comment that a blank line
+   parts from the first line of a removed list ends the file. Setting a scalar key at a
    concrete path to its registered default is that restore, so every Client and the CLI leave the
    key to follow a later default; a `<platform>` key's default is the one registered for every
    platform. A structured value and a key under a map of names are written as given.

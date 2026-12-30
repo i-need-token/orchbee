@@ -665,7 +665,16 @@ fn parse_table(
         .and_then(|text| WorktreeReference::parse(&text).ok());
     if let Some(value) = fields.value("worktrees.repositories") {
         match worktrees::parse(value, base, env) {
-            Ok(repositories) => settings.worktree_repositories = repositories,
+            Ok(repositories) => {
+                // It has always been taken, so it stays, but no repository is likely to be there.
+                if repositories
+                    .iter()
+                    .any(WorktreeRepository::root_is_relative)
+                {
+                    fields.push("worktrees.repositories[].root", "relative-path");
+                }
+                settings.worktree_repositories = repositories;
+            }
             Err(reason) => fields.push("worktrees.repositories", reason),
         }
     }
@@ -762,17 +771,10 @@ fn parse_worktree_path(
         .text("worktrees.path")
         .and_then(|text| WorktreePathPattern::parse(&text).ok())
         .and_then(|pattern| {
-            if !pattern.starts_at_home() {
-                return Some((pattern.clone(), pattern));
-            }
-            // Only the home folder resolves here: a relative pattern starts in each repository.
-            let resolved = normalize(pattern.as_str(), base, env, "worktrees.path")
+            worktrees::destination(&pattern, base, env, "worktrees.path")
+                .map_err(|error| fields.push_error(&error))
                 .ok()
-                .and_then(|text| WorktreePathPattern::parse(&text).ok());
-            if resolved.is_none() {
-                fields.push("worktrees.path", "invalid-path");
-            }
-            resolved.map(|resolved| (pattern, resolved))
+                .map(|resolved| (pattern, resolved))
         });
     if let Some((pattern, resolved)) = written {
         settings.worktree_path = pattern;

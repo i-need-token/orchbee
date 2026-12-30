@@ -115,6 +115,7 @@ impl PageState {
                 &self.values,
                 self.offers,
                 &self.confirmed.published,
+                self.confirmed.repositories.as_ref().map(Vec::len),
             ),
             self.picker
                 .map(|picker| (picker.row(), Choice::options(picker.row()))),
@@ -521,7 +522,7 @@ impl PageState {
             return enabled;
         }
         match row {
-            Row::Version | Row::HintPage(_) => return true,
+            Row::Version | Row::HintPage(_) | Row::WorktreeRepository(_) => return true,
             Row::Updates => return about.enabled(),
             Row::Back | Row::LaunchProfiles => return true,
             Row::AgentCommand(_) => return false,
@@ -785,6 +786,24 @@ impl<'a> PageView<'a> {
         self.state
             .confirmed
             .worktree_example(self.state.text_value(Row::WorktreePath)?)
+    }
+    /// The repository a row lists; none for every other row.
+    pub(crate) fn worktree_repository(
+        self,
+        row: Row,
+    ) -> Option<&'a orchbee_workbench_protocol::WorktreeRepositorySettings> {
+        let Row::WorktreeRepository(index) = row else {
+            return None;
+        };
+        self.state
+            .confirmed
+            .repositories
+            .as_ref()?
+            .get(usize::from(index))
+    }
+    /// The reader refuses the file's list of repositories, so none of it applies.
+    pub(crate) const fn worktree_repositories_refused(self) -> bool {
+        self.state.confirmed.repositories_refused
     }
     /// The theme list whose slot the app shows now: the slot Appearance fixes, or under System
     /// the one of the host's polarity.

@@ -189,6 +189,7 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
     // Rows that only show a fact, and actions that cannot run now, name no primary key.
     let acts = match selected {
         Row::Version
+        | Row::WorktreeRepository(_)
         | Row::ThisComputer
         | Row::MachineAddress
         | Row::MachineFree

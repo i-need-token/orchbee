@@ -74,7 +74,11 @@ impl Category {
                 Group::AfterRestart,
                 Group::LaunchProfiles,
             ],
-            Self::Worktrees => &[Group::Worktrees, Group::WorktreeBase],
+            Self::Worktrees => &[
+                Group::Worktrees,
+                Group::WorktreeBase,
+                Group::WorktreeRepositories,
+            ],
             Self::Notifications => &[Group::WhenToNotify, Group::SoundDelivery],
             Self::Keyboard => &[Group::Prefix],
             // Launch options list every Agent, so they come last, as in the window's Settings.
@@ -128,6 +132,9 @@ pub enum Group {
     AfterRestart,
     Worktrees,
     WorktreeBase,
+    /// The repositories with Worktree settings of their own, one row each, which the page shows
+    /// and the settings file or the Desktop edits.
+    WorktreeRepositories,
     AppAppearance,
     TerminalColors,
     LightThemes,
@@ -212,6 +219,10 @@ impl Group {
                 "用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。",
             ),
             Self::WorktreeBase => titled("Base", "起点"),
+            Self::WorktreeRepositories => titled("Repositories", "仓库").noted(
+                "Add or change one in the desktop app or config.toml.",
+                "在桌面端或 config.toml 中添加或修改。",
+            ),
             Self::AppAppearance => titled("App appearance", "应用外观"),
             Self::TerminalColors => titled("Terminal colors", "终端颜色"),
             Self::LightThemes => titled("Light theme", "浅色主题").described(
@@ -332,6 +343,8 @@ impl Group {
             Self::MachineEnd => vec![Row::MachineRemove],
             // Its rows come from the facts the TUI reports.
             Self::Lent => Vec::new(),
+            // Its rows are the file's entries, which `entries` lists.
+            Self::WorktreeRepositories => Vec::new(),
         }
     }
 
@@ -396,6 +409,9 @@ pub(super) struct Filter<'a> {
     pub(super) completion_reminders: bool,
     /// The keys of rows the Server must publish to show that it does publish.
     pub(super) published: &'a [&'static str],
+    /// How many repositories have Worktree settings of their own; none where the Server does not
+    /// say, which hides their group.
+    pub(super) repositories: Option<usize>,
     pub(super) offers: Offers,
 }
 
@@ -406,6 +422,7 @@ impl Filter<'_> {
         values: &orchbee_workbench_protocol::UserSettingsValues,
         offers: Offers,
         published: &'a [&'static str],
+        repositories: Option<usize>,
     ) -> Filter<'a> {
         Filter {
             query,
@@ -413,6 +430,7 @@ impl Filter<'_> {
             custom_colors: values.terminal_display_theme == TerminalDisplayAppearance::Custom,
             completion_reminders: values.completion_reminder_mode != CompletionReminderMode::Never,
             published,
+            repositories,
             offers,
         }
     }
@@ -503,16 +521,26 @@ pub(super) fn entries(
         .filter(|category| terms.is_empty() || category.searched())
     {
         for group in category.groups() {
-            let rows: Vec<Row> = group
-                .rows()
-                .into_iter()
-                .filter(|row| filter.shows(*row))
-                .filter(|row| {
-                    terms.is_empty()
-                        || query_match(*row, *category, *group, &terms, filter.locale).is_some()
-                })
-                .collect();
-            if rows.is_empty() {
+            // A search lists settings and never what a person entered, so not the repositories.
+            let repositories = filter
+                .repositories
+                .filter(|_| *group == Group::WorktreeRepositories && terms.is_empty());
+            let rows: Vec<Row> = match repositories {
+                Some(count) => (0..count)
+                    .filter_map(|index| u16::try_from(index).ok())
+                    .map(Row::WorktreeRepository)
+                    .collect(),
+                None => group
+                    .rows()
+                    .into_iter()
+                    .filter(|row| filter.shows(*row))
+                    .filter(|row| {
+                        terms.is_empty()
+                            || query_match(*row, *category, *group, &terms, filter.locale).is_some()
+                    })
+                    .collect(),
+            };
+            if rows.is_empty() && repositories.is_none() {
                 continue;
             }
             entries.push(Entry::Heading(*group));

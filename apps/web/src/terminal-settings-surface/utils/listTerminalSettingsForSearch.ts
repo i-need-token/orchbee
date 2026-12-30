@@ -8,7 +8,7 @@ import {
 	type SettingValues,
 } from '@orchbee/workbench-client-protocol';
 
-import { readSetting, readWorktreePath } from '../../user-settings';
+import { readSetting, readWorktreePath, readWorktreeRepositories } from '../../user-settings';
 import { ACCENT_COLOR_NAME_MESSAGES } from '../constants/accent-color-names';
 import { COLOR_THEME_NAME_MESSAGES } from '../constants/color-theme-names';
 import {
@@ -116,6 +116,7 @@ export function listTerminalSettingsForSearch({
 			? onPage(key, row)
 			: [];
 	const worktreePath = readWorktreePath(settings);
+	const repositories = readWorktreeRepositories(settings);
 	const fontFamily = read('terminal.font_family');
 	const custom = read('appearance.terminal_colors') === 'custom';
 	// The quota rows show only while the Server publishes their keys, as an older one does not.
@@ -179,6 +180,15 @@ export function listTerminalSettingsForSearch({
 					{ text: read('worktrees.base') ?? 'HEAD' },
 					messages.pageGroupWorktreeBase,
 				])),
+		// How many there are, and never which, since a person entered them.
+		...(repositories === null
+			? []
+			: [
+					[
+						entries.worktreeRepositories,
+						repositories.length === 0 ? null : { text: String(repositories.length) },
+					] as const,
+				]),
 		...onPage('appearance.file_bar.position', [
 			entries.fileBarPosition,
 			choice('appearance.file_bar.position'),

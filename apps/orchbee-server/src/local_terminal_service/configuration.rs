@@ -764,14 +764,22 @@ impl super::LocalTerminalService {
         self.after_configuration_commit(output_off);
     }
     /// `snapshot` in the sealed shape a peer without `worktrees-path` reads, by the destination
-    /// the Session's settings give a create without a path.
+    /// the Session's settings give a create without a path. That peer joins a folder it reads for
+    /// every repository, so while one has a rule of its own it reads none and leaves each place to
+    /// this Server.
     pub(crate) fn configuration_for_earlier_peer(
         &self,
         snapshot: ConfigurationSnapshot,
     ) -> ConfigurationSnapshot {
         let destination = self
             .configuration
-            .with_settings(|settings| settings.worktree_destination.clone())
+            .with_settings(|settings| {
+                let own =
+                    |entry: &orchbee_local_runtime::WorktreeRepository| entry.destination.is_some();
+                (!settings.worktree_repositories.iter().any(own))
+                    .then(|| settings.worktree_destination.clone())
+            })
+            .flatten()
             .unwrap_or_else(WorktreePathPattern::default_pattern);
         snapshot.for_earlier_peer(&destination)
     }

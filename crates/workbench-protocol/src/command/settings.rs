@@ -5,10 +5,14 @@
 //! needs no protocol change.
 use crate::{
     ConfigurationDiagnostics, ContractError, ProtocolVersion, SessionId, UserLaunchProfiles,
-    WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchDirectoryPath, WorkbenchRequestId, WorkbenchRevision, WorktreePathPattern,
+    WorktreeReference, same_directory_spelling,
 };
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 /// Largest encoded request or result; room for every platform's launch profiles.
 pub const MAXIMUM_SETTINGS_BYTES: usize = 2 * 1024 * 1024;
@@ -326,6 +330,54 @@ pub enum SettingsFile {
     },
 }
 
+/// One admitted `worktrees.repositories` entry: what the file says of one repository.
+#[derive(Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeRepositorySettings {
+    /// The main checkout as the file spells it, which an edit writes back.
+    pub root: String,
+    /// The absolute folder `root` names, which a repository's own root is matched with.
+    pub directory: WorkbenchDirectoryPath,
+    /// Absent where `worktrees.base` decides.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub base: Option<WorktreeReference>,
+    /// The repository's own location rule as written; absent where `worktrees.path` decides.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub path: Option<WorktreePathPattern>,
+    /// The commands that run in each new worktree, in order.
+    pub after_create: Vec<String>,
+}
+impl WorktreeRepositorySettings {
+    /// Whether the entry is for the repository whose main checkout is `repository_root`, by the
+    /// rule the Server finds it with.
+    #[must_use]
+    pub fn names(&self, repository_root: &str) -> bool {
+        same_directory_spelling(self.directory.as_str(), repository_root)
+    }
+    fn valid(&self) -> bool {
+        text(&self.root) && !self.root.is_empty() && self.after_create.iter().all(|line| text(line))
+    }
+}
+/// Names the commands' count and never their text, as every debug output of the setup does.
+impl fmt::Debug for WorktreeRepositorySettings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorktreeRepositorySettings")
+            .field("root", &self.root)
+            .field("base", &self.base)
+            .field("path", &self.path)
+            .field("commands", &self.after_create.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// The whole settings file of the machine that produced it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -344,6 +396,15 @@ pub struct SettingsSnapshot {
     pub set: Vec<SettingPath>,
     /// The effective launch catalog for `platform`, built-in profile included.
     pub launch_profiles: UserLaunchProfiles,
+    /// The admitted `worktrees.repositories` entries in the file's order; none while the reader
+    /// refuses the list. A Server sends them only to a peer whose handshake lists
+    /// `worktree-repositories`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub worktree_repositories: Option<Vec<WorktreeRepositorySettings>>,
     pub diagnostics: ConfigurationDiagnostics,
 }
 impl SettingsSnapshot {
@@ -365,7 +426,11 @@ impl SettingsSnapshot {
                     .all(|value| value.as_ref().is_none_or(SettingScalar::valid))
                 && self.set.len() <= MAXIMUM_SNAPSHOT_SETTING_KEYS
                 && self.set.windows(2).all(|pair| pair[0] < pair[1])
-                && self.launch_profiles.is_valid();
+                && self.launch_profiles.is_valid()
+                && self.worktree_repositories.as_ref().is_none_or(|entries| {
+                    entries.len() <= MAXIMUM_SETTING_ENTRIES
+                        && entries.iter().all(WorktreeRepositorySettings::valid)
+                });
         if valid {
             self.diagnostics.validate()
         } else {

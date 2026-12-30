@@ -254,6 +254,51 @@ export const enUSTerminalSettingsMessages = {
 		'Where a new worktree starts when Base is blank, such as main or origin/main. Repositories without it use HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Use a valid branch, tag or commit of up to 1024 bytes.',
+	'terminal.settings.page.groups.worktreeRepositories': 'Repositories',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, repository, project, folder, base, location, setup, command',
+	'terminal.settings.page.worktrees.repositories.description':
+		'What one repository uses in place of the values above, and the commands that set up its new worktrees.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'The list in the settings file has a mistake, so none of it applies. Fix it in config.toml to edit it here.',
+	'terminal.settings.page.worktrees.repositories.full': 'The list holds up to 64 repositories.',
+	'terminal.settings.page.worktrees.repositories.add': 'Add repository',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'Base {base}',
+	'terminal.settings.page.worktrees.repositories.summary.location': 'Location {location}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, one {# setup command} other {# setup commands}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': 'Uses the defaults above.',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'Folder',
+	'terminal.settings.page.worktrees.repositories.folder.description':
+		"The repository's main checkout. ~ stands for your home folder.",
+	'terminal.settings.page.worktrees.repositories.folder.required': "Enter the repository's folder.",
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		"Use the folder's full path, or start with ~.",
+	'terminal.settings.page.worktrees.repositories.folder.duplicate':
+		'This repository is already in the list.',
+	'terminal.settings.page.worktrees.repositories.folder.pickerFailed':
+		"Couldn't open the folder picker. Type the path instead.",
+	'terminal.settings.page.worktrees.repositories.base.label': 'Base',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		"Where a new worktree starts when Base is blank. Creating it fails if the repository doesn't have this one. Leave empty for the default base.",
+	'terminal.settings.page.worktrees.repositories.location.label': 'Location',
+	'terminal.settings.page.worktrees.repositories.location.description':
+		'Written like the location above, with {repo} and {branch}. Leave empty to use that one.',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'Setup commands',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'They run in order, in a Tab of their own, in every new worktree of this repository. Use them only for code you trust, including the branches you check out.',
+	'terminal.settings.page.worktrees.repositories.commands.add': 'Add command',
+	'terminal.settings.page.worktrees.repositories.commands.item': 'Command {number, number}',
+	'terminal.settings.page.worktrees.repositories.commands.remove':
+		'Remove command {number, number}',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'Use up to 64 commands and 4096 bytes in all.',
+	'terminal.settings.page.worktrees.repositories.remove.label': 'Remove',
+	'terminal.settings.page.worktrees.repositories.remove.confirm': 'Remove from the list',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'Removes only these settings. The repository, its worktrees and their files stay.',
+	'terminal.settings.page.worktrees.repositories.conflict':
+		'These settings changed elsewhere. Your draft is kept; press Done again to replace them.',
 	'terminal.settings.page.updating': 'Updating settings…',
 	'terminal.settings.page.groups.afterRestart': 'After a restart',
 	'terminal.settings.page.groups.appAppearance': 'App appearance',
@@ -273,6 +318,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'Nothing matches the filter.',
 	'terminal.settings.page.filter.profiles': 'Filter profiles',
 	'terminal.settings.page.filter.agents': 'Filter Agents',
+	'terminal.settings.page.filter.worktreeRepositories': 'Filter repositories',
 	'terminal.settings.page.filter.lightThemes': 'Filter light themes',
 	'terminal.settings.page.filter.darkThemes': 'Filter dark themes',
 	'terminal.settings.page.themes.neutral': 'Neutral',

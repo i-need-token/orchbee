@@ -417,8 +417,57 @@
 				"launchProfiles": {
 					"$ref": "#/$defs/launchProfiles"
 				},
+				"worktreeRepositories": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"$ref": "#/$defs/worktreeRepository"
+					},
+					"$comment": "The admitted worktrees.repositories entries in the file's order. A Server sends them only to a peer whose handshake lists worktree-repositories."
+				},
 				"diagnostics": {
 					"$ref": "#/$defs/diagnostics"
+				}
+			}
+		},
+		"worktreeRepository": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["root", "directory", "afterCreate"],
+			"properties": {
+				"root": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096,
+					"pattern": "^[^\\u0000]*$",
+					"$comment": "The main checkout as the file spells it."
+				},
+				"directory": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096,
+					"pattern": "^(?:/|(?:\\\\\\\\\\?\\\\)?[A-Za-z]:[/\\\\])[^\\u0000\\uD800-\\uDFFF]*$",
+					"$comment": "The absolute folder root names."
+				},
+				"base": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 1024,
+					"pattern": "^(?!-)[^\\u0000-\\u001f\\u007f]+$"
+				},
+				"path": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 4096,
+					"pattern": "^(?=.*\\{branch\\})(?:[^{}\\u0000-\\u001f\\u007f-\\u009f]|\\{repo\\}|\\{branch\\})+$",
+					"$comment": "The repository's own location rule; absent where worktrees.path decides."
+				},
+				"afterCreate": {
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"$ref": "#/$defs/text"
+					}
 				}
 			}
 		},

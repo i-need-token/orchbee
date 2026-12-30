@@ -698,14 +698,25 @@ fn render_entries(
             Entry::Note(group) => {
                 if let Some(y) = column.y(line) {
                     paint_sides(frame, column.area, y, theme);
-                    if let Some(note) = group.note(locale) {
+                    let refused = group == Group::WorktreeRepositories
+                        && page.worktree_repositories_refused();
+                    let note = if refused {
+                        Some(locale.settings_worktree_repositories_refused())
+                    } else {
+                        group.note(locale)
+                    };
+                    if let Some(note) = note {
                         put(
                             frame,
                             column.area.x + 2,
                             y,
                             column.area.width.saturating_sub(4),
                             note,
-                            theme.style(Role::TextMuted),
+                            theme.style(if refused {
+                                Role::StatusError
+                            } else {
+                                Role::TextMuted
+                            }),
                         );
                     }
                 }
@@ -991,6 +1002,7 @@ fn render_row(
         hits.record_interaction(HitLayer::Overlay, inner, inner, target, spec);
         return;
     }
+    let repository = page.worktree_repository(row);
     let mut recorded_controls = Vec::new();
     // The restore action of a focused changed row sits beside the row's control, where the
     // Desktop puts it, and never takes cells from the name or the description: it moves to the
@@ -1036,8 +1048,12 @@ fn render_row(
             .applies(locale)
             .map(|effect| format!(" {} {effect}", theme.glyphs.middle_dot));
         let alternate = alternate_name(row, matched, locale);
+        // A listed repository is named by its folder, as the file spells it.
+        let name = repository.map_or(std::borrow::Cow::Borrowed(row.name(locale)), |listed| {
+            sanitize_terminal_text(&listed.root)
+        });
         let mut pieces: Vec<Piece<'_>> = vec![(
-            row.name(locale),
+            &name,
             matched.map_or(&[], |matched| matched.name.as_slice()),
             style(content_role),
         )];
@@ -1171,6 +1187,8 @@ fn render_row(
                     Row::Theme | Row::TerminalTheme | Row::Foreground | Row::Background
                 ) {
                 locale.settings_no_color().to_owned()
+            } else if let Some(listed) = repository {
+                sanitize_terminal_text(&locale.settings_worktree_repository(listed)).into_owned()
             } else if row == Row::Version {
                 locale.about_build(page.about().environment()).to_owned()
             } else if row == Row::Updates {

@@ -643,3 +643,249 @@ fn a_file_held_open_is_retried_then_reported() {
         Err(SettingsEditError::InUse)
     );
 }
+
+// The list of repositories was written only by hand until a page could edit it, so a person's
+// comments, a commented-out setup command among them, are likely there. An edit gives the whole
+// list, and may change only what it is about.
+#[test]
+fn an_edit_of_a_list_keeps_the_text_of_what_it_leaves_alone() {
+    let key = "worktrees.repositories";
+    let entry = |text: &str| -> toml::Value { toml::from_str::<toml::Table>(text).unwrap().into() };
+    let list = |entries: &[&str]| -> toml::Value {
+        toml::Value::Array(entries.iter().map(|text| entry(text)).collect())
+    };
+    let app = "root = '~/code/app'\nafter_create = ['pnpm install', 'pnpm build']";
+    let api = "root = '~/code/api'\nbase = 'main'";
+    let written = "\
+[appearance]
+mode = 'dark'
+# light_theme = 'mine'
+
+# the app
+[[worktrees.repositories]]
+root = '~/code/app' # main checkout
+# base = 'develop'
+after_create = [
+  'pnpm install', # needs pnpm 10
+  # 'pnpm test',
+  'pnpm build',
+]
+
+# [[worktrees.repositories]]
+# root = '~/code/old'
+
+# the service
+[[worktrees.repositories]]
+root = '~/code/api'
+base = 'main' # not master
+# after_create = ['make']
+
+[terminal]
+padding = 4
+";
+    let edited = |change: SettingChange| {
+        let fixture = Fixture::new();
+        fixture.write(written);
+        // The folders stand below a home, which is a full path on every platform.
+        let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+        let env = |name: &str| match name == home {
+            true => Some(fixture.0.clone().into_os_string()),
+            false => fixture.env()(name),
+        };
+        assert_eq!(edit_settings(&changes(vec![change]), env), Ok(true));
+        let load = crate::read_user_settings(env).unwrap();
+        assert!(load.diagnostics.is_empty(), "{}", fixture.text());
+        fixture.text()
+    };
+    let to = |entries: &[&str]| edited(set(key, list(entries)));
+
+    // One field of one entry, then an entry that joins the list.
+    assert_eq!(
+        to(&[app, &api.replace("main", "develop")]),
+        written.replace("base = 'main' #", "base = \"develop\" #")
+    );
+    let web = "root = '~/code/web'";
+    let below = "# after_create = ['make']\n";
+    assert_eq!(
+        to(&[app, api, web]),
+        written.replace(
+            below,
+            &format!("{below}\n[[worktrees.repositories]]\nroot = \"~/code/web\"\n")
+        )
+    );
+    // A folder that moved keeps the rest of its entry.
+    assert_eq!(
+        to(&[app, &api.replace("~/code/api", "~/work/api")]),
+        written.replace("'~/code/api'", "\"~/work/api\"")
+    );
+    // A command that changed, joined or left.
+    assert_eq!(
+        to(&[&app.replace("pnpm build", "make"), api]),
+        written.replace("'pnpm build',", "\"make\",")
+    );
+    assert_eq!(
+        to(&[&app.replace("'pnpm build'", "'pnpm build', 'make'"), api]),
+        written.replace("'pnpm build',", "'pnpm build',\n  \"make\",")
+    );
+    assert_eq!(
+        to(&[&app.replace("'pnpm install', ", ""), api]),
+        written.replace("\n  'pnpm install', # needs", " # needs")
+    );
+    assert_eq!(
+        to(&[&app.replace(", 'pnpm build'", ""), api]),
+        written.replace("  'pnpm build',\n", "")
+    );
+    // What the edit clears leaves the comments beside it.
+    assert_eq!(
+        to(&["root = '~/code/app'", api]),
+        written
+            .replace("\n  'pnpm install', # needs", " # needs")
+            .replace("  'pnpm build',\n", "")
+    );
+    assert_eq!(
+        to(&[app, "root = '~/code/api'"]),
+        written.replace("base = 'main' # not master\n", "")
+    );
+    // An entry takes its own comments with it and leaves the others.
+    let without_api = to(&[app]);
+    for kept in [
+        "# base = 'develop'",
+        "# root = '~/code/old'",
+        "# after_create = ['make']",
+    ] {
+        assert!(without_api.contains(kept), "{kept}: {without_api}");
+    }
+    assert!(!without_api.contains("# the service"), "{without_api}");
+    let without_app = to(&[api]);
+    for kept in [
+        "# light_theme = 'mine'",
+        "# root = '~/code/old'",
+        "# the service",
+    ] {
+        assert!(without_app.contains(kept), "{kept}: {without_app}");
+    }
+    assert!(!without_app.contains("# the app"), "{without_app}");
+    let without_any = edited(SettingChange::Restore {
+        key: self::key(key),
+    });
+    for kept in [
+        "# light_theme = 'mine'",
+        "# root = '~/code/old'",
+        "padding = 4",
+    ] {
+        assert!(without_any.contains(kept), "{kept}: {without_any}");
+    }
+    // The order the edit gives counts, whatever stood where.
+    let turned = to(&[api, app]);
+    assert!(
+        turned.find("~/code/api") < turned.find("~/code/app"),
+        "{turned}"
+    );
+}
+
+// A page sends every entry as the reader understands it, so an entry another edit leaves alone can
+// arrive without a field that is written but empty, with a default the file leaves out, and without
+// a key only a later release knows.
+#[test]
+fn an_edit_of_a_list_leaves_an_entry_that_means_the_same_as_written() {
+    let edited = |written: &str, path: &str, list: &str| {
+        let fixture = Fixture::new();
+        fixture.write(written);
+        let list = toml::from_str::<toml::Table>(list).unwrap()["list"].clone();
+        assert_eq!(
+            edit_settings(&changes(vec![set(path, list)]), fixture.env()),
+            Ok(true)
+        );
+        fixture.text()
+    };
+    let repositories = "\
+[[worktrees.repositories]]
+root = '/a'
+# until the lockfile is fixed
+after_create = [
+  # 'pnpm install',
+]
+
+[[worktrees.repositories]]
+root = '/b'
+# path = '~/{branch}'
+base = 'main'
+# after_create = ['old']
+";
+    assert_eq!(
+        edited(
+            repositories,
+            "worktrees.repositories",
+            "list = [{ root = '/a' }, { root = '/b', base = 'develop' }]"
+        ),
+        repositories.replace("'main'", "\"develop\"")
+    );
+    assert_eq!(
+        edited(
+            repositories,
+            "worktrees.repositories",
+            "list = [{ root = '/a' }, { root = '/b' }]"
+        ),
+        repositories.replace("base = 'main'\n", "")
+    );
+    // Comments that end the file right below the last entry stay with it.
+    assert_eq!(
+        edited(
+            repositories,
+            "worktrees.repositories",
+            "list = [{ root = '/a' }, { root = '/b', base = 'main' }, { root = '/new' }]"
+        ),
+        format!("{repositories}\n[[worktrees.repositories]]\nroot = \"/new\"\n")
+    );
+
+    let platform = super::super::registry::current_platform();
+    let shell = if platform == "windows" {
+        "C:/bin/zsh"
+    } else {
+        "/bin/zsh"
+    };
+    let profiles = format!(
+        "\
+[[terminal.profiles.{platform}]]
+id = 'zsh'
+kind = 'custom-executable'
+executable = '{shell}'
+environment = ['A=1'] # a later release's
+
+[[terminal.profiles.{platform}]]
+id = 'login'
+kind = 'system-shell'
+
+[[terminal.profiles.{platform}]]
+id = 'work'
+name = 'Work'
+kind = 'system-shell'
+"
+    );
+    assert_eq!(
+        edited(
+            &profiles,
+            &format!("terminal.profiles.{platform}"),
+            &format!(
+                "list = [\
+                 {{ id = 'zsh', name = 'zsh', kind = 'custom-executable', executable = '{shell}', arguments = [] }}, \
+                 {{ id = 'login', name = 'login', kind = 'system-shell', login = false }}, \
+                 {{ id = 'work', name = 'Office', kind = 'system-shell', login = false }}]"
+            )
+        ),
+        profiles.replace("'Work'", "\"Office\"")
+    );
+    // A profile that changes its kind keeps nothing of the old one, which the reader would refuse.
+    let old = format!(
+        "[[terminal.profiles.{platform}]]\nid = 'sh'\nkind = 'custom-executable'\n\
+         executable = '{shell}'\narguments = [\n  # '-l',\n]\n"
+    );
+    assert_eq!(
+        edited(
+            &old,
+            &format!("terminal.profiles.{platform}"),
+            "list = [{ id = 'sh', name = 'sh', kind = 'system-shell', login = false }]"
+        ),
+        format!("[[terminal.profiles.{platform}]]\nid = 'sh'\nkind = \"system-shell\"\n")
+    );
+}

@@ -244,6 +244,47 @@ export const zhCNTerminalSettingsMessages = {
 		'新建工作树时起点留空，新分支就从这里开始，例如 main 或 origin/main。没有它的仓库使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'请使用有效的分支、标签或提交，最多 1024 个字节。',
+	'terminal.settings.page.groups.worktreeRepositories': '仓库',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, 工作树, 仓库, 项目, 文件夹, 起点, 位置, 初始化, 命令',
+	'terminal.settings.page.worktrees.repositories.description':
+		'为单个仓库设置起点和位置（优先于上面的值），以及新工作树的初始化命令。',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'设置文件里的仓库列表有误，全部没有生效。请先在 config.toml 中改正，再在这里编辑。',
+	'terminal.settings.page.worktrees.repositories.full': '列表最多包含 64 个仓库。',
+	'terminal.settings.page.worktrees.repositories.add': '添加仓库',
+	'terminal.settings.page.worktrees.repositories.summary.base': '起点 {base}',
+	'terminal.settings.page.worktrees.repositories.summary.location': '位置 {location}',
+	'terminal.settings.page.worktrees.repositories.summary.commands': '{count, number} 条初始化命令',
+	'terminal.settings.page.worktrees.repositories.summary.none': '使用上面的默认值。',
+	'terminal.settings.page.worktrees.repositories.folder.label': '文件夹',
+	'terminal.settings.page.worktrees.repositories.folder.description':
+		'仓库的主检出目录，~ 表示主文件夹。',
+	'terminal.settings.page.worktrees.repositories.folder.required': '请输入仓库所在的文件夹。',
+	'terminal.settings.page.worktrees.repositories.folder.invalid': '请使用完整路径，或以 ~ 开头。',
+	'terminal.settings.page.worktrees.repositories.folder.duplicate': '这个仓库已在列表中。',
+	'terminal.settings.page.worktrees.repositories.folder.pickerFailed':
+		'没能打开文件夹选择窗口，请直接输入路径。',
+	'terminal.settings.page.worktrees.repositories.base.label': '起点',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'新建工作树时起点留空，就从这里开始；仓库里没有它时会创建失败。留空则使用默认起点。',
+	'terminal.settings.page.worktrees.repositories.location.label': '位置',
+	'terminal.settings.page.worktrees.repositories.location.description':
+		'写法和上面的位置相同，可用 {repo} 和 {branch}。留空则使用上面的位置。',
+	'terminal.settings.page.worktrees.repositories.commands.label': '初始化命令',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'在这个仓库的每个新工作树里，用单独的标签页依次运行。仅用于你信任的代码，包括你要检出的分支。',
+	'terminal.settings.page.worktrees.repositories.commands.add': '添加命令',
+	'terminal.settings.page.worktrees.repositories.commands.item': '命令 {number, number}',
+	'terminal.settings.page.worktrees.repositories.commands.remove': '移除命令 {number, number}',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'最多 64 条命令，合计不超过 4096 字节。',
+	'terminal.settings.page.worktrees.repositories.remove.label': '移除',
+	'terminal.settings.page.worktrees.repositories.remove.confirm': '确认移出列表',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'只移除这些设置，仓库、工作树和其中的文件都会保留。',
+	'terminal.settings.page.worktrees.repositories.conflict':
+		'这些设置已在别处更改。你的草稿仍保留，再按一次“完成”即可替换。',
 	'terminal.settings.page.updating': '正在更新设置…',
 	'terminal.settings.page.groups.afterRestart': '重启之后',
 	'terminal.settings.page.groups.appAppearance': '应用外观',
@@ -263,6 +304,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': '没有符合筛选的项。',
 	'terminal.settings.page.filter.profiles': '筛选启动配置',
 	'terminal.settings.page.filter.agents': '筛选 Agent',
+	'terminal.settings.page.filter.worktreeRepositories': '筛选仓库',
 	'terminal.settings.page.filter.lightThemes': '筛选浅色主题',
 	'terminal.settings.page.filter.darkThemes': '筛选深色主题',
 	'terminal.settings.page.themes.neutral': '中性',

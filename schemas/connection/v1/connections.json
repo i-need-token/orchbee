@@ -67,6 +67,7 @@
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
 				{ "name": "worktree-branch-removal", "addedIn": "0.1.0-beta.33" },
 				{ "name": "worktree-progress", "addedIn": "0.1.0-beta.35" },
+				{ "name": "worktree-repositories", "addedIn": "next" },
 				{ "name": "worktrees-path", "addedIn": "0.1.0-beta.32" }
 			],
 			"fingerprintInputs": [
@@ -742,6 +743,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-settings-conformance-v1.json",
 			"sha256": "7b8c26bd83e163a810156682701de840e3c7b1b31fe9b17abedfe50de7a2e2eb"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-settings-worktree-repositories-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-tab-duplicate-conformance-v1.json",

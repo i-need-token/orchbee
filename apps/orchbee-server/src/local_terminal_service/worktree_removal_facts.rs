@@ -92,8 +92,8 @@ impl LocalTerminalService {
                         settings
                             .worktree_repositories
                             .iter()
-                            .find(|entry| same_directory_spelling(&entry.root, root.as_str()))
-                            .and_then(|entry| entry.base.clone())
+                            .find(|entry| same_directory_spelling(entry.root(), root.as_str()))
+                            .and_then(|entry| entry.settings.base.clone())
                     })
                     .or_else(|| settings.worktree_base.clone())
                 })

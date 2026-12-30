@@ -218,6 +218,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'worktrees.base',
 		label: messages.pageWorktreeBaseLabel,
 	},
+	worktreeRepositories: {
+		aliases: messages.pageWorktreeRepositoriesAliases,
+		category: 'worktrees',
+		id: 'worktrees.repositories',
+		label: messages.pageWorktreeRepositoriesLabel,
+	},
 	restoreTerminals: {
 		category: 'terminal',
 		id: 'terminal.restore-after-restart',

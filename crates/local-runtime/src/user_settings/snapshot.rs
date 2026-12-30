@@ -207,6 +207,13 @@ pub fn settings_snapshot(load: &UserSettingsLoad, revision: u64) -> SettingsSnap
             .filter_map(|key| SettingPath::parse(key).ok())
             .collect(),
         launch_profiles: settings.values.launch_profiles.clone(),
+        worktree_repositories: Some(
+            settings
+                .worktree_repositories
+                .iter()
+                .map(|repository| repository.settings.clone())
+                .collect(),
+        ),
         diagnostics: configuration_diagnostics(&load.diagnostics),
     }
 }

@@ -11,6 +11,13 @@ export {
 	settingFailure,
 } from './user-settings-control';
 export { isWorktreePathSet, readWorktreePath, worktreePathChanges } from './worktree-path-setting';
+export {
+	areWorktreeRepositoriesRefused,
+	findWorktreeRepository,
+	readWorktreeRepositories,
+	WORKTREE_REPOSITORIES_KEY,
+	worktreeRepositoryChange,
+} from './worktree-repository-settings';
 export type {
 	UserSettingsControl,
 	UserSettingsFailure,
