@@ -297,8 +297,6 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Idioma',
 	'terminal.settings.page.language.aliases':
 		'idioma, lengua, inglés, chino, español, configuración regional, English, Chinese, locale',
-	'terminal.settings.page.language.description':
-		'Idioma de los menús y mensajes, en todas las sesiones de este equipo.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminales tras reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reanuda las conversaciones de los agentes compatibles; los demás terminales vuelven a mostrar su salida reciente. Se guarda en este equipo y puede incluir secretos.',

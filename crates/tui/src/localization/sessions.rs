@@ -172,9 +172,9 @@ impl Locale {
     pub(crate) const fn sessions_copy_help(self) -> &'static str {
         match self {
             Self::EnUs => {
-                "Copies its settings and saved machines, not its Projects, Workspaces or terminals."
+                "Copies its Agent settings and saved machines, not its Projects, Workspaces or terminals."
             }
-            Self::ZhCn => "复制它的设置和已保存的机器，不复制项目、工作区和终端。",
+            Self::ZhCn => "复制它的 Agent 设置和已保存的机器，不复制项目、工作区和终端。",
         }
     }
 
@@ -366,8 +366,8 @@ impl Locale {
 
     pub(crate) const fn sessions_delete_what(self) -> &'static str {
         match self {
-            Self::EnUs => "Its settings, saved machines and Workspaces will be deleted.",
-            Self::ZhCn => "将删除它的设置、已保存的机器和工作区。",
+            Self::EnUs => "Its Agent settings, saved machines and Workspaces will be deleted.",
+            Self::ZhCn => "将删除它的 Agent 设置、已保存的机器和工作区。",
         }
     }
 

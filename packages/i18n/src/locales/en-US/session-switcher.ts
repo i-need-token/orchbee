@@ -12,7 +12,8 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'Couldn’t delete {session}. Stop it first.',
 	'session.switcher.delete.submit': 'Delete',
 	'session.switcher.delete.title': 'Delete the Session?',
-	'session.switcher.delete.what': 'Its settings, saved machines and Workspaces will be deleted.',
+	'session.switcher.delete.what':
+		'Its Agent settings, saved machines and Workspaces will be deleted.',
 	'session.switcher.deleteRunning': 'Stop it first to delete it',
 	'session.switcher.label.tooLong': 'Use at most 64 characters.',
 	'session.switcher.machine':
@@ -22,7 +23,7 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.moreActions': 'More actions',
 	'session.switcher.new': 'New Session…',
 	'session.switcher.new.copyHelp':
-		'Copies its settings and saved machines, not its Projects, Workspaces or terminals.',
+		'Copies its Agent settings and saved machines, not its Projects, Workspaces or terminals.',
 	'session.switcher.new.copyOf': 'Copy of “{session}”',
 	'session.switcher.new.defaults': 'Defaults',
 	'session.switcher.new.from': 'Starting point',

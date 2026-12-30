@@ -329,6 +329,9 @@ pub struct SettingKey {
     pub scope: SettingScope,
     /// Whether the computer or each Session keeps the key.
     pub owner: SettingOwner,
+    /// Whether each Session kept the key before the computer did, so a Session's file may still
+    /// hold the value an earlier release wrote there.
+    pub moved: bool,
     pub clients: SettingClients,
     pub effect: SettingEffect,
     /// Whether the settings page shows the key; other keys live only in the file.
@@ -373,6 +376,7 @@ const fn key(
         group: placement.1,
         scope,
         owner: SettingOwner::Session,
+        moved: false,
         clients: BOTH,
         effect: SettingEffect::Immediate,
         page: false,
@@ -398,9 +402,15 @@ impl SettingKey {
         self.reference = false;
         self
     }
+    /// A key that has always been the computer's; a new computer key takes this.
     const fn device(mut self) -> Self {
         self.owner = SettingOwner::Device;
         self
+    }
+    /// A key the computer took over from the Sessions, whose earlier values carry over.
+    const fn moved_to_device(mut self) -> Self {
+        self.moved = true;
+        self.device()
     }
 }
 
@@ -446,7 +456,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Light or dark appearance; system follows the operating system.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.light_theme",
         V::Theme,
@@ -455,7 +466,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Color theme in light appearance; an id this build does not ship reads as orchbee-light.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.dark_theme",
         V::Theme,
@@ -464,7 +476,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Color theme in dark appearance; an id this build does not ship reads as orchbee-dark.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.accent_color",
         V::AutoColor,
@@ -474,7 +487,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Color of buttons, links, focus and what is chosen in the desktop app; auto takes the color theme's own.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "appearance.terminal_colors",
         V::Choice(&["theme", "host", "custom"]),
@@ -483,7 +497,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Colors of terminal output: the theme, the host terminal, or the two custom colors.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.custom_foreground",
         V::Color,
@@ -492,7 +507,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Text color when terminal_colors is custom.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.custom_background",
         V::Color,
@@ -501,7 +517,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Background color when terminal_colors is custom.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "appearance.window_title",
         V::Text {
@@ -512,7 +529,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::General, G::Basics),
         CLIENT,
         "Template for the terminal window title.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "appearance.sidebar.workspaces.rows",
         V::Structured(SIDEBAR_ROWS),
@@ -520,7 +538,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Appearance, G::Sidebar),
         CLIENT,
         "Rows shown for each Workspace in the sidebar; tokens: state_icon, state_text, workspace, branch, location, git_status, or custom token keys.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "appearance.sidebar.workspaces.row_gap",
         integer(0, u16::MAX as i64),
@@ -528,7 +547,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Appearance, G::Sidebar),
         CLIENT,
         "Blank space between Workspace rows.",
-    ),
+    )
+    .moved_to_device(),
     // The File Bar's keys, here and in the `explorer` and `git` tables, which keep VS Code's names.
     // The settings page lists them only in a window that offers the File Bar.
     key(
@@ -540,7 +560,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Docking side of a new Workspace's File Bar: right or left of the terminal area.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.new_cwd",
         V::Text {
@@ -561,7 +582,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Copy selected terminal text without a separate copy step.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     // A window shows the row only where the Session serves `workbench-web-pages`.
     key(
         "terminal.open_links",
@@ -571,7 +593,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Where a clicked terminal link opens: in Orchbee, local addresses in Orchbee and others in the system browser, or all in the system browser. Agents' pages ignore it.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "terminal.macos_option_as_alt",
         V::Choice(&["off", "left", "right", "both"]),
@@ -581,7 +604,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Which Option keys act as Alt in the desktop app on macOS.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.scrollback_bytes",
         integer(0, 1_000_000_000),
@@ -591,7 +615,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Terminal history kept per terminal, in bytes.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.restore_after_restart",
         V::Boolean,
@@ -601,7 +626,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "After a restart, resume supported Agent conversations in their panels and show every other terminal's recent output again.",
     )
     .page()
-    .effect(SettingEffect::Restart),
+    .effect(SettingEffect::Restart)
+    .moved_to_device(),
     key(
         "terminal.font_family",
         V::Text {
@@ -614,7 +640,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Terminal font in the desktop app.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.font_size",
         integer(8, 48),
@@ -624,7 +651,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Terminal font size in the desktop app, in pixels.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.font_weight",
         V::Integer {
@@ -637,7 +665,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Weight of normal terminal text in the desktop app.",
     )
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.font_weight_bold",
         V::Integer {
@@ -650,7 +679,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Weight of bold terminal text in the desktop app.",
     )
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.font_ligatures",
         V::Boolean,
@@ -659,7 +689,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Join character pairs such as => when the font supports it, in the desktop app.",
     )
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.padding",
         integer(0, 32),
@@ -668,7 +699,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Space around terminal text in the desktop app, in pixels.",
     )
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.background_opacity",
         integer(10, 100),
@@ -677,7 +709,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Terminal background opacity in the desktop app, in percent.",
     )
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "terminal.default_profile.<platform>",
         V::Text {
@@ -690,7 +723,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Launch profile a new terminal uses on this platform.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>",
         V::Structured("up to 63 profile tables; a profile with id system-default replaces the built-in one"),
@@ -700,7 +734,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Launch profiles for this platform; each platform reads only its own table.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].id",
         V::Text {
@@ -713,7 +748,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Profile id that default_profile names.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].name",
         V::Text {
@@ -726,7 +762,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Name shown for the profile.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].kind",
         V::Choice(&["system-shell", "custom-executable"]),
@@ -736,7 +773,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "What the profile starts: the system shell or a program.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].login",
         V::Boolean,
@@ -746,7 +784,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Start the system shell as a login shell; system-shell profiles only.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].executable",
         V::Text {
@@ -759,7 +798,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Program a custom-executable profile starts.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "terminal.profiles.<platform>[].arguments",
         V::Structured("an array of up to 128 strings, each passed as one literal argument"),
@@ -769,7 +809,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Arguments for a custom-executable profile.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .moved_to_device(),
     key(
         "worktrees.path",
         V::Text {
@@ -781,7 +822,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Where a new worktree goes: {repo} is the repository's folder name and {branch} the branch, as a folder name.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "worktrees.directory",
         V::Path,
@@ -790,7 +832,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Earlier form of worktrees.path: the folder that holds {repo}/{branch}. Ignored when worktrees.path is set.",
     )
-    .unreferenced(),
+    .unreferenced()
+    .moved_to_device(),
     key(
         WORKTREE_BASE,
         V::Text {
@@ -802,7 +845,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Starting point for a new branch in every repository when no base is given. A repository without it starts from HEAD.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "worktrees.repositories",
         V::Structured("up to 64 repository tables with distinct roots"),
@@ -810,7 +854,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Defaults for creating worktrees, including from linked checkouts.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "worktrees.repositories[].root",
         V::Path,
@@ -818,7 +863,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "The main checkout of a repository you trust.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "worktrees.repositories[].base",
         V::Text {
@@ -829,7 +875,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Starting point for a new branch in this repository when no base is given.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "worktrees.repositories[].after_create",
         V::Structured("an array of shell commands, up to 4096 bytes joined with &&"),
@@ -837,7 +884,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Run these commands in a separate Tab in each new worktree. Only enable this for trusted code.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "notifications.agent_reminder",
         V::Choice(&["never", "when-hidden"]),
@@ -846,7 +894,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Notify when an Agent needs attention while its panel is hidden.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "notifications.completion_reminder",
         V::Choice(&["never", "when-unfocused", "always"]),
@@ -855,7 +904,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Notify when a long command finishes.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "notifications.completion_minimum_seconds",
         integer(1, 3600),
@@ -863,7 +913,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Notifications, G::When),
         CLIENT,
         "Shortest command, in seconds, whose completion is notified.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "notifications.sound",
         V::Boolean,
@@ -872,7 +923,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Play a sound with notifications.",
     )
-    .page(),
+    .page()
+    .moved_to_device(),
     key(
         "notifications.cli_delivery",
         V::Choice(&["off", "orchbee", "terminal", "system"]),
@@ -880,7 +932,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Notifications, G::How),
         CLIENT,
         "Where notifications sent with orchbee notify appear.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "notifications.delay_seconds",
         integer(0, MAXIMUM_NOTIFICATION_DELAY_SECONDS as i64),
@@ -888,7 +941,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Notifications, G::How),
         CLIENT,
         "Quiet period, in seconds, before an automatic Agent notification.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "notifications.position",
         V::Choice(&["top-left", "top-right", "bottom-left", "bottom-right"]),
@@ -896,7 +950,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Notifications, G::How),
         CLIENT,
         "Corner where in-terminal notifications appear.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "notifications.sound_by_agent.*",
         V::Choice(&["default", "on", "off"]),
@@ -904,7 +959,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Notifications, G::How),
         CLIENT,
         "Sound for one Agent; default follows notifications.sound.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.prefix",
         V::Text {
@@ -917,7 +973,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Prefix chord before a Client action key.",
     )
     .page()
-    .clients(TUI),
+    .clients(TUI)
+    .moved_to_device(),
     key(
         "keys.<action>",
         V::Structured("one chord, an array of up to 16 chords, or [] for no key"),
@@ -927,7 +984,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Keys for one registered Client action.",
     )
     .page()
-    .clients(TUI),
+    .clients(TUI)
+    .moved_to_device(),
     key(
         "keys.command",
         V::Structured("up to 64 command tables"),
@@ -935,7 +993,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "User-defined commands; a command runs only after its key is pressed.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].command",
         V::Text {
@@ -946,7 +1005,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "Command text, run only after its key is pressed.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].type",
         V::Choice(&["shell", "panel", "popup", "plugin-action"]),
@@ -954,7 +1014,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "How the command runs; plugin-action takes up to 241 letters, digits or . _ : -.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].key",
         V::Structured("one chord or an array of up to 16 chords"),
@@ -962,7 +1023,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "Keys that run the command.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].description",
         V::Text {
@@ -973,7 +1035,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "Label shown for the command.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].width",
         V::Structured("cells from 1 through 4096, or a percentage string from 1% through 100%"),
@@ -981,7 +1044,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "Popup width; popup commands only.",
-    ),
+    )
+    .moved_to_device(),
     key(
         "keys.command[].height",
         V::Structured("cells from 1 through 4096, or a percentage string from 1% through 100%"),
@@ -989,7 +1053,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Keyboard, G::Commands),
         CLIENT,
         "Popup height; popup commands only.",
-    ),
+    )
+    .moved_to_device(),
     key(
         AGENT_ARGUMENTS_PATH,
         V::Text {
@@ -1097,7 +1162,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it deletes files and folders.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.confirm_drag_and_drop",
         V::Boolean,
@@ -1107,7 +1173,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it moves files and folders by drag and drop.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.confirm_paste_native",
         V::Boolean,
@@ -1117,7 +1184,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it pastes files copied outside Orchbee.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.auto_open_dropped_file",
         V::Boolean,
@@ -1127,7 +1195,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer opens a file dropped on it from outside Orchbee.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.exclude_git_ignore",
         V::Boolean,
@@ -1137,7 +1206,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer hides what the .gitignore files it shows ignore.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.enable_undo",
         V::Boolean,
@@ -1147,7 +1217,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer undoes and redoes its file and folder operations.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "explorer.confirm_undo",
         V::Choice(&["verbose", "default", "light"]),
@@ -1157,7 +1228,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Explorer asks before it undoes an operation: every one, destructive ones, or only a creation.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.open_repository_in_parent_folders",
         V::Choice(&["always", "never", "prompt"]),
@@ -1167,7 +1239,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git repositories in a parent folder of a Workspace's directory: always opened, never, or after asking.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.enable_smart_commit",
         V::Boolean,
@@ -1177,7 +1250,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git commits every change when nothing is staged.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.suggest_smart_commit",
         V::Boolean,
@@ -1187,7 +1261,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git suggests smart commit when a commit finds nothing staged.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.confirm_sync",
         V::Boolean,
@@ -1197,7 +1272,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git asks before it syncs a branch with its remote.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.autofetch",
         V::Boolean,
@@ -1207,7 +1283,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git fetches each repository's remotes periodically.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.ignore_limit_warning",
         V::Boolean,
@@ -1217,7 +1294,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git stays quiet about a repository with too many changes.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "git.ignore_missing_git_warning",
         V::Boolean,
@@ -1227,7 +1305,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Git missing from the machine raises no warning.",
     )
     .page()
-    .clients(DESKTOP),
+    .clients(DESKTOP)
+    .moved_to_device(),
     key(
         "update.channel",
         V::Choice(&["stable", "preview"]),

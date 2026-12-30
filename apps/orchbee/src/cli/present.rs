@@ -1251,6 +1251,7 @@ pub(crate) fn config_checks(
                 diagnostic["disposition"].as_str().unwrap_or("?"),
             ))?;
         }
+        out.push(&settings_files(check, CliText::new(locale)))?;
     }
     for check in checks {
         let details = &check.details;
@@ -1334,6 +1335,32 @@ pub(super) fn reported_agent(
         ))?;
     }
     Ok(())
+}
+
+/// Which settings file sets what, for a `user-config` check that read more than one: the row names
+/// only the one that sets the computer.
+fn settings_files(check: &CheckReport, text: CliText) -> String {
+    let path = |key| check.details.get(key).and_then(Value::as_str);
+    let mut lines = String::new();
+    let Some(computer) = path("path") else {
+        return lines;
+    };
+    let not_in_effect = check
+        .details
+        .get("diagnostics")
+        .and_then(Value::as_array)
+        .is_some_and(|found| {
+            found
+                .iter()
+                .any(|item| item["reason"] == orchbee_local_runtime::NOT_IN_EFFECT)
+        });
+    if not_in_effect {
+        lines += &text.cli_settings_not_in_effect(&crate::native_path::display(computer));
+    }
+    if let Some(session) = path("sessionPath").filter(|session| *session != computer) {
+        lines += &text.cli_session_settings_file(&crate::native_path::display(session));
+    }
+    lines
 }
 
 /// The one fact a check row shows: a failure's field and reason, else its

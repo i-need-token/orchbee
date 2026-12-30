@@ -9,7 +9,7 @@ use crate::{
     workbench_port::{PendingReply, RecordStream, WorkbenchPort},
 };
 use orchbee_user_settings::{
-    keys::KeySettings, notification_policy::NotificationSettings,
+    diagnostics::NOT_IN_EFFECT, keys::KeySettings, notification_policy::NotificationSettings,
     space_sidebar::SpaceSidebarSettings,
 };
 use orchbee_workbench_protocol::{
@@ -145,8 +145,14 @@ impl Watcher {
                     });
                     view.configure_keys(&keys);
                     names_wanted = !keys.commands.is_empty();
+                    // The copies an earlier release left in `config.toml` are no fault to repair,
+                    // so they alone keep no notice on the status line; `config check` lists them.
                     view.configuration_warning(
-                        !snapshot.diagnostics.items.is_empty()
+                        snapshot
+                            .diagnostics
+                            .items
+                            .iter()
+                            .any(|item| item.reason != NOT_IN_EFFECT)
                             || snapshot.diagnostics.omitted_count > 0,
                     );
                     self.revision = Some(snapshot.revision.value());

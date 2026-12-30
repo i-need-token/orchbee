@@ -107,6 +107,20 @@ impl Locale {
     pub(crate) fn settings_config_file(self) -> &'static str {
         self.setting("More options in config.toml", "更多选项在 config.toml 中")
     }
+    /// The Session's own file, which holds what Agents shows and the options only it has.
+    pub(crate) fn settings_session_config_file(self) -> &'static str {
+        self.setting(
+            "More options in this Session's config.toml",
+            "更多选项在当前会话的 config.toml 中",
+        )
+    }
+    /// The line below the title of Agents, the one page whose settings belong to the Session.
+    pub(crate) fn settings_session_scope(self) -> &'static str {
+        self.setting(
+            "These settings are for this Session. Every Session keeps its own.",
+            "这些设置只用于当前的 Orchbee 会话，每个会话各有一份。",
+        )
+    }
     pub(crate) fn settings_search_prompt(self) -> &'static str {
         self.setting("Search settings", "搜索设置")
     }

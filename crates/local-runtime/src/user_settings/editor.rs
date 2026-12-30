@@ -8,12 +8,14 @@
 //! (re-reading and redoing the edit once when it does not), and atomically replaces the file. Every
 //! change to one file lands or none does, and an edit that names keys of both files validates both
 //! before it writes either. A symbolic link keeps pointing at its target, which is the file
-//! replaced. A file that does not parse is never written.
+//! replaced. A file that does not parse is never written. The first edit of a key the computer took
+//! over from the Sessions brings them all into `config.toml` ([`super::earlier`]).
 use super::{
     LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, parse_bytes_from,
+    registered_default,
     registry::{
-        MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SettingDefault,
-        SettingOwner, SettingValue, find_setting, recognized_path,
+        MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SettingOwner,
+        SettingValue, find_setting, recognized_path,
     },
     settings_location, unknown_field,
 };
@@ -27,8 +29,9 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use toml_edit::{DocumentMut, Item, TableLike};
+use toml_edit::{Decor, DocumentMut, Item, TableLike};
 
+mod adoption;
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
@@ -177,11 +180,15 @@ pub fn edit_settings(
 /// [`edit_settings`] at a frozen location: each change goes to the file that holds its key, and the
 /// edit returns whether either file changed. The first edit of a Session key of a Session that
 /// [inherits](SettingsLocation::inherits) creates its file from the Session keys `config.toml`
-/// holds, comments included, and leaves `config.toml` as it was.
+/// holds, comments included, with a copy of the keys the computer took over for an earlier release,
+/// and leaves `config.toml` as it was. The first edit of a key the computer took over writes them
+/// all to `config.toml` while `default`'s file holds them, after it kept a copy of a `config.toml`
+/// that said otherwise, and records that it does ([`SettingsLocation::earlier`]).
 ///
 /// # Errors
 /// Returns the first refusal. A refused change writes neither file; a write that fails after
-/// `config.toml` was replaced leaves that file's changes in place.
+/// `config.toml` was replaced leaves that file's changes in place, where no Session reads the keys
+/// the computer took over until an edit records them.
 pub fn edit_settings_at(
     changes: &SettingChanges,
     location: &SettingsLocation,
@@ -298,26 +305,59 @@ fn edit_admitted(
 ) -> Result<bool, SettingsEditError> {
     let device = location.device.as_deref().ok_or(no_location())?;
     let _lock = lock_settings(env)?;
-    let device_file = Target::plain(device);
     let Some(session) = location.session.as_deref() else {
-        return edit_file(changes, &device_file, env);
-    };
-    let session_file = Target {
-        path: session,
-        base: device,
-        inherits: location.inherits.then_some(device),
-        session: true,
+        return edit_file(changes, &Target::plain(device), env);
     };
     let (device_changes, session_changes): (Vec<SettingChange>, Vec<SettingChange>) = changes
         .iter()
         .cloned()
         .partition(|change| owner(change) == SettingOwner::Device);
-    if !device_changes.is_empty() && !session_changes.is_empty() {
-        check(&session_changes, &session_file, env)?;
+    let moves = device_changes.iter().any(moved);
+    // While the computer has not recorded that `config.toml` holds the keys it took over,
+    // `default`'s file holds them, or `config.toml` does while `default` has none.
+    let unrecorded = match &location.earlier {
+        Some(earlier) if !earlier.adopted().map_err(SettingsEditError::Source)? => Some(earlier),
+        _ => None,
+    };
+    let kept_by_default = unrecorded
+        .map_or(Ok(false), |earlier| earlier.file.try_exists())
+        .map_err(|_| unreadable("io-error"))?;
+    let in_default = unrecorded.filter(|_| kept_by_default);
+    let in_device = unrecorded.filter(|_| !kept_by_default);
+    let device_file = Target {
+        adopts: in_default
+            .filter(|_| moves)
+            .map(|earlier| earlier.file.as_path()),
+        ..Target::plain(device)
+    };
+    let session_file = Target {
+        path: session,
+        base: device,
+        inherits: location.inherits.then_some(device),
+        adopts: None,
+        session: true,
+    };
+    // `default`'s first file holds copies of the computer's keys, so before it starts one the record
+    // says that `config.toml`, which has held them all along, still does.
+    let starts_default = in_device.filter(|earlier| earlier.file == session);
+    if !session_changes.is_empty()
+        && (starts_default.is_some() || !device_changes.is_empty())
+        && check(&session_changes, &session_file, env)?
+        && let Some(earlier) = starts_default
+    {
+        adoption::record(earlier)?;
     }
     let mut changed = false;
     if !device_changes.is_empty() {
         changed |= edit_file(&device_changes, &device_file, env)?;
+    }
+    // The record comes after the keys it speaks of, so a write that stops before it leaves
+    // `default`'s file in effect.
+    if let Some(earlier) = in_default
+        && moves
+        && changed
+    {
+        adoption::record(earlier)?;
     }
     if !session_changes.is_empty() {
         changed |= edit_file(&session_changes, &session_file, env)?;
@@ -327,16 +367,18 @@ fn edit_admitted(
 
 /// Takes `internal/config.lock`, which every settings write holds.
 fn lock_settings(env: &impl Fn(&str) -> Option<OsString>) -> Result<HeldLock, SettingsEditError> {
-    let lock_directory = DataRoot::resolve(env)
-        .map_err(|error| {
-            SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
-        })?
-        .config_lock_directory();
-    acquire_lock(&lock_directory)
+    acquire_lock(&data_root(env)?.config_lock_directory())
 }
 
-/// Gives the new Session `to` the Session settings of `from`: its own file, or for `default`
-/// while it reads `config.toml`, the Session keys `config.toml` holds, comments included.
+fn data_root(env: &impl Fn(&str) -> Option<OsString>) -> Result<DataRoot, SettingsEditError> {
+    DataRoot::resolve(env).map_err(|error| {
+        SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
+    })
+}
+
+/// Gives the new Session `to` the Session settings of `from`, comments included: those of its own
+/// file, or for a Session that reads `config.toml`, those there. A key that belongs to the computer
+/// is never copied, not even one an earlier release left in the file of `from`.
 /// Relative paths keep their meaning, since every Session file resolves them against the folder
 /// of `config.toml`. Answers whether it wrote `to`'s file: nothing is written when `from` has
 /// the defaults, `to` already has a file, or one file holds every Session's settings.
@@ -359,12 +401,17 @@ pub fn copy_session_settings(
         path: from_file,
         base: device,
         inherits: original.inherits.then_some(device),
+        adopts: None,
         session: true,
     };
     let resolved = resolve_link(from_file).map_err(|_| unreadable("io-error"))?;
     let Some(bytes) = source(&from_target, read_file(&resolved, false)?)? else {
         return Ok(false);
     };
+    let bytes = adoption::session_keys(bytes);
+    if super::table(&bytes).is_ok_and(|table| table.is_empty()) {
+        return Ok(false);
+    }
     let resolved = resolve_link(to_file).map_err(|_| unreadable("io-error"))?;
     if read_target(&resolved)?.is_some() {
         return Ok(false);
@@ -385,14 +432,23 @@ fn owner(change: &SettingChange) -> SettingOwner {
     find_setting(&segments).map_or(SettingOwner::Session, |setting| setting.owner)
 }
 
+/// Whether a change names a key the computer took over from the Sessions.
+fn moved(change: &SettingChange) -> bool {
+    let segments: Vec<&str> = change.key().iter().map(String::as_str).collect();
+    find_setting(&segments).is_some_and(|setting| setting.moved)
+}
+
 /// One settings file an edit writes.
 struct Target<'a> {
     /// The file as its location names it.
     path: &'a Path,
     /// The file whose folder a relative path in this one resolves against: `config.toml`.
     base: &'a Path,
-    /// `config.toml`, whose Session keys this file starts from while it does not exist.
+    /// `config.toml`, whose keys that Sessions kept this file starts from while it does not exist.
     inherits: Option<&'a Path>,
+    /// `default`'s file, whose values of the keys the computer took over replace this file's while
+    /// `config.toml` does not hold them for good.
+    adopts: Option<&'a Path>,
     /// Whether the file is a Session's, whose folder is private.
     session: bool,
 }
@@ -404,52 +460,42 @@ impl<'a> Target<'a> {
             path,
             base: path,
             inherits: None,
+            adopts: None,
             session: false,
         }
     }
 }
 
-/// Refuses the changes `target` would not take, without writing it.
+/// Refuses the changes `target` would not take, without writing it, and answers whether they
+/// change it.
 fn check(
     changes: &[SettingChange],
     target: &Target<'_>,
     env: &impl Fn(&str) -> Option<OsString>,
-) -> Result<(), SettingsEditError> {
+) -> Result<bool, SettingsEditError> {
     let resolved = resolve_link(target.path).map_err(|_| unreadable("io-error"))?;
     let before = read_target(&resolved)?;
     let source = source(target, before)?;
-    candidate(source.as_deref(), changes, target.path, target.base, env).map(drop)
+    candidate(source.as_deref(), changes, target.path, target.base, env)
+        .map(|after| after.is_some())
 }
 
-/// The text an edit of `target` starts from: the file's own, or for an inheriting Session without
-/// its file, the Session keys of `config.toml`.
+/// The text an edit of `target` starts from: the file's own, for an inheriting Session without
+/// its file the keys of `config.toml` that Sessions kept, and for a `config.toml` that takes the
+/// moved keys over from `default`'s file, its own with those.
 fn source(target: &Target<'_>, before: Option<Vec<u8>>) -> TargetRead {
-    match (before, target.inherits) {
-        (None, Some(device)) => {
-            let device = resolve_link(device).map_err(|_| unreadable("io-error"))?;
-            read_file(&device, false).map(|bytes| bytes.map(seed))
-        }
-        (before, _) => Ok(before),
-    }
-}
-
-/// `config.toml` without its device keys, comments included. A file that does not parse stays as
-/// it is, so the edit refuses it as it refuses any such file.
-fn seed(bytes: Vec<u8>) -> Vec<u8> {
-    let Some(mut document) = std::str::from_utf8(&bytes)
-        .ok()
-        .and_then(|text| text.parse::<DocumentMut>().ok())
-    else {
-        return bytes;
+    let read = |path: &Path| {
+        let path = resolve_link(path).map_err(|_| unreadable("io-error"))?;
+        read_file(&path, false)
     };
-    for setting in SETTING_KEYS
-        .iter()
-        .filter(|setting| setting.owner == SettingOwner::Device)
-    {
-        let segments: Vec<&str> = setting.path.split('.').collect();
-        restore_in(document.as_table_mut(), &segments);
+    match (before, target.inherits, target.adopts) {
+        (None, Some(device), _) => read(device).map(|bytes| bytes.map(adoption::first_file)),
+        (before, _, Some(earlier)) => match read(earlier)? {
+            Some(earlier) => adoption::adopt(before, &earlier),
+            None => Ok(before),
+        },
+        (before, _, None) => Ok(before),
     }
-    document.to_string().into_bytes()
 }
 
 /// Edits one file under the held lock; a failed edit leaves no pending file.
@@ -517,6 +563,11 @@ fn edit_target(
         if target.session {
             create_session_folder(target.path)?;
         }
+        if target.adopts.is_some()
+            && let (Some(replaced), Some(adopted)) = (&before, &source)
+        {
+            adoption::keep_replaced(&data_root(env)?, replaced, adopted)?;
+        }
         write_pending(resolved, &pending, after.as_bytes())?;
         if digest(read(resolved)?.as_deref()) != digest(before.as_deref()) {
             continue;
@@ -562,7 +613,7 @@ fn candidate(
             // A set to the default leaves the file as a restore does, so the key follows a later
             // default instead of pinning today's.
             SettingChange::Set { value, .. } if registered_default(&segments, value) => {
-                restore_in(document.as_table_mut(), &segments);
+                restore_in(document.as_table_mut(), &segments, true);
             }
             SettingChange::Set { value, .. } => {
                 let refused = |field: String| SettingsEditError::InvalidValue {
@@ -576,7 +627,7 @@ fn candidate(
                     .map_err(refused)?;
             }
             SettingChange::Restore { .. } => {
-                restore_in(document.as_table_mut(), &segments);
+                restore_in(document.as_table_mut(), &segments, true);
             }
         }
     }
@@ -614,28 +665,6 @@ fn candidate(
         });
     }
     Ok(Some(after))
-}
-
-/// Whether `value` is the registered default of the scalar key `segments` names. A structured value,
-/// a key under a map of names and a key without a scalar default are never a default here, so they
-/// are written as given. A `<platform>` key's default is the one registered for every platform.
-fn registered_default(segments: &[&str], value: &toml::Value) -> bool {
-    let Some(setting) = find_setting(segments) else {
-        return false;
-    };
-    if matches!(setting.value, SettingValue::Structured(_))
-        || ["*", "<action>", "[]"]
-            .iter()
-            .any(|open| setting.path.contains(open))
-    {
-        return false;
-    }
-    match (setting.default, value) {
-        (SettingDefault::Boolean(default), toml::Value::Boolean(value)) => default == *value,
-        (SettingDefault::Integer(default), toml::Value::Integer(value)) => default == *value,
-        (SettingDefault::Text(default), toml::Value::String(value)) => default == value.as_str(),
-        _ => false,
-    }
 }
 
 /// Whether a diagnostic on `field` concerns `key`: the key itself, a table that holds it, or a
@@ -758,9 +787,9 @@ fn set_in(
     set_in(child, rest, item, &path, leading)
 }
 
-/// Remove the key; report whether anything was removed. Tables emptied by the removal go too
-/// unless they carry a comment.
-fn restore_in(table: &mut dyn TableLike, segments: &[&str]) -> bool {
+/// Remove the key; report whether anything was removed. Tables emptied by the removal go too,
+/// but for one that carries a comment when `keep_commented`.
+fn restore_in(table: &mut dyn TableLike, segments: &[&str], keep_commented: bool) -> bool {
     let Some((first, rest)) = segments.split_first() else {
         return false;
     };
@@ -769,23 +798,27 @@ fn restore_in(table: &mut dyn TableLike, segments: &[&str]) -> bool {
     }
     let (removed, empty) = match table.get_mut(first).and_then(Item::as_table_like_mut) {
         Some(child) => {
-            let removed = restore_in(child, rest);
+            let removed = restore_in(child, rest, keep_commented);
             (removed, child.is_empty())
         }
         None => return false,
     };
-    if removed && empty && !table.get(first).is_some_and(commented) {
+    if removed && empty && !(keep_commented && table.get(first).is_some_and(commented)) {
         table.remove(first);
     }
     removed
 }
 
 fn commented(item: &Item) -> bool {
-    let decor = match item {
-        Item::Table(table) => table.decor(),
-        Item::Value(value) => value.decor(),
-        Item::ArrayOfTables(_) | Item::None => return true,
-    };
+    match item {
+        Item::Table(table) => noted(table.decor()),
+        Item::Value(value) => noted(value.decor()),
+        Item::ArrayOfTables(_) | Item::None => true,
+    }
+}
+
+/// Whether the text around a key, value or table holds a comment.
+fn noted(decor: &Decor) -> bool {
     [decor.prefix(), decor.suffix()]
         .into_iter()
         .flatten()

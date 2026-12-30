@@ -298,8 +298,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Langue',
 	'terminal.settings.page.language.aliases':
 		'anglais, chinois, français, langue, paramètres régionaux, locale, English, Chinese, language',
-	'terminal.settings.page.language.description':
-		'Langue des menus et des messages, dans toutes les sessions de cet ordinateur.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurer les terminaux après un redémarrage',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reprend les conversations des agents pris en charge ; les autres terminaux affichent de nouveau leur sortie récente. Conservé sur cet ordinateur ; peut contenir des secrets.',

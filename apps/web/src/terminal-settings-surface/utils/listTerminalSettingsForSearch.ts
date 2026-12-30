@@ -215,6 +215,7 @@ export function listTerminalSettingsForSearch({
 			toggle('agents.web_pages'),
 			messages.pageGroupWebPages,
 		]),
+		[entries.sessionConfigFile, null],
 		...onPage('update.automatic', [entries.automaticUpdates, toggle('update.automatic')]),
 	];
 	const categories = shownTerminalSettingsCategories(availability, false);

@@ -17,6 +17,11 @@ const HEADER: &str = "\
 # To change a setting, uncomment its table header and its line and edit the value; deleting the
 # line restores the default. Comments are fixed English so the reference reads the same in every
 # locale.
+# config.toml in the data folder sets this computer. Only [agents] and terminal.new_cwd differ by
+# Session, and each Session keeps those in its own sessions/<session>/config.toml there. After an
+# upgrade sessions/default/config.toml may set this computer instead, but for its language and
+# updates, until another setting of the computer is changed in Settings. orchbee config check names
+# the files in effect.
 ";
 
 /// Return the settings reference without Client action rows.

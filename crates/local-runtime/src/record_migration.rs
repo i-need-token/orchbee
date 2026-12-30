@@ -25,7 +25,7 @@ mod backup;
 pub use backup::inspect_records;
 #[cfg(test)]
 pub(crate) use backup::{KEPT_UPGRADE_FOLDERS, upgrade_folder};
-pub(crate) use backup::{back_up, persist_migration};
+pub(crate) use backup::{back_up, keep_copy, persist_migration};
 
 /// A record whose format carries a top-level integer `version`. Checkpoint slots, the restore
 /// notice and kept terminal output carry theirs in their frame header instead.

@@ -110,7 +110,8 @@ impl Category {
     }
 
     /// Every category of settings but Themes ends with the line that points to the settings
-    /// file; Machines holds no setting and About's one setting needs no pointer.
+    /// file, which for Agents is the Session's own; Machines holds no setting and About's one
+    /// setting needs no pointer.
     pub(crate) const fn config_file(self) -> bool {
         !matches!(self, Self::Themes | Self::Machines | Self::About)
     }

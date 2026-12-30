@@ -1,6 +1,7 @@
 //! Localized configuration command help and resolved-value output; does not read configuration.
 
 use super::Locale;
+use orchbee_local_runtime::NOT_IN_EFFECT;
 
 pub(super) const HELP_CONFIG_CHECK_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
@@ -57,6 +58,28 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => format!("Config file: {path}\n"),
             Locale::ZhCn => format!("配置文件：{path}\n"),
+        }
+    }
+
+    /// Below the warnings, why some lines of `config.toml` do nothing and which file counts.
+    pub(crate) fn cli_settings_not_in_effect(self, path: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!(
+                "  {path} sets this computer, not the lines of config.toml marked {NOT_IN_EFFECT}, until a setting of the computer other than the language and updates is changed in Settings.\n"
+            ),
+            Locale::ZhCn => format!(
+                "  在设置中更改这台电脑的任意一项设置（语言和更新除外）之前，生效的是 {path}，config.toml 中标为 {NOT_IN_EFFECT} 的行不起作用。\n"
+            ),
+        }
+    }
+
+    /// The file that holds what each Session keeps for itself.
+    pub(crate) fn cli_session_settings_file(self, path: &str) -> String {
+        match self.locale {
+            Locale::EnUs => {
+                format!("  This Session's agents.* and terminal.new_cwd settings: {path}\n")
+            }
+            Locale::ZhCn => format!("  当前会话的 agents.* 和 terminal.new_cwd 设置：{path}\n"),
         }
     }
 

@@ -23,7 +23,7 @@ pub use unix::{
 };
 #[cfg(unix)]
 pub(crate) use unix::{
-    move_aside, open_ancestors, replace, require_data_root, require_exact_absolute,
+    move_aside, open_ancestors, replace, require_data_root, require_exact_absolute, sync_parent,
 };
 #[cfg(windows)]
 pub use windows::create_private_root;

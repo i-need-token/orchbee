@@ -15,8 +15,6 @@ export const ptPTSessionSwitcherMessages = {
 		'Não foi possível eliminar {session}. É necessário pará-la primeiro.',
 	'session.switcher.delete.submit': 'Eliminar',
 	'session.switcher.delete.title': 'Eliminar a sessão?',
-	'session.switcher.delete.what':
-		'As definições, as máquinas guardadas e os espaços de trabalho da sessão serão eliminados.',
 	'session.switcher.deleteRunning': 'Parar primeiro para eliminar',
 	'session.switcher.label.tooLong': 'Usar no máximo 64 caracteres.',
 	'session.switcher.machine':
@@ -25,8 +23,6 @@ export const ptPTSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, inacessível} other {{machine}: # terminais, inacessível}}',
 	'session.switcher.moreActions': 'Mais ações',
 	'session.switcher.new': 'Nova sessão…',
-	'session.switcher.new.copyHelp':
-		'Copia as definições e as máquinas guardadas, mas não os projetos, os espaços de trabalho nem os terminais.',
 	'session.switcher.new.copyOf': 'Cópia de “{session}”',
 	'session.switcher.new.defaults': 'Predefinições',
 	'session.switcher.new.from': 'Ponto de partida',

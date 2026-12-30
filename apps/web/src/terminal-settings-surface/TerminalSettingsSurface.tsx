@@ -225,6 +225,11 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 									? intl.formatMessage(terminalSettingsMessages.pageSearchResults)
 									: intl.formatMessage(currentCategory.label)}
 							</h1>
+							{page.searching || currentCategory?.scope === undefined ? null : (
+								<p className={styles['scope']} hidden={page.childPageOpen}>
+									{intl.formatMessage(currentCategory.scope)}
+								</p>
+							)}
 							{page.searching ? (
 								<div className={styles['searchPage']} data-slot='settings-search-results'>
 									{page.categories.map((definition) => (
@@ -247,6 +252,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 									))}
 									<section className={styles['searchCategory']}>
 										<ConfigFileRow filePath={filePath} query={page.query} />
+										<ConfigFileRow filePath={filePath} ofSession query={page.query} />
 									</section>
 									<p className={styles['noMatches']} role='status'>
 										{intl.formatMessage(terminalSettingsMessages.pageNoMatches)}
@@ -262,7 +268,11 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 										onUpdateThisComputer={updateThisComputer}
 									/>
 									{currentCategory?.configFile === true ? (
-										<ConfigFileRow filePath={filePath} query='' />
+										<ConfigFileRow
+											filePath={filePath}
+											ofSession={currentCategory.scope !== undefined}
+											query=''
+										/>
 									) : null}
 								</div>
 							)}

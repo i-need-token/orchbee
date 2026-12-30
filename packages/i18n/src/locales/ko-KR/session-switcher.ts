@@ -14,7 +14,6 @@ export const koKRSessionSwitcherMessages = {
 	'session.switcher.delete.running': '{session}을(를) 삭제할 수 없습니다. 먼저 중지하세요.',
 	'session.switcher.delete.submit': '삭제',
 	'session.switcher.delete.title': '세션을 삭제하시겠습니까?',
-	'session.switcher.delete.what': '이 세션의 설정, 저장된 머신, 작업 영역이 삭제됩니다.',
 	'session.switcher.deleteRunning': '삭제하려면 먼저 중지하세요',
 	'session.switcher.label.tooLong': '최대 64자까지 사용할 수 있습니다.',
 	'session.switcher.machine': '{terminals, plural, other {{machine}: 터미널 #개}}',
@@ -22,8 +21,6 @@ export const koKRSessionSwitcherMessages = {
 		'{terminals, plural, other {{machine}: 터미널 #개, 연결할 수 없음}}',
 	'session.switcher.moreActions': '기타 작업',
 	'session.switcher.new': '새 세션…',
-	'session.switcher.new.copyHelp':
-		'설정과 저장된 머신을 복사하며, 프로젝트, 작업 영역, 터미널은 복사하지 않습니다.',
 	'session.switcher.new.copyOf': '“{session}” 복사',
 	'session.switcher.new.defaults': '기본 설정',
 	'session.switcher.new.from': '시작점',

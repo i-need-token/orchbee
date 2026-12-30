@@ -39,7 +39,8 @@ fn a_session_removed_after_the_listing_named_it_is_skipped() {
 // `session create` makes a stopped Session that lists after those made before it, and a new display
 // name keeps the rest of its record. A copy takes the source's Session settings and saved machines,
 // which keep their IDs, and nothing else; `default`, while it reads `config.toml`, gives the Session
-// keys there and keeps the computer's own. A refused create writes nothing.
+// keys there, and no copy takes a key of the computer, not even one an earlier release left in the
+// source's file. A refused create writes nothing.
 #[test]
 fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() {
     let base = Fixture::new();
@@ -49,7 +50,7 @@ fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() 
     let env = move |name: &str| (name == crate::data_root::HOME_VARIABLE).then(|| home.clone());
     let name = |text: &str| SessionName::parse(text).unwrap();
     let catalog = Catalog::try_lock(&base.0, &root).unwrap();
-    let config = "[general]\nlanguage = \"zh-CN\"\n\n[appearance]\nmode = \"dark\"\n";
+    let config = "[general]\nlanguage = \"zh-CN\"\n\n[appearance]\nmode = \"dark\"\n\n[agents]\nweb_pages = false\n";
     write_private(root.config_file(), config).unwrap();
     let machines = format!(
         r#"{{"version":{},"machines":[{{"id":"{}"}}]}}"#,
@@ -66,7 +67,7 @@ fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() 
         .unwrap();
     let work = root.sessions().join("work");
     let settings = fs::read_to_string(work.join("config.toml")).unwrap();
-    assert!(settings.contains("mode = \"dark\"") && !settings.contains("language"));
+    assert_eq!(settings.trim(), "[agents]\nweb_pages = false");
     assert_eq!(fs::read_to_string(root.config_file()).unwrap(), config);
     assert_eq!(
         fs::read_to_string(work.join("machines.json")).unwrap(),
@@ -85,6 +86,13 @@ fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() 
         Err(SessionChangeFailure::NotFound)
     ));
     assert!(!root.sessions().join("other").exists());
+
+    // A source that holds nothing but the computer's keys leaves its copy with the defaults.
+    fs::write(work.join("config.toml"), "[appearance]\nmode = \"dark\"\n").unwrap();
+    catalog
+        .create(&name("again"), None, Some(&name("work")), &env)
+        .unwrap();
+    assert!(!root.sessions().join("again").join("config.toml").exists());
 
     // A later millisecond, so the two creation times differ.
     std::thread::sleep(Duration::from_millis(5));
@@ -109,6 +117,7 @@ fn created_sessions_list_in_order_and_a_copy_takes_only_settings_and_machines() 
         [
             ("default", None),
             ("work", Some("Client work")),
+            ("again", None),
             ("alpha", None)
         ]
     );

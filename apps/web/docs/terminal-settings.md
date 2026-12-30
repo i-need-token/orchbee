@@ -3,7 +3,10 @@
 ## Ownership and scope
 
 Web owns Settings, drafts and client presentation sources. Every value the page shows comes from
-the settings file, `config.toml` on the Session's machine, which the
+the settings files on the Session's machine, `config.toml` for the computer's settings and the
+Session's own for its Agent settings
+([device and Session settings](../../../crates/local-runtime/README.md#device-and-session-settings)),
+which the
 [settings contract](../../../crates/workbench-protocol/README.md#native-settings-contract) reads and
 edits by key path and the [settings file owner](../../../crates/local-runtime/README.md#user-settings)
 validates and writes. The TUI edits the same file. One `UserSettingsControl` per window holds the
@@ -28,10 +31,7 @@ declared locale inputs. Confirmed Desktop snapshots update document lang/dir and
 without reload. User data, paths, commands and shared content are never translated.
 
 The locale is the `general.language` key. A selection is one edit and applies when its snapshot
-arrives; a refusal shows on the notice line. No browser record holds the locale. The key belongs
-to the computer, not the Session on screen
-([device and Session settings](../../../crates/local-runtime/README.md#device-and-session-settings)),
-so the description says the choice reaches every Session on this computer.
+arrives; a refusal shows on the notice line. No browser record holds the locale.
 
 ## Appearance and interaction preferences
 
@@ -91,6 +91,12 @@ window and its fallback behavior; neither layer changes PTY geometry or retained
 
 A copy-on-select change is one edit and reaches installed presentations when its snapshot arrives.
 
+### Whose settings the Agents page holds
+
+Every setting on the page belongs to the computer but those of Agents, which each Session keeps
+because they widen what an Agent may do. A line under that category's title says so, and no row of
+any page repeats whose setting it is.
+
 ### Agent confirmation preference
 
 The Allow routine confirmations group holds one switch for each Agent type whose routine
@@ -128,7 +134,6 @@ download stops: a newer version is then marked by a dot rather than by that sign
 downloaded before included. The description says when a version installs and what off leaves on. It
 renders only while the settings registry marks the key for the page, which the [automatic updates
 proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with its slice 1 switch.
-The key belongs to the computer, so it reaches every Session on it.
 
 Workbench exposes increase, decrease, and reset font-size Actions through the same controller.
 Increase and decrease apply a two-point step and clamp at `8` and `48`; reset restores only the
@@ -449,10 +454,11 @@ question is answered, cancelled or, once its login ended, closed. A command's lo
 window opens the TUI's notice the same way, Log in or Not now, and a choice counts only once the
 notice has shown for a second with no other key pressed on it.
 
-Every category but Themes, File Bar, Machines and About ends with a "More options in config.toml" row that shows the path of
-the settings file the Session reads, taken from its snapshot, with a copy action. The renderer has
+Every category but Themes, File Bar, Agents, Machines and About ends with a "More options in config.toml" row that shows the path of
+the computer's settings file, taken from the Session's snapshot, with a copy action. The renderer has
 no port that opens a file, so the row copies the path instead; Copy is unavailable until the first
-snapshot arrives.
+snapshot arrives. The snapshot does not name the Session's own file, so the row that ends Agents,
+"More options in this Session's config.toml", shows and copies `orchbee config check`, which does.
 
 Navigation and search expose only categories and rows whose required capabilities are present: the
 Terminal category needs at least one of its controls, Notifications needs the feedback

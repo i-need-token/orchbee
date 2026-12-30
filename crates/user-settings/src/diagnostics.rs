@@ -8,6 +8,10 @@ use super::SettingsError;
 pub const MAXIMUM_SETTINGS_DIAGNOSTICS: usize = 128;
 const MAXIMUM_DIAGNOSTIC_FIELD_BYTES: usize = 256;
 
+/// The reason of a key that `config.toml` sets while another file still holds the computer's
+/// settings. Most are copies an earlier release left there, so it asks nothing of the person.
+pub const NOT_IN_EFFECT: &str = "not-in-effect";
+
 /// The effective treatment applied to one invalid or unknown field.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum SettingsDiagnosticDisposition {
@@ -91,6 +95,13 @@ impl DiagnosticsCollector {
         disposition: SettingsDiagnosticDisposition,
     ) {
         self.push(error.field, error.reason, disposition);
+    }
+
+    /// Adds every diagnostic `other` recorded.
+    pub fn absorb(&mut self, other: Self) {
+        for ((field, reason), disposition) in other.entries {
+            self.push(field, reason, disposition);
+        }
     }
 
     /// Whether any diagnostic names `field` itself.

@@ -298,8 +298,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Sprache',
 	'terminal.settings.page.language.aliases':
 		'Englisch, English, Chinesisch, Chinese, Deutsch, Sprache, Gebietsschema, locale',
-	'terminal.settings.page.language.description':
-		'Sprache für Menüs und Meldungen, in jeder Sitzung auf diesem Computer.',
 	'terminal.settings.page.restoreTerminals.label': 'Terminals nach Neustart wiederherstellen',
 	'terminal.settings.page.restoreTerminals.description':
 		'Setzt unterstützte Agent-Unterhaltungen fort; andere Terminals zeigen ihre letzte Ausgabe erneut an. Wird auf diesem Computer gespeichert und kann Geheimnisse enthalten.',

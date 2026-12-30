@@ -137,17 +137,34 @@ fn installation() -> Result<Option<Check>, Failure> {
 /// The configuration file, as the `user-config` row of `config check` reads it.
 fn settings() -> Option<Check> {
     let row = super::config::settings_check()?;
-    let reason = match row.status {
-        "fail" => row.details.get("reason").and_then(Value::as_str),
-        "warning" => row.details["diagnostics"][0]["reason"].as_str(),
-        _ => None,
-    }
-    .map(str::to_owned);
+    let details = Value::Object(row.details);
+    let (status, reason) = match row.status {
+        "warning" => match settings_fault(&details) {
+            Some(fault) => ("warning", fault["reason"].as_str()),
+            None => ("pass", None),
+        },
+        status => (status, details["reason"].as_str()),
+    };
+    let reason = reason.map(str::to_owned);
     Some(Check {
-        status: row.status,
+        status,
         reason,
-        details: Value::Object(row.details),
+        details,
     })
+}
+
+/// The first diagnostic that asks for a repair. The lines of `config.toml` that another file
+/// outvotes ask for none, so they count only where the list had no room for all of its entries.
+fn settings_fault(details: &Value) -> Option<&Value> {
+    let found = details["diagnostics"].as_array()?;
+    found
+        .iter()
+        .find(|item| item["reason"] != orchbee_local_runtime::NOT_IN_EFFECT)
+        .or_else(|| {
+            found
+                .first()
+                .filter(|_| details["diagnosticsOmitted"].as_u64() != Some(0))
+        })
 }
 
 /// Records this version cannot use, as the `records` row of `config check` reads them.
@@ -405,7 +422,7 @@ fn line(key: &str, check: &Check, locale: Locale) -> (String, Option<String>) {
             (fact, config_check())
         }
         ("settings", "warning") => {
-            let diagnostic = &details["diagnostics"][0];
+            let diagnostic = settings_fault(details).unwrap_or(&Value::Null);
             (
                 format!(
                     "{}: {reason} ({})",
