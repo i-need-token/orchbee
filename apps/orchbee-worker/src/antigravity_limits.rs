@@ -1,94 +1,160 @@
-//! Has the Antigravity of a terminal hand over what it knows of its account's limits, so that nobody
+//! Has every Antigravity of a terminal hand over what it knows of its account's limits, so that nobody
 //! has to be asked for them.
 //!
-//! Antigravity tells the command of its status line those limits whenever its state changes. A start
-//! that this Worker composes names settings to it for that one run, whose command is the
-//! `orchbee-files` beside this Worker: it lays the settings down before the start and keeps what it
-//! is told during the run. All else in the person's settings stays in force, their own status line
-//! too, and nothing is written into them.
+//! In a managed shell `agy` is a program of Orchbee's: a copy of the `orchbee-files` beside this
+//! Worker, which starts Antigravity and names settings to it for that one run. This module lays the
+//! copy down and names it in the environment a terminal starts with. The startup of the shell defines
+//! `agy` by it once the person's own startup files ran, and only where the name stands for Antigravity
+//! itself and not for a function, an alias or a script of theirs. Nothing is written into their files.
 //!
-//! Only the last settings that a start names count. So a start that names some keeps them, and the
-//! shell itself looks whether the name of the program stands for a function, an alias or a script of
-//! the person, which may name some too (`terminal_operations::launch_facts`). No terminal waits long
-//! or fails for the settings: without them Antigravity starts as it would alone.
+//! No terminal waits long or fails for the copy. Without it `agy` is what it is outside Orchbee.
 use crate::bounded_helper::HelperPool;
-use orchbee_capability_node_protocol::AgentStartCommand;
-use orchbee_local_runtime::{Cohort, current_executable};
+use orchbee_local_runtime::{Cohort, DataRoot, PrivateCache, current_executable};
+use orchbee_terminal_protocol::LaunchEnvironmentEntry;
 use std::{
+    env,
+    fs::{self, File, Metadata},
+    io,
     path::Path,
     process::{Command, Stdio},
+    sync::atomic::{AtomicUsize, Ordering},
+    thread,
     time::Duration,
 };
 
-const PROGRAM: &str = "agy";
-/// The option of Antigravity that names settings for one run, a file here.
-pub(crate) const OPTION: &str = "--settings";
+#[cfg(unix)]
+mod posix;
+#[cfg(all(test, unix))]
+mod tests;
+#[cfg(windows)]
+mod windows;
+#[cfg(unix)]
+use self::posix as platform;
+#[cfg(windows)]
+use self::windows as platform;
 
-/// How long the start of a terminal waits for the settings at most.
+/// How long the start of a terminal waits for the copy at most.
 const DEADLINE: Duration = Duration::from_millis(500);
-/// Starts that wait for a program that does not answer; further ones go on without the settings.
+/// Starts that wait for a file system that does not answer; further ones go on without the copy.
 static STARTS: HelperPool = HelperPool::new(2);
+/// How often, and how far apart, the copy is tried while another process holds it.
+const TRIES: usize = 10;
+const GAP: Duration = Duration::from_millis(20);
+/// Some file systems keep the time of a file in steps of this.
+const TIME_STEP: Duration = Duration::from_secs(2);
+/// Copies that did not run. None does in a home folder without execution, so after some of them no
+/// terminal waits for another one.
+static FAILED: AtomicUsize = AtomicUsize::new(0);
+const FAILURES: usize = 3;
 
-/// The file of the settings that `start` should name, where it is a start of Antigravity that may.
-pub(crate) fn settings(start: &AgentStartCommand) -> Option<String> {
-    may_name_settings(start)
-        .then(|| STARTS.run("antigravity-limits", DEADLINE, laid).flatten())
-        .flatten()
+/// Names the copy in the environment a terminal starts with, unless `wanted` is false. One that is
+/// inherited counts for nothing: it may be of another Orchbee.
+pub(crate) fn settle(environment: &mut Vec<LaunchEnvironmentEntry>, wanted: bool) {
+    let program = if wanted {
+        STARTS
+            .run("antigravity-limits", DEADLINE, program)
+            .flatten()
+    } else {
+        None
+    };
+    environment.push(LaunchEnvironmentEntry {
+        name: platform::VARIABLE.into(),
+        value: program.as_deref().and_then(platform::value),
+    });
 }
 
-fn may_name_settings(start: &AgentStartCommand) -> bool {
-    let arguments = start.arguments();
-    // A first argument that is no option is a command of Antigravity, which draws no status line.
-    let runs = arguments.first().is_none_or(|first| first.starts_with('-'));
-    start.program() == PROGRAM && runs && !arguments.iter().any(|own| names_settings(own))
-}
-
-/// Antigravity takes its options with one hyphen too.
-fn names_settings(argument: &str) -> bool {
-    let name = argument.split_once('=').map_or(argument, |(name, _)| name);
-    name == OPTION || OPTION.strip_prefix('-') == Some(name)
-}
-
-/// The path that `orchbee-files` prints once it laid the settings down.
-fn laid() -> Option<String> {
-    let files = current_executable().ok()?;
-    let files = files.with_file_name(Cohort::files_file_name());
-    if !files.is_file() {
+/// The path of the copy, where Antigravity was ever used here.
+fn program() -> Option<String> {
+    let used = env::home_dir()?.join(".gemini").join("antigravity-cli");
+    if !used.is_dir() || FAILED.load(Ordering::Relaxed) >= FAILURES {
         return None;
     }
-    let mut command = Command::new(files);
+    let files = current_executable().ok()?;
+    let files = files.with_file_name(Cohort::files_file_name());
+    let root = DataRoot::resolve(|name| env::var_os(name)).ok()?;
+    let program = root
+        .antigravity_limits()
+        .join(DataRoot::antigravity_program_name());
+    lay_down(&files, &program).ok()?;
+    program.into_os_string().into_string().ok()
+}
+
+/// Has `program` be a copy of `files` that was seen to run.
+fn lay_down(files: &Path, program: &Path) -> io::Result<()> {
+    let folder = program.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let original = fs::metadata(files)?;
+    for _ in 0..TRIES {
+        if is_copy(&original, program) {
+            return Ok(());
+        }
+        match PrivateCache::acquire(folder, "program") {
+            // Another process may have laid it down since.
+            Ok(_held) if is_copy(&original, program) => return Ok(()),
+            Ok(_held) => return copy(files, &original, program),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => thread::sleep(GAP),
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::ErrorKind::WouldBlock.into())
+}
+
+/// Whether `program` has the size and the time of `original`.
+fn is_copy(original: &Metadata, program: &Path) -> bool {
+    let Ok(copy) = fs::symlink_metadata(program) else {
+        return false;
+    };
+    let apart = match (original.modified(), copy.modified()) {
+        (Ok(own), Ok(its)) => own
+            .duration_since(its)
+            .unwrap_or_else(|later| later.duration()),
+        _ => return false,
+    };
+    copy.is_file() && copy.len() == original.len() && apart <= TIME_STEP
+}
+
+/// Copies `files` and puts the copy in the place of `program` once it ran. It is a file of its own and
+/// no hard link, with which `orchbee-files` would no longer be admitted into its cohort.
+fn copy(files: &Path, original: &Metadata, program: &Path) -> io::Result<()> {
+    let staged = program.with_extension(format!("staged{}", env::consts::EXE_SUFFIX));
+    // One that was left behind.
+    let _ = fs::remove_file(&staged);
+    let mut file = platform::create(&staged)?;
+    let laid = io::copy(&mut File::open(files)?, &mut file)
+        .and_then(|_| file.set_modified(original.modified()?))
+        .and_then(|()| file.sync_all());
+    drop(file);
+    let laid = laid.and_then(|()| {
+        if !runs(&staged) {
+            FAILED.fetch_add(1, Ordering::Relaxed);
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        platform::put(&staged, program)
+    });
+    if laid.is_err() {
+        let _ = fs::remove_file(&staged);
+    }
+    laid
+}
+
+/// Whether `program` runs. Asked nothing it only ends well.
+fn runs(program: &Path) -> bool {
+    let mut command = Command::new(program);
     command
-        .args(["--status-line", "prepare"])
+        .arg("--status-line")
         .stdin(Stdio::null())
+        .stdout(Stdio::null())
         .stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
         command.creation_flags(::windows::Win32::System::Threading::CREATE_NO_WINDOW.0);
     }
-    let output = command.output().ok()?;
-    let file = String::from_utf8(output.stdout).ok()?;
-    (output.status.success() && Path::new(&file).is_absolute()).then_some(file)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Antigravity takes only the last settings that a start names.
-    #[test]
-    fn a_start_that_names_settings_keeps_them() {
-        for (program, arguments, may) in [
-            ("agy", &[][..], true),
-            ("agy", &["--model", "flash", "--continue"], true),
-            ("agy", &["--continue", "--settings", "mine.json"], false),
-            ("agy", &["-settings={}"], false),
-            ("agy", &["usage", "--json"], false),
-            ("claude", &[], false),
-        ] {
-            let own = arguments.iter().map(|argument| (*argument).to_owned());
-            let start = AgentStartCommand::new(program.to_owned(), own.collect()).unwrap();
-            assert_eq!(may_name_settings(&start), may, "{program} {arguments:?}");
+    for _ in 0..TRIES {
+        match command.status() {
+            // A program that this process starts meanwhile holds the file open until it runs.
+            Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy => thread::sleep(GAP),
+            ended => return ended.is_ok_and(|status| status.success()),
         }
     }
+    false
 }

@@ -14,6 +14,10 @@ pub use windows::{
 /// and zsh, bash or fish on POSIX, to run an Agent as its first command.
 pub const AGENT_START_VARIABLE: &str = "ORCHBEE_AGENT_START";
 
+/// The environment variable whose text a managed PowerShell runs before that command, by which a
+/// launch defines commands of Orchbee's own. The text clears the variable itself.
+pub const SHELL_COMMANDS_VARIABLE: &str = "ORCHBEE_SHELL_COMMANDS";
+
 /// The longest observation either decoder admits, before callers apply narrower path bounds.
 const OBSERVATION_LIMIT: usize = 16 * 1024;
 

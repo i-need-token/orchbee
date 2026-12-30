@@ -3,22 +3,13 @@
 use orchbee_capability_node_protocol::AgentStartCommand;
 use orchbee_local_runtime::{
     windows_agent_start_command, windows_interactive_powershell_initialization,
-    windows_powershell_agent,
 };
 
-use crate::antigravity_limits::OPTION;
-
-/// The first-command line for a launch the Host runs as managed PowerShell, whose startup alone
-/// reads it; any other program, cmd and custom shells included, starts without one. This mirrors
-/// the Host's launch classification: PowerShell with only plain flags, which the Host completes
-/// with the managed startup, or with the exact managed startup already prepared.
-pub(super) fn agent_start(
-    executable: &str,
-    arguments: &[String],
-    start: Option<&AgentStartCommand>,
-) -> Option<String> {
+/// Whether the Host runs a launch as managed PowerShell. This mirrors its classification: PowerShell
+/// with only plain flags, which the Host completes with the managed startup, or with the exact
+/// managed startup already prepared; never cmd or a custom shell.
+pub(super) fn is_managed(executable: &str, arguments: &[String]) -> bool {
     const PLAIN: [&str; 5] = ["-NoLogo", "-NoProfile", "-NoExit", "-Login", "-l"];
-    let start = start?;
     let plain = |flags: &[String]| {
         flags
             .iter()
@@ -35,38 +26,18 @@ pub(super) fn agent_start(
         }
         _ => false,
     };
-    (is_powershell(executable) && (prepared || plain(arguments)))
-        .then(|| windows_agent_start_command(start.program(), start.arguments()))
-        .flatten()
+    is_powershell(executable) && (prepared || plain(arguments))
 }
 
-/// The line of `start` that names the file `settings` for the run where that stands for the program
-/// itself, once the person's profile ran, and is the same as ever where the name is a function, an
-/// alias or a script of theirs. Antigravity gives the command in the settings to the first `cmd` on
-/// the search path, so they are named only where that is the system's own.
-pub(super) fn with_settings(start: &AgentStartCommand, settings: &str) -> Option<String> {
-    let program = start.program();
-    let line = windows_agent_start_command(program, start.arguments())?;
-    // PowerShell takes typographic quotes for its own.
-    if settings.contains(['\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}']) {
-        return None;
-    }
-    let called = windows_powershell_agent(program);
-    let named = if let Some(arguments) = line.strip_prefix(&called) {
-        let settings = settings.replace('\'', "''");
-        format!("{called} '{OPTION}' '{settings}'{arguments}")
-    } else {
-        let own = [OPTION, settings].map(str::to_owned);
-        let arguments: Vec<_> = own.iter().chain(start.arguments()).cloned().collect();
-        windows_agent_start_command(program, &arguments)?
-    };
-    Some(format!(
-        "if ((Get-Command '{program}' -ErrorAction Stop | Select-Object -First 1 | \
-         Where-Object Source -Like '*.exe') -and \
-         (Get-Command 'cmd' -CommandType Application -ErrorAction Ignore | Select-Object -First 1 | \
-         Where-Object Source -EQ \"$env:SystemRoot\\System32\\cmd.exe\")) \
-         {{ {named} }} else {{ {line} }}"
-    ))
+/// The first-command line for a managed launch, whose startup alone reads it; any other program
+/// starts without one.
+pub(super) fn agent_start(
+    executable: &str,
+    arguments: &[String],
+    start: Option<&AgentStartCommand>,
+) -> Option<String> {
+    let start = start.filter(|_| is_managed(executable, arguments))?;
+    windows_agent_start_command(start.program(), start.arguments())
 }
 
 fn is_powershell(executable: &str) -> bool {

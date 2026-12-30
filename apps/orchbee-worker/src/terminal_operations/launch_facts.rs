@@ -11,6 +11,10 @@ mod tests;
 mod posix;
 #[cfg(windows)]
 mod powershell;
+#[cfg(unix)]
+use self::posix as shells;
+#[cfg(windows)]
+use self::powershell as shells;
 
 #[cfg(unix)]
 use nix::unistd::{Uid, User};
@@ -74,24 +78,8 @@ pub(super) fn resolve(
         },
     };
     #[cfg(windows)]
-    let arguments = powershell::interactive_arguments(&executable, arguments);
-    #[cfg(windows)]
-    let agent_start = powershell::agent_start(&executable, &arguments, launch.agent_start());
-    #[cfg(unix)]
-    let agent_start = posix::agent_start(&executable, &arguments, launch.agent_start());
-    let limits = preferences.is_some_and(TerminalLaunchPreferences::plan_limits);
-    let agent_start = agent_start.map(|line| {
-        let start = launch.agent_start().filter(|_| limits);
-        let settled = start.and_then(|start| {
-            let settings = crate::antigravity_limits::settings(start)?;
-            #[cfg(windows)]
-            let named = powershell::with_settings(start, &settings);
-            #[cfg(unix)]
-            let named = posix::with_settings(&executable, start, &settings);
-            named
-        });
-        settled.unwrap_or(line)
-    });
+    let arguments = shells::interactive_arguments(&executable, arguments);
+    let agent_start = shells::agent_start(&executable, &arguments, launch.agent_start());
     let mut environment = launch_environment(launch.environment(), plugin_environment, agent_start);
     // A program started without a shell gets the `PATH` a new terminal's shell would have, unless
     // the creation names its own.
@@ -118,7 +106,10 @@ pub(super) fn resolve(
             value: Some(path),
         });
     }
+    let limits = preferences.is_some_and(TerminalLaunchPreferences::plan_limits);
     crate::claude_code_limits::settle(&mut environment, limits);
+    let managed = shells::is_managed(&executable, &arguments);
+    crate::antigravity_limits::settle(&mut environment, limits && managed);
     // An explicit authorized path requires no home-directory lookup or translation.
     let themes = launch_themes(preferences);
     let cwd = match launch.cwd() {
