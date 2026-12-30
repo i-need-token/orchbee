@@ -209,6 +209,23 @@ button.row:focus-visible {
 	color: var(--ob-sys-color-text-secondary);
 }
 
+/* A list that steps back is words alone, each a step quieter: a bar only where the chart shows it. */
+.root[data-quiet] .row:not([aria-pressed='true'], [data-aside]) {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root[data-quiet] .row:not([aria-pressed='true']) .amount {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.root[data-quiet] .row:not([aria-pressed='true'], [data-aside]) .bar[data-hue] ~ .amount {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root[data-quiet] button.row:not([aria-pressed='true']):hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
 .more,
 .fold {
 	display: flex;

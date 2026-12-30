@@ -8,7 +8,6 @@
 }
 
 .root > * {
-	max-width: var(--ob-ref-layout-prose-width);
 	margin: 0;
 }
 

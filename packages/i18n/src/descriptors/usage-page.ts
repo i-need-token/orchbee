@@ -11,6 +11,10 @@ export const usagePageMessages = defineMessages({
 	aboutAgents: message('usagePage.about.agents', 'agents is a list of product names.'),
 	aboutPrice: message('usagePage.about.price', 'date is a day, written out.'),
 	aboutRecords: message('usagePage.about.records'),
+	breakdowns: message(
+		'usagePage.breakdowns',
+		'Opens and folds the lists that few people look at every day, whose headings stand behind it.',
+	),
 	cardPickDay: message(
 		'usagePage.card.pickDay',
 		'Below the numbers of one day, beside the pointer.',

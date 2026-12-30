@@ -15,7 +15,7 @@ export function ChartFormSwitch({ chart, onChart }: UsageChartLook): React.React
 			]}
 			label={intl.formatMessage(usagePageMessages.chartForm)}
 			value={chart.form}
-			onChoose={(form) => onChart({ form })}
+			onChoose={(form) => onChart({ ...chart, form })}
 		/>
 	);
 }

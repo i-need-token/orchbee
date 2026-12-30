@@ -9,6 +9,7 @@ import { ChartHead } from './components/chart-head/ChartHead';
 import { DimensionList } from './components/dimension-list/DimensionList';
 import { KindList } from './components/kind-list/KindList';
 import { MetricTiles } from './components/metric-tiles/MetricTiles';
+import { MoreBreakdowns } from './components/more-breakdowns/MoreBreakdowns';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { QuotaList } from './components/quota-list/QuotaList';
 import { ShareDialog } from './components/share-dialog/ShareDialog';
@@ -22,17 +23,19 @@ import { estimatedAccounts } from './model/estimatedAccounts';
 import { usageAccounts } from './model/usageAccounts';
 import { minuteOnClock } from './model/usage-clock';
 import type { UsageMoment } from './model/usage-range';
+import { addsUp } from './model/usage-series';
 import {
 	USAGE_DIMENSIONS,
 	type UsageDimension,
 	type UsageMember,
 	usageTable,
 } from './model/usage-table';
-import { usageSums } from './model/usage-view';
+import { type UsageSplit, usageSums } from './model/usage-view';
 import { UsagePageModel } from './model/UsagePageModel';
 import type { MachineReading } from './model/UsageReports';
 import { memberName } from './utils/memberName';
 import { formatShare } from './utils/usage-format';
+import { listTitle, saysAnything } from './utils/usage-lists';
 import { usageNotes } from './utils/usageNotes';
 import styles from './WorkbenchUsagePage.module.css';
 
@@ -44,9 +47,15 @@ export interface WorkbenchUsagePageProps extends UsageChartLook {
 
 /** What people narrow the page to most, which stands beside the chart where there is room. */
 const LISTS_BESIDE = ['agent', 'machine', 'model'] as const;
-const [LISTS_BEFORE_KINDS, LISTS_AFTER_KINDS] = [
-	['project', 'conversation', 'worktree'],
-	['writer', 'speed', 'account'],
+/** What most people seldom look at, which one line holds until they open it. */
+const LISTS_BELOW = [
+	'project',
+	'conversation',
+	'worktree',
+	'kind',
+	'writer',
+	'speed',
+	'account',
 ] as const;
 
 /** The Agents that show their limits in the terminal and keep no record of them. */
@@ -166,12 +175,14 @@ export function WorkbenchUsagePage({
 		);
 	}
 
-	const list = (dimension: UsageDimension): React.ReactNode => (
+	const told = (split: UsageSplit): boolean => saysAnything(split, metric, shown, table);
+	const list = (dimension: UsageDimension, quiet: boolean): React.ReactNode => (
 		<DimensionList
 			key={dimension}
 			dimension={dimension}
 			metric={metric}
 			nameOf={nameOf}
+			quiet={quiet}
 			shown={shown}
 			table={table}
 			onDivide={(next) => model.divide(next)}
@@ -179,6 +190,13 @@ export function WorkbenchUsagePage({
 			onToggle={(narrowed, key) => model.toggle(narrowed, key)}
 			onWiden={(widened) => model.widen(widened)}
 		/>
+	);
+	const below = LISTS_BELOW.filter(told);
+	// What divides the chart or narrows the page stays in sight, whatever the person folded.
+	const held = below.some(
+		(split) =>
+			(split === choice.split && addsUp(split, metric)) ||
+			(split !== 'kind' && chosen[split] !== undefined),
 	);
 	const notes = usageNotes(intl, shown, table, moment, complete, nameOf);
 	const cycle = time.kind === 'cycle' && time.back === 0 ? time : null;
@@ -212,7 +230,9 @@ export function WorkbenchUsagePage({
 						/>
 						{notes.length === 0 ? null : <p className={styles['notes']}>{notes.join(' ')}</p>}
 					</div>
-					<div className={styles['beside']}>{LISTS_BESIDE.map(list)}</div>
+					<div className={styles['beside']}>
+						{LISTS_BESIDE.filter(told).map((dimension) => list(dimension, false))}
+					</div>
 					<div className={styles['below']}>
 						<QuotaList
 							accounts={accounts}
@@ -230,13 +250,29 @@ export function WorkbenchUsagePage({
 								else model.show({ account: key, back: 0, kind: 'cycle', window });
 							}}
 						/>
-						<div className={styles['lists']}>
-							{LISTS_BEFORE_KINDS.map(list)}
-							<KindList metric={metric} shown={shown} onDivide={(next) => model.divide(next)} />
-							{LISTS_AFTER_KINDS.filter(
-								(dimension) => dimension !== 'account' || account === null,
-							).map(list)}
-						</div>
+						{below.length === 0 ? null : (
+							<MoreBreakdowns
+								held={held}
+								open={chart.breakdowns}
+								titles={below.map((split) => intl.formatMessage(listTitle(split, metric)))}
+								onOpen={(breakdowns) => onChart({ ...chart, breakdowns })}
+							>
+								<div className={styles['lists']}>
+									{below.map((split) =>
+										split === 'kind' ? (
+											<KindList
+												key={split}
+												metric={metric}
+												shown={shown}
+												onDivide={(next) => model.divide(next)}
+											/>
+										) : (
+											list(split, true)
+										),
+									)}
+								</div>
+							</MoreBreakdowns>
+						)}
 						<AboutNumbers priced={sources[0]?.report.priced ?? ''} />
 					</div>
 				</div>

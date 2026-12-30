@@ -6,6 +6,7 @@ export const zhCNUsagePageMessages = {
 	'usagePage.about.price': '费用按 {date} 的 API 价格估算，订阅的收费方式不同。',
 	'usagePage.about.records':
 		'数据都来自各个 Agent 留在你机器上的记录。Agent 自己发出但没有记下的请求不在内，例如生成标题。',
+	'usagePage.breakdowns': '更多明细',
 	'usagePage.card.pickDay': '点按只看这一天，拖动可选多天',
 	'usagePage.card.pickSpan': '点按细看这段时间',
 	'usagePage.card.pickStretch': '松开细看这段时间',

@@ -31,6 +31,8 @@ interface UsageListProps {
 	readonly note?: string | null;
 	/** Whether the chart is divided by what the list holds. */
 	readonly painted: boolean;
+	/** Whether it steps back behind the lists that people look at every day. */
+	readonly quiet: boolean;
 	readonly rows: readonly UsageListRow[];
 	readonly title: string;
 	readonly onClear?: () => void;
@@ -56,6 +58,7 @@ export function UsageList({
 	onPress,
 	onShown,
 	painted,
+	quiet,
 	rows,
 	title,
 }: UsageListProps): React.ReactNode {
@@ -74,7 +77,11 @@ export function UsageList({
 		onShown?.(keys === '' ? [] : keys.split('\n'));
 	}, [keys, onShown]);
 	return (
-		<section aria-labelledby={heading} className={styles['root']}>
+		<section
+			aria-labelledby={heading}
+			className={styles['root']}
+			data-quiet={quiet ? '' : undefined}
+		>
 			<header className={styles['head']}>
 				<h3 className={styles['title']} id={heading}>
 					{title}
@@ -97,15 +104,17 @@ export function UsageList({
 				{shown.map((row) => {
 					const said = (
 						<>
-							<svg
-								aria-hidden='true'
-								className={styles['bar']}
-								data-hue={row.color?.hue}
-								data-step={row.color?.step}
-								preserveAspectRatio='none'
-							>
-								<rect height='100%' rx={4} width={`${Math.max(0.5, row.length * 100)}%`} />
-							</svg>
+							{quiet && row.color?.hue === undefined ? null : (
+								<svg
+									aria-hidden='true'
+									className={styles['bar']}
+									data-hue={row.color?.hue}
+									data-step={row.color?.step}
+									preserveAspectRatio='none'
+								>
+									<rect height='100%' rx={4} width={`${Math.max(0.5, row.length * 100)}%`} />
+								</svg>
+							)}
 							{row.icon === undefined ? null : <span className={styles['icon']}>{row.icon}</span>}
 							<span className={styles['name']}>
 								<CutName text={row.name} />

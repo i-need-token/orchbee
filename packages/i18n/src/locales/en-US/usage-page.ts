@@ -5,6 +5,7 @@ export const enUSUsagePageMessages = {
 		'The cost is an estimate at the API prices of {date}. A subscription is billed differently.',
 	'usagePage.about.records':
 		'Everything comes from the records the Agents keep on your machines. Requests an Agent makes for itself without writing them down, such as for a title, are missing.',
+	'usagePage.breakdowns': 'More breakdowns',
 	'usagePage.card.pickDay': 'Press for this day alone, drag for several',
 	'usagePage.card.pickSpan': 'Press to look closer',
 	'usagePage.card.pickStretch': 'Let go to look closer',

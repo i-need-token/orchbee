@@ -19,7 +19,7 @@ export interface UsagePageSource {
 	readonly machineName: (machine: WorkbenchPlacement) => string;
 }
 
-/** How the charts of a window's usage pages look, which the device remembers. */
+/** How a window's usage pages look, their charts first of all, which the device remembers. */
 export interface UsageChartLook {
 	readonly chart: WorkbenchUsageChart;
 	readonly onChart: (chart: WorkbenchUsageChart) => void;
