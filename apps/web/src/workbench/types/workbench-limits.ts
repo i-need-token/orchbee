@@ -29,10 +29,10 @@ export type LimitsAsking = { readonly kind: 'asking' } | LimitsRefusal;
 /** What the Agents in the Session's terminals do now, as far as their accounts' limits hang on it. */
 export interface LimitsAgents {
 	/**
-	 * The machines on which a Codex is open, each with the time since when none there began or ended
-	 * anything, in Unix milliseconds, where the Server says it.
+	 * The Agents that are open on each machine, by the labels they are reported with, each with a time
+	 * at which the first of them already was, in Unix milliseconds, where the Server says one.
 	 */
-	readonly codex: ReadonlyMap<string, number | undefined>;
+	readonly open: ReadonlyMap<string, ReadonlyMap<string, number | undefined>>;
 	/** Whether an Agent works. */
 	readonly working: boolean;
 }

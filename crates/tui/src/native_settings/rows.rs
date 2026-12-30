@@ -53,7 +53,7 @@ pub enum Row {
     AutoAllowOpenCode,
     QuotaResumeEnabled,
     QuotaResumePrompt,
-    /// Whether Claude Code in new terminals hands its plan's limits over and a quiet Codex is asked
+    /// Whether Claude Code in new terminals hands its plan's limits over and quiet Agents are asked
     /// for its own (`agents.plan_limits`).
     PlanLimits,
     /// Whether programs that use the Session, such as Agents, may use web pages
@@ -435,8 +435,8 @@ impl Row {
             }
             Self::PlanLimits => row("Read how much of your plans is left", "读取套餐额度")
                 .described(
-                    "Claude Code passes on its limits; a quiet, open Codex is asked once.",
-                    "Claude Code 回答后交出额度；Codex 开着但 10 分钟没动静时，查一次。",
+                    "Claude Code passes on its limits; quiet, open Agents are asked.",
+                    "Claude Code 回答后交出额度；Agent 开着但 5 分钟没有新数字，就查一次。",
                 )
                 .key("agents.plan_limits", KeyControl::Flag { default: true }),
             Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")

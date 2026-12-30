@@ -197,32 +197,37 @@ ten minutes a lower share of the same window does not count; in one account's re
 taken back 35 points. A window that started again since is left out: how much of it is used nobody
 said.
 
-**A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks their
-provider how much the account may still use, the limits of single models included. A person's press
-runs it once, for the account the Agent is signed in to in that folder. It is the person's own
+**A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks
+their provider how much the account may still use, the limits of single models included. A person's
+press runs it once, for the account the Agent is signed in to in that folder. It is the person's own
 program, typed into their own shell, so that it goes the way their Agent goes. No model is asked, so
-it uses nothing of the plan. Claude Code is first asked how it is signed in, which it knows by itself,
-so a press where there is no plan to ask about costs no request. It is then asked over the channel by
-which programs steer it, because its `/usage` reads every transcript of the last seven days (10 GB
-and 14 s on the owner's computer, for an answer of 2 s), and in safe mode, so that none of the
-person's hooks run. What it answers was said within the last minute. When its provider refuses or
-cannot be reached, it hands out numbers of up to an hour ago without a word, which are told by the
-missing rows of the provider and not taken for new ones. A folder of an Agent has one run at
-a time and some time between two, noted in `internal/usage/` for every Session of the root. A version
-of the Agent whose short runs could lose the sign-in or go on with a conversation of the person's is
-not asked, and a run that takes long is not stopped but finishes unseen. Its answer does not say whose
-it is; where a folder has several accounts, the end of the week tells.
+it uses nothing of the plan. Claude Code is first asked how it is signed in, which it knows by
+itself, so a press where there is no plan to ask about costs no request. That look and the one at
+the version take a shell each and most of the time, so a folder that answered before is asked
+without them. Claude Code is asked over the channel by which programs steer it, because its `/usage`
+reads every transcript of the last seven days (10 GB and 14 s on the owner's computer, for an answer
+of 2 s), and in safe mode, so that none of the person's hooks run. What it answers was said within
+the last minute. When its provider refuses or cannot be reached, it hands out numbers of up to an
+hour ago without a word, which are told by the missing rows of the provider and not taken for new
+ones. A folder of an Agent has one run at a time and a minute between two, noted in
+`internal/usage/` for every Session of the root. A version of the Agent whose short runs could lose
+the sign-in or go on with a conversation of the person's is not asked, and a run that takes long is
+not stopped but finishes unseen. Its answer does not say whose it is; where a folder has several
+accounts, the end of the week tells.
 
-**An open Codex is asked without a press once it was told nothing new for ten minutes.** Its records
-know nothing of an account that is in use on another device. The owner's rule (2026-12-29) is that the
-word that came with an answer here counts while it is recent, that no Agent is asked while the person
-has none open, and that a question uses no tokens. A Client with limits in sight keeps that rule
-(`WorkbenchLimitsWatch`), and does so for Codex alone, whose own window asks its provider once a
-minute. Ten minutes also keep the question clear of a Codex that is just starting and may be renewing
-the sign-in both use. What is asked is `codex app-server`, which answers another program over its
-input: it begins no thread, ends with its input, and drops an answer it has not given by then, so the
-input stays open until the answer is there. Its greeting tells its version, so it is not run for that
-first.
+**While an Agent is open, its account is asked without a press whenever it had no news for five
+minutes.** The records know nothing of an account that is in use on another device, and Antigravity
+writes none of its limits down. The owner's rule (2026-12-29) holds for every Agent whose limits are
+shown: what came with an answer here counts while it is recent, no Agent is asked while the person
+has none of its kind open, and a question uses no tokens. A Client with limits in sight keeps that
+rule (`WorkbenchLimitsWatch`), one account after the other. The five minutes also run from when the
+Agent was opened, and two run from when the computer woke up, since an Agent may then be renewing
+the sign-in that both use. An account that could not be told is left alone for an hour, and one that
+the person hid is not asked at all.
+
+**Codex is asked as `codex app-server`**, which answers another program over its input: it begins no
+thread, ends with its input, and drops an answer it has not given by then, so the input stays open
+until the answer is there. Its greeting tells its version, so it is not run for that first.
 
 **The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
 added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the

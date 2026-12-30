@@ -50,7 +50,8 @@ export function useWorkbenchLimits({
 		const now = limitsAgents(agents?.getSnapshot().presentations ?? new Map(), machineOf);
 		const reads = readSetting(settings?.getSnapshot().snapshot ?? null, 'agents.plan_limits');
 		// No Agent is asked for what the person does not want to see.
-		limits?.hear(reads === false || choice.off ? { ...now, codex: new Map() } : now);
+		const unseen = reads === false || choice.off;
+		limits?.hear(unseen ? { ...now, open: new Map() } : now, choice.hidden);
 	});
 	React.useEffect(() => {
 		if (limits === undefined) return undefined;
@@ -69,7 +70,7 @@ export function useWorkbenchLimits({
 			limits.show(false);
 		};
 	}, [agents, hear, limits, settings]);
-	React.useEffect(hear, [choice.off, hear]);
+	React.useEffect(hear, [choice, hear]);
 	React.useEffect(() => followWorkbenchShownLimits(storage, setChoice), [storage]);
 	const onChoose = useMemoizedFn((next: WorkbenchShownLimits) => {
 		setChoice(next);

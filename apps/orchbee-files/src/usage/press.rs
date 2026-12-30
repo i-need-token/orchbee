@@ -2,11 +2,11 @@
 //! provider how much the account it is signed in to may still use. It is the person's own program,
 //! typed into their own shell, so the provider meets the program it meets in their terminal.
 //!
-//! Nothing here starts one by itself. A Client does so for Codex alone, where one is open that said
-//! nothing new for a while. Programs that asked by a clock, several at once, or with runs they cut
-//! short are what cost people their sign-ins. So each folder of an Agent has one run at a time,
-//! whichever window or Session asked, some time lies between two, and a run whose answer comes too
-//! late for the window goes on to its end.
+//! Nothing here starts one by itself. A Client does so while an Agent is open whose account had no
+//! news for a while. Programs that asked several at once, or with runs they cut short, are what cost
+//! people their sign-ins. So each folder of an Agent has one run at a time, whichever window or
+//! Session asked, some time lies between two, and a run whose answer comes too late for the window
+//! goes on to its end.
 
 use std::{
     ffi::OsStr,
@@ -27,6 +27,9 @@ const LOCAL: Duration = Duration::from_secs(60);
 /// A question that lasts this long hangs.
 const HANGS: Duration = Duration::from_secs(10 * 60);
 const MINUTE: u64 = 60_000;
+/// How long lies between the starts of two runs, in milliseconds. An open window of Codex asks as
+/// often itself, and for that long Claude Code repeats its last answer without asking.
+const PAUSE: u64 = MINUTE;
 /// How long a provider that was asked too often is left alone, in milliseconds.
 const LEFT_ALONE: u64 = 60 * MINUTE;
 /// The size of a time in a note.
@@ -49,25 +52,20 @@ impl From<UsageRefusal> for Refusal {
     }
 }
 
-/// How long lies between the starts of two runs, in milliseconds. A run of Antigravity asks its
-/// provider about ten times, and an open window of Codex asks once a minute itself.
-const fn pause(agent: UsageAgent) -> u64 {
-    match agent {
-        UsageAgent::Antigravity => 10 * MINUTE,
-        UsageAgent::Codex => MINUTE,
-        _ => 5 * MINUTE,
-    }
-}
-
 /// Asks what the account that `agent` is signed in to in its folder `home` may still use; `named` is
 /// that folder by the path the Agent has for it. The time before which nobody asks again is noted in
 /// `notes`, and the command runs in `empty`, a folder with nothing for an Agent to read.
+///
+/// The Agent's version and sign-in are looked at first, which takes a shell of its own for each and
+/// most of the time. Where the folder `answered` before they are only looked at to tell why it does
+/// not answer again.
 pub(super) fn ask(
     agent: UsageAgent,
     home: &str,
     named: &Path,
     notes: &Path,
     empty: &Path,
+    answered: bool,
 ) -> Result<Vec<Limits>, Refusal> {
     let command = agent.own_command().ok_or(UsageRefusal::Failed)?;
     let failed = |step: &'static str| {
@@ -116,27 +114,33 @@ pub(super) fn ask(
         reason: UsageRefusal::Outdated,
         ..failed("version")
     };
-    if let Some(since) = command.since {
-        let version = run(&["--version"], None, LOCAL).ok_or_else(|| failed("program"))?;
-        if !OwnCommand::is_since(&version.printed, since) {
-            return Err(outdated());
+    let fit = || -> Result<(), Refusal> {
+        if let Some(since) = command.since {
+            let version = run(&["--version"], None, LOCAL).ok_or_else(|| failed("program"))?;
+            if !OwnCommand::is_since(&version.printed, since) {
+                return Err(outdated());
+            }
         }
-    }
-    if let Some(sign_in) = command.sign_in {
+        let Some(sign_in) = command.sign_in else {
+            return Ok(());
+        };
         let status = run(sign_in, None, LOCAL);
         let printed = status.map_or_else(String::new, |status| status.printed);
         OwnCommand::signed_in(&printed, named).map_err(|said| match said {
             Said::SignedOut => UsageRefusal::SignedOut.into(),
             Said::NoPlan => UsageRefusal::NoPlan.into(),
             Said::Limits(_) | Said::TooOften | Said::Outdated | Said::Nothing => failed("sign-in"),
-        })?;
+        })
+    };
+    if !answered {
+        fit()?;
     }
     let mut wait = |pause: u64| {
         let until = now() + pause;
         let noted = held.replace(&note, until.to_string().as_bytes());
         noted.map(|()| until).map_err(|_| failed("note"))
     };
-    let until = wait(pause(agent))?;
+    let until = wait(PAUSE)?;
     let said = run(command.question, command.questions, HANGS);
     let said = said.map_or(Said::Nothing, |said| {
         command.answer(&said.printed, &said.complained, now())
@@ -145,6 +149,9 @@ pub(super) fn ask(
         reason,
         until: Some(until),
     };
+    if answered && !matches!(said, Said::Limits(_) | Said::TooOften) {
+        fit()?;
+    }
     match said {
         Said::Limits(limits) => Ok(limits),
         Said::SignedOut => Err(refused(UsageRefusal::SignedOut)),

@@ -6,19 +6,20 @@ export function limitsAgents(
 	presentations: ReadonlyMap<string, WorkbenchAgentObservation>,
 	machineOf: (presentationId: string) => string,
 ): LimitsAgents {
-	const codex = new Map<string, number | undefined>();
+	const open = new Map<string, Map<string, number | undefined>>();
 	let working = false;
 	for (const [presentationId, { agent, displayStateSince, state }] of presentations) {
 		working ||= state === 'working';
-		if (agent !== 'codex') continue;
 		const machine = machineOf(presentationId);
-		const since = codex.get(machine);
-		codex.set(
-			machine,
+		const agents = open.get(machine) ?? new Map<string, number | undefined>();
+		const since = agents.get(agent);
+		agents.set(
+			agent,
 			since === undefined || displayStateSince === undefined
 				? (since ?? displayStateSince)
-				: Math.max(since, displayStateSince),
+				: Math.min(since, displayStateSince),
 		);
+		open.set(machine, agents);
 	}
-	return { codex, working };
+	return { open, working };
 }

@@ -5,6 +5,7 @@
 //! asked, unless a Client has an Agent ask (`press`).
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
@@ -59,6 +60,8 @@ struct State {
     /// The file as it was last read or written, and the accounts it holds.
     stored: Vec<u8>,
     stored_accounts: Vec<Known>,
+    /// The folders of Agents whose own command answered when it was asked last.
+    answered: BTreeSet<(UsageAgent, String)>,
     /// Whether the log says already that the file cannot be written.
     failed: bool,
 }
@@ -135,8 +138,18 @@ impl Allowances {
         let named = self.lock().handed_over.named(home).map(Path::to_owned);
         let named = named.or_else(|| named_home(pressed.agent, home));
         let named = named.ok_or(UsageRefusal::SignedOut)?;
-        let told = press::ask(pressed.agent, &pressed.home, &named, folder, empty)?;
+        let own = (pressed.agent, pressed.home.clone());
+        let answered = self.lock().answered.remove(&own);
+        let told = press::ask(
+            pressed.agent,
+            &pressed.home,
+            &named,
+            folder,
+            empty,
+            answered,
+        )?;
         let mut state = self.look();
+        state.answered.insert(own);
         let own = state.register.told_all(pressed, told);
         self.save(&mut state);
         if own {

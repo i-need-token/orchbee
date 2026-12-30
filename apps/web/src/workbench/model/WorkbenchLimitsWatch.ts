@@ -9,6 +9,7 @@ import type {
 	WorkbenchLimitsSnapshot,
 } from '../types/workbench-limits';
 import type { WorkbenchPlacement, WorkbenchUsage } from '../types/workbench-usage';
+import { workbenchAgentLabel } from '../utils/workbench-agent-names';
 
 /** The computer the Session runs on, whose answers name every machine that can be asked. */
 const HERE = 'local';
@@ -18,34 +19,55 @@ const LOOKS_APART = 15_000;
 const WRITES_FOR = 1_500;
 /** How far apart the looks are during a long turn, whose Agent says nothing else, in milliseconds. */
 const WORKS_FOR = 60_000;
-/** How long an open Codex was told nothing new before it is asked by itself, in milliseconds. */
-const QUIET_FOR = 10 * 60_000;
-/** How long it is left alone after it could not say, in milliseconds. */
+/** How long the account of an open Agent is without news before it is asked by itself, in milliseconds. */
+const QUIET_FOR = 5 * 60_000;
+/** How long an account is left alone after its Agent could not say, in milliseconds. */
 const LEFT_FOR = 60 * 60_000;
 /**
- * How long the window is back in sight, or the computer awake, before it is asked by itself, in
- * milliseconds. An open Codex renews the sign-in that both use within that time, and two that renew
- * it at once can lose it.
+ * How long the window is back in sight, or the computer awake, before an account is asked by itself,
+ * in milliseconds. An open Agent renews the sign-in that both use within that time, and two that
+ * renew it at once can lose it.
  */
 const SETTLES_FOR = 2 * 60_000;
-const CODEX = 'codex';
+
+/** The Agents of one kind that are open on a machine. */
+interface OpenAgents {
+	/** A time at which the first of them already was, in Unix milliseconds. */
+	readonly since: number;
+	/** The keys of the accounts that had news since then without being asked. */
+	readonly used: Set<string>;
+}
+
+/** An account that is taken for the one an open Agent uses. */
+interface OpenAccount {
+	readonly account: LimitsAccount;
+	/** When it is asked by itself unless it has news before, in Unix milliseconds. */
+	readonly due: number;
+	readonly key: string;
+}
 
 /**
  * Follows what the machines know of the accounts' limits while the window is in sight. A machine
  * answers from what its Agents wrote down, so no company is asked and no Agent is started. That
  * takes a press of the person's, which runs the Agent's own command once.
  *
- * What was written down says nothing of an account that is in use on another device. So a Codex that
- * is open here, but was told nothing new for a while, is asked without a press. While none is open,
- * nothing is.
+ * What was written down says nothing of an account that is in use on another device, and some Agents
+ * write nothing down. So the account of an Agent that is open here is asked without a press whenever
+ * it was without news for a while. While none is open, no account is.
  */
 export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	readonly #usage: Pick<WorkbenchUsage, 'ask'>;
 	readonly #listeners = new Set<() => void>();
 	/** The machines whose answer is under way. */
 	readonly #asked = new Set<WorkbenchPlacement>();
-	/** Since when no Codex began or ended anything, on each machine where one is open. */
-	#codex: ReadonlyMap<string, number> = new Map();
+	/** What the Agents' own commands told last, by the keys of the accounts: the time of it. */
+	readonly #answered = new Map<string, number>();
+	/** The machines on which an account is being asked by itself. */
+	readonly #askedAlone = new Set<WorkbenchPlacement>();
+	/** The keys of the accounts that the person hid. */
+	#hidden: readonly string[] = [];
+	/** The open Agents of each machine, by their labels. */
+	#open: ReadonlyMap<string, ReadonlyMap<string, OpenAgents>> = new Map();
 	/** Before when no account is asked without a press, by the keys of the accounts. */
 	readonly #left = new Map<string, number>();
 	/** The Agents' own commands that run, by the keys of the accounts. */
@@ -56,6 +78,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	#awake = 0;
 	#due = 0;
 	#inSight = false;
+	/** When the window went out of sight. */
+	#wentAt = 0;
 	#lookedAt = 0;
 	#snapshot: WorkbenchLimitsSnapshot = { asked: new Map(), machines: [] };
 	#timer: ReturnType<typeof setTimeout> | null = null;
@@ -78,19 +102,35 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	readonly show = (inSight: boolean): void => {
 		if (this.#inSight === inSight) return;
 		this.#inSight = inSight;
+		const now = Date.now();
 		if (inSight) {
-			this.#awake = Date.now();
+			// The computer may have slept meanwhile.
+			if (now - this.#wentAt > QUIET_FOR) this.#awake = now;
 			this.#plan(0);
-		} else this.#rest();
+		} else {
+			this.#wentAt = now;
+			this.#rest();
+		}
 	};
 
-	/** An Agent began or ended something, or the window is used again. */
-	readonly hear = ({ codex, working }: LimitsAgents): void => {
+	/**
+	 * An Agent began or ended something, or the window is used again. The accounts whose keys are
+	 * `hidden` are not asked without a press.
+	 */
+	readonly hear = ({ open, working }: LimitsAgents, hidden: readonly string[] = []): void => {
 		const now = Date.now();
-		const since = this.#codex;
-		this.#codex = new Map(
-			[...codex].map(([machine, told]) => [machine, told ?? since.get(machine) ?? now]),
+		const before = this.#open;
+		this.#open = new Map(
+			[...open].map(([machine, agents]) => {
+				const known = before.get(machine);
+				const still = [...agents].map(([agent, since]): [string, OpenAgents] => [
+					agent,
+					known?.get(agent) ?? { since: since ?? now, used: new Set() },
+				]);
+				return [machine, new Map(still)];
+			}),
 		);
+		this.#hidden = hidden;
 		this.#working = working;
 		this.#plan(WRITES_FOR);
 	};
@@ -149,29 +189,70 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	}
 
 	/**
-	 * Asks the Codex that is open on `machine`, once nobody there was told anything for a while, or
-	 * else looks again when that may be so. Of several accounts it is the one told last.
+	 * Asks the account on `machine` whose turn is next, if that has come, or else looks again when it
+	 * has. One after the other, so that the computer does not start several Agents at once.
 	 */
 	#askQuiet(machine: WorkbenchPlacement): void {
-		const still = this.#codex.get(machine);
-		const last = lastCodexAccount(this.#limitsOf(machine));
-		if (still === undefined || last === null || !this.#inSight) return;
-		const key = accountKey(machine, last.account);
+		if (!this.#inSight || this.#askedAlone.has(machine)) return;
+		const [next] = this.#openAccounts(machine).sort((one, other) => one.due - other.due);
+		if (next === undefined) return;
 		const now = Date.now();
-		const due = Math.max(
-			still + QUIET_FOR,
-			last.at + QUIET_FOR,
-			this.#awake + SETTLES_FOR,
-			this.#left.get(key) ?? 0,
-		);
-		if (due > now) {
-			this.#plan(due - now);
+		if (next.due > now) {
+			this.#plan(next.due - now);
 			return;
 		}
-		void this.#run(key, machine, last.account).then((refused) => {
-			if (refused === null) this.#say(key, null);
+		this.#askedAlone.add(machine);
+		void this.#run(next.key, machine, next.account).then((refused) => {
+			this.#askedAlone.delete(machine);
+			if (refused === null) this.#say(next.key, null);
 			this.#askQuiet(machine);
 		});
+	}
+
+	/**
+	 * The accounts that the open Agents of `machine` use. Nothing says which those are where an Agent
+	 * has several there: it is those that had news since without being asked, and until one had, the
+	 * one that had news last.
+	 */
+	#openAccounts(machine: WorkbenchPlacement): OpenAccount[] {
+		const report = this.#limitsOf(machine)?.report;
+		const agents = this.#open.get(machine);
+		if (report === undefined || agents === undefined) return [];
+		return report.asks.flatMap((agent) => {
+			const open = agents.get(workbenchAgentLabel(agent));
+			if (open === undefined) return [];
+			const own = report.accounts.flatMap((account) => {
+				const key = accountKey(machine, account);
+				if (account.agent !== agent || this.#hidden.includes(key)) return [];
+				return { account, key, told: this.#toldAt(key) };
+			});
+			for (const { key, told } of own) {
+				if (told > Math.max(open.since, this.#answered.get(key) ?? 0)) open.used.add(key);
+			}
+			const used = own.filter(({ key }) => open.used.has(key));
+			const last = [...own].sort((one, other) => other.told - one.told).slice(0, 1);
+			return (used.length > 0 ? used : last).map(({ account, key, told }) => ({
+				account,
+				due: Math.max(
+					open.since + QUIET_FOR,
+					told + QUIET_FOR,
+					this.#awake + SETTLES_FOR,
+					this.#left.get(key) ?? 0,
+				),
+				key,
+			}));
+		});
+	}
+
+	/** When any machine last had news of the account `key`, in Unix milliseconds. */
+	#toldAt(key: string): number {
+		const times = this.#snapshot.machines.flatMap(({ machine, report }) =>
+			report.limits.flatMap(({ account, at }) => {
+				const known = report.accounts[account];
+				return known !== undefined && accountKey(machine, known) === key ? at : [];
+			}),
+		);
+		return Math.max(0, ...times);
 	}
 
 	/** Has the Agent's own command run, or waits for the run there is; null once it said something. */
@@ -184,8 +265,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		if (running !== undefined) return running;
 		const run = this.#askAgent(machine, account).then((refused) => {
 			this.#runs.delete(key);
-			const soon = refused?.reason === 'too-soon' ? refused.until : undefined;
-			this.#left.set(key, soon ?? Date.now() + (refused === null ? QUIET_FOR : LEFT_FOR));
+			if (refused === null) this.#answered.set(key, this.#toldAt(key));
+			this.#left.set(key, restsUntil(refused, Date.now()));
 			return refused;
 		});
 		this.#runs.set(key, run);
@@ -247,18 +328,9 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	}
 }
 
-/**
- * The account of Codex on a machine that was told its limits last, with that time, where its Codex
- * can be asked. The records do not say which one an open Codex uses.
- */
-function lastCodexAccount(
-	limits: MachineLimits | undefined,
-): { readonly account: LimitsAccount; readonly at: number } | null {
-	if (limits?.report.asks.includes(CODEX) !== true) return null;
-	const { accounts, limits: told } = limits.report;
-	const own = accounts.flatMap((account, place) => {
-		const times = told.filter((each) => each.account === place).map(({ at }) => at);
-		return account.agent === CODEX ? [{ account, at: Math.max(0, ...times) }] : [];
-	});
-	return own.sort((one, other) => other.at - one.at)[0] ?? null;
+/** Until when an account is not asked by itself, after its Agent was asked at `now`. */
+function restsUntil(refused: LimitsRefusal | null, now: number): number {
+	if (refused === null) return now + QUIET_FOR;
+	if (refused.reason !== 'too-soon') return now + LEFT_FOR;
+	return Math.max(now + LOOKS_APART, refused.until ?? 0);
 }
