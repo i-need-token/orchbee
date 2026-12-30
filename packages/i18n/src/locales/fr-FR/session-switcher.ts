@@ -32,8 +32,6 @@ export const frFRSessionSwitcherMessages = {
 	'session.switcher.new.label': 'Nom d’affichage (facultatif)',
 	'session.switcher.new.labelHelp': 'Affiché dans le sélecteur, dans n’importe quelle langue.',
 	'session.switcher.new.name': 'Nom',
-	'session.switcher.new.name.characters':
-		'Utilisez uniquement des lettres, des chiffres, ., _ et -.',
 	'session.switcher.new.name.dot': 'Il ne peut ni commencer ni se terminer par un point.',
 	'session.switcher.new.name.required': 'Saisissez un nom.',
 	'session.switcher.new.name.reserved': '{name} est réservé sous Windows ; choisissez-en un autre.',

@@ -193,6 +193,8 @@ pub(crate) fn row_actions(row: &Row) -> Vec<(RowAction, bool)> {
 pub(crate) struct CreateForm {
     pub(crate) name: LineEditor,
     pub(crate) label: LineEditor,
+    /// Whether the display name's field shows; until then the button that adds it has its place.
+    pub(crate) label_shown: bool,
     /// The Session whose settings and saved machines the new one copies; none takes defaults.
     pub(crate) copy: Option<String>,
     pub(crate) focus: CreateField,
@@ -255,6 +257,8 @@ pub enum Control {
     New,
     /// The entry at this index of the open actions menu or starting point list.
     Item(usize),
+    /// The New Session form's Add a Display Name.
+    AddLabel,
     /// A dialog's primary action.
     Submit,
     /// A dialog's Cancel, or a press outside the switcher.
@@ -660,8 +664,8 @@ impl Switcher {
                     form.failure = None;
                     &mut form.name
                 }
-                CreateField::Label => &mut form.label,
-                CreateField::From => return false,
+                CreateField::Label if form.label_shown => &mut form.label,
+                CreateField::Label | CreateField::From => return false,
             },
             Page::Rename { field, failure, .. } => {
                 *failure = None;
@@ -814,6 +818,7 @@ impl Switcher {
         menu.page = Page::Create(Box::new(CreateForm {
             name: LineEditor::new(String::new(), LengthLimit::Bytes(EDITOR_LIMIT)),
             label: LineEditor::new(String::new(), LengthLimit::Scalars(EDITOR_LIMIT)),
+            label_shown: false,
             copy: None,
             focus: CreateField::Name,
             touched: false,
@@ -964,6 +969,11 @@ impl Switcher {
             form.focus = fields[(at + 1) % fields.len()];
             return true;
         }
+        if form.focus == CreateField::Label && !form.label_shown {
+            return plain
+                && matches!(event.code, KeyCode::Enter | KeyCode::Space)
+                && self.show_label();
+        }
         if plain && event.code == KeyCode::Enter {
             self.submit();
             return true;
@@ -996,6 +1006,21 @@ impl Switcher {
             form.failure = None;
         }
         changed
+    }
+
+    /// Add a Display Name: its field takes the button's place, and the keyboard.
+    fn show_label(&mut self) -> bool {
+        let token = self.token();
+        let Some(menu) = &mut self.menu else {
+            return false;
+        };
+        let Page::Create(form) = &mut menu.page else {
+            return false;
+        };
+        form.label_shown = true;
+        form.focus = CreateField::Label;
+        menu.token = token;
+        true
     }
 
     fn rename_key(&mut self, event: KeyEvent) -> bool {
@@ -1131,6 +1156,7 @@ impl Switcher {
             }),
             Control::New => self.open_create(),
             Control::Item(index) => self.activate_item(index),
+            Control::AddLabel => self.show_label(),
             Control::Submit => {
                 self.submit();
                 true
