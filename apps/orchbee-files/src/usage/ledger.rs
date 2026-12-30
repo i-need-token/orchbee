@@ -333,8 +333,13 @@ impl Ledger {
             told.agent == record.agent && told.home == home && told.limits.id == limits.id
         });
         match known {
-            Some(told) if told.limits.at >= limits.at => return,
-            Some(told) => told.limits = limits,
+            Some(told) => {
+                let joined = told.limits.clone().joined(limits);
+                if told.limits == joined {
+                    return;
+                }
+                told.limits = joined;
+            }
             None => self.limits.push(Told {
                 agent: record.agent,
                 home,

@@ -327,6 +327,32 @@ fn a_codex_answer_counts_by_its_record_and_the_event_beside_it_says_the_limits()
     assert_eq!(told[0].plan.as_deref(), Some("pro"));
 }
 
+/// Codex says beside an answer what was used when it began, and many threads answer at once.
+#[test]
+fn an_answer_that_took_long_takes_back_nothing_that_was_used() {
+    let said = |minute: u64, used: u32, resets_at: u64| Limits {
+        id: "codex".to_owned(),
+        models: None,
+        plan: Some("pro".to_owned()),
+        at: minute * 60_000,
+        refused: false,
+        windows: vec![Window {
+            minutes: Some(10_080),
+            used,
+            resets_at: Some(resets_at),
+        }],
+    };
+    let end = 1_796_000_000_000;
+    let (known, late) = (said(10, 9_200, end), said(11, 5_700, end + 1_000));
+    let joined = known.clone().joined(late.clone());
+    assert_eq!((joined.at, joined.windows[0].used), (known.at, 9_200));
+    assert_eq!(late.joined(known.clone()), joined);
+    // What is said for longer was given back, and another end is that of the next window.
+    for later in [said(30, 5_700, end), said(11, 100, end + 7 * 86_400_000)] {
+        assert_eq!(known.clone().joined(later.clone()), later);
+    }
+}
+
 #[test]
 fn a_codex_branch_leaves_out_the_answers_of_the_thread_it_left() {
     let folder = Folder::new();

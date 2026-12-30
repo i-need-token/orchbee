@@ -43,6 +43,11 @@ const MAXIMUM_ENTRIES: usize = 400_000;
 
 /// The model of an answer whose record names none.
 const UNKNOWN_MODEL: &str = "unknown";
+/// How long an answer may be on its way, in milliseconds. It says how much was used when it began,
+/// and stands in a record only once it ended.
+const LATE: u64 = 10 * 60_000;
+/// How far apart the ends of the same window may be told, in milliseconds.
+const SAME_END: u64 = 10 * 60_000;
 
 /// An Agent whose records say what its answers used.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
@@ -238,6 +243,32 @@ pub struct Limits {
     pub windows: Vec<Window>,
 }
 
+impl Limits {
+    /// What is known of the allowance once `other` was said of it too: the later word counts. An
+    /// answer that took long, though, comes after others and says less than they did, and what is
+    /// used of a window does not fall until it starts again or the plan changes.
+    #[must_use]
+    pub fn joined(self, other: Self) -> Self {
+        let (before, mut last) = if self.at <= other.at {
+            (self, other)
+        } else {
+            (other, self)
+        };
+        // Some words name no plan.
+        last.plan = last.plan.or_else(|| before.plan.clone());
+        if last.plan == before.plan && last.at - before.at < LATE {
+            for window in &mut last.windows {
+                let known = before.windows.iter().find(|known| known.is(window));
+                if let Some(known) = known.filter(|known| known.used > window.used) {
+                    window.used = known.used;
+                    last.at = before.at;
+                }
+            }
+        }
+        last
+    }
+}
+
 /// A time in which an account may use so much, and which then starts again.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Window {
@@ -250,6 +281,13 @@ pub struct Window {
 }
 
 impl Window {
+    /// Whether `other` is the same window, whenever that was said.
+    fn is(&self, other: &Self) -> bool {
+        let ends = self.resets_at.zip(other.resets_at);
+        self.minutes == other.minutes
+            && ends.is_some_and(|(own, other)| own.abs_diff(other) <= SAME_END)
+    }
+
     /// `percent` in hundredths, within what a window holds.
     #[expect(
         clippy::cast_possible_truncation,

@@ -2,7 +2,10 @@
 //! to one account after another in the same folder of an Agent, and have several folders share their
 //! records, so what a conversation says of itself comes before the folder it lies in.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, HashMap},
+};
 
 use orchbee_agent_records::usage::{Limits, UsageAgent};
 use orchbee_files_protocol::{UsageAccount, UsageLimits, UsageReached, UsageWindow};
@@ -42,7 +45,7 @@ struct Account<'a> {
     /// The folder it is called by.
     home: &'a str,
     /// What its Agent was told of its allowances.
-    told: Vec<&'a Limits>,
+    told: Vec<Cow<'a, Limits>>,
     /// By how long they last, in minutes.
     used_up: BTreeMap<u32, Vec<UsedUp>>,
     /// When it was last given an answer, in Unix milliseconds.
@@ -81,7 +84,7 @@ impl<'a> Accounts<'a> {
     /// The accounts of `known`, without a ledger.
     pub(super) fn told(known: &'a [Known]) -> Self {
         let list = known.iter().map(|known| Account {
-            told: known.told.iter().collect(),
+            told: known.told.iter().map(Cow::Borrowed).collect(),
             ..Account::new(known.agent, known.key, known.name.clone(), &known.home)
         });
         Self {
@@ -243,7 +246,11 @@ impl<'a> Accounts<'a> {
             name: account.name.clone(),
             home: account.home.to_owned(),
             used: 0,
-            told: account.told.iter().copied().cloned().collect(),
+            told: account
+                .told
+                .iter()
+                .map(|told| Limits::clone(told))
+                .collect(),
             whole: 0,
         });
         let mut known: Vec<Known> = known.collect();
@@ -283,14 +290,14 @@ impl<'a> Account<'a> {
         }
     }
 
-    /// Takes the word `limits` about an allowance, unless a later one is known.
+    /// Takes the word `limits` about an allowance.
     fn tell(&mut self, limits: &'a Limits) {
         let mut told = self.told.iter_mut();
         let known = told.find(|told| told.id == limits.id);
         match known {
-            Some(told) if told.at >= limits.at => {}
-            Some(told) => *told = limits,
-            None => self.told.push(limits),
+            Some(told) if **told == *limits => {}
+            Some(told) => *told = Cow::Owned(Limits::clone(told).joined(limits.clone())),
+            None => self.told.push(Cow::Borrowed(limits)),
         }
     }
 
@@ -304,7 +311,7 @@ impl<'a> Account<'a> {
             return limits.collect();
         };
         // What was said of an earlier plan holds no longer.
-        let holds = |told: &&&Limits| told.plan.is_none() || told.plan == newest.plan;
+        let holds = |told: &&Cow<'_, Limits>| told.plan.is_none() || told.plan == newest.plan;
         let limits = self.told.iter().filter(holds).map(|told| {
             let windows = told.windows.iter().map(|window| UsageWindow {
                 minutes: window.minutes,

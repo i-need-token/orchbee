@@ -191,8 +191,11 @@ turn of an Agent, so the answer comes from the ends of the records Codex wrote l
 Code handed over, and from `limits-1`, a small file beside the ledger with the names of the accounts
 and the last word about each allowance. Every finished look at all records renews that file, and a report takes from it what
 was heard since. The later word counts, and Codex repeats with every event what a thread was told
-last, so there a word is as old as the first time its thread said it. A window that started again
-since is left out: how much of it is used nobody said.
+last, so there a word is as old as the first time its thread said it. An answer says how much was used
+when it began: beside many others, one that took long ends last and says less than is known. So for
+ten minutes a lower share of the same window does not count; in one account's records it had once
+taken back 35 points. A window that started again since is left out: how much of it is used nobody
+said.
 
 **A press has the Agent ask.** Claude Code and Antigravity each have a command that asks their
 provider how much the account may still use, the limits of single models included. A person's press

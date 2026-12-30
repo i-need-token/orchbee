@@ -83,19 +83,21 @@ impl Known {
             }
     }
 
-    /// Takes a word about an allowance, unless a later one is known. Answers whether it is news.
+    /// Takes a word about an allowance. Answers whether it is news.
     fn hear(&mut self, limits: Limits) -> bool {
         if limits.at < self.whole {
             return false;
         }
         let mut told = self.told.iter_mut();
         let known = told.find(|told| told.id == limits.id);
-        match known {
-            Some(told) if told.at >= limits.at => return false,
-            Some(told) => *told = limits,
-            None => self.told.push(limits),
-        }
-        true
+        let Some(told) = known else {
+            self.told.push(limits);
+            return true;
+        };
+        let joined = told.clone().joined(limits);
+        let news = *told != joined;
+        *told = joined;
+        news
     }
 
     /// Notes that its provider told all there is at `at`.
