@@ -15,6 +15,10 @@ use crate::{
     workbench_client::TailPresentation,
 };
 
+/// Kitty's Unicode placeholder. A cell that begins with it stands for a piece of an image, which the
+/// Host projects as a placement of its own; the character is an address, not text to draw.
+const IMAGE_PLACEHOLDER: char = '\u{10eeee}';
+
 /// Where the input caret is on screen, and whether its owner shows a cursor there. A program that
 /// hides its terminal's cursor to draw its own still leaves that cursor at its input, so a hidden
 /// caret keeps the host's hidden cursor on its cell for the host's input method, as tmux keeps it.
@@ -187,7 +191,7 @@ pub(super) fn render_rows_at(
                 }
                 continue;
             }
-            if cell.width == 3 || cell.text.is_empty() {
+            if cell.width == 3 || cell.text.is_empty() || cell.text.starts_with(IMAGE_PLACEHOLDER) {
                 output.set_symbol(" ");
                 continue;
             }

@@ -115,6 +115,7 @@ import {
 	type TerminalOptionAsAltMode,
 } from '../input-configuration';
 import { DEFAULT_TERMINAL_INTERACTION_CONFIGURATION } from '../interaction-configuration';
+import { shownText } from '../kitty-image-placeholders';
 import {
 	type RendererFrameTelemetry,
 	type RendererHealthEvent,
@@ -8954,7 +8955,9 @@ export class ProjectedTerminal {
 		}
 		if (this.#selection.state === 'active' && this.#selection.preview) {
 			const selectedText = this.#options.labels.selectedText;
-			if (selectedText !== undefined) descriptions.push(selectedText(this.#selection.preview));
+			if (selectedText !== undefined) {
+				descriptions.push(selectedText(shownText(this.#selection.preview)));
+			}
 		}
 		setAttributeIfChanged(root, 'aria-description', descriptions.join(' '));
 	}

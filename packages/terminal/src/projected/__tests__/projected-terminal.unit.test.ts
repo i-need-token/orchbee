@@ -8691,12 +8691,13 @@ describe('ProjectedTerminal', () => {
 		terminal.notifySelectionChanged({
 			attachmentId,
 			end: { column: 0, row: CanonicalUint64TextSchema.parse('1') },
-			preview: 'chosen',
+			// A piece of a Kitty image in it is read as a space.
+			preview: 'chosen\u{10EEEE}\u0305\u030Dtext',
 			rectangle: false,
 			start: { column: 0, row: CanonicalUint64TextSchema.parse('1') },
 			state: 'active',
 		});
-		expect(accessibilityRoot?.attributes.get('aria-description')).toBe('selected chosen');
+		expect(accessibilityRoot?.attributes.get('aria-description')).toBe('selected chosen text');
 		terminal.dispose();
 	});
 

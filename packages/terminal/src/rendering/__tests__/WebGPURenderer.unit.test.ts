@@ -1537,6 +1537,57 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 
+	it.each(['webgpu', 'canvas2d'] as const)(
+		'draws no glyph for a Kitty image placeholder through %s',
+		async (backend) => {
+			vi.stubGlobal('window', { devicePixelRatio: 1 });
+			const fillText = vi.fn<CanvasRenderingContext2D['fillText']>();
+			vi.stubGlobal('document', { createElement: () => createCanvas(undefined, {}, fillText) });
+			vi.stubGlobal('GPUTextureUsage', GPU_TEXTURE_USAGE);
+			vi.stubGlobal('GPUBufferUsage', { UNIFORM: 1, COPY_DST: 2, VERTEX: 4 });
+			const { device } = createSubmittingDevice();
+			vi.stubGlobal(
+				'navigator',
+				backend === 'canvas2d'
+					? {}
+					: {
+							gpu: {
+								requestAdapter: async () =>
+									({ requestDevice: async () => device }) as unknown as GPUAdapter,
+								getPreferredCanvasFormat: () => 'bgra8unorm',
+							},
+						},
+			);
+			const context = {
+				configure: vi.fn<(configuration: GPUCanvasConfiguration) => void>(),
+				getCurrentTexture: () => ({ createView: () => ({}) }),
+			} as unknown as GPUCanvasContext;
+			const renderer = new WebGPURenderer(
+				backend === 'canvas2d'
+					? createCanvas(undefined, {}, fillText)
+					: createWebGPUCanvas(context),
+			);
+			await expect(renderer.initGPU()).resolves.toBe(backend === 'webgpu');
+			const source = createPackedGraphemeSource(
+				[
+					{ text: 'A', width: 1 },
+					{ text: '\u{10EEEE}\u0305\u0305', width: 1 },
+					{ text: '\u{10EEEE}', width: 1 },
+					{ text: 'B', width: 1 },
+				],
+				{ cursor: { column: 1, visible: true } },
+			);
+
+			renderer.renderPacked(source);
+
+			const drawn = fillText.mock.calls.map(([text]) => text).join('');
+			expect(drawn).toContain('A');
+			expect(drawn).toContain('B');
+			expect(drawn).not.toContain('\u{10EEEE}');
+			renderer.dispose();
+		},
+	);
+
 	it('remeasures and fully repaints Canvas geometry at a fractional device-pixel ratio', async () => {
 		vi.stubGlobal('window', {
 			devicePixelRatio: 2,

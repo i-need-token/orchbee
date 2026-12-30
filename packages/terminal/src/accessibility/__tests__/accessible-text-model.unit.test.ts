@@ -45,6 +45,13 @@ describe('AccessibleTextModel', () => {
 		).toEqual({ start: 1, end: 7 });
 	});
 
+	it('reads a piece of a Kitty image as an empty cell', () => {
+		const piece = { text: '\u{10EEEE}\u0305\u030D', width: 1 };
+		const row = buildAccessibleRow([piece, { text: 'A', width: 1 }, piece], 3);
+		expect(row.text).toBe(' A');
+		expect(buildAccessibleRow([piece, piece], 2)).toEqual(buildAccessibleRow([], 2));
+	});
+
 	it('converts an exclusive DOM range without splitting a wide grapheme', () => {
 		const row = buildAccessibleRow(
 			[

@@ -593,6 +593,44 @@ fn default_markers_follow_the_theme_without_recoloring_explicit_cells()
     Ok(())
 }
 
+/// An image below the text shows in full only through a blank cell.
+#[test]
+fn a_kitty_image_placeholder_paints_a_blank_that_keeps_its_background() {
+    let mut frame = orchbee_terminal_protocol::decode_terminal_text_frame(include_bytes!(
+        "../../../../../schemas/terminal/v1/fixtures/terminal-frame.bin"
+    ))
+    .unwrap();
+    let mut style = frame.rows[0].cells[0].style;
+    style.background = 0x112233;
+    frame.rows = vec![TerminalTextRow {
+        index: 0,
+        flags: 0,
+        prompt_class: 0,
+        cells: ["A", "\u{10eeee}\u{305}\u{305}", "\u{10eeee}", "B"]
+            .map(|text| orchbee_terminal_protocol::TerminalTextCell {
+                text: text.into(),
+                width: 0,
+                style,
+            })
+            .into(),
+    }];
+    let mut terminal = Terminal::new(TestBackend::new(4, 1)).unwrap();
+    terminal
+        .draw(|surface| {
+            render(
+                surface,
+                surface.area(),
+                &frame,
+                false,
+                &Theme::terminal_native(),
+            )
+        })
+        .unwrap();
+    let painted = terminal.backend().buffer();
+    assert_eq!(row_text(painted, 0), "A  B");
+    assert_eq!(painted[(1, 0)].bg, painted[(0, 0)].bg);
+}
+
 #[test]
 fn renders_unicode_width_styles_and_cursor_without_emitting_control_text()
 -> Result<(), Box<dyn std::error::Error>> {

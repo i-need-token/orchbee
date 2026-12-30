@@ -54,6 +54,7 @@ import {
 } from '../surface-size';
 import { buildTextShapingPlan, type TextShapingPlan } from '../buildTextShapingPlan';
 import { isBlankCellText } from '../isBlankCellText';
+import { shownCellText } from '../kitty-image-placeholders';
 import {
 	normalizeTerminalPresentationConfiguration,
 	presentationConfigurationFromRendererOptions,
@@ -1927,7 +1928,9 @@ export class WebGPURenderer {
 		preeditLayout: PreeditLayout | null,
 		maximumRunColumns?: number,
 	): PackedRowTextShaping & { readonly codepoints: Uint32Array } {
-		const texts = Array.from({ length: columns }, (_, column) => row.grapheme(column));
+		const texts = Array.from({ length: columns }, (_, column) =>
+			shownCellText(row.grapheme(column)),
+		);
 		const codepoints = Uint32Array.from(texts, (text) => text.codePointAt(0) ?? 0);
 		const cursorPresentation = resolvePackedCursorPresentation(cursor, row.widths);
 		const preeditRow = preeditLayoutRow(preeditLayout, rowIndex);
