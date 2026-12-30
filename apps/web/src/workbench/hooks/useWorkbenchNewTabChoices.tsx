@@ -121,14 +121,14 @@ interface UseWorkbenchNewTabChoicesOptions {
 
 /**
  * The New Tab button's menu, by the kind of Tab it starts: every saved launch profile, the default
- * first and marked Default, then, while the Session can start an Agent, an Agents row whose submenu
- * searches every installed Agent by product name, the Recent then Installed rows of Start Agent. A
- * profile starts one Tab with it and never changes the default; an Agent starts in a new Tab without
- * a question. Where this window opens pages, New Web Page follows in a section of its own, which goes
- * on with New File where the window has file views and ends with Git Graph where the Session draws
- * graphs. Without a Workspace there is nowhere to put that Tab, so the button offers no menu. Where the
- * new terminal runs on another machine than this computer, the list holds only that machine's System
- * shell.
+ * first and marked Default, then, while the Session can start an Agent, every installed Agent by
+ * product name under an Agents heading, the Recent then Installed rows of Start Agent; more than a few
+ * stand behind one Agents row instead, whose submenu searches them. A profile starts one Tab with it
+ * and never changes the default; an Agent starts in a new Tab without a question. Where this window
+ * opens pages, New Web Page follows in a section of its own, which goes on with New File where the
+ * window has file views and ends with Git Graph where the Session draws graphs. Without a Workspace
+ * there is nowhere to put that Tab, so the button offers no menu. Where the new terminal runs on
+ * another machine than this computer, the list holds only that machine's System shell.
  */
 export function useWorkbenchNewTabChoices({
 	agentCatalog,
@@ -346,6 +346,9 @@ interface NewTabChoiceStarts {
 	readonly chooseProfile: (profile: UserLaunchProfile) => void;
 }
 
+/** The most Agents the New Tab menu lists itself; more stand in a submenu of their own. */
+const MAXIMUM_LISTED_AGENTS = 5;
+
 /**
  * The New Tab menu's sections, each choice starting what one of `starts` starts. On another machine
  * the only choice is that machine's System shell, its default there.
@@ -389,11 +392,12 @@ function buildNewTabSections(
 	);
 	const sections: TabStripNewTabSection[] = [{ choices: profileChoices, id: 'profiles' }];
 	if (agents?.startable !== true) return sections;
+	const choices = agentChoices(agents, markPrefix, chooseAgent);
 	sections.push({
-		choices: agentChoices(agents, markPrefix, chooseAgent),
+		choices,
 		id: 'agents',
 		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
-		submenuIcon: 'agent',
+		...(choices.length > MAXIMUM_LISTED_AGENTS ? { submenuIcon: 'agent' } : {}),
 	});
 	return sections;
 }
