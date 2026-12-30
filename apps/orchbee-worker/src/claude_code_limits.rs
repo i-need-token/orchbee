@@ -4,7 +4,7 @@
 //! Claude Code loads the plugins in the folders `CLAUDE_CODE_PLUGIN_DIRS` names, for one process
 //! alone. A terminal starts with the folder of Orchbee's own plugin (`claude-code-limits/`) in front
 //! of those the person names themselves, and nothing is written into the settings of Claude Code. The
-//! plugin writes one file for each configuration folder, which `orchbee-files` reads.
+//! plugin writes one file for each configuration folder and model, which `orchbee-files` reads.
 //!
 //! An organization that manages Claude Code can forbid such folders, and then Claude Code does not
 //! start with one. So the folder is named nowhere on a machine that has any settings of an
