@@ -52,12 +52,22 @@ pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     run_tables::reads(provider) || session_stores::reads(provider)
 }
 
+/// Whether `provider` has a session store this build reads.
+pub(super) fn stores(provider: AgentResumeProvider) -> bool {
+    session_stores::reads(provider)
+}
+
 /// The entry each probe's own files give, if any: its run table's, else its session store's sole
 /// session while its directory is its own.
 pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
-    let Some(home) = std::env::home_dir() else {
-        return Vec::new();
-    };
+    std::env::home_dir().map_or_else(Vec::new, |home| read_in(&home, probes))
+}
+
+/// [`read`], with the Agents' files under the home folder `home`.
+pub(in crate::session_coordinator) fn read_in(
+    home: &Path,
+    probes: &[RunProbe],
+) -> Vec<ProcessSourceEntry> {
     probes
         .iter()
         .filter_map(|probe| {
@@ -66,7 +76,7 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
                 session,
                 kind,
             };
-            if let Some(session) = run_tables::read(&home, probe) {
+            if let Some(session) = run_tables::read(home, probe) {
                 return Some(entry(ProcessSourceKind::RunTable, session));
             }
             let directory = probe
@@ -74,8 +84,17 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
                 .as_deref()
                 .filter(|_| !probe.shared_directory)?;
             let started = unix_milliseconds(probe.anchor.created)?;
-            session_stores::read(&home, probe.provider, directory, started)
-                .map(|session| entry(ProcessSourceKind::SessionStore, session))
+            let sole = |left| session_stores::read(home, probe.provider, directory, started, left);
+            // What another run there may have written is not this run's, and what this one wrote until
+            // then is its own only where it was known in it.
+            match probe.neighbour_left {
+                None => sole(None),
+                left => sole(left).or_else(|| {
+                    sole(None)
+                        .filter(|session| probe.known.as_deref() == Some(session.session_id()))
+                }),
+            }
+            .map(|session| entry(ProcessSourceKind::SessionStore, session))
         })
         .collect()
 }

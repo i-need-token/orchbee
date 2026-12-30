@@ -281,6 +281,7 @@ impl LocalTerminalService {
         let worker = placement(Some(handle)).ok_or_else(|| io::Error::other("invalid Worker"))?;
         let recognitions = kept.map_or(&[][..], |record| record.agents.as_slice());
         let starts = kept.map_or(&[][..], |record| record.starts.as_slice());
+        let conversations = kept.map_or(&[][..], |record| record.conversations.as_slice());
         let owner = WorkerId::parse(&format!(
             "{:032x}",
             u128::from_be_bytes(worker.worker_id.as_bytes())
@@ -433,6 +434,7 @@ impl LocalTerminalService {
         // The Agents its writer recognised keep their recognition here while each runs on.
         coordinator.carry_agent_recognitions(recognitions);
         coordinator.carry_agent_starts(starts);
+        coordinator.carry_opened_conversations(conversations);
         reach_to_reopen(coordinator, &registry, &mut nodes)?;
         Ok((
             service,

@@ -14,6 +14,8 @@ pub(super) struct Observation {
     lifecycle: Option<(u64, bool)>,
     /// The Host's latest shell-echoed command from the newest accepted frame.
     command: Option<orchbee_terminal_protocol::TerminalObservedCommand>,
+    /// When the sample that read that frame began.
+    command_read: Option<Instant>,
 }
 pub(super) type Observations = BTreeMap<(String, String), Observation>;
 
@@ -118,10 +120,10 @@ impl SessionCoordinator {
                 );
             }
         }
-        let retained_command = if frame.is_some() {
-            command
+        let (retained_command, command_read) = if frame.is_some() {
+            (command, Some(started))
         } else {
-            prior.and_then(|prior| prior.command)
+            prior.map_or((None, None), |prior| (prior.command, prior.command_read))
         };
         let retained_frame = frame.or_else(|| prior.and_then(|prior| prior.frame));
         let retained_lifecycle = lifecycle.or_else(|| prior.and_then(|prior| prior.lifecycle));
@@ -133,6 +135,7 @@ impl SessionCoordinator {
                 frame: retained_frame,
                 lifecycle: retained_lifecycle,
                 command: retained_command,
+                command_read,
             },
         );
         true
@@ -156,6 +159,19 @@ impl SessionCoordinator {
         self.terminal_observations
             .values()
             .find(|observed| observed.physical == *physical)
+            .and_then(|observed| observed.command)
+    }
+    /// The same command where the sample that began at `started` read the frame that names it, so
+    /// that it is as fresh as that sample's processes.
+    pub(super) fn latest_command_read_at(
+        &self,
+        physical: &orchbee_server::TerminalAgentBinding,
+        started: Instant,
+    ) -> Option<orchbee_terminal_protocol::TerminalObservedCommand> {
+        self.terminal_observations
+            .values()
+            .find(|observed| observed.physical == *physical)
+            .filter(|observed| observed.command_read == Some(started))
             .and_then(|observed| observed.command)
     }
     /// The latest shell-echoed command per current Host Terminal, for launch receipts.

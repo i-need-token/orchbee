@@ -45,6 +45,12 @@ impl AgentStartLaunch {
             choices.conversation_id.as_deref()?,
         )
     }
+
+    /// The conversation its command opens, new or earlier, where the arguments name one: once an
+    /// Agent writes its title over them, nothing else names it.
+    pub(crate) fn opens(&self) -> Option<RetainedAgentSession> {
+        super::agent_resume::opened_by(self.provider.agent().id(), self.command.arguments())
+    }
 }
 
 /// The start `selector` named, as the launch `command` attached it; nothing when the creation

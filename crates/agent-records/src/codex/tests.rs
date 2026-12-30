@@ -117,7 +117,7 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     let record = home.record("2026-11-30", MINE, &mine, -DAY);
     let mut headers = Headers::default();
     let mut shown = |run: &Run<'_>| current(&home.path, run, &mut headers).map(|(_, path)| path);
-    let resumable = || stored_sessions(&home.path, "/work", home.started);
+    let resumable = || stored_sessions(&home.path, "/work", home.started, None);
 
     let run = home.run(&[]);
     assert_eq!(shown(&run), Err(Unnamed::NotStarted));
@@ -140,6 +140,36 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     let taken_back = home.record("2026-12-18", TAKEN_BACK, &mine, 60);
     assert_eq!(shown(&run), Ok(taken_back));
     assert_eq!(resumable(), [MINE, MINE]);
+}
+
+/// Codex closes the thread of a run that left a minute later. Until then its lock looks like that of
+/// the run that stays, whose own thread stands however long ago it was written.
+#[test]
+fn a_thread_a_run_left_behind_is_not_that_of_the_run_that_stays() {
+    // Both runs started 400 seconds ago, so the times that follow lie in the past.
+    let mut home = Home::new();
+    home.started -= 4_000_000;
+    let resumable = |left: i64| {
+        let left = home.started.strict_add_signed(left * 1_000);
+        stored_sessions(&home.path, "/work", home.started, Some(left))
+    };
+    home.record("2026-11-30", MINE, &line(MINE, "user", MINE), 20);
+    // An older Codex makes no locks, and nothing goes on once its run left.
+    assert_eq!(resumable(10), [MINE]);
+    assert!(resumable(30).is_empty());
+    // The one that stays has no conversation yet, or shows none open any more.
+    let mine = home.open(MINE, 10);
+    assert!(resumable(390).is_empty(), "either may show it");
+    home.close(MINE, mine);
+    assert!(resumable(10).is_empty(), "closed since");
+    // Its own stands beyond that minute, and counts at once where it was opened after the other left.
+    home.record("2026-12-17", NEXT, &line(NEXT, "user", NEXT), 25);
+    let next = home.open(NEXT, 22);
+    assert_eq!(resumable(30), [NEXT]);
+    assert!(resumable(390).is_empty(), "either may show it");
+    home.close(NEXT, next);
+    let _next = home.open(NEXT, 395);
+    assert_eq!(resumable(390), [NEXT]);
 }
 
 #[test]

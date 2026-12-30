@@ -3,9 +3,10 @@
 Status: implemented for managed Sessions on Windows, macOS and Linux: the
 `terminal.restore_after_restart` setting, the retained format, capture, delivery after a restart at a prompt the Host confirms, the
 one-shot notice when a resume is given up, carry-forward of a delivered reference, the run's own
-[carried options](#carried-options), and three [process sources](#process-source) that need no
+[carried options](#carried-options), and four [process sources](#process-source) that need no
 hook: an Agent's own run table, the conversation id bound on the Agent process's own command line,
-and the one session an Agent's store holds for the run's directory.
+the conversation the line the Server started the Agent with opened, and the one session an Agent's
+store holds for the run's directory.
 
 Since the user-facing Agent integration was removed, a hook candidate comes only from an
 integration a user enabled in an earlier version, and never on Windows, which withdrew the
@@ -186,6 +187,11 @@ Not in the table:
 - The Session coordinator owns carried references: each delivered reference, with the exact
   Terminal generation its delivery reached, the tokens it typed and, once bound, its run anchor.
   They live only in memory, for one Server lifetime.
+- It also owns [opened conversations](#opened-line): at most one per terminal, with the line that
+  opens it and, once bound, the process it is held for. A successor gets that process and a digest
+  of the conversation through the [binding record](workbench-checkpoint.md#binding-record).
+- It also keeps, in memory alone, the conversation each run was last known in and when a run of each
+  Agent last left a folder, for the [session store](#session-store) source.
 - A `ProcessSourceEntry` is the session one exact run, its pid and creation time, holds as its
   Agent's run table or session store names it, with the source that named it. It is read just
   before one capture and lives only for that capture.
@@ -224,10 +230,11 @@ steps decide.
    is a valid id. Two or more give none.
 5. **Process source.** When no candidate remains, whether none was supplied or steps 2 and 3
    refuted all, the generation's published run decides through its own process while the
-   generation's identity is `Agent` of that run's provider: the run table entry read for that exact
-   run, else the one conversation id bound on that run's own command line, else the sole session
-   its Agent's store holds for the run's directory since the run started, gives the reference
-   ([process source](#process-source)). Otherwise none.
+   generation's identity is `Agent` of that run's provider, or `Unknown` with
+   `command-line-unreadable`: the run table entry read for that exact run, else the one conversation
+   id bound on that run's own command line, else, for a run whose command line was never read, the
+   conversation the Server's own line opened for it, else the sole session its Agent's store holds
+   for the run's directory since the run started, gives the reference ([process source](#process-source)). Otherwise none.
 6. **Excluded sources.** Explicit Panel Agent reports, other report sources, process names alone,
    screen and scrollback content, a directory's most recent session among several and any reported
    command text never grant a reference.
@@ -244,6 +251,16 @@ references still carry over. Capture then writes, per member Presentation in cap
 live reference, else its pending one, beside a directory row; the first Presentation keeps a shared
 `(provider, sessionId)`.
 
+A Server that takes a Session over resumes nothing in the terminals it adopts, so the reference the
+checkpoint left for one is pending only until the terminal's samples settle: until a run is
+published there, none runs there, or the process the replaced Server recognised as the Agent is
+gone. From then on the rule above decides alone, for every provider, and no later capture carries a
+conversation whose Agent left. Where the published run is that very process, its reference stays
+known for it: the [session store](#session-store) may name it again, and for a provider without a
+process source, whose hook tells a new Server nothing before its next report, it stays the run's
+reference until a hook session does or the run ends. A resume that the replaced Server had not typed
+yet is dropped the same way.
+
 Capture uses the existing triggers: the background saver after a layout change or every 30 seconds,
 and the fresh final capture at clean stop. An Agent started less than 30 seconds before a crash may
 be missed.
@@ -256,14 +273,22 @@ process, in this order:
 1. its Agent's [run table](#run-table) entry;
 2. the conversation id bound on its own [command line](#command-line), for every provider in the
    table;
-3. the sole session its Agent's [session store](#session-store) holds for the run's directory.
+3. where that command line was never read, the conversation the [line](#opened-line) the Server
+   started the run with opened;
+4. the sole session its Agent's [session store](#session-store) holds for the run's directory.
 
 The run table wins because it follows the conversation the process holds now, while the command
 line names the one the process started in. The session store matches by directory and time rather
-than by process, so it is the weakest and decides only when neither names a session. Each admits
+than by process, so it is the weakest and decides only when no other names a session. Each admits
 only the published run, its pid and creation time, while the generation's identity is `Agent` of
-that run's provider. The order is decided in one place, `select` in the Session coordinator's
-`agent_resume` module.
+that run's provider, or `Unknown` only because a command line cannot be read: the run was published
+as its provider's, and only the command line needs the arguments. The order is decided in one
+place, `select` in the Session coordinator's `agent_resume` module.
+
+Pi, Kimi Code and MiniMax Code set their process title. On macOS and Linux a title overwrites the
+arguments, so the command line of such a run reads as that one word: its identity stays `Unknown`
+with `command-line-unreadable`, and nothing tells its options or its mode. On Windows the command
+line stays readable.
 
 #### Coverage
 
@@ -272,6 +297,7 @@ that run's provider. The order is decided in one place, `select` in the Session 
 | Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
 | Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                                                                |
 | Command line  | every provider in the [table](#rows)                                                                                                                  |
+| Opened line   | every provider in the [table](#rows), for a run whose command line cannot be read                                                                     |
 
 Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
@@ -285,14 +311,14 @@ run `CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the 
 `CLAUDE_CONFIG_DIR` names, in `~/.claude` and in each `~/.claude-*` folder, and its transcript in
 the directory that holds the entry. The Server never reads another process's environment. Before
 each capture the Server lists, under the coordinator
-lock, the published runs whose identity is `Agent` of a covered provider, each with its processes
-and directory from the latest sample and whether another published run of that provider shares the
-directory, then reads their files with no lock held. Every read is bounded: at most 4,096 entries
-per listing or open files per process, a whole JSON file within 1 MiB and a header line within
-256 KiB, and anything missing, unreadable, oversized, malformed or ambiguous is no entry, never an
-error. The capture admits an entry only while the generation still publishes that exact run, so a
-run that changed in between gains nothing. Restore never reads these files, and the entries are
-kept only for that capture.
+lock, the published runs whose identity the process source admits and whose provider is covered,
+each with its processes and directory from the latest sample and whether another published run of
+that provider, of any identity, shares the directory, then reads their files with no lock held.
+Every read is bounded: at most 4,096 entries per listing or open files per process, a whole JSON
+file within 1 MiB and a header line within 256 KiB, and anything missing, unreadable, oversized,
+malformed or ambiguous is no entry, never an error. The capture admits an entry only while the
+generation still publishes that exact run, so a run that changed in between gains nothing. Restore
+never reads these files, and the entries are kept only for that capture.
 
 #### Run table
 
@@ -375,7 +401,21 @@ another conversation (`/clear`, `/resume`, `/branch`), and later captures follow
 Agents without a run table file each session in a store. The run's session is the one session the
 store holds for the run's directory written since the run started, with one second of slack for
 Agents that write whole seconds. None, or two or more, give nothing, and so does a directory that
-another published run of the same provider shares, since its sessions could be either run's. Only
+another published run of the same provider shares, since its sessions could be either run's. Once
+that run left, seen gone by a sample or closed with its terminal, what it wrote still looks like the
+other's, so from then on a session counts only when it was written since. The same holds for a run a
+takeover found, which may have had such a neighbour before the Server watched. One written earlier
+counts only where the run was known in it, by an earlier capture or by the reference the checkpoint
+left for that process. So the one that stays is resumed only once it wrote again. Two stores differ:
+
+- Codex shows which threads are open. Its background server closes the thread of a run that left a
+  minute later, so a thread counts whose lock was made after that run left, or still stands once
+  that minute is over, however long ago it was written; one without a lock counts only when it was
+  written after that minute, or, where Codex keeps no locks, since that run left.
+- OpenCode keeps one file for all its runs, which tells no writer, so nothing of it is withheld: one
+  that has no conversation yet may be given the tab another one left in the folder.
+
+A run that no sample published, as one that ended within a second, is not seen as a neighbour. Only
 folders and files written since the run started are read, so a session reopened inside the Agent
 from an older folder is not seen. Codex is the exception: its locks name the threads open now and
 since when, so a thread opened since the run started counts wherever its record lies, found by the
@@ -444,11 +484,11 @@ another conversation than any bound id.
   `codex resume <id>` gives that id. An Agent start gives Grok, Gemini, Qwen Code, Copilot and Pi a
   fresh `--session-id <uuid>` unless the caller's arguments already choose a conversation
   ([Windows Agent start](../../orchbee/docs/windows-agent-start.md#launch-time-conversation-ids)),
-  so those runs carry an id from their first sample; Orchbee stores it nowhere else. An Agent that
-  starts as a new Tab's or split's first command gets the same id from the Server, which composes
-  the arguments from the shared startable Agent catalog; its process tree and command line are a
-  typed start's, so every source reads it the same way. Claude Code starts without one, because its
-  run table follows the conversation it holds.
+  so those runs carry an id from their first sample. An Agent that starts as a new Tab's or split's
+  first command gets the same id from the Server, which composes the arguments from the shared
+  startable Agent catalog; its process tree and command line are a typed start's, so every source
+  reads it the same way. Claude Code starts without one, because its run table follows the
+  conversation it holds.
 - **Optional values.** An option whose value is optional and written with a space, such as
   `grok --resume <id>`, leaves the id where the provider's mode grammar reads a positional
   argument. Grok, Qoder, Kimi, Droid and Copilot classify that as unclassified, so identity stays
@@ -466,6 +506,43 @@ another conversation than any bound id.
   which still exists: stale, never a prompt. Orchbee does not detect the switch.
 - **Platform.** The Hosts report command lines as their system keeps them, and identity splits each
   by the rules of the Host that wrote it, whichever computer reads it.
+
+#### Opened line
+
+The Server composes the line of a start in a new Tab, split or Worktree, of a start a Client asks it
+to type into a running terminal, and of a resume it delivers. A line that binds one conversation, by
+the rules of the [command line](#command-line), is kept with that conversation for the terminal's
+exact Host incarnation, and given to one process:
+
+- **Binding.** The conversation goes to the published run of its provider in a sample whose own
+  frame names that line as the shell's latest command, still open. A typed line carries its run
+  token. A new shell's first command is the first one the shell marks, taken only while no Client
+  input has reached the terminal, since a later mark could be a line the person typed. A run seen
+  while another command is the latest one, or after the line ended, drops the conversation. Process
+  creation times decide nothing here, because Linux counts them in clock ticks, too coarse to order
+  a start and its command.
+- **End.** It drops with the first sample that misses that process or publishes another run, a
+  hand-off included. An Agent the person starts there afterwards therefore never inherits it.
+- **Another Server.** `extensions.conversations` of the
+  [binding record](workbench-checkpoint.md#binding-record) names each bound process and the SHA-256
+  digest of its conversation. The id stays in the checkpoint, whose reference an adopting Server
+  keeps pending; the first sample there that shows that process and a reference with that digest
+  takes the reference for the process, and one that misses the process drops both. A reference
+  another Agent of the terminal left, which an older checkpoint may still hold, has another digest,
+  and the first sample that shows the process drops it.
+- **Limits.** [Carried options](#carried-options) come from the command line alone, and of its own
+  line the Server keeps the conversation only, so a resumed Pi starts without the `--model` or other
+  options it had. A line a Client composes itself, as the TUI and `orchbee agent start` do for a
+  terminal that already runs, and one the person types are not known to the Server, and cmd marks no
+  command. A new terminal's line is not known either where the person typed there before the Server
+  read the shell's first mark. Such a run is left to the run table and the session store, so of
+  several Pi started that way in one folder none resumes: nothing tells their sessions apart, and
+  none is guessed. As with the command line, a conversation the person switched to inside the Agent
+  is not seen.
+- **One-shot runs.** Without arguments to read, a `pi -p` looks the same as an interactive Pi. One
+  that runs while the last checkpoint is written is captured as such, so after the restart its
+  terminal may open its conversation in an interactive Pi. It is that run's own conversation, and
+  nothing is sent in it.
 
 ### Conversation records
 
@@ -487,7 +564,8 @@ conversation as the person started it: `claude --model sonnet` resumes as
 `claude --resume=<id> --model sonnet`. They come from the arguments the
 [command-line](#command-line) source reads, through the provider's mode grammar, whichever source
 named the session, and only while the run's provider is the reference's. They are typed after the
-resume tokens.
+resume tokens. A run whose command line cannot be read has none, except those the line that resumed
+it already carried.
 
 - **Kept.** The grammar's options with their values, its optional-value options and its flags. An
   alias or function that adds options, such as one expanding `cc` to `claude --model opus`, leaves
@@ -526,9 +604,12 @@ keeps it safe without a per-provider flag.
      of its provider, is written as the live reference.
   3. Otherwise a bound reference is dropped. An unbound reference is kept for its first run but
      never written, so a resume that fails fast is never typed again.
+
 - **Other drops.** A binding or generation change, or the Presentation going away, drops it. With
   the setting off it is not written. The creation time defeats process id reuse, and a run that
-  hands off to a new anchor no longer matches, so its reference drops.
+  hands off to a new anchor no longer matches, so its reference drops. A run whose arguments cannot
+  be read never binds, so its reference drops too, and the [opened line](#opened-line) keeps the
+  conversation for it instead.
 
 One pure decision, `carried_outcome`, gives each moment's `Bind`, `Write`, `Keep` or `Drop`.
 
@@ -754,8 +835,11 @@ installs its configuration reads as off. The
 - A live reference comes only from the capture rule, or from a delivered reference bound to the
   live process its delivery started. The capture rule's process source admits only the run table
   entry of the published run's exact process or one it started, the one conversation id bound on
-  that run's command line, or the sole session its Agent's store holds for the run's directory
-  since the run started.
+  that run's command line, the conversation opened by the line the shell still ran when that process
+  was seen, or the sole session its Agent's store holds for the run's directory since the run
+  started and, OpenCode's aside, no other run of that Agent may have written.
+- A reference a takeover found in the checkpoint outlives neither the first settled sample of its
+  terminal, unless the process it was kept for still runs, nor that process.
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
   Terminal generation are unchanged, no Client input reached that terminal, no command was
@@ -766,9 +850,9 @@ installs its configuration reads as off. The
   returned reference cost none. The notice names the provider and the reason, never the session.
 - Native session ids never reach logs or notices, and no Client but one that asks for the
   Presentation's conversation, whose ID the answer names. They live only in the private
-  checkpoint store and in the line typed into the user's own Panel. Each attempt writes one
-  diagnostic line, `component=agent-resume outcome=sent|skipped:<reason>|kept:<reason>`, with no
-  id.
+  checkpoint store and in the line typed into the user's own Panel; the binding record holds only
+  digests of some. Each attempt writes one diagnostic line,
+  `component=agent-resume outcome=sent|skipped:<reason>|kept:<reason>`, with no id.
 
 ## Evidence
 
@@ -788,7 +872,16 @@ alone; a hand-typed resume; Claude Code's own command line without an entry; its
 over its command line; a hook session over both; two bound ids, one id bound twice, a continue flag,
 another provider's id format, the command line of a reused pid's process, no sampled command line,
 another provider's identity and `Unknown` giving none; the catalog's first-command arguments under
-the run's start marker naming the id for each of the five launch-time providers), the command-line
+the run's start marker naming the id for each of the five launch-time providers), the order of the
+sources for a run whose command line cannot be read, and none for any other unknown identity, the
+opened line (two retitled Pi in one folder each captured in their own conversation; one that ended,
+one started by hand after it, a line that ended before its run was seen, a sample without a frame
+and a line its shell never marked; an adopting Server keeping the reference for the recorded process
+alone), what an adopting Server's checkpoint names after an Agent of either kind, with and without a
+process source, left or another took its place, the session store beside a neighbour (what one that
+left wrote, seen by the same Server or the one before, or just before the run started, giving none;
+the run's own giving itself, also after another came and went; a Codex thread still open or closed
+after the run that left it, and the one that stands beyond it), the command-line
 binding table (every typed
 resume reading back its own id for every provider, every binding option in each written form, and
 look-alike options, glued short options, foreign ids, repeated bindings, options after `--`,
@@ -886,6 +979,8 @@ It does not prove:
   Node writes `procStart` as the sampled creation time, and whether it rewrites `sessionId` on
   `/clear` or `/resume`. The format and the native build's equality with the Host's sample were
   read from one 2.1.322 run, and a 2.1.331 run resumed;
+- that a real Pi, Kimi Code or MiniMax Code resumes on macOS or Linux through its retitled process:
+  the samples of the decision tables are written, not recorded;
 - any run table or session store on macOS or Linux, any Agent version other than those run, or Cline at
   all: store layouts change between versions, and a changed layout gives no entry. That Claude
   Code's POSIX build keeps `startedAt` after its process starts, and that each `agy` holds exactly

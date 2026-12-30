@@ -23,6 +23,7 @@ mod exit_close;
 mod failed_launch_close;
 mod launch_read;
 mod multileaf_membership;
+mod opened_conversations;
 mod panel_machine;
 mod panel_split;
 mod tab_create;

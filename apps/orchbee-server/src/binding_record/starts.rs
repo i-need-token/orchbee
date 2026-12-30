@@ -34,7 +34,7 @@ struct StoredStart {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct StoredRun {
+pub(super) struct StoredRun {
     worker_id: String,
     terminal_id: String,
     pid: u32,
@@ -89,7 +89,7 @@ impl StoredStart {
 }
 
 impl StoredRun {
-    fn admit(self) -> Option<RecordedRun> {
+    pub(super) fn admit(self) -> Option<RecordedRun> {
         identity(&self.worker_id)?;
         identity(&self.terminal_id)?;
         Some(RecordedRun {
