@@ -72,8 +72,9 @@ pub enum UsageQuestion {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         known: Option<String>,
     },
-    /// The same, after one run of the Agent's own command for it, which asks the provider. Only a
-    /// person's own press sends this. The account is one that an answer named.
+    /// The same, after one run of the Agent's own command for it, which asks the provider. A person's
+    /// own press sends this and, for Codex alone, a Client in whose sight one is open that was told
+    /// nothing new for a while. The account is one that an answer named.
     Ask {
         agent: String,
         account: String,

@@ -127,7 +127,7 @@
 					}
 				},
 				{
-					"$comment": "The same, after one run of the Agent's own command for it, which asks the provider. Only a person's own press sends this.",
+					"$comment": "The same, after one run of the Agent's own command for it, which asks the provider. A person's own press sends this and, for Codex alone, a Client in whose sight one is open that was told nothing new for a while.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind", "agent", "account"],
