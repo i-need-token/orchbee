@@ -4,6 +4,8 @@ import type { LimitsAgents, LimitsRefusal, MachineLimits } from '../../types/wor
 import type { UsageOutcome, UsageQuestion } from '../../types/workbench-usage';
 import { WorkbenchLimitsWatch } from '../WorkbenchLimitsWatch';
 
+type UsageAnswer = Extract<UsageOutcome, { readonly kind: 'answered' }>['answer'];
+
 const START = Date.UTC(2026, 11, 29, 12);
 const MINUTE = 60_000;
 /** The model of the test that has a week of its own, which no answer at work says anything of. */
@@ -56,7 +58,7 @@ function machine({
 		}),
 		version: String(Date.now()),
 	});
-	const answered = (question: UsageQuestion): UsageOutcome['answer'] => {
+	const answered = (question: UsageQuestion): UsageAnswer => {
 		if (question.kind !== 'ask') return { kind: 'limits', limits: report() };
 		asked.push(question.account);
 		minutes.push((Date.now() - START) / MINUTE);

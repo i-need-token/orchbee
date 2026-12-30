@@ -33,12 +33,14 @@ export function AgentSwitchSettings({
 	const heading = intl.formatMessage(group);
 	return (
 		<SettingsGroup label={heading}>
-			{shown.map((each) => (
+			{shown.map(({ description, setting, settingKey }) => (
 				<AgentSwitchRow
-					{...each}
-					key={each.settingKey}
+					key={settingKey}
+					description={description}
 					group={heading}
 					query={query}
+					setting={setting}
+					settingKey={settingKey}
 					userSettings={userSettings}
 				/>
 			))}
