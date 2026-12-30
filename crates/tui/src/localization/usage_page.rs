@@ -343,8 +343,8 @@ impl Locale {
     /// What the mark on an allowance's bar says.
     pub(crate) const fn usage_quota_gone(self) -> &'static str {
         self.words(words(
-            "How much of the time is gone.",
-            "这段时间过去了多少。",
+            "Time gone. Past the line, it may run out before it resets.",
+            "时间进度。用量越过竖线，就是用得偏快，可能撑不到恢复。",
         ))
     }
 

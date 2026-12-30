@@ -3,6 +3,7 @@ import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i
 import { formatWorkbenchAgentProvider } from '../../../utils/workbench-agent-names';
 import { isLimitScarce } from '../../limit-meter/utils/isLimitScarce';
 import { limitLayers } from '../../limit-meter/utils/limitLayers';
+import { timeGone } from '../../limit-meter/utils/timeGone';
 import type { LimitsPicture } from '../components/share-view/utils/drawLimits';
 import type { UsageAccount, UsageWindow } from '../model/usageAccounts';
 import { clockDate, MINUTES_A_DAY } from '../model/usage-clock';
@@ -28,6 +29,7 @@ export function limitsPicture(
 		if (window === null || window.used === null || window.estimated) return null;
 		const { minutes, span, used } = window;
 		return {
+			gone: timeGone(span, now),
 			layers: limitLayers(window, now),
 			name: lengthName(intl, minutes),
 			reset:
@@ -70,6 +72,7 @@ export function limitsPicture(
 		}),
 		accounts: known.slice(0, MOST_ACCOUNTS).map(({ account }) => account),
 		keys: {
+			past: intl.formatMessage(workbenchMessages.limitsPastTime),
 			time: intl.formatMessage(workbenchMessages.limitsTime),
 			used: intl.formatMessage(usagePageMessages.quotaUsed),
 		},

@@ -86,13 +86,8 @@
 	gap: var(--ob-ref-space-3);
 }
 
-/* What the tones mean, and the way to the other accounts, whose words end where the lines above do. */
+/* What bar and line mean, and the way to the other accounts, whose words end where the lines above do. */
 .cardFoot {
-	display: flex;
-	min-height: var(--ob-ref-size-control-sm);
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--ob-ref-space-2);
 	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
 }
 
@@ -112,11 +107,8 @@
 
 .foot {
 	flex: none;
-	align-items: center;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-2) var(--ob-ref-space-3);
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	gap: var(--ob-ref-space-2);
-	grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .door {
@@ -130,6 +122,7 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-0-5);
+	margin-inline-start: auto;
 }
 
 .door > svg {

@@ -175,18 +175,19 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 					))}
 				</div>
 				<div className={styles['foot']}>
-					<LimitLegend />
-					<button
-						className={styles['door']}
-						type='button'
-						onClick={() => {
-							setOpen(false);
-							onOpenUsage();
-						}}
-					>
-						{intl.formatMessage(workbenchMessages.limitsOpenUsage)}
-						<ProductIcon name='chevron-right' />
-					</button>
+					<LimitLegend>
+						<button
+							className={styles['door']}
+							type='button'
+							onClick={() => {
+								setOpen(false);
+								onOpenUsage();
+							}}
+						>
+							{intl.formatMessage(workbenchMessages.limitsOpenUsage)}
+							<ProductIcon name='chevron-right' />
+						</button>
+					</LimitLegend>
 				</div>
 			</PopoverContent>
 			{/* No card stands over the list of all accounts. */}
@@ -198,15 +199,20 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 							<div className={styles['card']}>
 								{card(account)}
 								<div className={styles['cardFoot']}>
-									<LimitLegend />
-									{accounts.length === 1 ? null : (
-										<button className={styles['door']} type='button' onClick={() => showAll(true)}>
-											{intl.formatMessage(workbenchMessages.limitsSeeAll, {
-												count: accounts.length,
-											})}
-											<ProductIcon name='chevron-right' />
-										</button>
-									)}
+									<LimitLegend>
+										{accounts.length === 1 ? null : (
+											<button
+												className={styles['door']}
+												type='button'
+												onClick={() => showAll(true)}
+											>
+												{intl.formatMessage(workbenchMessages.limitsSeeAll, {
+													count: accounts.length,
+												})}
+												<ProductIcon name='chevron-right' />
+											</button>
+										)}
+									</LimitLegend>
 								</div>
 							</div>
 						);

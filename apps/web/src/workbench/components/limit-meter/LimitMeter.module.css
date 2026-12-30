@@ -11,7 +11,7 @@
 }
 
 .tone[data-limit-tone='time'] {
-	color: color-mix(in oklab, var(--ob-comp-limit-hue) 40%, transparent);
+	color: var(--ob-comp-limit-time);
 }
 
 .tone[data-limit-tone='ahead'] {
@@ -24,6 +24,13 @@
 }
 
 .meter {
+	position: relative;
+	display: block;
+	width: 100%;
+}
+
+.meter > svg {
+	display: block;
 	overflow: hidden;
 	width: 100%;
 	height: var(--ob-ref-space-1-5);
@@ -31,19 +38,30 @@
 	fill: currentColor;
 }
 
-.meter > rect {
+.meter rect {
 	width: var(--ob-comp-limit-share);
 }
 
 /* The mark is a dot at the very end, and the use keeps clear of it. */
-.meter > [data-limit-tone='mark'] {
+.meter rect[data-limit-tone='mark'] {
 	width: var(--ob-ref-space-1-5);
 	x: calc(100% - var(--ob-ref-space-1-5));
 }
 
-.meter > [data-limit-tone='used']:has(+ [data-limit-tone='mark']) {
+.meter rect[data-limit-tone='used']:has(+ [data-limit-tone='mark']) {
 	width: min(
 		var(--ob-comp-limit-share),
 		calc(100% - var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5))
 	);
+}
+
+/* The time is a line across the bar, a little taller than it, and does not leave it at its ends. */
+.time {
+	position: absolute;
+	width: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-limit-time);
+	inset-block: calc(-1 * var(--ob-ref-space-0-5));
+	inset-inline-start: var(--ob-comp-limit-share);
+	transform: translateX(calc(-1 * var(--ob-comp-limit-share)));
 }

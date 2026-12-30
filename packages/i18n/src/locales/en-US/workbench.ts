@@ -811,6 +811,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.limits.openUsage': 'Usage',
 	'workbench.limits.outdated': 'This {agent} is too old to say. Update it first.',
 	'workbench.limits.pace': 'At this pace, used up {when}',
+	'workbench.limits.pastTime': 'Past the line, it may run out before it resets.',
 	'workbench.limits.refresh': 'Refresh ({agent} asks once, uses no tokens)',
 	'workbench.limits.resets': 'resets {when}',
 	'workbench.limits.show': 'Show in the narrow bar',

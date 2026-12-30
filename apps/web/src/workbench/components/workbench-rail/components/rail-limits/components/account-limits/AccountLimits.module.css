@@ -132,7 +132,7 @@
 	grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
-.limit > svg,
+.limit > [data-slot='limit-meter'],
 .pace {
 	grid-column: 1 / -1;
 }

@@ -3248,6 +3248,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Under the meter of an allowance that is used faster than its time passes: when it will be used up. when is a time as in “in 2h 13m” or “Wed 4 PM”.',
 	},
+	limitsPastTime: {
+		id: 'workbench.limits.pastTime',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.pastTime'],
+		description:
+			"Stands after the legend of the accounts' limits, beside “Used” for the bar and “Time gone” for the line across it: what it means that the bar reaches past the line.",
+	},
 	limitsRefresh: {
 		id: 'workbench.limits.refresh',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.refresh'],
@@ -3275,7 +3281,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.time',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.time'],
 		description:
-			"Names the weaker stretch in the meters of the accounts' limits, beside “Used” for the strong one: how much of the allowance's time has passed.",
+			"Names the short line across the meters of the accounts' limits, beside “Used” for the bar: how much of the allowance's time has passed.",
 	},
 	limitsTooSoon: {
 		id: 'workbench.limits.tooSoon',
