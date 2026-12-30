@@ -13,6 +13,9 @@
 # token; that line is removed from the history. The Agent start the launch carried runs once, before
 # the first prompt, after every startup file and every prompt event handler. It runs from here since
 # fish gives the terminal to no program that an event handler or a prompt function starts.
+# `agy` becomes the program ORCHBEE_ANTIGRAVITY names, which starts Antigravity so that it hands over
+# its limits. A function, which an alias is in fish, and a script of the person's of that name stay
+# theirs.
 
 # Read again only by what asks fish where a prompt function copied below came from.
 set -q __orchbee_seed
@@ -187,6 +190,20 @@ function __orchbee_end_start --argument-names code
     set -l size (command stty size 2>/dev/null | string split ' ')
     and builtin printf '%*s\r\e[K' (builtin math $size[2] - 1) ''
     return $code
+end
+
+if set -q ORCHBEE_ANTIGRAVITY[1]; and not builtin functions -q agy; and command -sq agy
+    set -l head (command head -c 2 (command -s agy) 2>/dev/null)
+    if test "$head" != '#!'
+        # Nothing follows the program, so Ctrl+Z stops it as it stops a program they typed.
+        function agy --description 'Antigravity, whose limits Orchbee shows'
+            if test -x "$ORCHBEE_ANTIGRAVITY"
+                $ORCHBEE_ANTIGRAVITY $argv
+            else
+                command agy $argv
+            end
+        end
+    end
 end
 
 # `if`, so the first prompt finds no failure when there is no start.

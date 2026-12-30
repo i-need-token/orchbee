@@ -9,6 +9,8 @@
 # A line Orchbee submits starts with ": orchbee-run:<32 hex digits>; ", a no-op that names its
 # token; that line is removed from the history. The Agent start the launch carried runs once,
 # before the first prompt, after every startup file and every other prompt command.
+# `agy` becomes the program ORCHBEE_ANTIGRAVITY names, which starts Antigravity so that it hands over
+# its limits. A function and a script of the person's of that name stay theirs.
 # Emulating a login shell keeps everything a login shell reads, but bash itself is not one:
 # `shopt login_shell` is off, `logout` refuses, and ~/.bash_logout does not run.
 
@@ -148,6 +150,23 @@ __orchbee_prompt"
 	__orchbee_trap=${__orchbee_trap//"'\\''"/"'"}
 	builtin trap "__orchbee_preexec \"\$_\"${__orchbee_trap:+; $__orchbee_trap}" DEBUG
 	builtin unset __orchbee_trap
+	if [ -n "${ORCHBEE_ANTIGRAVITY-}" ] && ! builtin declare -F agy >/dev/null; then
+		# One that is not there, or cannot be read, counts as a script.
+		__orchbee_head='#!'
+		{ builtin read -r -n 2 __orchbee_head <"$(builtin type -P agy)"; } 2>/dev/null
+		if [ "$__orchbee_head" != '#!' ]; then
+			# With `function`, an alias of the person's is not taken for the name. Nothing follows
+			# the program, so Ctrl+Z stops it as it stops a program they typed.
+			function agy {
+				if [ -x "${ORCHBEE_ANTIGRAVITY-}" ]; then
+					"$ORCHBEE_ANTIGRAVITY" "$@"
+				else
+					command agy "$@"
+				fi
+			}
+		fi
+		builtin unset __orchbee_head
+	fi
 else
 	builtin unset __orchbee_start
 fi

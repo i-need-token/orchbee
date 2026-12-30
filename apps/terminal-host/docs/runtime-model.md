@@ -2944,10 +2944,10 @@ The opaque runtime handle composes a private `process_handle.zig` adapter for pr
 
 On Windows, interactive PowerShell launches receive the Local Runtime's shared, process-local
 `-NoExit -Command` bootstrap after normal profile execution. Worker-prepared argv is interactive
-only when the command operand exactly equals the shared common-initialization and reader assets,
-preceded solely by admitted interactive flags including `-NoExit`. The Host retains that argv
-without injecting it again; plain interactive argv receives the same script. Modified scripts,
-extra operands and arbitrary `-Command`/`-File` launches remain programs. The common initialization
+only when the command operand exactly equals the shared assets, preceded solely by admitted
+interactive flags including `-NoExit`. The Host retains that argv without injecting it again; plain
+interactive argv receives the same script. Modified scripts, extra operands and arbitrary
+`-Command`/`-File` launches remain programs. The common initialization
 preserves UTF-8 and invokes the original profile prompt before synchronizing process cwd. The
 reader extension requires standard PSReadLine module/export ScriptBlock identity and closed
 SHA-256 definition fingerprints for the two-argument 2.0.0 and status-aware three-argument 2.4.5
@@ -2968,6 +2968,9 @@ The legacy reader delegates to
 the original ScriptBlock; the recognized modern adapter calls native ReadLine with saved status
 and the original module execution context. Both emit C in finally and preserve input/errors.
 It preserves prompt output (including mise), PSReadLine key hooks, the user's history handler and all profile files.
+Behind the reader the bootstrap runs the text of `ORCHBEE_SHELL_COMMANDS`, in which a launch defines
+[commands of Orchbee's own](../../orchbee-worker/README.md#antigravitys-limits) and which clears the
+variable, and then the Agent start.
 Commands, scripts and unknown shells receive no bootstrap. Missing or restricted reader
 support emits no markers. The reader
 hook boundary also appears in [VS Code's PowerShell integration](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/terminal/common/scripts/shellIntegration.ps1);
@@ -3077,7 +3080,13 @@ runs it. fish runs it from its init command, since it gives the terminal to no p
 event handler or a prompt function starts; its startup files have run by then, so unlike those of
 zsh and bash they see the variable. It takes the terminal back from that start only while it ignores
 `SIGTTOU`, as it does by itself from 3.2 on; with a start, the Host runs fish 3.1 through a
-`/bin/sh` that ignores the signal and becomes it. zsh before 5.3 has no line editor hooks to chain,
+`/bin/sh` that ignores the signal and becomes it. Before that start, and after the person's startup
+files, the scripts make `agy` a function that runs the program in `ORCHBEE_ANTIGRAVITY`, where the
+launch [names one](../../orchbee-worker/README.md#antigravitys-limits), and the `agy` on the search
+path once that program is gone. What the person has under that name stays: a function, which an alias
+is in fish, or a script, a file that begins with `#!`. An alias in zsh and bash still comes first and
+then runs this function. Nothing follows the program in it, so Ctrl+Z, `fg` and the exit status are
+those of a typed program. zsh before 5.3 has no line editor hooks to chain,
 so its prompts carry no marks while its commands still do; bash 3.2, as macOS ships it, and fish 3.2
 are fully served. fish 3.1 reports nothing after Ctrl+C ended a command until the next Enter, whose
 prompt then carries that command's `D` and `finish`, and it draws `> ` in place of a prompt wider

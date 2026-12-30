@@ -8,7 +8,9 @@
 # prefix, the command runs with that token, and neither form stays in the history. The Agent start
 # the launch carried runs once, before the first prompt, after every startup file and every
 # earlier prompt hook. The hooks install at the first prompt, so the person's own hooks and theme
-# are in place first.
+# are in place first. So does `agy`, as the program ORCHBEE_ANTIGRAVITY names, which starts
+# Antigravity so that it hands over its limits. A function and a script of the person's of that name
+# stay theirs.
 
 __orchbee_load() {
 	builtin emulate -L zsh -o no_aliases
@@ -35,6 +37,7 @@ __orchbee_mint() {
 # it would end a typed line: the start still finishes and the prompt's other hooks still run.
 __orchbee_first_prompt() {
 	__orchbee_install
+	__orchbee_define_agy
 	[[ -n ${__orchbee_start-} ]] || return 0
 	__orchbee_begin_start
 	{
@@ -59,6 +62,24 @@ __orchbee_install() {
 		add-zle-hook-widget line-init __orchbee_line_init
 		add-zle-hook-widget line-finish __orchbee_line_finish
 	fi
+}
+
+__orchbee_define_agy() {
+	builtin emulate -L zsh -o no_aliases
+	[[ -n ${ORCHBEE_ANTIGRAVITY-} ]] && (( ! ${+functions[agy]} )) || return 0
+	# One that is not there, or cannot be read, counts as a script.
+	local head='#!'
+	{ builtin read -r -u 0 -k 2 head <"$(builtin whence -p agy)"; } 2>/dev/null
+	[[ $head != '#!' ]] || return 0
+	# With `function`, an alias of the person's is not taken for the name. Nothing follows the
+	# program, so Ctrl+Z stops it as it stops a program they typed.
+	function agy {
+		if [[ -x ${ORCHBEE_ANTIGRAVITY-} ]]; then
+			"$ORCHBEE_ANTIGRAVITY" "$@"
+		else
+			command agy "$@"
+		fi
+	}
 }
 
 __orchbee_begin_start() {
