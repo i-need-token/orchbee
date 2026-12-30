@@ -138,7 +138,8 @@ export function knownAccounts(
 		for (const account of report.accounts) {
 			const key = accountKey(machine, account);
 			const { machines, name } = accounts.get(key) ?? { machines: [], name: account.name };
-			accounts.set(key, { machines: [...machines, machine], name });
+			// Two folders of one machine can be signed in to the same account.
+			accounts.set(key, { machines: [...new Set([...machines, machine])], name });
 		}
 	}
 	return accounts;
