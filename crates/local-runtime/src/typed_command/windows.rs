@@ -47,9 +47,10 @@ pub(super) fn run(
     };
     // PowerShell reads its script line by line, and the command reads the same input. So nothing of
     // the script may be left once the marker is printed: the command and what tells how it ended
-    // stand in the marker's line, the last one.
+    // stand in the marker's line, the last one. A function of the person's that throws would leave
+    // PowerShell waiting for more, so that ends it too.
     script.push_str(&format!(
-        "$c = Get-Command '{}'{kinds} -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType; & $c",
+        "$c = Get-Command '{}'{kinds} -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType; try {{ & $c",
         typed.name
     ));
     for argument in typed.arguments {
@@ -59,7 +60,7 @@ pub(super) fn run(
             format!(" $env:{}", carried(OsStr::new(argument)))
         });
     }
-    script.push_str("; exit $LASTEXITCODE\n");
+    script.push_str(" } catch { [Console]::Error.WriteLine($_); exit 1 }; exit $LASTEXITCODE\n");
     if let Some(folder) = typed.folder {
         child.current_dir(folder);
     } else if let Some(home) = std::env::var_os("USERPROFILE") {
