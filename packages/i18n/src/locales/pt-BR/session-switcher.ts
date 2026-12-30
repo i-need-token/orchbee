@@ -14,8 +14,6 @@ export const ptBRSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'Não foi possível excluir {session}. Pare-a primeiro.',
 	'session.switcher.delete.submit': 'Excluir',
 	'session.switcher.delete.title': 'Excluir a sessão?',
-	'session.switcher.delete.what':
-		'As configurações, as máquinas salvas e os espaços de trabalho dela serão excluídos.',
 	'session.switcher.deleteRunning': 'Pare-a primeiro para excluí-la',
 	'session.switcher.label.tooLong': 'Use no máximo 64 caracteres.',
 	'session.switcher.machine':
@@ -24,8 +22,6 @@ export const ptBRSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, inacessível} other {{machine}: # terminais, inacessível}}',
 	'session.switcher.moreActions': 'Mais ações',
 	'session.switcher.new': 'Nova Sessão…',
-	'session.switcher.new.copyHelp':
-		'Copia as configurações e as máquinas salvas, mas não os projetos, espaços de trabalho ou terminais.',
 	'session.switcher.new.copyOf': 'Cópia de “{session}”',
 	'session.switcher.new.defaults': 'Padrões',
 	'session.switcher.new.from': 'Ponto de partida',

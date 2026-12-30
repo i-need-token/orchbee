@@ -277,8 +277,6 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': '應用程式外觀為「淺色」時套用。',
 	'terminal.settings.page.language.label': '語言',
 	'terminal.settings.page.language.aliases': '語言, 英文, 中文, 繁體, 介面語言, locale, language',
-	'terminal.settings.page.language.description':
-		'選單和訊息使用的語言，套用至這台電腦上的所有工作階段。',
 	'terminal.settings.page.restoreTerminals.label': '重新啟動後還原終端機',
 	'terminal.settings.page.restoreTerminals.description':
 		'繼續支援的代理程式對話；其他終端機會再次顯示最近的輸出。資料保存在這台電腦上，可能包含機密資訊。',

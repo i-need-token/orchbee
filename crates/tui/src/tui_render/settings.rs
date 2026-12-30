@@ -489,9 +489,14 @@ fn render_content(
         put(frame, x, y, width, &text, theme.style(Role::TextMuted));
     } else if page.page() == Page::General
         && page.query().is_empty()
-        && page.category() == Category::Machines
+        && let Some(text) = match page.category() {
+            Category::Machines => {
+                Some(locale.machine_text(crate::localization::MachineText::Description))
+            }
+            Category::Agents => Some(locale.settings_session_scope()),
+            _ => None,
+        }
     {
-        let text = locale.machine_text(crate::localization::MachineText::Description);
         put(frame, x, y, width, text, theme.style(Role::TextMuted));
     }
     y += 1;
@@ -712,8 +717,15 @@ fn render_entries(
             }
             Entry::ConfigFile => {
                 if let Some(y) = column.y(line + 1) {
-                    let label = locale.settings_config_file();
-                    let text = match page.file_path() {
+                    // The snapshot names the computer's file alone, so Agents gives the command that
+                    // names the Session's.
+                    let (label, place) = if page.category() == Category::Agents {
+                        let label = locale.settings_session_config_file();
+                        (label, Some("orchbee config check"))
+                    } else {
+                        (locale.settings_config_file(), page.file_path())
+                    };
+                    let text = match place {
                         Some(path) => {
                             let lead = format!("{label} {} ", theme.glyphs.middle_dot);
                             let budget = usize::from(column.area.width.saturating_sub(1))

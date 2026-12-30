@@ -59,6 +59,8 @@ pub enum StateRecord {
     Machines,
     /// The days of use and the one-time hints shown.
     OneTimeHints,
+    /// That `config.toml` holds the settings the computer took over from its Sessions.
+    ComputerSettings,
 }
 
 impl StateRecord {
@@ -68,6 +70,7 @@ impl StateRecord {
         match self {
             Self::Machines => "machines",
             Self::OneTimeHints => "one-time-hints",
+            Self::ComputerSettings => "computer-settings",
         }
     }
 
@@ -76,6 +79,7 @@ impl StateRecord {
         match self {
             Self::Machines => "machines.json",
             Self::OneTimeHints => "one-time-hints.json",
+            Self::ComputerSettings => "computer-settings.json",
         }
     }
 }
@@ -205,8 +209,8 @@ impl DataRoot {
         &self.path
     }
 
-    /// The device settings file, which also holds the Session settings of `default`, and of each
-    /// Session `session create` did not make, until that Session keeps its own.
+    /// The computer's settings file, which also holds the Session settings of `default`, and of
+    /// each Session `session create` did not make, until that Session keeps its own.
     /// `ORCHBEE_CONFIG_FILE` replaces it without moving anything else.
     pub fn config_file(&self) -> PathBuf {
         self.path.join(CONFIG_FILE)

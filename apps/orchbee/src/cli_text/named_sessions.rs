@@ -185,11 +185,11 @@ impl super::CliText {
             ),
             (Locale::EnUs, CommandPath::SessionCreate) => crate::cli_text::HelpDetails::new(
                 "orchbee session create <name> [--label <label>] [--copy <session>] [--format text|json]",
-                "Create a stopped local session; it starts the first time it is used, as --session <name> starts one.\n--label sets its display name: 1–64 characters in any language.\n--copy starts it with another session's settings and saved machines, not its Projects, Workspaces or terminals.\nCopied machines keep their IDs, so the SSH answers this computer remembers for them still apply.\nA name another session has, in any letter case, is refused. JSON emits orchbee.session.create v1.",
+                "Create a stopped local session; it starts the first time it is used, as --session <name> starts one.\n--label sets its display name: 1–64 characters in any language.\n--copy starts it with another session's Agent settings and saved machines, not its Projects, Workspaces or terminals.\nCopied machines keep their IDs, so the SSH answers this computer remembers for them still apply.\nA name another session has, in any letter case, is refused. JSON emits orchbee.session.create v1.",
             ),
             (Locale::ZhCn, CommandPath::SessionCreate) => crate::cli_text::HelpDetails::new(
                 "orchbee session create <name> [--label <label>] [--copy <session>] [--format text|json]",
-                "创建一个已停止的本地会话；第一次使用时启动，如同 --session <name> 启动会话。\n--label 设置显示名称：1–64 个字符，可用任何语言。\n--copy 让新会话带有另一个会话的设置和已保存的机器，不复制其项目、工作区和终端。\n复制的机器保留原 ID，因此这台电脑为它们记住的 SSH 回答仍然适用。\n已被其他会话使用的名称（不区分大小写）会被拒绝。JSON 输出 orchbee.session.create v1。",
+                "创建一个已停止的本地会话；第一次使用时启动，如同 --session <name> 启动会话。\n--label 设置显示名称：1–64 个字符，可用任何语言。\n--copy 让新会话带有另一个会话的 Agent 设置和已保存的机器，不复制其项目、工作区和终端。\n复制的机器保留原 ID，因此这台电脑为它们记住的 SSH 回答仍然适用。\n已被其他会话使用的名称（不区分大小写）会被拒绝。JSON 输出 orchbee.session.create v1。",
             ),
             (Locale::EnUs, CommandPath::SessionRename) => crate::cli_text::HelpDetails::new(
                 "orchbee session rename <name> --label <label> [--format text|json]",

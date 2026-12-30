@@ -337,7 +337,7 @@ fn directory_error(parent: Option<&OwnedFd>, name: &OsStr, path: &Path, error: E
 
 /// Flushes the folder holding `path` after a rename. Best effort: the rename has already happened,
 /// and Windows makes no stronger promise about the folder entry.
-fn sync_parent(path: &Path) {
+pub(crate) fn sync_parent(path: &Path) {
     if let Some(parent) = path.parent() {
         let _ = File::open(parent).and_then(|folder| folder.sync_all());
     }

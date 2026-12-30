@@ -170,6 +170,15 @@ export const terminalSettingsMessages = defineMessages({
 	pageConfigFileLabel: message('terminal.settings.page.configFile.label'),
 	pageConfigFileCopy: message('terminal.settings.page.configFile.copy'),
 	pageConfigFileCopied: message('terminal.settings.page.configFile.copied'),
+	pageSessionConfigFileLabel: message(
+		'terminal.settings.page.sessionConfigFile.label',
+		'Row at the end of the Agents page, whose settings each Orchbee Session keeps in a file of its own.',
+	),
+	pageSessionConfigFileDescription: message(
+		'terminal.settings.page.sessionConfigFile.description',
+		'Under the name of that row, beside the command it means: orchbee config check.',
+	),
+	pageSessionConfigFileCopy: message('terminal.settings.page.sessionConfigFile.copy'),
 	pageCategoryGeneral: message('terminal.settings.page.categories.general'),
 	pageCategoryAppearance: message('terminal.settings.page.categories.appearance'),
 	pageCategoryThemes: message('terminal.settings.page.categories.themes'),
@@ -179,6 +188,10 @@ export const terminalSettingsMessages = defineMessages({
 	pageCategoryNotifications: message('terminal.settings.page.categories.notifications'),
 	pageCategoryKeyboard: message('terminal.settings.page.categories.keyboard'),
 	pageCategoryAgents: message('terminal.settings.page.categories.agents'),
+	pageCategoryAgentsScope: message(
+		'terminal.settings.page.categories.agents.scope',
+		'Line under the title of the Agents page, the one page whose settings each Session keeps for itself. The other pages set the whole computer. Session is the Orchbee Session, not a conversation with an Agent.',
+	),
 	pageCategoryMachines: message('terminal.settings.page.categories.machines'),
 	pageCategoryAbout: message('terminal.settings.page.categories.about'),
 	pageMachinesDescription: message('terminal.settings.page.machines.description'),

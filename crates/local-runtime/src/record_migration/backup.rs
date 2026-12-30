@@ -1,6 +1,6 @@
-//! Effects of migration: upgrade backups below the data root's
-//! `internal/backups/`, each a private folder holding copies at the records' paths relative to the
-//! root.
+//! Effects of migration, and the copy an edit keeps of a file it takes over: backups below the data
+//! root's `internal/backups/`, each a private folder holding copies at the records' paths relative
+//! to the root.
 //!
 //! Cross-runtime contract: search for `upgrade-backup-folders` before changing the upgrade folder
 //! name, the relative path, the numbered copies, or retention; Desktop Main backs its window state
@@ -48,6 +48,19 @@ pub(crate) fn back_up(root: &DataRoot, path: &Path, original: &[u8]) -> io::Resu
         PRODUCT_VERSION,
     )?;
     copy_into(root, &folder, path, original)
+}
+
+/// Copies `original`, the file at `path` as it stands, into
+/// `internal/backups/<YYYY-MM-DD>-<reason>/` at its path relative to `root` and flushes it. These
+/// folders are for the person, so none is deleted. Answers the copy's path.
+pub(crate) fn keep_copy(
+    root: &DataRoot,
+    reason: &str,
+    path: &Path,
+    original: &[u8],
+) -> io::Result<PathBuf> {
+    let folder = format!("{}-{reason}", crate::diagnostic_log::local_date());
+    copy_into(root, &root.backups().join(folder), path, original)
 }
 
 /// Reads the device records, the plugin registry and the records of each Session folder, or only

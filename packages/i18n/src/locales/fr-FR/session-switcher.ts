@@ -14,8 +14,6 @@ export const frFRSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'Impossible de supprimer {session}. Arrêtez-la d’abord.',
 	'session.switcher.delete.submit': 'Supprimer',
 	'session.switcher.delete.title': 'Supprimer la session ?',
-	'session.switcher.delete.what':
-		'Ses paramètres, ses machines enregistrées et ses espaces de travail seront supprimés.',
 	'session.switcher.deleteRunning': 'Arrêtez-la d’abord pour la supprimer',
 	'session.switcher.label.tooLong': 'Utilisez 64 caractères au maximum.',
 	'session.switcher.machine':
@@ -24,8 +22,6 @@ export const frFRSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine} : # terminal, machine injoignable} other {{machine} : # terminaux, machine injoignable}}',
 	'session.switcher.moreActions': 'Autres actions',
 	'session.switcher.new': 'Nouvelle session…',
-	'session.switcher.new.copyHelp':
-		'Copie ses paramètres et ses machines enregistrées, mais pas ses projets, ses espaces de travail ni ses terminaux.',
 	'session.switcher.new.copyOf': 'Copie de « {session} »',
 	'session.switcher.new.defaults': 'Paramètres par défaut',
 	'session.switcher.new.from': 'Point de départ',

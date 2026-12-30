@@ -215,6 +215,21 @@ fn diagnostics_follow_only_a_complete_newer_snapshot_and_clean_publication_clear
     assert!(watcher.tick(&mut view));
     assert_eq!(watcher.revision, Some(2));
     assert_eq!(view.notice(), None);
+
+    // Copies an earlier release left in `config.toml` ask nothing of the person, so they alone may
+    // not hold the status line.
+    let mut left_behind = snapshot(3, "[keys]\nprefix='ctrl+x'");
+    left_behind.diagnostics = ConfigurationDiagnostics {
+        items: vec![ConfigurationDiagnostic {
+            field: "appearance.dark_theme".into(),
+            reason: NOT_IN_EFFECT.into(),
+            disposition: ConfigurationDiagnosticDisposition::Ignored,
+        }],
+        omitted_count: 0,
+    };
+    watcher.shared.0.lock().unwrap().snapshot = Some(left_behind);
+    assert!(watcher.tick(&mut view));
+    assert_eq!(view.notice(), None);
 }
 
 #[test]

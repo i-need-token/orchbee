@@ -5,14 +5,17 @@
 Orchbee reads its settings in its environment's [data
 root](../../../crates/local-runtime/README.md#data-root), `%USERPROFILE%/.orchbee` for release and
 `%USERPROFILE%/.<stem>` with a stem such as `ob-dev-<digest>` for development and test builds, so
-environments never share a file: `config.toml` holds the settings that belong to the computer, and
-each Session keeps the rest in `sessions/<session>/config.toml` ([device and Session
+environments never share a file: `config.toml` holds the settings that belong to the computer, which
+are all but `agents.*` and `terminal.new_cwd`, and each Session keeps those in
+`sessions/<session>/config.toml` ([device and Session
 settings](../../../crates/local-runtime/README.md#device-and-session-settings)). `ORCHBEE_HOME`
 moves the whole data root; the absolute file named by `ORCHBEE_CONFIG_FILE` replaces every settings
 file, holds every key for every Session, and still wins in every environment. The [environment
 rules](../../../crates/local-runtime/README.md#windows-named-runtime-identity) list the other
 locations. The running Session's Server reads its files at startup, on reload and when its sampler
-sees a change; `config check` reads those of the Session it targets offline. Creation commands
+sees a change; `config check` reads those of the Session it targets offline and names both files,
+the computer's in `path` and the one that holds `agents.*` and `terminal.new_cwd` in `sessionPath`.
+Creation commands
 never read them. An invalid or empty
 location variable is fatal to every read, Session startup and Client activation included. A missing
 explicit file, an unreadable file, a directory or a file larger than 2 MiB is fatal to `config
@@ -54,6 +57,14 @@ malformed value does not silently fall back.
 Warnings use a bounded canonical reason grammar and a closed disposition vocabulary, and carry only
 a bounded canonical dotted field path. A result carries at most 128 warning entries and an exact
 omitted count, so truncation is always visible.
+
+`not-in-effect` marks a key that `config.toml` sets while [`default`'s file still holds the
+computer's settings](../../../crates/local-runtime/README.md#settings-the-computer-took-over); the
+text output then names the file in effect. Most of these lines are copies an earlier release left, so
+they alone do not raise the TUI's configuration warning. A Session key that `config.toml` sets for a
+Session with a file of its own has no warning: nothing tells it from the setting of a Session that
+reads its keys there, or from the copy left when the file was made. `sessionPath` shows where to set
+it.
 
 ### Default configuration output
 

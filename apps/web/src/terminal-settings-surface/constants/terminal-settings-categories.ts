@@ -4,11 +4,16 @@ import type { ProductIconName } from '@orchbee/ui/components';
 import type { TerminalSettingsCategory } from '../types/terminal-settings-surface';
 
 interface TerminalSettingsCategoryDefinition {
-	/** Whether the category ends with the row that points to config.toml for remaining options. */
+	/**
+	 * Whether the category ends with the row that points to config.toml for remaining options: the
+	 * Session's own where `scope` says that the settings are, else the computer's.
+	 */
 	readonly configFile: boolean;
 	readonly icon: ProductIconName;
 	readonly id: TerminalSettingsCategory;
 	readonly label: MessageDescriptor;
+	/** Whose settings these are, under the title of a category that does not set the computer's. */
+	readonly scope?: MessageDescriptor;
 }
 
 /** The Settings categories in navigation order. */
@@ -67,6 +72,7 @@ export const TERMINAL_SETTINGS_CATEGORIES: readonly TerminalSettingsCategoryDefi
 		icon: 'agent',
 		id: 'agents',
 		label: terminalSettingsMessages.pageCategoryAgents,
+		scope: terminalSettingsMessages.pageCategoryAgentsScope,
 	},
 	{
 		configFile: false,

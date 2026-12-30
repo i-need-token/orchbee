@@ -42,7 +42,7 @@ export const sessionSwitcherMessages = defineMessages({
 	newCopyOf: message('session.switcher.new.copyOf', 'Starting point that copies another Session.'),
 	newDefaults: message(
 		'session.switcher.new.defaults',
-		'Starting point that begins with default settings and no saved machines.',
+		'Starting point that begins with the default Agent settings and no saved machines.',
 	),
 	newFrom: message('session.switcher.new.from'),
 	newLabel: message('session.switcher.new.label'),

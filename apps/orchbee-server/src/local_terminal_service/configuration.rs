@@ -79,8 +79,8 @@ enum Observation {
     },
     Unreadable,
 }
-/// The observations of the device file and of the Session's own file, when it keeps one.
-type Observed = (Observation, Option<Observation>);
+/// The observations of every file the Session's settings come from, in one fixed order.
+type Observed = Vec<Observation>;
 impl Observation {
     fn of(path: &Path) -> Self {
         match std::fs::metadata(path) {
@@ -558,14 +558,11 @@ impl Registry {
         let Some(location) = self.location() else {
             return false;
         };
-        let Some(device) = location.device.as_deref() else {
+        if location.device.is_none() {
             return false;
-        };
-        let observed = (
-            Observation::of(device),
-            location.session.as_deref().map(Observation::of),
-        );
-        if sampler.observed == Some(observed) {
+        }
+        let observed: Observed = location.files().map(Observation::of).collect();
+        if sampler.observed.as_ref() == Some(&observed) {
             return false;
         }
         // The first observation also reloads: an edit between the startup read and this sample

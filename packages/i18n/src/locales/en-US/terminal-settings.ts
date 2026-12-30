@@ -156,6 +156,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.configFile.label': 'More options in config.toml',
 	'terminal.settings.page.configFile.copy': 'Copy path',
 	'terminal.settings.page.configFile.copied': 'Copied',
+	'terminal.settings.page.sessionConfigFile.label': 'More options in this Session’s config.toml',
+	'terminal.settings.page.sessionConfigFile.description':
+		'Run this command in one of its terminals to see where the file is.',
+	'terminal.settings.page.sessionConfigFile.copy': 'Copy command',
 	'terminal.settings.page.categories.general': 'General',
 	'terminal.settings.page.categories.appearance': 'Appearance',
 	'terminal.settings.page.categories.themes': 'Themes',
@@ -165,6 +169,8 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Notifications',
 	'terminal.settings.page.categories.keyboard': 'Keyboard',
 	'terminal.settings.page.categories.agents': 'Agents',
+	'terminal.settings.page.categories.agents.scope':
+		'These settings are for this Session. Every Session keeps its own.',
 	'terminal.settings.page.categories.machines': 'Machines',
 	'terminal.settings.page.categories.about': 'About',
 	'terminal.settings.page.machines.description': 'Other computers that run your Workspaces.',
@@ -286,8 +292,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': 'Applies when the app appearance is Light.',
 	'terminal.settings.page.language.label': 'Language',
 	'terminal.settings.page.language.aliases': 'English, Chinese, locale',
-	'terminal.settings.page.language.description':
-		'Language for menus and messages, in every Session on this computer.',
+	'terminal.settings.page.language.description': 'Language for menus and messages.',
 	'terminal.settings.page.restoreTerminals.label': 'Restore terminals after restart',
 	'terminal.settings.page.restoreTerminals.description':
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',

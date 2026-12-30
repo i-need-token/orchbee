@@ -39,7 +39,7 @@ there). One line carries at most 256 Agents, and a Session whose
 Agents would pass that carries null. `state` is `running`, `starting`, `stopping` or
 `stopped`; a Session the read cannot place reads `stopped`, since switching to it starts it and a
 start that fails says why. An intent is `create` with `name`, `label` and `copy` (the Session whose
-settings and saved machines it copies, or null for the defaults), `rename` with `name` and `label`
+Agent settings and saved machines it copies, or null for the defaults), `rename` with `name` and `label`
 (null clears it), `stop` with `name`, or `delete` with `name`.
 
 The process reads every Session about every one and a half seconds without starting one, and at

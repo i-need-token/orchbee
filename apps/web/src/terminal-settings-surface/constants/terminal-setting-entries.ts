@@ -223,6 +223,11 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'terminal.restore-after-restart',
 		label: messages.pageRestoreTerminalsLabel,
 	},
+	sessionConfigFile: {
+		category: 'agents',
+		id: 'settings.session-config-file',
+		label: messages.pageSessionConfigFileLabel,
+	},
 	terminalColors: {
 		aliases: messages.pageTerminalColorsAliases,
 		category: 'appearance',

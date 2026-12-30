@@ -151,6 +151,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.configFile.label': '更多选项在 config.toml 中',
 	'terminal.settings.page.configFile.copy': '复制路径',
 	'terminal.settings.page.configFile.copied': '已复制',
+	'terminal.settings.page.sessionConfigFile.label': '更多选项在当前会话的 config.toml 中',
+	'terminal.settings.page.sessionConfigFile.description':
+		'在它的终端里运行这条命令，可以查看文件的位置。',
+	'terminal.settings.page.sessionConfigFile.copy': '复制命令',
 	'terminal.settings.page.categories.general': '通用',
 	'terminal.settings.page.categories.appearance': '外观',
 	'terminal.settings.page.categories.themes': '主题',
@@ -160,6 +164,8 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': '快捷键',
 	'terminal.settings.page.categories.agents': 'Agent',
+	'terminal.settings.page.categories.agents.scope':
+		'这些设置只用于当前的 Orchbee 会话，每个会话各有一份。',
 	'terminal.settings.page.categories.machines': '机器',
 	'terminal.settings.page.categories.about': '关于',
 	'terminal.settings.page.machines.description': '可以运行你的工作区的其他电脑。',
@@ -276,8 +282,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': '应用外观为浅色时才会使用。',
 	'terminal.settings.page.language.label': '语言',
 	'terminal.settings.page.language.aliases': '英文, 中文, 界面语言',
-	'terminal.settings.page.language.description':
-		'菜单和提示使用的语言，对这台电脑上的所有会话生效。',
+	'terminal.settings.page.language.description': '菜单和提示使用的语言。',
 	'terminal.settings.page.restoreTerminals.label': '重启后恢复终端',
 	'terminal.settings.page.restoreTerminals.description':
 		'恢复支持的 Agent 会话，其他终端再次显示最近的输出。保存在本机，可能包含密钥等敏感信息。',

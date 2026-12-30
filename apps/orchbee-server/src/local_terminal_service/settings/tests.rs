@@ -333,3 +333,71 @@ fn a_new_workspace_puts_its_file_bar_where_the_session_settings_say() {
     assert_eq!(layout(&right), None);
     assert!(file_bar_left(layout(&left)));
 }
+
+// A setting of the computer reaches every Session's Server at its next look at the files, whichever
+// Session changed it: when the computer takes its settings over from `default`, whose own file the
+// change does not touch, only once the record says so, and for each change after that.
+#[test]
+fn a_computer_setting_one_session_changes_reaches_the_other_sessions() {
+    use orchbee_local_runtime::{
+        PrivateCache, SessionName, SettingChange, SettingChanges, edit_settings_at,
+        read_user_settings_at, settings_location,
+    };
+    use orchbee_workbench_protocol::ApplicationAppearance;
+    let fixture = private_root();
+    let own = fixture.0.join("sessions").join("default");
+    PrivateCache::prepare(&own).unwrap();
+    std::fs::write(fixture.file(), "[appearance]\nmode = 'light'\n").unwrap();
+    std::fs::write(own.join("config.toml"), "[appearance]\nmode = 'dark'\n").unwrap();
+    let env = |name: &str| (name == "ORCHBEE_HOME").then(|| fixture.0.clone().into_os_string());
+    let location = |session: &str| {
+        settings_location(env, Some(&SessionName::parse(session).unwrap())).unwrap()
+    };
+    let work = location("work");
+    let edit = |key: &[&str], value: toml::Value| {
+        let key = key.iter().map(|segment| (*segment).to_owned()).collect();
+        let changes = SettingChanges::new(vec![SettingChange::Set { key, value }]).unwrap();
+        edit_settings_at(&changes, &work, env)
+    };
+
+    let service = LocalTerminalService::new(Arc::new(Mutex::new(WorkerRegistry::new())));
+    service
+        .install_configuration(&read_user_settings_at(&location("default"), env).unwrap())
+        .unwrap();
+    let signal = Arc::new(orchbee_server::SessionChangeSignal::default());
+    service.watch_configuration(&signal);
+    let shown = || {
+        service
+            .configuration
+            .with_preferences(|values| (values.application_theme, values.copy_on_select))
+            .unwrap()
+    };
+    let mut sampler = super::super::configuration::Sampler::default();
+    let mut seconds = 0;
+    let mut look = || {
+        seconds += 2;
+        let at = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+        service.sample_configuration(&mut sampler, at);
+    };
+    look();
+    assert_eq!(shown(), (ApplicationAppearance::Dark, false));
+
+    // The edit stops before its record: `config.toml` changed, and nothing in effect did, only which
+    // of its lines are reported as not in effect.
+    let record = work.earlier.as_ref().unwrap().record.clone();
+    PrivateCache::prepare(&record.with_extension("pending")).unwrap();
+    assert!(edit(&["terminal", "copy_on_select"], true.into()).is_err());
+    look();
+    assert_eq!(shown(), (ApplicationAppearance::Dark, false));
+    let before = signal.revision();
+    // The record alone puts it in effect.
+    std::fs::write(&record, "{}").unwrap();
+    look();
+    assert_eq!(signal.revision(), before + 1);
+    assert_eq!(shown(), (ApplicationAppearance::Dark, true));
+
+    assert_eq!(edit(&["appearance", "mode"], "light".into()), Ok(true));
+    look();
+    assert_eq!(signal.revision(), before + 2);
+    assert_eq!(shown(), (ApplicationAppearance::Light, true));
+}

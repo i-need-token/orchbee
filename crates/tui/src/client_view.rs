@@ -812,7 +812,7 @@ impl ClientView {
     /// The view of another Session of this computer that the Session switcher moved to:
     /// `template`, the view this TUI started with, keeping what this view learned of the host
     /// terminal, the pointer release and the sidebar, with the switcher closed on `current`. The
-    /// Session's own settings reach it from its Server, as they reach a starting TUI.
+    /// settings reach it from the Session's Server, as they reach a starting TUI.
     pub fn for_switched_session(&self, template: &Self, current: String) -> Self {
         let mut next = template.clone();
         next.notice = None;

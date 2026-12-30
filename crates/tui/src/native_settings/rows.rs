@@ -232,13 +232,8 @@ impl Row {
                 setting: None,
                 ..self.setting_row().declaration()
             },
-            // The language and automatic updates belong to the computer, so their lines say they
-            // reach every Session; every other row edits the Session on screen.
             Self::Language => row("Language", "语言")
-                .described(
-                    "Menus and messages in all Sessions.",
-                    "菜单和提示的语言，对所有会话生效。",
-                )
+                .described("Language for menus and messages.", "菜单和提示使用的语言。")
                 .setting(F::Locale, C::FiniteChoice, E::CurrentApplication),
             Self::Theme => row("Application theme", "应用主题")
                 .described(

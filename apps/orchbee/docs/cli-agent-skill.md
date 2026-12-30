@@ -213,7 +213,7 @@ Closing a Workspace does not delete its Git checkout or branch.
 
 `status` reads the running Session's counts and processes. `doctor` checks the installation, settings, saved data, runtime folder and Session (`pass`, `warning`, `fail` or `not-applicable`, exit `1` only on a failure), and `config check` the settings file; neither starts a Session. `server start` starts one without a window. `workspace create`, `project create`, `worktree create` and `worktree open` start the selected Session themselves when it is not running and print `Local session started.` on standard error. `server restart` hands the running Session to a new Server of this build while its terminals keep running.
 
-`session create <name> [--label <label>] [--copy <session>]` makes a stopped Session; `--copy` starts it with another Session's settings and saved machines, not its Projects, Workspaces or terminals. `session rename <name> --label <label>` sets a display name of up to 64 characters in any language; the name never changes. Create or rename a Session only when the user asks.
+`session create <name> [--label <label>] [--copy <session>]` makes a stopped Session; `--copy` starts it with another Session's Agent settings and saved machines, not its Projects, Workspaces or terminals. `session rename <name> --label <label>` sets a display name of up to 64 characters in any language; the name never changes. Create or rename a Session only when the user asks.
 
 ## When a Session does not start
 
