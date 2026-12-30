@@ -1,7 +1,7 @@
 //! PowerShell with the person's profile reads the script on its standard input, so nothing in it is
 //! parsed as a command-line argument.
 
-use std::{io, path::Path, process::Command, time::Instant};
+use std::{ffi::OsStr, io, path::Path, process::Command, time::Instant};
 
 use super::{MARKER, OUTPUT_LIMIT, TypedCommand, VALUE};
 use crate::{
@@ -26,32 +26,40 @@ pub(super) fn run(
     child
         .args(["-NoLogo", "-NonInteractive", "-Command", "-"])
         .env("PATH", path);
+    let mut values = 0;
+    let mut carried = |value: &OsStr| {
+        values += 1;
+        let name = format!("{VALUE}_{values}");
+        child.env(&name, value);
+        name
+    };
     let mut script = String::from("[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n");
-    if let Some((name, value)) = typed.variable {
-        if let Some(value) = value {
-            child.env(VALUE, value);
-            script.push_str(&format!("$env:{name} = $env:{VALUE}\n"));
-        } else {
-            script.push_str(&format!("Remove-Item Env:{name} -ErrorAction Ignore\n"));
-        }
+    for (name, value) in typed.variables {
+        script.push_str(&match value {
+            Some(value) => format!("$env:{name} = $env:{}\n", carried(value)),
+            None => format!("Remove-Item Env:{name} -ErrorAction Ignore\n"),
+        });
     }
+    let kinds = if typed.itself {
+        " -CommandType Application,ExternalScript"
+    } else {
+        ""
+    };
     // PowerShell reads its script line by line, and the command reads the same input. So nothing of
-    // the script may be left once the marker is printed: the command stands in its line, the last
-    // one where the command is asked something.
+    // the script may be left once the marker is printed: the command and what tells how it ended
+    // stand in the marker's line, the last one.
     script.push_str(&format!(
-        "$c = Get-Command '{}' -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType; & $c",
+        "$c = Get-Command '{}'{kinds} -ErrorAction Stop | Select-Object -First 1\n'{MARKER} ' + $c.CommandType; & $c",
         typed.name
     ));
     for argument in typed.arguments {
-        script.push_str(" '");
-        script.push_str(&argument.replace('\'', "''"));
-        script.push('\'');
+        script.push_str(&if argument.is_ascii() {
+            format!(" '{}'", argument.replace('\'', "''"))
+        } else {
+            format!(" $env:{}", carried(OsStr::new(argument)))
+        });
     }
-    script.push_str(if dialogue.is_some() {
-        "\n"
-    } else {
-        "\nexit $LASTEXITCODE\n"
-    });
+    script.push_str("; exit $LASTEXITCODE\n");
     if let Some(folder) = typed.folder {
         child.current_dir(folder);
     } else if let Some(home) = std::env::var_os("USERPROFILE") {

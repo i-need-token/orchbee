@@ -5,7 +5,6 @@
 //! machine is asked, unless a Client has an Agent ask (`press`).
 
 use std::{
-    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
     thread,
@@ -16,7 +15,7 @@ use orchbee_agent_records::usage::{
     HandedOver, Record, UsageAgent, homes, last_used, named_home, newest_codex_records,
 };
 use orchbee_files_protocol::{
-    UsageAllowances, UsageAnswer, UsageLimits, UsageRefusal, UsageWindow,
+    UsageAllowances, UsageAnswer, UsageAsker, UsageLimits, UsageRefusal, UsageWindow,
 };
 use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
 
@@ -40,17 +39,17 @@ const TOLD: [UsageAgent; 3] = [
     UsageAgent::Codex,
     UsageAgent::Antigravity,
 ];
-/// How long a press waits for its run, a little less than the Server waits for the press.
+/// How long a question waits for its run, a little less than the Server waits for the question.
 const PRESSED: Duration = Duration::from_secs(100);
 
 /// What is known, shared by every question of one process.
 pub(super) struct Allowances {
+    /// Holds what questions note and where they run; without it no Agent is asked.
+    root: Option<DataRoot>,
     /// Where the register is kept; without it every process starts from nothing.
     folder: Option<PathBuf>,
     /// Where Agents hand over what they were told.
     told: Option<PathBuf>,
-    /// Where an Agent's own command runs.
-    empty: Option<PathBuf>,
     programs: Programs,
     state: Mutex<State>,
 }
@@ -62,8 +61,6 @@ struct State {
     /// The file as it was last read or written, and the accounts it holds.
     stored: Vec<u8>,
     stored_accounts: Vec<Known>,
-    /// The folders of Agents whose own command answered when it was asked last.
-    answered: BTreeSet<(UsageAgent, String)>,
     /// Whether the log says already that the file cannot be written.
     failed: bool,
 }
@@ -72,9 +69,9 @@ impl Allowances {
     /// Reads nothing until it is asked.
     pub(super) fn new(root: Option<&DataRoot>) -> Self {
         Self {
+            root: root.cloned(),
             folder: root.map(DataRoot::usage),
             told: root.map(DataRoot::told_limits),
-            empty: root.map(DataRoot::asked_limits),
             programs: Programs::default(),
             state: Mutex::default(),
         }
@@ -91,14 +88,15 @@ impl Allowances {
     }
 
     /// Has `agent` itself ask what the account that an answer calls `name`, with the key `id`, may
-    /// still use, and tells what is known then.
+    /// still use, as wanted `by` someone, and tells what is known then.
     pub(super) fn press(
         self: &Arc<Self>,
         agent: &str,
         name: &str,
         id: Option<&str>,
+        by: UsageAsker,
     ) -> UsageAnswer {
-        match self.run(agent, name, id) {
+        match self.run(agent, name, id, by) {
             Ok(()) => UsageAnswer::Asked {
                 limits: self.standing(),
             },
@@ -108,7 +106,13 @@ impl Allowances {
 
     /// Has a thread of its own ask, and waits for it. A run that takes too long goes on, and what it
     /// finds is there for the next question.
-    fn run(self: &Arc<Self>, agent: &str, name: &str, id: Option<&str>) -> Result<(), Refusal> {
+    fn run(
+        self: &Arc<Self>,
+        agent: &str,
+        name: &str,
+        id: Option<&str>,
+        by: UsageAsker,
+    ) -> Result<(), Refusal> {
         let named = |known: &&Known| {
             known.agent.id() == agent
                 && match (known.id(), id) {
@@ -124,7 +128,7 @@ impl Allowances {
             .name("orchbee-files-press".into())
             .spawn(move || {
                 // Nobody waits any longer when it took too long.
-                let _ = ended.send(allowances.ask(&pressed));
+                let _ = ended.send(allowances.ask(&pressed, by));
             })
             .map_err(|_| UsageRefusal::Failed)?;
         end.recv_timeout(PRESSED)
@@ -132,26 +136,14 @@ impl Allowances {
     }
 
     /// Asks, and takes up what the provider said.
-    fn ask(&self, pressed: &Known) -> Result<(), Refusal> {
-        let (Some(folder), Some(empty)) = (&self.folder, &self.empty) else {
-            return Err(UsageRefusal::Failed.into());
-        };
+    fn ask(&self, pressed: &Known, by: UsageAsker) -> Result<(), Refusal> {
+        let root = self.root.as_ref().ok_or(UsageRefusal::Failed)?;
         let home = Path::new(&pressed.home);
         let named = self.lock().handed_over.named(home).map(Path::to_owned);
         let named = named.or_else(|| named_home(pressed.agent, home));
         let named = named.ok_or(UsageRefusal::SignedOut)?;
-        let own = (pressed.agent, pressed.home.clone());
-        let answered = self.lock().answered.remove(&own);
-        let told = press::ask(
-            pressed.agent,
-            &pressed.home,
-            &named,
-            folder,
-            empty,
-            answered,
-        )?;
+        let told = press::ask(pressed.agent, &pressed.home, &named, root, by)?;
         let mut state = self.look();
-        state.answered.insert(own);
         let own = state.register.told_all(pressed, told);
         self.save(&mut state);
         if own {

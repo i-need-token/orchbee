@@ -27,15 +27,24 @@ pub(super) fn run(
     let fish = Path::new(shell)
         .file_name()
         .is_some_and(|name| name == "fish");
-    let mut line = match typed.variable {
-        Some((name, Some(_))) if fish => format!("set -gx {name} \"${VALUE}\"; "),
-        Some((name, None)) if fish => format!("set -e {name}; "),
-        Some((name, Some(_))) => format!("export {name}=\"${VALUE}\"; "),
-        Some((name, None)) => format!("unset {name}; "),
-        None => String::new(),
-    };
+    let mut child = Command::new(shell);
+    let mut line = String::new();
+    for (place, (name, value)) in typed.variables.iter().enumerate() {
+        let carried = format!("{VALUE}_{place}");
+        line.push_str(&match value {
+            Some(_) if fish => format!("set -gx {name} \"${carried}\"; "),
+            None if fish => format!("set -e {name}; "),
+            Some(_) => format!("export {name}=\"${carried}\"; "),
+            None => format!("unset {name}; "),
+        });
+        if let Some(value) = value {
+            child.env(carried, value);
+        }
+    }
     let name = typed.name;
-    line.push_str(&if fish {
+    line.push_str(&if typed.itself {
+        format!("echo {MARKER} Application; command {name}")
+    } else if fish {
         format!(
             "if functions -q {name}; echo {MARKER} Function; else; echo {MARKER} Application; end; {name}"
         )
@@ -48,13 +57,9 @@ pub(super) fn run(
         line.push(' ');
         line.push_str(&posix_shell_word(argument)?);
     }
-    let mut child = Command::new(shell);
     child
         .args(["-i", "-l", "-c", HANDOFF])
         .env("ORCHBEE_TYPED_COMMAND", line);
-    if let Some((_, Some(value))) = typed.variable {
-        child.env(VALUE, value);
-    }
     if let Some(folder) = typed.folder {
         child.current_dir(folder);
     } else if let Some(home) = std::env::var_os("HOME") {

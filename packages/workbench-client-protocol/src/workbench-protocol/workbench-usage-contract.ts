@@ -340,10 +340,8 @@ const QuestionSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 	/**
-	 * The same, after one run of the Agent's own command for it, which asks the provider and may take
-	 * longer than a minute. A person's own press sends this, and so does a window in sight while an
-	 * Agent is open whose account's numbers are not fresh any more. The account is one that an answer
-	 * named.
+	 * The same, after the Agent's own command for it ran, which asks the provider and may take longer
+	 * than a minute. The account is one that an answer named.
 	 */
 	z
 		.strictObject({
@@ -352,6 +350,11 @@ const QuestionSchema = z.discriminatedUnion('kind', [
 			/** The account's `name`. */
 			account: NameSchema,
 			id: NameSchema.optional(),
+			/**
+			 * Who has it asked: a `person` by a press of their own, or the `clock` of a window in sight,
+			 * while an Agent that uses the account is open and was told nothing new for a while.
+			 */
+			by: z.enum(['person', 'clock']),
 		})
 		.readonly(),
 ]);
@@ -378,9 +381,10 @@ const AnswerSchema = z.discriminatedUnion('kind', [
 			 * `signed-out`: the Agent is not signed in to that account now. `no-plan`: the account has no
 			 * plan whose limits its provider tells. `too-soon`: it ran a short while ago, and what it said
 			 * then is what is known. `outdated`: the Agent there is older than the first version whose
-			 * command is run for this.
+			 * command is run for this. `person-only`: it would start programs that the person set up for
+			 * the Agent, so it runs for a press of theirs alone.
 			 */
-			reason: z.enum(['signed-out', 'no-plan', 'too-soon', 'outdated', 'failed']),
+			reason: z.enum(['signed-out', 'no-plan', 'too-soon', 'outdated', 'person-only', 'failed']),
 			/** When a press may run it again, in Unix milliseconds. */
 			until: CountSchema.optional(),
 		})

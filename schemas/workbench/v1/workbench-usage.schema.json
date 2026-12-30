@@ -127,10 +127,10 @@
 					}
 				},
 				{
-					"$comment": "The same, after one run of the Agent's own command for it, which asks the provider. A person's own press sends this and, for Codex alone, a Client in whose sight one is open that was told nothing new for a while.",
+					"$comment": "The same, after the Agent's own command for it ran, which asks the provider.",
 					"type": "object",
 					"additionalProperties": false,
-					"required": ["kind", "agent", "account"],
+					"required": ["kind", "agent", "account", "by"],
 					"properties": {
 						"kind": {
 							"const": "ask"
@@ -145,6 +145,10 @@
 						"id": {
 							"$comment": "Its id, where the answer gave one.",
 							"$ref": "#/$defs/name"
+						},
+						"by": {
+							"$comment": "Who has it asked: a person by a press of their own, or a Client by itself, while an Agent that uses the account is open and was told nothing new for a while.",
+							"enum": ["person", "clock"]
 						}
 					}
 				}
@@ -233,7 +237,7 @@
 					}
 				},
 				{
-					"$comment": "The Agent's command did not run, or did not say what the account may use. signed-out is an Agent that is not signed in to that account now, no-plan an account without a plan whose limits its provider tells, too-soon a command that ran a short while ago, outdated an Agent older than the first version whose command is run for this.",
+					"$comment": "The Agent's command did not run, or did not say what the account may use. signed-out is an Agent that is not signed in to that account now, no-plan an account without a plan whose limits its provider tells, too-soon a command that ran a short while ago, outdated an Agent older than the first version whose command is run for this, person-only a command that would start programs which the person set up for the Agent, so it runs for a press of theirs alone.",
 					"type": "object",
 					"additionalProperties": false,
 					"required": ["kind", "reason"],
@@ -242,7 +246,7 @@
 							"const": "refused"
 						},
 						"reason": {
-							"enum": ["signed-out", "no-plan", "too-soon", "outdated", "failed"]
+							"enum": ["signed-out", "no-plan", "too-soon", "outdated", "person-only", "failed"]
 						},
 						"until": {
 							"$comment": "When a press may run it again.",

@@ -415,7 +415,8 @@
 						"kind": "ask",
 						"agent": "claude-code",
 						"account": ".claude",
-						"id": "9b1c0a77d2e4f608"
+						"id": "9b1c0a77d2e4f608",
+						"by": "person"
 					}
 				}
 			}
@@ -434,7 +435,8 @@
 					"question": {
 						"kind": "ask",
 						"agent": "antigravity",
-						"account": "antigravity-cli"
+						"account": "antigravity-cli",
+						"by": "clock"
 					}
 				}
 			}
@@ -657,6 +659,24 @@
 					"answer": {
 						"kind": "refused",
 						"reason": "signed-out"
+					}
+				}
+			}
+		},
+		{
+			"name": "answered-person-only",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.usage.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "answered",
+					"machines": ["local", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"],
+					"answer": {
+						"kind": "refused",
+						"reason": "person-only"
 					}
 				}
 			}
@@ -2796,6 +2816,26 @@
 			"boundary": "schema"
 		},
 		{
+			"name": "ask-run-by-nobody",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.usage",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "ask",
+					"machine": "local",
+					"question": {
+						"kind": "ask",
+						"agent": "claude-code",
+						"account": ".claude"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
 			"name": "ask-run-without-account",
 			"direction": "request",
 			"document": {
@@ -2808,7 +2848,8 @@
 					"machine": "local",
 					"question": {
 						"kind": "ask",
-						"agent": "claude-code"
+						"agent": "claude-code",
+						"by": "person"
 					}
 				}
 			},

@@ -21,8 +21,8 @@ use windows as platform;
 const OUTPUT_LIMIT: usize = 256 * 1024;
 /// Begins the line that the shell prints between its startup files' output and the command's.
 const MARKER: &str = "orchbee-typed-command";
-/// Holds the value of [`TypedCommand::variable`] on its way to the shell, which reads it whatever
-/// the encoding of its script is.
+/// With a number behind it, names the variable that holds a value on its way to the shell, which reads
+/// it there whatever the encoding of its script is.
 const VALUE: &str = "ORCHBEE_TYPED_VALUE";
 
 /// What is typed, and where.
@@ -31,10 +31,12 @@ pub struct TypedCommand<'a> {
     /// Typed without quotes, so that an alias of it applies: ASCII letters and digits, `.`, `_` and
     /// `-` alone, which no shell reads anything into.
     pub name: &'a str,
+    /// Whether the program of that name itself runs, past the person's alias or function.
+    pub itself: bool,
     /// Each reaches the command as it stands here.
     pub arguments: &'a [&'a str],
-    /// A variable the command gets once the startup files ran, or without a value does not get.
-    pub variable: Option<(&'a str, Option<&'a OsStr>)>,
+    /// The variables the command gets once the startup files ran, or without a value does not get.
+    pub variables: &'a [(&'a str, Option<&'a OsStr>)],
     /// Where the shell starts; the person's home folder without one.
     pub folder: Option<&'a Path>,
     /// What the command is asked on its standard input, if it answers there.
@@ -69,6 +71,12 @@ impl TypedOutput {
     #[must_use]
     pub fn succeeded(&self) -> bool {
         self.exit_code == Some(0) && self.failure.is_none()
+    }
+
+    /// Whether the name stood for the person's own alias or function.
+    #[must_use]
+    pub fn wrapped(&self) -> bool {
+        matches!(self.kind.as_str(), "Alias" | "Function" | "Filter")
     }
 }
 

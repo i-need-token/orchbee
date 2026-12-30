@@ -5,7 +5,7 @@ use super::{
     Window,
 };
 use super::{
-    HandedOver, antigravity_status_line, antigravity_told, claude, codex, records_in, titles,
+    HandedOver, antigravity_status_line, antigravity_told, apart, claude, codex, records_in, titles,
 };
 use std::{
     fs,
@@ -415,6 +415,25 @@ fn codex_names_the_limits_it_is_asked_for_as_its_records_do() {
             Said::Outdated
         ]
     );
+}
+
+/// Such a question starts programs of the person's each time, so the clock must not be the one to put it.
+#[test]
+fn a_question_in_antigravitys_own_folder_starts_what_the_person_set_up_there() {
+    let starts = |file: &str, text: &str| {
+        let folder = Folder::new();
+        folder.write(file, text);
+        apart::starts_programs(&folder.0.join(".gemini").join("antigravity-cli"))
+    };
+    let servers = ".gemini/config/mcp_config.json";
+    let off = r#"{"mcpServers":{"mine":{"command":"mine","disabled":true}}}"#;
+    assert!(!starts(servers, ""), "as Antigravity makes it");
+    assert!(!starts(servers, r#"{"mcpServers":{}}"#));
+    assert!(starts(servers, off));
+    assert!(starts(servers, &off[1..]), "a file that cannot be read");
+    assert!(!starts(".gemini/config/config.json", "{}"));
+    assert!(starts(".gemini/config/plugins/mine/plugin.json", "{}"));
+    assert!(starts(".agents/plugins.json", "{}"));
 }
 
 /// Codex says beside an answer what was used when it began, and many threads answer at once.

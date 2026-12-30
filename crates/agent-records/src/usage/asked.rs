@@ -51,6 +51,8 @@ const CODEX_SINCE: &str = "0.154.0";
 pub struct OwnCommand {
     /// The name of the Agent's program.
     pub program: &'static str,
+    /// What stands in the environment of its every run, so that it does nothing but answer.
+    pub variables: &'static [(&'static str, &'static str)],
     /// What has it say how it is signed in, without a word to the provider, where it has that.
     pub sign_in: Option<&'static [&'static str]>,
     /// What has it ask the provider.
@@ -87,6 +89,7 @@ impl UsageAgent {
         match self {
             Self::ClaudeCode => Some(OwnCommand {
                 program: "claude",
+                variables: &[("DISABLE_TELEMETRY", "1")],
                 sign_in: Some(&["auth", "status"]),
                 // In safe mode it leaves the person's own hooks, plugins and servers alone.
                 question: &[
@@ -109,15 +112,17 @@ impl UsageAgent {
             }),
             Self::Antigravity => Some(OwnCommand {
                 program: "agy",
+                variables: &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
                 sign_in: None,
                 question: &["usage", "--json"],
                 questions: None,
-                // Those before could go on with a conversation of the person's.
-                since: Some("1.6.0"),
+                // The first whose status line is heard, too, so that a person needs one release for both.
+                since: Some("1.6.2"),
                 read: antigravity,
             }),
             Self::Codex => Some(OwnCommand {
                 program: "codex",
+                variables: &[],
                 sign_in: None,
                 question: &["app-server"],
                 questions: Some(Questions {

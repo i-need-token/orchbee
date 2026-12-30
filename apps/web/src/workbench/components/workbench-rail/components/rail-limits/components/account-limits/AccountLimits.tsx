@@ -54,6 +54,9 @@ function refusalOf(
 			});
 		case 'outdated':
 			return intl.formatMessage(workbenchMessages.limitsOutdated, product);
+		// No press is refused so.
+		case 'person-only':
+			return null;
 		case 'failed':
 			return intl.formatMessage(workbenchMessages.limitsFailed, product);
 	}

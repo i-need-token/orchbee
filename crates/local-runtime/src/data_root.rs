@@ -333,6 +333,12 @@ impl DataRoot {
         self.internal().join(LIMITS).join("ask")
     }
 
+    /// The folder Antigravity works in when it is asked for its account's limits, in place of the
+    /// person's own.
+    pub fn asked_antigravity(&self) -> PathBuf {
+        self.internal().join(LIMITS).join("ask-antigravity")
+    }
+
     /// Whether `path` is [`Self::claude_code_limits`] of any root.
     pub fn is_claude_code_limits(path: &Path) -> bool {
         path.ends_with(Path::new(INTERNAL).join(LIMITS).join(CLAUDE_CODE))

@@ -8,7 +8,7 @@ import type {
 	WorkbenchLimits,
 	WorkbenchLimitsSnapshot,
 } from '../types/workbench-limits';
-import type { WorkbenchPlacement, WorkbenchUsage } from '../types/workbench-usage';
+import type { UsageQuestion, WorkbenchPlacement, WorkbenchUsage } from '../types/workbench-usage';
 import { workbenchAgentLabel } from '../utils/workbench-agent-names';
 
 /** The computer the Session runs on, whose answers name every machine that can be asked. */
@@ -78,6 +78,9 @@ interface Questions {
 	readonly told: number;
 }
 
+/** Who has an account asked: the person by a press, or the clock of the window. */
+type Asker = Extract<UsageQuestion, { readonly kind: 'ask' }>['by'];
+
 const UNTOLD: Allowance = { moved: 0, restarts: Infinity, told: 0 };
 const UNASKED: Questions = { answered: 0, at: 0, failed: 0, rests: 0, told: 0 };
 
@@ -93,6 +96,11 @@ const UNASKED: Questions = { answered: 0, at: 0, failed: 0, rests: 0, told: 0 };
 export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	readonly #usage: Pick<WorkbenchUsage, 'ask'>;
 	readonly #listeners = new Set<() => void>();
+	/**
+	 * The keys of the accounts that are asked for a press alone, since a question starts programs that
+	 * the person set up for the Agent.
+	 */
+	readonly #personOnly = new Set<string>();
 	/** The allowances of each account by its key, each by the models it is for: '' for all. */
 	readonly #allowances = new Map<string, Map<string, Allowance>>();
 	/** The machines whose answer is under way. */
@@ -185,7 +193,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		const key = accountKey(machine, account);
 		if (this.#snapshot.asked.get(key)?.kind === 'asking') return;
 		this.#say(key, { kind: 'asking' });
-		void this.#run(key, machine, account).then((refused) => {
+		void this.#run(key, machine, account, 'person').then((refused) => {
 			this.#say(key, refused);
 			this.#askNext(machine);
 		});
@@ -261,7 +269,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 			return;
 		}
 		this.#askedAlone.add(machine);
-		void this.#run(next.key, machine, next.account).then((refused) => {
+		void this.#run(next.key, machine, next.account, 'clock').then((refused) => {
 			this.#askedAlone.delete(machine);
 			if (refused === null) this.#say(next.key, null);
 			// Someone else asked just now, so what that told is there.
@@ -271,8 +279,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	}
 
 	/**
-	 * The accounts that the open Agents of `machine` use, without those the person hid. Nothing says
-	 * which those are where an Agent has several there: it is those that had news since without being
+	 * The accounts that the open Agents of `machine` use, without those the person hid and those that
+	 * are asked for a press alone. Nothing says which those are where an Agent has several there: it is those that had news since without being
 	 * asked, and until one had, the one that had news last.
 	 */
 	#openAccounts(machine: WorkbenchPlacement): OpenAccount[] {
@@ -293,7 +301,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 			const used = own.filter(({ key }) => open.used.has(key));
 			const last = [...own].sort((one, other) => other.told - one.told).slice(0, 1);
 			return (used.length > 0 ? used : last)
-				.filter(({ key }) => !this.#hidden.includes(key))
+				.filter(({ key }) => !this.#hidden.includes(key) && !this.#personOnly.has(key))
 				.map(({ account, key }) => ({ account, due: this.#dueAt(key, open.since), key }));
 		});
 	}
@@ -324,11 +332,19 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		key: string,
 		machine: WorkbenchPlacement,
 		account: LimitsAccount,
+		by: Asker,
 	): Promise<LimitsRefusal | null> {
 		const running = this.#runs.get(key);
-		if (running !== undefined) return running;
-		const run = this.#askAgent(key, machine, account).then((refused) => {
+		if (running !== undefined) {
+			return running.then((refused) =>
+				by === 'person' && refused?.reason === 'person-only'
+					? this.#run(key, machine, account, by)
+					: refused,
+			);
+		}
+		const run = this.#askAgent(key, machine, account, by).then((refused) => {
 			this.#runs.delete(key);
+			if (refused?.reason === 'person-only') this.#personOnly.add(key);
 			const before = this.#questions.get(key) ?? UNASKED;
 			this.#questions.set(key, afterQuestion(before, refused, this.#toldAt(key)));
 			return refused;
@@ -341,12 +357,13 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		key: string,
 		machine: WorkbenchPlacement,
 		account: LimitsAccount,
+		by: Asker,
 	): Promise<LimitsRefusal | null> {
 		const { agent, id, name } = account;
 		const outcome = await this.#usage
 			.ask(
 				machine,
-				{ account: name, agent, kind: 'ask', ...(id !== undefined && { id }) },
+				{ account: name, agent, by, kind: 'ask', ...(id !== undefined && { id }) },
 				this.#signal,
 			)
 			.catch(() => null);

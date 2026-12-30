@@ -228,9 +228,9 @@ again since is left out: how much of it is used nobody said.
 
 **A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks
 their provider how much the account may still use, the limits of single models included. A person's
-press runs it once, for the account the Agent is signed in to in that folder, and a Client's own
-question is such a press. It is the person's own program, typed into their own shell, so that it
-goes the way their Agent goes. No model is asked, so it uses nothing of the plan. Claude Code is
+press runs it once, for the account the Agent is signed in to in that folder, and so does a Client's
+own question, which says that nobody pressed. It is the person's own program, typed into their own
+shell, so that it goes the way their Agent goes. No model is asked, so it uses nothing of the plan. Claude Code is
 first asked how it is signed in, which it knows by itself, so a press where there is no plan to ask
 about costs no request. That look and the one at the version take a shell each and most of the time,
 so a folder that answered before is asked without them. Claude Code is asked over the channel by
@@ -247,6 +247,23 @@ it is; where a folder has several accounts, the end of the week tells.
 **Codex is asked as `codex app-server`**, which answers another program over its input: it begins no
 thread, ends with its input, and drops an answer it has not given by then, so the input stays open
 until the answer is there. Its greeting tells its version, so it is not run for that first.
+
+**Behind a wrapper the program itself is asked, where that is what it takes.** A person's alias or
+function of the name comes first, but one that adds an option of its own can end up with
+`codex app-server --yolo` or `claude auth status --model x`, which the program refuses. So once a
+wrapper's run ended by itself with a failure and without an answer, the program itself is run, past
+the wrapper. A provider that wants to be left alone, no sign-in, no plan, an old version and a run
+that took too long are no such failure, and nobody is asked twice for them. The account's note in
+`internal/usage/` keeps the way that answered, so the next question takes a single run.
+
+**Antigravity is asked in a folder of ours.** In the person's `~/.gemini` a question starts every
+server they set up there for their Agent, those that are switched off too, and some stay behind. So
+the run gets the person's settings, but works in a folder under the data root's `internal/limits/`,
+which names no server and holds the log of the last run alone. Nobody is signed in there on a
+computer that keeps the sign-in in `~/.gemini`, as over SSH and without a store for passwords, and a
+later Antigravity may not know the option. The person's own folder is asked then, but where servers
+or plugins are set up there only for a press: a Client's own question is refused as `person-only`,
+and its window does not ask by itself again.
 
 **The sums outlive the records.** Claude Code deletes a transcript after 30 days, so what an answer
 added stays in the ledger, the file in the data root's `internal/usage/` that every Session of the

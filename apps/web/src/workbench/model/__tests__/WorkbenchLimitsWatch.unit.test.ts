@@ -20,13 +20,18 @@ interface Word {
 
 /**
  * One machine with accounts of `agent`, each told its limits so many minutes ago or never. `asked`
- * holds the names of those that were asked, and `minutes` when that was.
+ * holds the names of those that were asked, and `minutes` when that was. An answer takes `takes`
+ * minutes, and with `personOnly` a press alone has one.
  */
 function machine({
 	agent = 'codex',
+	personOnly = false,
+	takes = 0,
 	told,
 }: {
 	readonly agent?: string;
+	readonly personOnly?: boolean;
+	readonly takes?: number;
 	readonly told: Readonly<Record<string, number | null>>;
 }) {
 	const asked: string[] = [];
@@ -63,6 +68,7 @@ function machine({
 		asked.push(question.account);
 		minutes.push((Date.now() - START) / MINUTE);
 		if (refusal !== null) return { kind: 'refused', ...refusal };
+		if (personOnly && question.by === 'clock') return { kind: 'refused', reason: 'person-only' };
 		const own = words.get(question.account) ?? [{ at: 0 }];
 		words.set(
 			question.account,
@@ -71,8 +77,13 @@ function machine({
 		return { kind: 'asked', limits: report() };
 	};
 	const limits = new WorkbenchLimitsWatch({
-		ask: (_machine, question) =>
-			Promise.resolve({ answer: answered(question), kind: 'answered', machines: [] }),
+		ask: async (_machine, question) => {
+			const answer = answered(question);
+			if (question.kind === 'ask' && takes > 0) {
+				await new Promise((resolve) => setTimeout(resolve, takes * MINUTE));
+			}
+			return { answer, kind: 'answered', machines: [] };
+		},
 	});
 	return {
 		asked,
@@ -259,6 +270,28 @@ describe('An account that is asked without a press', () => {
 			expect(asked).toHaveLength(4);
 		},
 	);
+
+	it('is left to the presses once it answers those alone', async () => {
+		const { asked, limits, tell } = machine({
+			personOnly: true,
+			takes: 0.1,
+			told: { home: 600 },
+		});
+		limits.show(true);
+		limits.hear(open(HOUR_AGO));
+		await passes(0.05);
+		expect(asked).toHaveLength(1);
+		// The press meets the clock's question, whose refusal is no answer to it.
+		limits.ask('local', { agent: 'codex', name: 'home' });
+		await passes(1);
+		expect(asked).toHaveLength(2);
+		expect(limits.getSnapshot().asked.size).toBe(0);
+
+		tell('home');
+		limits.hear(open(HOUR_AGO));
+		await passes(60);
+		expect(asked).toHaveLength(2);
+	});
 
 	it('is asked every five minutes at work for the week of a model alone', async () => {
 		const { asked, limits, minutes, tell, words } = machine({ told: { home: 0 } });

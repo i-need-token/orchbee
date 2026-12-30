@@ -9,6 +9,7 @@
 //! reply or a title.
 
 mod antigravity;
+pub mod apart;
 mod asked;
 mod claude;
 mod codex;

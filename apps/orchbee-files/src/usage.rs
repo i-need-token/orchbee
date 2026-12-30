@@ -66,9 +66,14 @@ impl Usage {
             UsageQuestion::Limits { known } => {
                 self.tell(call, move |allowances| allowances.answer(known.as_deref()));
             }
-            UsageQuestion::Ask { agent, account, id } => {
+            UsageQuestion::Ask {
+                agent,
+                account,
+                id,
+                by,
+            } => {
                 self.tell(call, move |allowances| {
-                    allowances.press(&agent, &account, id.as_deref())
+                    allowances.press(&agent, &account, id.as_deref(), by)
                 });
             }
             UsageQuestion::Report { .. } | UsageQuestion::Titles { .. } => {

@@ -72,15 +72,26 @@ pub enum UsageQuestion {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         known: Option<String>,
     },
-    /// The same, after one run of the Agent's own command for it, which asks the provider. A person's
-    /// own press sends this and, for Codex alone, a Client in whose sight one is open that was told
-    /// nothing new for a while. The account is one that an answer named.
+    /// The same, after the Agent's own command for it ran, which asks the provider. The account is one
+    /// that an answer named.
     Ask {
         agent: String,
         account: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         id: Option<String>,
+        by: UsageAsker,
     },
+}
+
+/// Who has an account asked.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UsageAsker {
+    /// A person, by a press of their own.
+    Person,
+    /// A Client by itself, while an Agent that uses the account is open and was told nothing new for a
+    /// while.
+    Clock,
 }
 
 /// What a machine answers.
@@ -129,6 +140,9 @@ pub enum UsageRefusal {
     TooSoon,
     /// The Agent there is older than the first version whose command is run for this.
     Outdated,
+    /// It would start programs that the person set up for the Agent, so it runs for a press of theirs
+    /// alone.
+    PersonOnly,
     Failed,
 }
 
@@ -410,7 +424,9 @@ impl UsageQuestion {
             Self::Limits { known } => known
                 .as_deref()
                 .is_none_or(|known| text(known, MAXIMUM_NAME_BYTES)),
-            Self::Ask { agent, account, id } => [agent, account]
+            Self::Ask {
+                agent, account, id, ..
+            } => [agent, account]
                 .into_iter()
                 .chain(id)
                 .all(|name| text(name, MAXIMUM_NAME_BYTES)),
