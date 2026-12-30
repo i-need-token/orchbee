@@ -456,6 +456,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.autofetch.label': '自动抓取',
 	'terminal.settings.page.fileBar.autofetch.aliases': '获取',
 	'terminal.settings.page.fileBar.autofetch.description': '定期从每个仓库的远程抓取。',
+	'terminal.settings.page.fileBar.showLineCounts.label': '显示更改行数',
+	'terminal.settings.page.fileBar.showLineCounts.aliases': '增删, 新增, 删除',
+	'terminal.settings.page.fileBar.showLineCounts.description':
+		'在「更改」里显示每个文件增加和删除了多少行。',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.label': '忽略更改过多警告',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.description':
 		'仓库的更改多到无法全部显示时，不再警告。',

@@ -15,6 +15,7 @@ mod graph_writes;
 mod helper;
 mod history;
 mod json;
+mod line_counts;
 mod mutations;
 mod native_paths;
 mod output;

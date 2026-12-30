@@ -1,6 +1,7 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { LineCount } from '../../changed-files';
 import type { VirtualTreeRow, VirtualTreeRowState } from '../../virtual-tree';
 import type { ScmRowCommands } from '../actions/scmRowActions';
 import { ScmChangeRow } from '../components/scm-change-row/ScmChangeRow';
@@ -32,7 +33,10 @@ interface UseScmChangeRowRendererOptions {
 
 type ScmChangeRowRenderer = (
 	row: VirtualTreeRow<string, ScmTreeItem>,
-	state: Pick<VirtualTreeRowState, 'focused' | 'highlightedLabel' | 'highlights' | 'hovered'>,
+	state: Pick<
+		VirtualTreeRowState,
+		'focused' | 'highlightedLabel' | 'highlights' | 'hovered' | 'selected'
+	>,
 ) => React.ReactNode;
 
 /**
@@ -74,7 +78,7 @@ export function useScmChangeRowRenderer({
 			};
 			return <ScmRowActions actions={actions} onRun={run} />;
 		};
-		return (row, { focused, highlightedLabel, highlights, hovered }) => {
+		return (row, { focused, highlightedLabel, highlights, hovered, selected }) => {
 			const item = row.element;
 			if (item.kind === 'repository') return renderRepository(item.repository);
 			if (item.kind === 'input' || item.kind === 'button') return renderControl(item);
@@ -106,7 +110,11 @@ export function useScmChangeRowRenderer({
 						/>
 					);
 				case 'resource': {
-					const { path, status } = item.resource;
+					const { group, path, status } = item.resource;
+					const lines =
+						group === 'merge'
+							? undefined
+							: state?.lineCounts.get(item.repository)?.[group].get(path);
 					const folder = mode === 'list' ? scmRelativeFolder(path, item.repository, separator) : '';
 					const { color, letter, struckThrough } = SCM_STATUS_FACTS[status];
 					const changed = { color, letters: letter, text: model.statusText(status) };
@@ -131,7 +139,9 @@ export function useScmChangeRowRenderer({
 							mark={mark}
 							path={path}
 							struckThrough={struckThrough}
-						/>
+						>
+							{lines === undefined ? null : <LineCount lines={lines} selected={selected} />}
+						</ScmChangeRow>
 					);
 				}
 			}

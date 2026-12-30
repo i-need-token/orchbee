@@ -535,6 +535,19 @@ const gitChangesResultSchema = z
 		cursor: pageCursorSchema.optional(),
 	})
 	.transform(({ changes, cursor }) => ({ changes, cursor: cursor ?? null }));
+const gitLineCountsResultSchema = z
+	.strictObject({
+		counts: z
+			.array(
+				z.strictObject({
+					deletions: safeIntegerSchema,
+					insertions: safeIntegerSchema,
+					path: pathSchema,
+				}),
+			)
+			.max(1000),
+	})
+	.transform(({ counts }) => counts);
 const gitCommitsResultSchema = z.strictObject({
 	commits: z
 		.array(
@@ -1648,6 +1661,15 @@ export const FILES_OPERATIONS = {
 		readResultSchema,
 	),
 	'git.init': requestOperation(gitPathRequestSchema('git.init'), gitInitResultSchema),
+	'git.line-counts': requestOperation(
+		z.strictObject({
+			op: z.literal('git.line-counts'),
+			repository: pathSchema,
+			staged: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		gitLineCountsResultSchema,
+	),
 	'git.log': requestOperation(
 		z.strictObject({
 			all: flagSchema,

@@ -15,6 +15,7 @@ type FileBarSwitchKey =
 	| 'git.enable_smart_commit'
 	| 'git.ignore_limit_warning'
 	| 'git.ignore_missing_git_warning'
+	| 'git.show_line_counts'
 	| 'git.suggest_smart_commit';
 
 /** One switch row of the File Bar page: its key, the row's name, and what it does. */
@@ -79,6 +80,11 @@ export const FILE_BAR_SOURCE_CONTROL_SWITCHES: readonly FileBarSwitch[] = [
 		description: terminalSettingsMessages.pageFileBarAutofetchDescription,
 		key: 'git.autofetch',
 		setting: TERMINAL_SETTING_ENTRIES.fileBarAutofetch,
+	},
+	{
+		description: terminalSettingsMessages.pageFileBarShowLineCountsDescription,
+		key: 'git.show_line_counts',
+		setting: TERMINAL_SETTING_ENTRIES.fileBarShowLineCounts,
 	},
 	{
 		description: terminalSettingsMessages.pageFileBarIgnoreLimitWarningDescription,

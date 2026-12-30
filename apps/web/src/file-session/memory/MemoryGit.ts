@@ -364,6 +364,8 @@ export class MemoryGit {
 						cursor: end < commits.length ? String(end) : null,
 					});
 				}),
+			// The counts here are none: no test or demo sets any.
+			lineCounts: (_request, signal) => this.answering.answer(session, signal, () => ok([])),
 			mergeBase: ({ first, repository, second }, signal) =>
 				this.answering.answer(session, signal, () =>
 					ok(this.mergeBases.get(mergeBaseKey(repository, first, second)) ?? null),

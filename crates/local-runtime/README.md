@@ -1636,6 +1636,7 @@ file on it.
 | ------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Display language, `general.language`             | Computer   | `config.toml`                                                                                                               |
 | Update channel and automatic updates, `update.*` | Computer   | `config.toml`                                                                                                               |
+| Line counts in Changes, `git.show_line_counts`   | Computer   | `config.toml`                                                                                                               |
 | Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | The Session the window last showed               | Computer   | `internal/state/desktop-session.json`                                                                                       |
@@ -1769,7 +1770,7 @@ every key's purpose, allowed values and default.
 | `git.open_repository_in_parent_folders`                                                     | `"prompt"`                       | File Bar / Source Control (Desktop)  |
 | `git.enable_smart_commit`, `suggest_smart_commit`                                           | `false`, `true`                  | File Bar / Source Control (Desktop)  |
 | `git.confirm_sync`                                                                          | `true`                           | File Bar / Source Control (Desktop)  |
-| `git.autofetch`, `ignore_limit_warning`, `ignore_missing_git_warning`                       | `false`                          | File Bar / Source Control (Desktop)  |
+| `git.autofetch`, `show_line_counts`, `ignore_limit_warning`, `ignore_missing_git_warning`   | `false`                          | File Bar / Source Control (Desktop)  |
 | `update.channel`                                                                            | `"stable"`                       | file only, not in the reference      |
 | `update.automatic`                                                                          | `true`                           | About / Updates                      |
 

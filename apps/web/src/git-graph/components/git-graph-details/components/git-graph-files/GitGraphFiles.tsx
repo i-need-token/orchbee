@@ -9,6 +9,7 @@ import {
 	changedFilesRowName,
 	ChangedFilesTree,
 	changedFoldersOf,
+	LineCount,
 	type ChangedFilesItem,
 	type ChangedFilesPlace,
 	type ChangedFilesTreeRow,
@@ -28,7 +29,6 @@ import type { GraphTabOpening } from '../../../../types/git-graph-host';
 import type { GraphMenuGroup } from '../../../../types/graph-menu';
 import { graphFiles, type GraphFile } from '../../../../utils/graph-files';
 import { GitGraphMenu } from '../../../git-graph-menu/GitGraphMenu';
-import { GitGraphLineCount } from '../git-graph-line-count/GitGraphLineCount';
 
 interface GitGraphFilesProps {
 	readonly changes: readonly GraphChange[];
@@ -104,7 +104,7 @@ export function GitGraphFiles({
 						showsFolder={view === 'list'}
 						state={state}
 					>
-						<GitGraphLineCount lines={element.file.change.change} selected={state.selected} />
+						<LineCount lines={element.file.change.change} selected={state.selected} />
 					</ChangedFileRow>
 				) : (
 					<VirtualTreeSegments

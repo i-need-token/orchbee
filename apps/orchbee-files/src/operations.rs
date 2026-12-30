@@ -543,6 +543,7 @@ impl Services {
             FilesRequest::GitBranchTrack(request) => self.git.branch_track(call, view, &request),
             FilesRequest::GitStashBranch(request) => self.git.stash_branch(call, view, &request),
             FilesRequest::GitStashStore(request) => self.git.stash_store(call, view, &request),
+            FilesRequest::GitLineCounts(request) => self.git.line_counts(call, &request),
             FilesRequest::HistoryList(request) => self.detach(call, move |services, call| {
                 services.history.list(call, &view, &request);
             }),

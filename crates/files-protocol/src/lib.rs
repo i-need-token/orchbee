@@ -1,7 +1,7 @@
 //! The File Bar's wire contracts: OBFB, the records File Bar traffic carries inside the Client
-//! multiplex, with the strict JSON of every `files`, `files-edit`, `files-graph`, `files-history`
-//! and `files-search` operation, and OBFL, the private link between a Server and the
-//! `orchbee-files` process it admitted. Values are validated at decoding, so a decoded value is valid wherever the
+//! multiplex, with the strict JSON of every `files`, `files-edit`, `files-graph`, `files-history`,
+//! `files-line-counts` and `files-search` operation, and OBFL, the private link between a Server and
+//! the `orchbee-files` process it admitted. Values are validated at decoding, so a decoded value is valid wherever the
 //! protocol carries it. Callers own transport, deadlines, admission and scope; decoding a value
 //! grants no authority.
 
@@ -65,6 +65,8 @@ pub use reply::{
     GitPreviewMergeResult, GitReflogEntry, GitReflogResult, GitTagDetailsResult, GitWorktree,
     GitWorktreesResult, MergePreview,
 };
+pub use reply::{GitLineCount, GitLineCountsResult};
+pub use request::GitLineCounts;
 pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,

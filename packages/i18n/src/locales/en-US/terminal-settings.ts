@@ -488,6 +488,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.autofetch.aliases': 'git fetch',
 	'terminal.settings.page.fileBar.autofetch.description':
 		'Fetch each repository’s remotes periodically.',
+	'terminal.settings.page.fileBar.showLineCounts.label': 'Show line counts',
+	'terminal.settings.page.fileBar.showLineCounts.aliases': 'diff, added, removed, numstat',
+	'terminal.settings.page.fileBar.showLineCounts.description':
+		'Show how many lines each file in Changes adds and removes.',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.label': 'Ignore the too-many-changes warning',
 	'terminal.settings.page.fileBar.ignoreLimitWarning.description':
 		'Don’t warn when a repository has too many changes to show them all.',

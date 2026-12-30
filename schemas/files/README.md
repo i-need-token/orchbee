@@ -3,8 +3,8 @@
 ## Authority
 
 This directory is the language-neutral authority for the records a Client and a Server exchange for
-the File Bar under the `files`, `files-edit`, `files-graph`, `files-history`, `files-search` and
-`files-terminal` capabilities, and for the record of an Agent conversation under
+the File Bar under the `files`, `files-edit`, `files-graph`, `files-history`, `files-line-counts`,
+`files-search` and `files-terminal` capabilities, and for the record of an Agent conversation under
 `agent-conversation-record`: OBFB, the record OBWP stream frames carry, and the JSON of every
 operation they add.
 
@@ -16,6 +16,7 @@ operation they add.
 | [`v1/files-edit-conformance-v1.json`](v1/files-edit-conformance-v1.json)                                         | The same for what `files-edit` adds                                    |
 | [`v1/files-graph-conformance-v1.json`](v1/files-graph-conformance-v1.json)                                       | The same for what `files-graph` adds, and samples of a graph           |
 | [`v1/files-history-conformance-v1.json`](v1/files-history-conformance-v1.json)                                   | The same for what `files-history` adds                                 |
+| [`v1/files-line-counts-conformance-v1.json`](v1/files-line-counts-conformance-v1.json)                           | The same for what `files-line-counts` adds                             |
 | [`v1/files-search-conformance-v1.json`](v1/files-search-conformance-v1.json)                                     | The same for what `files-search` adds                                  |
 | [`v1/agent-conversation-conformance-v1.json`](v1/agent-conversation-conformance-v1.json)                         | The same for what `agent-conversation-record` adds                     |
 | [`workbench-multiplex-files-conformance-v1.json`](../workbench/v1/workbench-multiplex-files-conformance-v1.json) | OBWP stream messages that carry OBFB records, valid only under `files` |
@@ -97,9 +98,9 @@ follow fold into the latest.
   capability the connection's handshake answer does not list closes as unsupported too: without
   `files-edit`, every `files-edit` operation, `fs.grant` with source `save-as` and `fs.read` of an
   export; without `files-graph`, every `files-graph` operation; without `files-history`, every
-  `files-history` operation and `fs.read` of a Local History entry; without `files-search`, every
-  `files-search` operation and `fs.stat` and `fs.grant` with source `quick-open`; without
-  `agent-conversation-record`, `fs.follow`. A Server without `files-terminal` denies a request that
+  `files-history` operation and `fs.read` of a Local History entry; without `files-line-counts`,
+  `git.line-counts`; without `files-search`, every `files-search` operation and `fs.stat` and
+  `fs.grant` with source `quick-open`; without `agent-conversation-record`, `fs.follow`. A Server without `files-terminal` denies a request that
   names a terminal, as one naming a Workspace it never had.
 - A Client treats an error code it does not know as `failed`, a `reason` or `gitErrorCode` it does
   not know as absent, and a notice it cannot read as absent. `remote-disconnected` is the Client's

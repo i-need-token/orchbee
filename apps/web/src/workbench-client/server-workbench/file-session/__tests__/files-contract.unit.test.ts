@@ -60,6 +60,9 @@ const graphCorpus = z
 		requests: documents,
 	})
 	.parse(await readSchemaFile('files-graph-conformance-v1.json'));
+const lineCountsCorpus = z
+	.looseObject({ replies: documents, requests: documents })
+	.parse(await readSchemaFile('files-line-counts-conformance-v1.json'));
 const searchCorpus = z
 	.looseObject({ replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-search-conformance-v1.json'));
@@ -93,6 +96,7 @@ const corpus = {
 			...editCorpus.replies.invalid.filter(editDocument),
 			...historyCorpus.replies.invalid.filter(historyDocument),
 			...graphCorpus.replies.invalid.filter(graphDocument),
+			...lineCountsCorpus.replies.invalid,
 			...searchCorpus.replies.invalid,
 			...conversationCorpus.replies.invalid,
 		],
@@ -101,6 +105,7 @@ const corpus = {
 			...editCorpus.replies.valid.filter(editDocument),
 			...historyCorpus.replies.valid.filter(historyDocument),
 			...graphCorpus.replies.valid.filter(graphDocument),
+			...lineCountsCorpus.replies.valid,
 			...searchCorpus.replies.valid,
 			...conversationCorpus.replies.valid,
 		],
@@ -111,6 +116,7 @@ const corpus = {
 			...editCorpus.requests.invalid.filter(editDocument),
 			...historyCorpus.requests.invalid.filter(historyDocument),
 			...graphCorpus.requests.invalid.filter(graphDocument),
+			...lineCountsCorpus.requests.invalid,
 			...searchCorpus.requests.invalid,
 			...conversationCorpus.requests.invalid,
 		],
@@ -119,6 +125,7 @@ const corpus = {
 			...editCorpus.requests.valid.filter(editDocument),
 			...historyCorpus.requests.valid.filter(historyDocument),
 			...graphCorpus.requests.valid.filter(graphDocument),
+			...lineCountsCorpus.requests.valid,
 			...searchCorpus.requests.valid,
 			...conversationCorpus.requests.valid,
 		],

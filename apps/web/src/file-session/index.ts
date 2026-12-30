@@ -92,6 +92,7 @@ export type {
 	GitCommitSummary,
 	GitCommitTemplate,
 	GitComparedChange,
+	GitLineCount,
 	GitGraph,
 	GitGraphCommits,
 	GitGraphMutation,
