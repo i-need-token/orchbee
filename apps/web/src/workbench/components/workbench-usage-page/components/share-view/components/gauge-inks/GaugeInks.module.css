@@ -1,0 +1,3 @@
+.tone {
+	composes: tone from '../../../../../limit-meter/LimitMeter.module.css';
+}

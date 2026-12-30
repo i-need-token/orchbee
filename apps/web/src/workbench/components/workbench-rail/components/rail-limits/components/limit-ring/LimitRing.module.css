@@ -10,28 +10,12 @@
 	width: 100%;
 	height: 100%;
 	fill: none;
-	stroke: var(--ob-comp-limit-hue);
 	stroke-linecap: round;
 }
 
-.root [data-limit-tone='rest'] {
-	stroke: light-dark(
-		color-mix(in oklab, var(--ob-comp-limit-hue) 18%, transparent),
-		color-mix(in oklab, var(--ob-comp-limit-hue) 24%, transparent)
-	);
-}
-
-.root [data-limit-tone='time'] {
-	stroke: color-mix(in oklab, var(--ob-comp-limit-hue) 40%, transparent);
-}
-
-.root [data-limit-tone='ahead'] {
-	stroke: var(--ob-comp-limit-ahead);
-}
-
-.root [data-limit-tone='mark'],
-.root [data-limit-tone='up'] {
-	stroke: var(--ob-comp-limit-scarce);
+.tone {
+	composes: tone from '../../../../../limit-meter/LimitMeter.module.css';
+	stroke: currentColor;
 }
 
 .middle {

@@ -1,33 +1,38 @@
-.meter {
-	overflow: hidden;
-	width: 100%;
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	fill: var(--ob-comp-limit-hue);
+/* The tones of an allowance's gauge by their names, for whatever draws one. */
+.tone {
+	color: var(--ob-comp-limit-hue);
 }
 
-.meter > rect {
-	width: var(--ob-comp-limit-share);
-}
-
-.meter > [data-limit-tone='rest'] {
-	fill: light-dark(
+.tone[data-limit-tone='rest'] {
+	color: light-dark(
 		color-mix(in oklab, var(--ob-comp-limit-hue) 18%, transparent),
 		color-mix(in oklab, var(--ob-comp-limit-hue) 24%, transparent)
 	);
 }
 
-.meter > [data-limit-tone='time'] {
-	fill: color-mix(in oklab, var(--ob-comp-limit-hue) 40%, transparent);
+.tone[data-limit-tone='time'] {
+	color: color-mix(in oklab, var(--ob-comp-limit-hue) 40%, transparent);
 }
 
-.meter > [data-limit-tone='ahead'] {
-	fill: var(--ob-comp-limit-ahead);
+.tone[data-limit-tone='ahead'] {
+	color: var(--ob-comp-limit-ahead);
 }
 
-.meter > [data-limit-tone='mark'],
-.meter > [data-limit-tone='up'] {
-	fill: var(--ob-comp-limit-scarce);
+.tone[data-limit-tone='mark'],
+.tone[data-limit-tone='up'] {
+	color: var(--ob-comp-limit-scarce);
+}
+
+.meter {
+	overflow: hidden;
+	width: 100%;
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	fill: currentColor;
+}
+
+.meter > rect {
+	width: var(--ob-comp-limit-share);
 }
 
 /* The mark is a dot at the very end, and the use keeps clear of it. */

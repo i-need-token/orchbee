@@ -61,16 +61,8 @@
 	color: light-dark(transparent, var(--ob-sys-color-border-default));
 }
 
-.used {
-	color: var(--ob-comp-usage-meter);
-}
-
-.whole {
-	color: var(--ob-comp-usage-rest);
-}
-
 .scarce {
-	color: var(--ob-sys-color-status-warning);
+	color: var(--ob-sys-color-status-danger-text);
 }
 
 .layer {

@@ -7,18 +7,17 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
-.used,
-.time {
+.root > svg {
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-space-1);
 	flex: none;
+	fill: currentColor;
 }
 
-.used {
-	fill: var(--ob-sys-color-text-muted);
-}
-
-.time {
+.root > svg:not(:first-child) {
 	margin-inline-start: var(--ob-ref-space-2);
-	fill: color-mix(in oklab, var(--ob-sys-color-text-muted) 40%, transparent);
+}
+
+.tone {
+	composes: tone from '../limit-meter/LimitMeter.module.css';
 }

@@ -1,3 +1,4 @@
+import type { LimitLayer } from '../../../../limit-meter/utils/limitLayers';
 import {
 	beginPicture,
 	cutText,
@@ -16,7 +17,7 @@ export interface LimitsPicture {
 	/** When it was so. */
 	readonly about: string;
 	readonly accounts: readonly PictureAccount[];
-	/** What the bar of a meter stands for, and the mark in it. */
+	/** What the two tones of a meter stand for. */
 	readonly keys: { readonly time: string; readonly used: string };
 }
 
@@ -34,9 +35,9 @@ interface PictureWindow {
 	/** When it starts again. */
 	readonly reset: string;
 	readonly share: string;
-	/** How much of its time is gone, and how much of it is used, from 0 to 1. */
-	readonly gone: number | null;
-	readonly used: number;
+	/** What its meter shows, each layer over those before it. */
+	readonly layers: readonly LimitLayer[];
+	/** Whether little is left of it. */
 	readonly scarce: boolean;
 }
 
@@ -48,7 +49,9 @@ const SIZES = { lead: 28, title: 72 } as const;
 const TITLE_TRACKING = -2;
 /** Where the accounts stand. */
 const ROOM = { bottom: 668, top: 252 } as const;
-const KEYS = { bar: 28, gap: 10, next: 30, tick: 4 } as const;
+const KEYS = { gap: 10, high: 8, next: 30, wide: 24 } as const;
+/** What parts the use of an allowance from the mark at its end, as a share of the meter's height. */
+const CLEAR = 0.4;
 const COLUMN_GAP = 56;
 
 interface Measures {
@@ -165,7 +168,7 @@ function drawAccount(
 		if (window === null) continue;
 		context.save();
 		context.translate(from + place * (each + COLUMN_GAP), 0);
-		drawMeter(context, write, window, measures, each, inks);
+		drawMeter(context, write, window, measures, each, inks, inks.gauges.get(agent));
 		context.restore();
 	}
 }
@@ -173,60 +176,37 @@ function drawAccount(
 function drawMeter(
 	context: CanvasRenderingContext2D,
 	write: Write,
-	{ gone, name, reset, scarce, share, used }: PictureWindow,
+	{ layers, name, reset, scarce, share }: PictureWindow,
 	{ label, meter, reset: below, share: large, thick, words }: Measures,
 	width: number,
 	inks: PictureInks,
+	tones: ReadonlyMap<string, string> | undefined,
 ): void {
 	const quiet = { color: inks.muted, size: label };
 	write(name, 0, words, quiet);
 	write(share, width, words, {
 		align: 'right',
-		color: scarce ? inks.meter.scarce : inks.text,
+		color: scarce ? inks.scarce : inks.text,
 		size: large,
 		tracking: -1,
 		weight: 500,
 	});
-	const bar = (length: number, ink: string): void => {
-		context.fillStyle = ink;
-		context.beginPath();
-		context.roundRect(0, meter, length, thick, thick / 2);
-		context.fill();
-	};
-	bar(width, inks.meter.whole);
-	if (used > 0) {
-		bar(Math.max(thick, Math.min(1, used) * width), scarce ? inks.meter.scarce : inks.meter.used);
-	}
-	if (gone !== null) drawTick(context, gone * width, width, meter, thick, inks);
-	if (below !== null && reset !== '') write(reset, 0, below, { ...quiet, size: label * 0.9 });
-}
-
-/** The mark where the time has come to, within the meter and parted from what is used. */
-function drawTick(
-	context: CanvasRenderingContext2D,
-	x: number,
-	width: number,
-	y: number,
-	thick: number,
-	inks: PictureInks,
-): void {
-	const [wide, out] = [thick * 0.34, thick * 0.42];
-	const at = Math.min(Math.max(x, wide / 2), width - wide / 2);
-	for (const [edge, ink] of [
-		[wide * 0.7, inks.ground],
-		[0, inks.muted],
-	] as const) {
-		context.fillStyle = ink;
+	const marked = layers.some(({ tone }) => tone === 'mark');
+	const most = marked ? width - thick * (1 + CLEAR) : width;
+	for (const { to, tone } of layers) {
+		const length = tone === 'mark' ? thick : Math.max(thick, to * width);
+		context.fillStyle = tones?.get(tone) ?? inks.muted;
 		context.beginPath();
 		context.roundRect(
-			at - wide / 2 - edge,
-			y - out,
-			wide + 2 * edge,
-			thick + 2 * out,
-			edge === 0 ? wide / 2 : 0,
+			tone === 'mark' ? width - thick : 0,
+			meter,
+			tone === 'used' ? Math.min(length, most) : length,
+			thick,
+			thick / 2,
 		);
 		context.fill();
 	}
+	if (below !== null && reset !== '') write(reset, 0, below, { ...quiet, size: label * 0.9 });
 }
 
 function drawKeys(
@@ -238,14 +218,15 @@ function drawKeys(
 	const words = { color: inks.muted, size: NAME_SIZE };
 	const middle = LAST_LINE - NAME_SIZE * 0.36;
 	let x = PICTURE.margin;
-	const key = (width: number, height: number, ink: string, text: string): void => {
-		context.fillStyle = ink;
+	for (const [tone, text] of [
+		['used', used],
+		['time', time],
+	] as const) {
+		context.fillStyle = inks.gauges.get('')?.get(tone) ?? inks.muted;
 		context.beginPath();
-		context.roundRect(x, middle - height / 2, width, height, Math.min(width, height) / 2);
+		context.roundRect(x, middle - KEYS.high / 2, KEYS.wide, KEYS.high, KEYS.high / 2);
 		context.fill();
-		x += width + KEYS.gap;
+		x += KEYS.wide + KEYS.gap;
 		x += write(text, x, LAST_LINE, words) + KEYS.next;
-	};
-	key(KEYS.bar, 9, inks.meter.used, used);
-	key(KEYS.tick, NAME_SIZE, inks.muted, time);
+	}
 }

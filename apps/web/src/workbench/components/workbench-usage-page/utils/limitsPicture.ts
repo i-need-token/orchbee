@@ -2,6 +2,7 @@ import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i
 
 import { formatWorkbenchAgentProvider } from '../../../utils/workbench-agent-names';
 import { isLimitScarce } from '../../limit-meter/utils/isLimitScarce';
+import { limitLayers } from '../../limit-meter/utils/limitLayers';
 import type { LimitsPicture } from '../components/share-view/utils/drawLimits';
 import type { UsageAccount, UsageWindow } from '../model/usageAccounts';
 import { clockDate, MINUTES_A_DAY } from '../model/usage-clock';
@@ -27,8 +28,7 @@ export function limitsPicture(
 		if (window === null || window.used === null || window.estimated) return null;
 		const { minutes, span, used } = window;
 		return {
-			gone:
-				span === null ? null : Math.min(1, Math.max(0, (now - span.from) / (span.to - span.from))),
+			layers: limitLayers(window, now),
 			name: lengthName(intl, minutes),
 			reset:
 				span === null
@@ -38,7 +38,6 @@ export function limitsPicture(
 						}),
 			scarce: isLimitScarce(used),
 			share: formatShare(intl, used),
-			used,
 		};
 	};
 	const names = new Intl.Collator(intl.locale, { numeric: true });

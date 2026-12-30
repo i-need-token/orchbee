@@ -6,8 +6,8 @@ import { PICTURE, type PictureInks } from '../utils/picture-frame';
 /**
  * Has `draw` fill the canvas in the size it is seen in, in the colors of the theme around it. `inks`
  * holds an element for the ground and the words, whose children stand for the quiet words, the line,
- * the edge of the product's mark, what is used in a meter, the whole of it and what is scarce, and
- * then for the parts of the chart, each of which names its own.
+ * the edge of the product's mark and the share of what is scarce, and then for the gauges of each
+ * Agent and the parts of the chart, each of which names its own.
  */
 export function usePictureCanvas(draw: (canvas: HTMLCanvasElement, inks: PictureInks) => void): {
 	readonly canvas: React.RefObject<HTMLCanvasElement | null>;
@@ -39,9 +39,13 @@ export function usePictureCanvas(draw: (canvas: HTMLCanvasElement, inks: Picture
 }
 
 function inksOf(element: HTMLElement): PictureInks {
-	const [words, line, edge, used, whole, scarce] = [...element.children].map((child) =>
-		getComputedStyle(child),
-	);
+	const [words, line, edge, scarce] = [...element.children].map((child) => getComputedStyle(child));
+	const gauges = [...element.querySelectorAll('[data-gauge-of]')].map((gauge) => {
+		const tones = [...gauge.children].map(
+			(tone) => [tone.getAttribute('data-limit-tone') ?? '', getComputedStyle(tone).color] as const,
+		);
+		return [gauge.getAttribute('data-gauge-of') ?? '', new Map(tones)] as const;
+	});
 	const parts = [...element.querySelectorAll('[data-part]')].map(
 		(part) => [part.getAttribute('data-part') ?? '', getComputedStyle(part).fill] as const,
 	);
@@ -49,15 +53,12 @@ function inksOf(element: HTMLElement): PictureInks {
 	return {
 		edge: edge?.color ?? color,
 		font: fontFamily,
+		gauges: new Map(gauges),
 		ground: backgroundColor,
 		line: line?.color ?? color,
-		meter: {
-			scarce: scarce?.color ?? color,
-			used: used?.color ?? color,
-			whole: whole?.color ?? color,
-		},
 		muted: words?.color ?? color,
 		parts: new Map(parts),
+		scarce: scarce?.color ?? color,
 		text: color,
 	};
 }

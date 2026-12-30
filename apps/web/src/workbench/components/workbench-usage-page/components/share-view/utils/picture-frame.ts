@@ -5,17 +5,15 @@ export interface PictureInks {
 	/** What parts the product's mark from the ground. */
 	readonly edge: string;
 	readonly font: string;
+	/** The tones of each Agent's gauges by their names, and under no name those of a legend. */
+	readonly gauges: ReadonlyMap<string, ReadonlyMap<string, string>>;
 	readonly ground: string;
 	readonly line: string;
 	readonly muted: string;
-	readonly meter: {
-		/** What little is left is shown in. */
-		readonly scarce: string;
-		readonly used: string;
-		readonly whole: string;
-	};
 	/** The color of each part of the chart, by the name of its place. */
 	readonly parts: ReadonlyMap<string, string>;
+	/** The share of an allowance of which little is left. */
+	readonly scarce: string;
 	readonly text: string;
 }
 

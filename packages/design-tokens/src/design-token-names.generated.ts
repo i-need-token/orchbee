@@ -239,7 +239,6 @@ export const designTokenNames = [
 	'--ob-comp-usage-hue-unknown',
 	'--ob-comp-usage-hue-xai',
 	'--ob-comp-usage-hue-zai',
-	'--ob-comp-usage-meter',
 	'--ob-comp-usage-rest',
 	'--ob-comp-virtual-tree-content-height',
 	'--ob-comp-virtual-tree-content-offset',

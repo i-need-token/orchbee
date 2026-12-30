@@ -83,6 +83,7 @@ export function LimitRing({ agent, children, now, windows }: LimitRingProps): Re
 					return layers.map(({ to, tone }) => (
 						<path
 							key={`${gauge.to}-${tone}`}
+							className={styles['tone']}
 							d={
 								tone === 'mark'
 									? arc(gauge, 1 - MARK * pixel, 1)

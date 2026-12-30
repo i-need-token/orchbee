@@ -12,6 +12,7 @@ import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { UsageChartLook } from '../../../../types/workbench-usage-page';
 import { ChartFormSwitch } from '../chart-form-switch/ChartFormSwitch';
 import { PageSwitch } from '../../../page-switch/PageSwitch';
+import { GaugeInks } from './components/gauge-inks/GaugeInks';
 import { useAgentMarks } from './hooks/useAgentMarks';
 import { usePictureCanvas } from './hooks/usePictureCanvas';
 import styles from './ShareView.module.css';
@@ -130,9 +131,8 @@ export function ShareView<Split extends string>({
 						<span className={styles['muted']} />
 						<span className={styles['line']} data-hue={picture.lineHue} />
 						<span className={styles['edge']} />
-						<span className={styles['used']} />
-						<span className={styles['whole']} />
 						<span className={styles['scarce']} />
+						<GaugeInks agents={agents} />
 						{picture.colors.map(({ hue, part, step }) => (
 							<span
 								key={part}

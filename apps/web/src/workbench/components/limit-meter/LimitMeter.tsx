@@ -27,6 +27,7 @@ export function LimitMeter({ agent, now, window }: LimitMeterProps): React.React
 			{limitLayers(window, now).map(({ to, tone }) => (
 				<rect
 					key={tone}
+					className={styles['tone']}
 					data-limit-tone={tone}
 					height='100%'
 					rx={ROUND}
