@@ -197,14 +197,40 @@ every five minutes. Of an account that was never asked nobody knows that there i
 
 **Antigravity hands its limits over through its status line.** It tells the command of that line
 what it knows of them whenever its state changes, which Google recommends to companion programs
-instead of asking again and again. A start of Orchbee names this program as the command for the one
-run ([Worker](../orchbee-worker/README.md#antigravitys-limits)), and `orchbee-files --status-line
-tell` keeps the rest of each window, the time it starts again and the time that was news, in the
-same folder, one file for each folder of Antigravity. Nothing else it is told is kept, such as the
-account's address or the title of the conversation. A window that stands still says its last numbers
-again whenever it draws, and a new one begins with those Antigravity kept, so only numbers that none
-of the last 16 conversations said before are news. The command ends well whatever happens, because
-Antigravity shows one that fails to the person.
+instead of asking again and again. The shells of Orchbee's terminals run a copy of this program as
+`agy` ([Worker](../orchbee-worker/README.md#antigravitys-limits)). It starts the Antigravity on the
+search path with settings for that one run (`--settings`), whose command is the copy again. On macOS
+and Linux Antigravity then takes its place; on Windows it waits in the same console and ends with the
+same exit code.
+
+All else in the person's settings stays in force. A status line of their own gets the same input and
+writes the line; where they have none, the command prints nothing and Antigravity's own line stays as
+it is. Antigravity takes only the last settings that a run names. So where the person names some,
+what these say goes with the joined status line into a copy for that run, which goes once its status
+line ran. What a person changes by `/statusline` is written into their settings and counts at once,
+so nothing more is handed over in that run.
+
+Antigravity gets exactly the person's arguments, and hands nothing over, where:
+
+- the run draws no status line: its input or output is no terminal, an option such as `--print` or
+  `--help` stands there, or a command such as `agy usage`;
+- `--gemini_dir` names another folder, with other settings and another account;
+- the log of the last run names a release before 1.6.2 or there is none: on Windows an earlier one
+  opens a console window for each run of the command and fails over its quotes;
+- the settings cannot be read, or name a command that means something else behind another one;
+- they have it use a key of the Gemini API, which has no limits to tell. While an answer is written
+  Antigravity runs the command three times a second, which on Windows takes about a fifth of one
+  core, so no run is asked for in vain;
+- on Windows the first `cmd` on the search path is not the system's own, since Antigravity gives the
+  command to that one.
+
+The command keeps the rest of each window, the time it starts again and the time that was news, in
+the same folder as above, one file for each folder of Antigravity. Nothing else it is told is kept,
+such as the account's address or the title of the conversation. A window that stands still says its
+last numbers again whenever it draws, and a new one begins with those Antigravity kept. So numbers
+are news where none of the last 16 conversations said them before, and at the end of an answer, after
+which Antigravity asks for them: it is idle then, and its conversation has other tokens than before.
+The command ends well whatever happens, because Antigravity shows one that fails to the person.
 
 **Without its plugin, Claude Code's share of a week is an estimate.** Its records name a limit only
 once it is reached, with the time it starts again. The next weeks start on the same day and hour, so

@@ -1033,38 +1033,33 @@ does when the files cannot be laid down within half a second: no terminal fails 
 
 ### Antigravity's limits
 
-Under the same setting, a start of Antigravity that this Worker composes has it hand over what it
-knows of its account's limits. Antigravity tells them to the command of its status line whenever its
-state changes, and asks nobody for that. So the [line of the start](#agent-start-command) names
-settings for that one run (`--settings`), whose command is the `orchbee-files` beside this Worker.
-All else in the person's settings stays in force, and nothing is written into them. Before the start
-`orchbee-files --status-line prepare` lays the settings down in the data root's
-`internal/limits/antigravity/` and prints their path; no terminal waits for that longer than half a
-second or fails for it.
+Under the same setting every Antigravity of a terminal hands over what it knows of its account's
+limits, whether the person types `agy`, an alias or a function of theirs calls it, or Orchbee
+[starts it](#agent-start-command). In a managed shell `agy` is a program of Orchbee's, which starts
+Antigravity and names settings to it for that one run
+([Files](../orchbee-files/README.md#what-the-agents-used)). Nothing is written into the person's
+files.
 
-The person's own status line stays. A command that their settings name gets the same input behind
-this one and writes the line; where they name none, this one prints nothing and Antigravity's own
-line stays as it is. What a person changes by `/statusline` is written into their settings and
-counts at once, so nothing more is handed over in that run.
+The program is a copy of the `orchbee-files` beside this Worker and acts by its name, `<stem>-agy`.
+It lies in the data root's `internal/limits/antigravity/` and not in the folder of a version, which a
+terminal can outlive. Before a managed shell starts on a machine where Antigravity was used, the
+Worker lays the copy down, anew only where it no longer has the size and the time of
+`orchbee-files`. It counts only once it ran, since a home folder can forbid that. No terminal waits
+for this longer than half a second or fails for it. The copy is no hard link, because a cohort admits
+no file that has one. Windows replaces no program that runs, so there the earlier copy gets another
+name and goes once it no longer runs.
 
-Antigravity starts as it would alone where:
+The managed startup of the shell defines `agy` after the person's own startup files. zsh, bash and
+fish [define a function](../terminal-host/docs/runtime-model.md#prompt-gated-input) that runs the
+program in `ORCHBEE_ANTIGRAVITY`. PowerShell runs the commands in `ORCHBEE_SHELL_COMMANDS`. They
+define an alias, since a function there changes the arguments it hands on, and a second one,
+`agy.exe`, for functions that say so. What the person has under the name `agy` stays theirs: a
+function, a script and, in PowerShell and fish, an alias. A path, `command agy`, cmd and a shell that
+the Host does not manage start Antigravity as ever.
 
-- the start names settings, since only the last ones count, or runs a command such as `agy usage`;
-- `agy` stands for a function, an alias or a script of the person's, which may name settings too.
-  The shell itself looks, once the person's profile ran, so the line holds both forms;
-- the log of the last run names a release before 1.6.2 or there is none: on Windows an earlier one
-  opens a console window for each run of the command and fails over its quotes;
-- the person's settings cannot be read, or name a command that means something else behind another
-  one;
-- those settings have it use a key of the Gemini API, which has no limits to tell. While an answer is
-  written Antigravity runs the command three times a second, which on Windows takes about a fifth of
-  one core, so no run is asked for in vain;
-- on Windows the first `cmd` on the search path is not the system's own, since Antigravity gives the
-  command to that one.
-
-So does one that a person types themselves. A resumed run takes over the
+A resumed run takes over the
 [options](../orchbee-server/docs/agent-session-resume.md#carried-options) of the run before it but
-not these settings, which every start names anew.
+not these settings, which every run is named anew.
 
 ### Terminal launch palette
 
@@ -1961,8 +1956,7 @@ Worker or the Host completes with the managed startup above, or with that exact 
 prepared. That startup is the only one that reads it, so the Worker mirrors the Host's
 classification and sets `ORCHBEE_AGENT_START` to the line `windows_agent_start_command` composes
 from the catalog program and its literal arguments. Arguments that need quoting use the configured
-executable's Windows argv adapter. A line that starts Antigravity can name
-[settings for its limits](#antigravitys-limits). Every other Windows launch, including cmd, custom
+executable's Windows argv adapter. Every other Windows launch, including cmd, custom
 launch profiles and PowerShell with unadmitted flags, removes the variable, so a value inherited
 from the Worker's environment never starts anything. The startup clears the variable before the
 Agent runs, so nested shells never repeat it. On macOS and Linux the Worker mirrors the Host's

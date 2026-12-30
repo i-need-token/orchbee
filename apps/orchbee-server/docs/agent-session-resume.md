@@ -498,8 +498,8 @@ resume tokens.
   is kept once, in its last place, since such an alias adds its own again with every resume.
 - **Dropped.** Positional words and everything after `--`; every option that binds or voids a
   conversation, as the command-line table lists, and Letta's `--agent`; the prompt options `-i`,
-  `--prompt-interactive` and `--image`; the settings that the Worker names to
-  [Antigravity](../../orchbee-worker/README.md#antigravitys-limits) at every start; an option missing
+  `--prompt-interactive` and `--image`; the settings that Orchbee names to
+  [every run of Antigravity](../../orchbee-worker/README.md#antigravitys-limits); an option missing
   its value; and any option whose tokens break the [token rule](#tokens-and-quoting). A list longer
   than 32 tokens or 1024 bytes in all is dropped whole.
 - **Retention.** The checkpoint row keeps them as `arguments`, and a delivered reference carries
