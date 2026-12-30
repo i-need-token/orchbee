@@ -32,6 +32,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	#due = 0;
 	#inSight = false;
 	#lookedAt = 0;
+	/** Whether the next look may come too early for what an Agent only asks for after its turn. */
+	#settling = false;
 	#snapshot: WorkbenchLimitsSnapshot = { asked: new Map(), machines: [] };
 	#timer: ReturnType<typeof setTimeout> | null = null;
 	#working = false;
@@ -60,6 +62,7 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 	/** An Agent began or ended something, and one of them is at `working` now or none is. */
 	readonly hear = (working: boolean): void => {
 		this.#working = working;
+		this.#settling = true;
 		this.#plan(WRITES_FOR);
 	};
 
@@ -93,6 +96,8 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 		this.#lookedAt = Date.now();
 		void this.#read(HERE);
 		if (this.#working) this.#plan(WORKS_FOR);
+		else if (this.#settling) this.#plan(LOOKS_APART);
+		this.#settling = false;
 	};
 
 	async #read(machine: WorkbenchPlacement): Promise<void> {
