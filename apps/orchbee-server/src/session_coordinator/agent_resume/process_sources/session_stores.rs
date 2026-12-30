@@ -24,13 +24,19 @@
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
 //! - OpenCode: the one tab `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory,
 //!   when that file was written since the run started.
+//! - MiniMax Code: the table `local_runtime_sessions` of `~/.minimax/v2/sqlite/runtime-state.sqlite`,
+//!   whose rows name each session, its folder, its kind and when it was last written.
 
+use super::sqlite_table::{self, Log, Value};
 use super::{
-    directories_since, files_since, json_file, leading_lines, same_directory, session, sole, text,
-    written_since,
+    RunAnchor, directories_since, files_since, json_file, leading_lines, same_directory, session,
+    sole, text, written_since,
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use std::path::{Path, PathBuf};
+
+#[cfg(test)]
+mod tests;
 
 pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     use AgentResumeProvider as P;
@@ -45,6 +51,7 @@ pub(super) fn reads(provider: AgentResumeProvider) -> bool {
             | P::Gemini
             | P::Antigravity
             | P::OpenCode
+            | P::MinimaxCode
     )
 }
 
@@ -95,6 +102,7 @@ pub(super) fn read(
         // Every OpenCode of the account writes the one file, so its time tells nothing of who wrote
         // the tab of this directory.
         P::OpenCode => return opencode(home, directory, started),
+        P::MinimaxCode => minimax(home, directory, written)?,
         _ => return None,
     };
     sole(found)
@@ -258,6 +266,135 @@ fn opencode(home: &Path, directory: &str, started: u64) -> Option<RetainedAgentS
         return None;
     };
     session(AgentResumeProvider::OpenCode, text(tab, "sessionID")?)
+}
+
+/// The leases the programs of MiniMax Code keep, each with the process it names, if it names one,
+/// and its lock. Each program keeps `<instance>.owner`, whose first line is its process id, until it
+/// ends, and as long as it runs writes the time of the `.lock` beside it anew.
+fn minimax_leases(home: &Path) -> Vec<(Option<u32>, PathBuf)> {
+    let leases = (home.join(".minimax").join("v2")).join("runtime-owner-leases");
+    super::listed(&leases)
+        .into_iter()
+        .filter(|(name, ..)| name.ends_with(".owner"))
+        .map(|(name, lease, _)| {
+            let lease = super::small_file(&lease).unwrap_or_default();
+            let process = (lease.split(|byte| *byte == b'\n').next())
+                .and_then(|line| std::str::from_utf8(line).ok()?.trim().parse().ok());
+            (process, leases.join(format!("{name}.lock")))
+        })
+        .collect()
+}
+
+/// Whether one of the run's own `processes` keeps a lease, so that this build sees the leases where
+/// the MiniMax Code that runs there keeps them.
+pub(super) fn minimax_leased(home: &Path, processes: &[RunAnchor]) -> bool {
+    let own = |process| processes.iter().any(|run| Some(run.pid) == process);
+    minimax_leases(home)
+        .into_iter()
+        .any(|(process, _)| own(process))
+}
+
+/// Whether a program of MiniMax Code's that is none of `runs` may run now, such as its desktop
+/// application, its ACP server or `mcode exec`, which hold their conversations in the same table and
+/// leave no mark there of which program did.
+pub(super) fn minimax_beside(home: &Path, runs: &[RunAnchor]) -> bool {
+    /// How long a program lets the time of its lock grow old, by MiniMax Code's own rule.
+    const STALE_MILLISECONDS: u64 = 10_000;
+    let now = super::system_milliseconds(Ok(std::time::SystemTime::now())).unwrap_or(0);
+    minimax_leases(home).into_iter().any(|(process, lock)| {
+        // One that is late with its lock may run on: it ended only once its process is gone too.
+        let ended = || {
+            process.is_some_and(|process| orchbee_local_runtime::live_process(process).is_none())
+                && !written_since(&lock, now.saturating_sub(STALE_MILLISECONDS))
+        };
+        !runs.iter().any(|run| Some(run.pid) == process) && !ended()
+    })
+}
+
+/// The conversations of `directory` written since `since` that a person holds in MiniMax Code, two
+/// of them at most. None where one there may be another kind of conversation, or a row reads as none
+/// this build knows, so that nothing tells which one the run holds.
+fn minimax(home: &Path, directory: &str, since: u64) -> Option<Vec<RetainedAgentSession>> {
+    let database = (home.join(".minimax").join("v2"))
+        .join("sqlite")
+        .join("runtime-state.sqlite");
+    let wanted = [
+        "updated_at_ms",
+        "columnar_version",
+        "workspace_dir",
+        "parent_session_id",
+        "archived",
+        "session_kind",
+        "visibility",
+        "session_id",
+    ];
+    let mut found = Some(Vec::new());
+    let table = "local_runtime_sessions";
+    let read = sqlite_table::columns(&database, table, wanted, &mut Log::default(), |row| {
+        let Some(sessions) = &mut found else {
+            return;
+        };
+        match minimax_session(&row, directory, since) {
+            Some(Some(session)) if sessions.len() < 2 => sessions.push(session),
+            Some(_) => {}
+            None => found = None,
+        }
+    });
+    found.filter(|_| matches!(read, Ok(true)))
+}
+
+/// The conversation of `directory` written since `since` that `row` of MiniMax Code's table holds,
+/// if it is one a person holds: no subagent's or side conversation, which has a parent, and no
+/// scheduled, channel or task one. None at all where the row does not tell.
+fn minimax_session(
+    row: &[Option<Value>; 8],
+    directory: &str,
+    since: u64,
+) -> Option<Option<RetainedAgentSession>> {
+    /// The form of a row whose columns, and not its JSON text alone, tell what it holds.
+    const VERSION: i64 = 3;
+    let [
+        Some(Value::Integer(written)),
+        version,
+        folder,
+        parent,
+        archived,
+        kind,
+        visibility,
+        id,
+    ] = row
+    else {
+        return None;
+    };
+    if !super::since(u64::try_from(*written).ok()?, since) {
+        return Some(None);
+    }
+    if *version != Some(Value::Integer(VERSION)) {
+        return None;
+    }
+    if !same_directory(word(folder)?, directory) {
+        return Some(None);
+    }
+    match (parent, archived) {
+        (Some(Value::Other), Some(Value::Integer(0))) => {}
+        (Some(Value::Bytes(_)), _) | (_, Some(Value::Integer(1))) => return Some(None),
+        _ => return None,
+    }
+    match (word(kind)?, word(visibility)?) {
+        ("conversation", "visible") => {
+            session(AgentResumeProvider::MinimaxCode, word(id)?).map(Some)
+        }
+        ("task" | "peek" | "channel" | "cron", _) => Some(None),
+        _ => None,
+    }
+}
+
+/// The text a column holds.
+fn word(value: &Option<Value>) -> Option<&str> {
+    match value {
+        Some(Value::Bytes(bytes)) => std::str::from_utf8(bytes).ok(),
+        _ => None,
+    }
 }
 
 /// The one distinct text of `found`, or none.

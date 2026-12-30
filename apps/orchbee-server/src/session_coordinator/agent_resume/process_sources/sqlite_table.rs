@@ -1,23 +1,31 @@
-//! Reads the rows of one small table, or the last row of any, in an SQLite database another process
+//! Reads the rows of one table, or the last row of a larger one, in an SQLite database another process
 //! may be writing, by SQLite's documented file format (<https://www.sqlite.org/fileformat2.html>):
 //! the table's root page from the schema on page 1, then the pages below it, each as the last
 //! transaction the write-ahead log holds whole left it. It takes no lock, never writes and holds no
 //! file open between reads, so a read a checkpoint overtakes can fail or see the table as it was;
-//! the caller reads again. All of a database that is not UTF-8 reads as damaged.
+//! the caller reads again. All of a database that is not UTF-8 reads as damaged. A table whose
+//! columns stand in another order from one database to the next is read by the names its own schema
+//! gives them.
 
 use std::{
+    borrow::Cow,
     collections::HashMap,
     fs::File,
     io::{self, Read, Seek, SeekFrom},
     path::Path,
 };
 
-/// The most pages of a table read, which bounds a damaged table that leads back to itself.
-const MAXIMUM_PAGES: usize = 1024;
+/// The most bytes of pages one read takes, those that long rows go on in included: 16,384 pages of
+/// the usual 4 KiB. It bounds how long a large table takes, and a damaged one that leads back to
+/// itself.
+const MAXIMUM_READ_BYTES: usize = 64 * 1024 * 1024;
 /// The most pages between a table's root and its rows, which bounds one that leads back to itself.
 const MAXIMUM_DEPTH: usize = 20;
-/// The most bytes of a row read; a longer one reads as damaged.
+/// The most bytes of a row kept; a longer one reads as damaged.
 const MAXIMUM_ROW_BYTES: usize = 16 * 1024 * 1024;
+/// The most bytes kept of a row read for some columns alone, which hold single words, and of what a
+/// row says of its columns.
+const MAXIMUM_WORDS_BYTES: usize = 64 * 1024;
 /// The most bytes of a write-ahead log read; a longer one is no conversation's.
 const MAXIMUM_LOG_BYTES: u64 = 256 * 1024 * 1024;
 const FILE_HEADER_BYTES: usize = 100;
@@ -53,9 +61,43 @@ pub(super) fn rows(path: &Path, name: &str, log: &mut Log) -> io::Result<Vec<Vec
     let Some(root) = database.root(name)? else {
         return Ok(Vec::new());
     };
-    let rows = database.table(root)?;
+    let mut rows = Vec::new();
+    database.table(root, None, |row| rows.push(row))?;
     database.stands()?;
     Ok(rows)
+}
+
+/// Gives `each` the values every row of the table `name` in the database at `path` holds in the
+/// columns `wanted` names, in that order, with `log` as [`rows`] takes it; what the other columns
+/// hold is passed over. A value is none where the row ends before its column, as one written before
+/// that was added does. What `each` made of the rows counts only where this returns true: false says
+/// that the database has no such table, or that its schema does not tell where each of those columns
+/// stands.
+pub(super) fn columns<const N: usize>(
+    path: &Path,
+    name: &str,
+    wanted: [&str; N],
+    log: &mut Log,
+    mut each: impl FnMut([Option<Value>; N]),
+) -> io::Result<bool> {
+    let mut database = Database::open(path, log)?;
+    let Some((root, schema)) = database.schema(name)? else {
+        return Ok(false);
+    };
+    let declared = std::str::from_utf8(&schema).ok().and_then(declared);
+    let Some(places) = declared.and_then(|declared| {
+        let place = |wanted: &&str| {
+            (declared.iter()).position(|column| column.eq_ignore_ascii_case(wanted))
+        };
+        wanted.iter().map(place).collect::<Option<Vec<_>>>()
+    }) else {
+        return Ok(false);
+    };
+    database.table(root, Some(&places), |row| {
+        each(std::array::from_fn(|index| row.get(places[index]).cloned()));
+    })?;
+    database.stands()?;
+    Ok(true)
 }
 
 /// The last row of the table `name` in the database at `path`, after its row ID, with `log` as
@@ -65,7 +107,9 @@ pub(super) fn last_row(
     name: &str,
     log: &mut Log,
 ) -> io::Result<Option<(i64, Vec<Value>)>> {
-    last(path, name, log, |database, page, at| database.row(page, at))
+    last(path, name, log, |database, page, at| {
+        database.row(page, at, None)
+    })
 }
 
 /// The row ID alone of the row [`last_row`] finds, whatever the row holds.
@@ -103,6 +147,8 @@ struct Database<'a> {
     usable: usize,
     /// The write-ahead log with what was read of it; none where the database has none.
     log: Option<(File, &'a mut Log)>,
+    /// The bytes of the pages read so far.
+    read: usize,
 }
 
 impl<'a> Database<'a> {
@@ -136,10 +182,16 @@ impl<'a> Database<'a> {
             page_bytes,
             usable: page_bytes - usize::from(header[20]),
             log,
+            read: 0,
         })
     }
 
+    /// The page `page`, while the pages read stay within [`MAXIMUM_READ_BYTES`].
     fn page(&mut self, page: u32) -> io::Result<Vec<u8>> {
+        self.read += self.page_bytes;
+        if self.read > MAXIMUM_READ_BYTES {
+            return Err(damaged());
+        }
         let mut bytes = vec![0; self.page_bytes];
         if let Some((file, read)) = &mut self.log
             && let Some(start) = read.pages.get(&page)
@@ -173,17 +225,28 @@ impl<'a> Database<'a> {
 
     /// The root page of the table `name`; none where the database has no such table.
     fn root(&mut self, name: &str) -> io::Result<Option<u32>> {
-        let schema = self.table(1)?;
-        Ok(schema.iter().find_map(|row| match row.as_slice() {
-            [
-                Value::Bytes(kind),
-                Value::Bytes(named),
-                _,
-                Value::Integer(root),
-                ..,
-            ] if kind == b"table" && named == name.as_bytes() => u32::try_from(*root).ok(),
-            _ => None,
-        }))
+        Ok(self.schema(name)?.map(|(root, _)| root))
+    }
+
+    /// The root page of the table `name` and the statement that creates it; none where the database
+    /// has no such table.
+    fn schema(&mut self, name: &str) -> io::Result<Option<(u32, Vec<u8>)>> {
+        let mut found = None;
+        self.table(1, None, |row| match <[Value; 5]>::try_from(row) {
+            Ok(
+                [
+                    Value::Bytes(kind),
+                    Value::Bytes(named),
+                    _,
+                    Value::Integer(root),
+                    Value::Bytes(statement),
+                ],
+            ) if found.is_none() && kind == b"table" && named == name.as_bytes() => {
+                found = u32::try_from(root).ok().map(|root| (root, statement));
+            }
+            _ => {}
+        })?;
+        Ok(found)
     }
 
     /// The page with the last row of the table whose root page is `root`, and where its cell starts
@@ -207,16 +270,15 @@ impl<'a> Database<'a> {
         Err(damaged())
     }
 
-    /// The rows of the table whose root page is `root`.
-    fn table(&mut self, root: u32) -> io::Result<Vec<Vec<Value>>> {
-        let mut rows = Vec::new();
+    /// Gives `each` every row of the table whose root page is `root`, as [`Self::row`] reads it.
+    fn table(
+        &mut self,
+        root: u32,
+        wanted: Option<&[usize]>,
+        mut each: impl FnMut(Vec<Value>),
+    ) -> io::Result<()> {
         let mut waiting = vec![root];
-        let mut read = 0;
         while let Some(number_of) = waiting.pop() {
-            read += 1;
-            if read > MAXIMUM_PAGES {
-                return Err(damaged());
-            }
             let page = self.page(number_of)?;
             let start = if number_of == 1 { FILE_HEADER_BYTES } else { 0 };
             let cells = number(&page, start + 3, 2)?;
@@ -232,7 +294,7 @@ impl<'a> Database<'a> {
                 if interior {
                     below.push(number(&page, at, 4)? as u32);
                 } else {
-                    rows.push(self.row(&page, at)?.1);
+                    each(self.row(&page, at, wanted)?.1);
                 }
             }
             if interior {
@@ -240,18 +302,25 @@ impl<'a> Database<'a> {
             }
             // The leftmost page below comes next, so the rows stay in order.
             waiting.extend(below.into_iter().rev());
+            if waiting.len() > MAXIMUM_READ_BYTES / self.page_bytes {
+                return Err(damaged());
+            }
         }
-        Ok(rows)
+        Ok(())
     }
 
-    /// The row whose cell on the leaf page `page` starts at `at`, after its row ID.
-    fn row(&mut self, page: &[u8], at: usize) -> io::Result<(i64, Vec<Value>)> {
+    /// The row whose cell on the leaf page `page` starts at `at`, after its row ID. With the places
+    /// of some columns `wanted`, it ends with the last of them, and the others read as
+    /// [`Value::Other`] whatever they hold.
+    fn row(
+        &mut self,
+        page: &[u8],
+        at: usize,
+        wanted: Option<&[usize]>,
+    ) -> io::Result<(i64, Vec<Value>)> {
         let (length, at) = varint(page, at)?;
         let (id, at) = varint(page, at)?;
         let length = usize::try_from(length).map_err(|_| damaged())?;
-        if length > MAXIMUM_ROW_BYTES {
-            return Err(damaged());
-        }
         // What a page keeps of a longer row, the rest of which lies on overflow pages.
         let most = self.usable - 35;
         let kept = if length <= most {
@@ -261,21 +330,34 @@ impl<'a> Database<'a> {
             let kept = least + (length - least) % (self.usable - 4);
             if kept <= most { kept } else { least }
         };
-        let mut row = slice(page, at, kept)?.to_vec();
-        if kept < length {
-            let mut next = number(page, at + kept, 4)?;
-            while row.len() < length {
-                let overflow = self.page(next as u32)?;
-                let more = (length - row.len()).min(self.usable - 4);
-                row.extend_from_slice(slice(&overflow, 4, more)?);
-                next = number(&overflow, 0, 4)?;
-            }
+        let mut row = Row {
+            part: Cow::Borrowed(slice(page, at, kept)?),
+            at: 0,
+            next: if kept < length {
+                number(page, at + kept, 4)? as u32
+            } else {
+                0
+            },
+            left: length,
+            database: self,
+        };
+        // What says of each column which kind of value it holds, and how long, starts with its own
+        // length.
+        let (length, mut at) = varint(&row.part, 0)?;
+        let length = usize::try_from(length).map_err(|_| damaged())?;
+        if length > MAXIMUM_WORDS_BYTES {
+            return Err(damaged());
         }
-        let (header, mut at) = varint(&row, 0)?;
-        let mut body = usize::try_from(header).map_err(|_| damaged())?;
+        let header = row.take(length)?;
+        let mut room = match wanted {
+            Some(_) => MAXIMUM_WORDS_BYTES,
+            None => MAXIMUM_ROW_BYTES,
+        };
         let mut values = Vec::new();
-        while at < header as usize {
-            let (kind, next) = varint(&row, at)?;
+        while at < header.len()
+            && wanted.is_none_or(|w| w.iter().any(|place| *place >= values.len()))
+        {
+            let (kind, next) = varint(&header, at)?;
             at = next;
             let bytes = match kind {
                 0 | 8 | 9 => 0,
@@ -286,19 +368,59 @@ impl<'a> Database<'a> {
                 _ => return Err(damaged()),
             };
             let bytes = usize::try_from(bytes).map_err(|_| damaged())?;
-            let value = body
-                .checked_add(bytes)
-                .and_then(|end| row.get(body..end))
-                .map(<[u8]>::to_vec);
-            values.push(match (kind, value) {
-                (8 | 9, _) => Value::Integer(i64::from(kind == 9)),
-                (1..=6, Some(value)) => Value::Integer(signed(&value)),
-                (12.., Some(value)) => Value::Bytes(value),
+            if wanted.is_some_and(|wanted| !wanted.contains(&values.len())) {
+                row.pass(bytes, |_| {})?;
+                values.push(Value::Other);
+                continue;
+            }
+            room = room.checked_sub(bytes).ok_or_else(damaged)?;
+            let value = row.take(bytes)?;
+            values.push(match kind {
+                8 | 9 => Value::Integer(i64::from(kind == 9)),
+                1..=6 => Value::Integer(signed(&value)),
+                12.. => Value::Bytes(value),
                 _ => Value::Other,
             });
-            body = body.saturating_add(bytes);
         }
         Ok((id as i64, values))
+    }
+}
+
+/// The bytes of one row, read in order from its leaf page on through its overflow pages.
+struct Row<'r, 'a> {
+    database: &'r mut Database<'a>,
+    /// The page it is read from now, or what the leaf page keeps of it, and where it goes on there.
+    part: Cow<'r, [u8]>,
+    at: usize,
+    /// The overflow page after that.
+    next: u32,
+    /// The bytes of the row not read yet.
+    left: usize,
+}
+
+impl Row<'_, '_> {
+    /// Gives `each` the next `bytes` of the row, in parts.
+    fn pass(&mut self, mut bytes: usize, mut each: impl FnMut(&[u8])) -> io::Result<()> {
+        self.left = self.left.checked_sub(bytes).ok_or_else(damaged)?;
+        while bytes > 0 {
+            if self.at == self.part.len() {
+                let mut page = self.database.page(self.next)?;
+                page.truncate(self.database.usable);
+                self.next = number(&page, 0, 4)? as u32;
+                (self.part, self.at) = (Cow::Owned(page), 4);
+            }
+            let end = self.part.len().min(self.at + bytes);
+            each(&self.part[self.at..end]);
+            bytes -= end - self.at;
+            self.at = end;
+        }
+        Ok(())
+    }
+
+    fn take(&mut self, bytes: usize) -> io::Result<Vec<u8>> {
+        let mut taken = Vec::new();
+        self.pass(bytes, |part| taken.extend_from_slice(part))?;
+        Ok(taken)
     }
 }
 
@@ -356,6 +478,64 @@ impl Log {
         }
         Ok(())
     }
+}
+
+/// The columns that `statement`, which creates a table, declares, in the order its rows hold them.
+/// None where it cannot be read to the end of them, or one is computed, which a row may not hold.
+fn declared(statement: &str) -> Option<Vec<String>> {
+    const CONSTRAINTS: [&str; 5] = ["CONSTRAINT", "PRIMARY", "UNIQUE", "CHECK", "FOREIGN"];
+    let is =
+        |token: &str, words: &[&str]| words.iter().any(|word| token.eq_ignore_ascii_case(word));
+    let in_word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let mut columns = Vec::new();
+    let mut depth = 0_usize;
+    // Whether the next word starts a declaration, which it names.
+    let mut starts = false;
+    let mut rest = statement;
+    while let Some(first) = rest.chars().next() {
+        let closing = match first {
+            '\'' | '"' | '`' => Some(first),
+            '[' => Some(']'),
+            _ => None,
+        };
+        let length = if rest.starts_with("--") {
+            rest.find('\n')?
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            comment.find("*/")? + 4
+        } else if let Some(closing) = closing {
+            rest[1..].find(closing)? + 2
+        } else if in_word(first) {
+            rest.find(|c| !in_word(c))?
+        } else {
+            first.len_utf8()
+        };
+        let (token, after) = rest.split_at(length);
+        rest = after;
+        match first {
+            '(' => {
+                depth += 1;
+                starts = depth == 1;
+            }
+            ')' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(columns);
+                }
+            }
+            ',' => starts = depth == 1,
+            _ if depth != 1 || !(closing.is_some() || in_word(first)) => {}
+            // The constraints of the table follow its last column.
+            _ if starts && is(token, &CONSTRAINTS) => return Some(columns),
+            _ if starts => {
+                starts = false;
+                let quoted = closing.map(|_| token[1..token.len() - 1].to_owned());
+                columns.push(quoted.unwrap_or_else(|| token.to_owned()));
+            }
+            _ if is(token, &["GENERATED", "AS"]) => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Whether what was to be read is not there whole, or not what it should be.

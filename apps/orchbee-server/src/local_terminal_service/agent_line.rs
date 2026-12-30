@@ -32,6 +32,7 @@ fn agent_program(provider: AgentResumeProvider, conversation: Option<&str>) -> &
         P::GitHubCopilot => "copilot",
         P::QwenCode => "qwen",
         P::Cline => "cline",
+        P::MinimaxCode => "mcode",
     }
 }
 

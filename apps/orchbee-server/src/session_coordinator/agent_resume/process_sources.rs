@@ -47,6 +47,23 @@ pub(crate) use session_stores::qoder_program;
 /// A whole JSON file larger than this is not one an Agent keeps for its runs.
 const MAXIMUM_FILE_BYTES: u64 = 1024 * 1024;
 
+/// The providers of `probes` whose Agent a program outside this Session's terminals runs now, which
+/// may write a conversation of any folder into the same session store.
+pub(crate) fn programs_beside(probes: &[RunProbe]) -> Vec<AgentResumeProvider> {
+    let provider = AgentResumeProvider::MinimaxCode;
+    let runs: Vec<_> = probes
+        .iter()
+        .filter(|probe| probe.provider == provider)
+        .flat_map(|probe| probe.processes.iter().chain(&probe.others))
+        .copied()
+        .collect();
+    std::env::home_dir()
+        .filter(|home| !runs.is_empty() && session_stores::minimax_beside(home, &runs))
+        .map(|_| provider)
+        .into_iter()
+        .collect()
+}
+
 /// Whether `provider` has a process source this build reads.
 pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     run_tables::reads(provider) || session_stores::reads(provider)
@@ -85,9 +102,17 @@ pub(in crate::session_coordinator) fn read_in(
                 .filter(|_| !probe.shared_directory)?;
             let started = unix_milliseconds(probe.anchor.created)?;
             let sole = |left| session_stores::read(home, probe.provider, directory, started, left);
+            // Where a MiniMax Code run shows no lease, nothing shows who else writes its table.
+            let left = if probe.provider != AgentResumeProvider::MinimaxCode
+                || session_stores::minimax_leased(home, &probe.processes)
+            {
+                probe.neighbour_left
+            } else {
+                Some(u64::MAX)
+            };
             // What another run there may have written is not this run's, and what this one wrote until
             // then is its own only where it was known in it.
-            match probe.neighbour_left {
+            match left {
                 None => sole(None),
                 left => sole(left).or_else(|| {
                     sole(None)

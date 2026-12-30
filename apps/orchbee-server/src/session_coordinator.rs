@@ -69,8 +69,8 @@ pub(crate) use agent_resume::{
     ConversationTitleReader, FoundConversation, Location, ProcessSourceEntry, RecordMemory,
     RunProbe, SideReader, antigravity_deleted, antigravity_open, antigravity_run,
     antigravity_starting, antigravity_taken, comes_back, conversation_name, earlier_conversations,
-    locate_conversation, locate_known_conversation, qoder_program, read_process_sources,
-    resume_arguments,
+    locate_conversation, locate_known_conversation, programs_beside, qoder_program,
+    read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;

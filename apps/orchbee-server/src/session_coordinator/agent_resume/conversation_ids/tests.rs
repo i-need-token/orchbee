@@ -21,6 +21,10 @@ fn ids(provider: AgentResumeProvider) -> [&'static str; 2] {
         P::Devin => ["a1b2c3d4-e5f6", "devin-7788"],
         P::Hermes => ["20261111_120000_a1b2c3", "20261111_130000_d4e5f6"],
         P::Cline => ["1730000000000_a1b2c", "1730000000001_d3e4f"],
+        P::MinimaxCode => [
+            "mvs_0123456789abcdef0123456789abcdef",
+            "mvs_fedcba9876543210fedcba9876543210",
+        ],
         _ => [UUID, OTHER_UUID],
     }
 }

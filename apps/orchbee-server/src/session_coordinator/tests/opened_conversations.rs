@@ -471,6 +471,26 @@ fn an_adopting_server_lets_go_of_a_conversation_whose_agent_left() {
     }
 }
 
+/// What a program outside this Session's terminals may have written until it was last seen is not a
+/// run's conversation either.
+#[test]
+fn a_session_a_program_beside_the_session_wrote_is_not_the_run_s() {
+    let home = Home::new();
+    let mut fixture = Fixture::new();
+    fixture.sample(0, Some((20, now_as_creation().unwrap())), None);
+    fixture
+        .session
+        .note_programs_beside(&[AgentResumeProvider::Pi]);
+    home.write(FIRST, Duration::ZERO);
+    assert_eq!(fixture.stored(&home), []);
+    for _ in 0..2 {
+        fixture.session.note_programs_beside(&[]);
+        assert_eq!(fixture.stored(&home), []);
+    }
+    home.write(SECOND, Duration::from_secs(5));
+    assert_eq!(fixture.stored(&home), [pi(SECOND)]);
+}
+
 /// Two Pi of the person's in one folder: the one that stays is not given the conversation the one
 /// that left wrote, whichever Server saw it leave, and keeps its own.
 #[test]

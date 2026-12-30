@@ -29,6 +29,9 @@ pub(in crate::session_coordinator) struct KnownConversations {
     runs: BTreeMap<(String, String), (RunAnchor, RetainedAgentSession)>,
     /// When a run of an Agent was last seen gone from a folder, in the same units.
     left: BTreeMap<(AgentResumeProvider, String), u64>,
+    /// When a program outside this Session's terminals was last seen to run an Agent, in the same
+    /// units, and whether it was there at the last look.
+    beside: BTreeMap<AgentResumeProvider, (u64, bool)>,
 }
 
 impl KnownConversations {
@@ -38,6 +41,7 @@ impl KnownConversations {
             took_over: None,
             runs: BTreeMap::new(),
             left: BTreeMap::new(),
+            beside: BTreeMap::new(),
         }
     }
 
@@ -140,6 +144,25 @@ impl SessionCoordinator {
         workbench.take_pending_agent_session(&presentation)
     }
 
+    /// Notes that programs outside this Session's terminals run the Agents of `beside` now. One that
+    /// was there at the last look and is no more counts until now, since it may have written until
+    /// it ended.
+    pub(crate) fn note_programs_beside(&mut self, beside: &[AgentResumeProvider]) {
+        let Some(now) = now_as_creation() else {
+            return;
+        };
+        let known = &mut self.known_conversations.beside;
+        for (provider, (at, there)) in known.iter_mut() {
+            if *there {
+                *at = now;
+            }
+            *there = beside.contains(provider);
+        }
+        for provider in beside {
+            known.insert(*provider, (now, true));
+        }
+    }
+
     /// Notes the conversation the session store named for the run published in `physical`'s terminal,
     /// where `entries`, read just before this capture, hold one.
     pub(super) fn know_stored_conversation(
@@ -173,8 +196,8 @@ impl SessionCoordinator {
     }
 
     /// When, in Unix milliseconds, another run of `provider` than `run` was last seen to leave
-    /// `directory`, or may have left it unseen: before this Server began to watch, for a run that a
-    /// takeover found there.
+    /// `directory`, a program that may write there was last seen to run, or a run may have left it
+    /// unseen: before this Server began to watch, for one that a takeover found there.
     pub(super) fn neighbour_left(
         &self,
         run: RunAnchor,
@@ -189,6 +212,9 @@ impl SessionCoordinator {
         let watched = (known.took_over)
             .filter(|at| run.created <= *at)
             .and(self.watch_started);
-        left.max(watched).and_then(unix_milliseconds)
+        // While such a program runs, whatever is written there may be its own.
+        let beside =
+            (known.beside.get(&provider)).map(|(at, there)| if *there { u64::MAX } else { *at });
+        left.max(watched).max(beside).and_then(unix_milliseconds)
     }
 }

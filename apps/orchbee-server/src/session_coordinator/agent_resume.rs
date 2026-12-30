@@ -38,7 +38,8 @@ pub(crate) use process_sources::{
     RecordMemory, SideReader, TitleReader as ConversationTitleReader, antigravity_deleted,
     antigravity_open, antigravity_run, antigravity_starting, antigravity_taken,
     earlier_conversations, locate as locate_conversation,
-    locate_known as locate_known_conversation, name as conversation_name, qoder_program,
+    locate_known as locate_known_conversation, name as conversation_name, programs_beside,
+    qoder_program,
 };
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, comes_back};
@@ -106,7 +107,7 @@ pub(crate) struct RunProbe {
     /// Whether another published run of the same provider has the same directory.
     pub(crate) shared_directory: bool,
     /// When, in Unix milliseconds, another run of the same provider was last there, or may have
-    /// been.
+    /// been, one outside this Session's terminals included.
     pub(crate) neighbour_left: Option<u64>,
     /// The conversation it was last known in, if any, which its session store may name again.
     pub(crate) known: Option<String>,

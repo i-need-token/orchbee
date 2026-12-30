@@ -42,11 +42,21 @@ impl Resume {
         if !self.0 {
             return Vec::new();
         }
-        let probes = match service.coordinator.lock() {
-            Ok(coordinator) => coordinator.process_source_probes(),
-            Err(_) => return Vec::new(),
+        let probes = |beside: Option<&[_]>| {
+            let mut coordinator = service.coordinator.lock().ok()?;
+            if let Some(beside) = beside {
+                coordinator.note_programs_beside(beside);
+            }
+            Some(coordinator.process_source_probes())
         };
-        crate::session_coordinator::read_process_sources(&probes)
+        // Which programs outside the terminals may write an Agent's session store decides what that
+        // store may name.
+        probes(None)
+            .map(|runs| crate::session_coordinator::programs_beside(&runs))
+            .and_then(|beside| probes(Some(&beside)))
+            .map_or_else(Vec::new, |runs| {
+                crate::session_coordinator::read_process_sources(&runs)
+            })
     }
 
     /// Each terminal's Agent session for the checkpoint, or none while resuming is off.
