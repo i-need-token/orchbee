@@ -44,6 +44,7 @@ fn count(sources: &[Source], choice: Choice) -> Counted {
         minute: NOW,
         local: |milliseconds| clock_ahead(milliseconds, 0),
         complete: true,
+        limits: true,
         choice,
     })
 }

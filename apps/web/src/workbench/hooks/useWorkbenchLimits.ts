@@ -19,7 +19,7 @@ interface UseWorkbenchLimitsOptions {
 	readonly onOpenUsage: () => void;
 	/** Where the device keeps which accounts the rail shows. */
 	readonly storage: WorkbenchLayoutStorage | undefined;
-	/** Absent where the Session does not ask its machines. */
+	/** Absent where the Session does not ask its machines, or the person does not let it. */
 	readonly usage: WorkbenchUsage | undefined;
 }
 

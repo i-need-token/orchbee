@@ -1,58 +1,47 @@
 import { type MessageDescriptor, useOrchbeeIntl } from '@orchbee/i18n';
-import { Switch } from '@orchbee/ui/components';
 import { isSettingOnPage } from '@orchbee/workbench-client-protocol';
 import type * as React from 'react';
 
 import type { UserSettingsControl } from '../../../../../user-settings';
-import type { TERMINAL_SETTING_ENTRIES } from '../../../../constants/terminal-setting-entries';
-import { useSetting } from '../../../../hooks/useSetting';
-import { SettingFailure } from '../../../setting-failure/SettingFailure';
+import { useUserSettings } from '../../../../hooks/useUserSettings';
 import { SettingsGroup } from '../../../settings-group/SettingsGroup';
-import { SettingsRow } from '../../../settings-row/SettingsRow';
+import { type AgentSwitch, AgentSwitchRow } from './components/agent-switch-row/AgentSwitchRow';
 
 interface AgentSwitchSettingsProps {
-	readonly description: MessageDescriptor;
 	readonly group: MessageDescriptor;
 	readonly query: string;
-	readonly setting: (typeof TERMINAL_SETTING_ENTRIES)[keyof typeof TERMINAL_SETTING_ENTRIES];
-	readonly settingKey: 'agents.plan_limits' | 'agents.web_pages';
+	readonly switches: readonly AgentSwitch[];
 	readonly userSettings: UserSettingsControl;
 }
 
-/** A group of one switch about what Agents do for or in the Session. */
+/** A group of switches about what Agents do for or in the Session, each while its key is published. */
 export function AgentSwitchSettings({
-	description,
 	group,
 	query,
-	setting,
-	settingKey,
+	switches,
 	userSettings,
 }: AgentSwitchSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { failureMessage, modified, readOnly, restore, set, supported, value } = useSetting(
-		userSettings,
-		settingKey,
+	const { snapshot } = useUserSettings(userSettings);
+	const shown = switches.filter(
+		({ settingKey }) =>
+			isSettingOnPage(settingKey) &&
+			snapshot !== null &&
+			Object.hasOwn(snapshot.values, settingKey),
 	);
-	if (!isSettingOnPage(settingKey) || !supported) return null;
+	if (shown.length === 0) return null;
 	const heading = intl.formatMessage(group);
 	return (
 		<SettingsGroup label={heading}>
-			<SettingsRow
-				description={intl.formatMessage(description)}
-				modified={modified}
-				query={query}
-				searchTerms={[heading]}
-				setting={setting}
-				status={<SettingFailure message={failureMessage} />}
-				onRestore={readOnly ? undefined : restore}
-			>
-				<Switch
-					aria-label={intl.formatMessage(setting.label)}
-					checked={value}
-					disabled={readOnly}
-					onCheckedChange={set}
+			{shown.map((each) => (
+				<AgentSwitchRow
+					{...each}
+					key={each.settingKey}
+					group={heading}
+					query={query}
+					userSettings={userSettings}
 				/>
-			</SettingsRow>
+			))}
 		</SettingsGroup>
 	);
 }

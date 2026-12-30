@@ -135,14 +135,22 @@ impl Usage {
         &self.titles
     }
 
-    /// The reports there are, with the minute they are counted at on the clock `local`.
-    pub(super) fn question(&self, now: Now<'_>, local: TimeOfDay, choice: Choice) -> Question {
+    /// The reports there are, with the minute they are counted at on the clock `local`. Without
+    /// `limits` nothing is said of what an account may still use.
+    pub(super) fn question(
+        &self,
+        now: Now<'_>,
+        local: TimeOfDay,
+        limits: bool,
+        choice: Choice,
+    ) -> Question {
         Question {
             sources: self.reports.sources(),
             now: now.unix,
             minute: minute_on_clock(now.local, now.unix),
             local,
             complete: self.reports.complete(),
+            limits,
             choice,
         }
     }

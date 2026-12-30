@@ -149,10 +149,11 @@ pub(crate) fn shown(counted: &Counted, order: Order, open: bool) -> Vec<usize> {
     places
 }
 
-/// The Agents that were used and whose allowance no record tells.
+/// The Agents that were used and whose allowance no record tells, where allowances show at all.
 pub(crate) fn unrecorded(counted: &Counted) -> impl Iterator<Item = &'static str> {
     UNRECORDED.into_iter().filter(|agent| {
-        counted.table.place(Dimension::Agent, agent).is_some()
+        counted.question.limits
+            && counted.table.place(Dimension::Agent, agent).is_some()
             && counted.accounts.iter().all(|known| known.agent != *agent)
     })
 }

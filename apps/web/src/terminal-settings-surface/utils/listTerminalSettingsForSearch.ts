@@ -217,6 +217,15 @@ export function listTerminalSettingsForSearch({
 					messages.pageGroupPlanLimits,
 				])
 			: []),
+		...(settings !== null &&
+		read('agents.plan_limits') &&
+		Object.hasOwn(settings.values, 'agents.plan_limits_auto_refresh')
+			? onPage('agents.plan_limits_auto_refresh', [
+					entries.agentPlanLimitsAutoRefresh,
+					toggle('agents.plan_limits_auto_refresh'),
+					messages.pageGroupPlanLimits,
+				])
+			: []),
 		...onPagesPage('agents.web_pages', [
 			entries.agentWebPages,
 			toggle('agents.web_pages'),

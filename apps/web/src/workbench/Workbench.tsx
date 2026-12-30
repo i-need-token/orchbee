@@ -104,6 +104,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { usePlanLimitsAllowed } from './hooks/usePlanLimitsAllowed';
 import { useWorkbenchLimits } from './hooks/useWorkbenchLimits';
 import { useWorkbenchSidebarRowEnd } from './hooks/useWorkbenchSidebarRowEnd';
 import { useWorkbenchConversationTitles } from './hooks/useWorkbenchConversationTitles';
@@ -1152,11 +1153,13 @@ export function Workbench({
 		webContents: authority.webContents,
 		webPages: webPageHost?.pages ?? null,
 	});
+	const planLimitsAllowed = usePlanLimitsAllowed(userSettings);
 	const usagePages = useWorkbenchUsagePages({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
 		floatingWindows,
 		layoutStorage,
+		limitsShown: planLimitsAllowed,
 		otherMachines,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
@@ -1487,7 +1490,7 @@ export function Workbench({
 		agents: agentObservationSource,
 		onOpenUsage: () => openUsagePageFromRail('button'),
 		storage: layoutStorage,
-		usage: authority.usage,
+		usage: planLimitsAllowed ? authority.usage : undefined,
 	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,

@@ -42,6 +42,8 @@ import styles from './WorkbenchUsagePage.module.css';
 export interface WorkbenchUsagePageProps extends UsageChartLook {
 	/** Whether the person can see the page: its Panel shows it, in a window that is not out of sight. */
 	readonly inSight: boolean;
+	/** Whether the person has Orchbee show what their accounts may still use. */
+	readonly limitsShown: boolean;
 	readonly source: UsagePageSource;
 }
 
@@ -68,6 +70,7 @@ const UNKNOWN_LIMITS = ['claude-code', 'antigravity'] as const;
 export function WorkbenchUsagePage({
 	chart,
 	inSight,
+	limitsShown,
 	onChart,
 	source,
 }: WorkbenchUsagePageProps): React.ReactNode {
@@ -95,10 +98,10 @@ export function WorkbenchUsagePage({
 	const moment = React.useMemo<UsageMoment>(() => {
 		const minute = minuteOnClock(now);
 		const times = { fineFrom: table.fineFrom, first: table.minute[0] ?? minute, now: minute };
-		const accounts = usageAccounts(sources, now);
+		const accounts = limitsShown ? usageAccounts(sources, now) : [];
 		// What is not read yet is not what an account used.
 		return { ...times, accounts: complete ? estimatedAccounts(accounts, table, times) : accounts };
-	}, [complete, now, sources, table]);
+	}, [complete, limitsShown, now, sources, table]);
 	const { accounts, now: minute } = moment;
 	const tokens = React.useMemo(
 		() => accountTokens(table, accounts, moment),
@@ -242,6 +245,7 @@ export function WorkbenchUsagePage({
 							tokens={tokens}
 							unknown={UNKNOWN_LIMITS.filter(
 								(agent) =>
+									limitsShown &&
 									table.members.agent.some(({ key }) => key === agent) &&
 									!accounts.some((known) => known.agent === agent),
 							).map((agent) => nameOf('agent', { key: agent, name: agent }))}

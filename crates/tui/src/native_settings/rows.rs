@@ -53,8 +53,11 @@ pub enum Row {
     AutoAllowOpenCode,
     QuotaResumeEnabled,
     QuotaResumePrompt,
-    /// Whether Claude Code in new terminals hands its plan's limits over (`agents.plan_limits`).
+    /// Whether the limits of Agents' plans are read, asked for and shown (`agents.plan_limits`).
     PlanLimits,
+    /// Whether a window asks open Agents for them by the clock
+    /// (`agents.plan_limits_auto_refresh`).
+    PlanLimitsAutoRefresh,
     /// Whether programs that use the Session, such as Agents, may use web pages
     /// (`agents.web_pages`).
     AgentWebPages,
@@ -434,10 +437,19 @@ impl Row {
             }
             Self::PlanLimits => row("Read how much of your plans is left", "读取套餐额度")
                 .described(
-                    "In new terminals, Claude Code and Antigravity pass on their limits.",
-                    "新终端里的 Claude Code 和 Antigravity 会把额度交给 Orchbee。",
+                    "When off, no Agent's limits are read, asked for or shown.",
+                    "关闭后，不再读取、查询和显示任何 Agent 的额度。",
                 )
                 .key("agents.plan_limits", KeyControl::Flag { default: true }),
+            Self::PlanLimitsAutoRefresh => row("Check automatically", "自动查询")
+                .described(
+                    "Checks again when an open Agent's numbers are 5 minutes old.",
+                    "Agent 开着时，数字超过 5 分钟没有更新，就再查一次。",
+                )
+                .key(
+                    "agents.plan_limits_auto_refresh",
+                    KeyControl::Flag { default: true },
+                ),
             Self::AgentWebPages => row("Allow Agents to use web pages", "允许 Agent 使用网页")
                 .described(
                     "When off, command-line page commands and debug connections stop.",

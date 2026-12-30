@@ -57,6 +57,8 @@ pub struct Question {
     pub(crate) local: TimeOfDay,
     /// Whether every machine said all it knows. Until then nothing is said of a time before.
     pub(crate) complete: bool,
+    /// Whether the person lets Orchbee show what their accounts may still use.
+    pub(crate) limits: bool,
     pub(crate) choice: Choice,
 }
 
@@ -65,6 +67,7 @@ impl Question {
     pub(crate) fn same(&self, other: &Self) -> bool {
         self.minute == other.minute
             && self.complete == other.complete
+            && self.limits == other.limits
             && self.choice == other.choice
             && same(&self.sources, &other.sources)
     }
@@ -153,7 +156,11 @@ impl Counter {
             now: question.now,
             local: &question.local,
         };
-        let mut accounts = accounts::accounts(&question.sources, clock);
+        let mut accounts = if question.limits {
+            accounts::accounts(&question.sources, clock)
+        } else {
+            Vec::new()
+        };
         let times = Moment {
             now,
             first,

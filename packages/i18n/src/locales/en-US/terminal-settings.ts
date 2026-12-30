@@ -403,7 +403,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.agentPlanLimits.aliases': 'limits, quota, usage, plan, subscription',
 	'terminal.settings.page.agentPlanLimits.label': 'Read how much of your plans is left',
 	'terminal.settings.page.agentPlanLimits.description':
-		'Claude Code and Antigravity CLI in new terminals hand Orchbee the limits they are told while they work. Their own settings stay as they are, and nothing more is asked of their providers.',
+		'For Claude Code, Codex and Antigravity CLI. When off, their limits are not read, asked for or shown.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': 'Check automatically',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'While an Agent is open, its limits are checked again when the numbers are 5 minutes old and when a limit starts again. This uses no tokens.',
 	'terminal.settings.page.groups.webPages': 'Web pages',
 	'terminal.settings.page.agentWebPages.label': 'Allow Agents to use web pages',
 	'terminal.settings.page.agentWebPages.description':

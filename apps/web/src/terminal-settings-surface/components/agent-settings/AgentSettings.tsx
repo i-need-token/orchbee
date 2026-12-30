@@ -2,7 +2,7 @@ import { agentObservationMessages, terminalSettingsMessages, useOrchbeeIntl } fr
 import { Button } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import type { UserSettingsControl } from '../../../user-settings';
+import { readSetting, type UserSettingsControl } from '../../../user-settings';
 import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useUserSettings } from '../../hooks/useUserSettings';
 import type { AgentLaunchCatalogSource } from '../../types/terminal-settings-surface';
@@ -51,6 +51,24 @@ const CONFIRMATIONS = [
 		settingKey: 'agents.auto_allow.opencode',
 	},
 ] as const;
+
+/** The switch for all that Orchbee does with the limits of Agents' plans. */
+const PLAN_LIMITS = {
+	description: terminalSettingsMessages.pageAgentPlanLimitsDescription,
+	setting: TERMINAL_SETTING_ENTRIES.agentPlanLimits,
+	settingKey: 'agents.plan_limits',
+} as const;
+/** What the clock does with them, which matters only while the one above is on. */
+const PLAN_LIMITS_AUTO_REFRESH = {
+	description: terminalSettingsMessages.pageAgentPlanLimitsAutoRefreshDescription,
+	setting: TERMINAL_SETTING_ENTRIES.agentPlanLimitsAutoRefresh,
+	settingKey: 'agents.plan_limits_auto_refresh',
+} as const;
+const WEB_PAGES = {
+	description: terminalSettingsMessages.pageAgentWebPagesDescription,
+	setting: TERMINAL_SETTING_ENTRIES.agentWebPages,
+	settingKey: 'agents.web_pages',
+} as const;
 
 /**
  * Agent confirmation, quota resume, plan limit, web page and launch settings. A switch shows only while the
@@ -110,21 +128,21 @@ export function AgentSettings({
 			)}
 			<QuotaResumeSettings query={query} userSettings={userSettings} />
 			<AgentSwitchSettings
-				description={terminalSettingsMessages.pageAgentPlanLimitsDescription}
 				group={terminalSettingsMessages.pageGroupPlanLimits}
 				query={query}
-				setting={TERMINAL_SETTING_ENTRIES.agentPlanLimits}
-				settingKey='agents.plan_limits'
+				switches={
+					readSetting(snapshot, 'agents.plan_limits')
+						? [PLAN_LIMITS, PLAN_LIMITS_AUTO_REFRESH]
+						: [PLAN_LIMITS]
+				}
 				userSettings={userSettings}
 			/>
 			{/* A person's own use of pages in a window stays either way. */}
 			{webPagesOffered ? (
 				<AgentSwitchSettings
-					description={terminalSettingsMessages.pageAgentWebPagesDescription}
 					group={terminalSettingsMessages.pageGroupWebPages}
 					query={query}
-					setting={TERMINAL_SETTING_ENTRIES.agentWebPages}
-					settingKey='agents.web_pages'
+					switches={[WEB_PAGES]}
 					userSettings={userSettings}
 				/>
 			) : null}

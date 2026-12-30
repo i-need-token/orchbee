@@ -29,6 +29,8 @@ export interface UsageChartLook {
 export interface WorkbenchUsagePageHost extends UsageChartLook {
 	/** Takes how the page with this content takes the keyboard, while it is in the window. */
 	readonly bindFocus: (contentId: string, focus: () => void) => () => void;
+	/** Whether the person has Orchbee show what their accounts may still use. */
+	readonly limitsShown: boolean;
 	/** The saved machines, whose names a page draws. */
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly sourceOf: (contentId: string) => UsagePageSource;

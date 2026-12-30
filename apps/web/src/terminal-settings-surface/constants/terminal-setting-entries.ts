@@ -39,6 +39,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'agents.plan-limits',
 		label: messages.pageAgentPlanLimitsLabel,
 	},
+	agentPlanLimitsAutoRefresh: {
+		aliases: messages.pageAgentPlanLimitsAliases,
+		category: 'agents',
+		id: 'agents.plan-limits-auto-refresh',
+		label: messages.pageAgentPlanLimitsAutoRefreshLabel,
+	},
 	agentWebPages: {
 		category: 'agents',
 		id: 'agents.web-pages',

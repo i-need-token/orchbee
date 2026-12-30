@@ -474,6 +474,12 @@ export const terminalSettingsMessages = defineMessages({
 	pageAgentPlanLimitsAliases: message('terminal.settings.page.agentPlanLimits.aliases'),
 	pageAgentPlanLimitsDescription: message('terminal.settings.page.agentPlanLimits.description'),
 	pageAgentPlanLimitsLabel: message('terminal.settings.page.agentPlanLimits.label'),
+	pageAgentPlanLimitsAutoRefreshDescription: message(
+		'terminal.settings.page.agentPlanLimitsAutoRefresh.description',
+	),
+	pageAgentPlanLimitsAutoRefreshLabel: message(
+		'terminal.settings.page.agentPlanLimitsAutoRefresh.label',
+	),
 	pageGroupWebPages: message('terminal.settings.page.groups.webPages'),
 	pageAgentWebPagesLabel: message('terminal.settings.page.agentWebPages.label'),
 	pageAgentWebPagesDescription: message('terminal.settings.page.agentWebPages.description'),

@@ -113,6 +113,7 @@ impl PageState {
                 self.filter.text(),
                 self.locale,
                 &self.values,
+                self.checked(Row::PlanLimits) != Some(false),
                 self.offers,
                 &self.confirmed.published,
             ),

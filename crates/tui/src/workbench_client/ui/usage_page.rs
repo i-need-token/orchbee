@@ -42,6 +42,8 @@ pub(super) struct UsagePages {
     /// The pages the last frame painted.
     drawn: Vec<Drawn>,
     local: TimeOfDay,
+    /// The Session's settings let Orchbee show the limits of Agents' plans.
+    limits: bool,
     wait: Wait,
     /// A page changed here since the last tick.
     changed: bool,
@@ -63,6 +65,7 @@ impl Default for UsagePages {
             pages: HashMap::new(),
             drawn: Vec::new(),
             local: |_| None,
+            limits: true,
             wait: Wait::No,
             changed: false,
         }
@@ -152,6 +155,15 @@ impl WorkbenchClientUi {
         self.usage.local = local;
     }
 
+    /// Takes whether the limits of Agents' plans show, and has the painted pages counted anew when
+    /// that changed.
+    pub(in crate::workbench_client) fn show_plan_limits(&mut self, shown: bool) {
+        if self.usage.limits != shown {
+            self.usage.limits = shown;
+            self.drive_usage_pages();
+        }
+    }
+
     /// Asks the machines for what the painted pages show, and has it added up; true when something
     /// this window shows changed.
     pub(super) fn drive_usage_pages(&mut self) -> bool {
@@ -166,6 +178,7 @@ impl WorkbenchClientUi {
             pages,
             drawn,
             local,
+            limits,
             wait,
             changed,
         } = &mut self.usage;
@@ -211,7 +224,7 @@ impl WorkbenchClientUi {
             let Some(page) = pages.get(*content) else {
                 continue;
             };
-            let question = usage.question(now, *local, page.choice().clone());
+            let question = usage.question(now, *local, *limits, page.choice().clone());
             // Until the new amounts are there, the page shows the ones it has.
             if page.owes(&question) {
                 usage.count(content, question, instant);

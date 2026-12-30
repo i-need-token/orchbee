@@ -314,7 +314,7 @@ impl Group {
                 Row::AutoAllowOpenCode,
             ],
             Self::QuotaResume => vec![Row::QuotaResumeEnabled, Row::QuotaResumePrompt],
-            Self::PlanLimits => vec![Row::PlanLimits],
+            Self::PlanLimits => vec![Row::PlanLimits, Row::PlanLimitsAutoRefresh],
             Self::WebPages => vec![Row::AgentWebPages],
             Self::About => vec![
                 Row::Version,
@@ -399,6 +399,8 @@ pub(super) struct Filter<'a> {
     pub(super) locale: Locale,
     pub(super) custom_colors: bool,
     pub(super) completion_reminders: bool,
+    /// The limits of Agents' plans are read at all.
+    pub(super) plan_limits: bool,
     /// The keys of rows the Server must publish to show that it does publish.
     pub(super) published: &'a [&'static str],
     pub(super) offers: Offers,
@@ -409,6 +411,7 @@ impl Filter<'_> {
         query: &'a str,
         locale: Locale,
         values: &orchbee_workbench_protocol::UserSettingsValues,
+        plan_limits: bool,
         offers: Offers,
         published: &'a [&'static str],
     ) -> Filter<'a> {
@@ -417,6 +420,7 @@ impl Filter<'_> {
             locale,
             custom_colors: values.terminal_display_theme == TerminalDisplayAppearance::Custom,
             completion_reminders: values.completion_reminder_mode != CompletionReminderMode::Never,
+            plan_limits,
             published,
             offers,
         }
@@ -441,6 +445,9 @@ impl Filter<'_> {
                     && self.publishes("agents.quota_resume.prompt")
             }
             Row::PlanLimits => self.publishes("agents.plan_limits"),
+            Row::PlanLimitsAutoRefresh => {
+                self.plan_limits && self.publishes("agents.plan_limits_auto_refresh")
+            }
             Row::AutomaticUpdates => self.offers.unlisted || on_page("update.automatic"),
             // As the Desktop shows them: only while the Session serves web pages.
             Row::OpenLinks | Row::AgentWebPages => {

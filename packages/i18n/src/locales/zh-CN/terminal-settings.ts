@@ -385,7 +385,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.agentPlanLimits.aliases': '额度, 用量, 套餐, 订阅, 限额',
 	'terminal.settings.page.agentPlanLimits.label': '读取套餐额度',
 	'terminal.settings.page.agentPlanLimits.description':
-		'新终端里的 Claude Code 和 Antigravity CLI 工作时，会把收到的额度交给 Orchbee。不改动它们自己的设置，也不额外向服务商查询。',
+		'适用于 Claude Code、Codex 和 Antigravity CLI。关闭后，不再读取、查询和显示它们的额度。',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': '自动查询',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'Agent 开着时，如果数字超过 5 分钟没有更新，或到了额度重置的时间，就再查一次。不消耗 token。',
 	'terminal.settings.page.groups.webPages': '网页',
 	'terminal.settings.page.agentWebPages.label': '允许 Agent 使用网页',
 	'terminal.settings.page.agentWebPages.description':

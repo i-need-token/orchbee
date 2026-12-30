@@ -34,6 +34,8 @@ interface UseWorkbenchUsagePagesOptions {
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** Where the device keeps how the charts look. */
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
+	/** Whether the person has Orchbee show what their accounts may still use. */
+	readonly limitsShown: boolean;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -62,6 +64,7 @@ export function useWorkbenchUsagePages({
 	beginTerminalHandover,
 	floatingWindows,
 	layoutStorage,
+	limitsShown,
 	otherMachines,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
@@ -114,12 +117,24 @@ export function useWorkbenchUsagePages({
 				? {
 						bindFocus,
 						chart,
+						limitsShown,
 						onChart,
 						otherMachines,
 						sourceOf: (contentId) => of(contentId, () => ({ ask, machineMark, machineName })),
 					}
 				: null,
-		[ask, bindFocus, chart, machineMark, machineName, of, offered, onChart, otherMachines],
+		[
+			ask,
+			bindFocus,
+			chart,
+			limitsShown,
+			machineMark,
+			machineName,
+			of,
+			offered,
+			onChart,
+			otherMachines,
+		],
 	);
 	return { host, openShown };
 }

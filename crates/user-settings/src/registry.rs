@@ -1087,10 +1087,18 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         D::Boolean(true),
         (C::Agents, G::PlanLimits),
         SERVER,
-        "Have Claude Code and Antigravity in new terminals hand their plans' limits over to Orchbee, through a plugin and a status line that are named to them for that run. Nothing is written into their settings, and no provider is asked.",
+        "Read, ask for and show how much of the plans of Claude Code, Codex and Antigravity is left; off, none of it happens. Claude Code and Antigravity in terminals opened while it is on hand their limits over through a plugin and a status line that are named to them for that run, and nothing is written into their settings.",
     )
-    .page()
-    .effect(SettingEffect::NewTerminals),
+    .page(),
+    key(
+        "agents.plan_limits_auto_refresh",
+        V::Boolean,
+        D::Boolean(true),
+        (C::Agents, G::PlanLimits),
+        SERVER,
+        "Have an Agent that is open in a terminal ask its provider for its plan's limits when the known ones are over five minutes old or one of them has started again. No model is asked, so this uses nothing of the plan. Without effect while agents.plan_limits is off.",
+    )
+    .page(),
     // A window shows the row only where the Session serves `workbench-web-pages`.
     key(
         "agents.web_pages",

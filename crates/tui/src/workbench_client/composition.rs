@@ -502,6 +502,7 @@ impl<H: ClientHost> WorkbenchClient<H> {
             view.settings_file(&snapshot.file);
             native.set_link_opening(crate::link_opening::LinkOpening::of(&snapshot));
             native.observe_worktree_settings(&snapshot);
+            native.show_plan_limits(crate::native_settings::shows_plan_limits(&snapshot));
             view.apply_user_preferences(orchbee_user_settings::values::snapshot_values(&snapshot));
             if let Some(values) = view.user_preferences() {
                 native.apply_user_preferences(values);

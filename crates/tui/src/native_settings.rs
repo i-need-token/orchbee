@@ -135,12 +135,13 @@ pub(crate) struct Confirmed {
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
-const PUBLISHED_ROWS: [&str; 11] = [
+const PUBLISHED_ROWS: [&str; 12] = [
     "worktrees.path",
     "worktrees.base",
     crate::link_opening::KEY,
     "agents.web_pages",
     "agents.plan_limits",
+    "agents.plan_limits_auto_refresh",
     "agents.auto_allow.claude",
     "agents.auto_allow.codex",
     "agents.auto_allow.gemini",
@@ -183,6 +184,10 @@ impl Confirmed {
                 (crate::link_opening::KEY, scalar(crate::link_opening::KEY)),
                 ("agents.web_pages", scalar("agents.web_pages")),
                 ("agents.plan_limits", scalar("agents.plan_limits")),
+                (
+                    "agents.plan_limits_auto_refresh",
+                    scalar("agents.plan_limits_auto_refresh"),
+                ),
             ],
             published: PUBLISHED_ROWS
                 .into_iter()
@@ -209,6 +214,13 @@ impl Confirmed {
                 Some(WORKTREE_EXAMPLE_BRANCH),
             )
     }
+    /// Whether the limits of Agents' plans are read, asked for and shown.
+    fn plan_limits(&self) -> bool {
+        !matches!(
+            self.scalar("agents.plan_limits"),
+            Some(SettingScalar::Boolean(false))
+        )
+    }
     /// The value of a key the common values do not carry.
     fn scalar(&self, key: &str) -> Option<&SettingScalar> {
         self.keys
@@ -217,6 +229,14 @@ impl Confirmed {
             .and_then(|(_, value)| value.as_ref())
     }
 }
+/// Whether `snapshot` has the limits of Agents' plans read, asked for and shown.
+pub(crate) fn shows_plan_limits(snapshot: &SettingsSnapshot) -> bool {
+    let value = orchbee_workbench_protocol::SettingPath::parse("agents.plan_limits")
+        .ok()
+        .and_then(|path| snapshot.values.get(&path));
+    !matches!(value, Some(Some(SettingScalar::Boolean(false))))
+}
+
 /// The branch the Worktrees page's example places.
 pub(crate) const WORKTREE_EXAMPLE_BRANCH: &str = "feature/login";
 
