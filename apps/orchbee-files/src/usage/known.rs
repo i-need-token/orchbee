@@ -37,6 +37,10 @@ pub(super) struct Known {
     /// When its provider last told all there is, in Unix milliseconds. No older word holds since.
     #[serde(default)]
     pub(super) whole: u64,
+    /// When each model was last used, by the name its Agent has for it, in Unix milliseconds: of the
+    /// Agents that are told nothing of a model's own allowance while they work.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) models: BTreeMap<String, u64>,
 }
 
 /// One of Codex's records and how it stood when its end was read.
@@ -106,6 +110,20 @@ impl Known {
         self.told.retain(|limits| limits.at >= self.whole);
     }
 
+    /// Notes that `model` was used at `at`.
+    fn worked(&mut self, model: String, at: u64) {
+        let last = self.models.entry(model).or_default();
+        *last = at.max(*last);
+    }
+
+    /// When any of `models`, as its provider calls them, was last used as far as its Agent said so.
+    pub(super) fn used_at(&self, models: &str) -> Option<u64> {
+        let used = self.models.iter();
+        used.filter(|(model, _)| is_one_of(model, models))
+            .map(|(_, at)| *at)
+            .max()
+    }
+
     /// Notes that it was seen in `home` at `at`.
     pub(super) fn seen(&mut self, home: &str, at: u64) {
         if at > self.used {
@@ -144,6 +162,9 @@ impl Register {
                 let account = &mut self.accounts[place];
                 account.key = account.key.or(known.key);
                 account.seen(&known.home, known.used);
+                for (model, at) in known.models {
+                    account.worked(model, at);
+                }
                 account.told_whole(known.whole);
                 for limits in known.told {
                     account.hear(limits);
@@ -191,6 +212,19 @@ impl Register {
             }
         }
         self.changes += u64::from(news);
+    }
+
+    /// Notes that an Agent working in `home` used `model` at `at`, for the account that
+    /// [`Self::hear`] takes its words for.
+    pub(super) fn work(
+        &mut self,
+        (agent, key, home): (UsageAgent, Option<u64>, &str),
+        at: u64,
+        model: String,
+    ) {
+        if let Some(place) = self.place(agent, key, home, at) {
+            self.accounts[place].worked(model, at);
+        }
     }
 
     /// Takes `told`, all that a provider says now of the account that is signed in where `pressed`
@@ -274,6 +308,7 @@ impl Register {
             used,
             told: Vec::new(),
             whole: 0,
+            models: BTreeMap::new(),
         });
         self.changes += 1;
         self.accounts.len() - 1
@@ -359,9 +394,12 @@ impl Register {
     }
 
     /// Lets go of the windows that started again by `now`, in Unix milliseconds: how much of them is
-    /// used nobody said since.
+    /// used nobody said since. So it does of models that nobody used for the longest of them.
     pub(super) fn let_go(&mut self, now: u64) {
         for known in &mut self.accounts {
+            known
+                .models
+                .retain(|_, at| *at + u64::from(LONGEST) * MINUTE > now);
             for limits in &mut known.told {
                 let at = limits.at;
                 let before = limits.windows.len();
@@ -377,6 +415,20 @@ impl Register {
 fn ends(window: &Window, at: u64) -> u64 {
     let length = u64::from(window.minutes.unwrap_or(LONGEST)) * MINUTE;
     window.resets_at.unwrap_or(at + length)
+}
+
+/// Whether `model`, as Claude Code names it, is one of `models`, as its provider calls them: `Fable`
+/// stands for `claude-fable-5-1` and for every other Fable.
+fn is_one_of(model: &str, models: &str) -> bool {
+    let words = |name: &str| -> Vec<String> {
+        let words = name.split(|character: char| !character.is_alphanumeric());
+        words
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let (own, all) = (words(model), words(models));
+    !all.is_empty() && all.iter().all(|word| own.contains(word))
 }
 
 /// When the week for all models that `told` names ends, in Unix milliseconds.

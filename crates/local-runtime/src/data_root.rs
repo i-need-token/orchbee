@@ -301,7 +301,8 @@ impl DataRoot {
     }
 
     /// The files in which the Agents of this machine hand over what they were told of their
-    /// accounts' limits, one for each folder of an Agent. The Agents write them themselves.
+    /// accounts' limits, one for each folder of an Agent, and of Claude Code one for each model used
+    /// there too. The Agents write them themselves.
     pub fn told_limits(&self) -> PathBuf {
         self.internal().join(LIMITS).join("told")
     }

@@ -252,6 +252,7 @@ impl<'a> Accounts<'a> {
                 .map(|told| Limits::clone(told))
                 .collect(),
             whole: 0,
+            models: BTreeMap::new(),
         });
         let mut known: Vec<Known> = known.collect();
         for entry in ledger.records.values() {

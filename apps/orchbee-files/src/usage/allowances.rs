@@ -15,7 +15,9 @@ use std::{
 use orchbee_agent_records::usage::{
     HandedOver, Record, UsageAgent, homes, last_used, named_home, newest_codex_records,
 };
-use orchbee_files_protocol::{UsageAllowances, UsageAnswer, UsageRefusal};
+use orchbee_files_protocol::{
+    UsageAllowances, UsageAnswer, UsageLimits, UsageRefusal, UsageWindow,
+};
 use orchbee_local_runtime::{DataRoot, LogLevel, LogValue, PrivateCache, log_event};
 
 use super::{
@@ -184,10 +186,13 @@ impl Allowances {
         // In an order that does not change with what is learned.
         known.sort_by(|one, other| (one.agent, &one.name).cmp(&(other.agent, &other.name)));
         let accounts = Accounts::told(&known);
+        let mut limits = accounts.limits(now);
+        let moved = moved(&known, &limits);
+        limits.extend(moved);
         let mut allowances = UsageAllowances {
             version: String::new(),
             accounts: accounts.named(),
-            limits: accounts.limits(now),
+            limits,
             asks: asks.iter().map(|agent| agent.id().to_owned()).collect(),
         };
         allowances.fit();
@@ -219,7 +224,11 @@ impl Allowances {
         for word in words {
             let at = word.limits.first().map(|limits| limits.at);
             if let Some((home, at)) = word.home.to_str().zip(at) {
-                register.hear((word.agent, word.account, home), at, word.limits);
+                let whose = (word.agent, word.account, home);
+                register.hear(whose, at, word.limits);
+                if let Some(model) = word.model {
+                    register.work(whose, at, model);
+                }
             }
         }
         register.read_ends(newest_codex_records());
@@ -288,6 +297,28 @@ impl State {
         }
         self.stored = bytes;
     }
+}
+
+/// What stands beside `limits` for those of single models that were used since: the same windows,
+/// without how much of them is used. An Agent is told that by the answer to a question alone, and a
+/// Client knows by this that it is worth one.
+fn moved(known: &[Known], limits: &[UsageLimits]) -> Vec<UsageLimits> {
+    let moved = limits.iter().filter_map(|told| {
+        let models = told.windows.first()?.models.as_deref()?;
+        let at = known[told.account].used_at(models)?;
+        let windows = told.windows.iter().map(|window| UsageWindow {
+            used: None,
+            reached: Vec::new(),
+            ..window.clone()
+        });
+        (at > told.at).then(|| UsageLimits {
+            account: told.account,
+            plan: told.plan.clone(),
+            at,
+            windows: windows.collect(),
+        })
+    });
+    moved.collect()
 }
 
 /// Names what `allowances` say, the same in every process.

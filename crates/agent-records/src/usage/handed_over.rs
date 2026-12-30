@@ -1,8 +1,8 @@
-//! What Agents hand over while they work in a terminal of Orchbee, in a file for each folder of theirs.
+//! What Agents hand over while they work in a terminal of Orchbee, in files for each folder of theirs.
 //! The plugin such a terminal names to Claude Code (`apps/orchbee-worker/claude-code-limits/`) writes
-//! what the provider told it beside its last answer, and the command of Antigravity's status line
-//! ([`super::status_line`]) what Antigravity knows. A file that is only half written when it is read
-//! says nothing new, and the next look reads it again.
+//! what the provider told it beside the last answer of a model, one file for each model, and the
+//! command of Antigravity's status line ([`super::status_line`]) what Antigravity knows. A file that is
+//! only half written when it is read says nothing new, and the next look reads it again.
 
 use super::{
     Limits, UsageAgent, Window,
@@ -43,6 +43,8 @@ pub struct Word {
     /// The account's key, as [`super::Found::Account`] gives it, where the conversation's record
     /// names one.
     pub account: Option<u64>,
+    /// The model that gave the answer, by the name its Agent has for it, where that says it.
+    pub model: Option<String>,
     /// What its provider said at once.
     pub limits: Vec<Limits>,
 }
@@ -73,6 +75,7 @@ struct Read {
     named: Option<PathBuf>,
     conversation: Option<Conversation>,
     account: Option<u64>,
+    model: Option<String>,
     limits: Vec<Limits>,
 }
 
@@ -83,6 +86,8 @@ struct Told {
     at: u64,
     /// The configuration folder, unless it is the one Claude Code uses by itself.
     home: Option<PathBuf>,
+    /// The model in use, by its id.
+    model: Option<String>,
     session: String,
     limits: Vec<ToldWindow>,
 }
@@ -129,6 +134,7 @@ impl HandedOver {
                     agent,
                     home: read.home.clone(),
                     account: read.account,
+                    model: read.model,
                     limits: read.limits,
                 });
             }
@@ -163,6 +169,7 @@ fn antigravity(path: &Path, now: u64) -> Option<Read> {
         named: Some(told.home),
         conversation: None,
         account: None,
+        model: None,
     })
 }
 
@@ -192,6 +199,7 @@ fn claude(path: &Path, known: Option<Conversation>, now: u64) -> Option<Read> {
         limits: limits.into_iter().collect(),
         named: told.home,
         conversation: Some(conversation),
+        model: told.model,
     })
 }
 

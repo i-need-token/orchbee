@@ -1,6 +1,6 @@
 {
 	"name": "orchbee-limits",
 	"version": "1.0.0",
-	"description": "Shows your plan's limits in Orchbee. Reads nothing else and sends nothing.",
+	"description": "Shows your plan's limits in Orchbee. Reads them and which model is in use, and sends nothing.",
 	"author": { "name": "Orchbee" }
 }
