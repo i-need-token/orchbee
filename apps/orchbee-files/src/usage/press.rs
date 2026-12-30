@@ -2,10 +2,11 @@
 //! provider how much the account it is signed in to may still use. It is the person's own program,
 //! typed into their own shell, so the provider meets the program it meets in their terminal.
 //!
-//! Nothing starts one by itself. Programs that asked by the clock, several at once, or with runs they
-//! cut short are what cost people their sign-ins. So each folder of an Agent has one run at a time,
-//! whichever window or Session asked, some time lies between two, and a run whose answer comes too
-//! late for the window goes on to its end.
+//! Nothing here starts one by itself. A Client does so while an Agent is open whose account had no
+//! news for a while. Programs that asked several at once, or with runs they cut short, are what cost
+//! people their sign-ins. So each folder of an Agent has one run at a time, whichever window or
+//! Session asked, some time lies between two, and a run whose answer comes too late for the window
+//! goes on to its end.
 
 use std::{
     ffi::OsStr,

@@ -30,7 +30,8 @@ described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
 GitHub issue. Agents' Plan limits group holds the Read how much of your plans is left switch
-(`agents.plan_limits`), only while the Server publishes its key. Agents' Web pages group holds the Allow Agents to use web pages switch
+(`agents.plan_limits`) and under it, while that is on, Check automatically
+(`agents.plan_limits_auto_refresh`), each only while the Server publishes its key. Agents' Web pages group holds the Allow Agents to use web pages switch
 (`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
 `workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
@@ -314,7 +315,8 @@ not sample yet. Neither publication is an acknowledgment from every connected Cl
 | `worktrees.path`, earlier `worktrees.directory`                                           | The Server places later creations by the published rule; publication updates the native form's location                                                                                                     |
 | `worktrees.base`                                                                          | The Server starts later branches there; publication updates the base the native form names                                                                                                                  |
 | `terminal.open_links`                                                                     | Later web address clicks in terminals [open where the published choice sends them](native-mouse-input.md#link-activation); an earlier Open Link box stays                                                   |
-| `agents.plan_limits`                                                                      | Terminals opened later have [Claude Code](../../orchbee-worker/README.md#claude-codes-limits) and [Antigravity](../../orchbee-worker/README.md#antigravitys-limits) hand over their limits, or no longer do |
+| `agents.plan_limits`                                                                      | Limits show or vanish at once; later terminals have [Claude Code](../../orchbee-worker/README.md#claude-codes-limits) and [Antigravity](../../orchbee-worker/README.md#antigravitys-limits) hand these over |
+| `agents.plan_limits_auto_refresh`                                                         | The GUI asks about an open Agent whose limits had [no news for a while](../../orchbee-files/README.md#what-the-agents-used), or only on a press                                                             |
 | `agents.web_pages`                                                                        | The Server refuses page commands from the command line and debug connections while it is off, and ends running ones                                                                                         |
 | `worktrees.repositories`                                                                  | [Repository defaults](windows-worktrees.md#repository-defaults) apply to subsequent Worktree creations in this Session                                                                                      |
 | `terminal.new_cwd`                                                                        | Windows CLI creation reads the published value when it runs; does not move an existing process                                                                                                              |

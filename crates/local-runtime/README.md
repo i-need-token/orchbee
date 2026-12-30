@@ -1624,8 +1624,9 @@ on that Client's machine.
 a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
 launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.base`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
-`agents.auto_allow.offer`, `agents.web_pages`, `update.channel`, `update.automatic`) and are read
-from the attached Server's file. With a local Server both are the same file.
+`agents.auto_allow.offer`, `agents.plan_limits`, `agents.plan_limits_auto_refresh`,
+`agents.web_pages`, `update.channel`, `update.automatic`) and are read from the attached Server's
+file. With a local Server both are the same file.
 
 ### Device and Session settings
 
@@ -1764,6 +1765,8 @@ every key's purpose, allowed values and default.
 | `agents.auto_allow.offer`                                                                   | `true`                           | file only                            |
 | `agents.quota_resume.enabled`                                                               | `false`                          | Agents / Resume after quota reset    |
 | `agents.quota_resume.prompt`                                                                | `"continue"`                     | Agents / Resume after quota reset    |
+| `agents.plan_limits`                                                                        | `true`                           | Agents / Plan limits                 |
+| `agents.plan_limits_auto_refresh`                                                           | `true`                           | Agents / Plan limits                 |
 | `agents.web_pages`                                                                          | `true`                           | Agents / Web pages (web pages)       |
 | `explorer.confirm_delete`, `confirm_drag_and_drop`, `confirm_paste_native`                  | `true`                           | File Bar / Explorer (Desktop)        |
 | `explorer.auto_open_dropped_file`, `enable_undo`                                            | `true`                           | File Bar / Explorer (Desktop)        |
