@@ -1209,6 +1209,17 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .page()
     .clients(DESKTOP),
     key(
+        "git.show_line_counts",
+        V::Boolean,
+        D::Boolean(false),
+        (C::FileBar, G::SourceControl),
+        CLIENT,
+        "Source Control shows how many lines each uncommitted change adds and removes; Git counts them only while this is on.",
+    )
+    .page()
+    .clients(DESKTOP)
+    .device(),
+    key(
         "git.ignore_limit_warning",
         V::Boolean,
         D::Boolean(false),

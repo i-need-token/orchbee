@@ -1058,6 +1058,18 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'git.show_line_counts',
+			type: 'boolean',
+			default: false,
+			scope: 'client',
+			owner: 'device',
+			clients: 'desktop',
+			effect: 'immediate',
+			category: 'file-bar',
+			group: 'source-control',
+			page: true,
+		},
+		{
 			path: 'git.ignore_limit_warning',
 			type: 'boolean',
 			default: false,

@@ -44,6 +44,7 @@ import {
 import type { ScmClosedRepositories } from './ScmClosedRepositories';
 import type { ScmCommitInput } from './ScmCommitInput';
 import type { ScmCommitInputs } from './ScmCommitInputs';
+import { ScmLineCounts, type ScmRepositoryLineCounts } from './ScmLineCounts';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 import {
@@ -71,6 +72,7 @@ export interface ScmViewMemory {
 interface ScmGitSettings {
 	readonly confirmSync: boolean;
 	readonly enableSmartCommit: boolean;
+	readonly showLineCounts: boolean;
 	readonly suggestSmartCommit: boolean;
 }
 
@@ -108,6 +110,8 @@ export interface SourceControlState {
 	readonly activity: ReadonlyMap<string, ScmLocalActivity>;
 	/** How many repositories are closed in the Workspace. */
 	readonly closed: number;
+	/** What the changes of each repository Changes shows add and remove; none while they are not shown. */
+	readonly lineCounts: ReadonlyMap<string, ScmRepositoryLineCounts>;
 	/** Each displayed repository's remotes, once read; a repository not read yet has none. */
 	readonly remotes: ReadonlyMap<string, readonly GitRemote[]>;
 	/** The repositories the view lists, sorted: those discovery found, apart from the ones closed here. */
@@ -147,6 +151,7 @@ function gitSettings(control: UserSettingsControl | undefined): ScmGitSettings {
 	return {
 		confirmSync: readSetting(snapshot, 'git.confirm_sync'),
 		enableSmartCommit: readSetting(snapshot, 'git.enable_smart_commit'),
+		showLineCounts: readSetting(snapshot, 'git.show_line_counts'),
 		suggestSmartCommit: readSetting(snapshot, 'git.suggest_smart_commit'),
 	};
 }
@@ -155,6 +160,7 @@ function sameSettings(one: ScmGitSettings, other: ScmGitSettings): boolean {
 	return (
 		one.confirmSync === other.confirmSync &&
 		one.enableSmartCommit === other.enableSmartCommit &&
+		one.showLineCounts === other.showLineCounts &&
 		one.suggestSmartCommit === other.suggestSmartCommit
 	);
 }
@@ -190,6 +196,7 @@ export class SourceControlModel {
 	/** A status's localized hover text, the one Sort by Status compares. */
 	readonly statusText: SourceControlModelOptions['statusText'];
 	readonly #closed: ScmClosedRepositories;
+	readonly #lineCounts: ScmLineCounts;
 	readonly #listeners = new Set<() => void>();
 	readonly #memory: ScmViewMemory;
 	readonly #remoteReads = new Map<
@@ -231,9 +238,13 @@ export class SourceControlModel {
 		this.statusText = options.statusText;
 		this.#storage = options.storage;
 		this.#workspace = scmWorkspaceOf(options.session.git);
+		this.#lineCounts = new ScmLineCounts(options.session.git, () =>
+			this.#publish({ ...this.#state, lineCounts: this.#lineCounts.counts }),
+		);
 		this.#state = {
 			activity: new Map(),
 			closed: options.closed.of(options.session.workspaceId).size,
+			lineCounts: this.#lineCounts.counts,
 			remotes: new Map(),
 			repositories: [],
 			repositoriesView: readSourceControlRepositories(options.storage, options.session.workspaceId),
@@ -471,6 +482,7 @@ export class SourceControlModel {
 		this.#remoteReads.clear();
 		for (const { abort } of this.#templateReads.values()) abort.abort();
 		this.#templateReads.clear();
+		this.#lineCounts.follow([]);
 		this.changes.dispose();
 		this.repositories.dispose();
 		this.#listeners.clear();
@@ -624,12 +636,21 @@ export class SourceControlModel {
 		}
 		if (listChanged || visibleChanged) this.#select();
 		if (visibleChanged || rowsChanged) void this.changes.refresh(null, { recursive: true });
+		this.#countLines();
+	}
+
+	/** Has the lines of the changes shown counted, while the person asks for that. */
+	#countLines(): void {
+		const { settings, visible } = this.#state;
+		const counted = settings.showLineCounts && this.session.capabilities.has('files-line-counts');
+		this.#lineCounts.follow(counted ? visible : []);
 	}
 
 	#onSettings(): void {
 		const settings = gitSettings(this.#settings);
 		if (sameSettings(settings, this.#state.settings)) return;
 		this.#publish({ ...this.#state, settings });
+		this.#countLines();
 	}
 
 	/** Reads the remotes of each repository that is new or whose branch or upstream changed. */

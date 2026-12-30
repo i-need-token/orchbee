@@ -7,6 +7,7 @@
 mod edit;
 mod graph;
 mod history;
+mod line_counts;
 mod search;
 
 pub use edit::{
@@ -32,8 +33,10 @@ pub use history::{
     HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
     RepositoryMutation,
 };
+pub use line_counts::GitLineCounts;
 use orchbee_connection_handshake::{
-    AGENT_CONVERSATION_RECORD, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
+    AGENT_CONVERSATION_RECORD, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_LINE_COUNTS,
+    FILES_SEARCH,
 };
 pub use search::{
     SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob, SearchNameKind,
@@ -72,6 +75,8 @@ pub enum FilesCapability {
     /// `files-graph`: a repository's whole history as one snapshot, what a view of it reads of
     /// commits, tags and comparisons, and the writes it starts from them.
     FilesGraph,
+    /// `files-line-counts`: how many lines each uncommitted change adds and removes.
+    FilesLineCounts,
 }
 
 impl FilesCapability {
@@ -85,6 +90,7 @@ impl FilesCapability {
             Self::FilesSearch => FILES_SEARCH,
             Self::FilesHistory => FILES_HISTORY,
             Self::FilesGraph => FILES_GRAPH,
+            Self::FilesLineCounts => FILES_LINE_COUNTS,
         }
     }
 }
@@ -487,6 +493,9 @@ operations! {
     HistoryRename(HistoryRename) = "history.rename", FilesHistory, Request, Lifecycle, true;
     /// Deletes Local History entries of one file, or every entry.
     HistoryDelete(HistoryDelete) = "history.delete", FilesHistory, Request, Lifecycle, true;
+    /// How many lines each uncommitted change adds and removes.
+    GitLineCounts(GitLineCounts) = "git.line-counts", FilesLineCounts, Request, TerminalCreate,
+        false;
     /// Starts a text search, whose results `search.next` takes.
     SearchText(SearchText) = "search.text", FilesSearch, Request, TerminalCreate, false;
     /// The next batch of a text search's results.

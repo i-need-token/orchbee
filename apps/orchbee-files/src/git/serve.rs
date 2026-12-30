@@ -28,9 +28,10 @@ use crate::{
 use orchbee_files_protocol::{
     CallClose, ClientFocus, CommitMessage, ConnectionId, Counter, ErrorCode, FetchRemotes,
     FilePath, FilesError, FilesNotice, FilesReply, GitCheckIgnore, GitClean, GitCommit, GitFetch,
-    GitOutput, GitPath, GitPaths, GitPull, GitPush, GitRefs, GitShow, GitStageContent,
-    GitStatusPage, GitSync, MAXIMUM_REPLY_BYTES, PromptAnswer, RelayAnswer, RepositoryRequest,
-    RequestId, RequestOutcome, ScopeUpdate, ShowRef, WorkspaceId, encode_notice, encode_reply,
+    GitLineCounts, GitOutput, GitPath, GitPaths, GitPull, GitPush, GitRefs, GitShow,
+    GitStageContent, GitStatusPage, GitSync, MAXIMUM_REPLY_BYTES, PromptAnswer, RelayAnswer,
+    RepositoryRequest, RequestId, RequestOutcome, ScopeUpdate, ShowRef, WorkspaceId, encode_notice,
+    encode_reply,
 };
 use orchbee_local_runtime::DataRoot;
 use std::sync::Arc;
@@ -137,6 +138,21 @@ impl Service {
             request.revision.get(),
             request.cursor.map_or(0, records::page_index),
             replying(call, records::status_page),
+        );
+    }
+
+    /// `git.line-counts`.
+    pub(crate) fn line_counts(&self, call: Call, request: &GitLineCounts) {
+        let Some((git, call)) = self.engine(call) else {
+            return;
+        };
+        let cancel = call.cancellation();
+        git.line_counts(
+            request.workspace_id,
+            native(&request.repository),
+            request.staged,
+            cancel,
+            replying(call, records::line_counts),
         );
     }
 

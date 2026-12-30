@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 mod edit;
 mod graph;
 mod history;
+mod line_counts;
 mod search;
 
 pub use edit::{
@@ -26,6 +27,7 @@ pub use history::{
     GitStashesResult, GitStatistics, HistoryEntry, HistoryFilesResult, HistoryListResult,
     HistoryLocateResult, HistorySource,
 };
+pub use line_counts::{GitLineCount, GitLineCountsResult};
 pub use search::{
     FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
     SearchMatch, SearchNextResult, SearchRange, SearchSpan,
@@ -895,6 +897,8 @@ pub enum FilesReply {
     GitReflog(GitReflogResult),
     /// `git.worktrees`.
     GitWorktrees(GitWorktreesResult),
+    /// `git.line-counts`.
+    GitLineCounts(GitLineCountsResult),
     /// `history.list`.
     HistoryList(HistoryListResult),
     /// `history.files`.
@@ -1028,6 +1032,7 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::GitPreviewMerge => FilesReply::GitPreviewMerge(read_object(json)?),
         Operation::GitReflog => FilesReply::GitReflog(read_object(json)?),
         Operation::GitWorktrees => FilesReply::GitWorktrees(read_object(json)?),
+        Operation::GitLineCounts => FilesReply::GitLineCounts(read_object(json)?),
         Operation::HistoryList => FilesReply::HistoryList(read_object(json)?),
         Operation::HistoryFiles => FilesReply::HistoryFiles(read_object(json)?),
         Operation::HistoryLocate => FilesReply::HistoryLocate(read_object(json)?),
@@ -1085,6 +1090,7 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GitPreviewMerge(result) => serde_json::to_vec(result),
         FilesReply::GitReflog(result) => serde_json::to_vec(result),
         FilesReply::GitWorktrees(result) => serde_json::to_vec(result),
+        FilesReply::GitLineCounts(result) => serde_json::to_vec(result),
         FilesReply::HistoryList(result) => serde_json::to_vec(result),
         FilesReply::HistoryFiles(result) => serde_json::to_vec(result),
         FilesReply::HistoryLocate(result) => serde_json::to_vec(result),

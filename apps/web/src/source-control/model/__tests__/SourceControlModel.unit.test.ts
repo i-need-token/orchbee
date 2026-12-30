@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { memoryUserSettings } from '../../../__tests__/memoryUserSettings';
 import {
 	MemoryFileSessionPort,
+	type FileCapability,
 	type FileWorkspaceSession,
 	type GitRepositorySummary,
 	type GitStatusEntry,
 	type GitSummary,
 } from '../../../file-session';
+import type { UserSettingsControl } from '../../../user-settings';
 import { ScmClosedRepositories } from '../ScmClosedRepositories';
 import { ScmCommitInputs } from '../ScmCommitInputs';
 import { SourceControlModel } from '../SourceControlModel';
@@ -92,7 +95,10 @@ function sourceControl(port: MemoryFileSessionPort) {
 	return { model: modelOf(session), reads, session };
 }
 
-function modelOf(session: FileWorkspaceSession): SourceControlModel {
+function modelOf(
+	session: FileWorkspaceSession,
+	settings?: UserSettingsControl,
+): SourceControlModel {
 	return new SourceControlModel({
 		closed: new ScmClosedRepositories(undefined),
 		compareNames: (one, other) => one.localeCompare(other),
@@ -102,7 +108,7 @@ function modelOf(session: FileWorkspaceSession): SourceControlModel {
 			inputs: new ScmCommitInputs(undefined, WORKSPACE),
 		},
 		session,
-		settings: undefined,
+		settings,
 		statusText: (status) => status,
 		storage: undefined,
 	});
@@ -243,5 +249,50 @@ describe('what a commit message starts with', () => {
 		expect(input.value).toBe('Mine');
 		input.restart({ message: template, template });
 		expect(input.value).toBe(template);
+	});
+});
+
+describe('how many lines the changes add and remove', () => {
+	it('is asked of Git only while the setting is on, and of a machine that offers it', async () => {
+		const asked: string[] = [];
+		const open = (capabilities: readonly FileCapability[]) => {
+			const port = new MemoryFileSessionPort({ capabilities });
+			port.makeDirectory('/w');
+			port.setRoot(WORKSPACE, '/w');
+			port.git.setStatus('/w', 1, [entry('/w/one.ts', '.', 'M')]);
+			port.git.setSummary(WORKSPACE, summary(repository('/w', 1)));
+			const opened = port.open(WORKSPACE);
+			const session: FileWorkspaceSession = {
+				...opened,
+				git: {
+					...opened.git,
+					lineCounts: ({ repository: path, staged }) => {
+						asked.push(`${path} ${staged ? 'staged' : 'unstaged'}`);
+						const value = [{ deletions: 3, insertions: 12, path: '/w/one.ts' }];
+						return Promise.resolve({ kind: 'ok', value });
+					},
+				},
+			};
+			const settings = memoryUserSettings();
+			return { model: modelOf(session, settings), settings };
+		};
+		const listed = (model: SourceControlModel) =>
+			vi.waitFor(() => expect(shownRows(model)).toContain('modified /w/one.ts'));
+
+		const { model, settings } = open(['files', 'files-line-counts']);
+		await listed(model);
+		expect(asked).toEqual([]);
+		await settings.set('git.show_line_counts', true);
+		await vi.waitFor(() =>
+			expect(model.state.lineCounts.get('/w')?.workingTree.get('/w/one.ts')?.insertions).toBe(12),
+		);
+		expect(asked).toEqual(['/w unstaged']);
+		await settings.set('git.show_line_counts', false);
+		expect(model.state.lineCounts.size).toBe(0);
+
+		const older = open(['files']);
+		await older.settings.set('git.show_line_counts', true);
+		await listed(older.model);
+		expect(asked).toEqual(['/w unstaged']);
 	});
 });

@@ -145,6 +145,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'file-bar.position',
 		label: messages.pageFileBarPositionLabel,
 	},
+	fileBarShowLineCounts: {
+		aliases: messages.pageFileBarShowLineCountsAliases,
+		category: 'file-bar',
+		id: 'file-bar.show-line-counts',
+		label: messages.pageFileBarShowLineCountsLabel,
+	},
 	fileBarSmartCommit: {
 		aliases: messages.pageFileBarSmartCommitAliases,
 		category: 'file-bar',

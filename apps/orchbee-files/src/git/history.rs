@@ -596,25 +596,11 @@ fn parse_changes(bytes: &[u8], toplevel: &str) -> Vec<Change> {
                 relative.to_owned(),
             ));
         } else {
-            let mut columns = field.splitn(3, |byte| *byte == b'\t');
-            let (Some(added), Some(removed), Some(named)) =
-                (columns.next(), columns.next(), columns.next())
-            else {
+            let Some(entry) = numstat_entry(field, &mut fields) else {
                 break;
             };
-            let named = if named.is_empty() {
-                let _ = fields.next();
-                fields.next().unwrap_or_default()
-            } else {
-                named
-            };
-            let count = |column: &[u8]| {
-                std::str::from_utf8(column)
-                    .ok()
-                    .and_then(|count| count.parse::<u64>().ok())
-            };
-            if let Ok(named) = std::str::from_utf8(named) {
-                counts.insert(named.to_owned(), (count(added), count(removed)));
+            if let Ok(named) = std::str::from_utf8(entry.path) {
+                counts.insert(named.to_owned(), (entry.insertions, entry.deletions));
             }
         }
     }
@@ -628,6 +614,39 @@ fn parse_changes(bytes: &[u8], toplevel: &str) -> Vec<Change> {
             change
         })
         .collect()
+}
+
+/// One entry of `--numstat -z`: the lines a path adds and removes, none for a binary file.
+pub(super) struct Numstat<'a> {
+    pub(super) insertions: Option<u64>,
+    pub(super) deletions: Option<u64>,
+    /// As Git spells it below the repository; a rename's new path.
+    pub(super) path: &'a [u8],
+}
+
+/// The entry that starts with `field`, whose two paths `fields` goes on with for a rename; `None`
+/// for what is no such entry.
+pub(super) fn numstat_entry<'a>(
+    field: &'a [u8],
+    fields: &mut impl Iterator<Item = &'a [u8]>,
+) -> Option<Numstat<'a>> {
+    let mut columns = field.splitn(3, |byte| *byte == b'\t');
+    let count = |column: &[u8]| {
+        std::str::from_utf8(column)
+            .ok()
+            .and_then(|count| count.parse::<u64>().ok())
+    };
+    let (insertions, deletions) = (count(columns.next()?), count(columns.next()?));
+    let mut path = columns.next()?;
+    if path.is_empty() {
+        let _ = fields.next();
+        path = fields.next().unwrap_or_default();
+    }
+    Some(Numstat {
+        insertions,
+        deletions,
+        path,
+    })
 }
 
 /// `git.merge-base`: the best common ancestor of two revisions, or none when their histories never

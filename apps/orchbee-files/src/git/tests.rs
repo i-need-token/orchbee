@@ -14,6 +14,7 @@ mod graph;
 mod graph_reads;
 mod graph_writes;
 mod history;
+mod line_counts;
 mod mutations;
 mod reads;
 mod relay;

@@ -18,6 +18,7 @@ export type FileCapability =
 	| 'files-edit'
 	| 'files-graph'
 	| 'files-history'
+	| 'files-line-counts'
 	| 'files-search'
 	| 'files-terminal';
 

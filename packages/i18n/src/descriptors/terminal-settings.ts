@@ -594,6 +594,14 @@ export const terminalSettingsMessages = defineMessages({
 		'Comma-separated words that also find the Autofetch setting in a search; never shown.',
 	),
 	pageFileBarAutofetchDescription: message('terminal.settings.page.fileBar.autofetch.description'),
+	pageFileBarShowLineCountsLabel: message('terminal.settings.page.fileBar.showLineCounts.label'),
+	pageFileBarShowLineCountsAliases: message(
+		'terminal.settings.page.fileBar.showLineCounts.aliases',
+		'Comma-separated words that also find the line counts setting in a search; never shown.',
+	),
+	pageFileBarShowLineCountsDescription: message(
+		'terminal.settings.page.fileBar.showLineCounts.description',
+	),
 	pageFileBarIgnoreLimitWarningLabel: message(
 		'terminal.settings.page.fileBar.ignoreLimitWarning.label',
 	),

@@ -268,6 +268,11 @@ pub const FILES_SEARCH: &str = "files-search";
 /// `files`, so an answer without that name never lists it.
 pub const FILES_HISTORY: &str = "files-history";
 
+/// The `client-server` capability before a Client may ask how many lines each uncommitted change
+/// adds and removes, which `schemas/files` states beside the `files` operations. It requires
+/// `files`, so an answer without that name never lists it.
+pub const FILES_LINE_COUNTS: &str = "files-line-counts";
+
 /// The `client-server` capability before a Client may send the File Bar's graph operations, which
 /// `schemas/files` states beside the `files` ones: a repository's whole history as one snapshot,
 /// what a view of it reads of commits, tags and comparisons, and the resets, reverts, picks,
@@ -596,6 +601,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_GRAPH,
                 FILES_HISTORY,
+                FILES_LINE_COUNTS,
                 FILES_SEARCH,
                 FILES_TERMINAL,
                 LAUNCH_FAILURE_CAUSE,
@@ -698,6 +704,7 @@ impl ConnectionKind {
                 FILES_EDIT,
                 FILES_GRAPH,
                 FILES_HISTORY,
+                FILES_LINE_COUNTS,
                 FILES_SEARCH,
                 FILES_TERMINAL,
                 LAUNCH_FAILURE_CAUSE,
