@@ -286,7 +286,9 @@ lookup waits on a thread of its own, and two that ask the same share one reading
   the configured `--model` names, else the one `model` in agy's `settings.json` names, by id or
   label; none is marked when `agy` is the person's own alias or function, which may choose one of
   its own. A list holds for a minute for the same machine and settings, and a run that fails or takes
-  more than 15 seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
+  more than 15 seconds answers no list. Nor is there one where agy's last log on that machine names a
+  release from 1.5.17 to 1.5.32: any start of those could go on with a conversation that another agy
+  works in. agy takes `model`, `mode` and `conversation`, and its modes are
   `accept-edits`, `auto` and `plan`.
 - **Commands.** The commands built into an agy release are data compiled into the Server beside its
   surfaces: what the release's `/` menu lists in a home without a skill, workflow or plugin of a

@@ -37,7 +37,7 @@ pub(super) struct Listed {
 
 impl LocalTerminalService {
     /// agy's models on `machine` in its own order, the default one marked where the Server can tell;
-    /// none when the list could not be read.
+    /// none when the list could not be read, or agy must not be started for one.
     pub(super) fn agy_models(
         &self,
         machine: &WorkbenchPlacement,
@@ -49,6 +49,13 @@ impl LocalTerminalService {
             .and_then(|launch| parse_agent_arguments(&launch.arguments).ok())
             .unwrap_or_default();
         let settings = values(&configured, "settings");
+        // Of several `--settings` only the last one counts for the run.
+        let last = settings.last().map(String::as_str);
+        let files = &self.agent_files;
+        let (named, lists) = files.model(machine, Agent::Antigravity, last, READS_WITHIN)?;
+        if !lists {
+            return None;
+        }
         let key = (machine.clone(), settings.clone());
         let listed = self.agent_lookups.models.read(key, || {
             self.run_agy_models(machine, provider.agent().executable(), &settings)
@@ -57,11 +64,7 @@ impl LocalTerminalService {
         let default = if listed.wrapped {
             None
         } else {
-            values(&configured, "model").pop().or_else(|| {
-                // Of several `--settings` only the last one counts for the run.
-                let settings = settings.last().map(String::as_str);
-                (self.agent_files).model(machine, Agent::Antigravity, settings, READS_WITHIN)
-            })
+            values(&configured, "model").pop().or(named)
         };
         // A model printed twice keeps its first line.
         let mut ids = std::collections::BTreeSet::new();

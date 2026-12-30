@@ -147,9 +147,12 @@ pub enum Answer {
         /// Without those built into the Agent.
         commands: AgentCommandList,
     },
-    /// None where the settings name none.
     Model {
+        /// None where the settings name none.
         model: Option<String>,
+        /// Whether the Agent may be started for a list of its models, which must not touch what others
+        /// of its runs work in.
+        lists: bool,
     },
 }
 

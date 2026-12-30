@@ -432,20 +432,21 @@ impl AgentFiles {
     }
 
     /// The model a run of `agent` on `machine` starts with by its settings there, or by `settings`, the
-    /// value the person has it started with in their place, as far as that machine says.
+    /// value the person has it started with in their place, and whether it may be started for a list of
+    /// its models. None where that machine does not say.
     pub(crate) fn model(
         &self,
         machine: &WorkbenchPlacement,
         agent: Agent,
         settings: Option<&str>,
         within: Duration,
-    ) -> Option<String> {
+    ) -> Option<(Option<String>, bool)> {
         let question = Question::Model {
             agent,
             settings: settings.map(str::to_owned),
         };
         match self.asked(machine, question, within) {
-            Ok(Answer::Model { model }) => model,
+            Ok(Answer::Model { model, lists }) => Some((model, lists)),
             _ => None,
         }
     }

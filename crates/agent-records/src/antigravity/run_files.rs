@@ -194,6 +194,14 @@ pub(crate) fn last_release(home: &Path) -> Option<Version> {
     releases.next().map(|(_, release)| release)
 }
 
+/// Whether a start of Antigravity leaves alone the conversations that others work in, by the release
+/// of the last run in the home folder `home`. One of these went on with such a conversation, whatever
+/// it was started for.
+pub(crate) fn starts_apart(home: &Path) -> bool {
+    let faulty = Version::parse("1.5.17")..=Version::parse("1.5.32");
+    !faulty.contains(&last_release(home))
+}
+
 /// Whether a run's log goes by `name`, in which the second it was made in stands.
 fn is_log(name: &str) -> bool {
     name.starts_with("cli-") && name.ends_with(".log")

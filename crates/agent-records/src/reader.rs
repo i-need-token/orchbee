@@ -6,7 +6,7 @@ use crate::{
     Agent, Answer, Location, OpenConversation, Question, RunProbe, SideExchange, Titled,
     antigravity::{
         commands,
-        run_files::{RunReader, run_starting},
+        run_files::{RunReader, run_starting, starts_apart},
         settings,
         written::AnswerReader,
     },
@@ -221,10 +221,14 @@ fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
                 _ => no_commands(),
             },
         },
-        Question::Model { agent, settings } => Answer::Model {
-            model: match agent {
-                Agent::Antigravity => settings::model(home, settings.as_deref()),
-                _ => None,
+        Question::Model { agent, settings } => match agent {
+            Agent::Antigravity => Answer::Model {
+                model: settings::model(home, settings.as_deref()),
+                lists: starts_apart(home),
+            },
+            _ => Answer::Model {
+                model: None,
+                lists: false,
             },
         },
     }
@@ -274,6 +278,9 @@ fn nothing(question: &Question) -> Answer {
         Question::Commands { .. } => Answer::Commands {
             commands: no_commands(),
         },
-        Question::Model { .. } => Answer::Model { model: None },
+        Question::Model { .. } => Answer::Model {
+            model: None,
+            lists: false,
+        },
     }
 }
