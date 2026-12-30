@@ -7,15 +7,18 @@
 	gap: var(--ob-ref-space-1-5);
 }
 
-.used {
+.used,
+.time {
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-space-1);
-	fill: var(--ob-comp-usage-meter);
+	flex: none;
+}
+
+.used {
+	fill: var(--ob-sys-color-text-muted);
 }
 
 .time {
-	width: var(--ob-ref-border-width-strong);
-	height: var(--ob-ref-space-2-5);
 	margin-inline-start: var(--ob-ref-space-2);
-	fill: var(--ob-sys-color-text-muted);
+	fill: color-mix(in oklab, var(--ob-sys-color-text-muted) 40%, transparent);
 }

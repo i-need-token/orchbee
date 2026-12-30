@@ -1507,6 +1507,7 @@ export function Workbench({
 			activateWorkspace={view.activateWorkspace}
 			createWorkspace={view.createWorkspace}
 			iconChoices={navigationIconChoices}
+			limits={limits}
 			machineMarks={machineMarks}
 			messages={view.projectNavigationMessages}
 			navigationIcons={view.authority.navigationIcons}
@@ -1593,7 +1594,6 @@ export function Workbench({
 					acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 					menuHandlers={agentMenuHandlers}
 					label={view.sidebarLabel}
-					limits={limits}
 					onSearch={view.search}
 					onShortcuts={view.shortcuts}
 					machineMarks={machineMarks}

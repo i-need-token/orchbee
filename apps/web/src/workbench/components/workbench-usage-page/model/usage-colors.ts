@@ -77,13 +77,18 @@ export function plainColor(place: number, part: number = place): UsageColor {
 	return { hue: PLAIN_HUES[place] ?? 'unknown', part };
 }
 
+/** The color of an Agent, by its key. */
+export function agentHue(agent: string): UsageHue {
+	return HUE_OF_AGENT.get(agent) ?? 'unknown';
+}
+
 /** The color of the maker or the Agent behind `member`; null where there is neither. */
 export function makerHue(dimension: UsageDimension, member: UsageMember): UsageHue | null {
 	switch (dimension) {
 		case 'account':
-			return HUE_OF_AGENT.get(member.agent ?? '') ?? 'unknown';
+			return agentHue(member.agent ?? '');
 		case 'agent':
-			return HUE_OF_AGENT.get(member.key) ?? 'unknown';
+			return agentHue(member.key);
 		case 'model': {
 			const words = member.name.toLowerCase().match(/[a-z]+/gu) ?? [];
 			return words.map((word) => HUE_OF_MODEL.get(word)).find(Boolean) ?? 'unknown';

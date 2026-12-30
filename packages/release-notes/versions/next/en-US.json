@@ -4,8 +4,8 @@
 		"text": "See how many tokens your Agents used, as a curve or as bars, by Agent, model or machine, for any time from an hour to a year. **Share** makes a picture of it that names no folder and no account."
 	},
 	"plan-limits": {
-		"title": "Your plans' limits in the Sidebar",
-		"text": "The foot of the Sidebar shows how much of its 5-hour and weekly limits each account has used, with a mark for the time that has passed. Point at an account for its other limits, such as those of single models. The numbers come from the Agents themselves; **Refresh** runs an Agent's own usage command once."
+		"title": "Your plans' limits at a glance",
+		"text": "Each account has a ring in the narrow bar: the left half is its 5-hour limit, the right half its weekly one, and the paler part shows how far the time has come. Point at a ring for the rest, such as the limits of single models. The numbers come from the Agents themselves; **Refresh** runs an Agent's own usage command once."
 	},
 	"machine-conversations": {
 		"title": "Conversations on your other machines",

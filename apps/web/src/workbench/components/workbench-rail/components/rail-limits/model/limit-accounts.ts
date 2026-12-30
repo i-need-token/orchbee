@@ -1,4 +1,4 @@
-import type { WorkbenchSidebarLimits } from '../../../../../../workbench-layout-storage';
+import type { WorkbenchShownLimits } from '../../../../../../workbench-layout-storage';
 import type { LimitsAccount, MachineLimits } from '../../../../../types/workbench-limits';
 import type { WorkbenchPlacement } from '../../../../../types/workbench-usage';
 import type { UsageSpan } from '../../../../workbench-usage-page/model/usage-clock';
@@ -37,14 +37,14 @@ interface LimitPart {
 	readonly windows: readonly LimitWindow[];
 }
 
-export interface LimitWindow {
+interface LimitWindow {
 	readonly minutes: number | null;
 	readonly span: UsageSpan | null;
 	/** From 0 to 1. */
 	readonly used: number;
 }
 
-/** The accounts the Sidebar shows by itself, until a person chooses. */
+/** The accounts the rail shows by itself, until a person chooses. */
 const FIRST_SHOWN = 3;
 
 function named(account: LimitAccount, keys: readonly string[]): boolean {
@@ -117,12 +117,12 @@ export function limitAccounts(
 }
 
 /**
- * The accounts that the Sidebar shows: those a person chose, and beside them the ones used last that
+ * The accounts that the rail shows: those a person chose, and beside them the ones used last that
  * they said nothing about, until there are enough.
  */
 export function shownLimitAccounts(
 	accounts: readonly LimitAccount[],
-	{ hidden, shown }: WorkbenchSidebarLimits,
+	{ hidden, shown }: WorkbenchShownLimits,
 ): readonly LimitAccount[] {
 	const told = accounts.filter(({ parts }) => parts.length > 0);
 	const chosen = told.filter((account) => named(account, shown) && !named(account, hidden));
@@ -135,13 +135,13 @@ export function shownLimitAccounts(
 
 /**
  * What a person chooses by turning one account on or off: all others stay as they are now, also those
- * that the Sidebar decided on by itself.
+ * that the rail decided on by itself.
  */
 export function chooseLimitAccount(
 	accounts: readonly LimitAccount[],
-	choice: WorkbenchSidebarLimits,
+	choice: WorkbenchShownLimits,
 	account: LimitAccount,
-): WorkbenchSidebarLimits {
+): WorkbenchShownLimits {
 	const now = shownLimitAccounts(accounts, choice);
 	const next = now.includes(account) ? now.filter((each) => each !== account) : [...now, account];
 	const keysOf = (some: readonly LimitAccount[]): readonly string[] =>

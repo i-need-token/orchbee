@@ -2,11 +2,11 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import {
-	followWorkbenchSidebarLimits,
-	readWorkbenchSidebarLimits,
-	writeWorkbenchSidebarLimits,
+	followWorkbenchShownLimits,
+	readWorkbenchShownLimits,
+	writeWorkbenchShownLimits,
 	type WorkbenchLayoutStorage,
-	type WorkbenchSidebarLimits,
+	type WorkbenchShownLimits,
 } from '../../workbench-layout-storage';
 import { WorkbenchLimitsWatch } from '../model/WorkbenchLimitsWatch';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -17,7 +17,7 @@ interface UseWorkbenchLimitsOptions {
 	/** The Agents, whose turns are what moves their accounts' limits. */
 	readonly agents: WorkbenchAgentSource | undefined;
 	readonly onOpenUsage: () => void;
-	/** Where the device keeps which accounts the Sidebar shows. */
+	/** Where the device keeps which accounts the rail shows. */
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	/** Absent where the Session does not ask its machines. */
 	readonly usage: WorkbenchUsage | undefined;
@@ -25,7 +25,7 @@ interface UseWorkbenchLimitsOptions {
 
 /**
  * What the accounts of the person's Agents may still use, read again as the window comes in sight, is
- * used again, and when an Agent begins or ends a turn, and which of them the Sidebar shows.
+ * used again, and when an Agent begins or ends a turn, and which of them the rail shows.
  */
 export function useWorkbenchLimits({
 	agents,
@@ -57,11 +57,11 @@ export function useWorkbenchLimits({
 			limits.show(false);
 		};
 	}, [agents, limits]);
-	const [choice, setChoice] = React.useState(() => readWorkbenchSidebarLimits(storage));
-	React.useEffect(() => followWorkbenchSidebarLimits(storage, setChoice), [storage]);
-	const onChoose = useMemoizedFn((next: WorkbenchSidebarLimits) => {
+	const [choice, setChoice] = React.useState(() => readWorkbenchShownLimits(storage));
+	React.useEffect(() => followWorkbenchShownLimits(storage, setChoice), [storage]);
+	const onChoose = useMemoizedFn((next: WorkbenchShownLimits) => {
 		setChoice(next);
-		writeWorkbenchSidebarLimits(storage, next);
+		writeWorkbenchShownLimits(storage, next);
 	});
 	const openUsage = useMemoizedFn(onOpenUsage);
 	return React.useMemo(

@@ -1,34 +1,44 @@
 .meter {
-	overflow: visible;
+	overflow: hidden;
 	width: 100%;
 	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	fill: var(--ob-comp-limit-hue);
 }
 
-.meter[data-size='small'] {
-	height: var(--ob-ref-space-1);
+.meter > rect {
+	width: var(--ob-comp-limit-share);
 }
 
-.whole {
-	fill: var(--ob-comp-usage-rest);
+.meter > [data-limit-tone='rest'] {
+	fill: light-dark(
+		color-mix(in oklab, var(--ob-comp-limit-hue) 18%, transparent),
+		color-mix(in oklab, var(--ob-comp-limit-hue) 24%, transparent)
+	);
 }
 
-.used {
-	fill: var(--ob-comp-usage-meter);
+.meter > [data-limit-tone='time'] {
+	fill: color-mix(in oklab, var(--ob-comp-limit-hue) 40%, transparent);
 }
 
-.meter[data-scarce] .used {
-	fill: var(--ob-sys-color-status-warning);
+.meter > [data-limit-tone='ahead'] {
+	fill: var(--ob-comp-limit-ahead);
 }
 
-/* The edge around the mark parts it from what is used. */
-.gone {
-	fill: var(--ob-sys-color-text-muted);
-	paint-order: stroke;
-	stroke: var(--ob-sys-color-surface-canvas);
-	stroke-width: 3;
+.meter > [data-limit-tone='mark'],
+.meter > [data-limit-tone='up'] {
+	fill: var(--ob-comp-limit-scarce);
 }
 
-.meter[data-size='small'] .gone {
-	stroke: var(--ob-sys-color-surface-sidebar);
-	stroke-width: 2;
+/* The mark is a dot at the very end, and the use keeps clear of it. */
+.meter > [data-limit-tone='mark'] {
+	width: var(--ob-ref-space-1-5);
+	x: calc(100% - var(--ob-ref-space-1-5));
+}
+
+.meter > [data-limit-tone='used']:has(+ [data-limit-tone='mark']) {
+	width: min(
+		var(--ob-comp-limit-share),
+		calc(100% - var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5))
+	);
 }

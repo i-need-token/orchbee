@@ -1,4 +1,4 @@
-import type { WorkbenchSidebarLimits } from '../../workbench-layout-storage';
+import type { WorkbenchShownLimits } from '../../workbench-layout-storage';
 import type { UsageOutcome, WorkbenchPlacement } from './workbench-usage';
 
 type UsageAnswer = Extract<UsageOutcome, { readonly kind: 'answered' }>['answer'];
@@ -42,11 +42,11 @@ export interface WorkbenchLimits {
 	readonly ask: (machine: WorkbenchPlacement, account: LimitsAccount) => void;
 }
 
-/** The limits as the Sidebar shows them, where the Session's machines are asked for them. */
+/** The limits as the rail shows them, where the Session's machines are asked for them. */
 export interface WorkbenchLimitsView {
-	readonly choice: WorkbenchSidebarLimits;
+	readonly choice: WorkbenchShownLimits;
 	readonly limits: WorkbenchLimits;
-	readonly onChoose: (choice: WorkbenchSidebarLimits) => void;
+	readonly onChoose: (choice: WorkbenchShownLimits) => void;
 	/** Opens the usage page of the Workspace on screen. */
 	readonly onOpenUsage: () => void;
 }

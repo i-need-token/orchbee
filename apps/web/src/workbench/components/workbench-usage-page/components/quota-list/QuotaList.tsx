@@ -6,6 +6,7 @@ import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
 import type { WorkbenchPlacement } from '../../../../types/workbench-usage';
 import { formatWorkbenchAgentProvider } from '../../../../utils/workbench-agent-names';
+import { LimitLegend } from '../../../limit-legend/LimitLegend';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { UsageAccount, UsageWindow } from '../../model/usageAccounts';
 import { MINUTES_A_DAY, minuteOnClock } from '../../model/usage-clock';
@@ -113,6 +114,7 @@ export function QuotaList({
 	};
 	const meter = (account: UsageAccount, name: string, window: 'long' | 'short') => (
 		<QuotaMeter
+			agent={account.agent}
 			label={intl.formatMessage(usagePageMessages.quotaShow, { account: name })}
 			now={now}
 			shown={shown?.account === account.key && shown.window === window}
@@ -214,12 +216,7 @@ export function QuotaList({
 			) : null}
 			<div className={styles['notes']}>
 				{accounts.some(({ long, short: brief }) => endOf(long ?? brief) !== null) ? (
-					<p>
-						<svg aria-hidden='true' className={styles['tick']}>
-							<rect height='100%' rx={1} width='100%' />
-						</svg>
-						{intl.formatMessage(usagePageMessages.quotaGone)}
-					</p>
+					<LimitLegend />
 				) : null}
 				{estimated.size === 0 ? null : (
 					<p>

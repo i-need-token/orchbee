@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import styles from './LimitLegend.module.css';
 
-/** What the bar and the mark of a meter stand for. */
+/** What the two tones of a meter and a ring stand for. */
 export function LimitLegend(): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
@@ -13,9 +13,9 @@ export function LimitLegend(): ReactNode {
 			</svg>
 			{intl.formatMessage(usagePageMessages.quotaUsed)}
 			<svg aria-hidden='true' className={styles['time']}>
-				<rect height='100%' rx={1} width='100%' />
+				<rect height='100%' rx={2} width='100%' />
 			</svg>
-			{intl.formatMessage(workbenchMessages.sidebarLimitsTime)}
+			{intl.formatMessage(workbenchMessages.limitsTime)}
 		</p>
 	);
 }

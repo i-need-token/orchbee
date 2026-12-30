@@ -8,6 +8,7 @@ import type { WorkbenchMachineMark } from '../../../../../../types/workbench-oth
 import { formatWorkbenchAgentProvider } from '../../../../../../utils/workbench-agent-names';
 import { LimitMeter } from '../../../../../limit-meter/LimitMeter';
 import { isLimitScarce } from '../../../../../limit-meter/utils/isLimitScarce';
+import { usedUpAt } from '../../../../../limit-meter/utils/usedUpAt';
 import { minuteOnClock } from '../../../../../workbench-usage-page/model/usage-clock';
 import {
 	formatReset,
@@ -17,7 +18,8 @@ import {
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../../model/limit-accounts';
-import { limitName, usedUpAt } from '../../utils/limit-words';
+import { limitName } from '../../utils/limit-words';
+import { RingKey } from '../ring-key/RingKey';
 import styles from './AccountLimits.module.css';
 
 interface AccountLimitsProps {
@@ -28,11 +30,11 @@ interface AccountLimitsProps {
 	readonly machineMark: WorkbenchMachineMark | undefined;
 	/** The minute it is on the person's clock. */
 	readonly now: number;
-	/** Whether the Sidebar shows the account. */
+	/** Whether the rail shows the account. */
 	readonly shown: boolean;
 	/** Has the Agent's own command say it once; absent where it cannot. */
 	readonly onAsk: (() => void) | undefined;
-	/** Has the Sidebar show the account, or hide it. */
+	/** Has the rail show the account, or hide it. */
 	readonly onShow: () => void;
 }
 
@@ -46,18 +48,18 @@ function refusalOf(
 	const product = { agent: formatWorkbenchAgentProvider(intl, agent) };
 	switch (asking.reason) {
 		case 'signed-out':
-			return intl.formatMessage(workbenchMessages.sidebarLimitsSignedOut, product);
+			return intl.formatMessage(workbenchMessages.limitsSignedOut, product);
 		case 'no-plan':
-			return intl.formatMessage(workbenchMessages.sidebarLimitsNoPlan);
+			return intl.formatMessage(workbenchMessages.limitsNoPlan);
 		case 'too-soon':
 			if (asking.until === undefined || asking.until <= Date.now()) return null;
-			return intl.formatMessage(workbenchMessages.sidebarLimitsTooSoon, {
+			return intl.formatMessage(workbenchMessages.limitsTooSoon, {
 				time: formatTime(intl, minuteOnClock(asking.until)),
 			});
 		case 'outdated':
-			return intl.formatMessage(workbenchMessages.sidebarLimitsOutdated, product);
+			return intl.formatMessage(workbenchMessages.limitsOutdated, product);
 		case 'failed':
-			return intl.formatMessage(workbenchMessages.sidebarLimitsFailed, product);
+			return intl.formatMessage(workbenchMessages.limitsFailed, product);
 	}
 }
 
@@ -81,15 +83,13 @@ export function AccountLimits({
 	const isAsking = asking?.kind === 'asking';
 	const refusal = refusalOf(intl, account, asking);
 	const refreshWords = intl.formatMessage(
-		isAsking ? workbenchMessages.sidebarLimitsAsking : workbenchMessages.sidebarLimitsRefresh,
+		isAsking ? workbenchMessages.limitsAsking : workbenchMessages.limitsRefresh,
 		{ agent: product },
 	);
 	const showWords = intl.formatMessage(
-		shown ? workbenchMessages.sidebarLimitsHide : workbenchMessages.sidebarLimitsShow,
+		shown ? workbenchMessages.limitsHide : workbenchMessages.limitsShow,
 	);
-	const untold = isAsking
-		? refreshWords
-		: intl.formatMessage(workbenchMessages.sidebarLimitsUntold);
+	const untold = isAsking ? refreshWords : intl.formatMessage(workbenchMessages.limitsUntold);
 	const note = refusal ?? (parts.length === 0 ? untold : null);
 	return (
 		<section aria-label={`${product} ${name}`} className={styles['root']}>
@@ -130,7 +130,7 @@ export function AccountLimits({
 						<TooltipTrigger
 							render={
 								<button
-									aria-label={intl.formatMessage(workbenchMessages.sidebarLimitsShow)}
+									aria-label={intl.formatMessage(workbenchMessages.limitsShow)}
 									aria-pressed={shown}
 									className={styles['tool']}
 									type='button'
@@ -152,8 +152,8 @@ export function AccountLimits({
 			</div>
 			{parts.length === 0 ? null : (
 				<div className={styles['limits']}>
-					{parts.flatMap(({ models, windows }) =>
-						windows.map((window) => {
+					{parts.flatMap(({ models, windows }, part) =>
+						windows.map((window, place) => {
 							const { minutes, span, used } = window;
 							const end = usedUpAt(window, now);
 							return (
@@ -165,19 +165,22 @@ export function AccountLimits({
 									<span className={styles['name']}>
 										{limitName(intl, minutes)}
 										{models === null ? null : <span className={styles['tag']}>{models}</span>}
+										{part > 0 || windows.length < 2 ? null : (
+											<RingKey half={place === 0 ? 'left' : 'right'} />
+										)}
 									</span>
 									<span className={styles['reset']}>
 										{span === null
 											? null
-											: intl.formatMessage(workbenchMessages.sidebarLimitsResets, {
+											: intl.formatMessage(workbenchMessages.limitsResets, {
 													when: formatReset(intl, span.to, now),
 												})}
 									</span>
 									<span className={styles['share']}>{formatShare(intl, used)}</span>
-									<LimitMeter now={now} size='large' window={window} />
+									<LimitMeter agent={agent} now={now} window={window} />
 									{end === null ? null : (
 										<span className={styles['pace']}>
-											{intl.formatMessage(workbenchMessages.sidebarLimitsPace, {
+											{intl.formatMessage(workbenchMessages.limitsPace, {
 												when: formatReset(intl, end, now),
 											})}
 										</span>

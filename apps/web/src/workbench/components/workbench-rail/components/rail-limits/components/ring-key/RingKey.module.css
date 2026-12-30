@@ -1,0 +1,13 @@
+.root {
+	width: var(--ob-ref-size-icon-xs);
+	height: var(--ob-ref-size-icon-xs);
+	flex: none;
+	align-self: center;
+	fill: none;
+	stroke: color-mix(in oklab, var(--ob-sys-color-text-muted) 40%, transparent);
+	stroke-linecap: round;
+}
+
+.root [data-meant] {
+	stroke: var(--ob-sys-color-text-secondary);
+}

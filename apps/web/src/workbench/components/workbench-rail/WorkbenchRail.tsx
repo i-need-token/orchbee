@@ -14,12 +14,14 @@ import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
+import type { WorkbenchLimitsView } from '../../types/workbench-limits';
 import type { WorkbenchUpdatedVersion } from '../../types/workbench-updated-version';
 import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
 import { matchesNavigationMenuShortcut } from '../../utils/navigation-menu-shortcuts';
 import { ProjectRenameDialog } from '../project-rename-dialog/ProjectRenameDialog';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { RailDoor } from './components/rail-door/RailDoor';
+import { RailLimits } from './components/rail-limits/RailLimits';
 import { RailMark } from './components/rail-mark/RailMark';
 import { RailProjectCard } from './components/rail-project-card/RailProjectCard';
 import { RailProjectIconChooser } from './components/rail-project-icon-chooser/RailProjectIconChooser';
@@ -31,6 +33,8 @@ import { useRailMenu, type RailMenuOptions } from './hooks/useRailMenu';
 import styles from './WorkbenchRail.module.css';
 
 interface WorkbenchRailProps extends RailMenuOptions {
+	/** What the accounts of the person's Agents may still use, where the Session's machines say it. */
+	readonly limits: WorkbenchLimitsView | undefined;
 	/** Whether the Sidebar's list shows; absent where it fills the window and no tile hides it. */
 	readonly listOpen: boolean | undefined;
 	readonly newWorkspaceLabel: string;
@@ -111,7 +115,8 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for each
  * Project, which has the list show that one, after them one for the Workspaces in no Project where
- * there are others, and at the foot what belongs to no Workspace. Above the doors there stands
+ * there are others, and at the foot what belongs to no Workspace: the limits of the person's
+ * accounts, a ring for each, and below them the doors. Above the doors there stands
  * Update's sign while a newer version waits for the person and the Sidebar, whose foot says so in
  * words, is hidden; in its place the one that says a version installed itself.
  * The raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
@@ -122,6 +127,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	activateWorkspace,
 	createWorkspace,
 	iconChoices,
+	limits,
 	listOpen,
 	machineMarks,
 	messages,
@@ -292,6 +298,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 							</RailScopeButton>
 						) : null}
 					</div>
+					{limits === undefined ? null : <RailLimits machineMarks={machineMarks} view={limits} />}
 					<div className={styles['foot']}>
 						{update?.shows === 'sign' && listOpen === false ? (
 							<RailUpdateSign source={update.source} onUpdate={update.onUpdate} />

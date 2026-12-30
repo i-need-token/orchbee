@@ -170,7 +170,6 @@ export const usagePageMessages = defineMessages({
 		'Stands in the column As of where the share was not told.',
 	),
 	quotaEstimates: message('usagePage.quota.estimates', 'agents is a list of product names.'),
-	quotaGone: message('usagePage.quota.gone', 'Explains a small mark that stands before it.'),
 	quotaHours: message(
 		'usagePage.quota.hours',
 		'How long an allowance runs before it starts again.',

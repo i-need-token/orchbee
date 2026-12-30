@@ -89,3 +89,8 @@
 	gap: var(--ob-ref-space-1);
 	margin-block-start: auto;
 }
+
+/* The accounts' limits stand right above them, and leave the room over themselves. */
+[data-slot='workbench-rail-limits'] + .foot {
+	margin-block-start: var(--ob-ref-space-1);
+}

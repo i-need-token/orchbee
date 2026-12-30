@@ -155,16 +155,6 @@
 	margin: 0;
 }
 
-/* The mark that the meters have, where it is explained. */
-.tick {
-	display: inline-block;
-	width: var(--ob-ref-border-width-strong);
-	height: var(--ob-ref-size-icon-xs);
-	margin-inline-end: var(--ob-ref-space-1-5);
-	fill: var(--ob-sys-color-text-muted);
-	vertical-align: text-bottom;
-}
-
 @container (max-inline-size: 40rem) {
 	.table {
 		grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr);

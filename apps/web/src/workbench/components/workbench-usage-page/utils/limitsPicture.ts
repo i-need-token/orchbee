@@ -33,7 +33,7 @@ export function limitsPicture(
 			reset:
 				span === null
 					? ''
-					: intl.formatMessage(workbenchMessages.sidebarLimitsResets, {
+					: intl.formatMessage(workbenchMessages.limitsResets, {
 							when: formatReset(intl, span.to, now),
 						}),
 			scarce: isLimitScarce(used),
@@ -71,7 +71,7 @@ export function limitsPicture(
 		}),
 		accounts: known.slice(0, MOST_ACCOUNTS).map(({ account }) => account),
 		keys: {
-			time: intl.formatMessage(workbenchMessages.sidebarLimitsTime),
+			time: intl.formatMessage(workbenchMessages.limitsTime),
 			used: intl.formatMessage(usagePageMessages.quotaUsed),
 		},
 		title: intl.formatMessage(usagePageMessages.shareLimitsTitle),

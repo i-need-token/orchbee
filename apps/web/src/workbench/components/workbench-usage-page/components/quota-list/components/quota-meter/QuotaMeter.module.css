@@ -44,7 +44,7 @@ button.allowance:focus-visible {
 }
 
 .allowance[data-scarce] .share {
-	color: var(--ob-sys-color-status-warning-text);
+	color: var(--ob-sys-color-status-danger-text);
 }
 
 .reset,

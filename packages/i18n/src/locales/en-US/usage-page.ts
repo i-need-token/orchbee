@@ -98,7 +98,6 @@ export const enUSUsagePageMessages = {
 	'usagePage.quota.estimated': 'estimated',
 	'usagePage.quota.estimates':
 		'{agents} records its share only once it is used up: ~ marks an estimate from the time before.',
-	'usagePage.quota.gone': 'How much of the time is gone.',
 	'usagePage.quota.hours': '{count, plural, one {# hour} other {# hours}}',
 	'usagePage.quota.in': 'in {time}',
 	'usagePage.quota.resets': 'Resets',
@@ -106,7 +105,7 @@ export const enUSUsagePageMessages = {
 	'usagePage.quota.show': 'Show what {account} used in this time',
 	'usagePage.quota.tokens': 'Tokens',
 	'usagePage.quota.unknown':
-		'No limits from {agents} yet. You can refresh them at the bottom of the sidebar.',
+		'No limits from {agents} yet. You can refresh them in the narrow bar, above Ports & Processes.',
 	'usagePage.quota.used': 'Used',
 	'usagePage.quota.week': 'Week',
 	'usagePage.reading': 'Reading older records: {share}',

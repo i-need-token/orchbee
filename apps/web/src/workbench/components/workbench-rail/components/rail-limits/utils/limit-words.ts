@@ -1,26 +1,14 @@
 import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import { formatWorkbenchAgentProvider } from '../../../../../utils/workbench-agent-names';
-import { MINUTES_A_DAY, MINUTES_AN_HOUR } from '../../../../workbench-usage-page/model/usage-clock';
+import { MINUTES_A_DAY } from '../../../../workbench-usage-page/model/usage-clock';
 import { formatLength } from '../../../../workbench-usage-page/utils/time-format';
 import { formatShare } from '../../../../workbench-usage-page/utils/usage-format';
-import type { LimitAccount, LimitWindow } from '../model/limit-accounts';
+import type { LimitAccount } from '../model/limit-accounts';
 
 const WEEK_MINUTES = 7 * MINUTES_A_DAY;
 /** What parts the words of a folder's name. */
 const PARTS = '-_.';
-/** Too little of an allowance's time says nothing of the pace. */
-const PACE_FROM = 0.1;
-/** An allowance that would last until about its end is used evenly. */
-const EVEN = 0.05;
-
-/** How long an allowance runs, short as the Sidebar writes every time, in every language. */
-export function shortLength(minutes: number | null): string {
-	if (minutes === null) return '';
-	return minutes < MINUTES_A_DAY
-		? `${Math.round(minutes / MINUTES_AN_HOUR)}h`
-		: `${Math.round(minutes / MINUTES_A_DAY)}d`;
-}
 
 /** The name of an allowance, by how long it runs. */
 export function limitName(intl: IntlShape, minutes: number | null): string {
@@ -28,14 +16,6 @@ export function limitName(intl: IntlShape, minutes: number | null): string {
 	return minutes === WEEK_MINUTES
 		? intl.formatMessage(usagePageMessages.quotaWeek)
 		: formatLength(intl, minutes);
-}
-
-/** When `window` is used up if it goes on as it did, where that is well before it starts again. */
-export function usedUpAt({ span, used }: LimitWindow, now: number): number | null {
-	if (span === null || used === 0 || used >= 1) return null;
-	const [gone, length] = [now - span.from, span.to - span.from];
-	const at = span.from + gone / used;
-	return gone < length * PACE_FROM || at > span.to - length * EVEN ? null : Math.round(at);
 }
 
 /** How far all `names` begin alike, in whole words. */
@@ -60,7 +40,7 @@ export function accountName(account: LimitAccount, accounts: readonly LimitAccou
 	return account.name.slice(commonStart(names)).replace(/^[-_.]+/u, '');
 }
 
-/** What a row says, for a person who does not see its meters. */
+/** What a ring says, for a person who does not see it. */
 export function limitsInWords(intl: IntlShape, account: LimitAccount): string {
 	const [main] = account.parts;
 	return intl.formatList(
@@ -68,7 +48,7 @@ export function limitsInWords(intl: IntlShape, account: LimitAccount): string {
 			formatWorkbenchAgentProvider(intl, account.agent),
 			account.name,
 			...(main?.windows ?? []).map((window) =>
-				intl.formatMessage(workbenchMessages.sidebarLimitsUsed, {
+				intl.formatMessage(workbenchMessages.limitsUsed, {
 					share: formatShare(intl, window.used),
 					window: limitName(intl, window.minutes),
 				}),
