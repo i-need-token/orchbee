@@ -1025,7 +1025,9 @@ plugins in the folders that `CLAUDE_CODE_PLUGIN_DIRS` names for one process alon
 environment gains that variable: the folder of the plugin in `claude-code-limits/`, as the Worker
 lays it down in the data root of its machine, in front of the folders the launch or the person's
 environment names. Nothing is written into the settings of Claude Code, and a version that does not
-know the variable ignores it.
+know the variable ignores it. Claude Code itself counts every plugin it ever loaded: the entry
+`orchbee-limits@inline` under `pluginUsage` of its own `.claude.json` stays there, also once Orchbee
+is uninstalled.
 
 An organization's managed settings can make Claude Code refuse to start with such a folder. Where any
 exist, of which the Worker looks at nothing else, the variable therefore stays what it was. So it
