@@ -92,7 +92,7 @@
 
 /* The accounts' limits stand right above them, and leave the room over themselves. In a window too low
    for all, the tiles and the rings stay two groups. */
-[data-slot='workbench-rail-limits'] + .foot {
+[data-slot='workbench-rail-limits'] ~ .foot {
 	margin-block-start: var(--ob-ref-space-1);
 }
 
