@@ -2279,7 +2279,12 @@ neither reads the other's source.
   one-row-per-provider rule. Both protocol packages check that the corpus is well formed; the
   native and GUI row models must produce its rows.
 
-Reusing another identity, changing Close target policy, changing a shared color or changing the
-Agent start display rule updates the file and every consumer in one change.
-`scripts/verification-scope.mjs` records the exact consumers of the first three files; a change to
-the Agent start rows corpus runs the full gate.
+- The [Agent title corpus](v1/agent-title-conformance-v1.json) gives a raw terminal title and the
+  reported label of the terminal's Agent, or null, with the name both Clients take from them, or
+  null when nothing is left. `strip_agent_title` in `orchbee-workbench-protocol` and
+  `server-terminal-names.ts` in `apps/web` must give the same names.
+
+Reusing another identity, changing Close target policy, changing a shared color, changing the
+Agent start display rule or changing what an Agent's title names updates the file and every consumer
+in one change. `scripts/verification-scope.mjs` records the exact consumers of the first three files;
+a change to either Agent corpus runs the full gate.

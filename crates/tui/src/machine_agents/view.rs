@@ -48,7 +48,7 @@ impl Row {
             _ if self.titles_only_state() => None,
             TerminalTitleObservation::Observed {
                 title: Some(title), ..
-            } => match ChromeName::of_title(title) {
+            } => match ChromeName::of_title(title, Some(&self.target.agent)) {
                 Some(ChromeName::Text(title)) => Some(title),
                 Some(
                     ChromeName::Program { .. }

@@ -52,7 +52,7 @@ impl Locale {
 /// Host frame title: a launched program is named by its program, and any other title stays as its
 /// terminal set it.
 pub fn display_name(title: &str, locale: crate::localization::Locale) -> Option<String> {
-    ChromeName::of_title(title).map(|name| locale.chrome_name(name).into_owned())
+    ChromeName::of_title(title, None).map(|name| locale.chrome_name(name).into_owned())
 }
 
 /// The new conversation with `agent` that a draft of its start, or the Agent a draft's start runs,

@@ -1,10 +1,10 @@
 //! Native chrome names for terminal titles, shared by queries and the main TUI: the program that a
-//! console default title or a launch path names. The activity-prefix rule itself belongs to the
-//! Workbench protocol, which the Server shares.
+//! console default title or a launch path names. The rules for an activity prefix and for what an
+//! Agent writes around its session's name belong to the Workbench protocol, which the Server shares.
 
 // module-layer: values
 
-use orchbee_workbench_protocol::strip_terminal_title;
+use orchbee_workbench_protocol::{strip_agent_title, strip_terminal_title};
 
 /// What native chrome shows for an automatic name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -28,14 +28,16 @@ impl<'a> ChromeName<'a> {
     /// Console hosts title a window with the absolute path of its launched program until that
     /// program sets a title, and cmd extends it to `<path> - <command>` while it runs a command.
     /// The path is launch identity rather than a task name, so chrome names the program instead.
-    pub(crate) fn of_title(title: &'a str) -> Option<Self> {
-        strip_terminal_title(title).map(Self::of_stripped)
+    /// `agent` is the Agent the terminal runs, as it is reported, where the caller knows it.
+    pub(crate) fn of_title(title: &'a str, agent: Option<&str>) -> Option<Self> {
+        Self::of_stripped(strip_terminal_title(title)?, agent)
     }
 
     /// The same naming for a title already stripped, as the Server publishes every title and as
     /// this Client records a frame's title: a console default title still names its program, and
-    /// nothing is stripped again.
-    pub(crate) fn of_stripped(title: &'a str) -> Self {
+    /// only what `agent` itself writes around its session's name is left to strip.
+    pub(crate) fn of_stripped(title: &'a str, agent: Option<&str>) -> Option<Self> {
+        let title = strip_agent_title(title, agent)?;
         let console = console_program(title)
             .map(|program| Self::Program {
                 program,
@@ -51,7 +53,7 @@ impl<'a> ChromeName<'a> {
                     })
                 })
             });
-        console.unwrap_or(Self::Text(title))
+        Some(console.unwrap_or(Self::Text(title)))
     }
 }
 

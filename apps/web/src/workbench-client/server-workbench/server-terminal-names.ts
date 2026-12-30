@@ -9,6 +9,19 @@ const ELEVATION_PREFIXES = ['Administrator: ', '管理员: ', '管理员：'] as
 /** One of these, alone or before a space, is a program's sign of activity rather than its title. */
 const ACTIVITY_MARK = /^(?:[⠀-⣿]|[·✢✳✶✻✽◐◓◑◒])(?:\s|$)/u;
 
+/**
+ * omp's brand and the mark of its run state. The marks are those the Server's `omp.toml` screen
+ * manifest reads: `>` idle, `!` waiting, and `:` or a spinner frame working.
+ */
+const OMP_MARK = /^π(?:$|\s*[⠀-⣿○◔◑◕●|/\\:>!-](?=\s|$))/u;
+
+/**
+ * One character of private use, box drawing, block elements, geometric shapes or symbols for legacy
+ * computing; a shape that shows as an emoji is none.
+ */
+const ORNAMENT =
+	/^[\u2500-\u25FC\u25FF\uE000-\uF8FF\u{1FB00}-\u{1FBFF}\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}](?!\uFE0F)\uFE0E?/u;
+
 const ABSOLUTE_DRIVE_PATH = /^[A-Za-z]:[\\/]/u;
 
 const EXECUTABLE_EXTENSIONS: ReadonlySet<string> = new Set(['exe', 'com', 'bat', 'cmd']);
@@ -17,19 +30,31 @@ const EXECUTABLE_EXTENSIONS: ReadonlySet<string> = new Set(['exe', 'com', 'bat',
  * Names a terminal by the title its program set, as the TUI's chrome does. A console host titles a
  * window with the absolute path of its launched program until that program sets a title, and cmd
  * extends it to `<path> - <command>` while it runs one. That path is launch identity rather than a
- * task, so the program's name replaces it and the command stays. Null means nothing is left.
+ * task, so the program's name replaces it and the command stays. `agent` is the Agent observed in the
+ * terminal, by its reported label. Null means nothing is left.
  */
-export function nameServerTerminalTitle(title: string, intl: IntlShape): string | null {
+export function nameServerTerminalTitle(
+	title: string,
+	intl: IntlShape,
+	agent?: string | null,
+): string | null {
 	const stripped = stripTerminalTitle(title);
-	return stripped === null ? null : nameServerPublishedTitle(stripped, intl);
+	return stripped === null ? null : nameServerPublishedTitle(stripped, intl, agent);
 }
 
 /**
  * Names a terminal by a title the Server published, which it has already stripped, cleaned of
- * control characters and bounded: only the console host's launch path is named, as
- * {@link nameServerTerminalTitle} names it.
+ * control characters and bounded: only what the terminal's Agent writes around its session's name is
+ * left to strip, and the console host's launch path is named, as {@link nameServerTerminalTitle}
+ * names it.
  */
-export function nameServerPublishedTitle(title: string, intl: IntlShape): string {
+export function nameServerPublishedTitle(
+	published: string,
+	intl: IntlShape,
+	agent?: string | null,
+): string | null {
+	const title = stripAgentTitle(published, agent);
+	if (title === null) return null;
 	const program = nameConsoleProgram(title, intl);
 	if (program !== null) return program;
 	for (const separator of title.matchAll(/ - /gu)) {
@@ -46,14 +71,15 @@ export function nameServerPublishedTitle(title: string, intl: IntlShape): string
  * its elevation prefix and activity mark, or null when nothing is left or a console host's launch
  * path names only the program, which is launch identity rather than a task.
  */
-export function readServerTerminalTask(title: string): string | null {
+export function readServerTerminalTask(title: string, agent?: string | null): string | null {
 	const stripped = stripTerminalTitle(title);
-	return stripped === null ? null : readServerPublishedTask(stripped);
+	return stripped === null ? null : readServerPublishedTask(stripped, agent);
 }
 
 /** What a title the Server published, already stripped, names for its Agent, by the same rule. */
-export function readServerPublishedTask(title: string): string | null {
-	if (consoleProgramPath(title)) return null;
+export function readServerPublishedTask(published: string, agent?: string | null): string | null {
+	const title = stripAgentTitle(published, agent);
+	if (title === null || consoleProgramPath(title)) return null;
 	for (const separator of title.matchAll(/ - /gu)) {
 		if (consoleProgramPath(title.slice(0, separator.index))) return null;
 	}
@@ -80,6 +106,20 @@ function stripTerminalTitle(title: string): string | null {
 			? unprefixed.slice(mark.length).trim()
 			: unprefixed;
 	return stripped.length === 0 ? null : stripped;
+}
+
+/**
+ * What a stripped title names in a terminal whose Agent reports as `agent`, by the TUI's rule. omp
+ * titles its terminal `π <mark> <name>`, where the mark shows its run state and turns while it works,
+ * or `π: <name>` with that animation off, and the name may begin with one ornament that few fonts
+ * draw. For omp the session's name alone is left, the same in every state. Every other title stays as
+ * it is, since `π` may be a real title there. Null means nothing is left. A name may itself begin like
+ * a mark or an ornament, so this runs once on a title.
+ */
+function stripAgentTitle(title: string, agent: string | null | undefined): string | null {
+	if (agent !== 'omp') return title;
+	const name = title.replace(OMP_MARK, '').trimStart().replace(ORNAMENT, '').trimStart();
+	return name.length === 0 ? null : name;
 }
 
 /** A console default title is an absolute drive or UNC path to a Windows executable. */

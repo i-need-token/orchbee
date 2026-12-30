@@ -6,7 +6,7 @@ use crate::{PresentationBinding, TerminalPresentationId, WorkbenchRevision};
 use orchbee_agent_observation_protocol::{AgentHostEpoch, AgentLaunchBinding};
 use serde::{Deserialize, Serialize};
 mod projection;
-pub use projection::{project_terminal_title, strip_terminal_title};
+pub use projection::{project_terminal_title, strip_agent_title, strip_terminal_title};
 
 pub const MAXIMUM_TERMINAL_TITLE_ROWS: usize = 4;
 pub const MAXIMUM_TERMINAL_TITLE_BYTES: usize = 64 * 1024;

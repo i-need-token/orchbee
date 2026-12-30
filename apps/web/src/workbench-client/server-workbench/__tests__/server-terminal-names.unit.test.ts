@@ -1,7 +1,9 @@
 import { createOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
+import agentTitles from '../../../../../../schemas/workbench/v1/agent-title-conformance-v1.json';
 import {
+	nameServerPublishedTitle,
 	nameServerTerminalProgram,
 	nameServerTerminalTitle,
 	readServerTerminalTask,
@@ -127,6 +129,18 @@ describe('readServerTerminalTask', () => {
 			['Administrator: make test', 'make test'],
 			['PS C:\\work\\app.exe', 'PS C:\\work\\app.exe'],
 		]);
+	});
+});
+
+describe('the title an Agent writes', () => {
+	it.each(agentTitles.cases)('names $title of $agent as the TUI does', ({ agent, name, title }) => {
+		expect(nameServerTerminalTitle(title, EN_US, agent)).toBe(name);
+		expect(readServerTerminalTask(title, agent)).toBe(name);
+	});
+
+	it('strips a title the Server published only of what the Agent writes', () => {
+		expect(nameServerPublishedTitle('π: ⠋ task', EN_US, 'omp')).toBe('⠋ task');
+		expect(nameServerPublishedTitle('⠋ task', EN_US, 'omp')).toBe('⠋ task');
 	});
 });
 
