@@ -215,31 +215,30 @@ impl Numbers {
 
     /// Writes the numbers `of` what a person looks at, with the `chosen` one marked.
     pub(super) fn paint(&self, canvas: &mut Canvas<'_, '_>, of: Of<'_>, chosen: Metric) {
-        for (metric, column) in Metric::ALL.into_iter().zip(self.columns) {
+        for ((place, metric), column) in (0_u16..).zip(Metric::ALL).zip(self.columns) {
             let said = said(canvas.shows, metric, of);
             match self.form {
                 Form::Lines { two } => {
-                    let row = metric as u16 / if two { 2 } else { 1 };
+                    let row = place / if two { 2 } else { 1 };
                     line(canvas, &said, (column, row), metric == chosen);
                 }
                 Form::Beside { below, .. } => {
                     self.tile(canvas, (&said, below), column, metric == chosen);
+                    if metric == chosen {
+                        self.rule(canvas, column);
+                    }
                 }
             }
         }
-        if matches!(self.form, Form::Beside { .. }) {
-            self.rule(canvas, chosen);
-        }
     }
 
-    /// One across all of them, thick under the `chosen` one.
-    fn rule(&self, canvas: &mut Canvas<'_, '_>, chosen: Metric) {
+    /// One across all of them, thick under the chosen one in the columns `from` and `to`.
+    fn rule(&self, canvas: &mut Canvas<'_, '_>, (from, to): (u16, u16)) {
         let glyphs = canvas.theme.glyphs;
         let row = self.rows() - 1;
         let across = usize::from(self.end.saturating_sub(MARGIN));
         let track = glyphs.meter_track.repeat(across);
         canvas.say((MARGIN, row), self.end, &track, Role::FrameGuide);
-        let (from, to) = self.columns[chosen as usize];
         // It ends with what stands above it, short of the next one.
         let to = (to - 1).max(from + 1);
         let mark = glyphs.meter.repeat(usize::from(to - from));

@@ -19,8 +19,8 @@ import {
 	type UsageTokenKind,
 } from './usage-table';
 
-/** What the page counts. */
-export const USAGE_METRICS = ['tokens', 'cache-rate', 'requests', 'conversations', 'cost'] as const;
+/** What the page counts, in the order it stands in wherever it does. */
+export const USAGE_METRICS = ['tokens', 'cost', 'requests', 'conversations', 'cache-rate'] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];
 
 /** The keys of the members that each narrowed dimension lets through; one not named lets all. */

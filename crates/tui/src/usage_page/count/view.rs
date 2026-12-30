@@ -11,22 +11,22 @@ use super::table::{ByDimension, Dimension, Kind, Missing, Row, Table};
 pub(crate) enum Metric {
     #[default]
     Tokens,
-    /// The share of what the models read that came from a cache.
-    CacheRate,
-    Requests,
-    Conversations,
     /// At list price.
     Cost,
+    Requests,
+    Conversations,
+    /// The share of what the models read that came from a cache.
+    CacheRate,
 }
 
 impl Metric {
     /// In the order of the page.
     pub(crate) const ALL: [Self; 5] = [
         Self::Tokens,
-        Self::CacheRate,
+        Self::Cost,
         Self::Requests,
         Self::Conversations,
-        Self::Cost,
+        Self::CacheRate,
     ];
 
     /// What puts lists in order. A rate says nothing of how much was used, and that is what an order
