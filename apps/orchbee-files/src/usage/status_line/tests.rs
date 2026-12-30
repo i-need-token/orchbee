@@ -62,12 +62,18 @@ fn the_persons_own_status_line_writes_what_it_would_alone() {
     // Its last line may be a comment.
     #[cfg(unix)]
     let own = "sed 's/^/1:/' # mine";
-    for program in [there, gone] {
+    let copy = there.with_file_name("run-1.json");
+    for (program, copy) in [
+        (&there, None),
+        (&there, Some(copy.to_str().unwrap())),
+        (&gone, None),
+    ] {
         let command = |theirs| {
             platform::command(&Command {
                 program: program.to_str().unwrap(),
                 folder: folder.path().to_str().unwrap(),
                 theirs,
+                copy,
             })
             .unwrap()
         };
@@ -84,6 +90,7 @@ fn a_command_that_cannot_stand_behind_another_is_left_alone() {
             program: "told",
             folder: "folder",
             theirs: Some(theirs),
+            copy: None,
         })
     };
     #[cfg(windows)]

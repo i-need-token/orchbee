@@ -7,40 +7,43 @@ use std::{fs, io::ErrorKind, path::Path};
 const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 
 /// The model a run of the home folder `home` starts with: the one `settings` names, the value of its
-/// `--settings`, inline or a file, else the one in the settings file, since the run keeps every key
-/// of that file which `settings` does not name.
+/// `--settings`, else the one in the settings file, since the run keeps every key of that file which
+/// `settings` does not name.
 pub(crate) fn model(home: &Path, settings: Option<&str>) -> Option<String> {
-    let named = match settings {
-        Some(inline) if inline.trim_start().starts_with('{') => model_in(inline)?,
-        Some(file) => model_in(&fs::read_to_string(file).ok()?)?,
-        None => None,
+    let model = |settings: &Map<String, Value>| {
+        let model = settings.get("model").and_then(Value::as_str);
+        model.map(str::to_owned)
     };
-    named.or_else(|| model_in(&fs::read_to_string(home.join(SETTINGS)).ok()?)?)
+    let named = settings.map_or(Some(Map::new()), named)?;
+    model(&named).or_else(|| model(&read(&fs::read_to_string(home.join(SETTINGS)).ok()?)?))
 }
 
-/// The model that settings written as `text` name, if any. None where they cannot be read.
-fn model_in(text: &str) -> Option<Option<String>> {
-    let settings: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-    let model = settings.get("model").and_then(Value::as_str);
-    Some(model.map(str::to_owned))
-}
-
-/// The status line that the settings of the home folder `home` name, whose command writes the foot of
-/// the screen: empty where they name none or turned it off. None where they cannot be read, and where
-/// they have Antigravity use a key of the Gemini API, which has no limits that a status line is told.
-pub(crate) fn status_line(home: &Path) -> Option<Map<String, Value>> {
-    let text = match fs::read_to_string(home.join(SETTINGS)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Some(Map::new()),
+/// What `settings`, the value of a run's `--settings`, says beside the status line, and the status
+/// line in force for that run in the home folder `home`: empty where none runs. None where settings
+/// cannot be read, and where they have Antigravity use a key of the Gemini API, which has no limits
+/// that a status line is told.
+pub(crate) fn status_line(
+    home: &Path,
+    settings: Option<&str>,
+) -> Option<(Map<String, Value>, Map<String, Value>)> {
+    let mut named = settings.map_or(Some(Map::new()), named)?;
+    let mut own = match fs::read_to_string(home.join(SETTINGS)) {
+        Ok(text) => read(&text)?,
+        Err(error) if error.kind() == ErrorKind::NotFound => Map::new(),
         Err(_) => return None,
     };
-    let mut settings: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-    let settings = settings.as_object_mut()?;
-    if settings.get("modelProvider").and_then(Value::as_str) == Some("gemini") {
+    let provider = named
+        .get("modelProvider")
+        .or_else(|| own.get("modelProvider"));
+    if provider.and_then(Value::as_str) == Some("gemini") {
         return None;
     }
-    let mut line = match settings.remove("statusLine") {
-        None | Some(Value::Null) => return Some(Map::new()),
+    // A key that the run names replaces the whole of it in the file.
+    let line = named
+        .remove("statusLine")
+        .or_else(|| own.remove("statusLine").filter(|line| !line.is_null()));
+    let mut line = match line {
+        None => Map::new(),
         Some(Value::Object(line)) => line,
         Some(_) => return None,
     };
@@ -50,5 +53,17 @@ pub(crate) fn status_line(home: &Path) -> Option<Map<String, Value>> {
     if !runs {
         line.clear();
     }
-    Some(line)
+    Some((named, line))
+}
+
+/// The settings that the value of a `--settings` names, inline or as a file.
+fn named(settings: &str) -> Option<Map<String, Value>> {
+    if settings.trim_start().starts_with('{') {
+        return read(settings);
+    }
+    read(&fs::read_to_string(settings).ok()?)
+}
+
+fn read(text: &str) -> Option<Map<String, Value>> {
+    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
 }

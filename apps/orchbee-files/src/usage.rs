@@ -6,6 +6,7 @@
 //! counts.
 
 mod accounts;
+mod agy;
 mod allowances;
 mod inbox;
 mod keeper;
@@ -27,6 +28,7 @@ mod store;
 mod tests;
 mod titles;
 
+pub(crate) use agy::antigravity;
 pub(crate) use status_line::status_line;
 use std::{path::PathBuf, sync::Arc, thread, time::Instant};
 

@@ -4,8 +4,9 @@
 //! Antigravity.
 //!
 //! A run that stands still says its last numbers again whenever it draws anew, and a new one begins
-//! with those Antigravity kept. So the file remembers what each of the last runs said, and only
-//! numbers that none of them said before are news.
+//! with those Antigravity kept. So the file remembers what each of the last runs said. Numbers that
+//! none of them said before are news. So are the same ones at the end of an answer, after which
+//! Antigravity asks for them: the run is idle then, and its conversation has other tokens than before.
 
 use super::{Limits, quota::Bucket, rows::gathered};
 use crate::{
@@ -27,6 +28,8 @@ const REMEMBERED: usize = 16;
 
 /// What is left of each window, by its name.
 type Quota = BTreeMap<String, Bucket>;
+/// The tokens a conversation has sent and been given so far.
+type Tokens = [u64; 2];
 
 /// What the command is told, as far as it matters here. The rest, such as the account's address, is
 /// not kept.
@@ -34,6 +37,10 @@ type Quota = BTreeMap<String, Bucket>;
 struct Input {
     session_id: String,
     quota: Quota,
+    #[serde(default)]
+    agent_state: Value,
+    #[serde(default)]
+    context_window: Value,
 }
 
 /// The file, as the command writes it.
@@ -52,16 +59,24 @@ pub(super) struct Told {
 struct Session {
     id: String,
     quota: Quota,
+    /// Those at the end of its last answer that was news.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tokens: Option<Tokens>,
 }
 
-/// The status line that the settings of the home folder `home` name for a run of Antigravity: empty
-/// where they name none or turned it off. None where Orchbee must not name one itself, since the
-/// settings cannot be read or the release that ran there last is too old, and where there is nothing
-/// to hear, since they have Antigravity use an API key.
+/// What a run of Antigravity in the home folder `home` is told by `settings`, the value of its
+/// `--settings`, beside the status line, and the status line in force for it: empty where none runs.
+/// None where Orchbee must not name one itself, since settings cannot be read or the release that ran
+/// there last is too old, and where there is nothing to hear, since the run uses an API key.
 #[must_use]
-pub fn antigravity_status_line(home: &Path) -> Option<Map<String, Value>> {
+pub fn antigravity_status_line(
+    home: &Path,
+    settings: Option<&str>,
+) -> Option<(Map<String, Value>, Map<String, Value>)> {
     let recent = last_release(home) >= Version::parse(SINCE);
-    recent.then(|| settings::status_line(home)).flatten()
+    recent
+        .then(|| settings::status_line(home, settings))
+        .flatten()
 }
 
 /// What the file says once the command was told `input` by a run whose folder is `home`, at `at` in
@@ -76,7 +91,13 @@ pub fn antigravity_told(
     let Input {
         session_id: id,
         mut quota,
+        agent_state,
+        context_window,
     } = serde_json::from_slice(input).ok()?;
+    let idle = agent_state == "idle";
+    let tokens = |name| context_window.get(name).and_then(Value::as_u64);
+    let tokens = tokens("total_input_tokens").zip(tokens("total_output_tokens"));
+    let tokens = tokens.map(Tokens::from);
     quota.retain(|name, bucket| bucket.row(name, None).is_some());
     if quota.is_empty() {
         return None;
@@ -90,13 +111,16 @@ pub fn antigravity_told(
             quota: Quota::new(),
             sessions: Vec::new(),
         });
-    let mut said_before = told
-        .sessions
-        .iter()
-        .filter(|session| session.quota == quota)
-        .peekable();
-    let news = said_before.peek().is_none();
-    if said_before.any(|session| session.id == id) {
+    let own = told.sessions.iter().find(|session| session.id == id);
+    let counted = own.and_then(|own| own.tokens);
+    let answered = idle && counted.is_some() && tokens.is_some() && tokens != counted;
+    // The numbers from before the answer may be older than what another run said since. Then the
+    // answer counts once Antigravity has the new ones.
+    let news = !told.sessions.iter().any(|session| session.quota == quota)
+        || answered && told.quota == quota;
+    let counts = counted.is_none() || idle && news;
+    let tokens = tokens.filter(|_| counts).or(counted);
+    if !news && own.is_some_and(|own| own.quota == quota && own.tokens == tokens) {
         return None;
     }
     if news {
@@ -104,7 +128,7 @@ pub fn antigravity_told(
         told.quota.clone_from(&quota);
     }
     told.sessions.retain(|session| session.id != id);
-    told.sessions.push(Session { id, quota });
+    told.sessions.push(Session { id, quota, tokens });
     let surplus = told.sessions.len().saturating_sub(REMEMBERED);
     told.sessions.drain(..surplus);
     serde_json::to_vec(&told).ok()

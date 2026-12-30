@@ -667,34 +667,42 @@ fn a_compaction_of_antigravity_is_a_request_to_the_model_before_it() {
 }
 
 /// A run of Antigravity that stands still says its last numbers again, and a new one begins with those
-/// it kept.
+/// it kept. After an answer it asks for them.
 #[test]
-fn only_what_no_run_of_antigravity_said_before_is_news() {
+fn what_antigravity_says_is_news_where_it_is_new_or_ends_an_answer() {
     let folder = Folder::new();
     let home = folder.0.canonicalize().unwrap();
     let ends = r#""reset_time":"2026-12-30T12:00:00Z""#;
-    let input = |session: &str, left: f64| {
+    let input = |session: &str, state: &str, tokens: Option<u64>, left: f64| {
+        let tokens = serde_json::json!(tokens);
         format!(
-            r#"{{"session_id":"{session}","email":"one@example.com","conversation_title":"Mine","quota":{{"gemini-5h":{{"remaining_fraction":{left},{ends},"reset_in_seconds":60}},"gemini-weekly":{{"remaining_fraction":1,"disabled":true}},"3p-weekly":{{"remaining_fraction":0.5,{ends}}}}}}}"#
+            r#"{{"session_id":"{session}","email":"one@example.com","conversation_title":"Mine","agent_state":"{state}","context_window":{{"total_input_tokens":{tokens},"total_output_tokens":0}},"quota":{{"gemini-5h":{{"remaining_fraction":{left},{ends},"reset_in_seconds":60}},"gemini-weekly":{{"remaining_fraction":1,"disabled":true}},"3p-weekly":{{"remaining_fraction":0.5,{ends}}}}}}}"#
         )
     };
     let mut file: Option<Vec<u8>> = None;
-    let mut read = |session: &str, left: f64, at: u64| {
-        let told = antigravity_told(file.as_deref(), input(session, left).as_bytes(), &home, at);
+    let mut read = |input: &str, at: u64| {
+        let told = antigravity_told(file.as_deref(), input.as_bytes(), &home, at);
         file = told.or_else(|| file.take());
         folder.write("told/antigravity-1.json", file.as_deref().unwrap());
         let mut news = HandedOver::default().news(&folder.0.join("told"), 100);
         news.remove(0).limits
     };
-    // Which run says that how much is left at what time, and since when that is known.
-    for (session, left, at, known) in [
-        ("a", 0.75, 1, (0.75, 1)),
-        ("a", 0.75, 2, (0.75, 1)),
-        ("b", 0.75, 3, (0.75, 1)),
-        ("a", 0.5, 4, (0.5, 4)),
-        ("b", 0.75, 5, (0.5, 4)),
-        ("c", 0.5, 6, (0.5, 4)),
-        ("b", 0.25, 7, (0.25, 7)),
+    // Which run says in what state, after how many tokens and at what time how much is left, and
+    // since when that is known.
+    for (session, state, tokens, left, at, known) in [
+        // Without the tokens, as the file was before they were counted.
+        ("a", "idle", None, 0.75, 1, (0.75, 1)),
+        ("a", "idle", Some(5), 0.75, 2, (0.75, 1)),
+        ("b", "idle", Some(0), 0.75, 3, (0.75, 1)),
+        ("a", "working", Some(6), 0.5, 4, (0.5, 4)),
+        ("b", "idle", Some(0), 0.75, 5, (0.5, 4)),
+        ("a", "idle", Some(7), 0.5, 6, (0.5, 6)),
+        ("a", "idle", Some(7), 0.5, 7, (0.5, 6)),
+        // The end of an answer, before and after it asked for the numbers that `a` knows already.
+        ("b", "idle", Some(2), 0.75, 8, (0.5, 6)),
+        ("b", "idle", Some(2), 0.5, 9, (0.5, 9)),
+        ("c", "working", Some(0), 0.5, 10, (0.5, 9)),
+        ("b", "working", Some(3), 0.25, 11, (0.25, 11)),
     ] {
         // The answer to a question names the same limits.
         let answer = format!(
@@ -703,7 +711,7 @@ fn only_what_no_run_of_antigravity_said_before_is_news() {
         );
         let command = UsageAgent::Antigravity.own_command().unwrap();
         assert_eq!(
-            Said::Limits(read(session, left, at)),
+            Said::Limits(read(&input(session, state, tokens, left), at)),
             command.answer(&answer, "", known.1),
             "{session} at {at}"
         );
@@ -716,9 +724,13 @@ fn only_what_no_run_of_antigravity_said_before_is_news() {
 #[test]
 fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
     let folder = Folder::new();
+    let run = |settings: Option<&str>| {
+        let (beside, line) = antigravity_status_line(&folder.0, settings)?;
+        Some((beside.len(), line.get("command").cloned()))
+    };
     let settings = |text: &str| {
         folder.write(".gemini/antigravity-cli/settings.json", text);
-        antigravity_status_line(&folder.0).map(|line| line.get("command").cloned())
+        run(None).map(|(_, command)| command)
     };
     let release = |version: &str| {
         let log =
@@ -744,6 +756,23 @@ fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
     assert_eq!(settings(&own[1..]), None, "settings that cannot be read");
     let key = r#"{"modelProvider":"gemini"}"#;
     assert_eq!(settings(key), None, "an API key, which has no limits");
+
+    // What the run names itself replaces the same key of the file, the whole of it.
+    settings(own);
+    let named = folder.write("named.json", r#"{"model":"flash"}"#);
+    for (named, line) in [
+        (named.to_str().unwrap(), Some((1, Some("mine.cmd".into())))),
+        (
+            r#"{"statusLine":{"command":"its.cmd"}}"#,
+            Some((0, Some("its.cmd".into()))),
+        ),
+        (r#"{"statusLine":{"padding":4}}"#, Some((0, None))),
+        (key, None),
+        ("{", None),
+        ("gone.json", None),
+    ] {
+        assert_eq!(run(Some(named)), line, "{named}");
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use orchbee_local_runtime::posix_shell_word;
 
-use super::{Command, OPTION};
+use super::{Command, OPTION, PASS, REMOVE};
 
 /// Hands over where the program is still there, and has the person's own command write the line. None
 /// where that command cannot stand in it.
@@ -10,8 +10,12 @@ pub(super) fn command(command: &Command<'_>) -> Option<String> {
     let program = posix_shell_word(command.program)?;
     let folder = posix_shell_word(command.folder)?;
     let tells = format!("{program} {OPTION} tell {folder}");
+    let removes = match command.copy {
+        Some(copy) => format!(" {REMOVE} {}", posix_shell_word(copy)?),
+        None => String::new(),
+    };
     let Some(theirs) = command.theirs else {
-        return Some(format!("if [ -x {program} ]; then {tells}; fi"));
+        return Some(format!("if [ -x {program} ]; then {tells}{removes}; fi"));
     };
     // It would take the end of its line for a part of it.
     if theirs.ends_with('\\') {
@@ -19,6 +23,6 @@ pub(super) fn command(command: &Command<'_>) -> Option<String> {
     }
     let theirs = format!("{{ {theirs}\n}}");
     Some(format!(
-        "if [ -x {program} ]; then {tells} --pass | {theirs}; else {theirs}; fi"
+        "if [ -x {program} ]; then {tells} {PASS}{removes} | {theirs}; else {theirs}; fi"
     ))
 }

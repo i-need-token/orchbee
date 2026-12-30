@@ -31,6 +31,7 @@ trash = { version = "5.4.0", default-features = false, features = ["freedesktop"
 unicode-normalization = { version = "0.1.26", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+ctrlc.workspace = true
 windows = { workspace = true, features = ["Win32_System_Com", "Win32_UI_Shell"] }
 # The Recycle Bin adapter's progress sink uses `#[implement]`, whose expansion names `windows_core`.
 windows-core = { version = "0.62.2", default-features = false }

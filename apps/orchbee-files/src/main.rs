@@ -60,6 +60,10 @@ fn main() -> ExitCode {
     if let Some(code) = usage::status_line(&arguments) {
         return code;
     }
+    // The shells of terminals run a copy of it as `agy`, which only starts Antigravity.
+    if let Some(code) = usage::antigravity(&arguments) {
+        return code;
+    }
     // Git starts this executable as its askpass program and editor, which only asks the relay of
     // the process that started Git and reads nothing else.
     if let Some(code) = git::helper(&arguments) {

@@ -313,10 +313,30 @@ impl DataRoot {
         self.internal().join(LIMITS).join(CLAUDE_CODE)
     }
 
-    /// The settings that have a run of Antigravity hand over its limits, which the start of a terminal
-    /// names to it.
+    /// What has a run of Antigravity hand over its limits: the settings that are named to it, and the
+    /// program that names them.
     pub fn antigravity_limits(&self) -> PathBuf {
         self.internal().join(LIMITS).join(ANTIGRAVITY)
+    }
+
+    /// The name of the program in [`Self::antigravity_limits`] that the shells of terminals run as
+    /// `agy`. It is a copy of `orchbee-files` that acts by its name, at a path that outlives
+    /// updates, since a terminal stays open for longer than a version is installed.
+    pub fn antigravity_program_name() -> String {
+        format!(
+            "{}-agy{}",
+            crate::environment_stem(),
+            std::env::consts::EXE_SUFFIX
+        )
+    }
+
+    /// The root that holds `program`, the one of [`Self::antigravity_program_name`]. A shell that runs
+    /// it may have another home folder by then.
+    pub fn of_antigravity_program(program: &Path) -> Option<Self> {
+        let root = Self::at(program.ancestors().nth(4)?.to_owned());
+        program
+            .starts_with(root.antigravity_limits())
+            .then_some(root)
     }
 
     /// Whether `file` lies in [`Self::antigravity_limits`] of any root, on whichever machine that is.
