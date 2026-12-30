@@ -1,8 +1,9 @@
 //! What the Agents of this machine used, which the Server asks for while a Client shows a usage
 //! page, and what their providers still allow, which it asks for more often. It reads the records
 //! the Agents keep here themselves, and no file with credentials: nothing goes over the network and
-//! no Agent is started, but for the one run that a person's press asks for (`press`). What it adds up is kept in the data root, so a later start reads
-//! only what is new, and what an Agent deleted still counts.
+//! no Agent is started, but for the one run that a Client asks for (`press`). What it adds up is
+//! kept in the data root, so a later start reads only what is new, and what an Agent deleted still
+//! counts.
 
 mod accounts;
 mod allowances;

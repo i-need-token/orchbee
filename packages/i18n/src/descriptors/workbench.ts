@@ -3252,7 +3252,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.refresh',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.refresh'],
 		description:
-			"Tooltip of the button on an account's limits that has the Agent's own usage command run once; Orchbee asks no provider itself.",
+			"Tooltip of the button on an account's limits that has the Agent's own command ask the provider once. No model is asked, so it uses no tokens.",
 	},
 	limitsResets: {
 		id: 'workbench.limits.resets',

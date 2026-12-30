@@ -2,10 +2,11 @@
 //! provider how much the account it is signed in to may still use. It is the person's own program,
 //! typed into their own shell, so the provider meets the program it meets in their terminal.
 //!
-//! Nothing but a press starts one. Programs that asked by a clock, several at once, or with runs
-//! they cut short are what cost people their sign-ins. So each folder of an Agent has one run at a
-//! time, whichever window or Session asked, some minutes lie between two, and a run whose answer
-//! comes too late for the window goes on to its end.
+//! Nothing here starts one by itself. A Client does so for Codex alone, where one is open that said
+//! nothing new for a while. Programs that asked by a clock, several at once, or with runs they cut
+//! short are what cost people their sign-ins. So each folder of an Agent has one run at a time,
+//! whichever window or Session asked, some time lies between two, and a run whose answer comes too
+//! late for the window goes on to its end.
 
 use std::{
     ffi::OsStr,
@@ -16,7 +17,7 @@ use std::{
 
 use orchbee_agent_records::usage::{Limits, OwnCommand, Said, UsageAgent};
 use orchbee_files_protocol::UsageRefusal;
-use orchbee_local_runtime::{LogLevel, LogValue, PrivateCache, TypedCommand, log_event};
+use orchbee_local_runtime::{LogLevel, LogValue, PrivateCache, Questions, TypedCommand, log_event};
 
 use super::stamp::{digest, now};
 
@@ -49,10 +50,11 @@ impl From<UsageRefusal> for Refusal {
 }
 
 /// How long lies between the starts of two runs, in milliseconds. A run of Antigravity asks its
-/// provider about ten times.
+/// provider about ten times, and an open window of Codex asks once a minute itself.
 const fn pause(agent: UsageAgent) -> u64 {
     match agent {
         UsageAgent::Antigravity => 10 * MINUTE,
+        UsageAgent::Codex => MINUTE,
         _ => 5 * MINUTE,
     }
 }
@@ -100,28 +102,33 @@ pub(super) fn ask(
         return Err(too_soon(Some(next)));
     }
     PrivateCache::prepare(empty).map_err(|_| failed("folder"))?;
-    let run = |arguments: &[&str], lasts: Duration| {
+    let run = |arguments: &[&str], questions: Option<Questions<'_>>, lasts: Duration| {
         let typed = TypedCommand {
             name: command.program,
             arguments,
             variable: folder_of(agent, named),
             folder: Some(empty),
+            questions,
         };
         typed.run(Instant::now() + lasts, || Ok(false))
     };
-    let version = run(&["--version"], LOCAL).ok_or_else(|| failed("program"))?;
-    if !command.admits(&version.printed) {
-        return Err(Refusal {
-            reason: UsageRefusal::Outdated,
-            ..failed("version")
-        });
+    let outdated = || Refusal {
+        reason: UsageRefusal::Outdated,
+        ..failed("version")
+    };
+    if let Some(since) = command.since {
+        let version = run(&["--version"], None, LOCAL).ok_or_else(|| failed("program"))?;
+        if !OwnCommand::is_since(&version.printed, since) {
+            return Err(outdated());
+        }
     }
     if let Some(sign_in) = command.sign_in {
-        let printed = run(sign_in, LOCAL).map_or_else(String::new, |status| status.printed);
+        let status = run(sign_in, None, LOCAL);
+        let printed = status.map_or_else(String::new, |status| status.printed);
         OwnCommand::signed_in(&printed, named).map_err(|said| match said {
             Said::SignedOut => UsageRefusal::SignedOut.into(),
             Said::NoPlan => UsageRefusal::NoPlan.into(),
-            Said::Limits(_) | Said::TooOften | Said::Nothing => failed("sign-in"),
+            Said::Limits(_) | Said::TooOften | Said::Outdated | Said::Nothing => failed("sign-in"),
         })?;
     }
     let mut wait = |pause: u64| {
@@ -130,7 +137,7 @@ pub(super) fn ask(
         noted.map(|()| until).map_err(|_| failed("note"))
     };
     let until = wait(pause(agent))?;
-    let said = run(command.question, HANGS);
+    let said = run(command.question, command.questions, HANGS);
     let said = said.map_or(Said::Nothing, |said| {
         command.answer(&said.printed, &said.complained, now())
     });
@@ -146,6 +153,10 @@ pub(super) fn ask(
             until: Some(wait(LEFT_ALONE)?),
             ..failed("too-often")
         }),
+        Said::Outdated => Err(Refusal {
+            until: Some(until),
+            ..outdated()
+        }),
         Said::Nothing => Err(Refusal {
             until: Some(until),
             ..failed("question")
@@ -153,14 +164,18 @@ pub(super) fn ask(
     }
 }
 
-/// The variable that names Claude Code its folder. Its usual one must not be named: it would look
-/// for the sign-in of a folder that a person set up.
+/// The variable that names an Agent its folder, where it has one, so that the account asked is the
+/// one whose records are here. Only Claude Code's usual folder must not be named: it would look for
+/// the sign-in of a folder that a person set up.
 fn folder_of(agent: UsageAgent, home: &Path) -> Option<(&'static str, Option<&OsStr>)> {
-    if agent != UsageAgent::ClaudeCode {
-        return None;
+    match agent {
+        UsageAgent::ClaudeCode => {
+            let usual = std::env::home_dir().is_some_and(|folder| folder.join(".claude") == home);
+            Some(("CLAUDE_CONFIG_DIR", (!usual).then_some(home.as_os_str())))
+        }
+        UsageAgent::Codex => Some(("CODEX_HOME", Some(home.as_os_str()))),
+        _ => None,
     }
-    let usual = std::env::home_dir().is_some_and(|folder| folder.join(".claude") == home);
-    Some(("CLAUDE_CONFIG_DIR", (!usual).then_some(home.as_os_str())))
 }
 
 /// The time a note holds.

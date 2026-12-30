@@ -757,7 +757,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.limits.openUsage': '用量',
 	'workbench.limits.outdated': '这里的 {agent} 版本太旧，更新后才能读取额度。',
 	'workbench.limits.pace': '照这个速度，{when}用完',
-	'workbench.limits.refresh': '刷新（运行一次 {agent} 自己的 /usage）',
+	'workbench.limits.refresh': '刷新（让 {agent} 自己查一次，不消耗 token）',
 	'workbench.limits.resets': '{when}恢复',
 	'workbench.limits.show': '在窄栏显示',
 	'workbench.limits.signedOut': '{agent} 现在没有登录这个账号。',

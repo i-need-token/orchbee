@@ -185,34 +185,36 @@ impl Usage {
     }
 }
 
+/// One allowance, by the names of the rollouts and by those of Codex's answer to another program.
 #[derive(Deserialize)]
-struct RateLimits<'a> {
-    #[serde(borrow, default)]
+pub(super) struct RateLimits<'a> {
+    #[serde(alias = "limitId", borrow, default)]
     limit_id: Option<Cow<'a, str>>,
     /// The models the allowance is for, when it is not the account's main one.
-    #[serde(borrow, default)]
+    #[serde(alias = "limitName", borrow, default)]
     limit_name: Option<Cow<'a, str>>,
     #[serde(default)]
     primary: Option<RateWindow>,
     #[serde(default)]
     secondary: Option<RateWindow>,
-    #[serde(borrow, default)]
+    #[serde(alias = "planType", borrow, default)]
     plan_type: Option<Cow<'a, str>>,
 }
 
 #[derive(Deserialize)]
 struct RateWindow {
+    #[serde(alias = "usedPercent")]
     used_percent: f64,
-    #[serde(default)]
+    #[serde(alias = "windowDurationMins", default)]
     window_minutes: Option<u32>,
     /// Unix seconds.
-    #[serde(default)]
+    #[serde(alias = "resetsAt", default)]
     resets_at: Option<u64>,
 }
 
 impl RateLimits<'_> {
     /// The limits as told at `at`, unless they say nothing.
-    fn told(self, at: u64) -> Option<Limits> {
+    pub(super) fn told(self, at: u64) -> Option<Limits> {
         let windows: Vec<Window> = [self.primary, self.secondary]
             .into_iter()
             .flatten()

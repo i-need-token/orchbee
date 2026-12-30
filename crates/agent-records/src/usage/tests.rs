@@ -1,7 +1,8 @@
 //! Every answer a record holds is given with the same key wherever it stands, and nothing else that
 //! carries numbers is taken for one.
 use super::{
-    Conversation, Found, Layout, Limits, Reading, Record, Speed, Tokens, UsageAgent, Watch, Window,
+    Conversation, Found, Layout, Limits, Reading, Record, Said, Speed, Tokens, UsageAgent, Watch,
+    Window,
 };
 use super::{claude, codex, records_in, titles};
 use std::{
@@ -325,6 +326,63 @@ fn a_codex_answer_counts_by_its_record_and_the_event_beside_it_says_the_limits()
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].windows, [window]);
     assert_eq!(told[0].plan.as_deref(), Some("pro"));
+}
+
+/// What is asked now and what stood beside an answer must be one allowance to who keeps them.
+#[test]
+fn codex_names_the_limits_it_is_asked_for_as_its_records_do() {
+    let folder = Folder::new();
+    let meta = thread("t1", "0.179.0", "");
+    let path = folder.write(
+        "sessions/rollout-1.jsonl",
+        [&meta, TURN, COUNTED, ""].join("\n"),
+    );
+    let (_, recorded) = found(UsageAgent::Codex, &path, &mut Reading::default());
+
+    let command = UsageAgent::Codex.own_command().unwrap();
+    let main = r#"{"limitId":"codex","limitName":null,"primary":{"usedPercent":12.5,"windowDurationMins":300,"resetsAt":1796000000},"secondary":null,"planType":"pro"}"#;
+    let own = main.replace(r#""codex""#, r#""codex_spark""#);
+    let lines = [
+        r#"{"id":1,"result":{"userAgent":"orchbee/0.179.0"}}"#.to_owned(),
+        r#"{"method":"remoteControl/status/changed","params":{}}"#.to_owned(),
+        format!(
+            r#"{{"id":2,"result":{{"rateLimits":{main},"rateLimitsByLimitId":{{"codex":{main},"codex_spark":{own}}}}}}}"#
+        ),
+    ];
+    let answered = command.questions.unwrap().answered;
+    assert!(!answered(&lines[..2].join("\n")) && answered(&lines.join("\n")));
+    let Said::Limits(told) = command.answer(&lines.join("\n"), "", recorded[0].at) else {
+        panic!("Codex told its limits");
+    };
+    assert_eq!(told[0], recorded[0]);
+    assert_eq!(told[1].id, "codex_spark");
+
+    let answered = |version: &str, message: &str| {
+        let greeting =
+            format!(r#"{{"id":1,"result":{{"userAgent":"orchbee/{version} (Mac OS 26.1.0)"}}}}"#);
+        let line = format!(r#"{{"id":2,"error":{{"code":-32600,"message":"{message}"}}}}"#);
+        command.answer(&format!("{greeting}\n{line}"), "", 0)
+    };
+    let refused = |message: &str| answered("0.179.0", message);
+    let unknown = "Invalid request: invalid type: map, expected unit";
+    let failed =
+        "failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage";
+    assert_eq!(
+        [
+            refused("codex account authentication required to read rate limits"),
+            refused("chatgpt authentication required to read rate limits"),
+            refused(&format!("{failed} failed: 429 Too Many Requests")),
+            refused(&format!("{failed} failed: 503 Service Unavailable")),
+            answered("0.153.0", unknown),
+        ],
+        [
+            Said::SignedOut,
+            Said::NoPlan,
+            Said::TooOften,
+            Said::Nothing,
+            Said::Outdated
+        ]
+    );
 }
 
 /// Codex says beside an answer what was used when it began, and many threads answer at once.

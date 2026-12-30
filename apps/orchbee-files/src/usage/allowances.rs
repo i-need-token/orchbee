@@ -2,7 +2,7 @@
 //! milliseconds, so that a Client may ask whenever an Agent did something: from the ends of the
 //! records Codex wrote last, from what Claude Code handed over, and from a small file of what was
 //! known before, which a look at all records brings up to date too. Nobody but this machine is
-//! asked, unless a person's press has an Agent ask (`press`).
+//! asked, unless a Client has an Agent ask (`press`).
 
 use std::{
     path::{Path, PathBuf},
