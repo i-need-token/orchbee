@@ -403,7 +403,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.agentPlanLimits.aliases': 'limits, quota, usage, plan, subscription',
 	'terminal.settings.page.agentPlanLimits.label': 'Read how much of your plans is left',
 	'terminal.settings.page.agentPlanLimits.description':
-		"After each answer, Claude Code in new terminals hands Orchbee the limits it was told. An open Claude Code, Codex or Antigravity without news for 5 minutes is asked once. Neither uses tokens or changes the Agents' own settings.",
+		'After each answer, Claude Code in new terminals hands Orchbee the limits it was told. Its own settings stay as they are, and nothing more is asked of its provider.',
 	'terminal.settings.page.groups.webPages': 'Web pages',
 	'terminal.settings.page.agentWebPages.label': 'Allow Agents to use web pages',
 	'terminal.settings.page.agentWebPages.description':

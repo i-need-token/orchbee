@@ -13,29 +13,17 @@ export interface MachineLimits {
 /** One account as its machine names it. */
 export type LimitsAccount = AccountLimits['accounts'][number];
 
-/** Why an Agent that was asked said nothing new. */
-export interface LimitsRefusal {
-	readonly kind: 'refused';
-	/** When it was, in Unix milliseconds. */
-	readonly at: number;
-	readonly reason: Extract<UsageAnswer, { readonly kind: 'refused' }>['reason'];
-	/** When it may be asked again, in Unix milliseconds; at once where it is not said. */
-	readonly until?: number | undefined;
-}
-
 /** What became of a person's press on refresh: the Agent is at it, or it said nothing new. */
-export type LimitsAsking = { readonly kind: 'asking' } | LimitsRefusal;
-
-/** What the Agents in the Session's terminals do now, as far as their accounts' limits hang on it. */
-export interface LimitsAgents {
-	/**
-	 * The Agents that are open on each machine, by the labels they are reported with, each with a time
-	 * at which the first of them already was, in Unix milliseconds, where the Server says one.
-	 */
-	readonly open: ReadonlyMap<string, ReadonlyMap<string, number | undefined>>;
-	/** Whether an Agent works. */
-	readonly working: boolean;
-}
+export type LimitsAsking =
+	| { readonly kind: 'asking' }
+	| {
+			readonly kind: 'refused';
+			/** When it was, in Unix milliseconds. */
+			readonly at: number;
+			readonly reason: Extract<UsageAnswer, { readonly kind: 'refused' }>['reason'];
+			/** When a press may ask again, in Unix milliseconds; at once where it is not said. */
+			readonly until?: number | undefined;
+	  };
 
 export interface WorkbenchLimitsSnapshot {
 	/** This computer first. */

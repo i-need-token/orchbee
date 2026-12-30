@@ -117,14 +117,9 @@ export function resolveWorkbenchAgentRowName(
 	};
 }
 
-/** The label under which the Server reports the Agent of a provider-registry ID. */
-export function workbenchAgentLabel(providerId: string): string {
-	return PROVIDER_LABELS.get(providerId) ?? providerId;
-}
-
 /** The product name for a provider-registry ID, such as an Agent session's provider. */
 export function formatWorkbenchAgentProvider(intl: IntlShape, providerId: string): string {
-	return formatWorkbenchAgentName(intl, workbenchAgentLabel(providerId));
+	return formatWorkbenchAgentName(intl, PROVIDER_LABELS.get(providerId) ?? providerId);
 }
 
 /** One name for one Agent; a generic name once different Agents share a summary. */
