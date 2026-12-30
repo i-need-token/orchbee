@@ -1488,7 +1488,9 @@ export function Workbench({
 	});
 	const limits = useWorkbenchLimits({
 		agents: agentObservationSource,
+		machineOf: terminalMachine,
 		onOpenUsage: () => openUsagePageFromRail('button'),
+		settings: userSettings,
 		storage: layoutStorage,
 		usage: planLimitsAllowed ? authority.usage : undefined,
 	});

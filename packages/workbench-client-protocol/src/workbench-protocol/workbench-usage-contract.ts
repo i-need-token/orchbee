@@ -341,7 +341,8 @@ const QuestionSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	/**
 	 * The same, after one run of the Agent's own command for it, which asks the provider and may take
-	 * longer than a minute. Only a person's own press sends this. The account is one that an answer
+	 * longer than a minute. A person's own press sends this, and so does a window in sight while an
+	 * Agent is open whose account's numbers are not fresh any more. The account is one that an answer
 	 * named.
 	 */
 	z
