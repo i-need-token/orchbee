@@ -1,6 +1,7 @@
 //! Antigravity's answers, from the transcripts of its conversations in `brain/` of its folder: a
-//! step of the model holds the counts of the answer it came from, once. What a compacted
-//! conversation began with stands in a step of another type and is no answer. The folder a
+//! step of the model holds the counts of the answer it came from, once. So does the step at which a
+//! long conversation was compacted, for the request that read all of it and wrote the summary. That
+//! step does not name the model, but read from the cache of the one before it. The folder a
 //! conversation belongs to, its title and the conversation that started it stand in a database
 //! beside `brain/`.
 
@@ -10,6 +11,7 @@ use serde::Deserialize;
 use std::{collections::HashMap, io, path::Path};
 
 const STEP: &str = "PLANNER_RESPONSE";
+const COMPACTION: &str = "CHECKPOINT";
 const CONVERSATIONS: &str = "conversation_summaries";
 /// How many conversations may have started each other.
 const MAXIMUM_PARENTS: usize = 8;
@@ -74,7 +76,7 @@ pub(super) fn read(
         reading.directory = own.directory;
     }
     lines::read(&record.path, &mut reading.place, watch, |line| {
-        let Some(step) = lines::parsed::<Step>(line, &[STEP, r#""input_tokens""#]) else {
+        let Some(step) = lines::parsed::<Step>(line, &[r#""input_tokens""#]) else {
             return;
         };
         let tokens = Tokens {
@@ -86,8 +88,11 @@ pub(super) fn read(
         let Some(at) = rfc3339_milliseconds(&step.created_at) else {
             return;
         };
-        if step.kind != STEP || tokens.total() == 0 {
+        if ![STEP, COMPACTION].contains(&step.kind.as_str()) || tokens.total() == 0 {
             return;
+        }
+        if step.model.is_some() {
+            reading.model = step.model;
         }
         // A conversation that branched off another begins with that one's steps.
         let numbers = [
@@ -100,7 +105,7 @@ pub(super) fn read(
         found(Found::Answer(Answer {
             key: key(&["antigravity", &step.created_at, &numbers]),
             tokens,
-            ..Answer::of(at, step.model.as_deref())
+            ..Answer::of(at, reading.model.as_deref())
         }));
     })
 }

@@ -622,6 +622,30 @@ fn an_opencode_answer_counts_once_it_is_whole_in_the_session_that_had_it_asked()
 }
 
 #[test]
+fn a_compaction_of_antigravity_is_a_request_to_the_model_before_it() {
+    let folder = Folder::new();
+    let step = |index: u64, kind: &str, model: &str| {
+        let counts = r#""input_tokens":10,"cache_read_tokens":100,"output_tokens":25"#;
+        let at = format!("2026-12-01T10:00:0{index}Z");
+        format!(r#"{{"step_index":{index},"type":"{kind}","created_at":"{at}",{model}{counts}}}"#)
+            + "\n"
+    };
+    let answer = step(1, "PLANNER_RESPONSE", r#""model":"gemini-4-argon-high","#);
+    let path = "brain/c1/.system_generated/logs/transcript.jsonl";
+    let transcript = folder.write(path, &answer);
+    let mut reading = Reading::default();
+    read(UsageAgent::Antigravity, &transcript, &mut reading);
+    // It is written long after the answer before it was read.
+    folder.write(path, answer + &step(2, "CHECKPOINT", ""));
+    let given = read(UsageAgent::Antigravity, &transcript, &mut reading);
+    let given: Vec<_> = given
+        .iter()
+        .map(|answer| (answer.model.as_str(), answer.tokens.total()))
+        .collect();
+    assert_eq!(given, [("gemini-4-argon-high", 135)]);
+}
+
+#[test]
 fn every_agents_counts_become_the_same_kinds_of_tokens() {
     let folder = Folder::new();
     let given = |agent, path: &str, lines: &[&str]| {
@@ -646,7 +670,6 @@ fn every_agents_counts_become_the_same_kinds_of_tokens() {
 
     let antigravity = [
         r#"{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-01T10:00:01Z","model":"gemini-4-argon-high","input_tokens":10,"cache_read_tokens":100,"output_tokens":25}"#,
-        r#"{"step_index":2,"type":"CHECKPOINT","created_at":"2026-12-01T10:00:02Z","input_tokens":10,"cache_read_tokens":100,"output_tokens":25}"#,
     ];
     let path = "brain/c1/.system_generated/logs/transcript.jsonl";
     let answer = given(UsageAgent::Antigravity, path, &antigravity);

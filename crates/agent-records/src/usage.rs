@@ -331,6 +331,9 @@ pub struct Reading {
     /// The account the record named last.
     #[serde(skip_serializing_if = "Option::is_none")]
     account: Option<u64>,
+    /// The model the record named last, where not every request names its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     codex: Option<codex::Turn>,
     #[serde(skip_serializing_if = "Option::is_none")]
