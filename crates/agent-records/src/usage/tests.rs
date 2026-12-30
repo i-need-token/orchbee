@@ -330,6 +330,36 @@ fn a_codex_answer_counts_by_its_record_and_the_event_beside_it_says_the_limits()
 
 /// What is asked now and what stood beside an answer must be one allowance to who keeps them.
 #[test]
+fn claude_code_is_believed_only_what_its_provider_says_now() {
+    let command = UsageAgent::ClaudeCode.own_command().unwrap();
+    let said = |usage: &str| {
+        let answer = format!(r#"{{"request_id":"limits","subtype":"success","response":{usage}}}"#);
+        let printed = format!(r#"{{"type":"control_response","response":{answer}}}"#);
+        command.answer(&printed, "", 7)
+    };
+    let week = r#""percent":97,"resets_at":"2026-12-31T00:00:00+00:00""#;
+    let now = format!(
+        r#"{{"rate_limits_available":true,"rate_limits":{{"seven_day":{{"utilization":97}},"limits":[
+        {{"kind":"weekly_all",{week},"scope":null}},
+        {{"kind":"weekly_scoped",{week},"scope":{{"model":{{"display_name":"Fable"}}}}}}]}}}}"#
+    );
+    let Said::Limits(limits) = said(&now.replace('\n', "")) else {
+        panic!("the provider's rows are the limits");
+    };
+    let models: Vec<_> = limits
+        .iter()
+        .map(|limits| limits.models.as_deref())
+        .collect();
+    assert_eq!(models, [None, Some("Fable")]);
+    // The provider was not reached or refused: numbers of up to an hour ago, or none.
+    let stored = r#"{"rate_limits_available":true,"rate_limits":{"seven_day":{"utilization":42}}}"#;
+    let none = r#"{"rate_limits_available":true,"rate_limits":null}"#;
+    assert_eq!([said(stored), said(none)], [Said::Nothing, Said::Nothing]);
+    let by_use = r#"{"rate_limits_available":false,"rate_limits":null}"#;
+    assert_eq!(said(by_use), Said::NoPlan);
+}
+
+#[test]
 fn codex_names_the_limits_it_is_asked_for_as_its_records_do() {
     let folder = Folder::new();
     let meta = thread("t1", "0.179.0", "");

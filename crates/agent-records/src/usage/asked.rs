@@ -5,7 +5,7 @@
 use super::{Limits, UsageAgent, Window, codex::RateLimits, handed_over::ALL_MODELS};
 use crate::{times::rfc3339_milliseconds, version::Version};
 use orchbee_local_runtime::Questions;
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -13,6 +13,16 @@ use std::{
 
 const FIVE_HOURS: u32 = 5 * 60;
 const WEEK: u32 = 7 * 24 * 60;
+/// What Claude Code is asked, over the channel by which another program steers it. No prompt comes with
+/// it, so no model is asked. The parameter spares it the transcripts of seven days, which would only
+/// tell what the limits went to.
+const CLAUDE_CODE: &str = concat!(
+    r#"{"type":"control_request","request_id":"limits","#,
+    r#""request":{"subtype":"get_usage","skip_behaviors":true}}"#,
+    "\n",
+);
+/// The name of the question there.
+const CLAUDE_CODE_QUESTION: &str = "limits";
 /// What Codex is asked, with the name of who asks, as its documentation wants it. No thread begins,
 /// so no model is asked. The parameter spares the provider a second request, for the resets that the
 /// person may still use.
@@ -75,19 +85,21 @@ impl UsageAgent {
             Self::ClaudeCode => Some(OwnCommand {
                 program: "claude",
                 sign_in: Some(&["auth", "status"]),
-                // It makes no turn of the model, and should it ever, there is no tool to use. An
-                // empty argument of its own would not reach it through PowerShell 5.1.
+                // In safe mode it leaves the person's own hooks, plugins and servers alone.
                 question: &[
                     "-p",
-                    "/usage",
+                    "--safe-mode",
+                    "--input-format",
+                    "stream-json",
                     "--output-format",
                     "stream-json",
                     "--verbose",
                     "--no-session-persistence",
-                    "--tools=",
-                    "--strict-mcp-config",
                 ],
-                questions: None,
+                questions: Some(Questions {
+                    lines: CLAUDE_CODE,
+                    answered: |printed| steered::<IgnoredAny>(printed).is_some(),
+                }),
                 // Those before could lose the sign-in when a run ended while it was renewed.
                 since: Some("2.1.352"),
                 read: claude,
@@ -107,7 +119,7 @@ impl UsageAgent {
                 question: &["app-server"],
                 questions: Some(Questions {
                     lines: CODEX,
-                    answered: |printed| reply(printed).is_some(),
+                    answered: |printed| reply::<IgnoredAny>(printed).is_some(),
                 }),
                 since: None,
                 read: codex,
@@ -177,29 +189,31 @@ struct Row {
     window: Window,
 }
 
-/// A message of Claude Code, as far as it matters here.
+/// A message of Claude Code to the program that steers it.
 #[derive(Deserialize)]
-struct Message {
-    #[serde(rename = "type")]
-    kind: String,
-    /// What kind of failure an answer stands for.
-    error: Option<String>,
-    usage_report: Option<Report>,
-    /// The last message holds the whole answer as text.
-    result: Option<String>,
-    #[serde(default)]
-    is_error: bool,
-    #[serde(default)]
-    num_turns: u64,
+struct Steered<T> {
+    response: Answer<T>,
 }
 
 #[derive(Deserialize)]
-struct Report {
+struct Answer<T> {
+    request_id: String,
+    /// None where the question was refused.
+    response: Option<T>,
+}
+
+#[derive(Deserialize)]
+struct Usage {
+    /// False for an account without a plan, such as one that is charged by use.
+    rate_limits_available: bool,
+    /// None where the provider did not tell them.
     rate_limits: Option<Meters>,
 }
 
 #[derive(Deserialize)]
 struct Meters {
+    /// What the provider said within the last minute. Where it does not answer, Claude Code tells
+    /// what it said up to an hour ago, and leaves this out.
     limits: Option<Vec<Meter>>,
 }
 
@@ -221,53 +235,34 @@ struct Labelled {
     display_name: String,
 }
 
-/// What Claude Code answers, a message in each line.
-fn claude(printed: &str, at: u64) -> Said {
-    let (mut meters, mut error, mut end) = (None, None, None);
+/// The answer to the question about the limits among the messages in `printed`, one in each line.
+fn steered<'a, T: Deserialize<'a>>(printed: &'a str) -> Option<Answer<T>> {
     let lines = printed.lines();
-    for message in lines.filter_map(|line| serde_json::from_str::<Message>(line.trim()).ok()) {
-        match message.kind.as_str() {
-            "assistant" => {
-                let report = message.usage_report.and_then(|report| report.rate_limits);
-                meters = report.and_then(|report| report.limits).or(meters);
-                error = message.error.or(error);
-            }
-            "result" => end = Some(message),
-            _ => {}
-        }
-    }
-    if let Some(meters) = meters {
-        let none = meters.is_empty();
-        let limits = gathered(meters.into_iter().filter_map(Meter::row), at);
-        return match (none, limits.is_empty()) {
-            (true, _) => Said::NoPlan,
-            (false, true) => Said::Nothing,
-            (false, false) => Said::Limits(limits),
-        };
-    }
-    match error.as_deref() {
-        Some("authentication_failed" | "oauth_org_not_allowed") => return Said::SignedOut,
-        Some("rate_limit") => return Said::TooOften,
-        Some(_) => return Said::Nothing,
-        None => {}
-    }
-    // An answer of the model is none to this question.
-    let Some(end) = end.filter(|end| end.num_turns == 0) else {
+    let messages = lines.filter_map(|line| serde_json::from_str::<Steered<T>>(line.trim()).ok());
+    let mut answers = messages.map(|message| message.response);
+    answers.find(|answer| answer.request_id == CLAUDE_CODE_QUESTION)
+}
+
+/// What Claude Code answers. Why the provider told it nothing it does not say.
+fn claude(printed: &str, at: u64) -> Said {
+    let usage = steered::<Usage>(printed).and_then(|answer| answer.response);
+    let Some(usage) = usage else {
         return Said::Nothing;
     };
-    let text = end.result.unwrap_or_default();
-    let limits = gathered(text.lines().filter_map(spelled), at);
-    if !limits.is_empty() {
-        return Said::Limits(limits);
+    if !usage.rate_limits_available {
+        return Said::NoPlan;
     }
-    let failure = text.lines().find(|line| line.contains("load usage data"));
-    match failure {
-        Some(failure) if too_often(failure) => Said::TooOften,
-        Some(_) => Said::Nothing,
-        None if end.is_error && text.contains("/login") => Said::SignedOut,
-        None if end.is_error => Said::Nothing,
-        // It answers without a word about limits where the account is charged by use.
-        None => Said::NoPlan,
+    let Some(meters) = usage.rate_limits.and_then(|told| told.limits) else {
+        return Said::Nothing;
+    };
+    if meters.is_empty() {
+        return Said::NoPlan;
+    }
+    let limits = gathered(meters.into_iter().filter_map(Meter::row), at);
+    if limits.is_empty() {
+        Said::Nothing
+    } else {
+        Said::Limits(limits)
     }
 }
 
@@ -285,23 +280,6 @@ impl Meter {
         let resets_at = self.resets_at.as_deref().and_then(rfc3339_milliseconds);
         Some(row(minutes, models, self.percent, resets_at))
     }
-}
-
-/// What a line of the answer's text says where Claude Code gives it as text alone, such as
-/// `Current week (Fable): 12% used · resets Dec 30, 4pm (Europe/Berlin)`. Its time is in the
-/// person's own words and left out.
-fn spelled(line: &str) -> Option<Row> {
-    let (name, said) = line.trim().strip_prefix("Current ")?.split_once(": ")?;
-    let percent = said.split_once("% used")?.0.trim().parse().ok()?;
-    let (minutes, models) = match name {
-        "session" => (FIVE_HOURS, None),
-        "week (all models)" => (WEEK, None),
-        _ => {
-            let model = name.strip_prefix("week (")?.strip_suffix(')')?;
-            (WEEK, Some(model.to_owned()))
-        }
-    };
-    Some(row(minutes, models, percent, None))
 }
 
 /// What Antigravity answers, in one line.
@@ -393,11 +371,9 @@ impl Bucket {
 
 /// A message of Codex, as far as it matters here.
 #[derive(Deserialize)]
-struct Reply<'a> {
+struct Reply<T> {
     id: u64,
-    #[serde(borrow, default)]
-    result: Option<Allowances<'a>>,
-    #[serde(default)]
+    result: Option<T>,
     error: Option<Refused>,
 }
 
@@ -431,9 +407,9 @@ struct Greeted {
 }
 
 /// The answer to the question about the limits among the messages in `printed`, one in each line.
-fn reply(printed: &str) -> Option<Reply<'_>> {
+fn reply<'a, T: Deserialize<'a>>(printed: &'a str) -> Option<Reply<T>> {
     let lines = printed.lines();
-    let mut replies = lines.filter_map(|line| serde_json::from_str::<Reply<'_>>(line.trim()).ok());
+    let mut replies = lines.filter_map(|line| serde_json::from_str::<Reply<T>>(line.trim()).ok());
     replies.find(|reply| {
         reply.id == CODEX_QUESTION && (reply.result.is_some() || reply.error.is_some())
     })
@@ -450,7 +426,7 @@ fn older(printed: &str) -> bool {
 }
 
 fn codex(printed: &str, at: u64) -> Said {
-    let Some(Reply { result, error, .. }) = reply(printed) else {
+    let Some(Reply { result, error, .. }) = reply::<Allowances<'_>>(printed) else {
         return Said::Nothing;
     };
     if let Some(Refused { message }) = error {

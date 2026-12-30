@@ -202,7 +202,12 @@ provider how much the account may still use, the limits of single models include
 runs it once, for the account the Agent is signed in to in that folder. It is the person's own
 program, typed into their own shell, so that it goes the way their Agent goes. No model is asked, so
 it uses nothing of the plan. Claude Code is first asked how it is signed in, which it knows by itself,
-so a press where there is no plan to ask about costs no request. A folder of an Agent has one run at
+so a press where there is no plan to ask about costs no request. It is then asked over the channel by
+which programs steer it, because its `/usage` reads every transcript of the last seven days (10 GB
+and 14 s on the owner's computer, for an answer of 2 s), and in safe mode, so that none of the
+person's hooks run. What it answers was said within the last minute. When its provider refuses or
+cannot be reached, it hands out numbers of up to an hour ago without a word, which are told by the
+missing rows of the provider and not taken for new ones. A folder of an Agent has one run at
 a time and some time between two, noted in `internal/usage/` for every Session of the root. A version
 of the Agent whose short runs could lose the sign-in or go on with a conversation of the person's is
 not asked, and a run that takes long is not stopped but finishes unseen. Its answer does not say whose
