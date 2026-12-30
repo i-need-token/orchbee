@@ -4,7 +4,12 @@ import {
 	defineAction,
 	type ActionMessageDescriptor,
 } from '@orchbee/actions';
-import { createOrchbeeIntl, fileOverlayMessages, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	createOrchbeeIntl,
+	fileExplorerMessages,
+	fileOverlayMessages,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 
 import {
 	FileOverlayRegistry,
@@ -23,7 +28,11 @@ import {
 	type WorkbenchActionCatalog,
 } from '../../actions/workbench-action-ids';
 import { buildOpenEditorsMenu } from '../buildOpenEditorsMenu';
-import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from '../file-overlay-menus';
+import {
+	buildFileOverlayTitleActions,
+	buildFileTabMenuEntries,
+	fileOverlayMenuCommands,
+} from '../file-overlay-menus';
 import { createFileTabTargets } from '../file-overlay-tab-targets';
 import { registerWorkbenchFileComparisonActions } from '../registerWorkbenchFileComparisonActions';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
@@ -40,6 +49,8 @@ export interface FileTabMenuHarness {
 	readonly comparisons: WorkbenchFileComparisons;
 	/** What the Actions put on the clipboard. */
 	readonly copied: readonly string[];
+	/** Runs Copy Relative Path in the menu of a Panel's title, which names a tab's file from `folder`. */
+	readonly copyRelativePathFromTitle: (tabId: string, folder: string) => void;
 	readonly menu: (tabId: string) => readonly FileOverlayMenuEntry[];
 	/** The opens the comparisons asked for. */
 	readonly opened: readonly Parameters<FileOverlayOpenFile>[0][];
@@ -206,6 +217,15 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 	return {
 		comparisons,
 		copied,
+		copyRelativePathFromTitle: (tabId, folder) => {
+			const row = {
+				actionId: WORKBENCH_ACTION_IDS.copyFileOverlayTabRelativePath,
+				label: fileExplorerMessages.copyRelativePath,
+				target: 'tab',
+			} as const;
+			const title = { ...options(tabId), folder, others: [] };
+			for (const { run } of fileOverlayMenuCommands([row], 'context-menu', title)) run();
+		},
 		menu: (tabId) => buildFileTabMenuEntries(options(tabId)),
 		opened,
 		openEditorsMenu: (tabId, others) => {

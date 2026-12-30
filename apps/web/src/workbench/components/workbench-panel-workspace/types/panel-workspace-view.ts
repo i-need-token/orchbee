@@ -13,7 +13,10 @@ import type {
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchProcessesPageHost } from '../../../types/workbench-processes-page';
-import type { WorkbenchPanelFileViews } from '../../../types/workbench-panel-file';
+import type {
+	WorkbenchPanelFileTitles,
+	WorkbenchPanelFileViews,
+} from '../../../types/workbench-panel-file';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageMenu,
@@ -284,6 +287,8 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	/** The views that Panels show of file contents; absent until they load. */
 	readonly fileViews?: WorkbenchPanelFileViews | undefined;
+	/** What title bars say and offer of the files their Panels show; absent until that loads. */
+	readonly fileTitles?: WorkbenchPanelFileTitles | undefined;
 	/**
 	 * Gives the view of a file content the keys, where the focused Panel of the Area the keys act on
 	 * shows it; absent where Panels show no files.

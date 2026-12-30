@@ -27,6 +27,8 @@ interface WorkbenchPanelMenuOptions {
 	 * right-click menu has it among the terminal's own rows.
 	 */
 	readonly find?: WorkbenchActionMenuCommand | undefined;
+	/** What copies the path of the file the Panel shows, which only a file's title bar passes. */
+	readonly fileRows?: readonly WorkbenchActionMenuCommand[] | undefined;
 	/**
 	 * The terminal Start Agent in this terminal starts in: the one a right-click menu opened on, or the
 	 * one the header's Panel shows. Absent or null where the menu stands for no terminal, as while a
@@ -51,16 +53,17 @@ interface WorkbenchPanelMenuOptions {
  * right and Split below; Find in the header's menus, then Start Agent in this terminal, New child
  * terminal and the page of ports and processes, for a terminal;
  * Maximize only beside another panel, Move to where the authority moves contents, Take control only
- * while another Client holds the panel's size and Change machine where the Session offers it; then the
- * red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
- * other split directions, resizing and equalizing stay in Search and their shortcuts. Opening the menu
- * focuses its panel, so a row's active-panel shortcut does what the row does, and Close shows the
- * Close key only where that key closes what the row closes.
+ * while another Client holds the panel's size and Change machine where the Session offers it; for a
+ * file, what copies its path; then the red Close. What makes another Tab, as New Web Page does, stays
+ * with the Tab row's New Tab menu. The other split directions, resizing and equalizing stay in Search
+ * and their shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what
+ * the row does, and Close shows the Close key only where that key closes what the row closes.
  */
 export function buildWorkbenchPanelMenuEntries({
 	afterPageRows = false,
 	agentStartPresentationId = null,
 	close,
+	fileRows = [],
 	find,
 	panelId,
 	rename = false,
@@ -138,6 +141,9 @@ export function buildWorkbenchPanelMenuEntries({
 						? []
 						: [{ id: 'panel-layout-actions', kind: 'separator' } as const, ...panelActions]),
 				]),
+		...(fileRows.length === 0
+			? []
+			: [{ id: 'panel-file-actions', kind: 'separator' } as const, ...fileRows]),
 		...(close === undefined
 			? []
 			: [

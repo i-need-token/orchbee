@@ -21,7 +21,9 @@ import { WorkbenchFileContentIcon } from '../../../../../../../workbench-file-co
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
+import type { WorkbenchActionMenuCommand } from '../../../../../../../../types/workbench-action-menu';
 import type { PanelContent } from '../../../../../../model/panel-layout-types';
+import { isTextCutShort } from '../../../../../../../../utils/isTextCutShort';
 import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNothing';
 import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
 import type { PanelConversationHeading } from '../../../../../../model/PanelConversationHeading';
@@ -34,6 +36,7 @@ import { ConversationWayButton } from './components/conversation-way-button/Conv
 import { useNarrowerThan } from './hooks/useNarrowerThan';
 import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';
 import { conversationMenuEntries } from './utils/conversationMenuEntries';
+import { panelFileTitle } from './utils/panelFileTitle';
 import styles from './WorkbenchPanelHeader.module.css';
 
 /**
@@ -158,6 +161,8 @@ export function WorkbenchPanelHeader({
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
 	const titleRef = React.useRef<HTMLDivElement>(null);
+	const fileTitleRef = React.useRef<HTMLDivElement>(null);
+	const [filePathShown, setFilePathShown] = React.useState(false);
 	const foldsMachine = useNarrowerThan(titleRef, TIGHT_TITLE_PX, machine !== undefined);
 	// Where a chosen row of the menu leaves the keys once it closes: in the conversation, or `kept` by
 	// what it opened, a split's new terminal, the terminal's find or the list of earlier conversations;
@@ -167,8 +172,13 @@ export function WorkbenchPanelHeader({
 	// the menu has gone, whose last keys would otherwise close it.
 	const menuButton = React.useRef<HTMLButtonElement>(null);
 	const listAfterMenu = React.useRef(false);
+	// What a menu offers of the file is read as the menu opens, since the views of files change without
+	// this header.
+	const [fileRows, setFileRows] = React.useState<readonly WorkbenchActionMenuCommand[]>([]);
 	const menuOpens = (open: boolean): void => {
-		if (open) listAfterMenu.current = false;
+		if (!open) return;
+		listAfterMenu.current = false;
+		setFileRows(shown.kind === 'file' ? (view.fileTitles?.pathRows(shown) ?? []) : []);
 	};
 	const menuClosed = (open: boolean): void => {
 		if (open || !listAfterMenu.current) return;
@@ -212,6 +222,7 @@ export function WorkbenchPanelHeader({
 	const panelMenuEntries = buildWorkbenchPanelMenuEntries({
 		agentStartPresentationId: findPresentationId,
 		close: { run: (source) => view.requestClose(panel.id, source), shortcut: closeShortcut },
+		fileRows,
 		find: terminalFind.entry,
 		panelId: panel.id,
 		rename: true,
@@ -297,6 +308,47 @@ export function WorkbenchPanelHeader({
 		machineMark = <WorkbenchMachineMarkText besideGlyph mark={machine} />;
 	}
 
+	let titleMark: React.ReactNode;
+	if (trail !== null) {
+		titleMark = (
+			<div className={styles['trail']} data-slot='workbench-panel-header-title'>
+				{trail}
+			</div>
+		);
+	} else if (shown.kind === 'file' && shown.path !== null) {
+		const placed = panelFileTitle(shown, view.fileTitles?.folder ?? null);
+		titleMark = (
+			<Tooltip
+				open={filePathShown}
+				onOpenChange={(open) => setFilePathShown(open && isTextCutShort(fileTitleRef.current))}
+			>
+				<TooltipTrigger
+					render={
+						<div
+							className={styles['fileTitle']}
+							data-slot='workbench-panel-header-title'
+							ref={fileTitleRef}
+						/>
+					}
+				>
+					{placed === null ? null : <span className={styles['fileFolder']}>{placed.folder}</span>}
+					<span className={styles['fileName']}>{placed?.name ?? title}</span>
+				</TooltipTrigger>
+				<TooltipContent side='bottom'>{shown.path}</TooltipContent>
+			</Tooltip>
+		);
+	} else {
+		titleMark = (
+			<div
+				className={styles['title']}
+				data-slot='workbench-panel-header-title'
+				dir={titleDirection}
+			>
+				{title}
+			</div>
+		);
+	}
+
 	const header = (
 		<header
 			className={styles['root']}
@@ -327,19 +379,7 @@ export function WorkbenchPanelHeader({
 		>
 			<div ref={titleRef} className={styles['titleGroup']}>
 				{glyph}
-				{trail === null ? (
-					<div
-						className={styles['title']}
-						data-slot='workbench-panel-header-title'
-						dir={titleDirection}
-					>
-						{title}
-					</div>
-				) : (
-					<div className={styles['trail']} data-slot='workbench-panel-header-title'>
-						{trail}
-					</div>
-				)}
+				{titleMark}
 				{machineMark}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
