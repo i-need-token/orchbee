@@ -448,6 +448,7 @@ export function Workbench({
 		suppressClientUpdateFailureNotice,
 		terminalElsewhere,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
+		userSettings,
 		webPages,
 		webPagesShown: webPagesSandboxed !== null,
 	});

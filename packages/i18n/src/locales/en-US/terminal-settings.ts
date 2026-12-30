@@ -263,6 +263,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'Terminal text',
 	'terminal.settings.page.groups.selectionAndKeys': 'Selection and keys',
 	'terminal.settings.page.groups.output': 'Output',
+	'terminal.settings.page.groups.tabsAndPanels': 'Tabs and Panels',
 	'terminal.settings.page.groups.launchProfiles': 'Launch profiles',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'Which shell a new terminal runs, plus your own profiles.',
@@ -288,6 +289,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.language.aliases': 'English, Chinese, locale',
 	'terminal.settings.page.language.description':
 		'Language for menus and messages, in every Session on this computer.',
+	'terminal.settings.page.confirmClose.label': 'Ask before closing',
+	'terminal.settings.page.confirmClose.aliases': 'confirm, confirmation, close tab, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'Asks when closing a Tab or Panel would end something running. When off, running terminals and Agents end without a question.',
 	'terminal.settings.page.restoreTerminals.label': 'Restore terminals after restart',
 	'terminal.settings.page.restoreTerminals.description':
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',

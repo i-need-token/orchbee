@@ -51,6 +51,7 @@ import {
 	type WorkbenchActiveLocation,
 	type WorkbenchSidebarScope,
 } from '../../project-workspace';
+import { readSetting, type UserSettingsControl } from '../../user-settings';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchWorktreeSettingId } from '../types/workbench-worktree-form';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -126,6 +127,7 @@ import {
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { NameDialogBlankRule } from '../components/name-dialog/NameDialog';
+import { closeAsSettingsAsk } from '../model/closeAsSettingsAsk';
 import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
@@ -701,6 +703,8 @@ interface UseWorkbenchOptions {
 	/** Whether the terminal of this Presentation runs on another machine than this computer. */
 	readonly terminalElsewhere: (presentationId: string) => boolean;
 	readonly terminalSurfaceAvailable: boolean;
+	/** The settings that say whether closing asks first; without them it does. */
+	readonly userSettings?: UserSettingsControl | undefined;
 	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
 	readonly webPagesShown: boolean;
@@ -734,6 +738,7 @@ export function useWorkbench({
 	suppressClientUpdateFailureNotice = false,
 	terminalElsewhere,
 	terminalSurfaceAvailable,
+	userSettings,
 	webPages,
 	webPagesShown,
 }: UseWorkbenchOptions): WorkbenchView {
@@ -745,8 +750,17 @@ export function useWorkbench({
 	);
 	// A close from this window lets the file views save or give up the text of the files it removes.
 	const guardedAuthority = React.useMemo(
-		() => guardFileContentCloses(authority, projectWorkspaceRuntime),
-		[authority, projectWorkspaceRuntime],
+		() =>
+			guardFileContentCloses(
+				closeAsSettingsAsk(
+					authority,
+					() =>
+						userSettings === undefined ||
+						readSetting(userSettings.getSnapshot().snapshot, 'terminal.confirm_close'),
+				),
+				projectWorkspaceRuntime,
+			),
+		[authority, projectWorkspaceRuntime, userSettings],
 	);
 	const floatingWindows = useWorkbenchFloatingWindows(projectWorkspaceRuntime);
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());

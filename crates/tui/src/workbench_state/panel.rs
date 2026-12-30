@@ -142,6 +142,14 @@ impl PanelIntent {
         )
     }
 
+    /// Whether it closes what it names, asked about or not.
+    const fn closes(&self) -> bool {
+        matches!(
+            self,
+            Self::Close | Self::CloseIfIdle | Self::ContentClose { .. }
+        )
+    }
+
     /// Whether it puts a Panel or an Area beside another, as
     /// [`orchbee_workbench_protocol::WorkbenchAction::adds_split`] says of its command.
     const fn adds_split(&self) -> bool {
@@ -878,6 +886,13 @@ impl WorkbenchClientState {
     pub(super) fn panel_close_confirmation_deciding(&self) -> bool {
         self.pending_panel()
             .is_some_and(|operation| operation.intent().closes_if_idle())
+    }
+
+    /// Whether a close of a Panel, a child terminal or a content is on its way, the conditional one
+    /// or the one that ends what runs there.
+    pub(super) fn panel_close_on_its_way(&self) -> bool {
+        self.pending_panel()
+            .is_some_and(|operation| operation.intent().closes())
     }
 
     /// The Panel the focused Panel trades places with when it moves toward `direction`, found in

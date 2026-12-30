@@ -145,6 +145,76 @@ fn a_client_whose_terminal_its_machine_stopped_asks_the_server_and_a_read_only_o
     assert_eq!(first_queued(&mailbox, panel_intent), None);
 }
 
+/// With `terminal.confirm_close` off, every route sends the confirmed close at once and shows no
+/// question, from a ReadOnly Client too: the Server ends what runs there without asking.
+#[test]
+fn with_the_question_off_every_route_sends_the_confirmed_close_at_once() {
+    use super::publication_hint::{ready_ui_over, split_snapshot};
+    use crate::workbench_state::ControllerMode;
+    use orchbee_workbench_protocol::{TabSetCloseAction, TabSetCloseCondition};
+
+    let close_kind = |command: &QueuedCommand| match command {
+        QueuedCommand::Close(marker) => Some(marker.operation().kind().clone()),
+        _ => None,
+    };
+    let routes: [fn(&mut WorkbenchClientUi); 2] = [
+        |ui| {
+            ui.apply_client_action(ClientAction::RequestCloseTab);
+        },
+        |ui| {
+            let tabs = tab_ids(ui);
+            assert!(ui.request_close_set(&tabs[..1]).is_some());
+        },
+    ];
+    for route in routes {
+        let (mut ui, mailbox, _) = shown_ui(true);
+        ui.preferences.confirm_close = false;
+        let closed = tab_ids(&ui)[0].clone();
+        route(&mut ui);
+        assert!(ui.view().close_confirmation().is_none());
+        assert_eq!(
+            first_queued(&mailbox, close_kind),
+            Some(CloseOperationKind::Close)
+        );
+        assert!(ui.view().tab_leaving(&closed));
+    }
+
+    let (mut ui, mailbox, _) = shown_ui(true);
+    ui.preferences.confirm_close = false;
+    let tabs = tab_ids(&ui);
+    assert!(ui.request_close_set(&tabs).is_some());
+    assert!(ui.view().close_confirmation().is_none());
+    assert!(matches!(
+        first_queued(&mailbox, close_kind),
+        Some(CloseOperationKind::TabSet(TabSetCloseAction::Start {
+            condition: TabSetCloseCondition::Confirmed,
+            tab_ids,
+            ..
+        })) if tab_ids == tabs
+    ));
+
+    for mode in [None, Some(ControllerMode::ReadOnly)] {
+        let (mut ui, mailbox) = match mode {
+            None => {
+                let (ui, mailbox, _) = shown_ui(true);
+                (ui, mailbox)
+            }
+            Some(mode) => {
+                let (ui, mailbox, _, _) = ready_ui_over(&split_snapshot(1), mode);
+                (ui, mailbox)
+            }
+        };
+        ui.idle_close = true;
+        ui.preferences.confirm_close = false;
+        ui.apply_client_action(ClientAction::ClosePanel);
+        assert!(ui.view().panel_close_confirmation().is_none());
+        assert_eq!(
+            first_queued(&mailbox, panel_intent),
+            Some(PanelIntent::Close)
+        );
+    }
+}
+
 /// A set of several Tabs asks with one conditional Start of the whole set: its confirmation stays
 /// hidden while the Server decides, presents when a member runs, and goes when the Server closes
 /// the set unasked.
@@ -898,6 +968,83 @@ fn drawn_tab_close_opens_while_a_panel_of_that_tab_is_slowly_closing() {
     ));
     assert_eq!(tab_marker.operation().key().target().tab_id(), &tab0);
     mailbox.finish_lease(tab_lease).unwrap();
+}
+
+/// Closes follow each other faster with the question off, so a second one pressed before the Server
+/// answered the first waits for its turn, as it does with the question on.
+#[test]
+fn a_second_panel_close_waits_for_the_first_whether_or_not_closing_asks() {
+    use super::publication_hint::{ready_ui_over, split_snapshot};
+    use crate::workbench_client::mailbox::MutationResult;
+    use crate::workbench_state::{ControllerMode, PanelResult};
+    use orchbee_client_server_protocol::ControllerId;
+    use orchbee_workbench_protocol::{PanelNode, exchange::WorkbenchPanelCloseAccepted};
+
+    // The second Panel is unbound, so the focus can move onto it without an attach.
+    let mut source = split_snapshot(1);
+    let PanelNode::Split { children, .. } = &mut source.terminal_contexts[0].tabs[0].root else {
+        unreachable!("the split fixture");
+    };
+    let PanelNode::Panel(second) = &mut children[1].node else {
+        unreachable!("the split fixture's second leaf");
+    };
+    let second_panel = second.panel_id.clone();
+    let terminal = second.sole_terminal_mut().unwrap();
+    terminal.primary_presentation.binding = None;
+    for asks in [true, false] {
+        let controller = ControllerId::parse(&format!("{:032x}", 1)).unwrap();
+        let (mut ui, mailbox, clock, _) =
+            ready_ui_over(&source, ControllerMode::Controlling(controller));
+        assert!(serve_background_commands(&mut ui, &mailbox, &clock, &source).is_none());
+        ui.idle_close = true;
+        ui.preferences.confirm_close = asks;
+        let expected = if asks {
+            PanelIntent::CloseIfIdle
+        } else {
+            PanelIntent::Close
+        };
+
+        let first_panel = ui.view().focus_panel_id().unwrap().clone();
+        ui.apply_client_action(ClientAction::ClosePanel);
+        ui.apply_client_action(ClientAction::ClosePanel);
+        assert_eq!(ui.view().notice(), None, "asks: {asks}");
+        for panel in [&first_panel, &second_panel] {
+            let lease = serve_background_commands(&mut ui, &mailbox, &clock, &source)
+                .expect("a Panel close must be admitted");
+            let QueuedCommand::Panel(marker) = lease.record() else {
+                panic!("expected a Panel close");
+            };
+            let operation = marker.operation().clone();
+            assert_eq!(operation.intent(), &expected);
+            assert_eq!(operation.panel_id(), panel, "asks: {asks}");
+            assert_eq!(
+                mailbox.mark_panel_in_flight(&operation).unwrap(),
+                MutationResult::Applied
+            );
+            let wait = mailbox
+                .publish_panel_result_before(
+                    operation.clone(),
+                    PanelResult::CloseAccepted(WorkbenchPanelCloseAccepted {
+                        close_request_id: operation.request_id().clone(),
+                        terminal_context_id: operation
+                            .baseline()
+                            .terminal_context_id()
+                            .unwrap()
+                            .clone(),
+                        tab_id: operation.target().tab_id().clone(),
+                        panel_id: operation.panel_id().clone(),
+                        accepted_revision: operation.baseline().revision(),
+                    }),
+                    operation.deadline(),
+                    &clock,
+                )
+                .block_on()
+                .unwrap();
+            ui.tick();
+            assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
+            mailbox.finish_lease(lease).unwrap();
+        }
+    }
 }
 
 #[test]

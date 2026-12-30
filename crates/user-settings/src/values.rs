@@ -23,6 +23,7 @@ pub enum UserSettingsField {
     CustomForeground,
     CustomBackground,
     CopyOnSelect,
+    ConfirmClose,
     RestoreTerminals,
     AgentNotificationMode,
     CompletionReminderMode,
@@ -41,7 +42,7 @@ pub enum UserSettingsField {
 
 impl UserSettingsField {
     /// Every fixed row, so a caller that walks the values cannot silently omit one.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Locale,
         Self::ApplicationTheme,
         Self::LightTheme,
@@ -50,6 +51,7 @@ impl UserSettingsField {
         Self::CustomForeground,
         Self::CustomBackground,
         Self::CopyOnSelect,
+        Self::ConfirmClose,
         Self::RestoreTerminals,
         Self::AgentNotificationMode,
         Self::CompletionReminderMode,
@@ -77,6 +79,7 @@ impl UserSettingsField {
             Self::CustomForeground => "appearance.custom_foreground",
             Self::CustomBackground => "appearance.custom_background",
             Self::CopyOnSelect => "terminal.copy_on_select",
+            Self::ConfirmClose => "terminal.confirm_close",
             Self::RestoreTerminals => "terminal.restore_after_restart",
             Self::AgentNotificationMode => "notifications.agent_reminder",
             Self::CompletionReminderMode => "notifications.completion_reminder",
@@ -105,6 +108,7 @@ impl UserSettingsField {
             Self::CustomForeground => "customForeground",
             Self::CustomBackground => "customBackground",
             Self::CopyOnSelect => "copyOnSelect",
+            Self::ConfirmClose => "confirmClose",
             Self::RestoreTerminals => "restoreTerminals",
             Self::AgentNotificationMode => "agentNotificationMode",
             Self::CompletionReminderMode => "completionReminderMode",

@@ -316,7 +316,8 @@ An accepted conditional Close is the ordinary Close of its scope from then on: i
 ordinary reservation and fences, terminates live members because the Server's own evidence already
 decided, and disposes ended ones. `confirmation-required` is
 definite no effect; a Client then asks and sends the ordinary `tab.close` or `panel.close` under a
-new request ID. The [owner tests](../src/local_terminal_service/tab_close/tests/leaf_idle.rs) and
+new request ID. A Client whose person turned `terminal.confirm_close` off sends the ordinary form at
+once and never this one; the setting is the Client's, and the Server does not read it. The [owner tests](../src/local_terminal_service/tab_close/tests/leaf_idle.rs) and
 [evidence rules](../src/local_terminal_service/tab_close/evidence.rs) cover the decision table,
 ended members, the budget, replay and the exact-runtime recheck; the native
 `cli_windows_idle_close` witness reads a real PowerShell under the system ConHost and the bundled

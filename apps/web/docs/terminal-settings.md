@@ -103,6 +103,17 @@ decided. The group's closing line asks for more Agents in a GitHub issue and ope
 issue page where the host wires an external browser; elsewhere it is text. The
 [Server contract](../../orchbee-server/docs/agent-confirmation.md) owns what is answered.
 
+### Ask before closing preference
+
+The Terminal category's Tabs and Panels group exposes “Ask before closing”, the
+`terminal.confirm_close` key, on by default, which belongs to the computer and so holds in every
+Session on it. Off, closing a Tab, several Tabs, an Area, the floating window, a Panel or a child
+terminal ends the terminals and Agents in it without a question, as its description says. Closing a
+Workspace or a Project, removing a worktree, quitting, and unsaved files and pages still ask, because
+the choice was made for the frequent close, not for the ones that lose more. The row shows only while
+the Session publishes the key; an older one does not, and the window keeps asking.
+[Workbench](workbench.md) owns how a close asks.
+
 ### Restore after restart preference
 
 The Terminal category's After a restart group exposes “Restore terminals after restart”, the

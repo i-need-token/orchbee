@@ -135,10 +135,11 @@ pub(crate) struct Confirmed {
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
-const PUBLISHED_ROWS: [&str; 10] = [
+const PUBLISHED_ROWS: [&str; 11] = [
     "worktrees.path",
     "worktrees.base",
     crate::link_opening::KEY,
+    "terminal.confirm_close",
     "agents.web_pages",
     "agents.auto_allow.claude",
     "agents.auto_allow.codex",

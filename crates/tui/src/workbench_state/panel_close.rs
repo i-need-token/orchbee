@@ -199,6 +199,16 @@ impl PanelCloseState {
         }
     }
 
+    /// Lets the armed confirmation `token` close undrawn, for the one submission that follows at
+    /// once; [`Self::invalidate_display`] takes it back when that submission cannot go out.
+    fn waive_question(&mut self, token: PanelCloseConfirmationToken) {
+        if let Some(prompt) = &mut self.confirmation
+            && prompt.token == token
+        {
+            prompt.shown = true;
+        }
+    }
+
     fn confirmed_selection(
         &self,
         token: PanelCloseConfirmationToken,
@@ -318,6 +328,11 @@ impl WorkbenchClientState {
 
     pub(crate) fn cancel_panel_close_confirmation(&mut self) {
         self.panel_close.cancel_confirmation();
+    }
+
+    /// Lets the armed Panel close go out undrawn, as the person's settings ask for no question.
+    pub(crate) fn waive_panel_close_question(&mut self, token: PanelCloseConfirmationToken) {
+        self.panel_close.waive_question(token);
     }
 
     pub(crate) fn acknowledge_panel_close_draw(

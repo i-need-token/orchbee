@@ -270,6 +270,7 @@ export const terminalSettingsMessages = defineMessages({
 	pageGroupTerminalText: message('terminal.settings.page.groups.terminalText'),
 	pageGroupSelectionAndKeys: message('terminal.settings.page.groups.selectionAndKeys'),
 	pageGroupOutput: message('terminal.settings.page.groups.output'),
+	pageGroupTabsAndPanels: message('terminal.settings.page.groups.tabsAndPanels'),
 	pageGroupLaunchProfiles: message('terminal.settings.page.groups.launchProfiles'),
 	pageGroupLaunchProfilesDescription: message(
 		'terminal.settings.page.groups.launchProfiles.description',
@@ -313,6 +314,15 @@ export const terminalSettingsMessages = defineMessages({
 		'Comma-separated words that also find the Language setting in a search; never shown.',
 	),
 	pageLanguageDescription: message('terminal.settings.page.language.description'),
+	pageConfirmCloseLabel: message(
+		'terminal.settings.page.confirmClose.label',
+		'Setting that has closing a Tab, several Tabs, a Panel or a child terminal ask first when something may still run there.',
+	),
+	pageConfirmCloseAliases: message(
+		'terminal.settings.page.confirmClose.aliases',
+		'Comma-separated words that also find the Ask before closing setting in a search; never shown.',
+	),
+	pageConfirmCloseDescription: message('terminal.settings.page.confirmClose.description'),
 	pageRestoreTerminalsLabel: message('terminal.settings.page.restoreTerminals.label'),
 	pageRestoreTerminalsDescription: message('terminal.settings.page.restoreTerminals.description'),
 	pageAutomaticDownloadLabel: message(

@@ -24,6 +24,9 @@ pub enum Row {
     CopyOnSelect,
     /// Where a clicked web address in a terminal opens (`terminal.open_links`), from a list.
     OpenLinks,
+    /// Whether closing a Tab, a Panel or a child terminal asks before it ends what may still run
+    /// there (`terminal.confirm_close`).
+    ConfirmClose,
     /// Whether a restart resumes Agents and replays other terminals' output
     /// (`terminal.restore_after_restart`).
     RestoreTerminals,
@@ -302,6 +305,12 @@ impl Row {
                     E::SubsequentSelection,
                     flag!(copy_on_select),
                 ),
+            Self::ConfirmClose => row("Ask before closing", "关闭前先询问")
+                .described(
+                    "When off, running terminals and Agents end without a question.",
+                    "关闭此项后，运行中的终端和 Agent 会直接结束，不再询问。",
+                )
+                .flag(F::ConfirmClose, E::SubsequentClose, flag!(confirm_close)),
             Self::RestoreTerminals => row("Restore terminals after restart", "重启后恢复终端")
                 .described(
                     "Resumes Agents; other terminals show recent output. May hold secrets.",

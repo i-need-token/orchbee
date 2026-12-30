@@ -648,7 +648,9 @@ The global menu holds existing actions. Its Tab rows are the new-Tab options, Ne
 right, to the start or to the end, Select all Tabs, Keep only current Tab selected, Close Tab… and
 Close Tabs to the right…, which act on the current Tab and name the selected set where it applies.
 Close Tab… is the current-Tab close request that `Ctrl+b x` makes, with that key and its confirmation
-rules: the Server decides whether closing asks first, as it does when terminals still run. Its
+rules: the Server decides whether closing asks first, as it does when terminals still run, unless
+the person turned the question off with
+[`terminal.confirm_close`](native-tab-close-sets.md#idle-close). Its
 Panel rows are Back to last focused panel, directional focus, split, move and resize, close, maximize,
 Find in terminal and copy mode; its Workspace rows are
 creation, Worktree actions, Next and Previous Workspace, Rename, Open Ports & Processes and Change
