@@ -1238,10 +1238,10 @@ pub enum WorkbenchAction {
         previous_ratio: crate::WorkbenchSplitRatio,
         ratio: crate::WorkbenchSplitRatio,
     },
-    /// Open a file content of a Workspace as a new Tab of one of its Areas of Tabs or in its
-    /// floating window. A content of the Workspace on the same machine with equal `editor` text is
-    /// the same view: the Server names its Tab instead of opening another. Sent only to a Server
-    /// that lists `workbench-areas`.
+    /// Open a file content of a Workspace as a new Tab of one of its Areas of Tabs, in a new Panel
+    /// beside another, or in its floating window. A content of the Workspace on the same machine
+    /// with equal `editor` text is the same view: the Server names its Tab instead of opening
+    /// another. Sent only to a Server that lists `workbench-areas`.
     #[serde(rename = "content.file.open")]
     FileContentOpen {
         workspace_id: WorkbenchWorkspaceId,
@@ -1413,6 +1413,9 @@ impl WorkbenchAction {
             }
             Self::ContentMove { destination, .. } => {
                 matches!(destination, WorkbenchContentMoveDestination::Split { .. })
+            }
+            Self::FileContentOpen { destination, .. } => {
+                matches!(destination, WorkbenchFileOpenDestination::Split { .. })
             }
             Self::TabRelocate { destination, .. } => {
                 matches!(destination, WorkbenchTabRelocateDestination::NewArea { .. })

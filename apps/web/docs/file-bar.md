@@ -445,8 +445,12 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   such as Close All and Show Opened Editors, act on the
   row's tabs and stay in the frame. A press on them leaves the keys in the view, and a press or
   focus in a view makes its Panel the focused one, as one on a terminal does. An open a view's
-  content asks for, as Open Preview to the Side, Open Changes or a Markdown link, reads its files
-  where its tab does and opens where files open. A Tab whose focused Panel shows a file draws the
+  content asks for, as Open Changes or a Markdown link, reads its files where its tab does and opens
+  where files open. Open Preview to the Side opens the preview in a new Panel right of the source's
+  instead, in the same Tab, so that both show, and leaves a maximized source for both. One of that
+  file in the Tab already takes the keys where it stands, and one in another Tab moves beside the
+  source. Where the Session splits no Panel for a file, or refuses that one, the preview opens where
+  files open. A Tab whose focused Panel shows a file draws the
   file's icon in its Tab row where it would draw the terminal; an Agent's icon and state stay where
   a terminal of the Tab runs one. A Tab where any Panel shows a file with unsaved text, this
   window's or another's, docked or floating, draws a dot where its close button stands, which gives
@@ -603,8 +607,9 @@ Pull, is in browser storage instead.
 A menu item that a File Bar menu leaves out is named with its reason in that menu's parity test.
 Beyond those:
 
-- There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
-  takes the keys, and a file dropped on the frame never splits it.
+- A Tab's Panels stand in for VS Code's editor groups, but only Open Preview to the Side opens a file
+  beside another: the File Bar's Open to the Side opens a pinned tab and takes the keys, and a file
+  dropped on the frame never splits it.
 - Markdown, HTML and SVG files open in their preview rather than as text, because files are mostly
   read here. Preview | Code before More Actions switches such a tab in place, as `Ctrl+Shift+V` and
   the Actions behind it do, and the next file of that kind opens in the view last chosen. What else
@@ -685,7 +690,7 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
   completion.
 - Debugging, tasks, extensions, the marketplace, and the command palette with the commands reachable
   only from it. Action search lists Orchbee's Actions and the focused editor's.
-- Several editor groups, an editor area, and a tab bar shared by terminals and files.
+- Editor groups with tabs of their own, an editor area, and a tab bar shared by terminals and files.
 - AI items, the three-way merge editor, Share, Learn More, Open in Images Preview, Open in Integrated
   Browser, vscode.dev links, Open in External Terminal, Retry as Admin, and Show Local in Save As.
 - Forwarding the local ssh-agent to a remote machine, a Files group in the unified search, Review

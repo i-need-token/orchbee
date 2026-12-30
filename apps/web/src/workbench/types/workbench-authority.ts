@@ -414,9 +414,17 @@ export interface WorkbenchHeldRestores {
 interface WorkbenchFileContentOpen {
 	/**
 	 * A new Tab of an Area of Tabs at `index`, a boundary among its Tabs, or at its end; or of the
-	 * Workspace's floating window.
+	 * Workspace's floating window; or a new Panel on that side of a Panel, which an authority that
+	 * splits none for a file answers `unsupported`.
 	 */
 	readonly destination:
+		| {
+				readonly direction: WorkbenchAuthorityPanelDirection;
+				readonly kind: 'split';
+				readonly panelId: string;
+				readonly tabId: string;
+				readonly terminalContextId: string;
+		  }
 		| { readonly kind: 'float' }
 		| {
 				readonly index?: number | undefined;

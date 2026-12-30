@@ -90,6 +90,7 @@ import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
 export function useWorkbenchFileBarHost({
 	actionRuntime,
 	areaCommands,
+	changeAreas,
 	closeContent,
 	configuredCommandKeys,
 	openFileContent,
@@ -334,6 +335,7 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		afterMenu: view.afterMenu,
 		areas: areaCommands,
+		changeAreas,
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
 		elsewhere: tabElsewhere,

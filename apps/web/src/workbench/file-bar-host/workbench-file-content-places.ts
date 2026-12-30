@@ -6,6 +6,7 @@ import {
 	fileTabName,
 	fileTabPath,
 	splitFileTabPath,
+	type FileTab,
 	type FileTabInput,
 } from '../../file-overlay';
 import { listWorkspaceAreaContexts, type WorkbenchWorkspace } from '../../project-workspace';
@@ -27,6 +28,12 @@ export interface PanelPlace {
 	readonly panelId: string;
 	readonly tabId: string;
 	readonly terminalContextId: string;
+}
+
+/** A file content with the Panel it stands in. */
+export interface PlacedFileContent {
+	readonly contentId: string;
+	readonly place: PanelPlace;
 }
 
 /** A context for an authority call that nobody cancels. */
@@ -54,7 +61,7 @@ export function findFileContent(
 	panels: readonly PlacedPanel[],
 	workspaceMachine: string,
 	tabId: string,
-): { readonly contentId: string; readonly place: PanelPlace } | null {
+): PlacedFileContent | null {
 	for (const { panel, tabId: placeTabId, terminalContextId } of panels) {
 		const { content } = panel;
 		if (content.kind !== 'file' || fileContentTab(content, workspaceMachine)?.id !== tabId) {
@@ -63,6 +70,32 @@ export function findFileContent(
 		return {
 			contentId: content.contentId,
 			place: { panelId: panel.id, tabId: placeTabId, terminalContextId },
+		};
+	}
+	return null;
+}
+
+/**
+ * A Markdown file's preview that stands in the Tab of the Panel `place` already, whether it is locked
+ * to its file or not; null where none does.
+ */
+export function findPreviewBeside(
+	panels: readonly PlacedPanel[],
+	workspaceMachine: string,
+	{ input, machine }: Pick<FileTab, 'input' | 'machine'>,
+	place: PanelPlace,
+): PlacedFileContent | null {
+	if (input.kind !== 'markdown-preview') return null;
+	for (const { panel, tabId, terminalContextId } of panels) {
+		const { content } = panel;
+		if (tabId !== place.tabId || terminalContextId !== place.terminalContextId) continue;
+		if (content.kind !== 'file') continue;
+		const shown = fileContentTab(content, workspaceMachine);
+		if (shown?.input.kind !== 'markdown-preview' || shown.machine !== machine) continue;
+		if (shown.input.resource.key !== input.resource.key) continue;
+		return {
+			contentId: content.contentId,
+			place: { panelId: panel.id, tabId, terminalContextId },
 		};
 	}
 	return null;
