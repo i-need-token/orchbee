@@ -10,7 +10,6 @@ import * as React from 'react';
 
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { UsageChartLook } from '../../../../types/workbench-usage-page';
-import { NAMED_SERIES } from '../../model/usage-series';
 import { ChartFormSwitch } from '../chart-form-switch/ChartFormSwitch';
 import { PageSwitch } from '../../../page-switch/PageSwitch';
 import { useAgentMarks } from './hooks/useAgentMarks';
@@ -92,16 +91,18 @@ export function ShareView<Split extends string>({
 					/>
 					<div className={styles['inks']} hidden ref={inks}>
 						<span className={styles['muted']} />
-						<span className={styles['line']} />
+						<span className={styles['line']} data-hue={picture.lineHue} />
 						<span className={styles['edge']} />
 						<span className={styles['used']} />
 						<span className={styles['whole']} />
 						<span className={styles['scarce']} />
-						{Array.from({ length: NAMED_SERIES + 1 }, (_, part) => (
+						{picture.colors.map(({ hue, part, step }) => (
 							<span
 								key={part}
 								className={styles['layer']}
-								data-part={part === NAMED_SERIES ? 'rest' : part}
+								data-hue={hue}
+								data-part={part}
+								data-step={step}
 							/>
 						))}
 					</div>

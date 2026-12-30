@@ -22,39 +22,8 @@
 	outline-offset: var(--ob-ref-space-1);
 }
 
-/* What stands for one part of the chart, wherever it does. */
-.part {
-	color: var(--ob-comp-usage-rest);
-	fill: currentcolor;
-}
-
-.part[data-part='0'] {
-	color: var(--ob-comp-usage-part-1);
-}
-
-.part[data-part='1'] {
-	color: var(--ob-comp-usage-part-2);
-}
-
-.part[data-part='2'] {
-	color: var(--ob-comp-usage-part-3);
-}
-
-.part[data-part='3'] {
-	color: var(--ob-comp-usage-part-4);
-}
-
-.part[data-part='4'] {
-	color: var(--ob-comp-usage-part-5);
-}
-
-/* The sum of all parts. */
-.line {
-	color: var(--ob-comp-usage-line);
-}
-
 .dot {
-	composes: line;
+	composes: line from '../part-swatch/PartSwatch.module.css';
 	fill: currentcolor;
 	stroke: var(--ob-sys-color-surface-canvas);
 	stroke-width: 2;

@@ -5,7 +5,7 @@ import { useElementSize } from '../../hooks/useElementSize';
 import { type TrendForm, trendShapes } from '../../model/trendShapes';
 import { trendMarks } from '../../model/trendMarks';
 import type { UsageSpan } from '../../model/usage-clock';
-import type { UsageSeriesList } from '../../model/usage-series';
+import { lineHue, type UsageSeriesList } from '../../model/usage-series';
 import type { UsageDimension, UsageMember } from '../../model/usage-table';
 import {
 	metricOf,
@@ -147,6 +147,7 @@ export function TrendChart({
 	const curve = form === 'curve';
 	const dotted = peak ?? (held !== null && point !== undefined ? told.from : null);
 	const dotY = dotted === null || !curve ? null : (shapes.ys[dotted] ?? null);
+	const hue = lineHue(series);
 	const before = to + CARD_ROOM > width && from > CARD_ROOM;
 	const limit = limits
 		.filter((_, index) => {
@@ -185,13 +186,21 @@ export function TrendChart({
 					</>
 				)}
 				{width === 0 ? null : (
-					<TrendFigure limits={within} marks={marks} metric={metric} room={room} shapes={shapes} />
+					<TrendFigure
+						hue={hue}
+						limits={within}
+						marks={marks}
+						metric={metric}
+						room={room}
+						shapes={shapes}
+					/>
 				)}
 				{dotted === null || dotY === null ? null : (
 					<circle
 						className={styles['dot']}
 						cx={xOf(dotted)}
 						cy={dotY}
+						data-hue={hue}
 						r={peak === null ? 4.5 : 3.5}
 					/>
 				)}

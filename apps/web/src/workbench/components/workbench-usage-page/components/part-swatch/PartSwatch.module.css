@@ -1,0 +1,156 @@
+/*
+ * The colors of the chart by their names: of makers of models, of Agents, and five for what neither
+ * made. They are fixed, so that people know whose a part is before they read its name.
+ */
+.hue[data-hue='data-1'] {
+	color: var(--ob-sys-color-data-1);
+}
+
+.hue[data-hue='data-2'] {
+	color: var(--ob-sys-color-data-2);
+}
+
+.hue[data-hue='data-3'] {
+	color: var(--ob-sys-color-data-3);
+}
+
+.hue[data-hue='data-4'] {
+	color: var(--ob-sys-color-data-4);
+}
+
+.hue[data-hue='data-5'] {
+	color: var(--ob-sys-color-data-5);
+}
+
+.hue[data-hue='alibaba'] {
+	color: var(--ob-comp-usage-hue-alibaba);
+}
+
+.hue[data-hue='amazon'] {
+	color: var(--ob-comp-usage-hue-amazon);
+}
+
+.hue[data-hue='anthropic'] {
+	color: var(--ob-comp-usage-hue-anthropic);
+}
+
+.hue[data-hue='cline'] {
+	color: var(--ob-comp-usage-hue-cline);
+}
+
+.hue[data-hue='codex'] {
+	color: var(--ob-comp-usage-hue-codex);
+}
+
+.hue[data-hue='deepseek'] {
+	color: var(--ob-comp-usage-hue-deepseek);
+}
+
+.hue[data-hue='gemini'] {
+	color: var(--ob-comp-usage-hue-gemini);
+}
+
+.hue[data-hue='github-copilot'] {
+	color: var(--ob-comp-usage-hue-github-copilot);
+}
+
+.hue[data-hue='google'] {
+	color: var(--ob-comp-usage-hue-google);
+}
+
+.hue[data-hue='kimi'] {
+	color: var(--ob-comp-usage-hue-kimi);
+}
+
+.hue[data-hue='meta'] {
+	color: var(--ob-comp-usage-hue-meta);
+}
+
+.hue[data-hue='microsoft'] {
+	color: var(--ob-comp-usage-hue-microsoft);
+}
+
+.hue[data-hue='minimax'] {
+	color: var(--ob-comp-usage-hue-minimax);
+}
+
+.hue[data-hue='mistral'] {
+	color: var(--ob-comp-usage-hue-mistral);
+}
+
+.hue[data-hue='moonshot'] {
+	color: var(--ob-comp-usage-hue-moonshot);
+}
+
+.hue[data-hue='nvidia'] {
+	color: var(--ob-comp-usage-hue-nvidia);
+}
+
+.hue[data-hue='omp'] {
+	color: var(--ob-comp-usage-hue-omp);
+}
+
+.hue[data-hue='openai'] {
+	color: var(--ob-comp-usage-hue-openai);
+}
+
+.hue[data-hue='opencode'] {
+	color: var(--ob-comp-usage-hue-opencode);
+}
+
+.hue[data-hue='pi'] {
+	color: var(--ob-comp-usage-hue-pi);
+}
+
+.hue[data-hue='qwen-code'] {
+	color: var(--ob-comp-usage-hue-qwen-code);
+}
+
+.hue[data-hue='unknown'] {
+	color: var(--ob-comp-usage-hue-unknown);
+}
+
+.hue[data-hue='xai'] {
+	color: var(--ob-comp-usage-hue-xai);
+}
+
+.hue[data-hue='zai'] {
+	color: var(--ob-comp-usage-hue-zai);
+}
+
+/* What stands for one part of the chart, wherever it does: gray for the rest of them. */
+.part {
+	composes: hue;
+	color: var(--ob-comp-usage-rest);
+	fill: currentcolor;
+}
+
+/* Several of one maker: its color a step nearer to the canvas each time. */
+.part[data-step='1'] {
+	fill: color-mix(in oklab, currentcolor 72%, var(--ob-sys-color-surface-canvas));
+}
+
+.part[data-step='2'] {
+	fill: color-mix(in oklab, currentcolor 50%, var(--ob-sys-color-surface-canvas));
+}
+
+.part[data-step='3'] {
+	fill: color-mix(in oklab, currentcolor 34%, var(--ob-sys-color-surface-canvas));
+}
+
+.part[data-step='4'] {
+	fill: color-mix(in oklab, currentcolor 24%, var(--ob-sys-color-surface-canvas));
+}
+
+/* The curve over the parts: the color of the only one, or the ink that none of several has. */
+.line {
+	composes: hue;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root {
+	width: var(--ob-ref-space-2);
+	height: var(--ob-ref-space-2);
+	flex: none;
+	composes: part;
+}

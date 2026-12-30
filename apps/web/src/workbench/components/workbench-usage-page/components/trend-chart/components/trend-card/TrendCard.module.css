@@ -91,13 +91,6 @@
 	text-overflow: ellipsis;
 }
 
-.swatch {
-	width: var(--ob-ref-space-2);
-	height: var(--ob-ref-space-2);
-	flex: none;
-	composes: part from '../../TrendChart.module.css';
-}
-
 .note {
 	color: var(--ob-sys-color-status-warning-text);
 }

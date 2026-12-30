@@ -137,7 +137,8 @@ export function kindRows(
 	return present.flatMap(({ amount, kind }) => [
 		{
 			...row(amount),
-			color: series.split === 'kind' ? USAGE_COST_KINDS.indexOf(kind) : undefined,
+			color:
+				series.split === 'kind' ? series.colors.get(USAGE_COST_KINDS.indexOf(kind)) : undefined,
 			key: kind,
 			name: intl.formatMessage(KIND_MESSAGES[kind]),
 		},

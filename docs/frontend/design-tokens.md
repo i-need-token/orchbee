@@ -208,7 +208,8 @@ the color as chosen wherever a line or a fill holds 3:1 and words hold 4.5:1 aga
 theme names, the panels and the raised place, and otherwise moves its lightness only.
 
 A component takes the theme color through those tokens when a control acts, is on or is chosen, and
-for progress and the place a drag would drop into. A state, a Git change, a machine, a type of file
-and the terminal's own output never take it, and neither does `status-info`, which marks information.
+for progress and the place a drag would drop into. A state, a Git change, a machine, a type of file,
+a part of a chart and the terminal's own output never take it, and neither does `status-info`, which
+marks information.
 A theme boundary inside the window, such as the picture of another theme, declares the tokens anew
 and so shows that theme's own color.

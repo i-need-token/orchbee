@@ -1,7 +1,7 @@
 import { usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { UsageColor } from '../../model/usage-series';
+import type { UsageColor } from '../../model/usage-colors';
 import { CutName } from '../cut-name/CutName';
 import { IconAction } from '../icon-action/IconAction';
 import styles from './UsageList.module.css';
@@ -100,7 +100,8 @@ export function UsageList({
 							<svg
 								aria-hidden='true'
 								className={styles['bar']}
-								data-part={row.color}
+								data-hue={row.color?.hue}
+								data-step={row.color?.step}
 								preserveAspectRatio='none'
 							>
 								<rect height='100%' rx={4} width={`${Math.max(0.5, row.length * 100)}%`} />
@@ -117,7 +118,7 @@ export function UsageList({
 						</>
 					);
 					return (
-						<li key={row.key} data-inner={row.inner ? '' : undefined} data-lights={row.color}>
+						<li key={row.key} data-inner={row.inner ? '' : undefined} data-lights={row.color?.part}>
 							{onPress === null ? (
 								<span className={styles['row']}>{said}</span>
 							) : (

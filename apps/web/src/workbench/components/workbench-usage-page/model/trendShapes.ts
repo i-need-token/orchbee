@@ -1,5 +1,6 @@
 import type { WorkbenchUsageChart } from '../../../../workbench-layout-storage';
-import type { UsageColor, UsageSeries, UsageSeriesList } from './usage-series';
+import { plainColor, type UsageColor } from './usage-colors';
+import type { UsageSeries, UsageSeriesList } from './usage-series';
 import { metricOf, type UsageMetric, type UsageView } from './usage-view';
 
 /** Where the curve is drawn: from `top` down to `height`, over the whole `width`. */
@@ -153,7 +154,7 @@ function barPart({ from, round, to, top }: Bar, head: number, foot: number): str
 	].join('');
 }
 
-/** Part after part, each from where the one below it ends: the strongest color stands at the ground. */
+/** Part after part, each from where the one below it ends. */
 function stackedParts(
 	parts: readonly Pick<UsageSeries, 'amounts' | 'color'>[],
 	count: number,
@@ -162,7 +163,7 @@ function stackedParts(
 	readonly color: UsageColor;
 	readonly over: readonly number[];
 }[] {
-	const place = (color: UsageColor): number => (color === 'rest' ? Infinity : color);
+	const place = ({ part }: UsageColor): number => (part === 'rest' ? Infinity : part);
 	let below: readonly number[] = Array.from({ length: count }, () => 0);
 	return [...parts]
 		.sort((left, right) => place(left.color) - place(right.color))
@@ -183,8 +184,8 @@ interface TrendOptions {
 
 /**
  * Draws how `metric` went. While older records are still being read, it begins with the first bucket
- * that has any: what was not read yet is not nothing. The parts stand on each other in the order of
- * their colors, the strongest at the ground, whichever is the largest in the time shown.
+ * that has any: what was not read yet is not nothing. The parts stand on each other in the order that
+ * their colors name, whichever is the largest in the time shown.
  */
 export function trendShapes(
 	{ buckets, total }: UsageView,
@@ -217,7 +218,7 @@ export function trendShapes(
 	const point = (amount: number | null, index: number): Point | null =>
 		amount === null ? null : [xs[index] ?? 0, yOf(amount)];
 	// A number that has no parts is a bar of one.
-	const whole = { amounts: amounts.map((amount) => amount ?? 0), color: 0 };
+	const whole = { amounts: amounts.map((amount) => amount ?? 0), color: plainColor(0) };
 	const stacked = stackedParts(bars && series.length === 0 ? [whole] : series, count);
 	const edge = (heights: readonly number[]): Point[] =>
 		heights.map((amount, index): Point => [xs[index] ?? 0, yOf(amount)]).slice(began);

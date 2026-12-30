@@ -18,7 +18,7 @@
 }
 
 .layer {
-	composes: part from '../../TrendChart.module.css';
+	composes: part from '../../../part-swatch/PartSwatch.module.css';
 	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
@@ -28,7 +28,7 @@
 }
 
 .line {
-	composes: line from '../../TrendChart.module.css';
+	composes: line from '../../../part-swatch/PartSwatch.module.css';
 	fill: none;
 	stroke: currentcolor;
 	stroke-linecap: round;

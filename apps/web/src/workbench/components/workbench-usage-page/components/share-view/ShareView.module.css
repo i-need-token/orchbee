@@ -44,7 +44,7 @@
 }
 
 .line {
-	composes: line from '../trend-chart/TrendChart.module.css';
+	composes: line from '../part-swatch/PartSwatch.module.css';
 }
 
 /* The mark's dark tile would dissolve into the ground of the dark theme alone. */
@@ -65,7 +65,7 @@
 }
 
 .layer {
-	composes: part from '../trend-chart/TrendChart.module.css';
+	composes: part from '../part-swatch/PartSwatch.module.css';
 }
 
 .choices {

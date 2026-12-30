@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { WorkbenchLayoutStorage } from './workbench-layout-storage';
 
-/** How the chart of the usage pages looks on this device. Losing the record only shows a curve again. */
+/** How the chart of the usage pages looks on this device. Losing the record only shows bars again. */
 const WORKBENCH_USAGE_CHART_STORAGE_KEY = 'orchbee:workbench:usage-chart:v1';
 const StoredUsageChartSchema = z.strictObject({
 	/** One curve through all times, or a bar for each. */
@@ -11,9 +11,9 @@ const StoredUsageChartSchema = z.strictObject({
 
 export type WorkbenchUsageChart = Readonly<z.output<typeof StoredUsageChartSchema>>;
 
-const DEFAULT_WORKBENCH_USAGE_CHART: WorkbenchUsageChart = { form: 'curve' };
+const DEFAULT_WORKBENCH_USAGE_CHART: WorkbenchUsageChart = { form: 'bars' };
 
-/** What a person last chose on this device; a curve where they chose nothing or it cannot be read. */
+/** What a person last chose on this device; bars where they chose nothing or it cannot be read. */
 export function readWorkbenchUsageChart(storage?: WorkbenchLayoutStorage): WorkbenchUsageChart {
 	if (storage === undefined) return DEFAULT_WORKBENCH_USAGE_CHART;
 

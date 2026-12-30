@@ -7,6 +7,7 @@ import type { UsageDimension, UsageMember } from '../../model/usage-table';
 import { seriesName } from '../../utils/seriesName';
 import { formatShare } from '../../utils/usage-format';
 import { ChartFormSwitch } from '../chart-form-switch/ChartFormSwitch';
+import { PartSwatch } from '../part-swatch/PartSwatch';
 import styles from './ChartHead.module.css';
 
 interface ChartHeadProps extends UsageChartLook {
@@ -24,22 +25,13 @@ export function ChartHead({ chart, nameOf, onChart, series }: ChartHeadProps): R
 			<ul className={styles['parts']}>
 				{parts.length < 2
 					? null
-					: parts.map((entry) => {
-							const name = seriesName(intl, series, entry, nameOf);
-							return (
-								<li
-									key={`${entry.color} ${name}`}
-									className={styles['part']}
-									data-lights={entry.color}
-								>
-									<svg aria-hidden='true' className={styles['swatch']} data-part={entry.color}>
-										<rect height='100%' rx={2} width='100%' />
-									</svg>
-									<span className={styles['name']}>{name}</span>
-									<span className={styles['share']}>{formatShare(intl, entry.amount / all)}</span>
-								</li>
-							);
-						})}
+					: parts.map((entry) => (
+							<li key={entry.color.part} className={styles['part']} data-lights={entry.color.part}>
+								<PartSwatch color={entry.color} />
+								<span className={styles['name']}>{seriesName(intl, series, entry, nameOf)}</span>
+								<span className={styles['share']}>{formatShare(intl, entry.amount / all)}</span>
+							</li>
+						))}
 			</ul>
 			<ChartFormSwitch chart={chart} onChart={onChart} />
 		</div>

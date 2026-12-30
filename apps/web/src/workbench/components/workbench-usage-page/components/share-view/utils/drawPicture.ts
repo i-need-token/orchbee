@@ -1,6 +1,6 @@
 import type { TrendRoom, TrendShapes } from '../../../model/trendShapes';
 import type { TrendMark } from '../../../model/trendMarks';
-import type { UsageColor } from '../../../model/usage-series';
+import type { UsageColor, UsageHue } from '../../../model/usage-colors';
 import { amountParts } from '../../../utils/usage-format';
 import {
 	beginPicture,
@@ -29,6 +29,9 @@ export interface UsagePicture {
 	readonly parts: readonly PicturePart[];
 	/** The chart as it fits into a room. */
 	readonly chart: (room: TrendRoom) => TrendShapes;
+	/** What it is drawn in: every color its parts have, and that of its curve. */
+	readonly colors: readonly UsageColor[];
+	readonly lineHue: UsageHue | undefined;
 	readonly marks: (shapes: TrendShapes) => readonly PictureMark[];
 	readonly tickName: (amount: number) => string;
 	/** What the highest point, by its place, comes to. */
@@ -213,8 +216,8 @@ function anchorAt(x: number, width: number, room: number): CanvasTextAlign {
 	return x > width - room ? 'right' : 'center';
 }
 
-function inkOf({ muted, parts }: PictureInks, color: UsageColor): string {
-	return (color === 'rest' ? parts.at(-1) : parts[color]) ?? muted;
+function inkOf({ muted, parts }: PictureInks, { part }: UsageColor): string {
+	return parts.get(String(part)) ?? muted;
 }
 
 interface NamedPart extends PicturePart {

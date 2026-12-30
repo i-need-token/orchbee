@@ -78,28 +78,48 @@ li[data-inner] .row {
 	position: absolute;
 	width: 100%;
 	height: 100%;
-	composes: part from '../trend-chart/TrendChart.module.css';
+	composes: part from '../part-swatch/PartSwatch.module.css';
 	inset: 0;
 	pointer-events: none;
 }
 
-.bar:not([data-part]),
-.bar[data-part='rest'] {
+.bar:not([data-hue]) {
 	color: var(--ob-comp-usage-bar);
 }
 
-/* The colors of the chart step back behind the words. */
-.bar[data-part]:not([data-part='rest']) {
-	fill-opacity: 0.5;
+/* What has a color in the chart has a light tint of it here, the lighter the later its step. */
+.row .bar[data-hue] {
+	fill: light-dark(
+		color-mix(in oklab, currentcolor 20%, var(--ob-sys-color-surface-canvas)),
+		color-mix(in oklab, currentcolor 28%, var(--ob-sys-color-surface-canvas))
+	);
 }
 
-button.row:hover .bar:not([data-part]),
-button.row:hover .bar[data-part='rest'] {
+.bar[data-step='1'] {
+	fill-opacity: 0.84;
+}
+
+.bar[data-step='2'] {
+	fill-opacity: 0.7;
+}
+
+.bar[data-step='3'] {
+	fill-opacity: 0.58;
+}
+
+.bar[data-step='4'] {
+	fill-opacity: 0.48;
+}
+
+button.row:hover .bar:not([data-hue]) {
 	color: var(--ob-comp-usage-rest);
 }
 
-button.row:hover .bar[data-part]:not([data-part='rest']) {
-	fill-opacity: 0.7;
+button.row:hover .bar[data-hue] {
+	fill: light-dark(
+		color-mix(in oklab, currentcolor 26%, var(--ob-sys-color-surface-canvas)),
+		color-mix(in oklab, currentcolor 34%, var(--ob-sys-color-surface-canvas))
+	);
 }
 
 button.row:focus-visible {
@@ -116,12 +136,22 @@ button.row:focus-visible {
 	color: var(--ob-sys-color-text-muted);
 }
 
-.row[data-aside] .bar {
+.row[data-aside] .bar:not([data-hue]) {
 	fill-opacity: 0.4;
 }
 
-.row[data-aside] .bar[data-part]:not([data-part='rest']) {
-	fill-opacity: 0.24;
+.row[data-aside] .bar[data-hue] {
+	fill: light-dark(
+		color-mix(in oklab, currentcolor 8%, var(--ob-sys-color-surface-canvas)),
+		color-mix(in oklab, currentcolor 10%, var(--ob-sys-color-surface-canvas))
+	);
+}
+
+.row[data-aside]:hover .bar[data-hue] {
+	fill: light-dark(
+		color-mix(in oklab, currentcolor 14%, var(--ob-sys-color-surface-canvas)),
+		color-mix(in oklab, currentcolor 16%, var(--ob-sys-color-surface-canvas))
+	);
 }
 
 /* What a row says stands on its bar. */
@@ -171,6 +201,12 @@ button.row:focus-visible {
 	min-width: var(--ob-ref-space-12);
 	flex: none;
 	text-align: end;
+}
+
+/* The quiet words of a row stand on a tint as readable as beside it. */
+.row:not([data-aside]) .bar[data-hue] ~ .share,
+.row:not([data-aside]) .bar[data-hue] ~ .name .detail {
+	color: var(--ob-sys-color-text-secondary);
 }
 
 .more,

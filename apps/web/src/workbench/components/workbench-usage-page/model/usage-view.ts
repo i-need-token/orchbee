@@ -85,6 +85,8 @@ export interface UsageView {
 	 * dimensions leave of it, so that the person can choose more of its members.
 	 */
 	readonly shares: Readonly<Record<UsageDimension, readonly UsageShare[]>>;
+	/** By its place, 1 for each member of the split that was used in this time, let through or not. */
+	readonly used: Uint8Array;
 }
 
 /** What the table is looked at with. */
@@ -386,9 +388,12 @@ export function usageView(table: UsageTable, { filters, span, split }: UsageLook
 	let [saved, thinking] = [0, 0];
 	/** The bucket that each conversation was last met in, counted from 1. */
 	const met = new Uint32Array(table.members.conversation.length);
+	const divided = split === 'kind' ? null : table.member[split];
+	const used = new Uint8Array(split === 'kind' ? 0 : table.members[split].length);
 	let at = 0;
 	const end = firstRow(table, span.to);
 	for (let row = firstRow(table, span.from); row < end; row += 1) {
+		if (divided !== null) used[divided[row] ?? 0] = 1;
 		let missed: UsageDimension | null = null;
 		let misses = 0;
 		for (const { column, dimension, open } of narrowed) {
@@ -423,11 +428,11 @@ export function usageView(table: UsageTable, { filters, span, split }: UsageLook
 		met[conversation] = at + 1;
 		bucket.sums.add(said);
 		if (first) bucket.sums.meet(folded);
-		if (split === 'kind') {
+		if (divided === null) {
 			addKinds(bucket.parts, table, row);
 			continue;
 		}
-		const part = partOf(bucket.parts, table.member[split][row] ?? 0);
+		const part = partOf(bucket.parts, divided[row] ?? 0);
 		part.add(said);
 		if (first) part.meet(folded);
 	}
@@ -437,6 +442,7 @@ export function usageView(table: UsageTable, { filters, span, split }: UsageLook
 		span,
 		total: { ...total, costOf, saved, thinking, tokensOf },
 		unit,
+		used,
 	};
 }
 

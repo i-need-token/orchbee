@@ -6,8 +6,8 @@ import { PICTURE, type PictureInks } from '../utils/picture-frame';
 /**
  * Has `draw` fill the canvas in the size it is seen in, in the colors of the theme around it. `inks`
  * holds an element for the ground and the words, whose children stand for the quiet words, the line,
- * the edge of the product's mark, what is used in a meter, the whole of it and what is scarce, and the
- * colors that the parts of the chart can have, in their order.
+ * the edge of the product's mark, what is used in a meter, the whole of it and what is scarce, and
+ * then for the parts of the chart, each of which names its own.
  */
 export function usePictureCanvas(draw: (canvas: HTMLCanvasElement, inks: PictureInks) => void): {
 	readonly canvas: React.RefObject<HTMLCanvasElement | null>;
@@ -39,8 +39,11 @@ export function usePictureCanvas(draw: (canvas: HTMLCanvasElement, inks: Picture
 }
 
 function inksOf(element: HTMLElement): PictureInks {
-	const [words, line, edge, used, whole, scarce, ...parts] = [...element.children].map((child) =>
+	const [words, line, edge, used, whole, scarce] = [...element.children].map((child) =>
 		getComputedStyle(child),
+	);
+	const parts = [...element.querySelectorAll('[data-part]')].map(
+		(part) => [part.getAttribute('data-part') ?? '', getComputedStyle(part).fill] as const,
 	);
 	const { backgroundColor, color, fontFamily } = getComputedStyle(element);
 	return {
@@ -54,7 +57,7 @@ function inksOf(element: HTMLElement): PictureInks {
 			whole: whole?.color ?? color,
 		},
 		muted: words?.color ?? color,
-		parts: parts.map((part) => part.color),
+		parts: new Map(parts),
 		text: color,
 	};
 }

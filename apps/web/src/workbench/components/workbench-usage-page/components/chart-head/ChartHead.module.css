@@ -29,13 +29,6 @@
 	white-space: nowrap;
 }
 
-.swatch {
-	width: var(--ob-ref-space-2);
-	height: var(--ob-ref-space-2);
-	flex: none;
-	composes: part from '../trend-chart/TrendChart.module.css';
-}
-
 .name {
 	overflow: hidden;
 	text-overflow: ellipsis;

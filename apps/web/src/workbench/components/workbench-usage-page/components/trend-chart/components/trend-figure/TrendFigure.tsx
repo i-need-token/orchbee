@@ -3,12 +3,15 @@ import * as React from 'react';
 
 import type { TrendRoom, TrendShapes } from '../../../../model/trendShapes';
 import type { TrendMark } from '../../../../model/trendMarks';
+import type { UsageHue } from '../../../../model/usage-colors';
 import type { UsageMetric } from '../../../../model/usage-view';
 import { formatMark } from '../../../../utils/time-format';
 import { formatTick } from '../../../../utils/usage-format';
 import styles from './TrendFigure.module.css';
 
 interface TrendFigureProps {
+	/** What the curve is drawn in; an ink where that is no part's color. */
+	readonly hue: UsageHue | undefined;
 	/** Where an allowance was used up. */
 	readonly limits: readonly number[];
 	readonly marks: readonly TrendMark[];
@@ -26,6 +29,7 @@ const MARK_ROOM = 20;
 
 /** The chart itself: its grid, its parts and its line, which no pointer changes. */
 export const TrendFigure = React.memo(function TrendFigure({
+	hue,
 	limits,
 	marks,
 	metric,
@@ -43,6 +47,7 @@ export const TrendFigure = React.memo(function TrendFigure({
 			clipPath={`url(#${id}${part})`}
 			d={shapes.line}
 			data-cut={part === 'cut' ? '' : undefined}
+			data-hue={hue}
 		/>
 	);
 	const clip = (from: number, to: number): React.ReactNode => (
@@ -70,14 +75,16 @@ export const TrendFigure = React.memo(function TrendFigure({
 					</text>
 				</React.Fragment>
 			))}
-			{layers.map((layer, index) => (
+			{layers.map(({ color, path }) => (
 				<path
-					key={`${layer.color} ${index}`}
+					key={color.part}
 					className={styles['layer']}
-					d={layer.path}
+					d={path}
 					data-curve={curve ? '' : undefined}
+					data-hue={color.hue}
 					data-layer=''
-					data-part={layer.color}
+					data-part={color.part}
+					data-step={color.step}
 				/>
 			))}
 			<path className={styles['ground']} d={`M0 ${height + 0.5}H${width}`} />
@@ -103,7 +110,14 @@ export const TrendFigure = React.memo(function TrendFigure({
 			{dotted
 				? ys.map((y, index) =>
 						y === null ? null : (
-							<circle key={xs[index]} className={styles['dot']} cx={xs[index]} cy={y} r={3.5} />
+							<circle
+								key={xs[index]}
+								className={styles['dot']}
+								cx={xs[index]}
+								cy={y}
+								data-hue={hue}
+								r={3.5}
+							/>
 						),
 					)
 				: null}

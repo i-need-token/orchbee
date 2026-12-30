@@ -20,6 +20,58 @@
 	--ob-ref-color-data-teal-on-light: #0087a3;
 	--ob-ref-color-data-violet: #816dd2;
 	--ob-ref-color-data-violet-on-light: #7a63cf;
+	/* The colors that the Usage page's chart tells the makers of models and the Agents apart by: the one
+	   each is known by, moved only as far as a chart asks. Two that often stand side by side stay apart
+	   for people who confuse red with green, and a maker known by black has the ink of either canvas.
+	   Each -on-light value is the light theme's. */
+	--ob-ref-color-usage-alibaba: #f5732c;
+	--ob-ref-color-usage-alibaba-on-light: #ff7018;
+	--ob-ref-color-usage-amazon: #f29522;
+	--ob-ref-color-usage-amazon-on-light: #ff9900;
+	--ob-ref-color-usage-anthropic: #d58367;
+	--ob-ref-color-usage-anthropic-on-light: #cc785c;
+	--ob-ref-color-usage-cline: #cea036;
+	--ob-ref-color-usage-cline-on-light: #d0a02b;
+	--ob-ref-color-usage-codex: #7f90fd;
+	--ob-ref-color-usage-codex-on-light: #6b7af2;
+	--ob-ref-color-usage-deepseek: #5064e4;
+	--ob-ref-color-usage-deepseek-on-light: #3f4dd3;
+	--ob-ref-color-usage-gemini: #5a96fb;
+	--ob-ref-color-usage-gemini-on-light: #4285f4;
+	--ob-ref-color-usage-github-copilot: #939ca7;
+	--ob-ref-color-usage-github-copilot-on-light: #6e7781;
+	--ob-ref-color-usage-google: #4cb162;
+	--ob-ref-color-usage-google-on-light: #30a550;
+	--ob-ref-color-usage-kimi: #2fabe4;
+	--ob-ref-color-usage-kimi-on-light: #1b9fd8;
+	--ob-ref-color-usage-meta: #3498fb;
+	--ob-ref-color-usage-meta-on-light: #0089f4;
+	--ob-ref-color-usage-microsoft: #368de4;
+	--ob-ref-color-usage-microsoft-on-light: #0078d5;
+	--ob-ref-color-usage-minimax: #ee4f74;
+	--ob-ref-color-usage-minimax-on-light: #eb3568;
+	--ob-ref-color-usage-mistral: #f05e35;
+	--ob-ref-color-usage-mistral-on-light: #f0501e;
+	--ob-ref-color-usage-moonshot: #398cff;
+	--ob-ref-color-usage-moonshot-on-light: #047afe;
+	--ob-ref-color-usage-nvidia: #77b328;
+	--ob-ref-color-usage-nvidia-on-light: #76b900;
+	--ob-ref-color-usage-omp: #b553c6;
+	--ob-ref-color-usage-omp-on-light: #ab3ebe;
+	--ob-ref-color-usage-openai: #dedede;
+	--ob-ref-color-usage-openai-on-light: #2b2b2b;
+	--ob-ref-color-usage-opencode: #cac2bf;
+	--ob-ref-color-usage-opencode-on-light: #544f4d;
+	--ob-ref-color-usage-pi: #3ba8a1;
+	--ob-ref-color-usage-pi-on-light: #2b9c95;
+	--ob-ref-color-usage-qwen-code: #9a75fa;
+	--ob-ref-color-usage-qwen-code-on-light: #8a5cf0;
+	--ob-ref-color-usage-unknown: #90959e;
+	--ob-ref-color-usage-unknown-on-light: #8a8f98;
+	--ob-ref-color-usage-xai: #9491f1;
+	--ob-ref-color-usage-xai-on-light: #817be4;
+	--ob-ref-color-usage-zai: #30aed1;
+	--ob-ref-color-usage-zai-on-light: #1aa2c4;
 	/* The colors of a path's Git state and of the history graph, in Orchbee's own values; each
 	   -on-light value is the light theme's. A state's color is as quiet as the muted text its letter
 	   stands beside, one lightness for all of them, so that no letter in a list is louder than the
@@ -1569,29 +1621,105 @@
 		transparent
 	);
 
-	/* The Usage page's chart has one color, the theme's: its parts are steps of it towards the canvas,
-	   the one with the most the strongest, as hills that stand one behind the other in mist. What they
-	   leave over, and a bar that stands for no part, are gray. The dark canvas takes more of a color
-	   than the light one, so the steps are wider there. */
-	--ob-comp-usage-part-1: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 58%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 72%, var(--ob-sys-color-surface-canvas))
+	/* The colors of the Usage page's chart are fixed, whatever theme color a person has: a maker of
+	   models or an Agent is known by its own, and the page mixes the steps of one towards the canvas for
+	   several of the same maker. What the parts leave over, and a bar that stands for no part, are
+	   gray. */
+	--ob-comp-usage-hue-alibaba: light-dark(
+		var(--ob-ref-color-usage-alibaba-on-light),
+		var(--ob-ref-color-usage-alibaba)
 	);
-	--ob-comp-usage-part-2: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 38%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 53%, var(--ob-sys-color-surface-canvas))
+	--ob-comp-usage-hue-amazon: light-dark(
+		var(--ob-ref-color-usage-amazon-on-light),
+		var(--ob-ref-color-usage-amazon)
 	);
-	--ob-comp-usage-part-3: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 25%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 39%, var(--ob-sys-color-surface-canvas))
+	--ob-comp-usage-hue-anthropic: light-dark(
+		var(--ob-ref-color-usage-anthropic-on-light),
+		var(--ob-ref-color-usage-anthropic)
 	);
-	--ob-comp-usage-part-4: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 16%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 28%, var(--ob-sys-color-surface-canvas))
+	--ob-comp-usage-hue-cline: light-dark(
+		var(--ob-ref-color-usage-cline-on-light),
+		var(--ob-ref-color-usage-cline)
 	);
-	--ob-comp-usage-part-5: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 9%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-action-primary) 19%, var(--ob-sys-color-surface-canvas))
+	--ob-comp-usage-hue-codex: light-dark(
+		var(--ob-ref-color-usage-codex-on-light),
+		var(--ob-ref-color-usage-codex)
+	);
+	--ob-comp-usage-hue-deepseek: light-dark(
+		var(--ob-ref-color-usage-deepseek-on-light),
+		var(--ob-ref-color-usage-deepseek)
+	);
+	--ob-comp-usage-hue-gemini: light-dark(
+		var(--ob-ref-color-usage-gemini-on-light),
+		var(--ob-ref-color-usage-gemini)
+	);
+	--ob-comp-usage-hue-github-copilot: light-dark(
+		var(--ob-ref-color-usage-github-copilot-on-light),
+		var(--ob-ref-color-usage-github-copilot)
+	);
+	--ob-comp-usage-hue-google: light-dark(
+		var(--ob-ref-color-usage-google-on-light),
+		var(--ob-ref-color-usage-google)
+	);
+	--ob-comp-usage-hue-kimi: light-dark(
+		var(--ob-ref-color-usage-kimi-on-light),
+		var(--ob-ref-color-usage-kimi)
+	);
+	--ob-comp-usage-hue-meta: light-dark(
+		var(--ob-ref-color-usage-meta-on-light),
+		var(--ob-ref-color-usage-meta)
+	);
+	--ob-comp-usage-hue-microsoft: light-dark(
+		var(--ob-ref-color-usage-microsoft-on-light),
+		var(--ob-ref-color-usage-microsoft)
+	);
+	--ob-comp-usage-hue-minimax: light-dark(
+		var(--ob-ref-color-usage-minimax-on-light),
+		var(--ob-ref-color-usage-minimax)
+	);
+	--ob-comp-usage-hue-mistral: light-dark(
+		var(--ob-ref-color-usage-mistral-on-light),
+		var(--ob-ref-color-usage-mistral)
+	);
+	--ob-comp-usage-hue-moonshot: light-dark(
+		var(--ob-ref-color-usage-moonshot-on-light),
+		var(--ob-ref-color-usage-moonshot)
+	);
+	--ob-comp-usage-hue-nvidia: light-dark(
+		var(--ob-ref-color-usage-nvidia-on-light),
+		var(--ob-ref-color-usage-nvidia)
+	);
+	--ob-comp-usage-hue-omp: light-dark(
+		var(--ob-ref-color-usage-omp-on-light),
+		var(--ob-ref-color-usage-omp)
+	);
+	--ob-comp-usage-hue-openai: light-dark(
+		var(--ob-ref-color-usage-openai-on-light),
+		var(--ob-ref-color-usage-openai)
+	);
+	--ob-comp-usage-hue-opencode: light-dark(
+		var(--ob-ref-color-usage-opencode-on-light),
+		var(--ob-ref-color-usage-opencode)
+	);
+	--ob-comp-usage-hue-pi: light-dark(
+		var(--ob-ref-color-usage-pi-on-light),
+		var(--ob-ref-color-usage-pi)
+	);
+	--ob-comp-usage-hue-qwen-code: light-dark(
+		var(--ob-ref-color-usage-qwen-code-on-light),
+		var(--ob-ref-color-usage-qwen-code)
+	);
+	--ob-comp-usage-hue-unknown: light-dark(
+		var(--ob-ref-color-usage-unknown-on-light),
+		var(--ob-ref-color-usage-unknown)
+	);
+	--ob-comp-usage-hue-xai: light-dark(
+		var(--ob-ref-color-usage-xai-on-light),
+		var(--ob-ref-color-usage-xai)
+	);
+	--ob-comp-usage-hue-zai: light-dark(
+		var(--ob-ref-color-usage-zai-on-light),
+		var(--ob-ref-color-usage-zai)
 	);
 	--ob-comp-usage-rest: light-dark(
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 10%, var(--ob-sys-color-surface-canvas)),
@@ -1604,10 +1732,6 @@
 	--ob-comp-usage-meter: light-dark(
 		color-mix(in oklab, var(--ob-sys-color-action-primary) 72%, var(--ob-sys-color-surface-canvas)),
 		color-mix(in oklab, var(--ob-sys-color-action-primary) 80%, var(--ob-sys-color-surface-canvas))
-	);
-	--ob-comp-usage-line: light-dark(
-		var(--ob-sys-color-action-primary),
-		var(--ob-sys-color-border-focus)
 	);
 }
 

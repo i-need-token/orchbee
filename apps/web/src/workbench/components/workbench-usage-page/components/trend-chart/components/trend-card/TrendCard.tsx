@@ -1,7 +1,7 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import type * as React from 'react';
 
-import type { UsageColor } from '../../../../model/usage-series';
+import type { UsageColor } from '../../../../model/usage-colors';
 import {
 	metricOf,
 	USAGE_METRICS,
@@ -10,6 +10,7 @@ import {
 } from '../../../../model/usage-view';
 import { METRIC_MESSAGES } from '../../../../utils/metric-messages';
 import { formatMetric } from '../../../../utils/usage-format';
+import { PartSwatch } from '../../../part-swatch/PartSwatch';
 import styles from './TrendCard.module.css';
 
 /** What one part of the curve comes to in the time the card tells of. */
@@ -73,11 +74,9 @@ export function TrendCard({
 			{parts.length === 0 ? null : (
 				<dl className={styles['parts']}>
 					{parts.map((part) => (
-						<div key={`${part.color} ${part.name}`} className={styles['row']}>
+						<div key={part.color.part} className={styles['row']}>
 							<dt className={styles['part']}>
-								<svg aria-hidden='true' className={styles['swatch']} data-part={part.color}>
-									<rect height='100%' rx={2} width='100%' />
-								</svg>
+								<PartSwatch color={part.color} />
 								{part.name}
 							</dt>
 							<dd className={styles['share']}>{part.share}</dd>

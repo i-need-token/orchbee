@@ -1,7 +1,9 @@
 import type { UsageSpan } from './usage-clock';
+import { makerHue, plainColor, REST_COLOR, type UsageColor, type UsageHue } from './usage-colors';
 import {
 	USAGE_COST_KINDS,
 	type UsageCostKind,
+	type UsageDimension,
 	type UsageMember,
 	type UsageTable,
 } from './usage-table';
@@ -16,11 +18,8 @@ import {
 	type UsageView,
 } from './usage-view';
 
-/** How many parts have a color of their own; the theme has no more. */
-export const NAMED_SERIES = 5;
-
-/** One of the theme's colors for parts, or the gray of what they leave. */
-export type UsageColor = number | 'rest';
+/** How many parts have a color of their own, and how many colors there are for those of one kind. */
+const NAMED_SERIES = 5;
 
 /** One part of what the curve adds up. */
 export type UsageSeries = {
@@ -53,7 +52,7 @@ export function addsUp(split: UsageSplit, metric: UsageMetric): boolean {
 
 /**
  * The places of the members of `split` by what they used in `recent`, the most first. It decides
- * which color is whose, whatever is shown.
+ * which part stands on which and which of one maker has the stronger color, whatever is shown.
  */
 export function usageRanks(
 	table: UsageTable,
@@ -78,21 +77,53 @@ function sum(amounts: readonly number[]): number {
 }
 
 /**
- * The colors of the `named` places. Each place has one by its rank whatever is shown, which every
- * fifth shares with it: of two in sight the lower takes a color that none of the others has.
+ * Which of the colors at hand each of the `named` places has, by where it stands in `ranked`. Every
+ * fifth place shares one: of two in sight the lower takes a color that none of the others has.
  */
-function colorsOf(ranks: readonly number[], named: ReadonlySet<number>): Map<number, UsageColor> {
-	const colors = new Map<number, UsageColor>();
-	const free = new Set(Array.from({ length: NAMED_SERIES }, (_, color) => color));
+function turnsOf(ranked: readonly number[], named: ReadonlySet<number>): Map<number, number> {
+	const turns = new Map<number, number>();
+	const free = new Set(Array.from({ length: NAMED_SERIES }, (_, turn) => turn));
 	const without: number[] = [];
-	for (const [rank, place] of ranks.entries()) {
+	for (const [rank, place] of ranked.entries()) {
 		if (!named.has(place)) continue;
-		if (free.delete(rank % NAMED_SERIES)) colors.set(place, rank % NAMED_SERIES);
+		if (free.delete(rank % NAMED_SERIES)) turns.set(place, rank % NAMED_SERIES);
 		else without.push(place);
 	}
-	for (const [index, color] of [...free].entries()) {
+	for (const [index, turn] of [...free].entries()) {
 		const place = without[index];
-		if (place !== undefined) colors.set(place, color);
+		if (place !== undefined) turns.set(place, turn);
+	}
+	return turns;
+}
+
+/**
+ * The colors of the `named` places, which stand on each other in the order of `ranks`. Those of one
+ * maker are steps of its color: the first that was used in the time shown has all of it, also while a
+ * filter leaves that one out, so that no filter paints the others anew.
+ */
+function colorsOf(
+	members: readonly UsageMember[],
+	split: UsageDimension,
+	ranks: readonly number[],
+	used: Uint8Array,
+	named: ReadonlySet<number>,
+): Map<number, UsageColor> {
+	const ranked = new Map<UsageHue | null, number[]>();
+	for (const place of ranks) {
+		const member = members[place];
+		const hue = member === undefined ? null : makerHue(split, member);
+		if (hue !== null && used[place] !== 1) continue;
+		const others = ranked.get(hue);
+		if (others === undefined) ranked.set(hue, [place]);
+		else others.push(place);
+	}
+	const parts = ranks.filter((place) => named.has(place));
+	const colors = new Map<number, UsageColor>();
+	for (const [hue, places] of ranked) {
+		for (const [place, turn] of turnsOf(places, named)) {
+			const part = parts.indexOf(place);
+			colors.set(place, hue === null ? plainColor(turn, part) : { hue, part, step: turn });
+		}
 	}
 	return colors;
 }
@@ -103,7 +134,7 @@ function colorsOf(ranks: readonly number[], named: ReadonlySet<number>): Map<num
  */
 export function usageSeries(
 	table: UsageTable,
-	{ buckets, shares }: UsageView,
+	{ buckets, shares, used }: UsageView,
 	{
 		filters,
 		metric,
@@ -125,12 +156,12 @@ export function usageSeries(
 		});
 	if (!addsUp(split, metric)) return { colors: new Map(), series: [], split };
 	if (split === 'kind') {
-		const series = USAGE_COST_KINDS.map((costKind, color) => {
-			const amounts = amountsOf(new Set([color]));
+		const series = USAGE_COST_KINDS.map((costKind, place) => {
+			const [amounts, color] = [amountsOf(new Set([place])), plainColor(place)];
 			return { amount: sum(amounts), amounts, color, costKind, kind: 'cost-kind' } as const;
 		});
 		return {
-			colors: new Map(series.map(({ color }) => [color, color])),
+			colors: new Map(series.map(({ color }, place) => [place, color])),
 			series: series
 				.filter(({ amount }) => amount > 0)
 				.sort((left, right) => right.amount - left.amount),
@@ -145,16 +176,16 @@ export function usageSeries(
 			Number(letsThrough(right)) - Number(letsThrough(left)) || larger(left, right, metric),
 	);
 	const named = new Set(largest.slice(0, NAMED_SERIES).map(({ place }) => place));
-	const colors = colorsOf(ranks, named);
+	const colors = colorsOf(table.members[split], split, ranks, used, named);
 	const rest = new Set<number>();
 	for (const [place] of table.members[split].entries()) {
 		if (named.has(place)) continue;
 		rest.add(place);
-		colors.set(place, 'rest');
+		colors.set(place, REST_COLOR);
 	}
 	const series: UsageSeries[] = largest.slice(0, NAMED_SERIES).map(({ member, place }) => {
 		const amounts = amountsOf(new Set([place]));
-		const color = colors.get(place) ?? 'rest';
+		const color = colors.get(place) ?? REST_COLOR;
 		return { amount: sum(amounts), amounts, color, kind: 'member', member };
 	});
 	const amounts = amountsOf(rest);
@@ -166,10 +197,20 @@ export function usageSeries(
 	series.push({
 		amount: sum(amounts),
 		amounts,
-		color: 'rest',
+		color: REST_COLOR,
 		...(left === null ? { kind: 'rest' } : { kind: 'member', member: left }),
 	});
 	return { colors, series: series.filter(({ amount }) => amount > 0), split };
+}
+
+/**
+ * What the curve itself is drawn in, over its parts: the color of the only one, the first plain one
+ * where it has none, and nothing over several, which no single color stands for.
+ */
+export function lineHue({ series }: UsageSeriesList): UsageHue | undefined {
+	const [only, ...others] = series;
+	if (only === undefined) return plainColor(0).hue;
+	return others.length === 0 ? only.color.hue : undefined;
 }
 
 /** Orders two members by what they come to in `metric`, the larger first. */

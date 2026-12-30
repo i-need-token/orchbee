@@ -14,8 +14,8 @@ export interface PictureInks {
 		readonly used: string;
 		readonly whole: string;
 	};
-	/** What a part can have, the gray of the rest last. */
-	readonly parts: readonly string[];
+	/** The color of each part of the chart, by the name of its place. */
+	readonly parts: ReadonlyMap<string, string>;
 	readonly text: string;
 }
 

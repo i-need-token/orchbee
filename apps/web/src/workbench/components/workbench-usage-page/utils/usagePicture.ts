@@ -4,6 +4,8 @@ import type { UsagePicture } from '../components/share-view/utils/drawPicture';
 import type { ShownUsage } from '../hooks/useShownUsage';
 import { type TrendForm, trendShapes } from '../model/trendShapes';
 import { trendMarks } from '../model/trendMarks';
+import { plainColor } from '../model/usage-colors';
+import { lineHue } from '../model/usage-series';
 import {
 	USAGE_DIMENSIONS,
 	type UsageDimension,
@@ -73,10 +75,13 @@ export function usagePicture(
 		about: [formatSpan(intl, span, now, true), ...alone, ...narrowed].join(' · '),
 		amount: amountOf(metric),
 		chart: (room) => trendShapes(view, series, { form, metric, partial: false }, room),
+		// A chart without parts is one of a single color.
+		colors: series.series.length === 0 ? [plainColor(0)] : series.series.map(({ color }) => color),
 		facts: USAGE_METRICS.filter((counted) => counted !== metric).map((counted) => ({
 			amount: amountOf(counted),
 			name: intl.formatMessage(METRIC_MESSAGES[counted]),
 		})),
+		lineHue: lineHue(series),
 		marks: ({ xs }) =>
 			trendMarks(unit, buckets, xs, LEAST_BETWEEN_MARKS).map((mark) => ({
 				index: mark.index,
