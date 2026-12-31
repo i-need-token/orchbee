@@ -33,6 +33,7 @@ import {
 	type DesktopWebPageProfile,
 } from './page-partitions';
 import { isLoopbackAddress } from './isLoopbackAddress';
+import type { EditCommand } from './page-keys';
 import type { PageMenuAddresses } from './pageMenuRows';
 import { routePartition } from './routePartition';
 import { PageOperations } from './PageOperations';
@@ -428,6 +429,13 @@ export class DesktopWebPage {
 
 	focus(): void {
 		if (this.takesInput) this.#top().focus();
+	}
+
+	/** Runs `command` where the page or its popup has the keyboard; false where neither has it. */
+	edit(command: EditCommand): boolean {
+		const surface = this.#surfaces().find((candidate) => candidate.focused);
+		surface?.edit(command);
+		return surface !== undefined;
 	}
 
 	/**

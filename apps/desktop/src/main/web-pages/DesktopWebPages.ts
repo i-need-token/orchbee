@@ -35,6 +35,7 @@ import {
 	pagePartition,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import type { EditCommand } from './page-keys';
 import { pageMenuRows } from './pageMenuRows';
 
 type LayoutMessage = Extract<
@@ -362,6 +363,15 @@ export class DesktopWebPages {
 		this.#clearTemporaryPartitions();
 		this.#report(contentId);
 		return true;
+	}
+
+	/**
+	 * Runs `command` of the Edit menu in the page that has the keyboard; false while none has it, as
+	 * in the document, in a page's DevTools and in a dialog of the system over the window.
+	 */
+	edit(command: EditCommand): boolean {
+		if (this.#window.isDestroyed() || !this.#window.isFocused()) return false;
+		return this.#keyboard?.edit(command) ?? false;
 	}
 
 	/** Whether the window runs a page, whose leave check `leaveAll` runs. */

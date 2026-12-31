@@ -120,6 +120,37 @@ describe('installDesktopApplicationMenu', () => {
 		}
 	});
 
+	it('runs each macOS editing command once, in the web page with the keyboard or else where the system finds it', () => {
+		const commands = {
+			'Command+A': 'selectAll',
+			'Command+C': 'copy',
+			'Command+V': 'paste',
+			'Command+X': 'cut',
+			'Command+Z': 'undo',
+			'Shift+Command+Z': 'redo',
+		} as const;
+		for (const inPage of [true, false]) {
+			const actions = createActions();
+			actions.editPage.mockReturnValue(inPage);
+			const menuApi = createMenuApi(null);
+			installDesktopApplicationMenu(actions, englishText, 'darwin', menuApi);
+			const items = (menuApi.setApplicationMenu.mock.calls[0]?.[0]?.items ?? []).flatMap(
+				(root) => root.submenu?.items ?? [],
+			);
+			for (const [accelerator, command] of Object.entries(commands)) {
+				const holders = items.filter((item) => item.accelerator === accelerator);
+				expect(holders).toHaveLength(1);
+				// A role would run instead of the click.
+				expect(holders[0]?.role).toBeUndefined();
+				holders[0]?.click({ triggeredByAccelerator: true }, undefined, undefined);
+				expect(actions.editPage).toHaveBeenLastCalledWith(command);
+			}
+			expect(menuApi.sendActionToFirstResponder.mock.calls.flat()).toEqual(
+				inPage ? [] : Object.values(commands).map((command) => `${command}:`),
+			);
+		}
+	});
+
 	it('omits Secure Keyboard Entry outside macOS', () => {
 		const actions = createActions();
 		const menuApi = createMenuApi(null);
@@ -135,6 +166,7 @@ describe('installDesktopApplicationMenu', () => {
 
 function createActions() {
 	return {
+		editPage: vi.fn<DesktopApplicationMenuTarget['editPage']>().mockReturnValue(false),
 		getSecureKeyboardEntryAvailability: vi
 			.fn<DesktopApplicationMenuTarget['getSecureKeyboardEntryAvailability']>()
 			.mockReturnValue(enabledAvailability()),
@@ -168,6 +200,7 @@ function createMenuApi(applicationMenu: Menu | null) {
 			},
 		),
 		getApplicationMenu: vi.fn<() => Menu | null>(() => applicationMenu),
+		sendActionToFirstResponder: vi.fn<(action: string) => void>(),
 		setApplicationMenu: vi.fn<(menu: Menu | null) => void>(),
 	};
 }
