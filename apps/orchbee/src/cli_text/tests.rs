@@ -574,6 +574,55 @@ fn a_workspace_create_that_applied_nothing_never_says_incomplete() {
     }
 }
 
+/// A creation that stopped after its Workspace was committed says that the Workspace exists, never
+/// a sentence about a request that applied nothing, and a terminal or a Client that is missing comes
+/// with the command that goes on from there, in the Session the creation ran in.
+#[test]
+fn a_workspace_create_that_stopped_after_the_commit_goes_on_from_the_workspace() {
+    use crate::cli::{Failure, FailureKind};
+    let id = "a".repeat(32);
+    let workspace = crate::invocation::handles::workspace(&id);
+    for (stage, outcome, kind, next) in [
+        (
+            "terminal",
+            "unavailable",
+            FailureKind::ServiceUnavailable,
+            Some("tab create --workspace"),
+        ),
+        ("terminal", "failed", FailureKind::Rejected, None),
+        (
+            "terminal",
+            "unknown",
+            FailureKind::OutcomeUnknown,
+            Some("terminal list --workspace"),
+        ),
+        (
+            "focus",
+            "started",
+            FailureKind::ServiceUnavailable,
+            Some("workspace focus"),
+        ),
+    ] {
+        let document = serde_json::json!({"result": {"stage": stage, "workspace": {"result": {
+            "workspaceId": id, "terminal": {"outcome": outcome}}}}});
+        let failure = Failure::new(kind);
+        for (locale, session, orchbee) in [
+            (Locale::EnUs, None, "orchbee"),
+            (Locale::ZhCn, None, "orchbee"),
+            (Locale::EnUs, Some("work"), "orchbee --session work"),
+            (Locale::ZhCn, Some("-x"), "orchbee --session=-x"),
+        ] {
+            let text = CliText::new(locale);
+            let told = text.cli_workspace_creation_failure(&document, &failure, session);
+            assert_ne!(told, text.cli_failure(&failure), "{stage} {outcome}");
+            if let Some(next) = next {
+                let next = format!("{orchbee} {next} {workspace}\n");
+                assert!(told.ends_with(&next), "{told}");
+            }
+        }
+    }
+}
+
 #[test]
 fn terminal_agent_rejections_preserve_terminal_diagnostics_in_both_locales() {
     use crate::cli::{Failure, FailureKind, failure_output, stage_reason_details};

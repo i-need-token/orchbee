@@ -52,7 +52,7 @@ pub(super) use stale::runs_nothing;
 /// How often the Worker cares for the Keeper and reads each Host's `dispatch-progress`.
 const PERIOD: Duration = Duration::from_secs(2);
 /// How long ending a hung Host or an ended Keeper waits for it to exit.
-const END_BOUND: Duration = Duration::from_secs(2);
+pub(super) const END_BOUND: Duration = Duration::from_secs(2);
 /// How long after one Keeper start the next may begin, so a Keeper that keeps ending is not
 /// started in a loop, and the longest wait after starts that failed.
 const START_WAITS: Waits = (Duration::from_secs(30), Duration::from_secs(10 * 60));
@@ -212,19 +212,33 @@ impl KeeperCare {
     /// does but outside its schedule: for a macOS or Linux Host the Worker just started for a
     /// request, so the Keeper parents that request's terminal. A due update comes first, since a
     /// Host that attaches before it gets only what the Keeper's older program offers for as long as
-    /// that link lasts. A Keeper that ended or left the Worker unanswered, or a start not yet
-    /// allowed, stays with the care.
+    /// that link lasts. The Keeper is waited for only until `by`, so the request keeps the room its
+    /// own exchange needs and its terminal starts without the Keeper. A Keeper still starting then,
+    /// what else failed or no longer fits, a Keeper that ended or left the Worker unanswered, and a
+    /// start not yet allowed stay with the care, which has the Host attach later.
     #[cfg(unix)]
-    pub(super) fn attach_now(&mut self, hosts: &mut [Cared<'_>], mut keepers: Keepers<'_>) {
-        if self.replacing || self.silent.is_some() {
+    pub(super) fn attach_now(
+        &mut self,
+        hosts: &mut [Cared<'_>],
+        mut keepers: Keepers<'_>,
+        by: Instant,
+    ) {
+        if self.replacing || self.silent.is_some() || Instant::now() >= by {
             return;
         }
         if keepers.keeper.is_none() {
-            return self.start(hosts, &mut keepers);
+            self.start(hosts, &mut keepers, Some(by));
+        } else {
+            if let Some(keeper) = keepers.keeper.as_mut() {
+                keeper.answer_by(Some(by));
+            }
+            self.update.run(hosts, &mut keepers);
+            if let Some(keeper) = keepers.keeper.as_mut() {
+                attach(hosts, keeper, Some(by));
+            }
         }
-        self.update.run(hosts, &mut keepers);
         if let Some(keeper) = keepers.keeper.as_mut() {
-            attach(hosts, keeper);
+            keeper.answer_by(None);
         }
     }
 
@@ -271,7 +285,7 @@ impl KeeperCare {
             self.replacing = true;
         }
         if self.replacing || keepers.keeper.is_none() {
-            self.start(hosts, &mut keepers);
+            self.start(hosts, &mut keepers, None);
         } else {
             if self.reached(hosts, &mut keepers) {
                 if let Some(keeper) = keepers.keeper.as_mut()
@@ -284,7 +298,7 @@ impl KeeperCare {
                 // until every Host attached this one, so a Host that lost its link attaches after it.
                 self.update.run(hosts, &mut keepers);
                 if let Some(keeper) = keepers.keeper.as_mut() {
-                    attach(hosts, keeper);
+                    attach(hosts, keeper, None);
                 }
             }
             for host in hosts.iter_mut() {
@@ -324,7 +338,7 @@ impl KeeperCare {
     }
 
     /// Notes that a living Keeper left the Worker unanswered at `step`, which is recorded once until
-    /// it answers, and replaces it once it hangs.
+    /// it answers, and replaces it once it hangs. One that never came up was a start that failed.
     fn unanswered(
         &mut self,
         hosts: &mut [Cared<'_>],
@@ -336,16 +350,22 @@ impl KeeperCare {
             diagnostic_events::keeper_failed(step, error);
             hung::Silence::new(Instant::now())
         });
-        if silence.unanswered(error, hosts, keepers) {
-            self.silent = None;
-            self.starts = Backoff::new(Instant::now() + START_WAITS.0);
+        match silence.unanswered(error, hosts, keepers) {
+            hung::Outcome::Stays => return,
+            hung::Outcome::Replaced => self.starts = Backoff::new(Instant::now() + START_WAITS.0),
+            hung::Outcome::Ended => {
+                self.starts.failed(Instant::now(), START_WAITS);
+                diagnostic_events::keeper_failed("start", error);
+            }
         }
+        self.silent = None;
     }
 
     /// Answers for a Keeper again when none does: a living one the Session record names, which this
     /// Worker could not adopt while it was slow, or else a new one for a Host that holds terminals
-    /// there. Every Host then attaches it. A failed start leaves the terminals running unheld.
-    fn start(&mut self, hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>) {
+    /// there. Every Host then attaches it. A failed start leaves the terminals running unheld. A
+    /// request that waits for it does so until `by`.
+    fn start(&mut self, hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>, by: Option<Instant>) {
         let now = Instant::now();
         // Only a Host that can take a kept program back gets a Keeper.
         let Some(first) = hosts
@@ -368,7 +388,7 @@ impl KeeperCare {
             match adopt(keepers, runtime) {
                 Ok(true) => {
                     self.silent = None;
-                    return begin(hosts, keepers);
+                    return begin(hosts, keepers, by);
                 }
                 Ok(false) => self.silent = None,
                 Err(error) => return self.unanswered(hosts, keepers, "adopt", error.as_ref()),
@@ -389,7 +409,7 @@ impl KeeperCare {
         let host = &mut hosts[first];
         let started = slot.and_then(|slot| {
             let process = host.managed.host_identity()?;
-            SessionKeeper::start_attached(runtime, slot, executable, host.connection, process)
+            SessionKeeper::start_attached(runtime, slot, executable, host.connection, process, by)
         });
         let failures = self.starts.failures();
         match started {
@@ -402,7 +422,7 @@ impl KeeperCare {
                 self.starts = Backoff::new(now + START_WAITS.0);
                 self.silent = None;
                 *keepers.keeper = Some(started);
-                begin(hosts, keepers);
+                begin(hosts, keepers, by);
             }
             Err(error) => {
                 self.starts.failed(Instant::now(), START_WAITS);
@@ -461,22 +481,27 @@ fn retire(hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) {
     }
 }
 
-/// Has every Host attach the Keeper the Worker answers for from now on.
-fn begin(hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>) {
+/// Has every Host attach the Keeper the Worker answers for from now on, as [`attach`] does.
+fn begin(hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>, by: Option<Instant>) {
     let now = Instant::now();
     for host in hosts.iter_mut() {
         host.watch.link = Link::Missing(Backoff::new(now));
     }
     if let Some(keeper) = keepers.keeper.as_mut() {
-        attach(hosts, keeper);
+        keeper.answer_by(by);
+        attach(hosts, keeper, by);
     }
 }
 
 /// Has each Host that is due attach the current Keeper: one this Worker started after the Keeper,
-/// or one whose link or last attachment failed, which first detaches what is left of it.
-fn attach(hosts: &mut [Cared<'_>], keeper: &mut SessionKeeper) {
+/// or one whose link or last attachment failed, which first detaches what is left of it. Inside a
+/// request none begins past `by`; it stays due.
+fn attach(hosts: &mut [Cared<'_>], keeper: &mut SessionKeeper, by: Option<Instant>) {
     let now = Instant::now();
     for host in hosts.iter_mut().filter(|host| host.connection.keeper()) {
+        if by.is_some_and(|by| Instant::now() >= by) {
+            return;
+        }
         let Link::Missing(missing) = &mut host.watch.link else {
             continue;
         };

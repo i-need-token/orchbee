@@ -65,6 +65,8 @@ pub(crate) use host_colors::HostColors;
 pub(crate) use offer::answer_test_offer;
 #[cfg(all(test, windows))]
 pub(crate) use offer::answer_test_offer_with_lifecycle;
+#[cfg(unix)]
+pub(crate) use pacing::LAST_START;
 pub(crate) use pacing::{HostFailure, NotStarted, Pacing};
 pub(crate) use target_cleanup::PreparedTargetCleanup;
 pub(crate) use viewers::HostFeedback;

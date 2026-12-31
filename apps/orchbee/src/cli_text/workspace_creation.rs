@@ -1,12 +1,9 @@
 //! Formats Workspace preparation failures and creation receipts without choosing paths or launching processes.
 use super::Locale;
+use crate::cli_outcome::{Failure, FailureKind};
 use serde_json::Value;
 impl super::CliText {
-    pub(crate) fn cli_workspace_preparation_failure(
-        self,
-        kind: crate::cli_outcome::FailureKind,
-    ) -> &'static str {
-        use crate::cli_outcome::FailureKind;
+    pub(crate) fn cli_workspace_preparation_failure(self, kind: FailureKind) -> &'static str {
         match (self.locale, kind) {
             (Locale::EnUs, FailureKind::NotFound) => {
                 "No usable source Workspace or primary terminal was found.\n"
@@ -82,5 +79,55 @@ impl super::CliText {
             text.push_str(&self.cli_client_control(&document["focus"]));
         }
         text
+    }
+
+    /// What stopped a creation and what to do next. A failure's own words are about a request that
+    /// applied nothing, so once the Workspace is committed they give way to what is there and the
+    /// command that goes on from it in the Session `session` this invocation selected.
+    pub(crate) fn cli_workspace_creation_failure(
+        self,
+        document: &Value,
+        failure: &Failure,
+        session: Option<&str>,
+    ) -> String {
+        let document = &document["result"];
+        let result = &document["workspace"]["result"];
+        let Some(workspace) = result["workspaceId"]
+            .as_str()
+            .filter(|_| failure.kind != FailureKind::Cancelled)
+            .map(crate::invocation::handles::workspace)
+        else {
+            return self.cli_failure(failure);
+        };
+        let orchbee = super::orchbee(session);
+        let terminal = result["terminal"]["outcome"].as_str();
+        match (self.locale, document["stage"].as_str(), terminal) {
+            // The receipt above already says what to check.
+            (Locale::EnUs, Some("terminal"), Some("failed")) => {
+                "The Workspace exists, but its terminal did not start.\n".to_owned()
+            }
+            (Locale::ZhCn, Some("terminal"), Some("failed")) => {
+                "工作区已创建，但其中的终端没有启动。\n".to_owned()
+            }
+            (Locale::EnUs, Some("terminal"), Some("unknown")) => format!(
+                "The Workspace exists, but whether its terminal started is unknown. To check, run: {orchbee} terminal list --workspace {workspace}\n"
+            ),
+            (Locale::ZhCn, Some("terminal"), Some("unknown")) => format!(
+                "工作区已创建，但无法确认其中的终端是否已启动。查看请运行：{orchbee} terminal list --workspace {workspace}\n"
+            ),
+            (Locale::EnUs, Some("terminal"), _) => format!(
+                "The Workspace exists, but its terminal did not start. To open a new one there, run: {orchbee} tab create --workspace {workspace}\n"
+            ),
+            (Locale::ZhCn, Some("terminal"), _) => format!(
+                "工作区已创建，但其中的终端没有启动。要在那里打开新终端，请运行：{orchbee} tab create --workspace {workspace}\n"
+            ),
+            (Locale::EnUs, Some("focus"), _) => format!(
+                "The Workspace exists, but no Client confirmed that it switched there. To switch, run: {orchbee} workspace focus {workspace}\n"
+            ),
+            (Locale::ZhCn, Some("focus"), _) => format!(
+                "工作区已创建，但没有客户端确认已切换到它。切换请运行：{orchbee} workspace focus {workspace}\n"
+            ),
+            _ => self.cli_failure(failure),
+        }
     }
 }

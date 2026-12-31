@@ -120,13 +120,13 @@ pub const fn moves_live() -> bool {
 /// recorded Worker's registered child in the Host's folder of `runtime`, and waits until its endpoint
 /// listens or `deadline` passes, and answers it with its exact identity, its process ID and
 /// creation time. On macOS and Linux its socket sits in the Hosts' endpoint folder, where each Host
-/// finds it.
-/// A Keeper that exits first, or does not listen in time, fails; one that did not listen in time is
-/// ended first, so no Keeper outlives a failed start.
+/// finds it. A Keeper that does not listen in time is answered too: it holds nothing yet, and the
+/// caller, which cannot connect to it by `deadline`, ends it or goes on waiting for it.
 ///
 /// # Errors
 ///
-/// Returns an error when the registration, the creation, or the wait fails.
+/// Returns an error when the registration, the creation, or the wait fails, or the Keeper exits
+/// before it listens.
 pub fn start_keeper(
     root: &crate::DataRoot,
     runtime: &std::path::Path,
@@ -166,17 +166,9 @@ pub fn start_keeper(
         if child.try_wait()?.is_some() {
             return Err(io::Error::other("the Keeper exited before it listened"));
         }
-        if readiness.listening()? {
+        if readiness.listening()? || std::time::Instant::now() >= deadline {
             let identity = child.exact_identity()?;
             return Ok((child, identity));
-        }
-        if std::time::Instant::now() >= deadline {
-            // A Keeper holds nothing before a Host attaches it, so ending it ends no program.
-            let _ended = child.terminate_before(std::time::Instant::now() + Duration::from_secs(2));
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the Keeper did not listen in time",
-            ));
         }
         thread::sleep(Duration::from_millis(10));
     }

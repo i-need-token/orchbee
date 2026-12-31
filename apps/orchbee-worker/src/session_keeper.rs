@@ -33,6 +33,8 @@ use crate::host_connection::HostBrokerConnection;
 
 mod refused;
 mod retiring;
+#[cfg(all(test, unix))]
+mod tests;
 
 pub(crate) use refused::{Refused, classify, token};
 pub(crate) use retiring::RetiringKeeper;
@@ -48,6 +50,11 @@ const RECORD_BUDGET: Duration = Duration::from_secs(2);
 /// How long a handover request between Server requests may take: a Host fails an `AttachKeeper`
 /// that takes it more than two seconds, and the Server's next request waits meanwhile.
 const BETWEEN_REQUESTS_BUDGET: Duration = Duration::from_secs(3);
+/// How long after a Server request became readable the Keeper may still be waited for inside it: a
+/// Host then has its whole time to attach the Keeper before that request's own exchange must start.
+#[cfg(unix)]
+pub(crate) const REQUEST_SHARE: Duration =
+    crate::host_connection::LAST_START.saturating_sub(BETWEEN_REQUESTS_BUDGET);
 
 /// Where a Host exchange runs: inside the Server request whose stream is named, which sends
 /// nothing until it is answered, with the connection's whole exchange bound or within a budget;
@@ -74,6 +81,8 @@ pub(crate) struct SessionKeeper {
     endpoint_id: [u8; 16],
     /// None after a request that failed: a late reply or a cut frame may be left on its connection.
     client: Option<KeeperClient>,
+    /// Whether it may hold a program: this Worker had a Host attach it, or adopted it.
+    offered: bool,
     /// The programs its last status named, each terminal's and each background one.
     programs: Vec<KeeperProcess>,
     /// A live Keeper an adoption found in the other slot, which this Worker retires.
@@ -127,27 +136,43 @@ impl SessionKeeper {
         slot: KeeperSlot,
         executable: &Path,
     ) -> Result<Self, Box<dyn Error>> {
+        Self::start_by(runtime, slot, executable, None)
+    }
+
+    /// Starts the Keeper as [`SessionKeeper::start`] does, for a Server request that waits for it
+    /// only until `by` when given. One still starting then is answered without a connection, as one
+    /// that left the Worker unanswered, so it is asked again instead of ended.
+    fn start_by(
+        runtime: &Path,
+        slot: KeeperSlot,
+        executable: &Path,
+        by: Option<Instant>,
+    ) -> Result<Self, Box<dyn Error>> {
         let deadline = Instant::now() + CONNECT_BUDGET;
+        let deadline = by.map_or(deadline, |by| deadline.min(by));
         let root = data_root()?;
         let (child, (pid, created)) =
             orchbee_local_runtime::start_keeper(&root, runtime, slot, executable, deadline)?;
         let mut owner = Owner::Started(child);
-        match connect(runtime, slot, deadline) {
-            Ok(client) => Ok(Self {
-                owner,
-                process: KeeperProcess { pid, created },
-                slot,
-                endpoint_id: endpoint_id(runtime, slot)?,
-                client: Some(client),
-                programs: Vec::new(),
-                other: None,
-            }),
+        let client = match connect(runtime, slot, deadline) {
+            Ok(client) => Some(client),
+            Err(_starting) if passed(by) => None,
             Err(error) => {
                 // A Keeper no Host attached holds nothing, so ending it ends no program.
                 owner.end(Instant::now() + END_BOUND);
-                Err(error)
+                return Err(error);
             }
-        }
+        };
+        Ok(Self {
+            owner,
+            process: KeeperProcess { pid, created },
+            slot,
+            endpoint_id: endpoint_id(runtime, slot)?,
+            client,
+            offered: false,
+            programs: Vec::new(),
+            other: None,
+        })
     }
 
     /// Adopts a live Keeper the Session record names, which must be `expected` when the caller
@@ -225,6 +250,7 @@ impl SessionKeeper {
             slot,
             endpoint_id: endpoint_id(runtime, slot)?,
             client: Some(client),
+            offered: true,
             programs: Vec::new(),
             other,
         }))
@@ -245,7 +271,9 @@ impl SessionKeeper {
     }
 
     /// Starts the Session's Keeper as [`SessionKeeper::start`] does and has the Host `process`,
-    /// which `host` serves, attach it between Server requests.
+    /// which `host` serves, attach it between Server requests. Inside one, the Keeper is waited for
+    /// only until `by`; one that is not attached by then stays the Session's, for the care to have
+    /// the Host attach later.
     ///
     /// # Errors
     ///
@@ -257,9 +285,13 @@ impl SessionKeeper {
         executable: &Path,
         host: &HostBrokerConnection,
         process: (u32, u64),
+        by: Option<Instant>,
     ) -> Result<Self, Box<dyn Error>> {
-        let mut keeper = Self::start(runtime, slot, executable)?;
-        if let Err(error) = keeper.attach(host, Serving::BetweenRequests, process) {
+        let mut keeper = Self::start_by(runtime, slot, executable, by)?;
+        keeper.answer_by(by);
+        if let Err(error) = keeper.attach(host, Serving::BetweenRequests, process)
+            && !passed(by)
+        {
             // No terminal is held yet, so ending the Keeper ends no program.
             keeper.end(Instant::now() + END_BOUND);
             return Err(error);
@@ -287,6 +319,7 @@ impl SessionKeeper {
             keeper,
             endpoint_id: self.endpoint_id,
         });
+        self.offered = true;
         match request(host, serving, &attach)? {
             HandoverControl::KeeperAttached(attached) if attached == keeper => Ok(()),
             _ => Err(unexpected().into()),
@@ -332,6 +365,20 @@ impl SessionKeeper {
             self.client = None;
         }
         answered
+    }
+
+    /// Has the Keeper answer whatever it is asked by `by`, for as long as a Server request waits
+    /// for it; `None` once none does.
+    pub(crate) fn answer_by(&mut self, by: Option<Instant>) {
+        if let Some(client) = self.client.as_mut() {
+            client.answer_by(by);
+        }
+    }
+
+    /// Whether the Keeper certainly holds nothing: this Worker started it and, since it never came
+    /// up, had no Host attach it.
+    pub(crate) const fn unused(&self) -> bool {
+        !self.offered
     }
 
     /// Whether the Worker's connection to the Keeper serves requests.
@@ -477,6 +524,11 @@ impl Owner {
             crate::diagnostic_events::keeper_failed("end", &error);
         }
     }
+}
+
+/// Whether a Server request that waits for the Keeper until `by` waits no longer.
+fn passed(by: Option<Instant>) -> bool {
+    by.is_some_and(|by| Instant::now() >= by)
 }
 
 /// Has `host` detach `keeper` between Server requests.
