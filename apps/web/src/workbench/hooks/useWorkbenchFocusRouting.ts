@@ -19,8 +19,8 @@ import type {
 import {
 	hasWorkbenchCommandSurface,
 	hasWorkbenchExclusiveFocusSurface,
+	isWorkbenchControlRowTarget,
 	isWorkbenchExclusiveFocusTarget,
-	isWorkbenchTabRowTarget,
 	orderWorkbenchLayoutStops,
 	resolveWorkbenchDockedAreaFromTarget,
 	resolveWorkbenchFloatingAreaFromTarget,
@@ -97,9 +97,9 @@ export function useWorkbenchFocusRouting({
 	/** What was chosen in a menu that is still to close, in the order it was chosen. */
 	const chosenReference = React.useRef<(() => void)[]>([]);
 	/**
-	 * What of the terminal area or the floating window had the keys as a Tab row was pressed, until the
-	 * next press or key but an Escape, with what covered the terminal then, and whether a menu or dialog
-	 * has closed since. A web page has them without an element of the document.
+	 * What of the terminal area or the floating window had the keys as a Tab row or the rail was pressed,
+	 * until the next press or key but an Escape, with what covered the terminal then, and whether a menu
+	 * or dialog has closed since. A web page has them without an element of the document.
 	 */
 	const heldThroughRowReference = React.useRef<{
 		readonly cover: { readonly takeKeys: () => boolean } | null;
@@ -368,13 +368,14 @@ export function useWorkbenchFocusRouting({
 				: resolveWorkbenchFocusOwnerFromTarget(document.activeElement),
 		);
 	}, [exclusiveSurfaceMounted, updateOwner]);
-	// A menu that a press in a Tab row opened leaves the keys where they were before the press: closed,
-	// it gives them to what was pressed, before or after it is gone, where nothing typed next would show.
+	// A menu that a press in a Tab row or on the rail opened leaves the keys where they were before the
+	// press: closed, it gives them to what was pressed, before or after it is gone, where nothing typed
+	// next would show.
 	// Each menu within it that closes along gives them there once more. What a choice opened over it by
 	// then takes them instead.
 	const returnThroughRow = useMemoizedFn((focused: Element | null): void => {
 		const held = heldThroughRowReference.current;
-		if (held?.due !== true || !isWorkbenchTabRowTarget(focused)) return;
+		if (held?.due !== true || !isWorkbenchControlRowTarget(focused)) return;
 		if (held.holder !== 'page' && !held.holder.isConnected) return;
 		const cover = coverReference.current;
 		if (cover !== null && cover !== held.cover && cover.takeKeys()) return;
@@ -422,14 +423,14 @@ export function useWorkbenchFocusRouting({
 		const countInteraction = (event: Event): void => {
 			interactionSequenceReference.current += 1;
 			pendingFocusReference.current = null;
-			// A key only ends what a press in a Tab row left to give back.
+			// A key only ends what a press in a Tab row or on the rail left to give back.
 			if (event.type === 'keydown' && heldThroughRowReference.current === null) return;
 			// What is pressed or typed in a menu or dialog belongs to the press that opened it, as does an
 			// Escape more than its menus took, pressed before the last of them has given the keys back.
 			if (hasWorkbenchExclusiveFocusSurface(document)) return;
 			if (event instanceof KeyboardEvent && event.key === 'Escape') return;
 			const holder =
-				event.type === 'pointerdown' && isWorkbenchTabRowTarget(event.target)
+				event.type === 'pointerdown' && isWorkbenchControlRowTarget(event.target)
 					? contentHolder()
 					: null;
 			heldThroughRowReference.current =

@@ -582,7 +582,6 @@ export interface WorkbenchView {
 	readonly update: WorkbenchClientUpdateView | undefined;
 	/** The question an Update asks before a Terminal Host replacement restarts every terminal. */
 	readonly hostReplacement: WorkbenchHostReplacementView | null;
-	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
 	readonly sidebarFocusRequest: number;
 	/** Adds the File Bar or the file overlay to the region cycle while it shows. */
@@ -2444,7 +2443,6 @@ export function useWorkbench({
 		shortcuts: onShortcuts === undefined ? undefined : openShortcuts,
 		update,
 		hostReplacement,
-		settingsShortcutId: WORKBENCH_SHORTCUTS.settings.id,
 		settingsShortcutLabel: visibleShortcutLabel(
 			formatWorkbenchShortcut('settings', shortcutPlatform, shortcutBindings),
 		),

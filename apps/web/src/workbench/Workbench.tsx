@@ -118,6 +118,7 @@ import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
 import { useWorkbenchStarHint } from './hooks/useWorkbenchStarHint';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
+import { useWorkbenchMoreMenu } from './hooks/useWorkbenchMoreMenu';
 import { useWorkbenchSidebarMenu } from './hooks/useWorkbenchSidebarMenu';
 import type {
 	WorkbenchFileBarHost,
@@ -1477,19 +1478,19 @@ export function Workbench({
 	// Every place that names a Workspace or a Project shows the icon chosen for it.
 	const navigationIconChoices = useWorkbenchNavigationIconChoices(view.authority.navigationIcons);
 	const { openShown: openShownProcessesPage } = processesPages;
-	const openProcessesPageFromRail = useMemoizedFn((source: 'button' | 'keyboard') => {
+	const openProcessesPageFromMenu = useMemoizedFn((source: 'button' | 'keyboard') => {
 		view.closeSurfacesOverContent();
 		openShownProcessesPage?.(source);
 	});
 	const { openShown: openShownUsagePage } = usagePages;
-	const openUsagePageFromRail = useMemoizedFn((source: 'button' | 'keyboard') => {
+	const openUsagePageFromMenu = useMemoizedFn((source: 'button' | 'keyboard') => {
 		view.closeSurfacesOverContent();
 		openShownUsagePage?.(source);
 	});
 	const limits = useWorkbenchLimits({
 		agents: agentObservationSource,
 		machineOf: terminalMachine,
-		onOpenUsage: () => openUsagePageFromRail('button'),
+		onOpenUsage: () => openUsagePageFromMenu('button'),
 		settings: userSettings,
 		storage: layoutStorage,
 		usage: planLimitsAllowed ? authority.usage : undefined,
@@ -1507,6 +1508,26 @@ export function Workbench({
 		sidebarToggleLabel: view.sidebarToggleLabel,
 		toggleSidebar: view.toggleSidebar,
 	});
+	const openRepository = useMemoizedFn(() =>
+		invokeWorkbenchRepositoryStar(actionRuntime, view.actionScope),
+	);
+	const moreMenu = useWorkbenchMoreMenu({
+		afterMenu: view.afterMenu,
+		openExternal,
+		openProcessesPage: openShownProcessesPage === undefined ? undefined : openProcessesPageFromMenu,
+		openReleaseNotes: onShowReleaseNotes,
+		openRepository,
+		openSettings: view.settings,
+		openShortcuts: view.shortcuts,
+		openUsagePage: openShownUsagePage === undefined ? undefined : openUsagePageFromMenu,
+		pagesAvailable: activeLocation.kind === 'workspace',
+		processesPageShortcutLabel: shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage),
+		settingsLabel: view.settingsLabel,
+		settingsShortcutLabel: view.settingsShortcutLabel,
+		shortcutsShortcutLabel: shortcutLabelForAction(WORKBENCH_ACTION_IDS.openShortcuts),
+		update: view.update,
+		usagePageShortcutLabel: shortcutLabelForAction(WORKBENCH_ACTION_IDS.openUsagePage),
+	});
 	const rail = (
 		<WorkbenchRail
 			activateWorkspace={view.activateWorkspace}
@@ -1515,20 +1536,16 @@ export function Workbench({
 			limits={limits}
 			machineMarks={machineMarks}
 			messages={view.projectNavigationMessages}
+			moreMenu={moreMenu}
 			navigationIcons={view.authority.navigationIcons}
 			newWorkspaceLabel={view.newWorkspaceLabel}
 			newWorkspaceShortcutId={view.newWorkspaceShortcutId}
 			newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
-			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
 			onSearch={view.search}
-			onSettings={view.settings}
 			onShowReleaseNotes={onShowReleaseNotes}
-			onUsagePage={openShownUsagePage === undefined ? undefined : openUsagePageFromRail}
 			onVersionTold={settleVersionTold}
-			pagesAvailable={activeLocation.kind === 'workspace'}
-			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
 			projectAgents={agentPresentation.projectAgents}
 			projectWorkspaceState={view.projectWorkspaceState}
 			removeProject={view.removeProject}
@@ -1536,14 +1553,10 @@ export function Workbench({
 			searchLabel={view.searchLabel}
 			searchShortcutId={view.searchShortcutId}
 			searchShortcutLabel={view.searchShortcutLabel}
-			settingsLabel={view.settingsLabel}
-			settingsShortcutId={view.settingsShortcutId}
-			settingsShortcutLabel={view.settingsShortcutLabel}
 			sidebarMenu={sidebarMenu}
 			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 			update={view.update}
 			updatedVersion={signedVersion}
-			usagePageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openUsagePage)}
 			workspaceLocationSource={workspaceLocationSource}
 			worktreeCommands={view.worktreeCommands}
 		/>

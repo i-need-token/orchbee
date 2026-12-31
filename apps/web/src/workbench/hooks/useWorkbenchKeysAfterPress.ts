@@ -26,6 +26,14 @@ function keysNowhere(ownerDocument: Document): boolean {
 }
 
 /**
+ * Whether `control` shows a menu of its own. It opens as the press begins and takes the keys a moment
+ * later; taken back in between, they would close it.
+ */
+function showsMenu(control: Element): boolean {
+	return control.closest('[aria-haspopup="menu"][aria-expanded="true"]') !== null;
+}
+
+/**
  * Keeps the keys with what the person works in while the mouse presses something that has no use for
  * them. The browser moves them to a pressed control, or nowhere from a blank part of the window, and
  * what is typed next would be lost. So as the press ends, a Tab its Area shows already and the blank
@@ -81,7 +89,8 @@ export function useWorkbenchKeysAfterPress(
 				activeElement.closest('button') !== null;
 			const onFrame =
 				onButton &&
-				(resolveWorkbenchFocusRegionFromTarget(activeElement) === null ||
+				((resolveWorkbenchFocusRegionFromTarget(activeElement) === null &&
+					!showsMenu(activeElement)) ||
 					(isWorkbenchTabRowTarget(activeElement) &&
 						!hasWorkbenchExclusiveFocusSurface(ownerDocument)));
 			if (!onFrame && !keysNowhere(ownerDocument)) return;

@@ -243,6 +243,9 @@
 .ob-product-icon[data-icon='git-stash-pop']::before {
 	mask-image: url('./product-icon/icons/git-stash-pop.svg');
 }
+.ob-product-icon[data-icon='github']::before {
+	mask-image: url('./product-icon/icons/github.svg');
+}
 .ob-product-icon[data-icon='globe']::before {
 	mask-image: url('./product-icon/icons/globe.svg');
 }
@@ -488,6 +491,9 @@
 }
 .ob-product-icon[data-icon='worktree']::before {
 	mask-image: url('./product-icon/icons/worktree.svg');
+}
+.ob-product-icon[data-icon='x']::before {
+	mask-image: url('./product-icon/icons/x.svg');
 }
 .ob-product-icon[data-icon='zoom-in']::before {
 	mask-image: url('./product-icon/icons/zoom-in.svg');

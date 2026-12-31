@@ -33,6 +33,10 @@
 			"kind": "improved"
 		},
 		{
+			"id": "gear-menu",
+			"kind": "improved"
+		},
+		{
 			"id": "settings-file-editor",
 			"kind": "improved"
 		},

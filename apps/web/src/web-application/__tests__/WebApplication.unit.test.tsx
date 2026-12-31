@@ -90,6 +90,25 @@ function updateBesideWork(container: HTMLElement): HTMLButtonElement | null {
 	return container.querySelector('[data-slot="workbench-sidebar-update"] button');
 }
 
+/** The gear at the rail's foot. */
+function gear(container: HTMLElement): HTMLButtonElement | null {
+	return container.querySelector('[data-slot="workbench-rail-settings"]');
+}
+
+async function openSettings(container: HTMLElement): Promise<void> {
+	await React.act(async () => {
+		gear(container)?.dispatchEvent(
+			new KeyboardEvent('keydown', {
+				bubbles: true,
+				cancelable: true,
+				code: 'Comma',
+				ctrlKey: true,
+				key: ',',
+			}),
+		);
+	});
+}
+
 /** What mounting needs and jsdom lacks. */
 function stubBrowserLayout(): void {
 	class TestResizeObserver {
@@ -292,9 +311,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 		expect(updateBesideWork(container)).toBeNull();
 
 		// Open Settings -> About while no update is offered.
-		await React.act(async () =>
-			container.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')?.click(),
-		);
+		await openSettings(container);
 		await React.act(async () =>
 			container.querySelector<HTMLButtonElement>("button[data-settings-category='about']")?.click(),
 		);
@@ -488,11 +505,7 @@ describe('WebApplication update wiring and refusals', () => {
 				container.querySelector('[data-slot="workbench-status-notice"] span')?.textContent,
 			).toBe(EXPECTED_UPDATE_FAILED[locale]);
 
-			await React.act(async () =>
-				container
-					.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')
-					?.click(),
-			);
+			await openSettings(container);
 			await React.act(async () =>
 				container.querySelector<HTMLButtonElement>('[data-settings-category="about"]')?.click(),
 			);
@@ -540,11 +553,7 @@ describe('WebApplication update wiring and refusals', () => {
 
 			// Restore the offer so About mounts its Update button, then drop the offer before clicking it.
 			updatePort.setOfferSilently('0.3.0');
-			await React.act(async () =>
-				container
-					.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')
-					?.click(),
-			);
+			await openSettings(container);
 			await React.act(async () =>
 				container.querySelector<HTMLButtonElement>('[data-settings-category="about"]')?.click(),
 			);
@@ -572,9 +581,7 @@ describe('WebApplication update wiring and refusals', () => {
 			container.querySelector('[data-client-update]');
 		const offer: WorkbenchUpdateOffer = { kind: 'client', version: '0.3.0' };
 		await React.act(async () => updatePort.show(offer, null));
-		await React.act(async () =>
-			container.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')?.click(),
-		);
+		await openSettings(container);
 		await React.act(async () =>
 			container.querySelector<HTMLButtonElement>('[data-settings-category="about"]')?.click(),
 		);
@@ -600,27 +607,23 @@ describe('WebApplication update wiring and refusals', () => {
 		expect(updatePort.request.mock.calls).toEqual([['0.3.0'], ['0.3.0']]);
 	});
 
-	it('leads to a version nothing has downloaded only by Settings and About, whose Update asks for it', async () => {
+	it('leads to a version nothing has downloaded only by the gear, whose menu asks for it', async () => {
 		const updatePort = createFakeClientUpdate(null);
 		const { container } = await mountWebApplication({
 			clientBuild: { distribution: 'release', system: 'windows', version: '0.2.0' },
 			clientUpdate: updatePort.clientUpdate,
 			locale: 'en-US',
 		});
-		const settings = (): HTMLButtonElement | null =>
-			container.querySelector('[data-slot="workbench-rail-settings"]');
-		const nameBefore = settings()?.getAttribute('aria-label');
+		const nameBefore = gear(container)?.getAttribute('aria-label');
 		await React.act(async () => updatePort.show({ kind: 'available', version: '0.3.0' }, null));
 		expect(updateBesideWork(container)).toBeNull();
-		expect(settings()?.getAttribute('aria-label')).not.toBe(nameBefore);
+		expect(gear(container)?.getAttribute('aria-label')).not.toBe(nameBefore);
 
-		await React.act(async () => settings()?.click());
-		const about = container.querySelector<HTMLButtonElement>('[data-settings-category="about"]');
-		expect(about?.getAttribute('aria-label')).not.toBeNull();
-		await React.act(async () => about?.click());
-		await React.act(async () =>
-			container.querySelector<HTMLButtonElement>('[data-client-update]')?.click(),
+		await React.act(async () => gear(container)?.click());
+		const row = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+			({ textContent }) => textContent.includes('0.3.0'),
 		);
-		expect(updatePort.request.mock.calls).toEqual([['0.3.0']]);
+		await React.act(async () => row?.click());
+		await vi.waitFor(() => expect(updatePort.request.mock.calls).toEqual([['0.3.0']]));
 	});
 });

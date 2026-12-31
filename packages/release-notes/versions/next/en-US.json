@@ -31,6 +31,10 @@
 		"title": "Updates that are easier to notice",
 		"text": "A new version says so in words at the foot of the Sidebar. Point at it to read everything it changes; Settings lists the changes of the version you run."
 	},
+	"gear-menu": {
+		"title": "The gear opens a menu",
+		"text": "The gear at the foot of the narrow bar now opens a menu: Usage, Ports & Processes, Orchbee on GitHub and X, what's new, keyboard shortcuts and Settings. That leaves the bar to your Projects. The key for Settings still opens it at once."
+	},
 	"settings-file-editor": {
 		"title": "The settings file opens in Orchbee",
 		"text": "`config.toml` opens in Orchbee's own editor, at the line with the mistake if there is one."

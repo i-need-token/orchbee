@@ -96,7 +96,7 @@ describe('useWebApplication', () => {
 		const settingsAction = requiredElement<HTMLButtonElement>(
 			container.querySelector("[data-slot='workbench-rail-settings']"),
 		);
-		await act(async () => settingsAction.click());
+		await act(async () => settingsAction.dispatchEvent(appleCommand('Comma')));
 		const settingsInput = await vi.waitFor(() =>
 			requiredElement<HTMLInputElement>(
 				container.querySelector("input[aria-label='Search settings']"),
@@ -180,7 +180,7 @@ describe('useWebApplication', () => {
 			container.querySelector("[data-test-terminal-surface='true']"),
 		);
 		settingsAction.focus();
-		await act(async () => settingsAction.click());
+		await act(async () => settingsAction.dispatchEvent(appleCommand('Comma')));
 		await vi.waitFor(() => expect(terminalSettingsController.getSnapshot().open).toBe(true));
 
 		const workbench = requiredElement<HTMLElement>(

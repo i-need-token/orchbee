@@ -1,18 +1,12 @@
-import { useMemoizedFn } from '@orchbee/foundation/react';
-import {
-	processesPageMessages,
-	usagePageMessages,
-	useOrchbeeIntl,
-	workbenchMessages,
-} from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { NavigationIcon } from '../../../navigation-icon';
 import { offersRecentsScope, type WorkbenchSidebarScope } from '../../../project-workspace';
-import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
 import type { WorkbenchLimitsView } from '../../types/workbench-limits';
 import type { WorkbenchUpdatedVersion } from '../../types/workbench-updated-version';
@@ -37,46 +31,31 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly limits: WorkbenchLimitsView | undefined;
 	/** Whether the Sidebar's list shows; absent where it fills the window and no tile hides it. */
 	readonly listOpen: boolean | undefined;
+	/** The menu of the gear at the foot; empty where the host has nothing for it. */
+	readonly moreMenu: readonly WorkbenchActionMenuEntry[];
 	readonly newWorkspaceLabel: string;
 	readonly newWorkspaceShortcutId: string;
 	readonly newWorkspaceShortcutLabel: string | undefined;
-	/** Opens Ports & Processes; absent where the Session lists none. */
-	readonly onProcessesPage: ((source: 'button' | 'keyboard') => void) | undefined;
 	/**
 	 * A press on the mark or a tile: shows the Sidebar's list of what it stands for, or hides the list
 	 * that shows it already.
 	 */
 	readonly onScope: (scope: WorkbenchSidebarScope) => void;
 	readonly onSearch: (returnFocus: HTMLElement) => void;
-	readonly onSettings: (() => void) | undefined;
 	/** Opens the page of what the version changed; absent where the host has none. */
 	readonly onShowReleaseNotes: (() => void) | undefined;
-	/** Opens the usage page; absent where the Session has none. */
-	readonly onUsagePage: ((source: 'button' | 'keyboard') => void) | undefined;
 	/** The person has looked at what `updatedVersion` changed, or closed that. */
 	readonly onVersionTold: () => void;
-	/** False while the window shows no Workspace to open a page in. */
-	readonly pagesAvailable: boolean;
-	readonly processesPageShortcutLabel: string | undefined;
 	/** The Agents of each Project, and under null of the Workspaces in none. */
 	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	readonly renameProject: (projectId: string, name: string) => void;
 	readonly searchLabel: string;
 	readonly searchShortcutId: string;
 	readonly searchShortcutLabel: string | undefined;
-	readonly settingsLabel: string;
-	readonly settingsShortcutId: string;
-	readonly settingsShortcutLabel: string | undefined;
-	/** Update's sign, or the mark on Settings that a newer version is out; absent while neither shows. */
+	/** Update's sign, or the mark on the gear that a newer version is out; absent while neither shows. */
 	readonly update: WorkbenchClientUpdateView | undefined;
 	/** The version that installed itself as Orchbee opened, until the person has looked at it. */
 	readonly updatedVersion: WorkbenchUpdatedVersion | undefined;
-	readonly usagePageShortcutLabel: string | undefined;
-}
-
-/** What pressed a door: a key press on a button comes as a click without a count. */
-function pressedBy(event: React.MouseEvent): 'button' | 'keyboard' {
-	return event.detail === 0 ? 'keyboard' : 'button';
 }
 
 /** A right click asks for a menu alone, so the keys stay with what has them and return there. */
@@ -116,9 +95,9 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
  * product's mark, which has the list show every Workspace, New Workspace and Search, a tile for each
  * Project, which has the list show that one, after them one for the Workspaces in no Project where
  * there are others, and at the foot what belongs to no Workspace: the limits of the person's
- * accounts, a ring for each, and below them the doors. Above the doors there stands
- * Update's sign while a newer version waits for the person and the Sidebar, whose foot says so in
- * words, is hidden; in its place the one that says a version installed itself.
+ * accounts, a ring for each, and below them the gear, whose menu leads to everything else. Above the
+ * gear there stands Update's sign while a newer version waits for the person and the Sidebar, whose
+ * foot says so in words, is hidden; in its place the one that says a version installed itself.
  * The raised tile, whose list shows, hides it, so each tile is its own way back. Its tiles switch what
  * the list shows, never what the window does. A Project's has the menu of its heading in the list,
  * and everything else the list's own.
@@ -131,19 +110,15 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	listOpen,
 	machineMarks,
 	messages,
+	moreMenu,
 	navigationIcons,
 	newWorkspaceLabel,
 	newWorkspaceShortcutId,
 	newWorkspaceShortcutLabel,
-	onProcessesPage,
 	onScope,
 	onSearch,
-	onSettings,
 	onShowReleaseNotes,
-	onUsagePage,
 	onVersionTold,
-	pagesAvailable,
-	processesPageShortcutLabel,
 	projectAgents,
 	projectWorkspaceState,
 	removeProject,
@@ -151,14 +126,10 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	searchLabel,
 	searchShortcutId,
 	searchShortcutLabel,
-	settingsLabel,
-	settingsShortcutId,
-	settingsShortcutLabel,
 	sidebarMenu,
 	subscribeNavigation,
 	update,
 	updatedVersion,
-	usagePageShortcutLabel,
 	workspaceLocationSource,
 	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
@@ -196,12 +167,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 			?.querySelector('[aria-pressed="true"]')
 			?.scrollIntoView({ block: 'nearest' });
 	}, [sidebarScope]);
-	const pressProcessesPage = useMemoizedFn((event: React.MouseEvent) =>
-		onProcessesPage?.(pressedBy(event)),
-	);
-	const pressUsagePage = useMemoizedFn((event: React.MouseEvent) =>
-		onUsagePage?.(pressedBy(event)),
-	);
+	const more = intl.formatMessage(workbenchMessages.railMore);
 	return (
 		<>
 			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
@@ -311,39 +277,15 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 								onTold={onVersionTold}
 							/>
 						)}
-						{onProcessesPage === undefined ? null : (
-							<RailDoor
-								icon='plug'
-								label={intl.formatMessage(processesPageMessages.openPage)}
-								onPress={pagesAvailable ? pressProcessesPage : undefined}
-								shortcutId={WORKBENCH_ACTION_IDS.openProcessesPage}
-								shortcutLabel={processesPageShortcutLabel}
-								slot='workbench-rail-processes'
-							/>
-						)}
-						{onUsagePage === undefined ? null : (
-							<RailDoor
-								icon='graph'
-								label={intl.formatMessage(usagePageMessages.openPage)}
-								onPress={pagesAvailable ? pressUsagePage : undefined}
-								shortcutId={WORKBENCH_ACTION_IDS.openUsagePage}
-								shortcutLabel={usagePageShortcutLabel}
-								slot='workbench-rail-usage'
-							/>
-						)}
 						<RailDoor
 							icon='settings'
 							label={
 								update?.shows === 'mark'
-									? intl.formatMessage(workbenchMessages.updateNewVersionAt, {
-											place: settingsLabel,
-										})
-									: settingsLabel
+									? intl.formatMessage(workbenchMessages.updateNewVersionAt, { place: more })
+									: more
 							}
 							marked={update?.shows === 'mark'}
-							onPress={onSettings}
-							shortcutId={settingsShortcutId}
-							shortcutLabel={settingsShortcutLabel}
+							menu={moreMenu.length === 0 ? undefined : moreMenu}
 							slot='workbench-rail-settings'
 						/>
 					</div>

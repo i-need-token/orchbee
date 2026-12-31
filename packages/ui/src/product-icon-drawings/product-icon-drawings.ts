@@ -66,6 +66,7 @@ import gitRevert from '../product-icon/icons/git-revert.svg?raw';
 import gitStash from '../product-icon/icons/git-stash.svg?raw';
 import gitStashApply from '../product-icon/icons/git-stash-apply.svg?raw';
 import gitStashPop from '../product-icon/icons/git-stash-pop.svg?raw';
+import github from '../product-icon/icons/github.svg?raw';
 import globe from '../product-icon/icons/globe.svg?raw';
 import goToFile from '../product-icon/icons/go-to-file.svg?raw';
 import goToSearch from '../product-icon/icons/go-to-search.svg?raw';
@@ -148,6 +149,7 @@ import whitespace from '../product-icon/icons/whitespace.svg?raw';
 import wholeWord from '../product-icon/icons/whole-word.svg?raw';
 import wordWrap from '../product-icon/icons/word-wrap.svg?raw';
 import worktree from '../product-icon/icons/worktree.svg?raw';
+import x from '../product-icon/icons/x.svg?raw';
 import zoomIn from '../product-icon/icons/zoom-in.svg?raw';
 import zoomOut from '../product-icon/icons/zoom-out.svg?raw';
 import type { ProductIconName } from '../product-icon';
@@ -225,6 +227,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'git-stash': gitStash,
 	'git-stash-apply': gitStashApply,
 	'git-stash-pop': gitStashPop,
+	github,
 	globe,
 	'go-to-file': goToFile,
 	'go-to-search': goToSearch,
@@ -307,6 +310,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'whole-word': wholeWord,
 	'word-wrap': wordWrap,
 	worktree,
+	x,
 	'zoom-in': zoomIn,
 	'zoom-out': zoomOut,
 };

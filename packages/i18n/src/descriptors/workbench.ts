@@ -2146,6 +2146,29 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Accessible name of a tile that marks its most urgent Agent's state. scope is the Project's name, All Workspaces or Workspaces outside Projects, state the state in words, such as Needs attention.",
 	},
+	railMore: {
+		id: 'workbench.rail.more',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.more'],
+		description:
+			"Name and tooltip of the gear at the narrow bar's foot, whose menu holds what belongs to the whole window: Usage, Ports & Processes, links to Orchbee's own pages, and Settings.",
+	},
+	railMoreShortcuts: {
+		id: 'workbench.rail.more.shortcuts',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.more.shortcuts'],
+		description: "Row of the gear's menu that opens the list of keyboard shortcuts in Settings.",
+	},
+	railMoreWhatsNew: {
+		id: 'workbench.rail.more.whatsNew',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.more.whatsNew'],
+		description:
+			"Row of the gear's menu that opens the page of what the running version added, improved and fixed.",
+	},
+	railMoreX: {
+		id: 'workbench.rail.more.x',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.more.x'],
+		description:
+			"Row of the gear's menu that opens Orchbee's account on the social network X in the browser. The former name in brackets tells it from a close button. Both names stay as they are.",
+	},
 	productName: {
 		id: 'workbench.sidebar.productName',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.productName'],

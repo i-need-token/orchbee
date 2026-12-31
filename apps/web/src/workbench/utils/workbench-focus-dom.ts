@@ -58,6 +58,17 @@ export function isWorkbenchTabRowTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether `target` is among controls that have no use for the keys themselves, in a Tab row or on the
+ * rail, so that a menu which a press there opened gives them back to what the person works in.
+ */
+export function isWorkbenchControlRowTarget(target: EventTarget | null): boolean {
+	return (
+		isWorkbenchTabRowTarget(target) ||
+		(target instanceof Element && target.closest('[data-slot="workbench-rail"]') !== null)
+	);
+}
+
+/**
  * The Area of Tabs whose Tab row holds `target`, docked or floating, and the Tab it stands on; null
  * on the row's other controls, such as a group's name or the New Tab button.
  */

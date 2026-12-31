@@ -71,6 +71,7 @@ export type ProductIconName =
 	| 'git-stash'
 	| 'git-stash-apply'
 	| 'git-stash-pop'
+	| 'github'
 	| 'globe'
 	| 'go-to-file'
 	| 'go-to-search'
@@ -153,6 +154,7 @@ export type ProductIconName =
 	| 'whole-word'
 	| 'word-wrap'
 	| 'worktree'
+	| 'x'
 	| 'zoom-in'
 	| 'zoom-out';
 
