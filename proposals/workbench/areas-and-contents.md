@@ -326,7 +326,7 @@ These rules ship with [slice 3](#slices).
   presses do not reach the page; `Tab` / `Shift+Tab` move among interactive elements, Enter picks,
   `Esc` leaves. A pick offers "Send to…" listing the Workspace's Agents, most recent first, and Copy
   Reference. Sending inserts a reference into the Agent's input without Enter, such as
-  `[content:0x6 · localhost:5173/login @devbox · admin · e12] button "Sign in" (main > form > button)`,
+  `button “Sign in” on localhost:5173/login @devbox · admin (main > form > button) [content:0x6 e12]`,
   after checking the Agent is still at its input; otherwise it offers Copy Reference and never types
   into a shell. Element text is one line of at most 80 characters with control characters,
   newlines and escapes removed, without sensitive input values, and URLs lose their query and

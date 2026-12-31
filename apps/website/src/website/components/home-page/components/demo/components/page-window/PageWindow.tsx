@@ -42,7 +42,7 @@ import { OrdersPage } from './components/orders-page/OrdersPage';
 // Titles, the page and the terminal's contents are English in every page language.
 const FOLDER = '~/code/shop-worktrees/new-orders-page';
 const TITLE = 'New orders page';
-const REFERENCE = '[content:0x6 · localhost:5173/orders · e12] region “Revenue” (main > section)';
+const REFERENCE = 'region “Revenue” on localhost:5173/orders (main > section) [content:0x6 e12]';
 const WISH = ' one bar per day';
 
 /** The story of the third demo. */
