@@ -116,7 +116,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		rovingFocusKey,
 		addTab,
 		onBlankDoubleClick,
-		newTabMenuAvailable,
+		openNewTabMenu,
 		newTabMenuButtonShown,
 		finishHorizontalDragSettle,
 		paintedHorizontalBounds,
@@ -127,11 +127,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 	const newTabMenuOpen = menu?.kind === 'new-tab';
 	// A press on the menu button while its menu is open closes the menu, so its click opens nothing.
 	const newTabMenuOpenAtPress = useRef(false);
-	const openNewTabMenu = (event: MouseEvent<HTMLButtonElement>) => {
-		if (newTabCreationEnabled && newTabMenuAvailable) {
-			setMenu({ kind: 'new-tab', x: event.clientX, y: event.clientY });
-		}
-	};
 	// Stable handlers keep a memoized Tab button from rendering again for every strip render.
 	const closeTabFromButton = useMemoizedFn(
 		(event: MouseEvent, id: string, source: TabCloseSource) => {

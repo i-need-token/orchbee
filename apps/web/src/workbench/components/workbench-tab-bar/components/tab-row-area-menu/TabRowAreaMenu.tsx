@@ -53,6 +53,10 @@ export function TabRowAreaMenu({
 			...area,
 		];
 	};
+	const onOpenChange = (next: boolean) => {
+		if (next) for (const section of newTabSections ?? []) section.onMenuOpen?.();
+		setOpen(next);
+	};
 	const restore = intl.formatMessage(workbenchMessages.areasRestore);
 	const more = intl.formatMessage(workbenchMessages.areasMenu);
 	return (
@@ -78,7 +82,7 @@ export function TabRowAreaMenu({
 			)}
 			{/* The button names itself under the pointer, except while its menu stands there. */}
 			<Tooltip disabled={open}>
-				<DropdownMenu onOpenChange={setOpen} open={open}>
+				<DropdownMenu onOpenChange={onOpenChange} open={open}>
 					<DropdownMenuTrigger
 						render={
 							<TooltipTrigger

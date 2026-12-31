@@ -26,6 +26,7 @@ import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNot
 import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
 import type { PanelConversationHeading } from '../../../../../../model/PanelConversationHeading';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import { usePanelMenuView } from '../../hooks/usePanelMenuView';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
@@ -167,8 +168,11 @@ export function WorkbenchPanelHeader({
 	// the menu has gone, whose last keys would otherwise close it.
 	const menuButton = React.useRef<HTMLButtonElement>(null);
 	const listAfterMenu = React.useRef(false);
+	const menuView = usePanelMenuView(panel.id, view);
 	const menuOpens = (open: boolean): void => {
-		if (open) listAfterMenu.current = false;
+		if (!open) return;
+		listAfterMenu.current = false;
+		if (shown.kind === 'terminal') menuView.menuOpens();
 	};
 	const menuClosed = (open: boolean): void => {
 		if (open || !listAfterMenu.current) return;
@@ -219,7 +223,7 @@ export function WorkbenchPanelHeader({
 		split: (direction) => {
 			keysAfterMenu.current = view.splitPanel(panel.id, direction, 'menu') === null ? null : 'kept';
 		},
-		view,
+		view: menuView.view,
 	});
 	const menuEntries =
 		heading === null

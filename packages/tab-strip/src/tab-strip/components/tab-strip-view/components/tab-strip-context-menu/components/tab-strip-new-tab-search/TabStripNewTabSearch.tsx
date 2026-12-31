@@ -13,7 +13,10 @@ interface TabStripNewTabSearchProps {
 	readonly onChoose: (choice: TabStripNewTabChoice) => void;
 }
 
-/** A submenu's choices under a search field, matched by name among those it opened with. */
+/**
+ * A submenu's choices under a search field, matched by name: those it opened with, then any that came
+ * since, such as an Agent that a lookup found, so that no row moves under the pointer.
+ */
 export function TabStripNewTabSearch({
 	choices,
 	messages: hostMessages,
@@ -24,7 +27,10 @@ export function TabStripNewTabSearch({
 	const [opened] = useState(choices);
 	const [query, setQuery] = useState('');
 	const needle = query.trim().toLocaleLowerCase();
-	const matches = opened.filter((choice) => choice.label.toLocaleLowerCase().includes(needle));
+	const later = choices.filter(({ id }) => !opened.some((choice) => choice.id === id));
+	const matches = [...opened, ...later].filter((choice) =>
+		choice.label.toLocaleLowerCase().includes(needle),
+	);
 	return (
 		<MenuSearch
 			emptyLabel={matches.length > 0 ? undefined : messages.newTabMenuNoMatch}

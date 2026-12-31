@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
 import { ActionRuntime, defineAction, noActionInput } from '@orchbee/actions';
-import { OrchbeeI18nProvider } from '@orchbee/i18n';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { OrchbeeI18nProvider, useOrchbeeIntl } from '@orchbee/i18n';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import { TERMINAL_ACTION_IDS } from '../../../../../../../../../actions/terminal-action-contracts';
+import { newTabCatalog } from '../../../../../../../../../utils/new-tab-menu';
 import type { WorkbenchTerminalSurfaceProps } from '../../../../../../../../../types/workbench-terminal-surface';
 import type { TerminalPresentation } from '../../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../../types/panel-workspace-view';
@@ -116,9 +117,65 @@ function createView(actionRuntime: ActionRuntime): WorkbenchPanelWorkspaceView {
 	} as unknown as WorkbenchPanelWorkspaceView;
 }
 
+/** The terminal of a Panel whose menus can start `agents`, as the Workbench offers them. */
+function ViewportWithAgents({
+	actionRuntime,
+	agents,
+	lookForAgents,
+}: {
+	readonly actionRuntime: ActionRuntime;
+	readonly agents: readonly string[];
+	readonly lookForAgents: (opened: 'list' | 'panel-menu') => void;
+}): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const [view] = React.useState(() => createView(actionRuntime));
+	const catalog =
+		agents.length === 0
+			? undefined
+			: newTabCatalog(
+					[
+						{
+							choices: agents.map((label) => ({
+								icon: 'agent',
+								id: label,
+								label,
+								select: () => undefined,
+							})),
+							id: 'agents',
+						},
+					],
+					intl,
+				);
+	return (
+		<WorkbenchTerminalViewport
+			displayed
+			layer={layer}
+			layoutSettled
+			panelId='panel-1'
+			terminal={terminal}
+			terminalAutoFocusAllowed
+			terminalFocusRequest={null}
+			terminalRole='primary'
+			terminalSurface={TestTerminalSurface}
+			view={{
+				...view,
+				childTerminalCreation: () => ({ catalog, create: () => undefined, lookForAgents }),
+				messages: {
+					...view.messages,
+					newChildTerminal: 'New child terminal',
+					startAgentInTerminal: 'Start Agent in this terminal',
+				},
+				presentationAgentStatuses: new Map(),
+				terminalAgentStart: () => catalog,
+			}}
+		/>
+	);
+}
+
 afterEach(() => {
 	cleanup();
 	clearTerminal.mockReset();
+	vi.unstubAllGlobals();
 });
 
 describe('WorkbenchTerminalViewport', () => {
@@ -294,6 +351,64 @@ describe('WorkbenchTerminalViewport', () => {
 
 		await waitFor(() => expect(input.ownerDocument.activeElement).toBe(input));
 		expect(clearTerminal).toHaveBeenCalledOnce();
+		rendered.unmount();
+		actionRuntime.dispose();
+	});
+
+	it('moves no row of its open menu as an Agent is found, and lists the new one last', async () => {
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				disconnect() {}
+				observe() {}
+			},
+		);
+		const actionRuntime = new ActionRuntime();
+		const lookForAgents = vi.fn<(opened: 'list' | 'panel-menu') => void>();
+		const viewport = (agents: readonly string[]) => (
+			<OrchbeeI18nProvider locale='en-US'>
+				<ViewportWithAgents
+					actionRuntime={actionRuntime}
+					agents={agents}
+					lookForAgents={lookForAgents}
+				/>
+			</OrchbeeI18nProvider>
+		);
+		const names = (menu: HTMLElement) =>
+			within(menu)
+				.getAllByRole('menuitem')
+				.map((item) => item.textContent);
+		const openMenu = async () => {
+			fireEvent.contextMenu(screen.getByRole('textbox', { name: 'Terminal input' }), {
+				clientX: 20,
+				clientY: 20,
+			});
+			return screen.findByRole('menu');
+		};
+		const rendered = render(viewport([]));
+		const menu = await openMenu();
+		const before = names(menu);
+		expect(before).toContain('New child terminal');
+		expect(before).not.toContain('Start Agent in this terminal');
+		// The first Agent ever would put a row above New child terminal, and turn that into a submenu.
+		rendered.rerender(viewport(['Codex']));
+		expect(names(menu)).toEqual(before);
+		fireEvent.click(screen.getByRole('menuitem', { name: 'New child terminal' }));
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+		rendered.rerender(viewport(['Amp', 'Pi']));
+		await openMenu();
+		expect(lookForAgents.mock.calls).toEqual([['panel-menu'], ['panel-menu']]);
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Start Agent in this terminal' }));
+		const list = (await screen.findByRole('menuitem', { name: 'Pi' })).closest<HTMLElement>(
+			'[role="menu"]',
+		);
+		if (list === null) throw new Error('The Agents stand in no menu.');
+		expect(lookForAgents).toHaveBeenLastCalledWith('list');
+		rendered.rerender(viewport(['Amp', 'Codex', 'Pi']));
+		expect(names(list)).toEqual(['Amp', 'Pi', 'Codex']);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'p' } });
+		expect(names(list)).toEqual(['Amp', 'Pi']);
 		rendered.unmount();
 		actionRuntime.dispose();
 	});

@@ -2007,6 +2007,75 @@ describe('TabStrip', () => {
 		expect(selected).toEqual(['codex']);
 	});
 
+	it('asks for new choices as the menu opens and adds a later one after the rows already shown', () => {
+		const model = createModel();
+		const onMenuOpen = vi.fn<() => void>();
+		const strip = (agents: readonly string[]) => (
+			<TabStrip
+				model={model}
+				newTabSections={[
+					{
+						choices: [
+							{ icon: 'terminal', id: 'zsh', label: 'Zsh', select: () => undefined },
+							{ icon: 'terminal', id: 'fish', label: 'Fish', select: () => undefined },
+						],
+						id: 'profiles',
+					},
+					{
+						choices: agents.map((label) => ({
+							icon: 'agent',
+							id: label,
+							label,
+							select: () => undefined,
+						})),
+						id: 'agents',
+						label: 'Agents',
+						onMenuOpen,
+						submenuIcon: 'agent',
+					},
+				]}
+			/>
+		);
+		const { rerender } = render(strip([]));
+		const newTabButton = screen.getByRole('button', { name: 'New tab' });
+		const openMenu = () => fireEvent.contextMenu(newTabButton, { clientX: 1000, clientY: 30 });
+		// A section without choices yet asks too, since its first choice is what the lookup may find.
+		openMenu();
+		expect(onMenuOpen).toHaveBeenCalledOnce();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Fish' }));
+
+		rerender(strip(['Amp', 'Pi']));
+		openMenu();
+		expect(onMenuOpen).toHaveBeenCalledTimes(2);
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Agents' }));
+		const listed = () =>
+			within(screen.getByRole('menu', { name: 'Agents' }))
+				.getAllByRole('menuitem')
+				.map((item) => item.textContent);
+		expect(listed()).toEqual(['Amp', 'Pi']);
+		rerender(strip(['Amp', 'Codex', 'Pi']));
+		expect(listed()).toEqual(['Amp', 'Pi', 'Codex']);
+	});
+
+	it('asks for new choices on a right-click that opens no menu for want of a second one', () => {
+		const onMenuOpen = vi.fn<() => void>();
+		render(
+			<TabStrip
+				model={createModel()}
+				newTabSections={[
+					{
+						choices: [{ icon: 'terminal', id: 'zsh', label: 'Zsh', select: () => undefined }],
+						id: 'profiles',
+					},
+					{ choices: [], id: 'agents', label: 'Agents', onMenuOpen, submenuIcon: 'agent' },
+				]}
+			/>,
+		);
+		fireEvent.contextMenu(screen.getByRole('button', { name: 'New tab' }));
+		expect(screen.queryByRole('menu')).toBeNull();
+		expect(onMenuOpen).toHaveBeenCalledOnce();
+	});
+
 	it('reorders live after the scaled drag threshold and restores on cancel', () => {
 		const model = createModel();
 		const onDraggingChange = vi.fn<() => void>();

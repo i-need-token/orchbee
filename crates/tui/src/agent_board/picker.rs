@@ -632,12 +632,21 @@ impl AgentBoard {
     ) {
         let places = self.places(focus, worktree, elsewhere);
         self.open_with(Picker::new(places));
-        // Each opening asks the composition to have the Server look for installed Agents again;
-        // the new-Tab menu never asks.
+        self.request_catalog_refresh();
+    }
+
+    /// Asks the composition to have the Server look for installed Agents again, as the picker and
+    /// the menus that list Agents do when they open.
+    pub(crate) const fn request_catalog_refresh(&mut self) {
         self.catalog_refresh = true;
     }
 
-    /// Whether an opened picker asked for a new lookup since the last call.
+    /// When the Session's last completed lookup ended, in the Server's Unix milliseconds.
+    pub(crate) fn agents_checked_at(&self) -> Option<u64> {
+        self.start.catalog()?.lookup.checked_at
+    }
+
+    /// Whether something that opened asked for a new lookup since the last call.
     pub(crate) fn take_catalog_refresh(&mut self) -> bool {
         std::mem::replace(&mut self.catalog_refresh, false)
     }

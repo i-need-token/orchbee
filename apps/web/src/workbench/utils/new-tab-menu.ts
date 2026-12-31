@@ -43,6 +43,30 @@ export function newTabCatalog(
 	};
 }
 
+/**
+ * A catalog that a menu opened with, for as long as it is open: what `now` lists more of in the last
+ * group, as an Agent that a lookup found since, joins its end, and no row moves under the pointer.
+ */
+export function withLaterChoices(
+	opened: WorkbenchActionMenuCatalog,
+	now: WorkbenchActionMenuCatalog,
+): WorkbenchActionMenuCatalog {
+	const known = new Set(
+		opened.groups('').flatMap((group) => group.commands.map((command) => command.id)),
+	);
+	return {
+		...opened,
+		groups: (query) => {
+			const groups = opened.groups(query);
+			const last = groups.at(-1);
+			if (last === undefined) return groups;
+			const listed = now.groups(query).find((group) => group.id === last.id)?.commands ?? [];
+			const later = listed.filter((command) => !known.has(command.id));
+			return [...groups.slice(0, -1), { ...last, commands: [...last.commands, ...later] }];
+		},
+	};
+}
+
 /** The New Tab menu's rows as its own button shows them, for a menu that it is a part of. */
 export function newTabMenuEntries(
 	sections: readonly TabStripNewTabSection[],

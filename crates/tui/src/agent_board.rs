@@ -539,6 +539,15 @@ impl AgentBoard {
         self.start.install_catalog(found);
     }
 
+    /// The held catalog once another lookup that found the same ended at `checked_at`.
+    #[cfg(test)]
+    pub(crate) fn finish_lookup_t(&mut self, checked_at: u64) {
+        let mut catalog = self.start.catalog().expect("a catalog is held").clone();
+        catalog.lookup.checked_at = Some(checked_at);
+        self.start
+            .receive_catalog(AgentCatalogEvent::Catalog(catalog));
+    }
+
     #[cfg(test)]
     pub(crate) fn accept_start_without_task_t(&mut self) {
         self.start.accept_without_task();
