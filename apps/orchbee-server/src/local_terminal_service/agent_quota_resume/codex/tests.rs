@@ -122,7 +122,7 @@ fn usable(
     match read(history, line, below)? {
         Composer::Quota { input, .. } => Some(Ok(input)),
         Composer::Unread(reason) => Some(Err(reason)),
-        Composer::Clear => None,
+        Composer::Clear | Composer::Away(_) => None,
     }
 }
 
@@ -150,6 +150,8 @@ fn timed_error_has_to_end_the_transcript_at_a_live_composer() {
                 minute: 23
             },
             input: Input::Empty,
+            // The notice's own rows, the blank one under them and the composer's.
+            rows: Rows { first: 2, end: 6 },
         })
     ));
     // Codex can flush a generated image after the error that ends its turn.
@@ -181,15 +183,66 @@ fn timed_error_has_to_end_the_transcript_at_a_live_composer() {
 }
 
 #[test]
-fn a_transcript_scrolled_away_from_its_end_says_nothing_about_the_latest_entry() {
-    let way_back = [
-        plain("                          ↓ Back to bottom · esc"),
+fn a_transcript_scrolled_away_from_its_end_only_says_how_to_go_back() {
+    let offer = |words: &str| [plain(&format!("{words:^COLUMNS$}")), plain("")];
+    let back = offer("↓ Back to bottom · esc");
+    let scrolled = [notice(), back.to_vec()].concat();
+    let older = [&notice()[..2], &back].concat();
+    // Any row can stand right above the offer: a message's last, or the notice's first.
+    let under_message = [&notice()[..1], &back].concat();
+    let under_notice = [&notice()[..3], &back].concat();
+    let below = hints("");
+    for above in [&scrolled, &older, &under_message, &under_notice] {
+        let rows = Rows {
+            first: above.len() - 2,
+            end: above.len() + 1,
+        };
+        for line in [empty(), draft("fix it")] {
+            assert!(matches!(
+                read(above, &line, &below),
+                Some(Composer::Away(Some(away))) if away == rows
+            ));
+        }
+    }
+    // Esc does something else where Codex offers another key, or in another conversation.
+    let remapped = [&notice()[..], &offer("↓ Back to bottom · ctrl + end")].concat();
+    assert!(read(&remapped, &empty(), &below).is_none());
+    let side = hint("Ask a follow-up question");
+    assert!(read(&scrolled, &side, &below).is_none());
+}
+
+/// The status line and the hint row Codex draws over a scrolled transcript, `right` 48 columns in.
+fn hints(right: &str) -> Vec<TerminalTextRow> {
+    vec![
         plain(""),
-    ];
-    let scrolled = [notice(), way_back.to_vec()].concat();
-    assert!(read(&scrolled, &empty(), &footer()).is_none());
-    let older = [&notice()[..2], &way_back].concat();
-    assert!(read(&older, &empty(), &footer()).is_none());
+        plain("  gpt-6.1-terra medium · ~/project"),
+        plain(&format!("{:48}{right}", "  enter/esc latest · ? shortcuts")),
+    ]
+}
+
+#[test]
+fn esc_is_no_way_back_where_it_changes_the_mode_of_the_vim_keys() {
+    let back = plain(&format!("{:^COLUMNS$}", "↓ Back to bottom · esc"));
+    let scrolled = [notice(), vec![back, plain("")]].concat();
+    let goes_back = |line, right| match read(&scrolled, line, &hints(right)) {
+        Some(Composer::Away(rows)) => rows.is_some(),
+        _ => panic!("{right}"),
+    };
+    let (empty, draft) = (empty(), draft("fix it"));
+    for right in [
+        "INSERT",
+        "REPLACE  ⚠ 3 warnings · f2 to view",
+        "INSERT | Plan mode  ⚠ 3 warnings · f2 to view",
+        // The label had no room, or there is none.
+        "                      ⚠ 4 warnings · f2 to view",
+    ] {
+        assert!(!goes_back(&empty, right), "{right}");
+        assert!(!goes_back(&draft, right), "{right}");
+    }
+    // Normal mode stays, and Enter submits a draft there, but nothing is typed into an empty
+    // composer.
+    assert!(goes_back(&draft, "NORMAL"));
+    assert!(!goes_back(&empty, "NORMAL"));
 }
 
 #[test]
@@ -456,7 +509,7 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     }
 }
 
-use super::super::state::{Run, Screen, Step};
+use super::super::state::{Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
@@ -520,9 +573,33 @@ impl Timeline {
         enabled: bool,
     ) -> Option<SendScreenGate> {
         match self.step(generation, revision, screen, now, enabled) {
-            Step::Send(gate, _) => Some(gate),
-            Step::Quiet | Step::Notice(_) | Step::Unread(_) | Step::Expired(_) => None,
+            Step::Send(Attempt {
+                gate: Gate::Frame(gate),
+                ..
+            }) => Some(gate),
+            _ => None,
         }
+    }
+
+    /// What a sample types while the rows it names stand, and how much longer than the Host's quiet
+    /// time nobody may have acted before that.
+    fn by_rows(&mut self, revision: u64, screen: Screen, now: u64) -> Option<(Keys, Duration)> {
+        match self.step(1, revision, screen, now, true) {
+            Step::Send(Attempt {
+                keys,
+                gate: Gate::Rows { rows: ROWS, age },
+            }) => Some((keys, age)),
+            _ => None,
+        }
+    }
+
+    fn answer(&mut self, keys: Keys, delivery: Delivery, now: u64) -> Step {
+        self.run
+            .answered(keys, delivery, now, self.at(now), self.at(now))
+    }
+
+    fn at(&self, now: u64) -> Instant {
+        self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0)))
     }
 
     fn step(
@@ -541,13 +618,9 @@ impl Timeline {
             revision,
             base_revision: None,
         };
-        self.run.observe(
-            frame,
-            screen,
-            now,
-            self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0))),
-            || enabled,
-        )
+        self.run.sampled(now);
+        self.run
+            .observe(frame, screen, now, self.at(now), || enabled)
     }
 }
 
@@ -562,11 +635,18 @@ fn local_at(day: u16, hour: u16, minute: u16) -> u64 {
     .unwrap()
 }
 
-fn same_time_quota() -> Screen {
+const ROWS: Rows = Rows { first: 3, end: 9 };
+
+fn quota_with(input: Input) -> Screen {
     Screen::Quota {
         retry: retry_time("■ You've hit your usage limit. Try again at 5:00 PM.").unwrap(),
-        input: Input::Empty,
+        input,
+        rows: ROWS,
     }
+}
+
+fn same_time_quota() -> Screen {
+    quota_with(Input::Empty)
 }
 
 #[test]
@@ -582,6 +662,7 @@ fn a_restart_does_not_arm_an_existing_notice() {
         retry: retry_time("■ You've hit your usage limit. Try again at Nov 23rd, 2026 5:00 PM.")
             .unwrap(),
         input: Input::Empty,
+        rows: ROWS,
     };
     let mut timeline = Timeline::new(None);
     assert!(
@@ -615,7 +696,7 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
         .see(3, 6, quota, tomorrow - MINUTE_MS, true)
         .expect("the first deadline has passed");
     assert_eq!(gate.first_revision, 2);
-    timeline.run.finish();
+    timeline.answer(Keys::Prompt, Delivery::Queued, tomorrow - MINUTE_MS);
     assert!(timeline.see(3, 7, quota, tomorrow, true).is_none());
 }
 
@@ -662,7 +743,7 @@ fn resizing_and_switching_off_preserve_the_original_input_floor() {
         (gate.generation.get(), gate.revision, gate.first_revision),
         (3, 21, 11)
     );
-    timeline.run.finish();
+    timeline.answer(Keys::Prompt, Delivery::Queued, due + 1);
     assert!(timeline.see(3, 22, quota, due + 4_000, false).is_none());
     assert!(timeline.see(3, 23, quota, due + 5_000, true).is_none());
 }
@@ -753,13 +834,33 @@ fn a_machine_that_slept_through_the_deadline_resumes_on_waking() {
             .is_none()
     );
     assert!(timeline.see(1, 11, quota, due - MINUTE_MS, true).is_none());
-    let wake = due + 6 * 60 * MINUTE_MS;
-    assert!(timeline.see(1, 11, quota, wake, true).is_some());
-    assert!(
-        timeline
-            .see(1, 12, quota, wake + 5 * MINUTE_MS, true)
-            .is_none()
-    );
+    // It may sleep again before the prompt went in. Awake, it goes on for five minutes.
+    let mut wake = due;
+    for _ in 0..2 {
+        wake += 6 * 60 * MINUTE_MS;
+        assert!(timeline.see(1, 11, quota, wake, true).is_some());
+    }
+    let last = wake + 4 * MINUTE_MS;
+    assert!(timeline.see(1, 12, quota, last, true).is_some());
+    let closed = timeline.step(1, 12, quota, last + MINUTE_MS, true);
+    assert_eq!(closed, Step::End(End::Expired(None), 3));
+}
+
+#[test]
+fn a_notice_hidden_for_hours_on_a_machine_that_is_awake_is_not_answered_later() {
+    let due = local_at(23, 17, 1);
+    let mut timeline = stopped(due);
+    assert!(timeline.see(1, 11, same_time_quota(), due, true).is_some());
+    let busy = Delivery::Retry(Reason::PersonRecent);
+    assert_eq!(timeline.answer(Keys::Prompt, busy, due), Step::Quiet);
+    // A person opens Codex's transcript, which shows neither the notice nor a composer.
+    for second in 1..2 * 60 * 60 {
+        timeline.run.sampled(due + second * 1000);
+    }
+    let later = due + 2 * 60 * MINUTE_MS;
+    let closed = timeline.step(1, 12, same_time_quota(), later, true);
+    let reason = Some(Reason::PersonRecent);
+    assert_eq!(closed, Step::End(End::Expired(reason), 1));
 }
 
 #[test]
@@ -796,69 +897,280 @@ fn safe_retries_outlast_redraws_and_reconnections_but_expire() {
 
 #[test]
 fn a_delivery_failure_is_retryable_only_below_the_input_frontier() {
-    use super::super::{Delivery, WorkerOperationResult, WorkerRequestError, delivery};
+    use super::super::{WorkerOperationResult, WorkerRequestError, delivery};
     use crate::worker_obcn_carrier::{WorkerResponseFailure, WorkerTransportFailure};
     use orchbee_capability_node_protocol::{
         OperationId, SendCleanupStatus, SendProgress, SendRejection, SendScreenState,
         SendUnavailable, TerminalSendOutcome, TerminalSendResult,
     };
 
-    assert!(matches!(
-        delivery(Err(WorkerRequestError::NotDelivered(
-            WorkerTransportFailure::Closed
-        ))),
-        Delivery::Retry(_)
-    ));
-    assert_eq!(
-        delivery(Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
-            WorkerResponseFailure::Disconnected
-        ))),
-        Delivery::Unknown
-    );
+    for by_rows in [false, true] {
+        let closed = WorkerRequestError::NotDelivered(WorkerTransportFailure::Closed);
+        assert!(matches!(delivery(Err(closed), by_rows), Delivery::Retry(_)));
+        let lost =
+            WorkerRequestError::PostDeliveryOutcomeUnknown(WorkerResponseFailure::Disconnected);
+        assert_eq!(delivery(Err(lost), by_rows), Delivery::Unknown);
+    }
     let result = |outcome| {
         Ok(WorkerOperationResult::Send(
             TerminalSendResult::new(OperationId::from_bytes([4; 16]).unwrap(), outcome).unwrap(),
         ))
     };
     assert!(matches!(
-        delivery(result(TerminalSendOutcome::Unavailable {
-            reason: SendUnavailable::HostUnavailable,
-            progress: SendProgress::none(),
-            cleanup: SendCleanupStatus::Confirmed,
-        })),
+        delivery(
+            result(TerminalSendOutcome::Unavailable {
+                reason: SendUnavailable::HostUnavailable,
+                progress: SendProgress::none(),
+                cleanup: SendCleanupStatus::Confirmed,
+            }),
+            false
+        ),
         Delivery::Retry(_),
     ));
-    assert!(matches!(
-        delivery(result(TerminalSendOutcome::Rejected {
-            reason: SendRejection::ScreenRefused(SendScreenState::PersonInput),
+    let refused = |reason, by_rows| {
+        let refusal = TerminalSendOutcome::Rejected {
+            reason,
             progress: SendProgress::none(),
             cleanup: SendCleanupStatus::Confirmed,
-        })),
-        Delivery::Refused(_),
-    ));
+        };
+        delivery(result(refusal), by_rows)
+    };
+    // The gate on rows dates a person's input by time, so there it only says to wait.
+    let person = SendRejection::ScreenRefused(SendScreenState::PersonInput);
+    assert!(matches!(refused(person, false), Delivery::Refused(_)));
+    assert!(matches!(refused(person, true), Delivery::Retry(_)));
+    // Only that gate can be missing where the other one works.
+    let old = SendRejection::HostScreenGateUnsupported;
+    assert!(matches!(refused(old, false), Delivery::Refused(_)));
+    assert_eq!(refused(old, true), Delivery::TooOld);
+}
+
+/// A timeline whose turn stopped at the notice on revision 11 and is due.
+fn stopped(due: u64) -> Timeline {
+    let mut timeline = Timeline::new(None);
+    let turn = due - 2 * MINUTE_MS;
+    assert_eq!(
+        timeline.step(1, 10, Screen::Working, turn, true),
+        Step::Quiet
+    );
+    let notice = timeline.step(1, 11, same_time_quota(), due - MINUTE_MS, true);
+    assert!(matches!(notice, Step::Notice(_)));
+    timeline
+}
+
+/// The same after the prompt went in alone at `due`, since the Host knows of a person's input.
+fn typed_alone(due: u64, delivery: Delivery) -> Timeline {
+    let quota = same_time_quota();
+    let mut timeline = stopped(due);
+    let gate = timeline.see(1, 11, quota, due, true).unwrap();
+    assert_eq!(gate.first_revision, 10);
+    let touched = Delivery::Refused(Reason::PersonInput);
+    assert_eq!(timeline.answer(Keys::Prompt, touched, due), Step::Quiet);
+    assert_eq!(
+        timeline.by_rows(11, quota, due),
+        Some((Keys::PromptAlone, Duration::ZERO))
+    );
+    assert_eq!(
+        timeline.answer(Keys::PromptAlone, delivery, due),
+        Step::Quiet
+    );
+    timeline
+}
+
+#[test]
+fn a_person_who_only_looked_leaves_the_notice_to_be_answered_once() {
+    let due = local_at(23, 17, 1);
+    let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
+    // An answer that was lost may stand for a prompt that was typed.
+    for delivery in [Delivery::Queued, Delivery::Unknown] {
+        let mut timeline = typed_alone(due, delivery);
+        // Codex has yet to draw the prompt, and nothing types it again.
+        for second in 1..=5 {
+            let now = due + second * 1000;
+            assert_eq!(timeline.step(1, 11, empty, now, true), Step::Quiet);
+        }
+        // What a person did before the prompt went in does not hold its Enter back.
+        let now = due + 6000;
+        assert_eq!(
+            timeline.by_rows(12, draft, now),
+            Some((Keys::Enter, Duration::from_secs(6)))
+        );
+        assert_eq!(
+            timeline.answer(Keys::Enter, Delivery::Queued, now),
+            Step::End(End::Queued, 3)
+        );
+        let later = timeline.step(1, 12, draft, now + MINUTE_MS, true);
+        assert_eq!(later, Step::Quiet);
+    }
+}
+
+#[test]
+fn an_enter_comes_well_after_a_slow_host_took_the_prompt() {
+    let due = local_at(23, 17, 1);
+    let (quota, draft) = (same_time_quota(), quota_with(Input::Draft));
+    let mut timeline = stopped(due);
+    assert!(timeline.see(1, 11, quota, due, true).is_some());
+    let touched = Delivery::Refused(Reason::PersonInput);
+    assert_eq!(timeline.answer(Keys::Prompt, touched, due), Step::Quiet);
+    assert!(timeline.by_rows(11, quota, due).is_some());
+    let answered = due + 2000;
+    let typed = timeline.run.answered(
+        Keys::PromptAlone,
+        Delivery::Queued,
+        due,
+        timeline.at(due),
+        timeline.at(answered),
+    );
+    assert_eq!(typed, Step::Quiet);
+    assert_eq!(timeline.by_rows(12, draft, answered + 499), None);
+    // Whoever acted while the Host took its time holds the Enter back.
+    let now = answered + 500;
+    assert_eq!(
+        timeline.by_rows(12, draft, now),
+        Some((Keys::Enter, Duration::from_millis(2500)))
+    );
+}
+
+#[test]
+fn a_prompt_that_ends_in_a_mention_goes_in_past_its_last_word() {
+    use orchbee_capability_node_protocol::SendRecord;
+    for keys in [Keys::Prompt, Keys::PromptAlone] {
+        for prompt in ["continue as said in @notes", "continue with $tidy"] {
+            let records = super::super::records(keys, prompt).unwrap();
+            let Some(SendRecord::Paste { content }) = records.as_slice().first() else {
+                panic!("the prompt is pasted");
+            };
+            let pasted = str::from_utf8(content.as_bytes()).unwrap();
+            assert_eq!(pasted.trim_end(), prompt);
+            assert!(pasted.ends_with(' '), "{pasted}");
+        }
+    }
+}
+
+#[test]
+fn a_typed_prompt_that_a_person_changes_waits_for_them_and_is_reported() {
+    let due = local_at(23, 17, 1);
+    let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
+    let busy = Delivery::Retry(Reason::PersonRecent);
+    let mut timeline = typed_alone(due, Delivery::Queued);
+    let mut now = due;
+    let end = loop {
+        now += SCREEN_GATE_QUIET_MILLISECONDS;
+        match timeline.step(1, now, draft, now, true) {
+            Step::Send(Attempt {
+                keys: Keys::Enter,
+                gate: Gate::Rows { age, .. },
+            }) => {
+                // However long ago the prompt went in, half a minute of quiet will do.
+                assert!(age <= Duration::from_secs(27));
+                assert_eq!(timeline.answer(Keys::Enter, busy, now), Step::Quiet);
+            }
+            step => break step,
+        }
+    };
+    assert_eq!(now, due + 5 * MINUTE_MS);
+    let reason = Some(Reason::PersonRecent);
+    assert!(matches!(end, Step::End(End::Unsubmitted(left), _) if left == reason));
+
+    // Whoever takes the prompt out has decided.
+    let mut timeline = typed_alone(due, Delivery::Queued);
+    let now = due + 1000;
+    assert!(timeline.by_rows(12, draft, now).is_some());
+    assert_eq!(timeline.answer(Keys::Enter, busy, now), Step::Quiet);
+    let removed = timeline.step(1, 13, empty, now + 1000, true);
+    assert_eq!(removed, Step::End(End::Refused(Reason::PromptRemoved), 3));
+    let later = timeline.step(1, 13, empty, now + MINUTE_MS, true);
+    assert_eq!(later, Step::Quiet);
+}
+
+#[test]
+fn a_persons_input_spends_an_old_notice_and_one_at_an_older_host() {
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    let touched = Delivery::Refused(Reason::PersonInput);
+    let spent = End::Refused(Reason::PersonInput);
+    // `codex resume` shows its welcome card first, or the whole conversation at once.
+    for welcome in [false, true] {
+        let start = due - 2 * MINUTE_MS;
+        let mut timeline = Timeline::new(Some(start));
+        if welcome {
+            assert_eq!(timeline.step(1, 9, Screen::Clear, start, true), Step::Quiet);
+        }
+        assert!(timeline.see(1, 10, quota, due - MINUTE_MS, true).is_none());
+        let scrolled = timeline.step(1, 11, Screen::Away(Some(ROWS)), due, true);
+        assert_eq!(scrolled, Step::Quiet);
+        let gate = timeline.see(1, 12, quota, due, true).unwrap();
+        assert_eq!(gate.first_revision, if welcome { 10 } else { 0 });
+        assert_eq!(
+            timeline.answer(Keys::Prompt, touched, due),
+            Step::End(spent, 1)
+        );
+    }
+
+    let mut timeline = typed_alone(due, Delivery::TooOld);
+    assert!(timeline.see(1, 11, quota, due + 1, true).is_some());
+    assert_eq!(
+        timeline.answer(Keys::Prompt, touched, due + 1),
+        Step::End(spent, 3)
+    );
+}
+
+#[test]
+fn a_scrolled_transcript_is_taken_back_to_its_end_once() {
+    let due = local_at(23, 17, 1);
+    let away = Screen::Away(Some(ROWS));
+    let escape = Some((Keys::Escape, Duration::from_secs(27)));
+    let mut timeline = stopped(due);
+    assert_eq!(timeline.step(1, 12, away, due - 1, true), Step::Quiet);
+    assert_eq!(timeline.by_rows(12, away, due), escape);
+    let reading = Delivery::Retry(Reason::PersonRecent);
+    assert_eq!(timeline.answer(Keys::Escape, reading, due), Step::Quiet);
+    let now = due + SCREEN_GATE_QUIET_MILLISECONDS;
+    assert_eq!(timeline.by_rows(12, away, now), escape);
+    let sent = timeline.answer(Keys::Escape, Delivery::Queued, now);
+    assert_eq!(sent, Step::Quiet);
+    // A transcript that stays away is left alone.
+    for minute in 1..5 {
+        let step = timeline.step(1, 13, away, due + minute * MINUTE_MS, true);
+        assert_eq!(step, Step::Quiet);
+    }
+    // Its end decides what goes in.
+    let end = due + 4 * MINUTE_MS;
+    assert!(timeline.see(1, 14, same_time_quota(), end, true).is_some());
+    let reason = Some(Reason::ScrolledAway);
+    let closed = timeline.step(1, 15, away, due + 5 * MINUTE_MS, true);
+    assert_eq!(closed, Step::End(End::Expired(reason), 3));
+
+    // Where Esc would do more than that, only the person takes it back.
+    let away = Screen::Away(None);
+    let (mut back, mut left) = (stopped(due), stopped(due));
+    for minute in 0..5 {
+        let now = due + minute * MINUTE_MS;
+        assert_eq!(left.step(1, 12, away, now, true), Step::Quiet);
+        if minute < 4 {
+            assert_eq!(back.step(1, 12, away, now, true), Step::Quiet);
+        }
+    }
+    assert!(back.see(1, 13, same_time_quota(), end, true).is_some());
+    let closed = left.step(1, 12, away, due + 5 * MINUTE_MS, true);
+    assert_eq!(closed, Step::End(End::Expired(reason), 0));
 }
 
 #[test]
 fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
     let due = local_at(23, 17, 1);
-    let retry = retry_time("■ You've hit your usage limit. Try again at 5:00 PM.").unwrap();
-    let empty = Screen::Quota {
-        retry,
-        input: Input::Empty,
-    };
-    let draft = Screen::Quota {
-        retry,
-        input: Input::Draft,
-    };
-    let mut timeline = Timeline::new(None);
-    assert!(
-        timeline
-            .see(1, 10, Screen::Clear, due - 2 * MINUTE_MS, true)
-            .is_none()
-    );
-    assert!(timeline.see(1, 11, empty, due - MINUTE_MS, true).is_none());
+    let draft = quota_with(Input::Draft);
+    let mut timeline = stopped(due);
     // A person types a draft after the notice has appeared.
     assert!(timeline.see(1, 13, draft, due - 1000, true).is_none());
+    // They may still be writing, so more than the Host's quiet time has to pass.
+    assert_eq!(
+        timeline.by_rows(13, draft, due),
+        Some((Keys::Enter, Duration::from_secs(27)))
+    );
+    // An older Host only knows the frame.
+    let old = timeline.answer(Keys::Enter, Delivery::TooOld, due);
+    assert_eq!(old, Step::Quiet);
     let gate = timeline
         .see(1, 13, draft, due, true)
         .expect("the draft is due");

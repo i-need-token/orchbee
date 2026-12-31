@@ -289,7 +289,7 @@ impl Terminal for HostTerminal<'_> {
 
 /// The region gate for typing at `rows` of `capture` for an intent of `age`, the rows hashed as
 /// the Host hashes them.
-fn gate(
+pub(super) fn gate(
     agent: HostAgentRun,
     capture: &Capture,
     rows: Range<usize>,
