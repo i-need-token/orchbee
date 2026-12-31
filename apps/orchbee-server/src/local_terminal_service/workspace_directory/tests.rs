@@ -288,7 +288,7 @@ fn negative_observations_preserve_snapshot_and_same_command_can_retry_with_fresh
         ),
         (
             TerminalCwdValidationOutcome::WorkerUnavailable,
-            WorkbenchCommandUnavailableReason::NoCompatibleWorker,
+            WorkbenchCommandUnavailableReason::DirectoryInaccessible,
         ),
     ] {
         let result = thread::scope(|scope| {

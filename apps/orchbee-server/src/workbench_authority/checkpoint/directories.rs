@@ -1,9 +1,9 @@
 //! Retained per-Presentation directory intent and kept output; physical observation admission
-//! belongs to the Session. A Presentation whose terminal runs on a remote machine keeps only its
-//! output, in the folder it retained, else its Workspace's folder when its Workspace is on that
-//! machine; one with neither keeps nothing and starts again in that machine's home.
+//! belongs to the Session. A Presentation whose terminal runs on a remote machine keeps the folder
+//! that terminal was last in, else the one it retained. One with neither keeps its output alone, in
+//! its Workspace's folder when its Workspace is on that machine, and otherwise keeps nothing.
 use super::super::terminal_membership::visit_panel_presentations;
-use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
+use super::{TerminalFacts, WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_workbench_protocol::{
     Directory, PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath,
     WorkbenchPlacement, WorkbenchTerminalContextId, WorkerId,
@@ -54,12 +54,14 @@ pub(super) fn validate(rows: &[StoredDirectory], snapshot: &Snapshot) -> Result<
     }
     Ok(())
 }
-/// `outputs = None` means replay is off: no row names output, not even a held one's.
+/// `outputs = None` means replay is off: no row names output, not even a held one's. `terminals`
+/// names the folders of a remote node's terminals, which `observed` never does.
 pub(super) fn capture(
     authority: &WorkbenchAuthority,
     worker: &WorkerId,
     observed: &[(PresentationBinding, WorkbenchDirectoryPath)],
     outputs: Option<&[(PresentationBinding, u64)]>,
+    terminals: &TerminalFacts,
 ) -> Result<Vec<StoredDirectory>, Error> {
     let retained = members(authority.snapshot());
     let mut paths = BTreeMap::new();
@@ -84,15 +86,17 @@ pub(super) fn capture(
                         .as_ref()
                         .and_then(|binding| captured(outputs, binding))
                         .or_else(|| authority.restart_outputs.get(&id).copied().map(OutputToken))
-                })?;
+                });
+                let path = binding
+                    .as_ref()
+                    .and_then(|binding| terminals.node_directory(binding))
+                    .or_else(|| authority.restart_directories.get(&id))
+                    .or_else(|| output.and(folder.as_ref()))?
+                    .clone();
                 return Some(StoredDirectory {
-                    path: authority
-                        .restart_directories
-                        .get(&id)
-                        .or(folder.as_ref())?
-                        .clone(),
+                    path,
                     presentation_id: id,
-                    output: Some(output),
+                    output,
                 });
             }
             let path = binding

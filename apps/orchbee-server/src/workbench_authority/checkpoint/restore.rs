@@ -2,11 +2,12 @@
 //! validated projection advance, or holds a Presentation unbound when its directory is
 //! unavailable or its terminal had ended before the restart. Each Presentation restores on the
 //! machine its terminal runs on. One a remote node serves is bound to a terminal that node kept
-//! running, or to one started there again once the node serves, in its Workspace's folder when its
-//! Workspace is on that machine, else in that machine's home; one that still shows a terminal the
-//! node no longer runs gives way to a fresh Presentation, bound to the new terminal or held. A
-//! Presentation this computer serves in a Workspace of another machine starts in this computer's
-//! home. It neither reads checkpoint storage nor probes, launches or adopts a physical terminal.
+//! running, or to one started there again once the node serves, in the folder it was last in, else
+//! in its Workspace's folder when its Workspace is on that machine, else in that machine's home; one
+//! that still shows a terminal the node no longer runs gives way to a fresh Presentation, bound to
+//! the new terminal or held. A Presentation this computer serves in a Workspace of another machine
+//! starts in this computer's home where it retained no folder. It neither reads checkpoint storage
+//! nor probes, launches or adopts a physical terminal.
 
 use std::{collections::BTreeMap, fmt};
 
@@ -81,6 +82,8 @@ pub struct WorkbenchRestoreTarget {
     /// The binding the Presentation still shows of a terminal its node no longer runs, whose place
     /// a fresh Presentation takes.
     replaces: Option<PresentationBinding>,
+    /// The folder the terminal of the binding `replaces` names was last in, if known.
+    replaced_directory: Option<WorkbenchDirectoryPath>,
 }
 
 impl WorkbenchRestoreTarget {
@@ -137,11 +140,18 @@ impl WorkbenchRestoreTarget {
     pub const fn replaces(&self) -> Option<&PresentationBinding> {
         self.replaces.as_ref()
     }
+    /// The folder its terminal was last in, else its Workspace's when that is on its machine.
     #[must_use]
     pub fn working_directory(&self) -> Option<&WorkbenchDirectoryPath> {
-        self.restored_directory
+        self.replaced_directory
             .as_ref()
+            .or(self.restored_directory.as_ref())
             .or(self.working_directory.as_ref())
+    }
+    /// Its Workspace's folder alone, when its Workspace is on its machine.
+    #[must_use]
+    pub fn workspace_directory(&self) -> Option<&WorkbenchDirectoryPath> {
+        self.working_directory.as_ref()
     }
     /// The retained per-Presentation directory alone, without the Workspace default.
     #[must_use]
@@ -354,6 +364,9 @@ impl WorkbenchAuthority {
                             restored_end,
                             restored_program,
                             replaces: replaces.cloned(),
+                            replaced_directory: replaces
+                                .and_then(|shown| facts.node_directory(shown))
+                                .cloned(),
                         });
                     }
                 },
@@ -514,7 +527,8 @@ impl WorkbenchAuthority {
             None => target.presentation_id.clone(),
             Some((last, id)) => {
                 self.last_identity = last;
-                if let Some(directory) = self.restart_directories.remove(&target.presentation_id) {
+                let retained = self.restart_directories.remove(&target.presentation_id);
+                if let Some(directory) = target.replaced_directory.clone().or(retained) {
                     self.restart_directories.insert(id.clone(), directory);
                 }
                 if let Some(output) = output {

@@ -1425,7 +1425,7 @@ most 64 queued events, and after the bound it reads at most 64 more records that
 arrived, so a Host that floods events cannot hold the serving thread. An exchange that succeeds
 after more than a second writes `host-slow`. The serving thread stops reading the Host only for
 Worker work between exchanges, for local resolution below, and for the directory check of
-`TerminalCwdValidation`, which runs on a helper thread and answers inaccessible after two seconds,
+`TerminalCwdValidation`, which runs on a helper thread and answers that it cannot tell after two seconds,
 discarding a late result. These are experimental local bounds, not a measured release
 performance claim. Local account/filesystem resolution is synchronous;
 those OS calls are not covered by the socket deadline. A slow or failed resolution may therefore
@@ -1528,8 +1528,8 @@ admitted OBLW identity. A mismatch returns `WorkerUnavailable` without observing
 uses one `std::fs::metadata` lookup on a helper thread, follows symbolic links, and preserves the
 supplied path spelling. The serving thread waits at most two seconds for the helper, so a stalled
 filesystem, such as an unreachable network share, cannot keep it from reading the Terminal Host;
-past that wait, or while four probes are still running, the answer is `DirectoryInaccessible` and
-any late result is dropped. An existing directory then gets one `std::fs::read_dir` open to prove that the account
+past that wait, or while sixteen probes are still running, the Worker cannot tell: the answer is
+`WorkerUnavailable`, which says nothing about the folder, and any late result is dropped. An existing directory then gets one `std::fs::read_dir` open to prove that the account
 can list it; its entries are never read. `DirectoryAvailable` is returned only when that open
 succeeds. A missing path, or one whose parent component is not a directory, returns
 `DirectoryMissing`; an existing non-directory returns `NotADirectory`; a directory that cannot be

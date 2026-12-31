@@ -231,6 +231,8 @@ pub struct TerminalFacts {
     pub ends: Vec<(PresentationBinding, PresentationTerminalEnd)>,
     /// What a restart starts for each terminal created with a program of its own.
     pub programs: Vec<(PresentationBinding, RestartProgram)>,
+    /// The folder each terminal on a remote node was last in, as its own machine spells it.
+    pub node_directories: Vec<(PresentationBinding, WorkbenchDirectoryPath)>,
 }
 
 impl TerminalFacts {
@@ -248,6 +250,14 @@ impl TerminalFacts {
             .iter()
             .find(|(created, _)| created == binding)
             .map(|(_, program)| program)
+    }
+
+    /// The folder the terminal `binding` names, one on a remote node, was last in, if known.
+    fn node_directory(&self, binding: &PresentationBinding) -> Option<&WorkbenchDirectoryPath> {
+        self.node_directories
+            .iter()
+            .find(|(seen, _)| seen == binding)
+            .map(|(_, directory)| directory)
     }
 }
 
@@ -330,8 +340,9 @@ impl WorkbenchAuthority {
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.
         let projection = validate_projection(self.snapshot().clone())?;
-        // Of a remote node's terminals only their kept output is kept: nothing observed of their
-        // directories or Agents, and the binding record keeps the terminals themselves.
+        // Of a remote node's terminals only their kept output and the folder `terminals` names are
+        // kept: nothing observed of their Agents, and the binding record keeps the terminals
+        // themselves.
         let nodes = node_machines(self.snapshot());
         let local = |binding: &PresentationBinding| !nodes.contains_key(&binding.worker_id);
         let directories: Vec<_> = directories
@@ -347,7 +358,7 @@ impl WorkbenchAuthority {
                 .collect()
         });
         let mut terminal_directories =
-            directories::capture(self, local_worker, &directories, outputs)?;
+            directories::capture(self, local_worker, &directories, outputs, terminals)?;
         let agent_sessions = agent_sessions::capture(
             self,
             local_worker,

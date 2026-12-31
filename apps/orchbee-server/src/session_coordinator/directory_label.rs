@@ -232,7 +232,7 @@ impl SessionCoordinator {
 
     /// The directory the creation of the terminal `binding` names started it in; none for one
     /// that started in its machine's home folder, and none for one adopted from a binding record.
-    fn terminal_launch_directory(
+    pub(super) fn terminal_launch_directory(
         &self,
         binding: &PresentationBinding,
     ) -> Option<WorkbenchDirectoryPath> {
