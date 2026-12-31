@@ -92,6 +92,14 @@ because it is a stack of system fonts, and would not follow a font the product c
 Image writes a PNG, the one image type Chromium's clipboard writes, and Save as Image saves the same
 PNG.
 
+Mermaid 13.0.0 reads a Sankey diagram's rows in ASCII alone, in quotes too, so the worker writes every
+other character of a name, as in `推荐` or `Élan`, as a character reference. Mermaid's labels read
+those, so it still measures and escapes the name as written. A unit after a value, as in `3200 元`, is
+written the same way, and Mermaid leaves it out as it does in ASCII. A value that goes on after the
+number Mermaid would read, as in `1.2万`, stays as it is, so the diagram shows its source rather than a
+wrong amount. The rows grow several times over on the way, so the worker holds a diagram to Mermaid's
+50,000 characters as it was written, and lifts Mermaid's own limit.
+
 ## Diagram size
 
 Measured from the production web build with `mermaid` 13.0.0; growth is against the same build
@@ -99,19 +107,20 @@ without diagrams. A change that grows them reports the new sizes.
 
 | Output                                                         | Raw         | Gzip        |
 | -------------------------------------------------------------- | ----------- | ----------- |
-| Worker entry                                                   | 6,177 B     | 3,415 B     |
+| Worker entry                                                   | 7,481 B     | 4,161 B     |
 | Mermaid's core, loaded as the worker starts                    | 281,500 B   | 103,575 B   |
 | 126 chunks, each loaded with the diagram types that need it    | 2,672,701 B | 1,032,552 B |
 | Largest of those chunks                                        | 159,196 B   | 53,342 B    |
 | Diagram views, in the Markdown chunks                          | 11,426 B    | 3,348 B     |
 | Main bundle: messages, the downloads context, the worker's URL | 2,444 B     | 474 B       |
-| Production web build growth                                    | 2,974,246 B | 1,143,366 B |
+| Production web build growth                                    | 2,975,550 B | 1,144,112 B |
 
 ## Upgrading Mermaid
 
 1. Pin the exact version in `apps/web/package.json`.
 2. Confirm that `createMermaid()` still draws without a DOM, and that each theme variable
-   `mermaid-worker.ts` sets is still one the base theme reads.
+   `mermaid-worker.ts` sets is still one the base theme reads. Where its Sankey reader takes
+   characters beyond ASCII, remove `sankey-ascii.ts`.
 3. Search the worker's chunks in a production build for `fetch(`, `XMLHttpRequest`, `WebSocket`,
    `sendBeacon`, `eval(` and `new Function`. The development server's policy admits `eval`, so only
    this search shows that the worker needs none. In 13.0.0 the one `fetch(` is a method of the state

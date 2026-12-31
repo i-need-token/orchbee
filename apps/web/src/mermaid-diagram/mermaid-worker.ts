@@ -6,7 +6,10 @@ import type {
 	MermaidTheme,
 	MermaidWorkerMessage,
 } from './mermaid-diagram-protocol';
+import { asciiName, sankeyInAscii } from './sankey-ascii';
 
+/** The longest text that is drawn, as Mermaid limits it. */
+const SOURCE_LENGTH = 50_000;
 /** The longest font list Mermaid writes; it draws in its own type for a longer one. */
 const FONT_LIST_LENGTH = 200;
 /** A font name Mermaid writes: letters, digits, spaces, quotes, `_`, `.` and `-`. */
@@ -36,6 +39,8 @@ const mermaid = createMermaid();
 // font that a viewer of the drawing would load.
 mermaid.initialize({
 	linkSchemes: [],
+	// The text is measured as it was written, which a Sankey diagram's names in ASCII outgrow.
+	maxTextSize: Infinity,
 	output: { cssVariables: false },
 	securityLevel: 'strict',
 });
@@ -171,14 +176,28 @@ function sized(svg: string, width: number, height: number): string | null {
 	);
 }
 
+/** The colors a Sankey diagram's settings give its nodes, by the names its rows have in ASCII. */
+async function sankeyNodeColors(text: string): Promise<Record<string, string>> {
+	const { nodeColors } = (await mermaid.parse(text)).config.sankey ?? {};
+	return Object.fromEntries(
+		Object.entries(nodeColors ?? {}).map(([name, color]) => [asciiName(name), color]),
+	);
+}
+
 async function draw({
 	requestId,
 	source,
 	theme,
 }: MermaidDrawRequest): Promise<MermaidDrawResponse> {
+	if (source.length > SOURCE_LENGTH) return { kind: 'failed', requestId };
 	try {
-		const drawn = await mermaid.render('diagram', source, {
-			config: themeConfig(theme),
+		const config = themeConfig(theme);
+		const text = mermaid.detectType(source) === 'sankey' ? sankeyInAscii(source) : source;
+		if (text !== source) {
+			config.sankey = { ...config.sankey, nodeColors: await sankeyNodeColors(text) };
+		}
+		const drawn = await mermaid.render('diagram', text, {
+			config,
 			// An icon or a layout that is not there draws as a placeholder.
 			placeholders: true,
 		});
