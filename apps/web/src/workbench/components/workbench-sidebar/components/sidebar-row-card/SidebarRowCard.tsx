@@ -5,6 +5,7 @@ import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../types/workbench-agent-overview';
 import type { WorkbenchSidebarRowEndChoice } from '../../../../types/workbench-sidebar-row-end';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
+import type { WorkbenchWorkspaceServices } from '../../../../types/workbench-processes-page';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkbenchProjectNavigationMessages } from '../../types/workbench-sidebar-types';
 import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
@@ -26,6 +27,8 @@ interface SidebarRowCardProps {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly rowEnd: WorkbenchSidebarRowEndChoice;
+	/** What names the services the terminals run; absent where the Session does not list them. */
+	readonly services: WorkbenchWorkspaceServices | undefined;
 	/** Writes a folder with the home folder shortened, where the host knows it. */
 	readonly shortenFolder: ((folder: string) => string) | undefined;
 	readonly state: ProjectWorkspaceState;
@@ -55,6 +58,7 @@ export function SidebarRowCard({
 	machineMarks,
 	messages,
 	rowEnd,
+	services,
 	shortenFolder,
 	state,
 }: SidebarRowCardProps): React.ReactNode {
@@ -84,7 +88,7 @@ export function SidebarRowCard({
 		}
 		return null;
 	};
-	const workspaceCard = (workspaceId: string): React.ReactNode => {
+	const workspaceCard = (workspaceId: string, close: () => void): React.ReactNode => {
 		const workspace = state.workspaces.find(({ id }) => id === workspaceId);
 		if (workspace === undefined) return null;
 		const project = state.projects.find(({ id }) => id === workspace.projectId);
@@ -92,22 +96,32 @@ export function SidebarRowCard({
 		return (
 			<WorkspaceCard
 				agentStatusLabel={overview?.foldedStatusLabel ?? null}
+				close={close}
 				location={locations.get(workspaceId)}
 				machine={machineMarks?.workspaces[workspaceId] ?? null}
 				projectName={project?.name ?? null}
 				rowEnd={rowEnd}
+				services={services}
+				workspaceId={workspaceId}
 				workspaceName={workspace.name}
 			/>
 		);
 	};
-	const cardOf = ({ key, level }: SidebarRowTarget): React.ReactNode =>
-		level === 'workspace' ? workspaceCard(key) : agentCard(key);
+	// A reading takes a moment to answer and stays open for one after its last reader. Begun as the
+	// pointer comes to a row, it has the services by the time the card shows, which would grow with
+	// them otherwise.
+	const readServicesAhead = (): void => {
+		services?.processes.ports({ others: false }).subscribe(() => undefined)();
+	};
+	const cardOf = ({ key, level }: SidebarRowTarget, close: () => void): React.ReactNode =>
+		level === 'workspace' ? workspaceCard(key, close) : agentCard(key);
 	return (
 		<SidebarHoverCard
 			cardOf={cardOf}
 			column='[data-slot="workbench-sidebar"]'
 			listReference={listReference}
 			targetAt={rowTargetAt}
+			onPoint={readServicesAhead}
 		/>
 	);
 }

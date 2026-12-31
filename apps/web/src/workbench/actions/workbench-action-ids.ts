@@ -600,6 +600,12 @@ export interface WorkbenchProcessInput {
 /** A service in a terminal, by the port it serves and the process that listens on it. */
 export interface WorkbenchServiceInput extends WorkbenchPortInput, WorkbenchProcessInput {}
 
+/** A service, and where it opens. */
+export interface WorkbenchServiceOpeningInput extends WorkbenchServiceInput {
+	/** The Workspace its page opens in, which the window goes to; absent for the one it shows. */
+	readonly workspaceId?: string | undefined;
+}
+
 /** A service, and the web page that opens it. */
 export interface WorkbenchServiceInPageInput extends WorkbenchServiceInput {
 	readonly contentId: string;
@@ -807,7 +813,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
 	readonly [WORKBENCH_ACTION_IDS.openUsagePage]: ActionSignature<void>;
-	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceOpeningInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInPage]: ActionSignature<WorkbenchServiceInPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInSystemBrowser]: ActionSignature<WorkbenchServiceInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyServiceAddress]: ActionSignature<WorkbenchServiceInput>;
@@ -1844,6 +1850,17 @@ export const workbenchServiceInput: ActionInputValidation<WorkbenchServiceInput>
 		return port.success && process.success
 			? { success: true, data: { ...port.data, ...process.data } }
 			: { success: false, code: 'expected-service-input' };
+	},
+};
+
+export const workbenchServiceOpeningInput: ActionInputValidation<WorkbenchServiceOpeningInput> = {
+	name: 'WorkbenchServiceOpeningInput',
+	parse: (input) => {
+		const { workspaceId } = isRecord(input) ? input : {};
+		const service = workbenchServiceInput.parse(input);
+		return (workspaceId === undefined || isId(workspaceId)) && service.success
+			? { success: true, data: { ...service.data, workspaceId } }
+			: { success: false, code: 'expected-service-opening-input' };
 	},
 };
 

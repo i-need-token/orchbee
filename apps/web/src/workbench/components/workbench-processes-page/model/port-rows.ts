@@ -33,7 +33,7 @@ interface ServiceItem {
 }
 
 /** The services of a Workspace, under its name. */
-interface WorkspaceItem {
+export interface WorkspaceItem {
 	readonly key: string;
 	readonly kind: 'workspace';
 	/** Its machine, where that is not this computer. */

@@ -209,6 +209,18 @@ export function useWorkbenchProcessesPages({
 					webPageMessages.newWebPageFailed,
 				);
 			},
+			openInWorkspace: (workspaceId, service, source) => {
+				reportActionOutcome(
+					source,
+					() =>
+						typedRuntime.execute(
+							WORKBENCH_ACTION_IDS.openService,
+							{ ...service, workspaceId },
+							from(source),
+						),
+					webPageMessages.newWebPageFailed,
+				);
+			},
 			port: (name, input: WorkbenchPortInput) => {
 				const id = PORT_ACTIONS[name];
 				return command(typedRuntime.resolveAction(id, input, from('button')), (source) =>

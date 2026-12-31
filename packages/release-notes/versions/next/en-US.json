@@ -35,6 +35,10 @@
 		"title": "The gear opens a menu",
 		"text": "The gear at the foot of the narrow bar now opens a menu: Usage, Ports & Processes, Orchbee on GitHub and X, what's new, keyboard shortcuts and Settings. That leaves the bar to your Projects. The key for Settings still opens it at once."
 	},
+	"workspace-services": {
+		"title": "Open a Workspace's services from its card",
+		"text": "Rest the pointer on a Workspace in the sidebar: its card now also lists the services that run there, such as localhost:5173. A press goes to that Workspace and opens the page."
+	},
 	"settings-file-editor": {
 		"title": "The settings file opens in Orchbee",
 		"text": "`config.toml` opens in Orchbee's own editor, at the line with the mistake if there is one."

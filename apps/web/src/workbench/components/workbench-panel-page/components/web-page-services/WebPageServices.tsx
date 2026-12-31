@@ -1,17 +1,12 @@
 import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import * as React from 'react';
+import type * as React from 'react';
 
-import { usePageInSight } from '../../../../hooks/usePageInSight';
 import type { WorkbenchProcessesPageHost } from '../../../../types/workbench-processes-page';
-import { subscribeToNothing } from '../../../../utils/subscribeToNothing';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { CutText } from '../../../workbench-processes-page/components/cut-text/CutText';
 import { TerminalName } from '../../../workbench-processes-page/components/terminal-name/TerminalName';
 import { WorkbenchWorkspaceIcon } from '../../../workbench-workspace-icon/WorkbenchWorkspaceIcon';
-import { useShownReport } from '../../../workbench-processes-page/hooks/useShownReport';
-import { pageMachines } from '../../../workbench-processes-page/model/page-machines';
-import { pageTerminals } from '../../../workbench-processes-page/model/pageTerminals';
-import { portRows } from '../../../workbench-processes-page/model/port-rows';
+import { useOpenableServices } from '../../../workbench-processes-page/hooks/useOpenableServices';
 import styles from './WebPageServices.module.css';
 
 interface WebPageServicesProps {
@@ -29,29 +24,7 @@ interface WebPageServicesProps {
  */
 export function WebPageServices({ contentId, host, shown }: WebPageServicesProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { commands, otherMachines, processes, terminals } = host;
-	const report = useShownReport(processes.ports({ others: false }), usePageInSight(shown));
-	const named = React.useSyncExternalStore(terminals.subscribe, terminals.getSnapshot);
-	const known = React.useSyncExternalStore(
-		otherMachines?.subscribe ?? subscribeToNothing,
-		() => otherMachines?.getSnapshot() ?? null,
-	);
-	const workspaceId = host.workspaceOf(contentId);
-	const groups = React.useMemo(() => {
-		if (report === null) return [];
-		const machines = pageMachines(report.machines, known);
-		return portRows({
-			filter: null,
-			machines,
-			report,
-			terminals: pageTerminals(named),
-			workspaceId,
-		}).flatMap((item) => {
-			if (item.kind !== 'workspace') return [];
-			const rows = item.rows.filter(({ stale }) => !stale);
-			return rows.length === 0 ? [] : [{ ...item, rows }];
-		});
-	}, [known, named, report, workspaceId]);
+	const groups = useOpenableServices(host, host.workspaceOf(contentId), shown);
 	if (groups.length === 0) return null;
 	return (
 		<div className={styles['root']} data-slot='web-page-services'>
@@ -76,7 +49,7 @@ export function WebPageServices({ contentId, host, shown }: WebPageServicesProps
 								type='button'
 								onClick={(event) => {
 									const { machine, port, process } = service;
-									commands.openInPage(
+									host.commands.openInPage(
 										contentId,
 										{ ...process, machine, port },
 										event.detail === 0 ? 'keyboard' : 'pointer',

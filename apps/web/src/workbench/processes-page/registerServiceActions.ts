@@ -15,6 +15,7 @@ import {
 	workbenchProcessInput,
 	workbenchServiceInPageInput,
 	workbenchServiceInput,
+	workbenchServiceOpeningInput,
 	type WorkbenchActionCatalog,
 	type WorkbenchPortInput,
 	type WorkbenchProcessInput,
@@ -71,11 +72,12 @@ function away(machines: readonly WorkbenchProcessesMachine[], machine: string): 
  * What a person does with a service, a port or a process of a terminal. Each acts on what the latest
  * report lists under that very identity, so that nothing acts on a program that took over a port or
  * a process's number since the row was drawn, and on nothing of a machine that cannot be reached.
- * A service opens as a page on its own machine, or in a page that offers it, else in the system
- * browser, which reaches another machine's port once this computer serves it too. Stopping one ends
- * what serves the port and leaves its terminal, and asks only where the terminal ends with it; ending
- * a process always asks, as it may hold what nobody saved. How a stop, an end or a forward goes shows
- * on its row, so the window says nothing else of it.
+ * A service opens as a page on its own machine, in the Workspace it is asked for or the one the
+ * window shows, or in a page that offers it, else in the system browser, which reaches another
+ * machine's port once this computer serves it too. Stopping one ends what serves the port and leaves
+ * its terminal, and asks only where the terminal ends with it; ending a process always asks, as it
+ * may hold what nobody saved. How a stop, an end or a forward goes shows on its row, so the window
+ * says nothing else of it.
  */
 export function registerServiceActions({
 	activity,
@@ -215,7 +217,9 @@ export function registerServiceActions({
 						if (service === null) return SCOPE_CHANGED;
 						if (openPage !== null) {
 							const { machine, presentationId } = service;
-							return openPage(context, { machine, presentationId, url: serviceAddress(service) });
+							const { workspaceId } = input;
+							const url = serviceAddress(service);
+							return openPage(context, { machine, presentationId, url, workspaceId });
 						}
 						if (openExternal === undefined) return UNSUPPORTED;
 						context.markCommitted();
@@ -223,7 +227,7 @@ export function registerServiceActions({
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.openService,
-				input: workbenchServiceInput,
+				input: workbenchServiceOpeningInput,
 				title: processesPageMessages.open,
 			}),
 		),

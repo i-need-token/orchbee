@@ -313,7 +313,8 @@ the line the link names, or what kind of file it is and how large.
   ends with the rest it is for, and nothing that was read outlives its card.
 
 A web address that opens here, a service of Ports & Processes among them, is a page of the shown
-Workspace: a new Tab in its floating window, which comes up large with the keys on the page. Where the
+Workspace, or of the one whose [card](project-workspace.md#row-cards) it was pressed in, which the window
+goes to first: a new Tab in its floating window, which comes up large with the keys on the page. Where the
 Workspace has a page of that address on that machine already, docked or floating, that page comes in
 front instead, one with the Default profile before any other. A page a link opened gives the keys back
 as it closes, however it closes, to the Panel that had them as the link opened, so that a look at a

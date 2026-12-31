@@ -28,6 +28,12 @@ export interface WorkbenchProcessesPageCommands {
 		service: WorkbenchServiceInput,
 		source: ActionInvocationSource,
 	) => void;
+	/** Opens a service in the Workspace whose card offers it, which the window goes to first. */
+	readonly openInWorkspace: (
+		workspaceId: string,
+		service: WorkbenchServiceInput,
+		source: ActionInvocationSource,
+	) => void;
 	readonly port: (
 		command: 'forward' | 'stop-forwarding',
 		port: WorkbenchPortInput,
@@ -47,6 +53,17 @@ export interface WorkbenchProcessesPageCommands {
 		view: WorkbenchProcessesView,
 		source: ActionInvocationSource,
 	) => void;
+}
+
+/** Where the services are read, and what names their machines and terminals. */
+export type WorkbenchServicesSource = Pick<
+	WorkbenchProcessesPageHost,
+	'otherMachines' | 'processes' | 'terminals'
+>;
+
+/** What the cards of the Workspaces name the services with that their terminals run. */
+export interface WorkbenchWorkspaceServices extends WorkbenchServicesSource {
+	readonly open: WorkbenchProcessesPageCommands['openInWorkspace'];
 }
 
 /**

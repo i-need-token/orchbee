@@ -37,6 +37,10 @@
 			"kind": "improved"
 		},
 		{
+			"id": "workspace-services",
+			"kind": "improved"
+		},
+		{
 			"id": "settings-file-editor",
 			"kind": "improved"
 		},

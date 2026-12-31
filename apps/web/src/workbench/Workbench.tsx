@@ -137,6 +137,7 @@ import type {
 	WorkbenchSettingOpenCallback,
 	WorkbenchTerminalFontSizeChangeCallback,
 } from './types/workbench-host-actions';
+import type { WorkbenchWorkspaceServices } from './types/workbench-processes-page';
 import type { WorkbenchShortcutPlatform } from './types/workbench-shortcut-platform';
 import type { WorkbenchSearchProvider } from './types/workbench-search-provider';
 import type { WorkbenchSearchSetting } from './types/workbench-search-settings';
@@ -1482,6 +1483,21 @@ export function Workbench({
 		view.closeSurfacesOverContent();
 		openShownProcessesPage?.(source);
 	});
+	const { host: processesHost } = processesPages;
+	const openServiceFromCard = useMemoizedFn<
+		void,
+		Parameters<WorkbenchWorkspaceServices['open']>,
+		void
+	>((...asked) => {
+		view.closeSurfacesOverContent();
+		processesHost?.commands.openInWorkspace(...asked);
+	});
+	// The cards of the Sidebar's Workspaces name the services that run there.
+	const workspaceServices = React.useMemo<WorkbenchWorkspaceServices | undefined>(() => {
+		if (processesHost === null) return undefined;
+		const { otherMachines: machines, processes, terminals } = processesHost;
+		return { open: openServiceFromCard, otherMachines: machines, processes, terminals };
+	}, [openServiceFromCard, processesHost]);
 	const { openShown: openShownUsagePage } = usagePages;
 	const openUsagePageFromMenu = useMemoizedFn((source: 'button' | 'keyboard') => {
 		view.closeSurfacesOverContent();
@@ -1639,6 +1655,7 @@ export function Workbench({
 					toggleWorkspaceAgents={agentPresentation.toggleWorkspaceAgents}
 					updateWorkspace={view.updateWorkspace}
 					workspaceLocationSource={workspaceLocationSource}
+					workspaceServices={workspaceServices}
 					worktreeCommands={view.worktreeCommands}
 				/>
 			</div>

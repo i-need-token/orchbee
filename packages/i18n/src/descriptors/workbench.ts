@@ -3205,6 +3205,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Label in the card beside a Sidebar row, before the name of the other machine it runs on.',
 	},
+	sidebarCardServices: {
+		id: 'workbench.sidebar.card.services',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.services'],
+		description:
+			'Label in the card beside a Workspace row, before the addresses its terminals serve, such as localhost:5173, each of which a press opens.',
+	},
 	sidebarCardSubAgents: {
 		id: 'workbench.sidebar.card.subAgents',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.subAgents'],

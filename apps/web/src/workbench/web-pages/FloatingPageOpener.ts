@@ -23,6 +23,8 @@ interface WorkbenchTerminalPage {
 	readonly machine: string;
 	readonly presentationId: string;
 	readonly url: string;
+	/** The Workspace it opens in, which the window goes to first; absent for the one it shows. */
+	readonly workspaceId?: string | undefined;
 }
 
 type OpeningContext = Pick<ActionExecutionContext, 'markCommitted' | 'signal'>;
@@ -73,6 +75,16 @@ function shownWorkspace(runtime: WorkbenchProjectWorkspaceRuntime): string | nul
 	return activeLocation.kind === 'workspace' ? activeLocation.workspaceId : null;
 }
 
+/** Goes to the Workspace a page is asked for, where it is another; null once that is gone. */
+function goToWorkspace(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	asked: string | undefined,
+): string | null {
+	if (asked === undefined || asked === shownWorkspace(runtime)) return shownWorkspace(runtime);
+	runtime.transition({ type: 'workspace-activated', workspaceId: asked });
+	return shownWorkspace(runtime) === asked ? asked : null;
+}
+
 /** The Panel the window's keys act on; null where there is none. */
 function panelWithKeys(runtime: WorkbenchProjectWorkspaceRuntime): PanelTarget | null {
 	const selection = readWorkbenchClientSelection(runtime);
@@ -108,22 +120,26 @@ export class FloatingPageOpener {
 
 	public readonly openLinked: OpenTerminalPage = async (
 		context,
-		{ machine, presentationId, url: written },
+		{ machine, presentationId, url: written, workspaceId },
 	) => {
 		const url = webPageHref(written);
 		if (url === null) return REFUSED;
 		const opener = { kind: 'terminal', presentationId } as const;
-		return this.open(context, { machine, opener, url }, false);
+		return this.open(context, { machine, opener, url }, false, workspaceId);
 	};
 
-	/** Opens an address, or shows the page that has it, which loads it again with `reloads`. */
+	/**
+	 * Opens an address in the shown Workspace, or in the one asked for, or shows the page that has it,
+	 * which loads it again with `reloads`.
+	 */
 	private async open(
 		context: OpeningContext,
 		{ machine, opener, url }: Pick<WorkbenchRequestedPage, 'machine' | 'opener' | 'url'>,
 		reloads: boolean,
+		asked?: string,
 	): Promise<ActionResult<void>> {
 		const { beginTerminalHandover, floatingWindows, runtime, webContents, webPages } = this.options;
-		const workspaceId = shownWorkspace(runtime);
+		const workspaceId = goToWorkspace(runtime, asked);
 		if (workspaceId === null) return SCOPE_CHANGED;
 		const before = { handover: beginTerminalHandover(), panel: panelWithKeys(runtime) };
 		const standing = findWorkbenchWebPageAt(runtime, webPages, { machine, url, workspaceId });

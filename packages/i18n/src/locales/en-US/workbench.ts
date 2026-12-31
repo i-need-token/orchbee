@@ -804,6 +804,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.card.branch': 'Branch',
 	'workbench.sidebar.card.folder': 'Folder',
 	'workbench.sidebar.card.machine': 'Machine',
+	'workbench.sidebar.card.services': 'Services',
 	'workbench.sidebar.card.subAgents': 'Sub-Agents',
 	'workbench.sidebar.card.workspaces': 'Workspaces',
 	'workbench.limits.all': '{count, plural, one {Limits of # account} other {Limits of # accounts}}',

@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { AnchoredHoverCard, type HoverCardAnchor } from '@orchbee/ui/components';
 import * as React from 'react';
 
@@ -6,8 +7,11 @@ import { useCardedRow } from './hooks/useCardedRow';
 import { useSidebarHover, type SidebarHoverList } from './hooks/useSidebarHover';
 
 interface SidebarHoverCardProps<Target extends ListHoverTarget> extends SidebarHoverList<Target> {
-	/** What the card says of a row now; null for one with nothing to say. */
-	readonly cardOf: (target: Target) => React.ReactNode;
+	/**
+	 * What the card says of a row now, and what takes the card away, for a control in it that goes on to
+	 * something else; null for a row with nothing to say.
+	 */
+	readonly cardOf: (target: Target, close: () => void) => React.ReactNode;
 }
 
 /** How far below its anchor's top the shared card starts, in pixels, which the anchor takes back. */
@@ -40,10 +44,17 @@ export function SidebarHoverCard<Target extends ListHoverTarget>({
 	cardOf,
 	column,
 	listReference,
+	onPoint,
 	targetAt,
 }: SidebarHoverCardProps<Target>): React.ReactNode {
 	const cardReference = React.useRef<HTMLDivElement>(null);
-	const hover = useSidebarHover({ column, listReference, targetAt }, cardOf, cardReference);
+	const close = useMemoizedFn((): void => hover.dismiss());
+	const contentOf = (target: Target): React.ReactNode => cardOf(target, close);
+	const hover = useSidebarHover(
+		{ column, listReference, onPoint, targetAt },
+		contentOf,
+		cardReference,
+	);
 	const view = React.useSyncExternalStore(hover.subscribe, hover.getSnapshot);
 	const row = view?.target.element;
 	useCardedRow(row, view?.open ?? false);
@@ -62,7 +73,7 @@ export function SidebarHoverCard<Target extends ListHoverTarget>({
 			onClose={hover.dismiss}
 			onPointerInside={hover.pointerInside}
 		>
-			<div ref={cardReference}>{cardOf(view.target) ?? view.content}</div>
+			<div ref={cardReference}>{contentOf(view.target) ?? view.content}</div>
 		</AnchoredHoverCard>
 	);
 }

@@ -9,16 +9,21 @@ export function localAddress(port: number): string {
 }
 
 /**
- * The address of a service on the machine it runs on: `localhost`, unless it listens on another
- * address alone.
+ * Where a service answers on the machine it runs on, as a person writes it: `localhost` and its port,
+ * unless it listens on another address alone.
  */
-export function serviceAddress({
+export function serviceHost({
 	addresses,
 	port,
 }: Pick<WorkbenchService, 'addresses' | 'port'>): string {
 	const [first] = addresses;
 	if (first === undefined || addresses.some((address) => REACHED_AS_LOCALHOST.has(address))) {
-		return localAddress(port);
+		return `localhost:${port}`;
 	}
-	return `http://${first.includes(':') ? `[${first}]` : first}:${port}`;
+	return `${first.includes(':') ? `[${first}]` : first}:${port}`;
+}
+
+/** The address of a service on the machine it runs on, as a browser takes it. */
+export function serviceAddress(service: Pick<WorkbenchService, 'addresses' | 'port'>): string {
+	return `http://${serviceHost(service)}`;
 }

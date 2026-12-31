@@ -192,11 +192,17 @@ It never shows content of a conversation; its title is the only text of one.
 - **A Workspace's card** says the whole name with its Project's name under it; the folder; the machine;
   the branch with the commits to pull and to push, as the Git view's sync writes them; `+N`, lines the
   uncommitted changes add, and `−N`, lines they remove, each in its color for counted lines, which is
-  quieter than a path's Git state; and the states of its Agents, most urgent first. A disconnected
-  machine's Workspace shows no changed lines.
+  quieter than a path's Git state; the states of its Agents, most urgent first; and the services its
+  terminals run, by port, each as its address and the program that answers there. A disconnected
+  machine's Workspace shows no changed lines and no services.
 
 A folder is written with `~` for home and stays on one line; a long one is cut in its middle, so its
 start and its last folder both show. The machine is named in its color.
+
+A press on a service takes the card away, goes to that Workspace and [opens the page](workbench.md#links)
+there, since the card is about it and not about the Workspace the window shows. The services are read
+while such a card shows and from the moment the pointer comes to a row, so that a card shows whole
+instead of growing under the pointer.
 
 A line of a card ends with an eye where the person chooses whether the rows show its fact too, open
 while they do and closed while they do not: in an Agent's card the time, the product and the machine,

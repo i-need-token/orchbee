@@ -10,6 +10,9 @@ module decides what a person sees of it.
   beside a terminal or in another Area. It opens in the floating window and is dragged from there.
 - New Tab never offers it, because there is no empty one to create: a Workspace has one page, and
   the command brings that one to the front.
+- The page is a tool for now and then, while the address of a server is wanted where its Workspace is.
+  A Workspace's [card](project-workspace.md#row-cards) therefore names its services too. A press there
+  opens one in that Workspace; a press on the page opens it in the Workspace the window shows.
 - Which category it shows is shared, since the command line and another window open it on one. Its
   sorting, filter, folds and place in the list are each window's.
 - It reads only while it is in sight. Out of sight the stream closes, and the last report stays for

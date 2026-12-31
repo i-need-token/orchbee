@@ -9,6 +9,8 @@ export interface SidebarHoverList<Target extends ListHoverTarget> {
 	/** Selects the column that holds the list, beside which the card stands. */
 	readonly column: string;
 	readonly listReference: React.RefObject<HTMLElement | null>;
+	/** Hears of each row the pointer comes to, before its card shows. */
+	readonly onPoint?: (() => void) | undefined;
 	/** The row the pointer is on; null between rows and on a control that says what it does itself. */
 	readonly targetAt: (list: HTMLElement, node: EventTarget | null) => Target | null;
 }
@@ -50,7 +52,7 @@ function hasRoomBeside(row: Element, column: string): boolean {
  * pointer at rest shows nothing until the pointer moves.
  */
 export function useSidebarHover<Target extends ListHoverTarget>(
-	{ column, listReference, targetAt }: SidebarHoverList<Target>,
+	{ column, listReference, onPoint, targetAt }: SidebarHoverList<Target>,
 	cardOf: (target: Target) => React.ReactNode,
 	/** What the card says, where the pointer heads for; null while no card shows. */
 	cardReference: React.RefObject<HTMLElement | null>,
@@ -59,6 +61,7 @@ export function useSidebarHover<Target extends ListHoverTarget>(
 		(target: Target): React.ReactNode =>
 			isRowBusy(target.element) || !hasRoomBeside(target.element, column) ? null : cardOf(target),
 	);
+	const pointed = useMemoizedFn((): void => onPoint?.());
 	const hover = React.useMemo(
 		() => new ListHover<Target>({ contentOf, delay: SHOW_DELAY }),
 		[contentOf],
@@ -69,6 +72,7 @@ export function useSidebarHover<Target extends ListHoverTarget>(
 		// The places the pointer moved to of late, the last one last, and the row it was on there.
 		let places: readonly PointerPlace[] = [];
 		let row: Element | null = null;
+		let told: Element | null = null;
 		const pointerAt = (event: PointerEvent, target: Target | null): void => {
 			const { clientX: x, clientY: y, timeStamp: time } = event;
 			const last = places.at(-1);
@@ -79,6 +83,8 @@ export function useSidebarHover<Target extends ListHoverTarget>(
 				// It stayed at each place until it came to the next one.
 				const older = places.filter((place) => place.time <= time - HEADING_SPAN).length;
 				places = [...places.slice(Math.max(older - 1, 0)), { time, x, y }];
+				if (row !== null && row !== told) pointed();
+				told = row;
 				hover.pointerOn(target, x, headsForCard(places, cardReference.current));
 			} else if (row !== previous) {
 				// The list moved under a pointer at rest, which may be told before the scroll is.
@@ -111,7 +117,7 @@ export function useSidebarHover<Target extends ListHoverTarget>(
 			list.removeEventListener('scroll', onScroll);
 			hover.forget();
 		};
-	}, [cardReference, hover, listReference, targetAt]);
+	}, [cardReference, hover, listReference, pointed, targetAt]);
 	// Rows come and go with folding and data, which the list's own events do not say.
 	React.useLayoutEffect(() => {
 		if (hover.target?.element.isConnected === false) hover.forget();

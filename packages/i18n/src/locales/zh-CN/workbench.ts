@@ -750,6 +750,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.card.branch': '分支',
 	'workbench.sidebar.card.folder': '文件夹',
 	'workbench.sidebar.card.machine': '机器',
+	'workbench.sidebar.card.services': '服务',
 	'workbench.sidebar.card.subAgents': '子 Agent',
 	'workbench.sidebar.card.workspaces': '工作区',
 	'workbench.limits.all': '{count, number} 个账号的额度',

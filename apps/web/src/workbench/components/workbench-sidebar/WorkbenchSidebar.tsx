@@ -52,6 +52,7 @@ import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
+import type { WorkbenchWorkspaceServices } from '../../types/workbench-processes-page';
 import type { WorkbenchNavigationIcons } from '../../types/workbench-navigation-icons';
 import styles from './WorkbenchSidebar.module.css';
 
@@ -131,6 +132,8 @@ interface WorkbenchSidebarProps {
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly workspaceAgentLaunch?: WorkbenchWorkspaceAgentLaunch | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
+	/** What the cards of the Workspaces name their services with; absent where nobody lists them. */
+	readonly workspaceServices?: WorkbenchWorkspaceServices | undefined;
 	/** Absent where the authority cannot reach Git for its Workspaces. */
 	readonly worktreeCommands?: WorkbenchWorktreeCommands | undefined;
 }
@@ -180,6 +183,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	workspaceAgentOverviews,
 	workspaceAgentLaunch,
 	workspaceLocationSource,
+	workspaceServices,
 	worktreeCommands,
 }: WorkbenchSidebarProps): React.ReactNode {
 	const workspaceLocations = useWorkbenchSidebarWorkspaceLocations(workspaceLocationSource);
@@ -450,6 +454,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				machineMarks={machineMarks}
 				messages={projectNavigationMessages}
 				rowEnd={rowEnd}
+				services={workspaceServices}
 				shortenFolder={workspaceLocationSource?.shortenFolder}
 				state={projectWorkspaceState}
 			/>
