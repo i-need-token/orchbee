@@ -4,15 +4,16 @@ import * as React from 'react';
 import type { ShownUsage } from '../../hooks/useShownUsage';
 import { REST_COLOR } from '../../model/usage-colors';
 import type { UsageDimension, UsageMember, UsageTable } from '../../model/usage-table';
+import type { UsageMetric, UsageSplit } from '../../model/usage-view';
+import { METRIC_MESSAGES } from '../../utils/metric-messages';
+import { listColumns, listTitle, toldApart } from '../../utils/usage-lists';
 import {
-	metricOf,
-	ownsConversations,
-	type UsageMetric,
-	type UsageSplit,
-} from '../../model/usage-view';
-import { formatMetric, formatShare } from '../../utils/usage-format';
-import { listTitle, toldApart } from '../../utils/usage-lists';
-import { kindRows, memberRows, speedRows, type UsageListRow } from '../../utils/usage-rows';
+	kindRows,
+	memberRows,
+	restAmounts,
+	speedRows,
+	type UsageListRow,
+} from '../../utils/usage-rows';
 import { CutName } from '../cut-name/CutName';
 import { PartSwatch } from '../part-swatch/PartSwatch';
 import styles from './UsageBreakdown.module.css';
@@ -28,6 +29,7 @@ interface UsageBreakdownProps {
 	/** What they can be divided by and say something then. */
 	readonly splits: readonly UsageSplit[];
 	readonly table: UsageTable;
+	readonly onChoose: (metric: UsageMetric) => void;
 	readonly onDivide: (split: UsageSplit) => void;
 	readonly onOpen: (open: boolean) => void;
 	/** Told which rows are drawn, for what is only read for those. */
@@ -41,12 +43,14 @@ const FIRST_ROWS = 5;
 const FIRST_SPLITS = 4;
 
 /**
- * Where the number comes from: one list, whose names stand for the colors of the chart above it. A
- * press on another heading divides both anew, and one on a row counts that alone.
+ * Where the number comes from: one list, whose names stand for the colors of the chart above it, with
+ * all that is counted of each. A press on another heading divides both anew, one on a column makes
+ * the page count in it, and one on a row counts that alone.
  */
 export function UsageBreakdown({
 	metric,
 	nameOf,
+	onChoose,
 	onDivide,
 	onOpen,
 	onShown,
@@ -80,118 +84,144 @@ export function UsageBreakdown({
 		onShown(split, keys === '' ? [] : keys.split('\n'));
 	}, [keys, onShown, split]);
 	const colored = shown.series.split === split && shown.series.series.length > 0;
-	const swatch = ({ color }: UsageListRow): React.ReactNode =>
-		colored ? <PartSwatch color={color ?? REST_COLOR} /> : null;
 	const headings = splits.filter((each, place) => open || place < FIRST_SPLITS || each === split);
-	const rest = all
-		? null
-		: restOf(intl, metric, shown, split, new Set(drawn.map(({ key }) => key)));
+	const columns = listColumns(split);
+	const lead = columns.includes(metric) ? metric : 'tokens';
+	const cells = (said: Pick<UsageListRow, 'amounts' | 'share'> | null): React.ReactNode => (
+		<>
+			<span className={styles['share']} role='cell'>
+				{said?.share}
+			</span>
+			{columns.map((column) => (
+				<span
+					key={column}
+					className={styles['amount']}
+					data-lead={column === lead ? '' : undefined}
+					data-metric={column}
+					role='cell'
+				>
+					{said?.amounts.get(column)}
+				</span>
+			))}
+		</>
+	);
+	const rest =
+		all || split === 'kind'
+			? null
+			: restAmounts(
+					intl,
+					{ dimension: split, metric, shown },
+					new Set(drawn.map(({ key }) => key)),
+				);
 	return (
-		<section className={styles['root']}>
-			<div className={styles['headings']} role='tablist'>
-				{headings.map((each) => (
-					<button
-						key={each}
-						aria-selected={each === split}
-						className={styles['heading']}
-						role='tab'
-						type='button'
-						onClick={() => onDivide(each)}
+		<div className={styles['root']} data-lead={lead} role='table'>
+			<div className={styles['head']} role='row'>
+				<div className={styles['splits']} role='columnheader'>
+					<div className={styles['headings']} role='tablist'>
+						{headings.map((each) => (
+							<button
+								key={each}
+								aria-selected={each === split}
+								className={styles['heading']}
+								role='tab'
+								type='button'
+								onClick={() => onDivide(each)}
+							>
+								{intl.formatMessage(listTitle(each))}
+							</button>
+						))}
+						{splits.length <= FIRST_SPLITS || open ? null : (
+							<button
+								aria-label={intl.formatMessage(usagePageMessages.listOther)}
+								className={styles['heading']}
+								type='button'
+								onClick={() => onOpen(true)}
+							>
+								…
+							</button>
+						)}
+					</div>
+				</div>
+				<span className={styles['share']} role='columnheader'>
+					{intl.formatMessage(usagePageMessages.listShare)}
+				</span>
+				{columns.map((column) => (
+					<span
+						key={column}
+						aria-sort={column === lead ? 'descending' : undefined}
+						className={styles['amount']}
+						data-lead={column === lead ? '' : undefined}
+						data-metric={column}
+						role='columnheader'
 					>
-						{intl.formatMessage(listTitle(each, metric))}
-					</button>
+						<button className={styles['column']} type='button' onClick={() => onChoose(column)}>
+							{intl.formatMessage(METRIC_MESSAGES[column])}
+						</button>
+					</span>
 				))}
-				{splits.length <= FIRST_SPLITS || open ? null : (
-					<button
-						aria-label={intl.formatMessage(usagePageMessages.listOther)}
-						className={styles['heading']}
-						type='button'
-						onClick={() => onOpen(true)}
-					>
-						…
-					</button>
-				)}
 			</div>
-			<ul className={styles['rows']} data-colored={colored ? '' : undefined}>
-				{drawn.map((row) => {
-					const said = (
-						<>
-							{swatch(row)}
-							<span className={styles['name']}>
-								<CutName text={row.name} />
-								{row.detail === undefined ? null : (
-									<span className={styles['detail']}>{row.detail}</span>
-								)}
-							</span>
-							<span className={styles['share']}>{row.share}</span>
-							<span className={styles['amount']}>{row.amount}</span>
-						</>
-					);
-					const lights = colored ? (row.color?.part ?? 'rest') : undefined;
-					return (
-						<li key={row.key} data-inner={row.inner ? '' : undefined} data-lights={lights}>
-							{split === 'kind' || row.inner === true ? (
-								<span className={styles['row']}>{said}</span>
+			{drawn.map((row) => {
+				const { chosen = false, color, detail, inner = false, key, name } = row;
+				const named = (
+					<>
+						<CutName text={name} />
+						{detail === undefined ? null : <span className={styles['detail']}>{detail}</span>}
+					</>
+				);
+				return (
+					<div
+						key={key}
+						className={styles['row']}
+						data-aside={narrowed && !chosen ? '' : undefined}
+						data-chosen={chosen ? '' : undefined}
+						data-inner={inner ? '' : undefined}
+						data-lights={colored ? (color?.part ?? 'rest') : undefined}
+						role='row'
+					>
+						<span className={styles['name']} role='cell'>
+							{colored && !inner ? <PartSwatch color={color ?? REST_COLOR} /> : null}
+							{split === 'kind' || inner ? (
+								<span className={styles['words']}>{named}</span>
 							) : (
 								<button
-									aria-pressed={row.chosen === true}
-									className={styles['row']}
-									data-aside={narrowed && row.chosen !== true ? '' : undefined}
+									aria-pressed={chosen}
+									className={styles['press']}
 									type='button'
-									onClick={() => onToggle(split, row.key)}
+									onClick={() => onToggle(split, key)}
 								>
-									{said}
+									<span className={styles['words']}>{named}</span>
 								</button>
 							)}
-						</li>
-					);
-				})}
-				{foldable ? (
-					<li data-lights={colored && !all ? 'rest' : undefined}>
+						</span>
+						{cells(row)}
+					</div>
+				);
+			})}
+			{foldable ? (
+				<div
+					className={styles['row']}
+					data-lights={colored && !all ? 'rest' : undefined}
+					data-rest=''
+					role='row'
+				>
+					<span className={styles['name']} role='cell'>
+						{colored && !all ? <PartSwatch color={REST_COLOR} /> : null}
 						<button
 							aria-expanded={all}
-							className={styles['row']}
-							data-rest=''
+							className={styles['press']}
 							type='button'
 							onClick={() => setWhole(all ? null : split)}
 						>
-							{colored && !all ? <PartSwatch color={REST_COLOR} /> : null}
-							<span className={styles['name']}>
-								{all
-									? intl.formatMessage(usagePageMessages.listFewer)
-									: intl.formatMessage(usagePageMessages.listOthers, {
-											count: rows.length + more - drawn.length,
-										})}
-							</span>
-							<span className={styles['share']}>{rest?.share}</span>
-							<span className={styles['amount']}>{rest?.amount}</span>
+							{all
+								? intl.formatMessage(usagePageMessages.listFewer)
+								: intl.formatMessage(usagePageMessages.listOthers, {
+										count: rows.length + more - drawn.length,
+									})}
 						</button>
-					</li>
-				) : null}
-			</ul>
-		</section>
+					</span>
+					{cells(rest)}
+				</div>
+			) : null}
+		</div>
 	);
-}
-
-/** What the members that are not named come to together; null where that would say nothing. */
-function restOf(
-	intl: ReturnType<typeof useOrchbeeIntl>,
-	metric: UsageMetric,
-	{ view: { shares } }: ShownUsage,
-	split: UsageSplit,
-	named: ReadonlySet<string>,
-): { readonly amount: string; readonly share: string } | null {
-	if (split === 'kind' || metric === 'cache-rate') return null;
-	if (metric === 'conversations' && !ownsConversations(split)) return null;
-	const amounts = shares[split].map(({ member, sums }) => ({
-		amount: metricOf(sums, metric) ?? 0,
-		named: named.has(member.key),
-	}));
-	const sum = (some: typeof amounts): number => some.reduce((so, { amount }) => so + amount, 0);
-	const [all, most] = [sum(amounts), Math.max(0, ...amounts.map(({ amount }) => amount))];
-	const rest = sum(amounts.filter((each) => !each.named));
-	return {
-		amount: formatMetric(intl, metric, rest, most),
-		share: all > 0 ? formatShare(intl, rest / all) : '',
-	};
 }

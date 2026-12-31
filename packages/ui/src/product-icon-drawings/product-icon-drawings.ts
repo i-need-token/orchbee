@@ -13,6 +13,9 @@ import bell from '../product-icon/icons/bell.svg?raw';
 import book from '../product-icon/icons/book.svg?raw';
 import calendar from '../product-icon/icons/calendar.svg?raw';
 import caseSensitive from '../product-icon/icons/case-sensitive.svg?raw';
+import chartBars from '../product-icon/icons/chart-bars.svg?raw';
+import chartCurve from '../product-icon/icons/chart-curve.svg?raw';
+import chartLines from '../product-icon/icons/chart-lines.svg?raw';
 import check from '../product-icon/icons/check.svg?raw';
 import checklist from '../product-icon/icons/checklist.svg?raw';
 import chevronDown from '../product-icon/icons/chevron-down.svg?raw';
@@ -122,6 +125,7 @@ import searchFuzzy from '../product-icon/icons/search-fuzzy.svg?raw';
 import searchStop from '../product-icon/icons/search-stop.svg?raw';
 import selectAll from '../product-icon/icons/select-all.svg?raw';
 import settings from '../product-icon/icons/settings.svg?raw';
+import share from '../product-icon/icons/share.svg?raw';
 import sidebarLeft from '../product-icon/icons/sidebar-left.svg?raw';
 import sidebarLeftOff from '../product-icon/icons/sidebar-left-off.svg?raw';
 import sidebarRight from '../product-icon/icons/sidebar-right.svg?raw';
@@ -168,6 +172,9 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	book,
 	calendar,
 	'case-sensitive': caseSensitive,
+	'chart-bars': chartBars,
+	'chart-curve': chartCurve,
+	'chart-lines': chartLines,
 	check,
 	checklist,
 	'chevron-down': chevronDown,
@@ -277,6 +284,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'search-stop': searchStop,
 	'select-all': selectAll,
 	settings,
+	share,
 	'sidebar-left': sidebarLeft,
 	'sidebar-left-off': sidebarLeftOff,
 	'sidebar-right': sidebarRight,

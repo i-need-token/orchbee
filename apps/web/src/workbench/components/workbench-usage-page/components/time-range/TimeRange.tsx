@@ -1,60 +1,44 @@
 import { usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Popover, PopoverContent, PopoverTrigger, ProductIcon } from '@orchbee/ui/components';
+import { Popover, PopoverContent, PopoverTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { AgentProviderIcon } from '../../../../../agent-provider-icon';
-import type { UsageAccount } from '../../model/usageAccounts';
 import type { UsageSpan } from '../../model/usage-clock';
 import { hasTime, movedTime, type UsageMoment, type UsageTime } from '../../model/usage-range';
 import type { UsageTable } from '../../model/usage-table';
 import type { UsageFilters } from '../../model/usage-view';
-import { memberName } from '../../utils/memberName';
-import { formatCycle, formatTitle } from '../../utils/time-format';
+import { formatCycle, formatSpan } from '../../utils/time-format';
 import { IconAction } from '../icon-action/IconAction';
 import { DayPicker } from './components/day-picker/DayPicker';
-import styles from './TimeLine.module.css';
+import styles from './TimeRange.module.css';
 
-interface TimeChip {
-	readonly key: string;
-	readonly name: string;
-	readonly onDrop: () => void;
-}
-
-interface TimeLineProps {
-	/** The account that is shown alone, as it is with its cycle. */
-	readonly account: UsageAccount | null;
-	/** What the page is narrowed to, each taken off by a press. */
-	readonly chips: readonly TimeChip[];
+interface TimeRangeProps {
 	readonly filters: UsageFilters;
 	readonly moment: UsageMoment;
 	/** From when to when the time shown goes, also where that lies ahead. */
 	readonly span: UsageSpan;
 	readonly table: UsageTable;
 	readonly time: UsageTime;
-	/** Goes back from a time that none of the switches name. */
-	readonly onLeave: () => void;
 	readonly onPick: (span: UsageSpan) => void;
 	readonly onShow: (time: UsageTime) => void;
 }
 
-/** From when to when the numbers go, a step to both sides, and a calendar for any other time. */
-export function TimeLine({
-	account,
-	chips,
+/**
+ * From when to when the numbers go, with a calendar for any other time. The steps to both sides stand
+ * before it, where they stay as the dates grow longer and shorter.
+ */
+export function TimeRange({
 	filters,
 	moment,
-	onLeave,
 	onPick,
 	onShow,
 	span,
 	table,
 	time,
-}: TimeLineProps): React.ReactNode {
+}: TimeRangeProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [open, setOpen] = React.useState(false);
 	const { now } = moment;
 	const all = time.kind === 'preset' && time.preset === 'all';
-	const apart = time.kind !== 'preset';
 	const step = (by: -1 | 1): React.ReactNode => (
 		<IconAction
 			disabled={all || !hasTime(span, by, moment)}
@@ -68,9 +52,10 @@ export function TimeLine({
 	return (
 		<div className={styles['root']}>
 			{step(-1)}
+			{step(1)}
 			<Popover open={open} onOpenChange={setOpen}>
 				<PopoverTrigger className={styles['dates']}>
-					{time.kind === 'cycle' ? formatCycle(intl, span, now) : formatTitle(intl, span, now)}
+					{time.kind === 'cycle' ? formatCycle(intl, span, now) : formatSpan(intl, span, now)}
 				</PopoverTrigger>
 				<PopoverContent
 					align='start'
@@ -94,26 +79,6 @@ export function TimeLine({
 					/>
 				</PopoverContent>
 			</Popover>
-			{step(1)}
-			{apart ? (
-				<button className={styles['chip']} type='button' onClick={onLeave}>
-					{account === null ? null : (
-						<AgentProviderIcon agents={[account.agent]} gradientPrefix='usage-time' />
-					)}
-					<span className={styles['name']}>
-						{account === null
-							? intl.formatMessage(usagePageMessages.timeBack)
-							: memberName(intl, 'account', { key: '', name: account.name })}
-					</span>
-					<ProductIcon name='close' />
-				</button>
-			) : null}
-			{chips.map(({ key, name, onDrop }) => (
-				<button key={key} className={styles['chip']} type='button' onClick={onDrop}>
-					<span className={styles['name']}>{name}</span>
-					<ProductIcon name='close' />
-				</button>
-			))}
 		</div>
 	);
 }

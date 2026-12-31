@@ -1,26 +1,13 @@
-import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i18n';
+import { type IntlShape, workbenchMessages } from '@orchbee/i18n';
 
 import { formatWorkbenchAgentProvider } from '../../../../../utils/workbench-agent-names';
-import {
-	MINUTES_A_DAY,
-	MINUTES_AN_HOUR,
-	minuteOnClock,
-} from '../../../../workbench-usage-page/model/usage-clock';
-import { formatLength, formatTold } from '../../../../workbench-usage-page/utils/time-format';
+import { MINUTES_AN_HOUR, minuteOnClock } from '../../../../workbench-usage-page/model/usage-clock';
+import { formatAllowance, formatTold } from '../../../../workbench-usage-page/utils/time-format';
 import { formatShare } from '../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../model/limit-accounts';
 
-const WEEK_MINUTES = 7 * MINUTES_A_DAY;
 /** What parts the words of a folder's name. */
 const PARTS = '-_.';
-
-/** The name of an allowance, by how long it runs. */
-export function limitName(intl: IntlShape, minutes: number | null): string {
-	if (minutes === null) return intl.formatMessage(usagePageMessages.quota);
-	return minutes === WEEK_MINUTES
-		? intl.formatMessage(usagePageMessages.quotaWeek)
-		: formatLength(intl, minutes);
-}
 
 /** How old what is known of an account is, which was `told` in Unix milliseconds. */
 export function toldInWords(intl: IntlShape, told: number, now: number): string {
@@ -70,7 +57,7 @@ export function limitsInWords(
 			...(main?.windows ?? []).map((window) =>
 				intl.formatMessage(workbenchMessages.limitsUsed, {
 					share: formatShare(intl, window.used),
-					window: limitName(intl, window.minutes),
+					window: formatAllowance(intl, window.minutes),
 				}),
 			),
 		],

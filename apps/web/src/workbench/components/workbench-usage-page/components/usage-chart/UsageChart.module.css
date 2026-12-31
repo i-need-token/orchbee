@@ -1,9 +1,16 @@
-/* It takes what the head and the lists leave of the page, as far as that helps to read it. */
+/*
+ * As high as the page leaves it with a usual list and the first limits in sight, as far as that helps
+ * to read it. What they really hold does not count, so that no press on the list resizes the chart.
+ */
 .root {
 	position: relative;
 	min-width: 0;
-	min-height: var(--ob-ref-container-3xs);
-	flex: 1 0 var(--ob-ref-container-3xs);
+	height: clamp(
+		var(--ob-ref-container-3xs) * 0.8,
+		100cqb - var(--ob-ref-container-xl),
+		var(--ob-ref-container-md)
+	);
+	flex: none;
 }
 
 .plot {

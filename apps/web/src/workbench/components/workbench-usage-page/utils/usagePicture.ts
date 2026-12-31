@@ -17,7 +17,7 @@ import { metricOf, USAGE_METRICS, type UsageMetric } from '../model/usage-view';
 import { formatNames } from './formatNames';
 import { METRIC_MESSAGES } from './metric-messages';
 import { seriesName } from './seriesName';
-import { formatMarks, formatTitle } from './time-format';
+import { formatMarks, formatSpan } from './time-format';
 import { formatMetric, formatShare } from './usage-format';
 
 /** What the picture says in place of names that are nobody else's business. */
@@ -74,7 +74,11 @@ export function usagePicture(
 	const all = series.series.reduce((sum, { amount }) => sum + amount, 0);
 	return {
 		// A picture outlives the year it was made in.
-		about: [formatTitle(intl, span, now, true), ...alone, ...narrowed].join(' · '),
+		about: [
+			formatSpan(intl, span, now, { dated: true, month: 'long' }),
+			...alone,
+			...narrowed,
+		].join(' · '),
 		amount: amountOf(metric),
 		chart: (room) => chartShapes(shown, { fineFrom, form, metric, partial: false }, room),
 		// A chart without parts is one of a single color.
@@ -84,8 +88,10 @@ export function usagePicture(
 			name: intl.formatMessage(METRIC_MESSAGES[counted]),
 		})),
 		lineHue: lineHue(series),
-		marks: ({ centers }) =>
-			formatMarks(intl, trendMarks(unit, buckets, centers, LEAST_BETWEEN_MARKS)),
+		marks: ({ centers, edges }) => {
+			const axis = { least: LEAST_BETWEEN_MARKS, width: edges.at(-1) ?? 0 };
+			return formatMarks(intl, trendMarks(unit, buckets, centers, axis));
+		},
 		parts: series.series.map((entry) => ({
 			color: entry.color,
 			name: seriesName(intl, series, entry, nameOf),

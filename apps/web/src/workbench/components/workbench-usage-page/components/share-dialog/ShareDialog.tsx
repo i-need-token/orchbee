@@ -109,7 +109,8 @@ function SharedUsage({
 	const intl = useOrchbeeIntl();
 	const { metric } = choice;
 	const { accounts, fineFrom, now } = moment;
-	const split = SHARED_SPLITS.find((shared) => shared.split === choice.split)?.split ?? 'agent';
+	const own = choice.own ?? 'agent';
+	const split = SHARED_SPLITS.find((shared) => shared.split === choice.split)?.split ?? own;
 	const shown = useShownUsage(table, choice, split, moment, complete);
 	return (
 		<ShareView
@@ -127,7 +128,9 @@ function SharedUsage({
 				table,
 			})}
 			split={split}
-			splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric))}
+			splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric)).sort(
+				(left, right) => Number(right.split === own) - Number(left.split === own),
+			)}
 			onChart={onChart}
 			onSplit={onDivide}
 		/>

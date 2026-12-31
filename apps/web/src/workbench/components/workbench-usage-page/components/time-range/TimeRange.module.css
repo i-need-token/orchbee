@@ -1,0 +1,37 @@
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.dates {
+	height: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.dates:hover,
+.dates[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.dates:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .dates {
+	height: var(--ob-ref-size-control-md);
+}
+
+.menu {
+	width: auto;
+	padding: var(--ob-ref-space-4);
+}

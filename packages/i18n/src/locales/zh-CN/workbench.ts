@@ -764,6 +764,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.limits.scarce': '快用完',
 	'workbench.limits.share': '已用 {share}',
 	'workbench.limits.shareAhead': '已用 {share}，可能撑不到恢复',
+	'workbench.limits.shareEstimated': '大约用了 {share}，按上次用完时的用量估算',
 	'workbench.limits.shareScarce': '已用 {share}，快用完',
 	'workbench.limits.show': '在窄栏显示',
 	'workbench.limits.signedOut': '{agent} 现在没有登录这个账号。',

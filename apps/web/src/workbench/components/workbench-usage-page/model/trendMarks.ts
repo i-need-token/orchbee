@@ -15,14 +15,14 @@ const HOURS_BETWEEN = [1, 2, 3, 6, 12] as const;
 const MOST_HOURS = 30;
 
 /**
- * The marks of the axis below buckets that stand at `xs`, at least `least` apart: round times of the
- * day, days, Mondays, or the first days of months.
+ * The marks of the axis of this `width` below buckets that stand at `xs`, at least `least` apart:
+ * round times of the day, days, Mondays, or the first days of months.
  */
 export function trendMarks(
 	unit: UsageUnit,
 	buckets: readonly UsageBucket[],
 	xs: readonly number[],
-	least: number,
+	{ least, width }: { readonly least: number; readonly width: number },
 ): readonly TrendMark[] {
 	// The first bucket can be cut short, and stands closer to the second then.
 	const slot = ((xs.at(-1) ?? 0) - (xs[0] ?? 0)) / Math.max(1, xs.length - 1);
@@ -41,6 +41,14 @@ export function trendMarks(
 		marks.push({ index, minute: from, says });
 		last = x;
 	}
+	// A time that would reach over an end is written inwards from there, closer to the one beside it.
+	const touches = (mark: TrendMark | undefined, beside: TrendMark | undefined): boolean => {
+		if (mark?.says !== 'time' || beside === undefined) return false;
+		const [x, other] = [xs[mark.index] ?? 0, xs[beside.index] ?? 0];
+		return (x < least / 2 || x > width - least / 2) && Math.abs(other - x) < least * 1.5;
+	};
+	if (touches(marks[0], marks[1])) marks.shift();
+	if (touches(marks.at(-1), marks.at(-2))) marks.pop();
 	return marks;
 }
 

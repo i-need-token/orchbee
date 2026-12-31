@@ -1405,6 +1405,8 @@
 	--ob-comp-git-graph-step-offset: 0px;
 	/* The parts of the chart that nobody points at while they do at another one. */
 	--ob-comp-usage-opacity-aside: 0.24;
+	/* How high the list was when a press below it showed another time. */
+	--ob-comp-usage-list-held: 0px;
 	/* The code editor's multi-diff runtime geometry: each file sits at its own offset in the content,
 	   and its frame renders no taller than the view. The sideways scrollbar spans the view and reaches
 	   as far as the widest file in sight overflows it. A file's divider stands between its sides. */

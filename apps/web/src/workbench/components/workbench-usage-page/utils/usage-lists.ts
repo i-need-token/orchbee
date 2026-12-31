@@ -2,7 +2,7 @@ import { type MessageDescriptor, usagePageMessages } from '@orchbee/i18n';
 
 import type { ShownUsage } from '../hooks/useShownUsage';
 import type { UsageDimension, UsageMember, UsageTable } from '../model/usage-table';
-import type { UsageMetric, UsageSplit } from '../model/usage-view';
+import { USAGE_METRICS, type UsageMetric, type UsageSplit } from '../model/usage-view';
 
 const TITLES: Readonly<Record<UsageSplit, MessageDescriptor>> = {
 	account: usagePageMessages.listAccounts,
@@ -27,8 +27,17 @@ const ALONE: ReadonlySet<UsageSplit> = new Set([
 ]);
 
 /** What stands over the list of `split`. */
-export function listTitle(split: UsageSplit, metric: UsageMetric): MessageDescriptor {
-	return split === 'kind' && metric === 'cost' ? usagePageMessages.listCostKinds : TITLES[split];
+export function listTitle(split: UsageSplit): MessageDescriptor {
+	return TITLES[split];
+}
+
+/** The numbers that the list of `split` has for its rows, in the order they stand in everywhere. */
+export function listColumns(split: UsageSplit): readonly UsageMetric[] {
+	return USAGE_METRICS.filter((metric) => {
+		// The records count requests and conversations as a whole, not by the kinds of their tokens.
+		if (split === 'kind') return metric === 'tokens' || metric === 'cost';
+		return split !== 'conversation' || metric !== 'conversations';
+	});
 }
 
 /** The members that a list of `dimension` tells apart: none where there is but one. */
@@ -58,11 +67,10 @@ export function toldApart(table: UsageTable, dimension: UsageDimension): Readonl
 /** Whether the list of `split` says anything: one speed, or one worktree, of all that was used does not. */
 export function saysAnything(
 	split: UsageSplit,
-	metric: UsageMetric,
 	{ account, chosen, view: { shares, total } }: ShownUsage,
 	table: UsageTable,
 ): boolean {
-	if (split === 'kind') return (metric === 'cost' ? total.cost : total.tokens) > 0;
+	if (split === 'kind') return total.tokens > 0;
 	// The page shows that one alone already.
 	if (split === 'account' && account !== null) return false;
 	const apart = toldApart(table, split);
@@ -70,6 +78,6 @@ export function saysAnything(
 	const keys = chosen[split];
 	if (keys !== undefined) return used.length > 0 || [...keys].some((key) => apart.has(key));
 	// A speed says what it cost more than the usual one.
-	const extra = split === 'speed' && metric === 'cost' && used.some(({ sums }) => sums.extra > 0);
+	const extra = split === 'speed' && used.some(({ sums }) => sums.extra > 0);
 	return extra || used.length >= (ALONE.has(split) ? 1 : 2);
 }

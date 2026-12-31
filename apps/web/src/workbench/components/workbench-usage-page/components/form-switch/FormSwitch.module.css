@@ -2,29 +2,3 @@
 	display: flex;
 	align-items: center;
 }
-
-.drawing {
-	width: var(--ob-ref-size-icon-md);
-	height: var(--ob-ref-size-icon-md);
-	fill: none;
-	stroke: var(--ob-sys-color-icon-muted);
-	stroke-linecap: round;
-	stroke-width: 1.5;
-}
-
-.drawing[data-form='hairs'] {
-	stroke-width: 1;
-}
-
-.drawing[data-form='bars'] {
-	stroke-width: 2.25;
-}
-
-.form[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-subtle);
-}
-
-.form:hover .drawing,
-.form[aria-pressed='true'] .drawing {
-	stroke: var(--ob-sys-color-icon-primary);
-}

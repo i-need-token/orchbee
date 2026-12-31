@@ -80,8 +80,9 @@ export function UsageChart({
 		[fineFrom, finer, form, height, metric, partial, ratio, series, view, width],
 	);
 	const marks = React.useMemo(
-		() => formatMarks(intl, trendMarks(unit, buckets, centers, LEAST_BETWEEN_MARKS)),
-		[buckets, centers, intl, unit],
+		() =>
+			formatMarks(intl, trendMarks(unit, buckets, centers, { least: LEAST_BETWEEN_MARKS, width })),
+		[buckets, centers, intl, unit, width],
 	);
 
 	const title = intl.formatMessage(usagePageMessages.chart, {

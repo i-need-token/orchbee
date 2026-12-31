@@ -7,39 +7,22 @@ const message = createMessageDescriptorFactory(enUSUsagePageMessages);
 
 /** The page of what the Agents used and what their providers still allow them. */
 export const usagePageMessages = defineMessages({
-	about: message('usagePage.about', 'Heading of the lines at the end of the page.'),
-	aboutAgents: message('usagePage.about.agents', 'agents is a list of product names.'),
 	aboutPrice: message('usagePage.about.price', 'date is a day, written out.'),
-	aboutRecords: message('usagePage.about.records'),
-	breakdowns: message(
-		'usagePage.breakdowns',
-		'Opens and folds the lists that few people look at every day, whose headings stand behind it.',
-	),
-	cardPickDay: message(
-		'usagePage.card.pickDay',
-		'Below the numbers of one day, beside the pointer.',
-	),
-	cardPickSpan: message(
-		'usagePage.card.pickSpan',
-		'Below the numbers of one week or month, beside the pointer.',
-	),
-	cardPickStretch: message(
-		'usagePage.card.pickStretch',
-		'Below the numbers of the time a person drags over.',
-	),
 	chart: message(
 		'usagePage.chart',
 		'Accessible name of the chart; metric is what it counts, such as Tokens.',
 	),
 	chartBars: message('usagePage.chart.bars', 'Shows the chart as one bar for each time.'),
 	chartCurve: message('usagePage.chart.curve', 'Shows the chart as a curve.'),
-	chartForm: message('usagePage.chart.form', 'Accessible name of the switch of Curve and Bars.'),
+	chartForm: message(
+		'usagePage.chart.form',
+		'Accessible name of the switch of Fine lines, Bars and Curve.',
+	),
 	chartHairs: message(
 		'usagePage.chart.hairs',
 		'Shows the chart as many thin lines side by side, finer than the days.',
 	),
 	chartLimit: message('usagePage.chart.limit', 'Marks a moment in the chart.'),
-	chartLimitAt: message('usagePage.chart.limitAt', 'time is a time of day.'),
 	chartNothing: message('usagePage.chart.nothing', 'Stands where the chart would be.'),
 	chartRest: message('usagePage.chart.rest', 'Everything that has no color of its own.'),
 	daysAfter: message('usagePage.days.after', 'Turns the calendar on.'),
@@ -55,14 +38,6 @@ export const usagePageMessages = defineMessages({
 	daysUsed: message('usagePage.days.used', 'Accessible name of a day in the calendar.'),
 	empty: message('usagePage.empty', 'Stands on the page while no Agent used anything.'),
 	emptyDetail: message('usagePage.empty.detail'),
-	filtersClear: message(
-		'usagePage.filters.clear',
-		'Accessible name of the button that takes back all that the page is narrowed to.',
-	),
-	filtersCount: message(
-		'usagePage.filters.count',
-		'How many Agents, models, folders and so on are chosen.',
-	),
 	kindCacheRead: message('usagePage.kind.cacheRead', 'Tokens a model read from its cache.'),
 	kindCacheWrite: message('usagePage.kind.cacheWrite', 'Tokens put into the cache of a model.'),
 	kindInput: message('usagePage.kind.input', 'Tokens a model read for the first time.'),
@@ -74,23 +49,18 @@ export const usagePageMessages = defineMessages({
 	kindThinking: message('usagePage.kind.thinking', 'A part of Output, in the row below it.'),
 	listAccounts: message('usagePage.list.accounts'),
 	listAgents: message('usagePage.list.agents'),
-	listAll: message('usagePage.list.all', 'Unfolds a list.'),
-	listClear: message('usagePage.list.clear', 'Takes back what was chosen in one list.'),
 	listConversations: message('usagePage.list.conversations'),
-	listCostKinds: message('usagePage.list.costKinds'),
 	listFewer: message('usagePage.list.fewer', 'Folds a list again.'),
 	listFolders: message('usagePage.list.folders'),
 	listKinds: message('usagePage.list.kinds'),
 	listMachines: message('usagePage.list.machines'),
 	listModels: message('usagePage.list.models'),
-	listMore: message('usagePage.list.more', 'Below a long list, how many rows it leaves out.'),
 	listOthers: message('usagePage.list.others', 'The last row of a list, for all smaller ones.'),
 	listOther: message('usagePage.list.other', 'Shows the names of the lists that few people need.'),
-	listPaint: message(
-		'usagePage.list.paint',
-		'list is the title of the list the button stands in, such as Agents.',
+	listShare: message(
+		'usagePage.list.share',
+		'Heading of a column: how much of all each row is, in percent.',
 	),
-	listSaved: message('usagePage.list.saved', 'Both are amounts of money.'),
 	listSpeedExtra: message(
 		'usagePage.list.speedExtra',
 		'A part of the cost of a fast service, in the row below it.',
@@ -125,14 +95,9 @@ export const usagePageMessages = defineMessages({
 	memberSpeedUltrafast: message('usagePage.member.speedUltrafast'),
 	memberSubAgents: message('usagePage.member.subAgents'),
 	memberUntitled: message('usagePage.member.untitled'),
-	metricAverage: message('usagePage.metric.average', 'Below a number, its average.'),
 	metricCacheRate: message(
 		'usagePage.metric.cacheRate',
 		'The share of what models read that came from a cache.',
-	),
-	metricCached: message(
-		'usagePage.metric.cached',
-		'Below the cache hit rate; amount is a number of tokens.',
 	),
 	metricConversations: message('usagePage.metric.conversations'),
 	metricCost: message(
@@ -143,7 +108,6 @@ export const usagePageMessages = defineMessages({
 		'usagePage.metric.down',
 		'Less than in the time before; change is a percentage or a number of points.',
 	),
-	metricEach: message('usagePage.metric.each', 'Below the number of conversations.'),
 	metricPoints: message('usagePage.metric.points', 'The difference of two percentages.'),
 	metricRequests: message('usagePage.metric.requests', 'How often models were asked.'),
 	metricShare: message('usagePage.metric.share', 'What one day is of all the time shown.'),
@@ -170,16 +134,7 @@ export const usagePageMessages = defineMessages({
 		'usagePage.quota',
 		'Heading of the list of accounts and how much of their allowance is used.',
 	),
-	quotaAsOf: message(
-		'usagePage.quota.asOf',
-		'Heading of a column: when the Agent was last told how much is used.',
-	),
 	quotaDays: message('usagePage.quota.days', 'How long an allowance runs before it starts again.'),
-	quotaEstimated: message(
-		'usagePage.quota.estimated',
-		'Stands in the column As of where the share was not told.',
-	),
-	quotaEstimates: message('usagePage.quota.estimates', 'agents is a list of product names.'),
 	quotaHours: message(
 		'usagePage.quota.hours',
 		'How long an allowance runs before it starts again.',
@@ -188,15 +143,11 @@ export const usagePageMessages = defineMessages({
 		'usagePage.quota.in',
 		'When an allowance starts again; time is a number of hours and minutes.',
 	),
-	quotaResets: message('usagePage.quota.resets', 'Heading of a column.'),
-	quotaShort: message(
-		'usagePage.quota.short',
-		'Heading of a column of allowances of at most a day, where they differ in length.',
+	quotaInHours: message(
+		'usagePage.quota.inHours',
+		'hours and minutes are written with their units, such as 3h and 7m.',
 	),
-	quotaShow: message('usagePage.quota.show', 'Accessible name of the button on an allowance.'),
-	quotaTokens: message('usagePage.quota.tokens', 'Heading of a column.'),
-	quotaUnknown: message('usagePage.quota.unknown', 'agents is a list of product names.'),
-	quotaUsed: message('usagePage.quota.used', 'Heading of a column.'),
+	quotaUsed: message('usagePage.quota.used', 'What the color of a meter stands for.'),
 	quotaAll: message('usagePage.quota.all', 'Shows the accounts that the list leaves out.'),
 	quotaWeek: message(
 		'usagePage.quota.week',
@@ -254,10 +205,6 @@ export const usagePageMessages = defineMessages({
 	timeUnitQuarter: message('usagePage.time.unit.quarter'),
 	timeUnitWeek: message('usagePage.time.unit.week'),
 	timeUnitYear: message('usagePage.time.unit.year'),
-	timeLast: message(
-		'usagePage.time.last',
-		'Stands before the lengths of time up to now, such as 7 days.',
-	),
 	timeLater: message('usagePage.time.later'),
 	timeMonth: message('usagePage.time.month'),
 	timeMonths: message('usagePage.time.months', 'After Last: the last 3 months.'),

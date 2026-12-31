@@ -8,9 +8,11 @@ import { UsageTitles } from './UsageTitles';
 
 /** What the person chose to see. */
 export interface UsageChoice extends UsagePlace {
-	/** The number that the curve and the lists show. */
+	/** The number that the chart and the list show. */
 	readonly metric: UsageMetric;
-	/** What the chart is divided by; null for what tells most of what was used. */
+	/** What tells most of what was used, so that the page opens with it; null until that is known. */
+	readonly own: 'agent' | 'model' | null;
+	/** What the person divided the chart by; null for what the page opened with. */
 	readonly split: UsageSplit | null;
 }
 
@@ -18,6 +20,7 @@ const FIRST_CHOICE: UsageChoice = {
 	before: null,
 	filters: {},
 	metric: 'tokens',
+	own: null,
 	split: null,
 	time: { back: 0, kind: 'preset', preset: 'thirty-days' },
 };
@@ -85,6 +88,11 @@ export class UsagePageModel {
 
 	count(metric: UsageMetric): void {
 		this.#put({ ...this.#choice, metric });
+	}
+
+	/** Holds what the page opens with, so that no later report turns it over while a person reads. */
+	settle(own: 'agent' | 'model'): void {
+		if (this.#choice.own === null) this.#put({ ...this.#choice, own });
 	}
 
 	divide(split: UsageSplit): void {

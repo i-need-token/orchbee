@@ -1,6 +1,7 @@
 import type { WorkbenchShownLimits } from '../../../../../../workbench-layout-storage';
 import type { LimitsAccount, MachineLimits } from '../../../../../types/workbench-limits';
 import type { WorkbenchPlacement } from '../../../../../types/workbench-usage';
+import { accountParts } from '../../../../workbench-usage-page/model/account-parts';
 import type { UsageSpan } from '../../../../workbench-usage-page/model/usage-clock';
 import { accountKey, knownAccounts } from '../../../../workbench-usage-page/model/usage-table';
 import {
@@ -67,15 +68,6 @@ export function limitAccounts(
 	machines: readonly MachineLimits[],
 	now: number,
 ): readonly LimitAccount[] {
-	const groups: UsageAccount[][] = [];
-	for (const part of usageAccounts(machines, now)) {
-		if (knownWindows(part).length === 0) continue;
-		const group = groups.find(([first]) =>
-			[...part.members].some((member) => first?.members.has(member)),
-		);
-		if (group === undefined) groups.push([part]);
-		else group.push(part);
-	}
 	const asksOf = (keys: readonly string[]): LimitAccount['asks'] => {
 		for (const { machine, report } of machines) {
 			const account = report.accounts.find((each) => keys.includes(accountKey(machine, each)));
@@ -83,11 +75,8 @@ export function limitAccounts(
 		}
 		return null;
 	};
-	const told = groups.flatMap((group): readonly LimitAccount[] => {
-		// What all models share says most of an account; an Agent without it names its own models first.
-		const parts = [...group].sort(
-			(left, right) => Number(left.models !== null) - Number(right.models !== null),
-		);
+	const spoken = usageAccounts(machines, now).filter((part) => knownWindows(part).length > 0);
+	const told = accountParts(spoken).flatMap((parts): readonly LimitAccount[] => {
 		const [main] = parts;
 		if (main === undefined) return [];
 		const keys = [...new Set(parts.flatMap(({ members }) => [...members]))];

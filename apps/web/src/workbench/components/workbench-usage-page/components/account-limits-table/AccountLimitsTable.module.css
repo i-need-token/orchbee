@@ -1,31 +1,5 @@
 .root {
 	min-width: 0;
-	font: var(--ob-sys-typography-body-sm);
-	font-variant-numeric: tabular-nums;
-}
-
-.table {
-	display: grid;
-	column-gap: var(--ob-ref-space-6);
-	grid-template-columns: minmax(0, 1fr) auto;
-	row-gap: var(--ob-ref-space-3);
-}
-
-.table[data-short] {
-	grid-template-columns: minmax(0, 1fr) auto auto;
-}
-
-.head,
-.row {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
-}
-
-.head {
-	height: var(--ob-ref-size-control-xs);
-	align-items: center;
-	color: var(--ob-sys-color-text-muted);
 }
 
 .title {
@@ -34,51 +8,85 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
-/* The mark stands beside the name, and what tells more of the account below that. */
-.account {
+/* On a narrow page the name has a line of its own, with one for each allowance below it. */
+.table {
 	display: grid;
-	min-width: 0;
-	align-content: start;
+	max-width: var(--ob-ref-container-sm);
+	margin-block-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	row-gap: var(--ob-ref-space-3);
+}
+
+.row,
+.cell,
+.allowance {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.row {
 	align-items: center;
-	column-gap: var(--ob-ref-space-2);
-	grid-template-columns: auto minmax(0, 1fr);
+	row-gap: var(--ob-ref-space-1);
 }
 
-.account > svg {
-	width: var(--ob-ref-size-icon-sm);
-	height: var(--ob-ref-size-icon-sm);
-}
-
-.name {
+.account {
 	display: flex;
 	min-width: 0;
 	align-items: center;
-	gap: var(--ob-ref-space-1-5);
+	gap: var(--ob-ref-space-2-5);
+	grid-column: 1 / -1;
+}
+
+/* The names stand in line with those of the list above, whatever stands for each. */
+.name {
+	display: flex;
+	min-width: 0;
+	min-height: var(--ob-ref-size-icon-sm);
+	align-items: center;
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	white-space: nowrap;
+}
+
+.name > svg:first-child {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	flex: none;
+	margin-inline-start: calc(-1 * (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)));
+	margin-inline-end: var(--ob-ref-space-1-5);
+}
+
+.name:empty {
+	padding-inline-start: var(--ob-ref-space-2-5);
 }
 
 .about {
 	overflow: hidden;
 	min-width: 0;
+	flex-shrink: 1000;
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-	grid-column: 2;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
+.cell {
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+}
+
 .allowance {
-	display: grid;
 	align-items: center;
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--ob-sys-color-text-primary);
+	color: inherit;
 	column-gap: var(--ob-ref-space-2);
 	font: var(--ob-sys-typography-body-sm);
 	font-variant-numeric: tabular-nums;
-	grid-template-columns: var(--ob-ref-space-20) var(--ob-ref-space-10);
-	text-align: start;
+	text-align: end;
+	white-space: nowrap;
 }
 
 button.allowance:focus-visible {
@@ -87,21 +95,22 @@ button.allowance:focus-visible {
 	outline-offset: var(--ob-ref-space-0-5);
 }
 
+.length {
+	color: var(--ob-sys-color-text-muted);
+	text-align: start;
+}
+
 .meter {
 	display: grid;
 	min-width: 0;
 }
 
-.used {
-	text-align: end;
-}
-
 .reset {
+	padding: 0 var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-	font-variant-numeric: tabular-nums;
-	grid-column: 1 / -1;
-	white-space: nowrap;
+	justify-self: end;
 }
 
 button.allowance:hover .reset {
@@ -110,10 +119,6 @@ button.allowance:hover .reset {
 
 /* A press shows this very time, so that its words wear the choice. */
 button.allowance[aria-pressed='true'] .reset {
-	justify-self: start;
-	padding-inline: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-sm);
-	margin-inline-start: calc(-1 * var(--ob-ref-space-1));
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
 }
@@ -122,7 +127,6 @@ button.allowance[aria-pressed='true'] .reset {
 	height: var(--ob-ref-size-control-sm);
 	padding: 0;
 	border: none;
-	margin-block-start: var(--ob-ref-space-1-5);
 	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
@@ -135,4 +139,71 @@ button.allowance[aria-pressed='true'] .reset {
 .fold:focus-visible {
 	border-radius: var(--ob-ref-radius-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/*
+ * With more room all of an account stands on one line. Its last allowance ends the line, so that an
+ * account with a single one leaves no hole where others have a shorter one too.
+ */
+@container (min-inline-size: 48rem) {
+	.table {
+		max-width: none;
+		margin-block-start: var(--ob-ref-space-1);
+		grid-template-columns:
+			fit-content(calc(var(--ob-ref-container-3xs) * 0.7))
+			minmax(0, 1fr) repeat(8, auto);
+		row-gap: 0;
+	}
+
+	.row {
+		height: var(--ob-ref-size-control-sm);
+	}
+
+	.account {
+		display: contents;
+	}
+
+	.cell {
+		grid-column: span 4;
+		padding-inline-start: var(--ob-ref-space-6);
+	}
+
+	.cell:last-child {
+		grid-column: -5 / -1;
+	}
+
+	.about {
+		padding-inline-start: var(--ob-ref-space-3);
+	}
+
+	.meter {
+		width: var(--ob-ref-space-20);
+	}
+}
+
+@container (min-inline-size: 64rem) {
+	.table {
+		grid-template-columns:
+			fit-content(var(--ob-ref-container-3xs))
+			minmax(0, 1fr) repeat(8, auto);
+	}
+
+	.cell {
+		padding-inline-start: var(--ob-ref-space-8);
+	}
+
+	.meter {
+		width: calc(var(--ob-ref-space-20) * 1.5);
+	}
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .allowance,
+:global([data-workbench-touch]) .fold {
+	min-height: var(--ob-ref-size-control-md);
+}
+
+:global([data-workbench-touch]) .row {
+	height: auto;
+	row-gap: 0;
 }

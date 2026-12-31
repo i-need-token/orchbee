@@ -8,106 +8,76 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
+/* The keyboard never leaves what it is on behind the first line, which stays in place. */
 .scroll {
 	min-height: 0;
 	flex: 1;
-	container-type: inline-size;
+	container-type: size;
 	overflow-y: auto;
+	scroll-padding-block-start: var(--ob-ref-space-10);
 	scrollbar-gutter: stable both-edges;
 }
 
-/*
- * One sheet with air at both sides, no larger than what the eye takes in at once: the chart takes the
- * height that is left of that.
- */
+/* One sheet with air at both sides, no wider than what the eye takes in at once. */
 .page {
 	display: flex;
-	min-height: min(100%, var(--ob-ref-container-4xl));
 	max-width: var(--ob-ref-container-6xl);
 	box-sizing: border-box;
 	flex-direction: column;
-	padding: 0 var(--ob-ref-space-4) var(--ob-ref-space-5);
+	padding: var(--ob-ref-space-3) var(--ob-ref-space-4) var(--ob-ref-space-6);
 	margin-inline: auto;
+	gap: var(--ob-ref-space-6);
 }
 
-.toolbar {
-	display: flex;
+.list {
 	min-width: 0;
-	flex: none;
-	flex-wrap: wrap;
-	align-items: center;
-	padding-block: var(--ob-ref-space-2);
-	margin-block-end: var(--ob-ref-space-4);
-	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
-}
-
-.end {
-	display: flex;
-	align-items: center;
-	margin-inline-start: auto;
-	gap: var(--ob-ref-space-2);
-}
-
-.reading {
-	margin: 0;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-/* Its words end where the page does. */
-.share {
-	margin-inline-end: calc(-1 * var(--ob-ref-space-2));
-	font: var(--ob-sys-typography-control-sm);
-}
-
-.below {
-	display: grid;
-	min-width: 0;
-	flex: none;
-	align-items: start;
-	margin-block-start: var(--ob-ref-space-5);
-	gap: var(--ob-ref-space-8) var(--ob-ref-space-12);
-	grid-template-columns: minmax(0, 1fr);
+	min-height: var(--ob-comp-usage-list-held);
 }
 
 .notes {
-	margin: var(--ob-ref-space-6) 0 0;
+	margin: 0;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-wrap: pretty;
 }
 
 /* A name that stands for a part of the chart lights that part alone, from the ground on. */
-.page:has([data-lights]:is(:hover, :focus-within)) [data-layer='stacked'] {
+.page:has([data-lights]:hover, [data-lights] :focus-visible) [data-layer='stacked'] {
 	opacity: var(--ob-comp-usage-opacity-aside);
 }
 
-.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer='alone'][data-part='0'],
-.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer='alone'][data-part='1'],
-.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer='alone'][data-part='2'],
-.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer='alone'][data-part='3'],
-.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer='alone'][data-part='4'],
-.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer='alone'][data-part='rest'] {
+.page:has([data-lights='0']:hover, [data-lights='0'] :focus-visible)
+	[data-layer='alone'][data-part='0'],
+.page:has([data-lights='1']:hover, [data-lights='1'] :focus-visible)
+	[data-layer='alone'][data-part='1'],
+.page:has([data-lights='2']:hover, [data-lights='2'] :focus-visible)
+	[data-layer='alone'][data-part='2'],
+.page:has([data-lights='3']:hover, [data-lights='3'] :focus-visible)
+	[data-layer='alone'][data-part='3'],
+.page:has([data-lights='4']:hover, [data-lights='4'] :focus-visible)
+	[data-layer='alone'][data-part='4'],
+.page:has([data-lights='rest']:hover, [data-lights='rest'] :focus-visible)
+	[data-layer='alone'][data-part='rest'] {
 	visibility: visible;
 }
 
-.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer='']:not([data-part='0']),
-.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer='']:not([data-part='1']),
-.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer='']:not([data-part='2']),
-.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer='']:not([data-part='3']),
-.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer='']:not([data-part='4']),
-.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer='']:not([data-part='rest']) {
+.page:has([data-lights='0']:hover, [data-lights='0'] :focus-visible)
+	[data-layer='']:not([data-part='0']),
+.page:has([data-lights='1']:hover, [data-lights='1'] :focus-visible)
+	[data-layer='']:not([data-part='1']),
+.page:has([data-lights='2']:hover, [data-lights='2'] :focus-visible)
+	[data-layer='']:not([data-part='2']),
+.page:has([data-lights='3']:hover, [data-lights='3'] :focus-visible)
+	[data-layer='']:not([data-part='3']),
+.page:has([data-lights='4']:hover, [data-lights='4'] :focus-visible)
+	[data-layer='']:not([data-part='4']),
+.page:has([data-lights='rest']:hover, [data-lights='rest'] :focus-visible)
+	[data-layer='']:not([data-part='rest']) {
 	opacity: var(--ob-comp-usage-opacity-aside);
 }
 
 @container (min-inline-size: 48rem) {
 	.page {
 		padding-inline: var(--ob-ref-space-8);
-	}
-
-	.below {
-		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
 	}
 }

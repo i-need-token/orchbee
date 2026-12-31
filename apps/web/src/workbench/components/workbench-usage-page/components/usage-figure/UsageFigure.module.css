@@ -1,7 +1,6 @@
 .root {
 	display: flex;
 	min-width: 0;
-	flex: 1 0 auto;
 	flex-direction: column;
 	gap: var(--ob-ref-space-6);
 }
@@ -19,32 +18,25 @@
 	display: flex;
 	min-width: 0;
 	flex-direction: column;
+	justify-content: space-between;
 	gap: var(--ob-ref-space-2);
 }
 
-/* A day that is pointed at stands where the whole time does, which keeps its room meanwhile. */
-.when {
-	display: grid;
-	min-width: 0;
-}
-
-.line,
-.time {
-	min-width: 0;
-	grid-area: 1 / 1;
-}
-
-.line[data-away] {
-	visibility: hidden;
-}
-
-.time {
-	align-self: center;
+.name {
+	display: flex;
+	height: var(--ob-ref-space-6);
+	align-items: center;
 	margin: 0;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
-	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-3);
 	white-space: nowrap;
+}
+
+/* While a day is pointed at, the number is that day's. */
+.time {
+	color: var(--ob-sys-color-text-primary);
+	font-variant-numeric: tabular-nums;
 }
 
 .figure {
@@ -78,7 +70,7 @@
 	inset-block-end: var(--ob-ref-space-0-5);
 }
 
-.name {
+.change {
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-md);
 	font-variant-numeric: tabular-nums;
@@ -136,7 +128,12 @@
 	}
 }
 
+/* The caption stands in line with the first of the other numbers, and the number with the last. */
 @container (min-inline-size: 40rem) {
+	.head {
+		align-items: stretch;
+	}
+
 	.facts {
 		flex: none;
 		grid-template-columns: auto;

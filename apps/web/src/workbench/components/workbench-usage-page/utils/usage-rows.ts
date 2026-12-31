@@ -6,25 +6,36 @@ import type { UsageColor } from '../model/usage-colors';
 import { larger } from '../model/usage-series';
 import {
 	USAGE_COST_KINDS,
-	USAGE_TOKEN_KINDS,
-	type UsageCostKind,
 	type UsageDimension,
 	type UsageMember,
 	type UsageTable,
 } from '../model/usage-table';
-import { metricOf, ownsConversations, type UsageMetric, type UsageSums } from '../model/usage-view';
+import {
+	joinedSums,
+	metricOf,
+	ownsConversations,
+	type UsageMetric,
+	type UsageSums,
+} from '../model/usage-view';
 import { formatNames } from './formatNames';
 import { KIND_MESSAGES } from './kind-messages';
 import { placesOfAlike } from './placesOfAlike';
 import { formatCost, formatMetric, formatShare, formatTokens } from './usage-format';
+import { listColumns } from './usage-lists';
 
-export interface UsageListRow {
+/** What a row says in the columns of its list. */
+interface UsageRowAmounts {
+	/** Nothing for a column that does not count it. */
+	readonly amounts: ReadonlyMap<UsageMetric, string>;
+	/** Its part of all that the list is sorted by; empty where a part would say nothing. */
+	readonly share: string;
+}
+
+export interface UsageListRow extends UsageRowAmounts {
 	readonly key: string;
 	readonly name: string;
 	/** What tells it from others of the same name, such as where a folder lies. */
 	readonly detail?: string | undefined;
-	readonly amount: string;
-	readonly share: string;
 	/** The color it has in the chart, where that shows it. */
 	readonly color?: UsageColor | undefined;
 	/** Whether the person chose it. */
@@ -38,12 +49,51 @@ const NO_AMOUNT = '–';
 /** Nobody reads a longer list, and its rows would take their time to draw. */
 const MOST_ROWS = 100;
 
-interface MemberRowsOptions {
+interface MemberListOptions {
 	readonly dimension: UsageDimension;
+	/** What the list is sorted by. */
 	readonly metric: UsageMetric;
-	readonly nameOf: (dimension: UsageDimension, member: UsageMember) => string;
 	readonly shown: ShownUsage;
+}
+
+interface MemberRowsOptions extends MemberListOptions {
+	readonly nameOf: (dimension: UsageDimension, member: UsageMember) => string;
 	readonly table: UsageTable;
+}
+
+/** Writes what some of the members of a list come to; null for one that was not used. */
+function writer(
+	intl: IntlShape,
+	{ dimension, metric, shown }: MemberListOptions,
+): (sums: UsageSums | null) => UsageRowAmounts {
+	const shares = shown.view.shares[dimension];
+	const columns = listColumns(dimension);
+	const largest = new Map(
+		columns.map((column) => [
+			column,
+			shares.reduce((most, { sums }) => Math.max(most, metricOf(sums, column) ?? 0), 0),
+		]),
+	);
+	const all = shares.reduce((sum, { sums }) => sum + (metricOf(sums, metric) ?? 0), 0);
+	// A share of something says nothing where the members have parts in common.
+	const parted =
+		metric !== 'cache-rate' && (metric !== 'conversations' || ownsConversations(dimension));
+	const written = (sums: UsageSums, column: UsageMetric): string => {
+		const amount = metricOf(sums, column) ?? 0;
+		const unpriced = column === 'cost' && sums.unpriced > 0;
+		if (amount === 0 && (unpriced || sums.given === 0)) return NO_AMOUNT;
+		const more = unpriced || (column === 'conversations' && sums.folded);
+		return `${formatMetric(intl, column, amount, largest.get(column))}${more ? '+' : ''}`;
+	};
+	return (sums) => ({
+		amounts: new Map(
+			columns.map((column) => [column, sums === null ? NO_AMOUNT : written(sums, column)]),
+		),
+		share:
+			sums !== null && parted && all > 0
+				? formatShare(intl, (metricOf(sums, metric) ?? 0) / all)
+				: '',
+	});
 }
 
 /** The largest rows of the list of one dimension with those the person chose, and how many are left. */
@@ -55,32 +105,20 @@ export function memberRows(
 	const shares = [...shown.view.shares[dimension]].sort((left, right) =>
 		larger(left, right, metric),
 	);
-	const amountOf = (sums: UsageSums): number => metricOf(sums, metric) ?? 0;
-	const most = shares.reduce((largest, { sums }) => Math.max(largest, amountOf(sums)), 0);
-	const all = shares.reduce((sum, { sums }) => sum + amountOf(sums), 0);
-	// A share of something says nothing where the members have parts in common.
-	const parted =
-		metric !== 'cache-rate' && (metric !== 'conversations' || ownsConversations(dimension));
+	const write = writer(intl, { dimension, metric, shown });
 	const detailOf = detailsOf(
 		intl,
 		shares.map(({ member }) => member),
 		nameOf,
 	);
-	const rowOf = (member: UsageMember, place: number, sums: UsageSums | null): UsageListRow => {
-		const amount = sums === null ? 0 : amountOf(sums);
-		const unpriced = metric === 'cost' && sums !== null && sums.unpriced > 0;
-		const more = unpriced || (metric === 'conversations' && sums?.folded === true);
-		const nothing = sums !== null && amount === 0 && (unpriced || sums.given === 0);
-		return {
-			amount: nothing ? NO_AMOUNT : `${formatMetric(intl, metric, amount, most)}${more ? '+' : ''}`,
-			chosen: chosen?.has(member.key) === true,
-			color: shown.series.split === dimension ? shown.series.colors.get(place) : undefined,
-			detail: detailOf(member) || undefined,
-			key: member.key,
-			name: nameOf(dimension, member),
-			share: parted && all > 0 ? formatShare(intl, amount / all) : '',
-		};
-	};
+	const rowOf = (member: UsageMember, place: number, sums: UsageSums | null): UsageListRow => ({
+		...write(sums),
+		chosen: chosen?.has(member.key) === true,
+		color: shown.series.split === dimension ? shown.series.colors.get(place) : undefined,
+		detail: detailOf(member) || undefined,
+		key: member.key,
+		name: nameOf(dimension, member),
+	});
 	const present = new Set(shares.map(({ member }) => member.key));
 	const rows = shares
 		.filter(({ member }, index) => index < MOST_ROWS || chosen?.has(member.key))
@@ -97,6 +135,21 @@ export function memberRows(
 			}),
 		],
 	};
+}
+
+/** What the members that a list does not name come to together. */
+export function restAmounts(
+	intl: IntlShape,
+	options: MemberListOptions,
+	named: ReadonlySet<string>,
+): UsageRowAmounts {
+	const { dimension, metric, shown } = options;
+	const rest = shown.view.shares[dimension].filter(({ member }) => !named.has(member.key));
+	const { amounts, share } = writer(intl, options)(joinedSums(rest.map(({ sums }) => sums)));
+	if (ownsConversations(dimension)) return { amounts, share };
+	// One conversation may have used several of them.
+	const counted = [...amounts].filter(([column]) => column !== 'conversations');
+	return { amounts: new Map(counted), share: metric === 'conversations' ? '' : share };
 }
 
 /** What stands after the name of a member: where it belongs, or what tells it from its namesakes. */
@@ -117,45 +170,44 @@ function detailsOf(
 	return ({ key }) => alike.get(key) ?? '';
 }
 
-interface Part {
-	readonly amount: number;
-	readonly kind: UsageCostKind;
-}
-
-/** The rows of the kinds of tokens, or of what the money went to. */
+/** The rows of the kinds of tokens, with what the money went to besides them. */
 export function kindRows(
 	intl: IntlShape,
 	metric: UsageMetric,
 	{ series, view: { total } }: ShownUsage,
 ): readonly UsageListRow[] {
-	const cost = metric === 'cost';
-	const parts: readonly Part[] = cost
-		? USAGE_COST_KINDS.map((kind) => ({ amount: total.costOf[kind], kind }))
-		: USAGE_TOKEN_KINDS.map((kind) => ({ amount: total.tokensOf[kind], kind }));
-	const present = parts
-		.filter(({ amount }) => amount > 0)
-		.sort((left, right) => right.amount - left.amount);
-	const most = present[0]?.amount ?? 0;
-	const all = present.reduce((sum, { amount }) => sum + amount, 0);
-	const row = (amount: number): Omit<UsageListRow, 'key' | 'name'> => ({
-		amount: cost ? formatCost(intl, amount, most) : formatTokens(intl, amount),
-		share: formatShare(intl, amount / all),
-	});
-	return present.flatMap(({ amount, kind }) => [
+	const lead = metric === 'cost' ? 'cost' : 'tokens';
+	const parts = USAGE_COST_KINDS.map((kind) => ({
+		cost: total.costOf[kind],
+		kind,
+		tokens: kind === 'other' ? 0 : total.tokensOf[kind],
+	}))
+		.filter(({ cost, tokens }) => cost > 0 || tokens > 0)
+		.sort((left, right) => right[lead] - left[lead]);
+	const all = parts.reduce((sum, part) => sum + part[lead], 0);
+	const most = parts.reduce((largest, { cost }) => Math.max(largest, cost), 0);
+	const shareOf = (amount: number): string =>
+		amount > 0 && all > 0 ? formatShare(intl, amount / all) : '';
+	return parts.flatMap(({ kind, ...part }): readonly UsageListRow[] => [
 		{
-			...row(amount),
+			amounts: new Map([
+				['tokens', part.tokens > 0 ? formatTokens(intl, part.tokens) : NO_AMOUNT],
+				['cost', part.cost > 0 ? formatCost(intl, part.cost, most) : NO_AMOUNT],
+			]),
 			color:
 				series.split === 'kind' ? series.colors.get(USAGE_COST_KINDS.indexOf(kind)) : undefined,
 			key: kind,
 			name: intl.formatMessage(KIND_MESSAGES[kind]),
+			share: shareOf(part[lead]),
 		},
-		...(kind === 'output' && !cost && total.thinking > 0
+		...(kind === 'output' && total.thinking > 0
 			? [
 					{
-						...row(total.thinking),
+						amounts: new Map([['tokens' as const, formatTokens(intl, total.thinking)]]),
 						inner: true,
 						key: 'thinking',
 						name: intl.formatMessage(usagePageMessages.kindThinking),
+						share: lead === 'tokens' ? shareOf(total.thinking) : '',
 					},
 				]
 			: []),
@@ -169,7 +221,6 @@ export function speedRows(
 	metric: UsageMetric,
 	{ view: { shares } }: ShownUsage,
 ): readonly UsageListRow[] {
-	if (metric !== 'cost') return rows;
 	const costs = shares.speed.map(({ sums }) => sums.cost);
 	const most = costs.reduce((largest, cost) => Math.max(largest, cost), 0);
 	const all = costs.reduce((sum, cost) => sum + cost, 0);
@@ -179,11 +230,11 @@ export function speedRows(
 		return [
 			row,
 			{
-				amount: formatCost(intl, extra, most),
+				amounts: new Map([['cost' as const, formatCost(intl, extra, most)]]),
 				inner: true,
 				key: `${row.key} extra`,
 				name: intl.formatMessage(usagePageMessages.listSpeedExtra),
-				share: formatShare(intl, extra / all),
+				share: metric === 'cost' ? formatShare(intl, extra / all) : '',
 			},
 		];
 	});

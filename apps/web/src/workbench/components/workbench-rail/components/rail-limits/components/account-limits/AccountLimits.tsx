@@ -10,11 +10,15 @@ import { LimitMeter } from '../../../../../limit-meter/LimitMeter';
 import { isLimitScarce } from '../../../../../limit-meter/utils/isLimitScarce';
 import { usedUpAt } from '../../../../../limit-meter/utils/usedUpAt';
 import { minuteOnClock } from '../../../../../workbench-usage-page/model/usage-clock';
-import { formatReset, formatTime } from '../../../../../workbench-usage-page/utils/time-format';
+import {
+	formatAllowance,
+	formatReset,
+	formatTime,
+} from '../../../../../workbench-usage-page/utils/time-format';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../../model/limit-accounts';
-import { limitName, toldInWords } from '../../utils/limit-words';
+import { toldInWords } from '../../utils/limit-words';
 import styles from './AccountLimits.module.css';
 
 interface AccountLimitsProps {
@@ -165,7 +169,9 @@ export function AccountLimits({
 									data-scarce={isLimitScarce(used) ? '' : undefined}
 								>
 									<span>
-										{[...(models === null ? [] : [models]), limitName(intl, minutes)].join(' · ')}
+										{[...(models === null ? [] : [models]), formatAllowance(intl, minutes)].join(
+											' · ',
+										)}
 									</span>
 									<span className={styles['reset']}>
 										{span === null

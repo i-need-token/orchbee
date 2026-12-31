@@ -84,6 +84,15 @@
 .ob-product-icon[data-icon='case-sensitive']::before {
 	mask-image: url('./product-icon/icons/case-sensitive.svg');
 }
+.ob-product-icon[data-icon='chart-bars']::before {
+	mask-image: url('./product-icon/icons/chart-bars.svg');
+}
+.ob-product-icon[data-icon='chart-curve']::before {
+	mask-image: url('./product-icon/icons/chart-curve.svg');
+}
+.ob-product-icon[data-icon='chart-lines']::before {
+	mask-image: url('./product-icon/icons/chart-lines.svg');
+}
 .ob-product-icon[data-icon='check']::before {
 	mask-image: url('./product-icon/icons/check.svg');
 }
@@ -410,6 +419,9 @@
 }
 .ob-product-icon[data-icon='settings']::before {
 	mask-image: url('./product-icon/icons/settings.svg');
+}
+.ob-product-icon[data-icon='share']::before {
+	mask-image: url('./product-icon/icons/share.svg');
 }
 .ob-product-icon[data-icon='sidebar-left']::before {
 	mask-image: url('./product-icon/icons/sidebar-left.svg');

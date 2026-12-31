@@ -1,0 +1,162 @@
+/*
+ * On a narrow page all of it flows into lines: how the chart is drawn beside the time's length, the
+ * way to share it beside the dates, and what the page is narrowed to last.
+ */
+.line {
+	position: relative;
+	display: flex;
+	max-width: var(--ob-ref-container-6xl);
+	box-sizing: border-box;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4);
+	margin-inline: auto;
+	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+}
+
+/* A hairline says that the page goes on above, once some of it is out of sight there. */
+.line::after {
+	position: absolute;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+	inset-block-end: 0;
+	inset-inline: var(--ob-ref-space-4);
+	visibility: hidden;
+}
+
+.filters,
+.times,
+.end {
+	display: contents;
+}
+
+.form,
+.share {
+	margin-inline-start: auto;
+}
+
+.range {
+	order: 1;
+}
+
+.reading,
+.share {
+	order: 2;
+}
+
+/* An hour and a time that was picked have no second choice beside them, which the dates make up for. */
+.line:has(> .filters > .times > :only-child) .form {
+	margin-inline-start: 0;
+}
+
+.line:has(> .filters > .times > :only-child) .share {
+	order: 0;
+}
+
+.reading {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Several of them share the room of the line, and go on to another once they would say too little. */
+.chip {
+	display: flex;
+	min-width: 0;
+	max-width: max-content;
+	height: var(--ob-ref-size-control-xs);
+	flex: 1 1 var(--ob-ref-space-24);
+	order: 3;
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	gap: var(--ob-ref-space-1);
+	white-space: nowrap;
+}
+
+.chip:hover {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.chip:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.chip > svg {
+	width: var(--ob-ref-size-icon-xs);
+	height: var(--ob-ref-size-icon-xs);
+	flex: none;
+}
+
+.name {
+	overflow: hidden;
+	max-width: calc(var(--ob-ref-container-3xs) * 0.6);
+	text-overflow: ellipsis;
+}
+
+@container (min-inline-size: 40rem) {
+	.root {
+		position: sticky;
+		z-index: var(--ob-ref-layer-raised);
+		background: var(--ob-sys-color-surface-canvas);
+		inset-block-start: 0;
+	}
+
+	[data-scrolled] > .root > .line::after {
+		visibility: visible;
+	}
+}
+
+/* With room for all of it, what is at the end keeps its place whatever the page is narrowed to. */
+@container (min-inline-size: 48rem) {
+	.line {
+		display: grid;
+		align-items: start;
+		padding-inline: var(--ob-ref-space-8);
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.line::after {
+		inset-inline: var(--ob-ref-space-8);
+	}
+
+	.filters {
+		display: flex;
+		min-width: 0;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+	}
+
+	.end {
+		display: flex;
+		align-items: center;
+		gap: var(--ob-ref-space-3);
+	}
+
+	.form,
+	.share {
+		margin-inline-start: 0;
+	}
+
+	.chip,
+	.range,
+	.reading,
+	.share {
+		order: 0;
+	}
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .chip,
+:global([data-workbench-touch]) .share {
+	height: var(--ob-ref-size-control-md);
+}

@@ -37,11 +37,12 @@ export function LimitMeter({ half, now, window }: LimitMeterProps): React.ReactN
 	const { estimated = false, span, used } = window;
 	const [fill, gone] = [limitFill(window, now), timeGone(span, now)];
 	const tone = fill?.tone ?? 'used';
-	const about = estimated ? '~' : '';
 	const bar =
 		used === null
 			? null
-			: intl.formatMessage(USED[tone], { share: `${about}${formatShare(intl, used)}` });
+			: intl.formatMessage(estimated ? workbenchMessages.limitsShareEstimated : USED[tone], {
+					share: formatShare(intl, used),
+				});
 	const time =
 		gone === null
 			? null

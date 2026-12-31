@@ -1,16 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import type { UsageChartLook, UsagePageSource } from '../../types/workbench-usage-page';
 import { PageMessage } from '../page-message/PageMessage';
 import { AccountLimitsTable } from './components/account-limits-table/AccountLimitsTable';
-import { FormSwitch } from './components/form-switch/FormSwitch';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { ShareDialog } from './components/share-dialog/ShareDialog';
-import { TimeLine } from './components/time-line/TimeLine';
-import { TimeSwitch } from './components/time-switch/TimeSwitch';
+import { UsageBar } from './components/usage-bar/UsageBar';
 import { UsageBreakdown } from './components/usage-breakdown/UsageBreakdown';
 import { UsageFigure } from './components/usage-figure/UsageFigure';
 import { useNow } from './hooks/useNow';
@@ -29,7 +26,6 @@ import { tokensByMember, type UsageSplit, usageSums } from './model/usage-view';
 import { UsagePageModel } from './model/UsagePageModel';
 import type { MachineReading } from './model/UsageReports';
 import { memberName } from './utils/memberName';
-import { formatShare } from './utils/usage-format';
 import { saysAnything } from './utils/usage-lists';
 import { usageNotes } from './utils/usageNotes';
 import styles from './WorkbenchUsagePage.module.css';
@@ -43,9 +39,9 @@ export interface WorkbenchUsagePageProps extends UsageChartLook {
 }
 
 /** What the number can be divided by, what most people look for first. */
-const SPLITS = [
-	'model',
+const SPLITS: readonly UsageSplit[] = [
 	'agent',
+	'model',
 	'project',
 	'conversation',
 	'machine',
@@ -54,7 +50,7 @@ const SPLITS = [
 	'worktree',
 	'speed',
 	'account',
-] as const;
+];
 /** From this share of one Agent on, a division by Agent says nothing. */
 const NEARLY_ALL = 0.9;
 
@@ -77,6 +73,8 @@ export function WorkbenchUsagePage({
 	const named = React.useSyncExternalStore(titles.subscribe, titles.getSnapshot);
 	const now = useNow(inSight);
 	const [sharing, setSharing] = React.useState(false);
+	const list = React.useRef<HTMLDivElement>(null);
+	const [held, setHeld] = React.useState(0);
 	const shareButton = React.useRef<HTMLButtonElement>(null);
 	React.useEffect(() => {
 		reports.show(inSight);
@@ -90,6 +88,7 @@ export function WorkbenchUsagePage({
 	const table = React.useMemo(() => usageTable(sources), [sources]);
 	const { reading, unheard } = progress(readings);
 	const complete = reading === null && !unheard;
+	const empty = table.size === 0;
 	const moment = React.useMemo<UsageMoment>(() => {
 		const minute = minuteOnClock(now);
 		const times = { fineFrom: table.fineFrom, first: table.minute[0] ?? minute, now: minute };
@@ -99,13 +98,19 @@ export function WorkbenchUsagePage({
 	}, [complete, limitsShown, now, sources, table]);
 	const { accounts, now: minute } = moment;
 	const { metric } = choice;
-	const own = React.useMemo(() => {
+	const telling = React.useMemo(() => {
 		const recent = { from: minute - 30 * MINUTES_A_DAY, to: minute + 1 };
 		const amounts = [...tokensByMember(table, 'agent', recent).values()];
 		const all = amounts.reduce((sum, amount) => sum + amount, 0);
 		return amounts.some((amount) => amount > all * NEARLY_ALL) ? 'model' : 'agent';
 	}, [minute, table]);
-	const split = choice.split ?? own;
+	const own = choice.own ?? telling;
+	// All that one account did was done by one Agent.
+	const alone = choice.time.kind === 'cycle';
+	const split = choice.split ?? (alone ? 'model' : own);
+	React.useEffect(() => {
+		if (complete && !empty) model.settle(telling);
+	}, [complete, empty, model, telling]);
 	const shown = useShownUsage(table, choice, split, moment, complete);
 
 	const nameOf = React.useMemo(
@@ -120,7 +125,6 @@ export function WorkbenchUsagePage({
 		titles.want(table.members.conversation.filter(({ key }) => wanted.has(key)));
 	});
 	React.useEffect(() => titles.retry(), [sources, titles]);
-	const empty = table.size === 0;
 	const { account, chosen, filters, span, time } = shown;
 	const reached = (account?.long ?? account?.short)?.reached;
 	const limits = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
@@ -143,36 +147,9 @@ export function WorkbenchUsagePage({
 		);
 	}
 
-	// A picture lasts, so it waits for all records and for the machines that have not answered yet.
-	const onShare = complete ? () => setSharing(true) : null;
-	const toolbar = (
-		<div className={styles['toolbar']}>
-			<TimeSwitch time={time} onShow={(next) => model.show(next)} />
-			<div className={styles['end']}>
-				{reading === null ? null : (
-					<p className={styles['reading']} role='status'>
-						{intl.formatMessage(usagePageMessages.reading, { share: formatShare(intl, reading) })}
-					</p>
-				)}
-				<FormSwitch chart={chart} onChart={onChart} />
-				{onShare === null ? null : (
-					<Button
-						ref={shareButton}
-						aria-haspopup='dialog'
-						className={styles['share']}
-						size='xs'
-						variant='ghost'
-						onClick={onShare}
-					>
-						{intl.formatMessage(usagePageMessages.share)}
-					</Button>
-				)}
-			</div>
-		</div>
-	);
-
-	const splits = SPLITS.filter(
-		(each) => each === split || saysAnything(each, metric, shown, table),
+	// What the page opens with stands first.
+	const splits = [own, ...SPLITS.filter((each) => each !== own)].filter(
+		(each) => each === split || saysAnything(each, shown, table),
 	);
 	const chips = USAGE_DIMENSIONS.flatMap((dimension) =>
 		[...(chosen[dimension] ?? [])].map((key) => {
@@ -189,9 +166,31 @@ export function WorkbenchUsagePage({
 	const priced = sources[0]?.report.priced ?? '';
 	return (
 		<div className={styles['root']} data-slot='workbench-usage-page'>
-			<div className={styles['scroll']}>
+			<div
+				className={styles['scroll']}
+				onScroll={({ currentTarget }) => {
+					currentTarget.toggleAttribute('data-scrolled', currentTarget.scrollTop >= 1);
+				}}
+			>
+				<UsageBar
+					account={account}
+					chart={chart}
+					chips={chips}
+					complete={complete}
+					filters={filters}
+					moment={moment}
+					reading={reading}
+					shareButton={shareButton}
+					span={span}
+					table={table}
+					time={time}
+					onChart={onChart}
+					onLeave={() => model.leave()}
+					onPick={(picked) => model.pick(picked)}
+					onShare={() => setSharing(true)}
+					onShow={(next) => model.show(next)}
+				/>
 				<div className={styles['page']}>
-					{toolbar}
 					<UsageFigure
 						form={chart.form}
 						limits={limits}
@@ -204,25 +203,19 @@ export function WorkbenchUsagePage({
 						})}
 						shown={shown}
 						sumsOf={(stretch) => usageSums(table, stretch, filters)}
-						timeLine={
-							<TimeLine
-								account={account}
-								chips={chips}
-								filters={filters}
-								moment={moment}
-								span={span}
-								table={table}
-								time={time}
-								onLeave={() => model.leave()}
-								onPick={(picked) => model.pick(picked)}
-								onShow={(next) => model.show(next)}
-							/>
-						}
 						onChoose={(next) => model.count(next)}
 						onLeave={choice.before === null ? null : () => model.leave()}
 						onPick={(picked) => model.pick(picked)}
 					/>
-					<div className={styles['below']}>
+					<div
+						ref={list}
+						className={styles['list']}
+						style={
+							{
+								'--ob-comp-usage-list-held': `${cycle === null ? 0 : held}px`,
+							} satisfies React.CSSProperties
+						}
+					>
 						<UsageBreakdown
 							metric={metric}
 							nameOf={nameOf}
@@ -231,22 +224,25 @@ export function WorkbenchUsagePage({
 							split={split}
 							splits={splits}
 							table={table}
+							onChoose={(next) => model.count(next)}
 							onDivide={(next) => model.divide(next)}
 							onOpen={(breakdowns) => onChart({ ...chart, breakdowns })}
 							onShown={wantTitles}
 							onToggle={(dimension, key) => model.toggle(dimension, key)}
 						/>
-						<AccountLimitsTable
-							accounts={accounts}
-							machineMark={source.machineMark}
-							now={minute}
-							shown={cycle}
-							onShow={({ account: key, window }) => {
-								if (cycle?.account === key && cycle.window === window) model.leave();
-								else model.show({ account: key, back: 0, kind: 'cycle', window });
-							}}
-						/>
 					</div>
+					<AccountLimitsTable
+						accounts={accounts}
+						machineMark={source.machineMark}
+						now={minute}
+						shown={cycle}
+						onShow={({ account: key, window }) => {
+							// What was pressed stays under the pointer, however short the list above it gets.
+							setHeld(list.current?.offsetHeight ?? 0);
+							if (cycle?.account === key && cycle.window === window) model.leave();
+							else model.show({ account: key, back: 0, kind: 'cycle', window });
+						}}
+					/>
 					{notes.below.length === 0 ? null : (
 						<p className={styles['notes']}>{notes.below.join(' ')}</p>
 					)}
@@ -255,7 +251,7 @@ export function WorkbenchUsagePage({
 			<PageNotices machineName={source.machineName} readings={readings} />
 			<ShareDialog
 				chart={chart}
-				choice={{ ...choice, split }}
+				choice={{ ...choice, own, split }}
 				complete={complete}
 				moment={moment}
 				nameOf={nameOf}

@@ -11,7 +11,13 @@ import {
 import { stepEnd } from '../model/usage-range';
 import type { UsageBucket, UsageUnit } from '../model/usage-view';
 
-type DateForm = Parameters<IntlShape['formatDateTimeRange']>[2];
+type DateForm = NonNullable<Parameters<IntlShape['formatDateTimeRange']>[2]>;
+
+interface DateStyle {
+	/** Says the year in any case, for what leaves the page. */
+	readonly dated?: boolean;
+	readonly month?: 'long' | 'short';
+}
 
 /** The minutes of the person's clock are written as they are, whatever zone the machine is in. */
 const ON_CLOCK = { timeZone: 'UTC' } as const;
@@ -25,8 +31,8 @@ function hourOf(minute: number) {
 		: ({ hour: 'numeric', minute: '2-digit' } as const);
 }
 
-/** The day of `minute`, with its year where that may be mistaken so far from `now`, or `dated`. */
-function dayOf(minute: number, now: number, dated = false, month: 'long' | 'short' = 'short') {
+/** The day of `minute`, with its year where that may be mistaken so far from `now`. */
+function dayOf(minute: number, now: number, { dated = false, month = 'short' }: DateStyle = {}) {
 	const far = Math.abs(minute - now) > DAYS_OF_NO_DOUBT * MINUTES_A_DAY;
 	return {
 		...ON_CLOCK,
@@ -36,12 +42,29 @@ function dayOf(minute: number, now: number, dated = false, month: 'long' | 'shor
 	} as const;
 }
 
-/** From `from` to `to`, without the years a formatter writes by itself where the two differ. */
+/**
+ * From `from` to `to`, without the years a formatter writes by itself where the two differ, and with
+ * its months in words where a single day has them: Chinese writes a range in figures.
+ */
 function formatRange(intl: IntlShape, from: number, to: number, form: DateForm): string {
 	const [first, last] = [clockDate(from), clockDate(to)];
-	return form?.year !== undefined || first.getUTCFullYear() === last.getUTCFullYear()
-		? intl.formatDateTimeRange(first, last, form)
-		: `${intl.formatDate(first, form)} – ${intl.formatDate(last, form)}`;
+	const { day, month, year, ...hours } = form;
+	const sameYear = first.getUTCFullYear() === last.getUTCFullYear();
+	const begins = intl.formatDate(first, form);
+	if (year !== undefined || sameYear) {
+		const written = intl.formatDateTimeRange(first, last, form);
+		if (!written.includes('/') || begins.includes('/')) return written;
+	}
+	const sameMonth = sameYear && first.getUTCMonth() === last.getUTCMonth();
+	const sameDay = sameMonth && first.getUTCDate() === last.getUTCDate();
+	if (sameDay && hours.hour === undefined) return begins;
+	const ends = intl.formatDate(last, {
+		...hours,
+		...(sameYear || year === undefined ? {} : { year }),
+		...(sameMonth || month === undefined ? {} : { month }),
+		...(sameDay || day === undefined ? {} : { day }),
+	});
+	return `${begins} – ${ends}`;
 }
 
 export function formatTime(intl: IntlShape, minute: number): string {
@@ -52,15 +75,12 @@ export function formatDay(intl: IntlShape, minute: number, now: number): string 
 	return intl.formatDate(clockDate(minute), dayOf(minute, now));
 }
 
-/**
- * From when to when `span` goes, by the day where its days are whole; it ends with `now` at last. Its
- * year is said where that may be mistaken, or where it is to be `dated`.
- */
+/** From when to when `span` goes, by the day where its days are whole; it ends with `now` at last. */
 export function formatSpan(
 	intl: IntlShape,
 	{ from, to }: UsageSpan,
 	now: number,
-	dated = false,
+	style?: DateStyle,
 ): string {
 	const end = stepEnd(now);
 	const last = Math.min(to, end);
@@ -68,37 +88,14 @@ export function formatSpan(
 	if (!whole) {
 		const hours = from % MINUTES_AN_HOUR === 0 && last % MINUTES_AN_HOUR === 0;
 		return formatRange(intl, from, last, {
-			...dayOf(from, now, dated),
+			...dayOf(from, now, style),
 			hour: 'numeric',
 			...(hours ? {} : ({ minute: '2-digit' } as const)),
 		});
 	}
 	return last - from <= MINUTES_A_DAY
-		? intl.formatDate(clockDate(from), { ...dayOf(from, now, dated), weekday: 'short' })
-		: formatDays(intl, { from, to: last }, now, dated);
-}
-
-/** The time shown, as the page is headed with it: its days with their months spelled out. */
-export function formatTitle(intl: IntlShape, span: UsageSpan, now: number, dated = false): string {
-	const end = stepEnd(now);
-	const last = Math.min(span.to, end);
-	const whole = span.from === dayStart(span.from) && (last === dayStart(last) || last === end);
-	if (!whole || last - span.from <= MINUTES_A_DAY) return formatSpan(intl, span, now, dated);
-	const form = dayOf(span.from, now, dated, 'long');
-	const written = formatRange(intl, span.from, last - 1, form);
-	// Chinese writes a range in figures, which would stand beside days that are spelled out.
-	if (!written.includes('/')) return written;
-	const [begins, ends] = [clockDate(span.from), clockDate(last - 1)];
-	const { day, month, year } = { year: undefined, ...form };
-	const sameYear = begins.getUTCFullYear() === ends.getUTCFullYear();
-	const sameMonth = sameYear && begins.getUTCMonth() === ends.getUTCMonth();
-	const till = intl.formatDate(ends, {
-		...ON_CLOCK,
-		...(sameYear || year === undefined ? {} : { year }),
-		...(sameMonth ? {} : { month }),
-		day,
-	});
-	return `${intl.formatDate(begins, form)} – ${till}`;
+		? intl.formatDate(clockDate(from), { ...dayOf(from, now, style), weekday: 'short' })
+		: formatDays(intl, { from, to: last }, now, style);
 }
 
 /** The time an allowance runs: its days, or its hours where it takes less than two. */
@@ -117,9 +114,9 @@ export function formatDays(
 	intl: IntlShape,
 	{ from, to }: UsageSpan,
 	now: number,
-	dated = false,
+	style?: DateStyle,
 ): string {
-	return formatRange(intl, from, to - 1, dayOf(from, now, dated));
+	return formatRange(intl, from, to - 1, dayOf(from, now, style));
 }
 
 /** What one point of the curve stands for. */
@@ -190,10 +187,13 @@ export function formatReset(intl: IntlShape, at: number, now: number): string {
 	const part = (amount: number, unit: 'hour' | 'minute'): string =>
 		intl.formatNumber(amount, { style: 'unit', unit, unitDisplay: 'narrow' });
 	const [hours, minutes] = [Math.floor(left / MINUTES_AN_HOUR), left % MINUTES_AN_HOUR];
-	const time = [
-		...(hours > 0 ? [part(hours, 'hour')] : []),
-		...(minutes > 0 ? [part(minutes, 'minute')] : []),
-	].join(' ');
+	const time =
+		hours > 0 && minutes > 0
+			? intl.formatMessage(usagePageMessages.quotaInHours, {
+					hours: part(hours, 'hour'),
+					minutes: part(minutes, 'minute'),
+				})
+			: part(hours || minutes, hours > 0 ? 'hour' : 'minute');
 	return intl.formatMessage(usagePageMessages.quotaIn, { time });
 }
 
@@ -208,8 +208,16 @@ export function formatTold(intl: IntlShape, at: number, now: number): string {
 }
 
 /** How long an allowance runs before it starts again. */
-export function formatLength(intl: IntlShape, minutes: number): string {
+function formatLength(intl: IntlShape, minutes: number): string {
 	return minutes < MINUTES_A_DAY
 		? intl.formatMessage(usagePageMessages.quotaHours, { count: minutes / MINUTES_AN_HOUR })
 		: intl.formatMessage(usagePageMessages.quotaDays, { count: minutes / MINUTES_A_DAY });
+}
+
+/** The name of an allowance, which is how long it runs where its provider says so. */
+export function formatAllowance(intl: IntlShape, minutes: number | null): string {
+	if (minutes === null) return intl.formatMessage(usagePageMessages.quota);
+	return minutes === DAYS_A_WEEK * MINUTES_A_DAY
+		? intl.formatMessage(usagePageMessages.quotaWeek)
+		: formatLength(intl, minutes);
 }

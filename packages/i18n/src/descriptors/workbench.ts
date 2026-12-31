@@ -3290,6 +3290,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"In the tip on an allowance's meter, beside the meter's amber: more of it is used than time has passed, so that it may be used up before it starts again.",
 	},
+	limitsShareEstimated: {
+		id: 'workbench.limits.shareEstimated',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.shareEstimated'],
+		description:
+			"In the tip on an allowance's meter, beside its color, where the Agent keeps a record only once all is used up: the share is worked out from the last time that happened.",
+	},
 	limitsShareScarce: {
 		id: 'workbench.limits.shareScarce',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.shareScarce'],

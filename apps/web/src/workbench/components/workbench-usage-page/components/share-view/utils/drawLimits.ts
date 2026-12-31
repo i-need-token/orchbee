@@ -31,8 +31,8 @@ interface PictureAccount {
 	readonly name: string;
 	/** Its plan, and the models that its allowances are for. */
 	readonly plan: string;
-	/** Its short and its long allowance; null for one it does not have. */
-	readonly windows: readonly (PictureWindow | null)[];
+	/** Its allowances, the shorter first. */
+	readonly windows: readonly PictureWindow[];
 }
 
 interface PictureWindow {
@@ -130,26 +130,22 @@ export function drawLimits(
 	const measures = measuresFor(accounts.length);
 	const room = (ROOM.bottom - ROOM.top) / accounts.length;
 	const scale = Math.min(LARGEST, room / (measures.height * (1 + LEAST_GAP)));
-	// Two meters stand below those of the account above, whether this one has both or not.
-	const columns = [0, 1].filter((column) =>
-		accounts.some(({ windows }) => windows[column] !== null),
-	);
 	for (const [index, account] of accounts.entries()) {
 		context.save();
 		context.translate(margin, ROOM.top + index * room);
 		context.scale(scale, scale);
-		drawAccount(context, write, account, columns, measures, INSIDE / scale, inks, marks);
+		drawAccount(context, write, account, measures, INSIDE / scale, inks, marks);
 		context.restore();
 	}
 	drawKeys(context, write, keys, inks);
 	signPicture(context, write, inks);
 }
 
+/** The meters of an account share its line, so that one alone has all of it, as it has all of a ring. */
 function drawAccount(
 	context: CanvasRenderingContext2D,
 	write: Write,
 	{ agent, name, plan, windows }: PictureAccount,
-	columns: readonly number[],
 	measures: Measures,
 	width: number,
 	inks: PictureInks,
@@ -168,10 +164,8 @@ function drawAccount(
 	if (over) write(plan, end + 14, size, planned);
 	else write(cutText(context, inks, plan, NAMES_WIDTH - beside, planned), beside, 66, planned);
 	const from = over ? 0 : NAMES_WIDTH + COLUMN_GAP;
-	const each = (width - from - COLUMN_GAP * (columns.length - 1)) / columns.length;
-	for (const [place, column] of columns.entries()) {
-		const window = windows[column] ?? null;
-		if (window === null) continue;
+	const each = (width - from - COLUMN_GAP * (windows.length - 1)) / windows.length;
+	for (const [place, window] of windows.entries()) {
 		context.save();
 		context.translate(from + place * (each + COLUMN_GAP), 0);
 		drawMeter(context, write, window, measures, each, inks);

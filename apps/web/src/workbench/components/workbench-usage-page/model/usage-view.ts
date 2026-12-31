@@ -112,6 +112,17 @@ export function ownsConversations(split: UsageSplit): boolean {
 	return !['kind', 'model', 'speed', 'writer'].includes(split);
 }
 
+/** What `all` come to together. Their conversations count more than once where they have some in common. */
+export function joinedSums(all: readonly UsageSums[]): UsageSums {
+	const joined = new Sums();
+	for (const sums of all) {
+		joined.add(sums);
+		joined.conversations += sums.conversations;
+		joined.folded ||= sums.folded;
+	}
+	return joined;
+}
+
 /** What one row says, but for its conversation. */
 interface RowSums {
 	readonly tokens: number;

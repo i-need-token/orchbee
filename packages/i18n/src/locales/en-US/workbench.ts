@@ -819,6 +819,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.limits.scarce': 'Almost out',
 	'workbench.limits.share': '{share} used',
 	'workbench.limits.shareAhead': '{share} used, may run out early',
+	'workbench.limits.shareEstimated': 'About {share} used, estimated from the last time it ran out',
 	'workbench.limits.shareScarce': '{share} used, almost out',
 	'workbench.limits.show': 'Show in the narrow bar',
 	'workbench.limits.signedOut': "{agent} isn't signed in to this account now.",

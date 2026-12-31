@@ -1,5 +1,32 @@
+/*
+ * One table over the whole width: a name, its part of all, and what was counted of it. A row's ground
+ * reaches a little beyond its words, which stand in line with everything above.
+ */
 .root {
+	display: grid;
 	min-width: 0;
+	margin-inline: calc(-1 * var(--ob-ref-space-2));
+	grid-template-columns: minmax(0, 1fr) repeat(6, auto);
+}
+
+.head,
+.row {
+	display: grid;
+	min-width: 0;
+	box-sizing: border-box;
+	padding-inline: var(--ob-ref-space-2);
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.head {
+	align-items: end;
+	padding-block-end: var(--ob-ref-space-1);
+}
+
+.splits {
+	min-width: 0;
+	grid-column: 1 / -1;
 }
 
 .headings {
@@ -9,7 +36,8 @@
 	gap: 0 var(--ob-ref-space-4);
 }
 
-.heading {
+.heading,
+.column {
 	height: var(--ob-ref-size-control-xs);
 	padding: 0;
 	border: none;
@@ -19,7 +47,13 @@
 	white-space: nowrap;
 }
 
-.heading:hover {
+.column {
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.heading:hover,
+.column:hover,
+.amount[data-lead] > .column {
 	color: var(--ob-sys-color-text-primary);
 }
 
@@ -29,60 +63,76 @@
 }
 
 .heading:focus-visible,
-.row:focus-visible {
+.column:focus-visible {
 	border-radius: var(--ob-ref-radius-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
 }
 
-/* A row's ground reaches a little beyond its words, which stand in line with the headings. */
-.rows {
-	padding: 0;
-	margin: var(--ob-ref-space-1-5) calc(-1 * var(--ob-ref-space-2)) 0;
-	list-style: none;
-}
-
 .row {
-	display: grid;
-	width: 100%;
+	position: relative;
 	height: var(--ob-ref-size-control-sm);
-	box-sizing: border-box;
 	align-items: center;
-	padding: 0 var(--ob-ref-space-2);
-	border: none;
 	border-radius: var(--ob-ref-radius-ui-sm);
-	background: none;
 	color: var(--ob-sys-color-text-primary);
-	column-gap: var(--ob-ref-space-2-5);
 	font: var(--ob-sys-typography-body-sm);
 	font-variant-numeric: tabular-nums;
-	grid-template-columns: minmax(0, 1fr) auto minmax(var(--ob-ref-space-16), auto);
-	text-align: start;
-}
-
-.rows[data-colored] .row {
-	grid-template-columns: auto minmax(0, 1fr) auto minmax(var(--ob-ref-space-16), auto);
+	isolation: isolate;
 }
 
 /* The chart answers the pointer, so the row itself does so only quietly. */
-button.row:hover {
+.row:has(.press):hover {
 	background: color-mix(in oklab, var(--ob-sys-color-surface-hovered) 55%, transparent);
 }
 
-button.row[aria-pressed='true'] {
+.row[data-chosen],
+.row[data-chosen]:hover {
 	background: var(--ob-sys-color-surface-selected);
 }
 
-.row[data-aside],
-.row[data-rest] {
-	color: var(--ob-sys-color-text-muted);
-}
-
-.rows > li[data-inner] {
-	padding-inline-start: var(--ob-ref-space-4);
-}
-
 .name {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+}
+
+.row[data-inner] > .name {
+	padding-inline-start: var(--ob-ref-space-5);
+}
+
+/* A press anywhere on the row counts. */
+.press {
+	display: flex;
+	min-width: 0;
+	padding: 0;
+	border: none;
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.press::after {
+	position: absolute;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	content: '';
+	inset: 0;
+}
+
+.press:focus-visible {
+	outline: none;
+}
+
+.press:focus-visible::after {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+/* A name that is cut short still answers the pointer with the whole of it. */
+.words {
+	position: relative;
+	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	min-width: 0;
 	align-items: baseline;
@@ -99,10 +149,90 @@ button.row[aria-pressed='true'] {
 	text-overflow: ellipsis;
 }
 
-.share {
+.row[data-aside],
+.row[data-rest] {
 	color: var(--ob-sys-color-text-muted);
 }
 
+/* Every number but the one that the page counts in stays in the background. */
+.share,
 .amount {
+	box-sizing: border-box;
+	color: var(--ob-sys-color-text-muted);
+	padding-inline-start: var(--ob-ref-space-3);
 	text-align: end;
+	white-space: nowrap;
+}
+
+.head > .share {
+	height: var(--ob-ref-size-control-xs);
+	align-content: center;
+	font: var(--ob-sys-typography-label-sm);
+	grid-column: 2;
+}
+
+.row > .amount[data-lead] {
+	color: inherit;
+}
+
+/* A narrow page keeps the leading number beside the tokens or their price. */
+.amount:is([data-metric='requests'], [data-metric='conversations'], [data-metric='cache-rate']):not(
+	[data-lead]
+),
+.root:is([data-lead='requests'], [data-lead='conversations'], [data-lead='cache-rate'])
+	.amount[data-metric='cost'] {
+	display: none;
+}
+
+/* The columns stand as far apart as they do on a wide page once the names of the lists have their room. */
+@container (min-inline-size: 40rem) {
+	.share,
+	.amount {
+		min-width: clamp(
+			var(--ob-ref-space-16),
+			15cqi - var(--ob-ref-space-16),
+			var(--ob-ref-space-20)
+		);
+		padding-inline-start: var(--ob-ref-space-4);
+	}
+
+	.share {
+		min-width: clamp(
+			var(--ob-ref-space-12),
+			15cqi - var(--ob-ref-space-20),
+			var(--ob-ref-space-16)
+		);
+	}
+
+	.root .amount:is([data-metric='cost'], [data-metric='requests']) {
+		display: block;
+	}
+}
+
+@container (min-inline-size: 48rem) {
+	.splits {
+		grid-column: 1;
+	}
+
+	.root .amount:is([data-metric='conversations'], [data-metric='cache-rate']) {
+		display: block;
+	}
+}
+
+@container (min-inline-size: 64rem) {
+	.share,
+	.amount {
+		padding-inline-start: var(--ob-ref-space-6);
+	}
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .heading,
+:global([data-workbench-touch]) .column,
+:global([data-workbench-touch]) .head > .share {
+	height: var(--ob-ref-size-control-md);
+}
+
+:global([data-workbench-touch]) .row {
+	height: var(--ob-ref-size-control-lg);
 }

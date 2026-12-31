@@ -15,7 +15,7 @@ import {
 	type UsageUnit,
 } from '../../model/usage-view';
 import { METRIC_MESSAGES } from '../../utils/metric-messages';
-import { formatBucket, formatTitle } from '../../utils/time-format';
+import { formatBucket, formatSpan } from '../../utils/time-format';
 import { amountParts, formatChange, formatMetric, formatShare } from '../../utils/usage-format';
 import type { UsageNotes } from '../../utils/usageNotes';
 import { UsageChart } from '../usage-chart/UsageChart';
@@ -33,8 +33,6 @@ interface UsageFigureProps {
 	/** What the prices are. */
 	readonly priced: string;
 	readonly shown: ShownUsage;
-	/** From when to when the numbers go, with what changes that. */
-	readonly timeLine: React.ReactNode;
 	/** What a time within the one shown adds up to. */
 	readonly sumsOf: (span: UsageSpan) => UsageSums;
 	readonly onChoose: (metric: UsageMetric) => void;
@@ -74,7 +72,6 @@ export function UsageFigure({
 	priced,
 	shown: { before, finer, series, view },
 	sumsOf,
-	timeLine,
 }: UsageFigureProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { buckets, span, total, unit } = view;
@@ -101,7 +98,7 @@ export function UsageFigure({
 	const { digits, unit: word } = amountParts(formatMetric(intl, metric, amount ?? 0));
 	const heldTime = (stretch: Stretch): string =>
 		point === undefined
-			? formatTitle(intl, spanOf(stretch), now)
+			? formatSpan(intl, spanOf(stretch), now)
 			: formatBucket(intl, unit, point, now);
 	const time = held === null ? null : heldTime(held);
 	const all = metricOf(total, metric);
@@ -117,18 +114,15 @@ export function UsageFigure({
 		held !== null || before === null
 			? null
 			: formatChange(intl, metric, amount, metricOf(before.sums, metric));
-	const name = intl.formatMessage(METRIC_MESSAGES[metric]);
 	const written = amount === null ? NO_AMOUNT : formatMetric(intl, metric, amount);
 	return (
 		<section className={styles['root']}>
 			<header className={styles['head']}>
 				<div className={styles['main']}>
-					<div className={styles['when']}>
-						<div className={styles['line']} data-away={time === null ? undefined : ''}>
-							{timeLine}
-						</div>
-						{time === null ? null : <p className={styles['time']}>{time}</p>}
-					</div>
+					<p className={styles['name']}>
+						{intl.formatMessage(METRIC_MESSAGES[metric])}
+						{time === null ? null : <span className={styles['time']}>{time}</span>}
+					</p>
 					<p className={styles['figure']}>
 						<MarkTip
 							mark={<span className={styles['amount']} />}
@@ -140,9 +134,8 @@ export function UsageFigure({
 							)}
 							{atLeast(sums, metric) ? <span className={styles['unit']}>+</span> : null}
 						</MarkTip>
-						<span className={styles['name']}>{name}</span>
 						<MarkTip
-							mark={<span className={styles['name']} />}
+							mark={<span className={styles['change']} />}
 							tip={change === null ? null : notes.compared}
 						>
 							{share ?? change}
@@ -177,7 +170,7 @@ export function UsageFigure({
 				limits={limits}
 				metric={metric}
 				partial={partial}
-				said={`${time ?? formatTitle(intl, span, now)}: ${written}`}
+				said={`${time ?? formatSpan(intl, span, now)}: ${written}`}
 				series={series}
 				view={view}
 			/>

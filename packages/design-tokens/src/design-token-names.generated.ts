@@ -241,6 +241,7 @@ export const designTokenNames = [
 	'--ob-comp-usage-hue-unknown',
 	'--ob-comp-usage-hue-xai',
 	'--ob-comp-usage-hue-zai',
+	'--ob-comp-usage-list-held',
 	'--ob-comp-usage-opacity-aside',
 	'--ob-comp-usage-rest',
 	'--ob-comp-usage-step-1',
