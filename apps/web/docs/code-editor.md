@@ -44,8 +44,10 @@ of a color's own alpha instead.
 
 In the light and the dark theme a syntax role stays readable, 4.5:1, on every tint the editor lays
 under code: the current line, a selection, a diff's lines and the changed text within them. A tint
-too strong for that either takes less of its color, as a diff's changed text does, or gives its text
-one ink in place of the syntax roles, as a find's matches do.
+too strong for that gives its text one ink in place of the syntax roles, as a find's matches do. A
+diff has tints of its own, the diff roles, since a status's fill is too pale to part a line that came
+from one that went at a glance: in these two themes they go up to that limit, and in a named theme
+they stay at the strength of its status fills.
 
 ## Text
 

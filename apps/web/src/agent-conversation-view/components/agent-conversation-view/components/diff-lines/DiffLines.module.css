@@ -18,11 +18,11 @@
 }
 
 .line[data-kind='added'] {
-	background: var(--ob-sys-color-status-success-surface);
+	background: var(--ob-sys-color-diff-added);
 }
 
 .line[data-kind='removed'] {
-	background: var(--ob-sys-color-status-danger-surface);
+	background: var(--ob-sys-color-diff-removed);
 }
 
 /* All of a new file came with it, so the fill would tell no line from another. */
