@@ -1,0 +1,31 @@
+size=80x30 cursor=2,26
+  Keep the wording of each errand as it is in
+  notes.txt, and leave the other files as they are.
+
+⚠ Warning
+  ⎿  --effort is not supported for model "sample-4-helium-high". Using "Sample
+     Neon (XHigh)" instead.
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get
+     "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────
+> 继续
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get
+     "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────
+> 继续
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get
+     "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                       auto · Sample Neon · xhigh
+Ctx: 0% │ Gemini 5h: 8% Wk: 2% │ 3P 5h: 0% Wk: 0%

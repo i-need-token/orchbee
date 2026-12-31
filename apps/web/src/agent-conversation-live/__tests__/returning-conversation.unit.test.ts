@@ -5,6 +5,7 @@ import type { TranscriptClientShare } from '../../agent-transcripts';
 import type {
 	LiveConversation,
 	LiveConversationFeed,
+	LiveKeptCommand,
 	LiveKeptConversation,
 } from '../agent-conversation-live-contract';
 import type { LiveInterfaceAct, LiveInterfaceReading } from '../live-interface-contract';
@@ -12,7 +13,7 @@ import { NOTHING_REMEMBERED } from '../nothing-remembered';
 import { RecordConversation } from '../RecordConversation';
 import { record, shownMessages } from './live-record-harness';
 import { confirmation, CONFIRMED, inputBox, reply } from './live-screen-harness';
-import { settle } from './live-terminal-harness';
+import { outgoing, settle } from './live-terminal-harness';
 
 const ALL = { end: Number.POSITIVE_INFINITY, most: Number.POSITIVE_INFINITY };
 const FILE = {
@@ -33,14 +34,19 @@ function agent() {
 		},
 		readContent: () => Promise.resolve({ kind: 'unreadable' }),
 	});
+	let commands: readonly LiveKeptCommand[] = [];
 	/** Shows it, going on from what the Panel before `kept` of it. */
 	const show = (kept: LiveKeptConversation | null): LiveConversation =>
 		new RecordConversation({
 			...NOTHING_REMEMBERED,
 			act,
 			activity: 'idle',
+			commands,
 			context: { id: 'conversation', workspace: null },
 			kept,
+			noteCommands: (ran) => {
+				commands = ran;
+			},
 			reader: { dispose: nothing, share, start: nothing },
 			source: 'antigravity',
 			subagents: null,
@@ -75,6 +81,34 @@ function allow({ current, terminal }: LiveConversationFeed) {
 }
 
 describe('a conversation that shows again', () => {
+	it('shows a message once that failed, or was on its way, as it closed, whatever its record has by now', async () => {
+		const failed = inputBox({ ended: { kind: 'failed', step: null, text: 'No way through.' } });
+		for (const kept of [true, false]) {
+			for (const [then, later] of [
+				[failed, ['one', 'two']],
+				[failed, ['one', 'typed there', 'two']],
+				[inputBox({ busy: true }), ['one', 'two']],
+				[failed, ['one']],
+				[inputBox({ busy: true }), ['one']],
+				[inputBox({ busy: true }), ['one', 'typed there']],
+			] as const) {
+				const { reads, show } = agent();
+				const first = show(null);
+				reads(first, record(['one']), inputBox());
+				await feedOf(first).terminal?.send(outgoing('two'));
+				first.setInterface(then);
+				const left = kept ? first.kept(ALL, null) : null;
+				first.dispose();
+
+				const again = show(left);
+				reads(again, record(later), failed);
+				const messages = shownMessages(feedOf(again).current().conversation);
+				expect([...messages].sort()).toEqual([...new Set([...later, 'two'])].sort());
+				again.dispose();
+			}
+		}
+	});
+
 	it('shows at once as it was left, and goes on in place with what came since', () => {
 		const { reads, show } = agent();
 		const first = show(null);

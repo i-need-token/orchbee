@@ -160,13 +160,13 @@ describe('a command for the person’s own shell', () => {
 	});
 
 	it('shows once as the first thing sent, whichever of the screen and the start tells of it first', () => {
-		const first = { answer: null, sentAt: 5, text: '!ls' };
+		const first = { answer: null, error: null, sentAt: 5, text: '!ls' };
 		const ended = [onScreen('ls', 'ended', 'a.txt')];
 		const running = [onScreen('ls', 'running')];
 		for (const seen of [[], [running], [ended], [running, ended]]) {
 			const { commands, shows, terminal } = opened({ recorded: record([]) });
 			for (const shells of seen) shows({ shells });
-			terminal.showFirstCommand(first);
+			terminal.showFirst([first]);
 			shows({ shells: ended });
 			expect(commands()).toEqual(['ls: a.txt']);
 			expect(terminal.placed(record([])).entries).toMatchObject([{ startedAt: 5 }]);

@@ -1,0 +1,41 @@
+size=200x40 cursor=2,36
+
+────────────────────────────────────────────────────────────
+> Help me with the weekend.
+  1. Take errand 1 from the list.
+  2. Take errand 2 from the list.
+  3. Take errand 3 from the list.
+  4. Take errand 4 from the list.
+  5. Take errand 5 from the list.
+  6. Take errand 6 from the list.
+  7. Take errand 7 from the list.
+  Read the errands in this folder first.
+  Then write the list of what is left into
+  todo.txt, oldest first, with a line for each.
+  Count them, and say how many there are.
+  Keep the wording of each errand as it is in
+  notes.txt, and leave the other files as they are.
+
+⚠ Warning
+  ⎿  --effort is not supported for model "sample-4-helium-high". Using "Sample Neon (XHigh)" instead.
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────
+> 继续
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────
+> 继续
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                               auto · Sample Neon · xhigh
+Ctx: 0% │ Gemini 5h: 8% Wk: 2% │ 3P 5h: 0% Wk: 0%

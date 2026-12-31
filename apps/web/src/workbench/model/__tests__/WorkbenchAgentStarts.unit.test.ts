@@ -5,7 +5,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
-	LiveFirstCommand,
+	LiveFirstMessage,
 	LiveInterfaceReading,
 	LiveInterfaceReply,
 	LiveReturnedMessage,
@@ -33,6 +33,31 @@ const CONFIRMED: LiveInterfaceReply = {
 	outcome: { answer: null, kind: 'confirmed' },
 };
 
+/** The Agent's input box, empty at rest, above which it says that `text` ended its last turn. */
+function failedWith(text: string): LiveInterfaceReading {
+	return {
+		kind: 'read',
+		surface: {
+			atWork: null,
+			busy: false,
+			compactsAt: null,
+			draft: null,
+			ended: { kind: 'failed', step: null, text },
+			kind: 'main',
+			mode: null,
+			model: null,
+			models: null,
+			queued: [],
+			reply: null,
+			retry: null,
+			reviews: 0,
+			shells: [],
+			sideQuestion: null,
+			subagent: null,
+		},
+	};
+}
+
 /**
  * A draft whose start the Session answers with `started`, and whose Agent's screen then reports each
  * step of the first message `report` is given. What goes to the Agent since is in `sent`, for `reply`
@@ -45,7 +70,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	const exited: LiveReturnedMessage[] = [];
 	const returned: LiveReturnedMessage[] = [];
 	const handed: string[] = [];
-	const answered: LiveFirstCommand[] = [];
+	const shown: (readonly LiveFirstMessage[])[] = [];
 	const drafts: { readonly draft: WorkbenchAgentDraft; readonly kind: 'start' | 'update' }[] = [];
 	const sent: string[] = [];
 	const replies: ((reply: LiveInterfaceReply) => void)[] = [];
@@ -64,7 +89,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 			exitedAtStart: (_presentationId, message) => exited.push(message),
 			handDraft: (_presentationId, text) => handed.push(text),
 			returnMessage: (_presentationId, message) => returned.push(message),
-			showFirstCommand: (_presentationId, command) => answered.push(command),
+			showFirst: (_presentationId, messages) => shown.push(messages),
 		},
 		{
 			watch: () => ({
@@ -95,7 +120,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		screen = next;
 		heard();
 	};
-	return { answered, drafts, exited, handed, reply, report, returned, sent, setScreen, starts };
+	return { drafts, exited, handed, reply, report, returned, sent, setScreen, shown, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {
@@ -131,6 +156,64 @@ describe('WorkbenchAgentStarts', () => {
 		expect(exited).toEqual([{ refusal: null, text: FIRST.text }]);
 		expect(starts.shows(TERMINAL)).toBe(false);
 		expect(starts.agentOf(TERMINAL)).toBeUndefined();
+	});
+
+	it('has the conversation take over with a message whose turn failed before the record had it', async () => {
+		// The screen may tell of the error before the start tells that the Agent took the message.
+		for (const first of ['screen', 'start']) {
+			const { report, setScreen, shown, starts } = startedDraft({ kind: 'started' });
+			const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+			await vi.waitFor(() => expect(starts.view(TERMINAL).first?.step).toBe('starting'));
+			if (first === 'start') report({ state: 'delivered' });
+			setScreen(failedWith('No way through.'));
+			if (first === 'screen') report({ state: 'delivered' });
+
+			await expect(ended).resolves.toEqual({ kind: 'running' });
+			expect(shown).toEqual([[{ ...FIRST, answer: null, error: 'No way through.' }]]);
+			expect(starts.shows(TERMINAL)).toBe(false);
+		}
+	});
+
+	it('gives the conversation that takes over what the Agent took since, which no record may hold', async () => {
+		const next = {
+			answer: null,
+			error: null,
+			sentAt: expect.any(Number),
+			text: 'And the tax line.',
+		};
+		for (const held of [false, true]) {
+			const { handed, reply, report, setScreen, shown, starts } = startedDraft({ kind: 'started' });
+			const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+			const second = starts.sendNext(TERMINAL, 'second', next.text);
+			await vi.waitFor(() => expect(starts.view(TERMINAL).first?.step).toBe('starting'));
+			report({ state: 'delivered' });
+			reply(CONFIRMED);
+			await expect(second).resolves.toEqual({ kind: 'over' });
+			if (held) starts.handOver(TERMINAL);
+			else setScreen(failedWith('No way through.'));
+			await expect(ended).resolves.toEqual({ kind: 'running' });
+			const first = { ...FIRST, answer: null, error: held ? null : 'No way through.' };
+			expect(shown).toEqual([[first, next]]);
+			expect(handed).toEqual([]);
+		}
+	});
+
+	it('gives back all the person sent where the Agent took it and exited', async () => {
+		const { exited, reply, report, setScreen, shown, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		const second = starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		await vi.waitFor(() => expect(starts.view(TERMINAL).first?.step).toBe('starting'));
+		setScreen({ kind: 'unknown', request: false });
+		report({ state: 'delivered' });
+		reply(CONFIRMED);
+		await expect(second).resolves.toEqual({ kind: 'over' });
+		const third = starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
+		setScreen({ kind: 'none' });
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		await expect(third).resolves.toEqual({ kind: 'over' });
+		const text = [FIRST.text, 'And the tax line.', 'And the shipping line.'].join('\n\n');
+		expect(exited).toEqual([{ refusal: null, text }]);
+		expect(shown).toEqual([]);
 	});
 
 	it('shows what the terminal shows while the command that starts the Agent runs there without it', async () => {
@@ -181,7 +264,7 @@ describe('WorkbenchAgentStarts', () => {
 	});
 
 	it('stops the turn of an Agent that took the first message, with what waits for it', async () => {
-		const { handed, reply, report, sent, starts } = startedDraft({ kind: 'started' });
+		const { handed, reply, report, sent, shown, starts } = startedDraft({ kind: 'started' });
 		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		void starts.sendNext(TERMINAL, 'second', 'And the tax line.');
 		const third = starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
@@ -199,6 +282,29 @@ describe('WorkbenchAgentStarts', () => {
 		await expect(stopped).resolves.toEqual({ kind: 'done' });
 		await expect(ended).resolves.toEqual({ kind: 'running' });
 		expect(handed).toEqual(['And the shipping line.\n\nAnd the tax line.']);
+		expect(shown.flat().map(({ text }) => text)).toEqual([FIRST.text]);
+	});
+
+	it('keeps the one of two equal messages that a stop did not give back', async () => {
+		const { handed, reply, report, sent, shown, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		void starts.sendNext(TERMINAL, 'second', 'go on');
+		const third = starts.sendNext(TERMINAL, 'third', 'go on');
+		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
+		report({ state: 'delivered' });
+		await vi.waitFor(() => expect(sent).toEqual(['go on']));
+		reply(CONFIRMED);
+		await vi.waitFor(() => expect(sent).toEqual(['go on', 'go on']));
+		reply(CONFIRMED);
+		await expect(third).resolves.toEqual({ kind: 'over' });
+		const stopped = starts.stop(TERMINAL);
+		await vi.waitFor(() => expect(sent.at(-1)).toBe('stop'));
+		reply({ ...CONFIRMED, displaced: ['go on'] });
+		await expect(stopped).resolves.toEqual({ kind: 'done' });
+		starts.handOver(TERMINAL);
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		expect(shown.flat().map(({ text }) => text)).toEqual([FIRST.text, 'go on']);
+		expect(handed).toEqual(['go on']);
 	});
 
 	it('gives the running Agent’s conversation the first message it refused, or may have taken', async () => {
@@ -339,13 +445,13 @@ describe('WorkbenchAgentStarts', () => {
 
 	it('has the conversation show a command the person’s own shell runs, which no record will hold', async () => {
 		const command = { sentAt: 1, text: '!npm test' };
-		const given = [{ ...command, answer: null }];
+		const given = [[{ ...command, answer: null, error: null }]];
 		const taken = startedDraft({ kind: 'started' });
 		const ended = taken.starts.send(TERMINAL, DRAFT, command, TYPING);
 		await vi.waitFor(() => expect(taken.starts.view(TERMINAL).starting).toBe(true));
 		taken.report({ state: 'delivered' });
 		await expect(ended).resolves.toEqual({ kind: 'running' });
-		expect(taken.answered).toEqual(given);
+		expect(taken.shown).toEqual(given);
 
 		// The conversation can show it from the Agent's screen before the start says it went.
 		const seen = startedDraft({ kind: 'started' });
@@ -353,7 +459,7 @@ describe('WorkbenchAgentStarts', () => {
 		await vi.waitFor(() => expect(seen.starts.view(TERMINAL).starting).toBe(true));
 		seen.starts.handOver(TERMINAL);
 		await expect(seenEnded).resolves.toEqual({ kind: 'running' });
-		expect(seen.answered).toEqual(given);
+		expect(seen.shown).toEqual(given);
 	});
 
 	it('keeps its page until the earlier conversation it opens shows, and a draft that never started forgets that one', async () => {

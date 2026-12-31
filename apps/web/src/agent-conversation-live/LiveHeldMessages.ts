@@ -161,6 +161,7 @@ export class LiveHeldMessages {
 		const turn = shownTurn(
 			{
 				answer: null,
+				failure: null,
 				kind: kindOf(text, this.#runs),
 				localId,
 				place: 'turn',

@@ -6,13 +6,17 @@ import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationFeed,
+	LiveFirstMessage,
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 	LiveKeptCommand,
 	LiveKeptConversation,
 	LiveRecordReader,
 } from '../../../agent-conversation-live';
-import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
+import type {
+	ConversationUnsentDraft,
+	ConversationViewMemory,
+} from '../../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
@@ -29,6 +33,12 @@ const person = vi.hoisted((): { act: LiveInterfaceAct | null; leaving: boolean }
 }));
 /** What the Agent's own input box holds. */
 const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
+/** Whether the record of the next conversation is only being read, what has it read, and what shows then. */
+const reads = vi.hoisted((): { first: LiveFirstMessage[]; read: () => void; reading: boolean } => ({
+	first: [],
+	read: () => undefined,
+	reading: false,
+}));
 /** The folders the conversations opened so far name their files from. */
 const folders = vi.hoisted((): (string | null)[] => []);
 /** What the conversation shows its Agent doing, the last of all it was told. */
@@ -80,7 +90,7 @@ vi.mock('../../../agent-conversation-live', () => ({
 				return {
 					agentDraft: () => agentDraft,
 					dispose: () => noteCommands(ran.commands),
-					getSnapshot: () => reading,
+					getSnapshot: () => (reads.reading ? { kind: 'opening' } : reading),
 					kept: () => keeps.gives,
 					leaving: () => person.leaving,
 					opened: null,
@@ -92,8 +102,11 @@ vi.mock('../../../agent-conversation-live', () => ({
 					},
 					setInterface: () => undefined,
 					setOpened: () => undefined,
-					showFirstCommand: () => undefined,
-					subscribe: () => () => undefined,
+					showFirst: (messages) => reads.first.push(...messages),
+					subscribe: (listener) => {
+						reads.read = listener;
+						return () => undefined;
+					},
 					update: () => undefined,
 				};
 			},
@@ -296,6 +309,7 @@ async function shownIn(
 		setScreen: (next: LiveInterfaceReading) => {
 			screen = next;
 		},
+		showFirst: (messages: readonly LiveFirstMessage[]) => sessions.showFirst(TERMINAL, messages),
 		show: (does?: LiveConversationActivity) => {
 			held = hold(does);
 		},
@@ -447,19 +461,37 @@ describe('the conversation before an empty one', () => {
 	});
 });
 
+describe('what an Agent took as it started', () => {
+	it('goes to its conversation once that shows, though its record is still being read', async () => {
+		const message = { answer: null, error: 'No way through.', sentAt: 1, text: 'one' };
+		const { goTo, showFirst } = await shownIn(EMPTY);
+		reads.reading = true;
+		goTo(located('one'), 'from here');
+		showFirst([message]);
+		expect(reads.first).toEqual([]);
+		reads.reading = false;
+		reads.read();
+		expect(reads.first).toEqual([message]);
+	});
+});
+
 describe('the commands run in a conversation, whose output no record holds', () => {
 	const COMMAND: LiveKeptCommand = {
 		after: 0,
 		anchor: null,
 		answer: null,
+		byWords: true,
 		deliveredAt: 1,
+		failure: null,
 		key: 'ls',
 		kind: 'shell',
 		localId: 'ls',
 		place: 'turn',
 		queue: null,
 		recorded: false,
+		returns: false,
 		run: { hidden: 0, output: 'a.txt', state: 'ended' },
+		seen: null,
 		sending: false,
 		sentAt: 1,
 		shows: true,
@@ -480,6 +512,72 @@ describe('the commands run in a conversation, whose output no record holds', () 
 		expect(ran.commands).toEqual([]);
 		panel.goTo(located('one'), 'from here');
 		expect(ran.commands).toEqual([COMMAND]);
+	});
+
+	it('are none of the next Agent’s there, where the one before had no record of its conversation', async () => {
+		// The Panel may have shown the terminal by then, or shows it only once the Agent is gone.
+		for (const closed of [true, false]) {
+			const { over, release, show, shown } = await shownIn(EMPTY);
+			ran.commands = [COMMAND, { ...COMMAND, returns: true, run: null, text: 'mine' }];
+			if (closed) release('to the terminal');
+			await Promise.resolve();
+			over();
+			if (!closed) release('to the terminal');
+			await Promise.resolve();
+			show();
+			expect(ran.commands).toEqual([]);
+			// The person sends what nothing told the end of again.
+			expect(shown().draft.read().text).toBe('mine');
+		}
+	});
+
+	it('stay with the conversation its Agent recorded once the Panel showed the terminal', async () => {
+		const mine = { ...COMMAND, returns: true, run: null, text: 'mine' };
+		const { goTo, over, release, running, show, shown } = await shownIn(EMPTY);
+		ran.commands = [mine];
+		release('to the terminal');
+		await Promise.resolve();
+		expect([...running]).toEqual(['record']);
+		goTo(located('one'), 'in the terminal');
+		expect([...running]).toEqual([]);
+		over();
+		goTo(EMPTY, 'in the terminal');
+		show();
+		expect(ran.commands).toEqual([]);
+		expect(shown().draft.read().text).toBe('');
+		goTo(located('one'), 'from here');
+		expect(ran.commands).toEqual([mine]);
+	});
+
+	it('come back where its Agent went without a record, though the Session names an earlier one then', async () => {
+		const last = { conversationId: 'earlier', provider: 'antigravity' } as const;
+		for (const then of [EXITED, located('earlier', 'left')]) {
+			const { goTo, over, release, running, show, shown } = await shownIn(EMPTY, undefined, last);
+			ran.commands = [{ ...COMMAND, returns: true, run: null, text: 'mine' }];
+			release('to the terminal');
+			await Promise.resolve();
+			goTo(then, 'in the terminal');
+			expect([...running]).toEqual([]);
+			over();
+			goTo(EMPTY, 'in the terminal');
+			show();
+			expect(shown().draft.read().text).toBe('mine');
+		}
+	});
+
+	it('come back where its Agent went back to one that had shown there, without a record of its own', async () => {
+		const { goTo, over, release, show, shown } = await shownIn(located('earlier'));
+		// Its view asks for what the last one remembered, as every view does.
+		shown().keep.remembered(() => ({}) as ConversationViewMemory);
+		goTo(EMPTY, 'in the terminal');
+		ran.commands = [{ ...COMMAND, returns: true, run: null, text: 'mine' }];
+		release('to the terminal');
+		await Promise.resolve();
+		goTo(located('earlier'), 'in the terminal');
+		over();
+		goTo(EMPTY, 'in the terminal');
+		show();
+		expect(shown().draft.read().text).toBe('mine');
 	});
 
 	it('are forgotten with one that was deleted', async () => {

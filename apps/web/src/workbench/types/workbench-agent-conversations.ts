@@ -105,7 +105,10 @@ export type WorkbenchAgentConversationState =
 			readonly unreadable: boolean;
 	  };
 
-/** One Panel's follow of its Agent's conversation, which lasts while its view shows. */
+/**
+ * One Panel's follow of its Agent's conversation, which lasts while its view shows, and after that
+ * until the Session names a record of one that took messages and had none yet.
+ */
 export interface WorkbenchAgentConversationFollow {
 	readonly getSnapshot: () => WorkbenchAgentConversationState;
 	readonly subscribe: (listener: () => void) => () => void;
