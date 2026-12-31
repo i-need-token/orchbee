@@ -1,0 +1,87 @@
+/* It takes what the head and the lists leave of the page, as far as that helps to read it. */
+.root {
+	position: relative;
+	min-width: 0;
+	min-height: var(--ob-ref-container-3xs);
+	flex: 1 0 var(--ob-ref-container-3xs);
+}
+
+.plot {
+	position: absolute;
+	overflow: visible;
+	border-radius: var(--ob-ref-radius-sm);
+	cursor: default;
+	inset: 0;
+	outline: none;
+	touch-action: pan-y;
+	user-select: none;
+}
+
+.plot:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-space-1);
+}
+
+.parts {
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+/* Whatever is not pointed at steps back. */
+.parts[data-aside] {
+	opacity: var(--ob-comp-usage-opacity-aside);
+}
+
+.line {
+	composes: line from '../part-swatch/PartSwatch.module.css';
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.75;
+}
+
+.dot {
+	composes: line from '../part-swatch/PartSwatch.module.css';
+	fill: currentcolor;
+	stroke: var(--ob-sys-color-surface-canvas);
+	stroke-width: 2;
+}
+
+.ground {
+	fill: none;
+	stroke: var(--ob-sys-color-border-default);
+}
+
+.mark,
+.nothing {
+	fill: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.nothing {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.peak {
+	fill: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Shows whose amount stands above it: that of all lines below, not of the highest one. */
+.reach {
+	fill: none;
+	stroke: var(--ob-sys-color-border-strong);
+}
+
+.spent {
+	fill: none;
+	stroke: var(--ob-comp-limit-scarce);
+	stroke-dasharray: 2 3;
+}
+
+.spentName {
+	fill: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}

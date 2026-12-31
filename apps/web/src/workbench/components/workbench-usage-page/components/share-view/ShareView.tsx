@@ -10,8 +10,8 @@ import * as React from 'react';
 
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { UsageChartLook } from '../../../../types/workbench-usage-page';
-import { ChartFormSwitch } from '../chart-form-switch/ChartFormSwitch';
 import { PageSwitch } from '../../../page-switch/PageSwitch';
+import { FormSwitch } from '../form-switch/FormSwitch';
 import { GaugeInks } from './components/gauge-inks/GaugeInks';
 import { useAgentMarks } from './hooks/useAgentMarks';
 import { usePictureCanvas } from './hooks/usePictureCanvas';
@@ -104,7 +104,7 @@ export function ShareView<Split extends string>({
 					value={look}
 					onChoose={setLook}
 				/>
-				{shared === null ? <ChartFormSwitch chart={chart} onChart={onChart} /> : null}
+				{shared === null ? <FormSwitch chart={chart} onChart={onChart} /> : null}
 				{shared !== null || splits.length < 2 ? null : (
 					<PageSwitch
 						choices={splits.map(({ name, split: value }) => ({

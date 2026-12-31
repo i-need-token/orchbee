@@ -1,22 +1,9 @@
 import type { WorkbenchUsageChart } from '../../../../workbench-layout-storage';
+import { barPart } from './barPart';
+import type { ChartRoom } from './chart-shapes';
 import { plainColor, type UsageColor } from './usage-colors';
 import type { UsageSeries, UsageSeriesList } from './usage-series';
 import { metricOf, type UsageMetric, type UsageView } from './usage-view';
-
-/** Where the curve is drawn: from `top` down to `height`, over the whole `width`. */
-export interface TrendRoom {
-	readonly height: number;
-	/** The room above the highest point. */
-	readonly top: number;
-	readonly width: number;
-	/** How many lines the grid has at most. */
-	readonly lines: number;
-}
-
-interface TrendTick {
-	readonly amount: number;
-	readonly y: number;
-}
 
 /** One curve through all buckets, or a bar for each. */
 export type TrendForm = WorkbenchUsageChart['form'];
@@ -25,15 +12,12 @@ export type TrendForm = WorkbenchUsageChart['form'];
 export interface TrendShapes {
 	/** Where each bucket stands. */
 	readonly xs: readonly number[];
-	/** How far to both sides of there it reaches: not at all on a curve, which leads through it. */
-	readonly reach: number;
 	/** How high its amount does; null for one that says nothing. */
 	readonly ys: readonly (number | null)[];
 	/** The curve of the whole; none for bars, whose parts end where the whole does. */
 	readonly line: string;
 	/** What the parts come to, each on the one before it. */
 	readonly layers: readonly { readonly color: UsageColor; readonly path: string }[];
-	readonly ticks: readonly TrendTick[];
 	/** The bucket with the most; null where that says nothing. */
 	readonly peak: number | null;
 	/**
@@ -48,13 +32,10 @@ type Point = readonly [x: number, y: number];
 /** A rate over less than this share of the average use says nothing and would stretch the axis. */
 const LEAST_USE = 0.01;
 const RATE_STEP = 0.05;
-/** What the steps of a grid are multiples of, by a power of ten. */
-const ROUND_STEPS = [1, 2, 2.5, 5, 10] as const;
-const ROUNDING = 1e-9;
 /** How much of its bucket's room a bar fills, how wide it gets, and what always parts it from the next. */
-const BAR = { fill: 0.72, gap: 1, most: 44 } as const;
+const BAR = { fill: 0.4, gap: 1, most: 14 } as const;
 /** How round a bar ends, what shows between two parts of it, and how high a part is that anyone sees. */
-const BAR_END = 4;
+const BAR_END = 3;
 const BAR_SEAM = 1;
 const LEAST_PART = 0.5;
 
@@ -100,60 +81,6 @@ function runsOf(points: readonly (Point | null)[]): readonly (readonly Point[])[
 	return runs;
 }
 
-/** Round amounts above `low`, as many as `lines` allows. */
-function tickAmounts(
-	low: number,
-	high: number,
-	lines: number,
-	metric: UsageMetric,
-): readonly number[] {
-	const power = 10 ** Math.floor(Math.log10((high - low) / lines));
-	const countable = metric === 'requests' || metric === 'conversations';
-	const step = [...ROUND_STEPS, 20, 50]
-		.map((round) => round * power)
-		.find(
-			(size) =>
-				(!countable || Number.isInteger(size)) &&
-				// A line of the rate stands at a whole percentage.
-				(metric !== 'cache-rate' || Math.abs(size * 100 - Math.round(size * 100)) < ROUNDING) &&
-				(high - low) / size < lines + 1,
-		);
-	if (step === undefined) return [];
-	const amounts: number[] = [];
-	for (
-		let amount = Math.ceil(low / step + ROUNDING) * step;
-		amount <= high + ROUNDING;
-		amount += step
-	) {
-		amounts.push(amount);
-	}
-	return amounts;
-}
-
-interface Bar {
-	readonly from: number;
-	readonly to: number;
-	/** Where the whole of it ends, and how round. */
-	readonly top: number;
-	readonly round: number;
-}
-
-/** What lies between `foot` and `head` of a bar: its round corners go through all parts they meet. */
-function barPart({ from, round, to, top }: Bar, head: number, foot: number): string {
-	const bend = top + round;
-	const inset = (y: number): number =>
-		round - Math.sqrt(round ** 2 - Math.min(round, Math.max(0, bend - y)) ** 2);
-	const shoulder = Math.max(head, Math.min(foot, bend));
-	const corner = `A${drawn(round)} ${drawn(round)} 0 0 1`;
-	return [
-		`M${drawn(from + inset(foot))} ${drawn(foot)}V${drawn(shoulder)}`,
-		`${corner} ${drawn(from + inset(head))} ${drawn(head)}`,
-		`H${drawn(to - inset(head))}`,
-		`${corner} ${drawn(to - inset(shoulder))} ${drawn(shoulder)}`,
-		`V${drawn(foot)}z`,
-	].join('');
-}
-
 /** Part after part, each from where the one below it ends. */
 function stackedParts(
 	parts: readonly Pick<UsageSeries, 'amounts' | 'color'>[],
@@ -191,7 +118,7 @@ export function trendShapes(
 	{ buckets, total }: UsageView,
 	{ series }: UsageSeriesList,
 	{ form, metric, partial }: TrendOptions,
-	{ height, lines, top, width }: TrendRoom,
+	{ height, top, width }: ChartRoom,
 ): TrendShapes {
 	const count = buckets.length;
 	const bars = form === 'bars';
@@ -223,7 +150,7 @@ export function trendShapes(
 	const edge = (heights: readonly number[]): Point[] =>
 		heights.map((amount, index): Point => [xs[index] ?? 0, yOf(amount)]).slice(began);
 	const wide = Math.max(1, Math.min(BAR.most, slot * BAR.fill, slot - BAR.gap));
-	const outlines = (stacked.at(-1)?.over ?? []).map((amount, index): Bar => {
+	const outlines = (stacked.at(-1)?.over ?? []).map((amount, index) => {
 		const [center, end] = [xs[index] ?? 0, yOf(amount)];
 		const round = Math.min(BAR_END, wide / 2, height - end);
 		return { from: center - wide / 2, round, to: center + wide / 2, top: end };
@@ -247,8 +174,6 @@ export function trendShapes(
 		}),
 		line: bars ? '' : runsOf(amounts.map(point)).map(smooth).join(''),
 		peak: rate || most === 0 || count < 3 ? null : amounts.indexOf(most),
-		reach: bars ? slot / 2 : 0,
-		ticks: tickAmounts(low, high, lines, metric).map((amount) => ({ amount, y: yOf(amount) })),
 		whole: {
 			from: cutAt(0) ? (xs[1] ?? 0) : 0,
 			to: cutAt(count - 1) ? (xs[count - 2] ?? width) : width,

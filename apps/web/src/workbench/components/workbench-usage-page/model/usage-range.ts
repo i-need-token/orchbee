@@ -12,20 +12,20 @@ import {
 } from './usage-clock';
 import type { UsageFilters } from './usage-view';
 
-/** The times up to now that people ask for. */
-export const LAST_PRESETS = [
-	'one-hour',
-	'one-day',
-	'seven-days',
-	'thirty-days',
-	'three-months',
-	'one-year',
-] as const;
-/** The times that the calendar draws. */
-export const CALENDAR_PRESETS = ['today', 'week', 'month', 'quarter', 'year'] as const;
 export type UsagePreset =
-	| (typeof LAST_PRESETS)[number]
-	| (typeof CALENDAR_PRESETS)[number]
+	/** The times up to now that people ask for. */
+	| 'one-day'
+	| 'one-hour'
+	| 'one-year'
+	| 'seven-days'
+	| 'thirty-days'
+	| 'three-months'
+	/** The times that the calendar draws. */
+	| 'month'
+	| 'quarter'
+	| 'today'
+	| 'week'
+	| 'year'
 	/** Everything since the first record. */
 	| 'all';
 

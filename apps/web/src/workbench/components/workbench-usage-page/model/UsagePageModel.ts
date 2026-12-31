@@ -10,15 +10,15 @@ import { UsageTitles } from './UsageTitles';
 export interface UsageChoice extends UsagePlace {
 	/** The number that the curve and the lists show. */
 	readonly metric: UsageMetric;
-	/** What the curve is divided by. */
-	readonly split: UsageSplit;
+	/** What the chart is divided by; null for what tells most of what was used. */
+	readonly split: UsageSplit | null;
 }
 
 const FIRST_CHOICE: UsageChoice = {
 	before: null,
 	filters: {},
 	metric: 'tokens',
-	split: 'agent',
+	split: null,
 	time: { back: 0, kind: 'preset', preset: 'thirty-days' },
 };
 

@@ -125,21 +125,21 @@
 	fill: currentcolor;
 }
 
-/* Several of one maker: its color a step nearer to the canvas each time. */
+/* Several of one maker are steps of its color. */
 .part[data-step='1'] {
-	fill: color-mix(in oklab, currentcolor 72%, var(--ob-sys-color-surface-canvas));
+	fill: var(--ob-comp-usage-step-1);
 }
 
 .part[data-step='2'] {
-	fill: color-mix(in oklab, currentcolor 50%, var(--ob-sys-color-surface-canvas));
+	fill: var(--ob-comp-usage-step-2);
 }
 
 .part[data-step='3'] {
-	fill: color-mix(in oklab, currentcolor 34%, var(--ob-sys-color-surface-canvas));
+	fill: var(--ob-comp-usage-step-3);
 }
 
 .part[data-step='4'] {
-	fill: color-mix(in oklab, currentcolor 24%, var(--ob-sys-color-surface-canvas));
+	fill: var(--ob-comp-usage-step-4);
 }
 
 /* The curve over the parts: the color of the only one, or the ink that none of several has. */

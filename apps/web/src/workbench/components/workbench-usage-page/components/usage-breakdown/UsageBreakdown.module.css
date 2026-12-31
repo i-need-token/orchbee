@@ -1,0 +1,108 @@
+.root {
+	min-width: 0;
+}
+
+.headings {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	gap: 0 var(--ob-ref-space-4);
+}
+
+.heading {
+	height: var(--ob-ref-size-control-xs);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.heading:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.heading[aria-selected='true'] {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.heading:focus-visible,
+.row:focus-visible {
+	border-radius: var(--ob-ref-radius-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+/* A row's ground reaches a little beyond its words, which stand in line with the headings. */
+.rows {
+	padding: 0;
+	margin: var(--ob-ref-space-1-5) calc(-1 * var(--ob-ref-space-2)) 0;
+	list-style: none;
+}
+
+.row {
+	display: grid;
+	width: 100%;
+	height: var(--ob-ref-size-control-sm);
+	box-sizing: border-box;
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	column-gap: var(--ob-ref-space-2-5);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	grid-template-columns: minmax(0, 1fr) auto minmax(var(--ob-ref-space-16), auto);
+	text-align: start;
+}
+
+.rows[data-colored] .row {
+	grid-template-columns: auto minmax(0, 1fr) auto minmax(var(--ob-ref-space-16), auto);
+}
+
+/* The chart answers the pointer, so the row itself does so only quietly. */
+button.row:hover {
+	background: color-mix(in oklab, var(--ob-sys-color-surface-hovered) 55%, transparent);
+}
+
+button.row[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.row[data-aside],
+.row[data-rest] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.rows > li[data-inner] {
+	padding-inline-start: var(--ob-ref-space-4);
+}
+
+.name {
+	display: flex;
+	min-width: 0;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	white-space: nowrap;
+}
+
+.detail {
+	overflow: hidden;
+	min-width: 0;
+	flex-shrink: 1000;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+}
+
+.share {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.amount {
+	text-align: end;
+}

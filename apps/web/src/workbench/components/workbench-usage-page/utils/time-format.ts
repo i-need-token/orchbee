@@ -26,13 +26,13 @@ function hourOf(minute: number) {
 }
 
 /** The day of `minute`, with its year where that may be mistaken so far from `now`, or `dated`. */
-function dayOf(minute: number, now: number, dated = false) {
+function dayOf(minute: number, now: number, dated = false, month: 'long' | 'short' = 'short') {
 	const far = Math.abs(minute - now) > DAYS_OF_NO_DOUBT * MINUTES_A_DAY;
 	return {
 		...ON_CLOCK,
 		...(far || dated ? ({ year: 'numeric' } as const) : {}),
 		day: 'numeric',
-		month: 'short',
+		month,
 	} as const;
 }
 
@@ -76,6 +76,29 @@ export function formatSpan(
 	return last - from <= MINUTES_A_DAY
 		? intl.formatDate(clockDate(from), { ...dayOf(from, now, dated), weekday: 'short' })
 		: formatDays(intl, { from, to: last }, now, dated);
+}
+
+/** The time shown, as the page is headed with it: its days with their months spelled out. */
+export function formatTitle(intl: IntlShape, span: UsageSpan, now: number, dated = false): string {
+	const end = stepEnd(now);
+	const last = Math.min(span.to, end);
+	const whole = span.from === dayStart(span.from) && (last === dayStart(last) || last === end);
+	if (!whole || last - span.from <= MINUTES_A_DAY) return formatSpan(intl, span, now, dated);
+	const form = dayOf(span.from, now, dated, 'long');
+	const written = formatRange(intl, span.from, last - 1, form);
+	// Chinese writes a range in figures, which would stand beside days that are spelled out.
+	if (!written.includes('/')) return written;
+	const [begins, ends] = [clockDate(span.from), clockDate(last - 1)];
+	const { day, month, year } = { year: undefined, ...form };
+	const sameYear = begins.getUTCFullYear() === ends.getUTCFullYear();
+	const sameMonth = sameYear && begins.getUTCMonth() === ends.getUTCMonth();
+	const till = intl.formatDate(ends, {
+		...ON_CLOCK,
+		...(sameYear || year === undefined ? {} : { year }),
+		...(sameMonth ? {} : { month }),
+		day,
+	});
+	return `${intl.formatDate(begins, form)} – ${till}`;
 }
 
 /** The time an allowance runs: its days, or its hours where it takes less than two. */
@@ -128,7 +151,7 @@ export function formatBucket(
 }
 
 /** What stands below the curve. */
-export function formatMark(intl: IntlShape, { minute, says }: TrendMark): string {
+function formatMark(intl: IntlShape, { minute, says }: TrendMark): string {
 	const date = clockDate(minute);
 	switch (says) {
 		case 'time':
@@ -140,6 +163,21 @@ export function formatMark(intl: IntlShape, { minute, says }: TrendMark): string
 		case 'year':
 			return intl.formatDate(date, { ...ON_CLOCK, year: 'numeric' });
 	}
+}
+
+/** What stands below the chart at each of `marks`: a month is said once, with its first day there. */
+export function formatMarks(
+	intl: IntlShape,
+	marks: readonly TrendMark[],
+): readonly { readonly index: number; readonly words: string }[] {
+	const monthOf = ({ minute }: TrendMark): number => clockDate(minute).getUTCMonth();
+	return marks.map((mark, place) => {
+		const before = marks[place - 1];
+		const goesOn =
+			mark.says === 'day' && before?.says === 'day' && monthOf(before) === monthOf(mark);
+		const day = clockDate(mark.minute).getUTCDate();
+		return { index: mark.index, words: goesOn ? intl.formatNumber(day) : formatMark(intl, mark) };
+	});
 }
 
 /** When an allowance starts again: within a day how long that is, else its day. */

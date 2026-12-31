@@ -1,17 +1,11 @@
 import { type IntlShape, usagePageMessages } from '@orchbee/i18n';
 
-import { MINUTES_A_DAY, MINUTES_AN_HOUR, type UsageSpan } from '../model/usage-clock';
 import type { UsageMetric } from '../model/usage-view';
 
 /** From this amount on, cents say nothing. */
 const WHOLE_DOLLARS = 100;
 const CENT = 0.01;
 const PERCENT = 0.01;
-/**
- * Averages of fewer requests than a hundred are told apart by tenths, and less than one is as good as
- * none.
- */
-const TENTH = 0.1;
 /** Three digits tell amounts apart that are close, and every further one is noise. */
 const DIGITS = 3;
 /** From this many times on, a number of times says more than a percentage. */
@@ -71,50 +65,6 @@ export function formatMetric(
 export function amountParts(written: string): { readonly digits: string; readonly unit: string } {
 	const unit = /\D+$/u.exec(written)?.[0] ?? '';
 	return { digits: written.slice(0, written.length - unit.length), unit };
-}
-
-function formatAverageAmount(
-	intl: IntlShape,
-	metric: 'cost' | 'requests' | 'tokens',
-	average: number,
-): string {
-	if (metric === 'cost') return formatCost(intl, average);
-	if (metric === 'tokens' || average >= 100) return formatTokens(intl, average);
-	const digits = { maximumFractionDigits: 1, minimumFractionDigits: 1 };
-	return average < TENTH
-		? `<${intl.formatNumber(TENTH, digits)}`
-		: intl.formatNumber(average, digits);
-}
-
-/** What `metric` comes to for each day, hour or minute of `span`, by how long that is. */
-export function formatAverage(
-	intl: IntlShape,
-	metric: 'cost' | 'requests' | 'tokens',
-	amount: number,
-	{ from, to }: UsageSpan,
-): string {
-	const length = Math.max(1, to - from);
-	let [minutes, unit] = [1, 'minute'];
-	if (length > 5 * MINUTES_AN_HOUR) [minutes, unit] = [MINUTES_AN_HOUR, 'hour'];
-	if (length > 2 * MINUTES_A_DAY) [minutes, unit] = [MINUTES_A_DAY, 'day'];
-	return intl.formatMessage(usagePageMessages.metricAverage, {
-		amount: formatAverageAmount(intl, metric, (amount * minutes) / length),
-		unit,
-	});
-}
-
-/** A round amount beside a line of the grid. */
-export function formatTick(intl: IntlShape, metric: UsageMetric, amount: number): string {
-	if (metric === 'cache-rate') return intl.formatNumber(amount, { style: 'percent' });
-	const round = { maximumSignificantDigits: DIGITS, notation: 'compact' } as const;
-	return metric === 'cost'
-		? intl.formatNumber(amount, {
-				...round,
-				currency: 'USD',
-				currencyDisplay: 'narrowSymbol',
-				style: 'currency',
-			})
-		: intl.formatNumber(amount, round);
 }
 
 export function formatShare(intl: IntlShape, share: number): string {

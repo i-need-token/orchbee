@@ -24,7 +24,8 @@ export function trendMarks(
 	xs: readonly number[],
 	least: number,
 ): readonly TrendMark[] {
-	const slot = (xs[1] ?? 0) - (xs[0] ?? 0);
+	// The first bucket can be cut short, and stands closer to the second then.
+	const slot = ((xs.at(-1) ?? 0) - (xs[0] ?? 0)) / Math.max(1, xs.length - 1);
 	const said = saidBy(unit, buckets.length, slot, least);
 	const marks: TrendMark[] = [];
 	let last = -Infinity;

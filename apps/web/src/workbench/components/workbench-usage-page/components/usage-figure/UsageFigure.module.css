@@ -1,0 +1,144 @@
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1 0 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-6);
+}
+
+.head {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-4) var(--ob-ref-space-10);
+}
+
+.main {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+/* A day that is pointed at stands where the whole time does, which keeps its room meanwhile. */
+.when {
+	display: grid;
+	min-width: 0;
+}
+
+.line,
+.time {
+	min-width: 0;
+	grid-area: 1 / 1;
+}
+
+.line[data-away] {
+	visibility: hidden;
+}
+
+.time {
+	align-self: center;
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.figure {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: baseline;
+	margin: 0;
+	gap: 0 var(--ob-ref-space-3);
+}
+
+/* Large type carries its own room at the left, which would set it in from the lines around it. */
+.amount {
+	margin-inline-start: calc(-1 * var(--ob-ref-space-0-5));
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-figure-xl);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: var(--ob-sys-typography-figure-xl-tracking);
+	white-space: nowrap;
+}
+
+.unit {
+	margin-inline-start: var(--ob-ref-space-1);
+	font: var(--ob-sys-typography-figure-xl-unit);
+	letter-spacing: normal;
+}
+
+/* These characters reach below the line that figures stand on. */
+.unit:lang(zh, ja, ko) {
+	position: relative;
+	inset-block-end: var(--ob-ref-space-0-5);
+}
+
+.name {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-md);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Beside the large number where there is room, else below it from side to side. */
+.facts {
+	display: grid;
+	flex: 1 0 100%;
+	padding: 0;
+	margin: 0;
+	column-gap: var(--ob-ref-space-10);
+	list-style: none;
+}
+
+.facts > li {
+	display: grid;
+}
+
+.fact {
+	display: grid;
+	height: var(--ob-ref-space-6);
+	align-items: center;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	column-gap: var(--ob-ref-space-6);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	grid-template-columns: 1fr auto;
+	text-align: start;
+	white-space: nowrap;
+}
+
+.factAmount {
+	min-width: var(--ob-ref-space-20);
+	color: var(--ob-sys-color-text-primary);
+	text-align: end;
+}
+
+.fact:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.fact:focus-visible {
+	border-radius: var(--ob-ref-radius-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+@container (min-inline-size: 24rem) {
+	.facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container (min-inline-size: 40rem) {
+	.facts {
+		flex: none;
+		grid-template-columns: auto;
+	}
+}

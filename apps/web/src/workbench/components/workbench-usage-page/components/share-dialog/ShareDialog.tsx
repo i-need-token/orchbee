@@ -108,7 +108,7 @@ function SharedUsage({
 }): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { metric } = choice;
-	const { accounts, now } = moment;
+	const { accounts, fineFrom, now } = moment;
 	const split = SHARED_SPLITS.find((shared) => shared.split === choice.split)?.split ?? 'agent';
 	const shown = useShownUsage(table, choice, split, moment, complete);
 	return (
@@ -117,7 +117,15 @@ function SharedUsage({
 			copy={copy}
 			fileName={(subject) => `orchbee-${subject}-${clockDate(now).toISOString().slice(0, 10)}.png`}
 			limits={limitsPicture(intl, accounts, now)}
-			picture={usagePicture(intl, { form: chart.form, metric, nameOf, now, shown, table })}
+			picture={usagePicture(intl, {
+				fineFrom,
+				form: chart.form,
+				metric,
+				nameOf,
+				now,
+				shown,
+				table,
+			})}
 			split={split}
 			splits={SHARED_SPLITS.filter((shared) => addsUp(shared.split, metric))}
 			onChart={onChart}

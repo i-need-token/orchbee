@@ -48,7 +48,7 @@ export interface UsageSums {
 	readonly unpriced: number;
 }
 
-export interface UsageTotal extends UsageSums {
+interface UsageTotal extends UsageSums {
 	readonly tokensOf: Readonly<Record<UsageTokenKind, number>>;
 	readonly costOf: Readonly<Record<UsageCostKind, number>>;
 	/** The part of the output that models wrote for themselves. */
@@ -328,6 +328,58 @@ function emptyBuckets(unit: UsageUnit, { from, to }: UsageSpan): readonly Growin
 			to: Math.min(end, to),
 		});
 		start = end;
+	}
+	return buckets;
+}
+
+/** What `span` is cut into by pieces of `grain` minutes, which begin with the days or the weeks. */
+function emptyGrains({ from, to }: UsageSpan, grain: number): readonly GrowingBucket[] {
+	const buckets: GrowingBucket[] = [];
+	const first = grain > MINUTES_A_DAY ? weekStart(from) : dayStart(from);
+	for (let start = first + Math.floor((from - first) / grain) * grain; start < to; start += grain) {
+		buckets.push({
+			cut: null,
+			from: Math.max(start, from),
+			parts: new Map(),
+			sums: new Sums(),
+			to: Math.min(start + grain, to),
+		});
+	}
+	return buckets;
+}
+
+/** What `look` lets through for every `grain` minutes of its time, for a chart finer than its units. */
+export function usageGrains(
+	table: UsageTable,
+	{ filters, span, split }: UsageLook,
+	grain: number,
+): readonly UsageBucket[] {
+	const buckets = emptyGrains(span, grain);
+	const narrowed = narrowedBy(table, filters);
+	const divided = split === 'kind' ? null : table.member[split];
+	/** The piece that each conversation was last met in, counted from 1. */
+	const met = new Uint32Array(table.members.conversation.length);
+	let at = 0;
+	const end = firstRow(table, span.to);
+	for (let row = firstRow(table, span.from); row < end; row += 1) {
+		if (!lets(narrowed, row)) continue;
+		const minute = table.minute[row] ?? 0;
+		while (minute >= (buckets[at]?.to ?? Infinity)) at += 1;
+		const bucket = buckets[at];
+		if (bucket === undefined) continue;
+		const conversation = table.member.conversation[row] ?? 0;
+		const first = met[conversation] !== at + 1;
+		met[conversation] = at + 1;
+		const said = rowSums(table, row);
+		bucket.sums.add(said);
+		if (first) bucket.sums.meet(false);
+		if (divided === null) {
+			addKinds(bucket.parts, table, row);
+			continue;
+		}
+		const part = partOf(bucket.parts, divided[row] ?? 0);
+		part.add(said);
+		if (first) part.meet(false);
 	}
 	return buckets;
 }

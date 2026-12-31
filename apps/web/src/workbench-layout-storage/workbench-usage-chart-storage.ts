@@ -10,13 +10,13 @@ const WORKBENCH_USAGE_CHART_STORAGE_KEY = 'orchbee:workbench:usage-chart:v1';
 const StoredUsageChartSchema = z.strictObject({
 	/** Whether the lists that few people look at every day are open. */
 	breakdowns: z.boolean(),
-	/** One curve through all times, or a bar for each. */
-	form: z.enum(['bars', 'curve']),
+	/** One curve through all times, a bar for each, or thin lines that are finer than those. */
+	form: z.enum(['bars', 'curve', 'hairs']),
 });
 
 export type WorkbenchUsageChart = Readonly<z.output<typeof StoredUsageChartSchema>>;
 
-const DEFAULT_WORKBENCH_USAGE_CHART: WorkbenchUsageChart = { breakdowns: false, form: 'bars' };
+const DEFAULT_WORKBENCH_USAGE_CHART: WorkbenchUsageChart = { breakdowns: false, form: 'hairs' };
 
 /** What a person last chose on this device; the usual look where that is nothing or cannot be read. */
 export function readWorkbenchUsageChart(storage?: WorkbenchLayoutStorage): WorkbenchUsageChart {

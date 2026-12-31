@@ -16,13 +16,21 @@ import type { UsageTable } from '../model/usage-table';
 import type { UsageChoice } from '../model/UsagePageModel';
 import {
 	reachesBack,
+	type UsageBucket,
 	type UsageFilters,
+	usageGrains,
 	type UsageSplit,
 	type UsageSums,
 	usageSums,
 	type UsageView,
 	usageView,
 } from '../model/usage-view';
+
+/** What a time comes to piece by piece, and its parts. */
+interface FinerUsage {
+	readonly buckets: readonly UsageBucket[];
+	readonly series: UsageSeriesList;
+}
 
 /** What the page shows of all there is, worked out from what the person chose. */
 export interface ShownUsage {
@@ -37,6 +45,8 @@ export interface ShownUsage {
 	readonly filters: UsageFilters;
 	readonly view: UsageView;
 	readonly series: UsageSeriesList;
+	/** The same time in pieces of so many minutes, for a chart finer than its units. */
+	readonly finer: (grain: number) => FinerUsage;
 	/** The time before; null where there is none to compare with. */
 	readonly before: { readonly span: UsageSpan; readonly sums: UsageSums } | null;
 }
@@ -86,6 +96,17 @@ export function useShownUsage(
 		[choice.metric, filters, ranks, split, table, view],
 	);
 
+	const { metric } = choice;
+	const finer = React.useMemo(
+		() =>
+			(grain: number): FinerUsage => {
+				const buckets = usageGrains(table, { filters, span: { from, to }, split }, grain);
+				const pieces = { ...view, buckets };
+				return { buckets, series: usageSeries(table, pieces, { filters, metric, split }, ranks) };
+			},
+		[filters, from, metric, ranks, split, table, to, view],
+	);
+
 	const earlier = complete ? spanBefore(time, moment) : null;
 	const [beforeFrom, beforeTo] = [earlier?.from ?? null, earlier?.to ?? null];
 	const before = React.useMemo(() => {
@@ -95,5 +116,15 @@ export function useShownUsage(
 		const sums = usageSums(table, rowSpan(whole, { fineFrom, first, now }), filters);
 		return sums.requests === 0 ? null : { span: whole, sums };
 	}, [beforeFrom, beforeTo, filters, fineFrom, first, now, table]);
-	return { account: gone ? null : account, before, chosen, filters, series, span, time, view };
+	return {
+		account: gone ? null : account,
+		before,
+		chosen,
+		filters,
+		finer,
+		series,
+		span,
+		time,
+		view,
+	};
 }

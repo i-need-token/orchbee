@@ -13,80 +13,101 @@
 	flex: 1;
 	container-type: inline-size;
 	overflow-y: auto;
-	scrollbar-gutter: stable;
+	scrollbar-gutter: stable both-edges;
 }
 
-/* What has a ground of its own begins where the toolbar's tracks do, and words a little further in. */
+/*
+ * One sheet with air at both sides, no larger than what the eye takes in at once: the chart takes the
+ * height that is left of that.
+ */
 .page {
-	display: grid;
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-6);
-	gap: var(--ob-ref-space-5);
-	grid-template-columns: minmax(0, 1fr);
+	display: flex;
+	min-height: min(100%, var(--ob-ref-container-4xl));
+	max-width: var(--ob-ref-container-6xl);
+	box-sizing: border-box;
+	flex-direction: column;
+	padding: 0 var(--ob-ref-space-4) var(--ob-ref-space-5);
+	margin-inline: auto;
 }
 
-.figures {
+.toolbar {
 	display: flex;
 	min-width: 0;
-	flex-direction: column;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	padding-block: var(--ob-ref-space-2);
+	margin-block-end: var(--ob-ref-space-4);
+	gap: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+}
+
+.end {
+	display: flex;
+	align-items: center;
+	margin-inline-start: auto;
 	gap: var(--ob-ref-space-2);
 }
 
-.notes {
+.reading {
 	margin: 0;
-	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* Its words end where the page does. */
+.share {
+	margin-inline-end: calc(-1 * var(--ob-ref-space-2));
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.below {
+	display: grid;
+	min-width: 0;
+	flex: none;
+	align-items: start;
+	margin-block-start: var(--ob-ref-space-5);
+	gap: var(--ob-ref-space-8) var(--ob-ref-space-12);
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.notes {
+	margin: var(--ob-ref-space-6) 0 0;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-wrap: pretty;
 }
 
-.beside,
-.below,
-.lists {
-	display: grid;
-	min-width: 0;
-	align-content: start;
-	align-items: start;
-	gap: var(--ob-ref-space-4) var(--ob-ref-space-6);
-	grid-template-columns: minmax(0, 1fr);
+/* A name that stands for a part of the chart lights that part alone, from the ground on. */
+.page:has([data-lights]:is(:hover, :focus-within)) [data-layer='stacked'] {
+	opacity: var(--ob-comp-usage-opacity-aside);
 }
 
-.below {
-	gap: var(--ob-ref-space-6);
+.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer='alone'][data-part='0'],
+.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer='alone'][data-part='1'],
+.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer='alone'][data-part='2'],
+.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer='alone'][data-part='3'],
+.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer='alone'][data-part='4'],
+.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer='alone'][data-part='rest'] {
+	visibility: visible;
 }
 
-/* A row or a name that stands for a part of the chart lights that part: the others step back. */
-.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer]:not([data-part='0']),
-.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer]:not([data-part='1']),
-.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer]:not([data-part='2']),
-.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer]:not([data-part='3']),
-.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer]:not([data-part='4']),
-.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer]:not([data-part='rest']) {
-	opacity: var(--ob-sys-opacity-disabled);
+.page:has([data-lights='0']:is(:hover, :focus-within)) [data-layer='']:not([data-part='0']),
+.page:has([data-lights='1']:is(:hover, :focus-within)) [data-layer='']:not([data-part='1']),
+.page:has([data-lights='2']:is(:hover, :focus-within)) [data-layer='']:not([data-part='2']),
+.page:has([data-lights='3']:is(:hover, :focus-within)) [data-layer='']:not([data-part='3']),
+.page:has([data-lights='4']:is(:hover, :focus-within)) [data-layer='']:not([data-part='4']),
+.page:has([data-lights='rest']:is(:hover, :focus-within)) [data-layer='']:not([data-part='rest']) {
+	opacity: var(--ob-comp-usage-opacity-aside);
 }
 
-@container (min-inline-size: 40rem) {
-	.beside,
-	.lists {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-/* Wide enough for the lists that people narrow the page with to stand beside the chart. */
-@container (min-inline-size: 64rem) {
+@container (min-inline-size: 48rem) {
 	.page {
-		column-gap: var(--ob-ref-space-6);
-		grid-template-columns: minmax(0, 1fr) var(--ob-ref-container-3xs);
-	}
-
-	.beside {
-		grid-template-columns: minmax(0, 1fr);
+		padding-inline: var(--ob-ref-space-8);
 	}
 
 	.below {
-		grid-column: 1 / -1;
-	}
-
-	.lists {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
 	}
 }

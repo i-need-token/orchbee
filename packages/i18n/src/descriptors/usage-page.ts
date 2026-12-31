@@ -34,6 +34,10 @@ export const usagePageMessages = defineMessages({
 	chartBars: message('usagePage.chart.bars', 'Shows the chart as one bar for each time.'),
 	chartCurve: message('usagePage.chart.curve', 'Shows the chart as a curve.'),
 	chartForm: message('usagePage.chart.form', 'Accessible name of the switch of Curve and Bars.'),
+	chartHairs: message(
+		'usagePage.chart.hairs',
+		'Shows the chart as many thin lines side by side, finer than the days.',
+	),
 	chartLimit: message('usagePage.chart.limit', 'Marks a moment in the chart.'),
 	chartLimitAt: message('usagePage.chart.limitAt', 'time is a time of day.'),
 	chartNothing: message('usagePage.chart.nothing', 'Stands where the chart would be.'),
@@ -80,6 +84,8 @@ export const usagePageMessages = defineMessages({
 	listMachines: message('usagePage.list.machines'),
 	listModels: message('usagePage.list.models'),
 	listMore: message('usagePage.list.more', 'Below a long list, how many rows it leaves out.'),
+	listOthers: message('usagePage.list.others', 'The last row of a list, for all smaller ones.'),
+	listOther: message('usagePage.list.other', 'Shows the names of the lists that few people need.'),
 	listPaint: message(
 		'usagePage.list.paint',
 		'list is the title of the list the button stands in, such as Agents.',
@@ -140,6 +146,7 @@ export const usagePageMessages = defineMessages({
 	metricEach: message('usagePage.metric.each', 'Below the number of conversations.'),
 	metricPoints: message('usagePage.metric.points', 'The difference of two percentages.'),
 	metricRequests: message('usagePage.metric.requests', 'How often models were asked.'),
+	metricShare: message('usagePage.metric.share', 'What one day is of all the time shown.'),
 	metricTimes: message('usagePage.metric.times', 'How many times as much as before.'),
 	metricTokens: message('usagePage.metric.tokens'),
 	metricUp: message(
@@ -190,6 +197,7 @@ export const usagePageMessages = defineMessages({
 	quotaTokens: message('usagePage.quota.tokens', 'Heading of a column.'),
 	quotaUnknown: message('usagePage.quota.unknown', 'agents is a list of product names.'),
 	quotaUsed: message('usagePage.quota.used', 'Heading of a column.'),
+	quotaAll: message('usagePage.quota.all', 'Shows the accounts that the list leaves out.'),
 	quotaWeek: message(
 		'usagePage.quota.week',
 		'Heading of a column: how much of the allowance of a week is used.',
@@ -238,6 +246,14 @@ export const usagePageMessages = defineMessages({
 	timeEarlier: message('usagePage.time.earlier'),
 	timeFrom: message('usagePage.time.from', 'A day of which the first hours are not counted.'),
 	timeHours: message('usagePage.time.hours', 'After Last: the last 4 hours.'),
+	timeLastOf: message('usagePage.time.lastOf', 'time is a length, such as 30 days.'),
+	timeUnit: message('usagePage.time.unit', 'Accessible name of the switch from Hour to Year.'),
+	timeUnitDay: message('usagePage.time.unit.day'),
+	timeUnitHour: message('usagePage.time.unit.hour'),
+	timeUnitMonth: message('usagePage.time.unit.month'),
+	timeUnitQuarter: message('usagePage.time.unit.quarter'),
+	timeUnitWeek: message('usagePage.time.unit.week'),
+	timeUnitYear: message('usagePage.time.unit.year'),
 	timeLast: message(
 		'usagePage.time.last',
 		'Stands before the lengths of time up to now, such as 7 days.',

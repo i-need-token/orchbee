@@ -1072,6 +1072,11 @@
 		var(--ob-ref-font-size-2xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-figure-lg: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-2xl) /
 		var(--ob-ref-font-size-2xl-line-height) var(--ob-sys-font-family-sans);
+	--ob-sys-typography-figure-xl: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-6xl) /
+		var(--ob-ref-font-size-6xl-line-height) var(--ob-sys-font-family-sans);
+	--ob-sys-typography-figure-xl-tracking: -0.035em;
+	--ob-sys-typography-figure-xl-unit: var(--ob-ref-font-weight-medium) var(--ob-ref-font-size-3xl) /
+		var(--ob-ref-font-size-6xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-heading-xl: var(--ob-ref-font-weight-bold) var(--ob-ref-font-size-4xl) /
 		var(--ob-ref-font-size-4xl-line-height) var(--ob-sys-font-family-sans);
 	--ob-sys-typography-code-sm: var(--ob-ref-font-weight-normal) var(--ob-ref-font-size-xs) /
@@ -1398,8 +1403,8 @@
 	--ob-comp-git-graph-details-size: 0px;
 	/* How far a commit stands from its place while a drag reorders the commits being edited. */
 	--ob-comp-git-graph-step-offset: 0px;
-	/* Where on the curve of the Usage page the card beside the pointer points at. */
-	--ob-comp-usage-card-inline-start: 0px;
+	/* The parts of the chart that nobody points at while they do at another one. */
+	--ob-comp-usage-opacity-aside: 0.24;
 	/* The code editor's multi-diff runtime geometry: each file sits at its own offset in the content,
 	   and its frame renders no taller than the view. The sideways scrollbar spans the view and reaches
 	   as far as the widest file in sight overflows it. A file's divider stands between its sides. */
@@ -1623,9 +1628,9 @@
 	);
 
 	/* The colors of the Usage page's chart are fixed, whatever theme color a person has: a maker of
-	   models or an Agent is known by its own, and the page mixes the steps of one towards the canvas for
-	   several of the same maker. What the parts leave over, and a bar that stands for no part, are
-	   gray. */
+	   models or an Agent is known by its own. Several of the same maker are steps of that color, which
+	   the element that wears one names as its own: lighter each time on a light canvas, and deeper on a
+	   dark one. What the parts leave over is gray. */
 	--ob-comp-usage-hue-alibaba: light-dark(
 		var(--ob-ref-color-usage-alibaba-on-light),
 		var(--ob-ref-color-usage-alibaba)
@@ -1726,9 +1731,21 @@
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 10%, var(--ob-sys-color-surface-canvas)),
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 14%, var(--ob-sys-color-surface-canvas))
 	);
-	--ob-comp-usage-bar: light-dark(
-		color-mix(in oklab, var(--ob-sys-color-text-primary) 5%, var(--ob-sys-color-surface-canvas)),
-		color-mix(in oklab, var(--ob-sys-color-text-primary) 8%, var(--ob-sys-color-surface-canvas))
+	--ob-comp-usage-step-1: light-dark(
+		color-mix(in oklab, currentcolor 72%, var(--ob-sys-color-surface-canvas)),
+		oklch(from currentcolor calc(l * 0.78) c h)
+	);
+	--ob-comp-usage-step-2: light-dark(
+		color-mix(in oklab, currentcolor 50%, var(--ob-sys-color-surface-canvas)),
+		oklch(from currentcolor calc(l * 0.62) c h)
+	);
+	--ob-comp-usage-step-3: light-dark(
+		color-mix(in oklab, currentcolor 34%, var(--ob-sys-color-surface-canvas)),
+		oklch(from currentcolor calc(l * 0.5) calc(c * 0.9) h)
+	);
+	--ob-comp-usage-step-4: light-dark(
+		color-mix(in oklab, currentcolor 24%, var(--ob-sys-color-surface-canvas)),
+		oklch(from currentcolor calc(l * 0.42) calc(c * 0.8) h)
 	);
 
 	/* What is used of an allowance is one blue in its gauge, whichever Agent it belongs to and whatever

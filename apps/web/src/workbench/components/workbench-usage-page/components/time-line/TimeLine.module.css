@@ -1,0 +1,69 @@
+/* The first arrow's own room lies outside, so that its point begins where everything below does. */
+.root {
+	display: flex;
+	min-width: 0;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	margin-inline-start: calc(-1 * var(--ob-ref-space-2));
+}
+
+.dates {
+	height: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.dates:hover,
+.dates[data-popup-open] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.dates:focus-visible,
+.chip:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+/* What the page is narrowed to follows the time, and goes with a press. */
+.chip {
+	display: flex;
+	min-width: 0;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	margin-inline-start: var(--ob-ref-space-1-5);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	gap: var(--ob-ref-space-1);
+	white-space: nowrap;
+}
+
+.chip:hover {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.chip > svg {
+	width: var(--ob-ref-size-icon-xs);
+	height: var(--ob-ref-size-icon-xs);
+	flex: none;
+}
+
+.name {
+	overflow: hidden;
+	max-width: calc(var(--ob-ref-container-3xs) * 0.6);
+	text-overflow: ellipsis;
+}
+
+.menu {
+	width: auto;
+	padding: var(--ob-ref-space-4);
+}

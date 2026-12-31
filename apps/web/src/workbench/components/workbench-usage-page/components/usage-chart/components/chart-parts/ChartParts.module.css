@@ -1,0 +1,14 @@
+.part {
+	composes: part from '../../../part-swatch/PartSwatch.module.css';
+}
+
+/* It stands in for the parts on each other while its name is pointed at. */
+.part[data-layer='alone'] {
+	visibility: hidden;
+}
+
+/* Below a curve the canvas shows as a thin line between two parts, which are light under its line. */
+.part[data-area] {
+	fill-opacity: 0.22;
+	stroke: var(--ob-sys-color-surface-canvas);
+}

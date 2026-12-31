@@ -2,7 +2,8 @@ import { type IntlShape, type MessageDescriptor, usagePageMessages } from '@orch
 
 import type { UsagePicture } from '../components/share-view/utils/drawPicture';
 import type { ShownUsage } from '../hooks/useShownUsage';
-import { type TrendForm, trendShapes } from '../model/trendShapes';
+import { chartShapes } from '../model/chartShapes';
+import type { TrendForm } from '../model/trendShapes';
 import { trendMarks } from '../model/trendMarks';
 import { plainColor } from '../model/usage-colors';
 import { lineHue } from '../model/usage-series';
@@ -16,8 +17,8 @@ import { metricOf, USAGE_METRICS, type UsageMetric } from '../model/usage-view';
 import { formatNames } from './formatNames';
 import { METRIC_MESSAGES } from './metric-messages';
 import { seriesName } from './seriesName';
-import { formatMark, formatSpan } from './time-format';
-import { formatMetric, formatShare, formatTick } from './usage-format';
+import { formatMarks, formatTitle } from './time-format';
+import { formatMetric, formatShare } from './usage-format';
 
 /** What the picture says in place of names that are nobody else's business. */
 const PRIVATE: Readonly<Partial<Record<UsageDimension, MessageDescriptor>>> = {
@@ -30,6 +31,8 @@ const PRIVATE: Readonly<Partial<Record<UsageDimension, MessageDescriptor>>> = {
 const LEAST_BETWEEN_MARKS = 96;
 
 interface UsagePictureOptions {
+	/** The first minute whose rows are of five minutes. */
+	readonly fineFrom: number;
 	readonly form: TrendForm;
 	readonly metric: UsageMetric;
 	readonly nameOf: (dimension: UsageDimension, member: UsageMember) => string;
@@ -42,7 +45,7 @@ interface UsagePictureOptions {
 /** What the page shows as a picture for others: no name of a folder, conversation, machine or account. */
 export function usagePicture(
 	intl: IntlShape,
-	{ form, metric, nameOf, now, shown, table }: UsagePictureOptions,
+	{ fineFrom, form, metric, nameOf, now, shown, table }: UsagePictureOptions,
 ): UsagePicture {
 	const { account, chosen, series, span, view } = shown;
 	const { buckets, total, unit } = view;
@@ -68,13 +71,12 @@ export function usagePicture(
 	// The account that is shown alone goes without its name, and its Agent is what others know.
 	const alone =
 		account === null ? [] : [nameOf('agent', { key: account.agent, name: account.agent })];
-	const most = series.series.reduce((largest, { amount }) => Math.max(largest, amount), 0);
 	const all = series.series.reduce((sum, { amount }) => sum + amount, 0);
 	return {
 		// A picture outlives the year it was made in.
-		about: [formatSpan(intl, span, now, true), ...alone, ...narrowed].join(' · '),
+		about: [formatTitle(intl, span, now, true), ...alone, ...narrowed].join(' · '),
 		amount: amountOf(metric),
-		chart: (room) => trendShapes(view, series, { form, metric, partial: false }, room),
+		chart: (room) => chartShapes(shown, { fineFrom, form, metric, partial: false }, room),
 		// A chart without parts is one of a single color.
 		colors: series.series.length === 0 ? [plainColor(0)] : series.series.map(({ color }) => color),
 		facts: USAGE_METRICS.filter((counted) => counted !== metric).map((counted) => ({
@@ -82,22 +84,17 @@ export function usagePicture(
 			name: intl.formatMessage(METRIC_MESSAGES[counted]),
 		})),
 		lineHue: lineHue(series),
-		marks: ({ xs }) =>
-			trendMarks(unit, buckets, xs, LEAST_BETWEEN_MARKS).map((mark) => ({
-				index: mark.index,
-				text: formatMark(intl, mark),
-			})),
+		marks: ({ centers }) =>
+			formatMarks(intl, trendMarks(unit, buckets, centers, LEAST_BETWEEN_MARKS)),
 		parts: series.series.map((entry) => ({
-			amount: formatMetric(intl, metric, entry.amount, most),
 			color: entry.color,
 			name: seriesName(intl, series, entry, nameOf),
 			share: formatShare(intl, entry.amount / all),
 		})),
-		peakName: (index) => {
-			const sums = buckets[index]?.sums;
+		peakName: (at) => {
+			const sums = buckets[at]?.sums;
 			return formatMetric(intl, metric, (sums && metricOf(sums, metric)) ?? 0);
 		},
-		tickName: (amount) => formatTick(intl, metric, amount),
 		what: intl.formatMessage(METRIC_MESSAGES[metric]),
 	};
 }
