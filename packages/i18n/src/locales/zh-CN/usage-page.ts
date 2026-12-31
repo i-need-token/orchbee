@@ -81,11 +81,11 @@ export const zhCNUsagePageMessages = {
 	'usagePage.metric.times': '{times} 倍',
 	'usagePage.metric.tokens': 'Token',
 	'usagePage.metric.up': '↑ {change}',
-	'usagePage.note.compared': '↑↓ 对比 {time}{running, select, true {的同一时刻} other {}}。',
+	'usagePage.note.compared': '对比 {time}{running, select, true {的同一时刻} other {}}',
 	'usagePage.note.first': '最早的记录在 {day}。',
 	'usagePage.note.missing':
 		'{day} 以前的 {agent} 用量可能不全：它会删掉自己较早的记录。Orchbee 统计过的会保留。',
-	'usagePage.note.unpriced': '+ 表示 {models}（{amount} token）没有已知价格。',
+	'usagePage.note.unpriced': '不含 {models}（{amount} token），价格未知',
 	'usagePage.openPage': '打开用量',
 	'usagePage.openPage.failed': '无法打开用量',
 	'usagePage.openPage.keywords': 'token 费用 花费 额度 限额',

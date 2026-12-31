@@ -50,6 +50,12 @@
 	grid-column: 1 / -1;
 }
 
+/* Both say more once pointed at, and are no wider than what they show. */
+.amount,
+.change {
+	justify-self: start;
+}
+
 .amount {
 	margin-block: var(--ob-ref-space-0-5);
 	color: var(--ob-sys-color-text-heading);

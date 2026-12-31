@@ -1,6 +1,7 @@
 import { type IntlShape, usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type * as React from 'react';
 
+import { MarkTip } from '../../../mark-tip/MarkTip';
 import type { UsageSpan } from '../../model/usage-clock';
 import {
 	metricOf,
@@ -17,12 +18,14 @@ import {
 	formatMetric,
 	formatTokens,
 } from '../../utils/usage-format';
+import type { UsageNotes } from '../../utils/usageNotes';
 import styles from './MetricTiles.module.css';
 
 interface MetricTilesProps {
 	/** What the time before comes to; null where there is none to compare with. */
 	readonly before: UsageSums | null;
 	readonly metric: UsageMetric;
+	readonly notes: UsageNotes;
 	/** Whether older records are still being read, until when an average says nothing. */
 	readonly partial: boolean;
 	readonly span: UsageSpan;
@@ -37,6 +40,7 @@ const NO_AMOUNT = '–';
 export function MetricTiles({
 	before,
 	metric,
+	notes,
 	onChoose,
 	partial,
 	span,
@@ -50,23 +54,29 @@ export function MetricTiles({
 				const { digits, unit } = amountParts(formatMetric(intl, shown, amount ?? 0));
 				const change =
 					before === null ? null : formatChange(intl, shown, amount, metricOf(before, shown));
+				const against = change === null ? null : notes.compared;
+				const without = shown === 'cost' ? notes.unpriced : null;
+				const about = [against, without].filter((note) => note !== null);
 				return (
 					<button
 						key={shown}
+						aria-description={about.length === 0 ? undefined : about.join(' ')}
 						aria-pressed={shown === metric}
 						className={styles['tile']}
 						type='button'
 						onClick={() => onChoose(shown)}
 					>
 						<span className={styles['name']}>{intl.formatMessage(METRIC_MESSAGES[shown])}</span>
-						<span className={styles['change']}>{change}</span>
-						<span className={styles['amount']}>
+						<MarkTip mark={<span className={styles['change']} />} tip={against}>
+							{change}
+						</MarkTip>
+						<MarkTip mark={<span className={styles['amount']} />} tip={without}>
 							{amount === null ? NO_AMOUNT : digits}
 							{amount === null || unit === '' ? null : (
 								<span className={styles['unit']}>{unit}</span>
 							)}
 							{atLeast(total, shown) ? '+' : null}
-						</span>
+						</MarkTip>
 						<span className={styles['about']}>{aboutOf(intl, shown, total, span, partial)}</span>
 					</button>
 				);

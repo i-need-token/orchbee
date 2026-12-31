@@ -1,7 +1,7 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
-import * as React from 'react';
+import type * as React from 'react';
 
+import { MarkTip } from '../mark-tip/MarkTip';
 import type { UsageWindow } from '../workbench-usage-page/model/usageAccounts';
 import { formatShare } from '../workbench-usage-page/utils/usage-format';
 import { LimitTip } from './components/limit-tip/LimitTip';
@@ -29,12 +29,11 @@ const USED = {
 } satisfies Record<LimitFill['tone'], unknown>;
 
 /**
- * How much of an allowance is used as a bar, with a line across it where its time stands. What the two
- * stand for shows once the pointer rests on them, and for a tap.
+ * How much of an allowance is used as a bar, with a line across it where its time stands. Pointing at
+ * them tells what the two stand for.
  */
 export function LimitMeter({ half, now, window }: LimitMeterProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const [open, setOpen] = React.useState(false);
 	const { estimated = false, span, used } = window;
 	const [fill, gone] = [limitFill(window, now), timeGone(span, now)];
 	const tone = fill?.tone ?? 'used';
@@ -49,47 +48,37 @@ export function LimitMeter({ half, now, window }: LimitMeterProps): React.ReactN
 			: intl.formatMessage(workbenchMessages.limitsTimeGone, { share: formatShare(intl, gone) });
 	const words = [bar, time].filter((each) => each !== null);
 	return (
-		<Tooltip disabled={words.length === 0} disableHoverablePopup open={open} onOpenChange={setOpen}>
-			<TooltipTrigger
-				closeOnClick={false}
-				render={
-					<span
-						aria-label={intl.formatList(words, { style: 'narrow', type: 'conjunction' })}
-						className={styles['root']}
-						data-slot='limit-meter'
-						role='img'
-					/>
-				}
-				onPointerUp={({ pointerType }) => {
-					if (pointerType !== 'mouse') setOpen(true);
-				}}
-			>
-				<span className={styles['meter']}>
-					<svg>
-						{fill === null ? null : (
-							<rect
-								className={styles['tone']}
-								data-limit-tone={fill.tone}
-								height='100%'
-								rx={ROUND}
-								style={
-									{ '--ob-comp-limit-share': `${fill.to * 100}%` } satisfies React.CSSProperties
-								}
-							/>
-						)}
-					</svg>
-					{gone === null ? null : (
-						<span
-							className={styles['time']}
-							data-limit-tone='time'
-							style={{ '--ob-comp-limit-share': `${gone * 100}%` } satisfies React.CSSProperties}
+		<MarkTip
+			mark={
+				<span
+					aria-label={intl.formatList(words, { style: 'narrow', type: 'conjunction' })}
+					className={styles['root']}
+					data-slot='limit-meter'
+					role='img'
+				/>
+			}
+			tip={words.length === 0 ? null : <LimitTip bar={bar} half={half} time={time} tone={tone} />}
+		>
+			<span className={styles['meter']}>
+				<svg>
+					{fill === null ? null : (
+						<rect
+							className={styles['tone']}
+							data-limit-tone={fill.tone}
+							height='100%'
+							rx={ROUND}
+							style={{ '--ob-comp-limit-share': `${fill.to * 100}%` } satisfies React.CSSProperties}
 						/>
 					)}
-				</span>
-			</TooltipTrigger>
-			<TooltipContent side='bottom'>
-				<LimitTip bar={bar} half={half} time={time} tone={tone} />
-			</TooltipContent>
-		</Tooltip>
+				</svg>
+				{gone === null ? null : (
+					<span
+						className={styles['time']}
+						data-limit-tone='time'
+						style={{ '--ob-comp-limit-share': `${gone * 100}%` } satisfies React.CSSProperties}
+					/>
+				)}
+			</span>
+		</MarkTip>
 	);
 }

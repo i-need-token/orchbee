@@ -146,12 +146,15 @@ export const usagePageMessages = defineMessages({
 		'usagePage.metric.up',
 		'More than in the time before; change is a percentage or a number of points.',
 	),
-	noteCompared: message('usagePage.note.compared', 'time is a range of days.'),
+	noteCompared: message(
+		'usagePage.note.compared',
+		'Tip on the change beside a number, such as “↑ 74%”; time is a range of days.',
+	),
 	noteFirst: message('usagePage.note.first'),
 	noteMissing: message('usagePage.note.missing'),
 	noteUnpriced: message(
 		'usagePage.note.unpriced',
-		'Explains the + behind an amount of money; models is a list of names.',
+		'Tip on an amount of money with a + behind it; models is a list of names.',
 	),
 	openPage: message('usagePage.openPage', 'Action that opens the page.'),
 	openPageFailed: message('usagePage.openPage.failed'),

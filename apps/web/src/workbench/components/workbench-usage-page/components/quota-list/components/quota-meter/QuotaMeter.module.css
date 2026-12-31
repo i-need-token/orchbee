@@ -19,14 +19,6 @@
 	text-align: start;
 }
 
-button.allowance:hover {
-	background: var(--ob-sys-color-surface-hovered);
-}
-
-button.allowance[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-}
-
 button.allowance:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
@@ -54,11 +46,27 @@ button.allowance:focus-visible {
 	font-variant-numeric: tabular-nums;
 }
 
+/* A press shows this very time, so that its words alone answer the pointer and wear the choice. */
 .reset {
 	overflow: hidden;
-	padding-inline: var(--ob-ref-space-2);
+	min-width: 0;
+	max-width: calc(100% - var(--ob-ref-space-1));
+	box-sizing: border-box;
+	justify-self: start;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+button.allowance:hover .reset {
+	color: var(--ob-sys-color-text-primary);
+}
+
+button.allowance[aria-pressed='true'] .reset {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .none {

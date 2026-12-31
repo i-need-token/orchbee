@@ -84,11 +84,11 @@ export const enUSUsagePageMessages = {
 	'usagePage.metric.tokens': 'Tokens',
 	'usagePage.metric.up': '↑ {change}',
 	'usagePage.note.compared':
-		'↑↓ against {time}{running, select, true { up to the same time} other {}}.',
+		'Against {time}{running, select, true { up to the same time} other {}}',
 	'usagePage.note.first': 'The first record is from {day}.',
 	'usagePage.note.missing':
 		"Before {day}, some of {agent}'s use may be missing: it deletes its own records after a while. What Orchbee has counted stays.",
-	'usagePage.note.unpriced': '+ as no price is known for {models} ({amount} tokens).',
+	'usagePage.note.unpriced': 'Without {models} ({amount} tokens), price unknown',
 	'usagePage.openPage': 'Open Usage',
 	'usagePage.openPage.failed': "Couldn't open Usage",
 	'usagePage.openPage.keywords': 'tokens cost spending quota limits',

@@ -211,6 +211,7 @@ export function WorkbenchUsagePage({
 					<MetricTiles
 						before={shown.before?.sums ?? null}
 						metric={metric}
+						notes={notes}
 						partial={!complete}
 						span={view.span}
 						total={view.total}
@@ -231,7 +232,9 @@ export function WorkbenchUsagePage({
 							onLeave={choice.before === null ? null : () => model.leave()}
 							onPick={(picked) => model.pick(picked)}
 						/>
-						{notes.length === 0 ? null : <p className={styles['notes']}>{notes.join(' ')}</p>}
+						{notes.below.length === 0 ? null : (
+							<p className={styles['notes']}>{notes.below.join(' ')}</p>
+						)}
 					</div>
 					<div className={styles['beside']}>
 						{LISTS_BESIDE.filter(told).map((dimension) => list(dimension, false))}
