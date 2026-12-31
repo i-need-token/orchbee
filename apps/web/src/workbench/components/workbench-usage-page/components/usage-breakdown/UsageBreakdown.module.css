@@ -66,7 +66,7 @@
 .column:focus-visible {
 	border-radius: var(--ob-ref-radius-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+	outline-offset: var(--ob-ref-space-0-5);
 }
 
 .row {
@@ -150,6 +150,7 @@
 }
 
 .row[data-aside],
+.row[data-inner],
 .row[data-rest] {
 	color: var(--ob-sys-color-text-muted);
 }

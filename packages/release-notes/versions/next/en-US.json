@@ -1,7 +1,7 @@
 {
 	"usage-page": {
 		"title": "Usage: every Agent's tokens on one page",
-		"text": "See how many tokens your Agents used, as a curve or as bars, by Agent, model or machine, for any time from an hour to a year. **Share** makes a picture of it that names no folder and no account."
+		"text": "See how many tokens your Agents used, as fine lines, bars or a curve, by Agent, model or machine, for any time from an hour to a year. **Share** makes a picture of it that names no folder and no account."
 	},
 	"plan-limits": {
 		"title": "Your plans' limits at a glance",
