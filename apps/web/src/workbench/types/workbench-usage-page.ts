@@ -17,6 +17,8 @@ export interface UsagePageSource {
 	readonly machineMark: (machine: WorkbenchPlacement) => WorkbenchMachineMark | null;
 	/** The name a person knows the machine by now; the page is drawn again when one changes. */
 	readonly machineName: (machine: WorkbenchPlacement) => string;
+	/** The machines in the order they stand in everywhere, this computer first. */
+	readonly machineOrder: () => readonly string[];
 }
 
 /** How a window's usage pages look, their charts first of all, which the device remembers. */

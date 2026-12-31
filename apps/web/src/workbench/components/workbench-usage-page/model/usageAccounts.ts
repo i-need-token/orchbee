@@ -28,8 +28,10 @@ export interface UsageAccount {
 	readonly agent: string;
 	/** The folder of the account. */
 	readonly name: string;
-	/** The machine it is used on: this computer if it is one of several, else one of them. */
+	/** The machine it is listed under: this computer if it is one of several, else one of them. */
 	readonly machine: WorkbenchPlacement;
+	/** Every machine it is used on. */
+	readonly machines: readonly WorkbenchPlacement[];
 	/** The models its windows are for, when they are not for all. */
 	readonly models: string | null;
 	readonly plan: string | null;
@@ -152,6 +154,7 @@ function accountOf(
 		key: `${newest.key} ${models ?? ''}`,
 		long: fullest(windows.filter((window) => !isShort(window))),
 		machine: machines[0] ?? newest.machine,
+		machines: machines.length === 0 ? [newest.machine] : machines,
 		members: new Set([newest.key]),
 		models,
 		name,
@@ -221,6 +224,7 @@ function joined(alike: readonly UsageAccount[]): readonly UsageAccount[] {
 			key: newer.key < older.key ? newer.key : older.key,
 			long: newer.long ?? older.long,
 			machine: older.machine === HERE ? HERE : newer.machine,
+			machines: [...new Set([...newer.machines, ...older.machines])],
 			members: new Set([...newer.members, ...older.members]),
 			plan: newer.plan ?? older.plan,
 			short: newer.short ?? older.short,

@@ -38,6 +38,8 @@ export const zhCNUsagePageMessages = {
 	'usagePage.list.speeds': '速度',
 	'usagePage.list.worktrees': '工作树',
 	'usagePage.list.writers': '主 Agent 与子 Agent',
+	'usagePage.machines.all': '全部机器',
+	'usagePage.machines.more': '还有 {count, number} 台',
 	'usagePage.machine.denied': '{machine} 不允许读取用量。',
 	'usagePage.machine.tooOld': '{machine} 上的 Orchbee 版本太旧，无法统计用量，请先更新。',
 	'usagePage.machine.unavailable': '无法读取 {machine} 的用量，正在重试。',

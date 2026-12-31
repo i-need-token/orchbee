@@ -95,6 +95,14 @@ export const usagePageMessages = defineMessages({
 	memberSpeedUltrafast: message('usagePage.member.speedUltrafast'),
 	memberSubAgents: message('usagePage.member.subAgents'),
 	memberUntitled: message('usagePage.member.untitled'),
+	machinesAll: message(
+		'usagePage.machines.all',
+		'Counts what was used on every machine; the machines by their names stand after it.',
+	),
+	machinesMore: message(
+		'usagePage.machines.more',
+		'Ends a row of machine names: shows the machines that the row leaves out. count is how many.',
+	),
 	metricCacheRate: message(
 		'usagePage.metric.cacheRate',
 		'The share of what models read that came from a cache.',

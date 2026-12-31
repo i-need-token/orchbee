@@ -37,6 +37,8 @@ export const enUSUsagePageMessages = {
 	'usagePage.list.speeds': 'Speed',
 	'usagePage.list.worktrees': 'Worktrees',
 	'usagePage.list.writers': 'Main and sub-agents',
+	'usagePage.machines.all': 'All machines',
+	'usagePage.machines.more': '{count, number} more',
 	'usagePage.machine.denied': '{machine} did not allow reading its usage.',
 	'usagePage.machine.tooOld':
 		'The Orchbee on {machine} is too old to add up usage. Update it first.',

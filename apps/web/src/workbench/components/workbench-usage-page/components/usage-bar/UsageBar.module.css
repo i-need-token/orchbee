@@ -62,6 +62,14 @@
 	white-space: nowrap;
 }
 
+/* Always a line of its own, below everything else, a little apart so that two switches stay two. */
+.machines {
+	min-width: 0;
+	flex: 1 1 100%;
+	margin-block-start: var(--ob-ref-space-0-5);
+	order: 4;
+}
+
 /* Several of them share the room of the line, and go on to another once they would say too little. */
 .chip {
 	display: flex;
@@ -142,12 +150,17 @@
 		gap: var(--ob-ref-space-3);
 	}
 
+	.machines {
+		grid-column: 1 / -1;
+	}
+
 	.form,
 	.share {
 		margin-inline-start: 0;
 	}
 
 	.chip,
+	.machines,
 	.range,
 	.reading,
 	.share {

@@ -30,6 +30,8 @@ interface UsageBarProps extends UsageChartLook {
 	/** Whether all records are read. */
 	readonly complete: boolean;
 	readonly filters: UsageFilters;
+	/** The switch of the machines; null where there is but one. */
+	readonly machines: React.ReactNode;
 	readonly moment: UsageMoment;
 	/** How much of all records was read; null once there is nothing more to read. */
 	readonly reading: number | null;
@@ -47,8 +49,9 @@ interface UsageBarProps extends UsageChartLook {
 
 /**
  * The first line of the page: everything that says what is counted, and beside it how the chart is
- * drawn and the way to share it. It stays in sight as the rest scrolls, but on a page so narrow that
- * it takes several lines.
+ * drawn and the way to share it. The machines, which can be many, have a line of their own below, so
+ * that no other choice moves them. It all stays in sight as the rest scrolls, but on a page so narrow
+ * that it takes several lines anyway.
  */
 export function UsageBar({
 	account,
@@ -56,6 +59,7 @@ export function UsageBar({
 	chips,
 	complete,
 	filters,
+	machines,
 	moment,
 	onChart,
 	onLeave,
@@ -130,6 +134,7 @@ export function UsageBar({
 						{intl.formatMessage(usagePageMessages.share)}
 					</Button>
 				</div>
+				{machines === null ? null : <div className={styles['machines']}>{machines}</div>}
 			</div>
 		</div>
 	);

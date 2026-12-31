@@ -3,12 +3,12 @@ import type * as React from 'react';
 import styles from './PageSwitch.module.css';
 
 interface PageSwitchProps<Choice extends string> {
-	readonly choices: readonly { readonly label: string; readonly value: Choice }[];
+	readonly choices: readonly { readonly label: React.ReactNode; readonly value: Choice }[];
 	readonly label: string;
 	/** Words before the choices that each of them goes on from. */
 	readonly lead?: string;
-	/** What is chosen; null where that is none of these. */
-	readonly value: Choice | null;
+	/** What is chosen, which can be several; null where that is none of these. */
+	readonly value: Choice | ReadonlySet<Choice> | null;
 	readonly onChoose: (value: Choice) => void;
 }
 
@@ -20,13 +20,15 @@ export function PageSwitch<Choice extends string>({
 	onChoose,
 	value,
 }: PageSwitchProps<Choice>): React.ReactNode {
+	const isChosen = (choice: Choice): boolean =>
+		typeof value === 'object' && value !== null ? value.has(choice) : choice === value;
 	return (
 		<div aria-label={label} className={styles['root']} role='group'>
 			{lead === undefined ? null : <span className={styles['lead']}>{lead}</span>}
 			{choices.map((choice) => (
 				<button
 					key={choice.value}
-					aria-pressed={choice.value === value}
+					aria-pressed={isChosen(choice.value)}
 					className={styles['choice']}
 					type='button'
 					onClick={() => onChoose(choice.value)}

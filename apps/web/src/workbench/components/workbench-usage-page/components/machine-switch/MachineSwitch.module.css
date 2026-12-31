@@ -1,0 +1,42 @@
+/* The switch is as wide as its names, and takes another line of its own before it pushes the button out. */
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-3);
+}
+
+.root > :first-child {
+	min-width: 0;
+	flex: 0 1 auto;
+}
+
+/* A long name gives way, so that the others stay in the row. */
+.name {
+	display: flex;
+	max-width: calc(var(--ob-ref-container-3xs) * 0.6);
+}
+
+.fold {
+	height: var(--ob-ref-size-control-xs);
+	flex: none;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-control-sm);
+	white-space: nowrap;
+}
+
+.fold:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.fold:focus-visible {
+	border-radius: var(--ob-ref-radius-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .fold {
+	height: var(--ob-ref-size-control-md);
+}

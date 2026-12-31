@@ -5,6 +5,7 @@ import * as React from 'react';
 import type { UsageChartLook, UsagePageSource } from '../../types/workbench-usage-page';
 import { PageMessage } from '../page-message/PageMessage';
 import { AccountLimitsTable } from './components/account-limits-table/AccountLimitsTable';
+import { MachineSwitch } from './components/machine-switch/MachineSwitch';
 import { PageNotices } from './components/page-notices/PageNotices';
 import { ShareDialog } from './components/share-dialog/ShareDialog';
 import { UsageBar } from './components/usage-bar/UsageBar';
@@ -13,6 +14,7 @@ import { UsageFigure } from './components/usage-figure/UsageFigure';
 import { useNow } from './hooks/useNow';
 import { useShownUsage } from './hooks/useShownUsage';
 import { estimatedAccounts } from './model/estimatedAccounts';
+import { accountsOn } from './model/accountsOn';
 import { usageAccounts } from './model/usageAccounts';
 import { MINUTES_A_DAY, minuteOnClock } from './model/usage-clock';
 import type { UsageMoment } from './model/usage-range';
@@ -25,6 +27,7 @@ import {
 import { tokensByMember, type UsageSplit, usageSums } from './model/usage-view';
 import { UsagePageModel } from './model/UsagePageModel';
 import type { MachineReading } from './model/UsageReports';
+import { usedMachines } from './model/usedMachines';
 import { memberName } from './utils/memberName';
 import { saysAnything } from './utils/usage-lists';
 import { usageNotes } from './utils/usageNotes';
@@ -53,6 +56,7 @@ const SPLITS: readonly UsageSplit[] = [
 ];
 /** From this share of one Agent on, a division by Agent says nothing. */
 const NEARLY_ALL = 0.9;
+const NO_MACHINES: ReadonlySet<string> = new Set();
 
 /**
  * The page of what the Agents used and what their providers still allow them: five numbers, how the
@@ -104,6 +108,11 @@ export function WorkbenchUsagePage({
 		const all = amounts.reduce((sum, amount) => sum + amount, 0);
 		return amounts.some((amount) => amount > all * NEARLY_ALL) ? 'model' : 'agent';
 	}, [minute, table]);
+	const order = source.machineOrder().join('\n');
+	const machines = React.useMemo(
+		() => usedMachines(readings, table, order.split('\n'), minute),
+		[minute, order, readings, table],
+	);
 	const own = choice.own ?? telling;
 	// All that one account did was done by one Agent.
 	const alone = choice.time.kind === 'cycle';
@@ -151,8 +160,13 @@ export function WorkbenchUsagePage({
 	const splits = [own, ...SPLITS.filter((each) => each !== own)].filter(
 		(each) => each === split || saysAnything(each, shown, table),
 	);
+	const switched = new Set<string>(
+		machines.length > 1 ? machines.map(({ machine }) => machine) : [],
+	);
 	const chips = USAGE_DIMENSIONS.flatMap((dimension) =>
-		[...(chosen[dimension] ?? [])].map((key) => {
+		[...(chosen[dimension] ?? [])].flatMap((key) => {
+			// The switch of the machines says those itself.
+			if (dimension === 'machine' && switched.has(key)) return [];
 			const member = table.members[dimension].find((other) => other.key === key);
 			return {
 				key: `${dimension} ${key}`,
@@ -163,6 +177,9 @@ export function WorkbenchUsagePage({
 	);
 	const notes = usageNotes(intl, shown, table, moment, complete, nameOf);
 	const cycle = time.kind === 'cycle' && time.back === 0 ? time : null;
+	// A cycle counts all machines of its account, and the list it was chosen in stays as it was.
+	const counted = chosen.machine ?? choice.before?.filters.machine;
+	const only = counted?.size === 1 ? [...counted][0] : undefined;
 	const priced = sources[0]?.report.priced ?? '';
 	return (
 		<div className={styles['root']} data-slot='workbench-usage-page'>
@@ -178,6 +195,18 @@ export function WorkbenchUsagePage({
 					chips={chips}
 					complete={complete}
 					filters={filters}
+					machines={
+						switched.size === 0 ? null : (
+							<MachineSwitch
+								chosen={chosen.machine ?? NO_MACHINES}
+								machineName={source.machineName}
+								machines={machines}
+								onChoose={(machine) =>
+									machine === null ? model.widen('machine') : model.only('machine', machine)
+								}
+							/>
+						)
+					}
 					moment={moment}
 					reading={reading}
 					shareButton={shareButton}
@@ -232,8 +261,11 @@ export function WorkbenchUsagePage({
 						/>
 					</div>
 					<AccountLimitsTable
-						accounts={accounts}
-						machineMark={source.machineMark}
+						accounts={
+							counted === undefined ? accounts : accountsOn(accounts, counted, cycle?.account)
+						}
+						// The machine that is counted alone needs no name beside each of its accounts.
+						machineMark={(machine) => (machine === only ? null : source.machineMark(machine))}
 						now={minute}
 						shown={cycle}
 						onShow={({ account: key, window }) => {

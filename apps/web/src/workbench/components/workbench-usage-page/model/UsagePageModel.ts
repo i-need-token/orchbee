@@ -109,6 +109,12 @@ export class UsagePageModel {
 		else this.#put({ ...this.#choice, filters: { ...filters, [dimension]: keys } });
 	}
 
+	/** Counts one member of `dimension` alone. */
+	only(dimension: UsageDimension, key: string): void {
+		const { filters } = this.#choice;
+		this.#put({ ...this.#choice, filters: { ...filters, [dimension]: new Set([key]) } });
+	}
+
 	/** Counts all members of `dimension` again, or everything where none is named. */
 	widen(dimension?: UsageDimension): void {
 		const filters = { ...this.#choice.filters };

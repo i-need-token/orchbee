@@ -104,6 +104,9 @@ export function useWorkbenchUsagePages({
 			machineMark(machine)?.name ??
 			intl.formatMessage(terminalSettingsMessages.pageMachinesThisComputer),
 	);
+	const machineOrder = useMemoizedFn((): readonly string[] =>
+		Object.keys(otherMachines?.getSnapshot().marks?.machines ?? {}),
+	);
 	const [chart, setChart] = React.useState(() => readWorkbenchUsageChart(layoutStorage));
 	const onChart = useMemoizedFn((next: WorkbenchUsageChart) => {
 		setChart(next);
@@ -120,7 +123,8 @@ export function useWorkbenchUsagePages({
 						limitsShown,
 						onChart,
 						otherMachines,
-						sourceOf: (contentId) => of(contentId, () => ({ ask, machineMark, machineName })),
+						sourceOf: (contentId) =>
+							of(contentId, () => ({ ask, machineMark, machineName, machineOrder })),
 					}
 				: null,
 		[
@@ -130,6 +134,7 @@ export function useWorkbenchUsagePages({
 			limitsShown,
 			machineMark,
 			machineName,
+			machineOrder,
 			of,
 			offered,
 			onChart,
