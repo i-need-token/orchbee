@@ -11,11 +11,12 @@ use std::{
 
 use orchbee_capability_node_protocol::{
     MAXIMUM_VIEWER_RECORD_BYTES, OperationId, TerminalViewerAction, TerminalViewerOutcome,
-    TerminalViewerRequest, TerminalViewerResult, ViewerHistoryDemand, ViewerProjectionDemand,
-    ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason, ViewerSelectionCommand,
-    ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
-    ViewerSelectionPoint, ViewerSnapshotReason, ViewportRowOrigin,
+    TerminalViewerRequest, TerminalViewerResult, ViewerHistoryDemand, ViewerLocalTime,
+    ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerRowsRejectedReason,
+    ViewerSelectionCommand, ViewerSelectionExportCancelReason, ViewerSelectionExportFormat,
+    ViewerSelectionGestureAction, ViewerSelectionPoint, ViewerSnapshotReason, ViewportRowOrigin,
 };
+use orchbee_local_runtime::LocalTime;
 use orchbee_local_worker_protocol::WorkerId;
 use orchbee_terminal_protocol::{
     AttachTerminal, AttachmentCapabilityState, AttachmentControl, AttachmentId, AttachmentTarget,
@@ -91,6 +92,17 @@ fn step(
         Err(error) if NotStarted::is(error.as_ref()) => Ok(not_started(request.action)),
         Err(error) => contain(error, host, request.attachment_id),
     }
+}
+
+/// This computer's clock and time zone, or nothing where the zone cannot be read.
+fn local_time() -> TerminalViewerOutcome {
+    LocalTime::here().map_or(TerminalViewerOutcome::Empty, |time| {
+        TerminalViewerOutcome::LocalTime(ViewerLocalTime {
+            now: time.now,
+            offset: time.offset,
+            change: time.change,
+        })
+    })
 }
 
 /// The answer to a viewer request whose first Host exchange had no room in the request. A
@@ -412,6 +424,7 @@ fn apply(
         TerminalViewerAction::ReadProcessInfo => {
             process_info::read(host, server, request.attachment_id, correlation)
         }
+        TerminalViewerAction::ReadLocalTime => Ok(local_time()),
         TerminalViewerAction::ReadRows {
             detail,
             start_row,

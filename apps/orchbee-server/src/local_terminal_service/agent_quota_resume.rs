@@ -14,7 +14,7 @@ use orchbee_capability_node_protocol::{
     SendRecords, SendRejection, SendScreenGate, SendScreenState, SendStrokeKey, SendUnavailable,
     TerminalSendOutcome,
 };
-use orchbee_local_runtime::{LogLevel, LogValue, UserSettingsField, log_event};
+use orchbee_local_runtime::{LocalTime, LogLevel, LogValue, UserSettingsField, log_event};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::PanelAgentState;
 
@@ -60,6 +60,8 @@ impl QuotaResumes {
         self.runs.retain(|terminal, _| retained.contains(terminal));
     }
 
+    /// `local_time` is that of the machine the terminal is on, read only for a first notice.
+    #[expect(clippy::too_many_arguments, reason = "the parts of one sample")]
     pub(super) fn observe(
         &mut self,
         service: &LocalTerminalService,
@@ -68,6 +70,7 @@ impl QuotaResumes {
         agent: HostAgentRun,
         frame: &TerminalTextFrame,
         detection: Option<Detection>,
+        local_time: impl FnOnce() -> Option<LocalTime>,
     ) {
         if agent.provider != AgentReportProvider::Codex {
             return;
@@ -92,9 +95,14 @@ impl QuotaResumes {
         } else if run.agent != agent {
             *run = Run::new(target.identity, agent, born);
         }
-        let step = run.observe(frame.route, observed, now, Instant::now(), || {
-            service.quota_resume_enabled()
-        });
+        let step = run.observe(
+            frame.route,
+            observed,
+            now,
+            Instant::now(),
+            local_time,
+            || service.quota_resume_enabled(),
+        );
         match step {
             Step::Quiet => {}
             Step::Notice(arming) => record_notice(arming),
@@ -131,6 +139,7 @@ fn record_notice(arming: Arming) {
         ),
         Arming::NoOrigin => ("unarmed", ("reason", LogValue::Token("no-origin"))),
         Arming::NoDeadline => ("unarmed", ("reason", LogValue::Token("no-deadline"))),
+        Arming::NoTimeZone => ("unarmed", ("reason", LogValue::Token("no-time-zone"))),
     };
     log_event(
         LogLevel::Info,

@@ -9,12 +9,12 @@ use crate::{
     CapabilityNodeMessage, MAXIMUM_VIEWER_RECORD_BYTES, MAXIMUM_VIEWER_SAMPLE_BYTES,
     MAXIMUM_VIEWER_SAMPLE_STEPS, OperationId, ProtocolError, ReadMessageError,
     TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
-    ViewerDelivery, ViewerFrameVersion, ViewerHistoryDemand, ViewerProjectionDemand,
-    ViewerRejection, ViewerRowDetail, ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand,
-    ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
-    ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition, ViewerSelectionPoint,
-    ViewerSelectionViewportPoint, ViewerSnapshotReason, ViewportRowOrigin, WorkerGeneration,
-    WorkerId,
+    ViewerDelivery, ViewerFrameVersion, ViewerHistoryDemand, ViewerLocalTime,
+    ViewerProjectionDemand, ViewerRejection, ViewerRowDetail, ViewerSampleRows, ViewerSampleStep,
+    ViewerSelectionCommand, ViewerSelectionExportCancelReason, ViewerSelectionExportFormat,
+    ViewerSelectionGestureAction, ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition,
+    ViewerSelectionPoint, ViewerSelectionViewportPoint, ViewerSnapshotReason, ViewportRowOrigin,
+    WorkerGeneration, WorkerId,
 };
 
 const MAXIMUM_SELECTION_AXIS: i32 = 0xffff;
@@ -27,6 +27,7 @@ const PUSHED_ATTACH_TAG: u8 = 22;
 /// The action tag of a Sample that names the frame version the Server read last; tag 21 stays
 /// the Sample without one, byte for byte.
 const SEEN_SAMPLE_TAG: u8 = 23;
+const READ_LOCAL_TIME_TAG: u8 = 24;
 
 pub(super) fn encode_record_ready(value: crate::TerminalViewerRecordReady) -> Vec<u8> {
     let mut bytes = vec![RECORD_READY_KIND];
@@ -73,6 +74,7 @@ fn encode_action(bytes: &mut Vec<u8>, action: TerminalViewerAction) {
             bytes.push(15);
             super::encode_host_identity(bytes, target);
         }
+        TerminalViewerAction::ReadLocalTime => bytes.push(READ_LOCAL_TIME_TAG),
         TerminalViewerAction::FrameApplied {
             sequence,
             generation,
@@ -507,6 +509,7 @@ fn decode_action(reader: &mut PayloadReader<'_>) -> Result<TerminalViewerAction,
                 command,
             }
         }
+        READ_LOCAL_TIME_TAG => TerminalViewerAction::ReadLocalTime,
         tag @ (21 | SEEN_SAMPLE_TAG) => TerminalViewerAction::Sample {
             target: super::decode_host_identity(reader)?,
             rows: match reader.read_u8()? {
@@ -635,6 +638,16 @@ fn encode_outcome(bytes: &mut Vec<u8>, outcome: &TerminalViewerOutcome) {
             bytes.extend_from_slice(&revision.to_be_bytes());
             bytes.push(u8::from(settled));
         }
+        TerminalViewerOutcome::LocalTime(time) => {
+            bytes.push(LOCAL_TIME);
+            bytes.extend_from_slice(&time.now.to_be_bytes());
+            bytes.extend_from_slice(&time.offset.to_be_bytes());
+            bytes.push(u8::from(time.change.is_some()));
+            if let Some((from, offset)) = time.change {
+                bytes.extend_from_slice(&from.to_be_bytes());
+                bytes.extend_from_slice(&offset.to_be_bytes());
+            }
+        }
         TerminalViewerOutcome::Detached => bytes.push(4),
         TerminalViewerOutcome::Rejected(reason) => {
             bytes.push(5);
@@ -736,10 +749,21 @@ fn decode_outcome(
             _ => return Err(ProtocolError::InvalidPayload),
         }),
         6 => TerminalViewerOutcome::RowsRejected(rows_rejected_reason(reader.read_u8()?)?),
+        LOCAL_TIME => TerminalViewerOutcome::LocalTime(ViewerLocalTime {
+            now: reader.read_u64()?,
+            offset: reader.read_i32()?,
+            change: if decode_bool(reader.read_u8()?)? {
+                Some((reader.read_u64()?, reader.read_i32()?))
+            } else {
+                None
+            },
+        }),
         _ => return Err(ProtocolError::InvalidPayload),
     })
 }
 
+/// The outcome tag of a Worker's local time; a sample's step gives 8 to 10 meanings of its own.
+const LOCAL_TIME: u8 = 11;
 const SAMPLE_HEADER: [u8; 8] = *b"OBNV\0\x01\0\0";
 /// A step's outcome tag for a record, which a step carries inline after its length.
 const SAMPLE_RECORD: u8 = 8;

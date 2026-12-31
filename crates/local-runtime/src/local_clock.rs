@@ -1,13 +1,16 @@
 //! Converts between Unix-millisecond instants and the host's local wall clock, applying the
 //! system time zone's rules in force at that instant. Windows asks the system; macOS and Linux read
-//! the zone file `/etc/localtime` links to and, like Windows, ignore `TZ`. A host whose zone cannot
-//! be read offers no local clock, so a caller shows only what it can derive without one.
+//! the zone file `/etc/localtime` links to and, like Windows, ignore `TZ`; without that file they
+//! are on UTC. A host whose zone cannot be read offers no local clock, so a caller shows only what
+//! it can derive without one.
 
+mod local_time;
 #[cfg(unix)]
 mod system_zone;
 #[cfg(any(unix, test))]
 mod tzif;
 
+pub use local_time::LocalTime;
 use orchbee_user_settings::local_clock::LocalClock;
 
 /// The local wall clock at `unix_milliseconds`, or `None` when the host cannot convert it.
@@ -16,13 +19,7 @@ pub fn local_clock(unix_milliseconds: u64) -> Option<LocalClock> {
     platform(unix_milliseconds)
 }
 
-/// The start of a local minute on this host. A skipped or repeated minute has no unique instant.
-#[must_use]
-pub fn unix_milliseconds_at_local(clock: LocalClock) -> Option<u64> {
-    let local = local_seconds(clock)?;
-    u64::try_from(at_local(local)?).ok()?.checked_mul(1000)
-}
-
+/// Seconds from the Unix epoch to a local minute, as if local time were UTC.
 fn local_seconds(clock: LocalClock) -> Option<i64> {
     use crate::civil_date::{civil_from_days, days_from_civil};
 
@@ -37,36 +34,6 @@ fn local_seconds(clock: LocalClock) -> Option<i64> {
     let days = days_from_civil(year, month, day);
     (civil_from_days(days) == (year, month, day))
         .then_some(days * 86_400 + i64::from(clock.hour) * 3600 + i64::from(clock.minute) * 60)
-}
-
-#[cfg(windows)]
-fn at_local(local: i64) -> Option<i64> {
-    // The Windows zone switches between standard and DST offsets. Sample on
-    // both sides of a possible transition and require an exact round trip.
-    const TWO_DAYS: i64 = 2 * 86_400;
-    let clock_at = |instant: i64| platform(u64::try_from(instant).ok()?.checked_mul(1000)?);
-    let mut result = None;
-    for reference in [local - TWO_DAYS, local + TWO_DAYS] {
-        let offset = local_seconds(clock_at(reference)?)? - reference;
-        let candidate = local - offset;
-        if local_seconds(clock_at(candidate)?)? == local {
-            if result.is_some_and(|known| known != candidate) {
-                return None;
-            }
-            result = Some(candidate);
-        }
-    }
-    result
-}
-
-#[cfg(unix)]
-fn at_local(local: i64) -> Option<i64> {
-    system_zone::at_local(local)
-}
-
-#[cfg(not(any(windows, unix)))]
-const fn at_local(_local: i64) -> Option<i64> {
-    None
 }
 
 /// 100-nanosecond intervals from 1601-01-01 to the Unix epoch.
@@ -101,7 +68,6 @@ const fn platform(_unix_milliseconds: u64) -> Option<LocalClock> {
 }
 
 /// The civil date and minute `offset` seconds east of UTC at `seconds` after the Unix epoch.
-#[cfg(unix)]
 fn wall_clock(seconds: i64, offset: i32) -> Option<LocalClock> {
     let local = seconds.checked_add(i64::from(offset))?;
     let (year, month, day) = crate::civil_date::civil_from_days(local.div_euclid(86_400));

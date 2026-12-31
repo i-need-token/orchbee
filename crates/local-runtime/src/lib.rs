@@ -43,7 +43,7 @@ pub use host_name::local_host_name;
 mod civil_date;
 mod digest_hex;
 mod local_clock;
-pub use local_clock::{local_clock, unix_milliseconds_at_local};
+pub use local_clock::{LocalTime, local_clock};
 pub use orchbee_user_settings::local_clock::LocalClock;
 mod file_lock;
 pub use file_lock::HeldLock;
