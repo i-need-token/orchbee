@@ -27,16 +27,16 @@ mod host_conventions;
 pub(crate) use host_conventions::root_shell;
 mod identity;
 mod run_processes;
-mod script_operands;
 #[cfg(all(test, not(windows)))]
 mod tests;
+mod unverified_rows;
 #[cfg(all(test, windows))]
 pub(crate) use identity::SETTLE;
 #[cfg(all(test, windows))]
 pub(crate) use identity::STALE;
 pub(crate) use orchbee_agent_records::RunAnchor;
 pub(crate) use run_processes::RunProcesses;
-pub(crate) use script_operands::resolve_script_operands;
+pub(crate) use unverified_rows::resolve_unverified_rows;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Selected {
     pid: u32,
