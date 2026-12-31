@@ -47,17 +47,44 @@ pub(crate) use session_stores::qoder_program;
 /// A whole JSON file larger than this is not one an Agent keeps for its runs.
 const MAXIMUM_FILE_BYTES: u64 = 1024 * 1024;
 
+/// The providers of `probes` whose Agent a program outside this Session's terminals runs now, which
+/// may write a conversation of any folder into the same session store.
+pub(crate) fn programs_beside(probes: &[RunProbe]) -> Vec<AgentResumeProvider> {
+    let provider = AgentResumeProvider::MinimaxCode;
+    let runs: Vec<_> = probes
+        .iter()
+        .filter(|probe| probe.provider == provider)
+        .flat_map(|probe| probe.processes.iter().chain(&probe.others))
+        .copied()
+        .collect();
+    std::env::home_dir()
+        .filter(|home| !runs.is_empty() && session_stores::minimax_beside(home, &runs))
+        .map(|_| provider)
+        .into_iter()
+        .collect()
+}
+
 /// Whether `provider` has a process source this build reads.
 pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     run_tables::reads(provider) || session_stores::reads(provider)
 }
 
+/// Whether `provider` has a session store this build reads.
+pub(super) fn stores(provider: AgentResumeProvider) -> bool {
+    session_stores::reads(provider)
+}
+
 /// The entry each probe's own files give, if any: its run table's, else its session store's sole
 /// session while its directory is its own.
 pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
-    let Some(home) = std::env::home_dir() else {
-        return Vec::new();
-    };
+    std::env::home_dir().map_or_else(Vec::new, |home| read_in(&home, probes))
+}
+
+/// [`read`], with the Agents' files under the home folder `home`.
+pub(in crate::session_coordinator) fn read_in(
+    home: &Path,
+    probes: &[RunProbe],
+) -> Vec<ProcessSourceEntry> {
     probes
         .iter()
         .filter_map(|probe| {
@@ -66,7 +93,7 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
                 session,
                 kind,
             };
-            if let Some(session) = run_tables::read(&home, probe) {
+            if let Some(session) = run_tables::read(home, probe) {
                 return Some(entry(ProcessSourceKind::RunTable, session));
             }
             let directory = probe
@@ -74,8 +101,25 @@ pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
                 .as_deref()
                 .filter(|_| !probe.shared_directory)?;
             let started = unix_milliseconds(probe.anchor.created)?;
-            session_stores::read(&home, probe.provider, directory, started)
-                .map(|session| entry(ProcessSourceKind::SessionStore, session))
+            let sole = |left| session_stores::read(home, probe.provider, directory, started, left);
+            // Where a MiniMax Code run shows no lease, nothing shows who else writes its table.
+            let left = if probe.provider != AgentResumeProvider::MinimaxCode
+                || session_stores::minimax_leased(home, &probe.processes)
+            {
+                probe.neighbour_left
+            } else {
+                Some(u64::MAX)
+            };
+            // What another run there may have written is not this run's, and what this one wrote until
+            // then is its own only where it was known in it.
+            match left {
+                None => sole(None),
+                left => sole(left).or_else(|| {
+                    sole(None)
+                        .filter(|session| probe.known.as_deref() == Some(session.session_id()))
+                }),
+            }
+            .map(|session| entry(ProcessSourceKind::SessionStore, session))
         })
         .collect()
 }
@@ -149,6 +193,14 @@ fn identity(id: &str) -> bool {
 /// The session of `provider` that `id` names, when it is valid there.
 fn session(provider: AgentResumeProvider, id: &str) -> Option<RetainedAgentSession> {
     RetainedAgentSession::new(provider, id)
+}
+
+/// Whether the Cline session `name`, which its start in Unix milliseconds opens, started at or after
+/// `instant`.
+fn cline_since(name: &str, instant: u64) -> bool {
+    name.get(..13)
+        .and_then(|digits| digits.parse().ok())
+        .is_some_and(|named| since(named, instant))
 }
 
 /// The one distinct session of `found`, or none when there are several or none.

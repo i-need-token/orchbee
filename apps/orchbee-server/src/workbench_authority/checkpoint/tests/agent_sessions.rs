@@ -218,6 +218,20 @@ fn each_provider_admits_only_its_own_inert_id_grammar() {
             CLAUDE.to_owned(),
         ],
     ));
+    let minimax = "mvs_0123456789abcdef0123456789abcdef";
+    table.push((
+        P::MinimaxCode,
+        vec![minimax.to_owned()],
+        vec![
+            minimax[4..].to_owned(),
+            minimax.to_uppercase(),
+            minimax.replace("mvs_", "mvs-"),
+            minimax[..35].to_owned(),
+            format!("{minimax}0"),
+            format!("mvs_{CLAUDE}"),
+            CLAUDE.to_owned(),
+        ],
+    ));
     assert_eq!(table.len(), P::ALL.len());
     for (provider, accepted, rejected) in table {
         for id in &accepted {

@@ -149,13 +149,7 @@ fn cline(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
     let started = unix_milliseconds(processes.first()?.created)?;
     super::listed(&sessions)
         .into_iter()
-        .filter(|(name, _, metadata)| {
-            metadata.is_dir()
-                && name
-                    .get(..13)
-                    .and_then(|digits| digits.parse::<u64>().ok())
-                    .is_some_and(|named| since(named, started))
-        })
+        .filter(|(name, _, metadata)| metadata.is_dir() && super::cline_since(name, started))
         .filter_map(|(name, folder, _)| {
             let record: serde_json::Value = json_file(&folder.join(format!("{name}.json")))?;
             let pid = record.get("pid")?.as_u64()?;

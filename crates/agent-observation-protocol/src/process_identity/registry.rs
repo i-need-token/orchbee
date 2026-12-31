@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 18;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 20;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -228,15 +228,21 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             &grammar::DEFAULT,
         ),
         entry(P::OpenCode, &[unique("opencode")], NONE, &grammar::OPENCODE),
+        // From 1.0.129 at the latest, npm's launcher `npm-loader.js` runs the native `copilot` of a
+        // package for the platform beside its own, such as `@github/copilot-linux-x64`.
         AgentProviderEntry {
             install_roots: &[
                 AgentInstallRoot(&["node_modules", "@github", "copilot"]),
+                AgentInstallRoot(&["node_modules", "@github", "copilot-*"]),
                 AgentInstallRoot(&["winget", "packages", "github.copilot_*"]),
             ],
             ..entry(
                 P::Copilot,
                 &[shared("copilot")],
-                &["node_modules/@github/copilot/index.js"],
+                &[
+                    "node_modules/@github/copilot/index.js",
+                    "node_modules/@github/copilot/npm-loader.js",
+                ],
                 &grammar::COPILOT,
             )
         },
@@ -263,10 +269,14 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 &grammar::DEFAULT,
             )
         },
-        // The installer links `~/.grok/bin/grok` and `agent` to a release image in `downloads`.
+        // The installer links `~/.grok/bin/grok` and `agent` to a release image in `downloads`, and
+        // the npm package links `bin/grok` to the `grok-native` beside it.
         AgentProviderEntry {
             install_roots: &[AgentInstallRoot(&[".grok", "bin"])],
-            version_roots: &[AgentInstallRoot(&[".grok", "downloads"])],
+            version_roots: &[
+                AgentInstallRoot(&[".grok", "downloads"]),
+                AgentInstallRoot(&["node_modules", "@xai-official", "grok", "bin"]),
+            ],
             ..entry(
                 P::Grok,
                 &[unique("grok"), generic("agent")],
@@ -399,7 +409,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::MinimaxCode,
                 &[shared("mcode")],
                 &["node_modules/@minimax-ai/code/cli.js"],
-                &grammar::DEFAULT,
+                &grammar::MINIMAX,
             )
         },
         // The npm launcher runs the bundled native `mothx.exe`.

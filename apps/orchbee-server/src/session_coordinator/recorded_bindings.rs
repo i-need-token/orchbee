@@ -18,15 +18,16 @@ use orchbee_workbench_protocol::{PortForward, WorkbenchMachineId, WorkbenchRevis
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
     binding_record::{
-        Capture, RecordedAgent, RecordedNode, RecordedNodeStop, RecordedStart, RecordedTerminal,
+        Capture, RecordedAgent, RecordedConversation, RecordedNode, RecordedNodeStop,
+        RecordedStart, RecordedTerminal,
     },
     terminal_coordinator::{LaunchCapture, RecordedBinding, RecordedState, WorkerPlacement},
 };
 
 /// Everything the binding record says that can change while the Session runs, short of what a
 /// terminal fixed at creation: the Workbench revision covers the Presentations, each settled
-/// binding and Close in flight covers the bindings, and the Agent recognitions and starts and the
-/// forwarded ports, which the coordinator does not keep, cover themselves.
+/// binding and Close in flight covers the bindings, and the Agent recognitions, starts and opened
+/// conversations and the forwarded ports, which the coordinator does not keep, cover themselves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BindingObservation {
     revision: Option<WorkbenchRevision>,
@@ -40,6 +41,7 @@ pub(crate) struct BindingObservation {
     agents: Vec<RecordedAgent>,
     pub(crate) forwards: Vec<PortForward>,
     starts: Vec<RecordedStart>,
+    conversations: Vec<RecordedConversation>,
 }
 
 impl SessionCoordinator {
@@ -58,6 +60,7 @@ impl SessionCoordinator {
             agents: self.agent_recognitions(),
             forwards: Vec::new(),
             starts: self.agent_starts.recorded(),
+            conversations: self.recorded_conversations(),
         }
     }
 
@@ -170,6 +173,7 @@ impl SessionCoordinator {
             agents: self.agent_recognitions(),
             forwards: Vec::new(),
             starts: self.agent_starts.recorded(),
+            conversations: self.recorded_conversations(),
         }
     }
 }
@@ -196,9 +200,9 @@ impl SessionCoordinator {
     /// Binds `target` again to `terminal`, the recorded terminal the Host kept for it, entered as a
     /// settled binding of `worker`, the generation that adopted that Host; one the Host's inventory
     /// lacked, `missing`, binds unavailable. Nothing launches, and the Presentation keeps its
-    /// retained Agent reference, which later captures carry until one is observed. `capture`, the
-    /// Session's launch settings, helps tell what a later restart starts for it. Only used while
-    /// this entire coordinator is unpublished.
+    /// retained Agent reference, which later captures carry until a sample settles what runs there.
+    /// `capture`, the Session's launch settings, helps tell what a later restart starts for it. Only
+    /// used while this entire coordinator is unpublished.
     pub(crate) fn adopt_recorded_terminal(
         &mut self,
         target: &WorkbenchRestoreTarget,
@@ -221,9 +225,10 @@ impl SessionCoordinator {
         let binding = presentation_binding(authorization)
             .ok_or_else(|| io::Error::other("recorded terminal binding unavailable"))?;
         workbench
-            .prepare_restored_terminal(target, binding, terminal.launch_program.clone())
+            .prepare_restored_terminal(target, binding.clone(), terminal.launch_program.clone())
             .map_err(io::Error::other)?
             .commit();
+        self.adopt_agent_reference(&binding);
         Ok(())
     }
 

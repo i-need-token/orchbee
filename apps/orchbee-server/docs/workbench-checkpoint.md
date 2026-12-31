@@ -210,7 +210,8 @@ Reconstruction keeps the rows as pending restart intent on `WorkbenchAuthority`,
 Presentation, the same way it keeps restart directories. `take_pending_agent_session` consumes an
 entry without changing the Workbench revision. Capture writes, for each member in capture order, its
 live reference if the runtime supplies one, else its still pending reference, and only when the
-same checkpoint has that Presentation's directory row. The first member keeps a shared
+same checkpoint has that Presentation's directory row. In a terminal a takeover adopted, the first
+samples that settle what runs there consume the pending one. The first member keeps a shared
 `(provider, sessionId)`; later duplicates are dropped. Observed bindings must belong to the local
 Worker and to current members, one per terminal. When recording is off the runtime supplies no
 observation set and capture writes no rows, pending ones included. Removed members disappear.
@@ -481,6 +482,10 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   for a successor to keep giving the started Agent's
   [last answer](../README.md#file-bar) to its starter alone: for each of the two, the Worker id and
   product Terminal ID of its terminal, and the process id and creation time of the process it runs as.
+  `extensions.conversations` holds each run in a conversation that a line of the Server's own
+  [opened](agent-session-resume.md#opened-line), for a successor to keep that conversation for that
+  process alone: the run named as in a start, and the SHA-256 digest of the provider and
+  conversation id, which itself stays in the checkpoint's `agentSessions`.
 - **What is left out.** Popups, which no Presentation shows; a binding whose launch or start is in
   flight, unknown or unavailable, as a Worker replacement leaves them out; and a binding no
   Presentation shows, which stays in the coordinator only for replay. A Host's epoch is the one its
@@ -493,18 +498,19 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   nothing restores it from a backup. It is not a versioned record of the
   [persisted data versions](../../../crates/local-runtime/README.md#persisted-data-versions) rules: it
   never migrates, and a reader that cannot use it (another version, an unknown member outside
-  `extensions`, or contents that contradict each other) treats it as absent. `nodes`, `agents` and
-  `starts` are the members of `extensions` this build reads and writes itself: one it cannot use, by
-  its shape, its bound, or entries that contradict each other or the rest of the record, reads as no
-  node, no recognition or no start, leaves the rest of the record usable, and is not written back. Every
-  publication passes the same decoder first, and its nodes must decode back. A record over the
-  bound is written without the launch selections, the Agent recognitions and the starts, with a
-  diagnostic; one
-  still over it is not written.
+  `extensions`, or contents that contradict each other) treats it as absent. `nodes`, `agents`,
+  `starts` and `conversations` are the members of `extensions` this build reads and writes itself:
+  one it cannot use, by its shape, its bound, or entries that contradict each other or the rest of
+  the record, reads as no node, no recognition, no start or no conversation, leaves the rest of the
+  record usable, and is not written back. Every publication passes the same decoder first, and its
+  nodes must decode back. A record over the bound is written without the launch selections, the Agent
+  recognitions, the starts and the conversations, with a diagnostic; one still over it is not
+  written.
 - **When it is written.** The saver looks at the settled bindings, their fences, geometry and Closes
-  in flight, the Agent recognitions, the starts, and the Workbench revision on every poll; it writes 500 ms after the first change it
-  has not written, without restarting that wait for later changes, and skips bytes identical to the
-  last ones it wrote. While the Host is starting or cannot be observed, the write waits one second.
+  in flight, the Agent recognitions, the starts, the conversations, and the Workbench revision on
+  every poll; it writes 500 ms after the first change it has not written, without restarting that
+  wait for later changes, and skips bytes identical to the last ones it wrote. While the Host is
+  starting or cannot be observed, the write waits one second.
   On Windows the Server's [move turns](../README.md#managed-worker-replacement) write it before
   and right after every turn, so it names each Host a turn started and each terminal it moved. Every final capture,
   of a stop or an `exit`, writes it right after the final checkpoint. Once the Worker's disposal,
@@ -533,6 +539,10 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   left; one names its Agent only for a terminal the Session still holds, while the same process
   reads with the same command line, as the
   [process identity state](agent-canonical-model.md#process-identity-state) states.
+- **Opened conversations.** Every start takes these up too. A build without this member writes it
+  back unchanged, so an entry may be old when a later build reads it: it counts only for a process
+  that still runs with that id and creation time, and only for a checkpoint reference with its
+  digest. While that process runs, a reference with another digest is dropped.
 - **Failure.** A record that cannot be captured or published is removed, since it no longer
   describes the Session, and tried again a second later; removal failures and repeated causes are
   reported once as diagnostics. The record never fails a save or a stop.

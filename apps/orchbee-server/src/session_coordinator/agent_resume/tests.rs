@@ -199,7 +199,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
             candidates,
             evidence,
             &identity,
-            published,
+            published.map(|run| (AgentReportProvider::Claude, run)),
             std::slice::from_ref(&entry),
             None,
         )
@@ -277,9 +277,79 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
     );
     // Without an entry, a run with no hook session has no reference.
     assert_eq!(
-        super::select(&[], unmarked, &as_claude, Some(run), &[], None),
+        super::select(
+            &[],
+            unmarked,
+            &as_claude,
+            Some((AgentReportProvider::Claude, run)),
+            &[],
+            None
+        ),
         None
     );
+}
+
+/// An Agent that wrote its title over its arguments: the published run still names its provider, and
+/// each source that needs no command line answers in its order.
+#[test]
+fn an_unreadable_command_line_leaves_the_runs_own_provider_to_the_other_sources() {
+    const TABLE_ID: &str = "4fd1c9a2-2b5e-4c1e-9f0a-6d3b8e2a7c51";
+    const LINE_ID: &str = "9b2f6c1e-5d3a-4e8b-a7c4-1f0e2d3c4b5a";
+    const STORE_ID: &str = "c56a4180-65aa-42ec-a945-5fd21dec0538";
+    use ProcessSourceKind as Kind;
+    let run = RunAnchor {
+        pid: 40,
+        created: 1_000,
+    };
+    let entry = |kind, id| ProcessSourceEntry {
+        anchor: run,
+        session: reference(AgentResumeProvider::Pi, id).unwrap(),
+        kind,
+    };
+    let entries = [
+        entry(Kind::SessionStore, STORE_ID),
+        entry(Kind::OpenedLine, LINE_ID),
+        entry(Kind::RunTable, TABLE_ID),
+    ];
+    let decide = |reason, provider, entries: &[ProcessSourceEntry], line: Option<&[String]>| {
+        super::select(
+            &[],
+            CommandEvidence::Unmarked,
+            &AgentProcessIdentity::Unknown(reason),
+            Some((provider, run)),
+            entries,
+            line.map(|line| (run, line)),
+        )
+    };
+    let unreadable = AgentIdentityUnknownReason::CommandLineUnreadable;
+    let pi = AgentReportProvider::Pi;
+    let is = |id| reference(AgentResumeProvider::Pi, id);
+    assert_eq!(decide(unreadable, pi, &entries, None), is(TABLE_ID));
+    assert_eq!(decide(unreadable, pi, &entries[..2], None), is(LINE_ID));
+    assert_eq!(decide(unreadable, pi, &entries[..1], None), is(STORE_ID));
+    assert_eq!(decide(unreadable, pi, &[], None), None);
+    // A sample read the arguments before the title covered them: they decide, not the line.
+    let read = ["--session".to_owned(), CODEX.to_owned()];
+    assert_eq!(
+        decide(unreadable, pi, &entries[..2], Some(&read)),
+        is(CODEX)
+    );
+    let unnamed = ["--continue".to_owned()];
+    assert_eq!(
+        decide(unreadable, pi, &entries[1..2], Some(&unnamed)),
+        None,
+        "the run went to another conversation than the line's"
+    );
+    // Another Agent's run there, and every other reason to doubt which Agent it is.
+    assert_eq!(
+        decide(unreadable, AgentReportProvider::Kimi, &entries, None),
+        None
+    );
+    for reason in AgentIdentityUnknownReason::ALL {
+        if reason != unreadable {
+            assert_eq!(decide(reason, pi, &entries, None), None, "{reason:?}");
+        }
+    }
 }
 
 #[test]
@@ -446,7 +516,7 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
             candidates,
             CommandEvidence::Unmarked,
             identity,
-            Some(run),
+            Some((AgentReportProvider::Grok, run)),
             entries,
             sampled
                 .as_ref()
@@ -470,7 +540,10 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
             none,
             OPEN,
             &identity,
-            Some(run),
+            Some((
+                AgentReportProvider::from_native_provider_id(start.id()).unwrap(),
+                run,
+            )),
             &[],
             Some((run, arguments.as_slice())),
         );

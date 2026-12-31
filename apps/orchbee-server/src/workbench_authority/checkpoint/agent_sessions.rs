@@ -17,7 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// only when its resume form is source-verified or documented, the id is bound to a value-taking
 /// option or a resume subcommand, a strict validator below admits only inert ids, and a wrong or
 /// stale id can only fail or open an empty or new session. Each spelling is the provider's native
-/// process id and, for every provider but hookless MiMo Code, its hook-contract provider id.
+/// process id and, for every provider but hookless MiMo Code and MiniMax Code, its hook-contract
+/// provider id.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum AgentResumeProvider {
     #[serde(rename = "claude-code")]
@@ -60,11 +61,13 @@ pub enum AgentResumeProvider {
     QwenCode,
     #[serde(rename = "cline")]
     Cline,
+    #[serde(rename = "minimax-code")]
+    MinimaxCode,
 }
 
 impl AgentResumeProvider {
     /// Every resumable provider.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Grok,
@@ -85,6 +88,7 @@ impl AgentResumeProvider {
         Self::GitHubCopilot,
         Self::QwenCode,
         Self::Cline,
+        Self::MinimaxCode,
     ];
 
     /// Maps a canonical Agent provider id onto the table; any other provider has no row.
@@ -119,6 +123,7 @@ impl AgentResumeProvider {
             Self::GitHubCopilot => "github-copilot",
             Self::QwenCode => "qwen-code",
             Self::Cline => "cline",
+            Self::MinimaxCode => "minimax-code",
         }
     }
 }
@@ -227,6 +232,7 @@ fn valid_id(provider: AgentResumeProvider, id: &str) -> bool {
         P::Devin => devin_session(id),
         P::Hermes => hermes_session(id),
         P::Cline => cline_session(id),
+        P::MinimaxCode => minimax_session(id),
     }
 }
 
@@ -310,6 +316,13 @@ fn cline_session(value: &str) -> bool {
             13 => byte == b'_',
             _ => byte.is_ascii_digit() || byte.is_ascii_lowercase(),
         })
+}
+
+/// `mvs_`, then 32 lowercase hex digits.
+fn minimax_session(value: &str) -> bool {
+    value
+        .strip_prefix("mvs_")
+        .is_some_and(|digits| digits.len() == 32 && lower_hex(digits))
 }
 
 #[derive(Serialize, Deserialize)]

@@ -177,7 +177,7 @@ fn bare_command(request: &str) -> bool {
 }
 
 /// The last `most` bytes of the file at `path`, from the start of a line.
-fn tail_text(path: &Path, most: u64) -> io::Result<String> {
+pub(super) fn tail_text(path: &Path, most: u64) -> io::Result<String> {
     let mut file = File::open(path)?;
     let start = file.metadata()?.len().saturating_sub(most);
     file.seek(SeekFrom::Start(start))?;

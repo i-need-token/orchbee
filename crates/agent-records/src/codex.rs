@@ -21,7 +21,7 @@
 
 use crate::{
     Run, RunAnchor, Unnamed,
-    files::{leading_lines, listed, modified, same_directory, text},
+    files::{leading_lines, listed, modified, same_directory, system_milliseconds, text},
     is_conversation_id, locks,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -29,6 +29,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs::Metadata,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 #[cfg(test)]
@@ -38,6 +39,9 @@ mod tests;
 const MAXIMUM_REMEMBERED: usize = 1_024;
 /// The end of a day folder's day in the last time zone to reach it, after the day began in UTC.
 const DAY_MILLISECONDS: u64 = 36 * 60 * 60 * 1_000;
+/// How long after a run left the server Codex keeps in the background has closed its thread: just
+/// past the minute it waits.
+const CLOSED_MILLISECONDS: u64 = 65_000;
 
 /// What a record's leading line says of its thread.
 #[derive(Clone, Debug)]
@@ -186,11 +190,33 @@ pub fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<String> {
 }
 
 /// The threads of `directory` opened or written since `started`, only those still open if any is.
+/// Where another run was there until `left`, both Unix milliseconds, only those it did not leave
+/// count: opened after it left, still open once its own would be closed, or written later than that.
 #[must_use]
-pub fn stored_sessions(home: &Path, directory: &str, started: u64) -> Vec<String> {
+pub fn stored_sessions(
+    home: &Path,
+    directory: &str,
+    started: u64,
+    left: Option<u64>,
+) -> Vec<String> {
     let threads = Threads::read(home, None, started, &mut Headers::default());
+    let now = system_milliseconds(Ok(SystemTime::now())).unwrap_or(0);
+    // An older Codex makes no locks and has no server that goes on after a run.
+    let closing = if lock_folder(home).is_dir() {
+        CLOSED_MILLISECONDS
+    } else {
+        0
+    };
+    let stays = |record: &Record, left: u64| {
+        let closed = left.saturating_add(closing);
+        match threads.opened(record) {
+            Some(opened) => opened > left || now > closed,
+            None => record.written > closed,
+        }
+    };
     let found: Vec<_> = (threads.records.iter())
         .filter(|record| record.thread.user && threads.of_directory(record, directory, started))
+        .filter(|record| left.is_none_or(|left| stays(record, left)))
         .collect();
     let open = |record: &&Record| threads.opened(record).is_some();
     let any_open = found.iter().any(open);
