@@ -54,8 +54,8 @@ export interface TabStripViewModel {
 	readonly onNameGroup: TabStripOptions['onNameGroup'];
 	readonly offerGroups: boolean;
 	readonly newTabSections: TabStripOptions['newTabSections'];
-	/** Whether the New Tab menu holds choices beyond what + starts. */
-	readonly newTabMenuAvailable: boolean;
+	/** Opens the New Tab menu at the event, while a Tab can start and it holds more than + starts. */
+	readonly openNewTabMenu: (event: ReactMouseEvent) => void;
 	/** Whether a horizontal strip has the button that opens that menu. */
 	readonly newTabMenuButtonShown: boolean;
 	readonly ariaLabel: string;

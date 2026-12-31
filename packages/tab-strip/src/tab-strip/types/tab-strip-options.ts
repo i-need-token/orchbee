@@ -119,6 +119,12 @@ export interface TabStripNewTabChoice {
 export interface TabStripNewTabSection {
 	readonly choices: readonly TabStripNewTabChoice[];
 	readonly id: string;
+	/**
+	 * Called as the menu opens, with or without choices here, and by a right-click on the New Tab button
+	 * that opens none for want of a second choice, so that a host whose choices come from a lookup can
+	 * look again. A host that draws the menu itself calls it.
+	 */
+	readonly onMenuOpen?: (() => void) | undefined;
 	/** A heading above the choices, which is neither selectable nor focusable. */
 	readonly label?: string | undefined;
 	/**

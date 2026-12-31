@@ -40,6 +40,8 @@ pub(super) struct Lane {
     reopen_at: Option<Instant>,
     /// The one refresh in flight; its answer is not read, since the stream carries the change.
     refresh: Option<Box<dyn PendingReply>>,
+    /// When the last refresh was sent on this origin.
+    refreshed_at: Option<Instant>,
 }
 
 impl Lane {
@@ -116,9 +118,14 @@ impl Lane {
             session_id: session.clone(),
             action: AgentCatalogAction::Refresh {},
         });
-        self.refresh = origin
-            .request(&request, clock.now() + REFRESH_DEADLINE)
-            .ok();
+        let now = clock.now();
+        self.refresh = origin.request(&request, now + REFRESH_DEADLINE).ok();
+        self.refreshed_at = Some(now);
+    }
+
+    /// When the last refresh was sent, whether or not its lookup found anything.
+    pub(super) const fn refreshed_at(&self) -> Option<Instant> {
+        self.refreshed_at
     }
 
     /// Opens a stream the Server ended at the next poll instead of after [`REOPEN_DELAY`], as it
@@ -136,6 +143,7 @@ impl Lane {
         self.session = None;
         self.reset = false;
         self.reopen_at = None;
+        self.refreshed_at = None;
         self.origin = None;
     }
 

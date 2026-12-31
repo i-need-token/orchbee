@@ -48,8 +48,10 @@ task, which the picker does not offer. See
 The list comes from the Session's [Agent catalog](../../orchbee-server/README.md#agent-catalog),
 which the Server keeps for the machine the Session runs on; the TUI looks at no `PATH` of its own.
 While connected the Client holds one State stream of that catalog, which the Server pushes on every
-change, so nothing is polled. Each opening of the picker asks the Server to look again, and the
-list updates when the new lookup's results arrive; opening the new-Tab button's menu never asks.
+change, so nothing is polled. Each opening of the picker, or of a list of
+Agents in a menu, asks the Server to look again, and a menu that only leads to such a list asks once
+the last lookup is a minute old. The picker's list updates when the new lookup's results arrive, while
+a menu keeps its rows until its next opening.
 Before the first catalog arrives the picker lists nothing and says the lookup is running. A stream
 that fails keeps the last catalog and opens again five seconds later. When the stream fails or is
 refused before any catalog arrived, or the Session cannot start Agents, the picker says starting is

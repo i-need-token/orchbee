@@ -15,6 +15,12 @@ export interface WorkbenchChildTerminalCreation {
 	 * absent while the default profile is the only choice.
 	 */
 	readonly catalog: WorkbenchActionMenuCatalog | undefined;
+	/**
+	 * Looks for installed Agents again, where the Panel's terminals can start one: always as a list of
+	 * them opens, and as one of the Panel's menus opens, which serves much else, only when the last
+	 * lookup is no longer recent.
+	 */
+	readonly lookForAgents: (opened: 'list' | 'panel-menu') => void;
 	/** Starts a child terminal with the default launch profile. */
 	readonly create: (source: WorkbenchChildTerminalCreationSource) => void;
 }

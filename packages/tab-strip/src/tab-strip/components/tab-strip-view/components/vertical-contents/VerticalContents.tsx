@@ -75,7 +75,7 @@ export function VerticalContents({
 	addTab,
 	onBlankDoubleClick,
 	newTabCreationEnabled,
-	newTabMenuAvailable,
+	onOpenNewTabMenu,
 	touchUi,
 	closeButtonAllowed,
 }: {
@@ -113,7 +113,7 @@ export function VerticalContents({
 	addTab: () => void;
 	onBlankDoubleClick: (() => void) | undefined;
 	newTabCreationEnabled: boolean;
-	newTabMenuAvailable: boolean;
+	onOpenNewTabMenu: (event: ReactMouseEvent) => void;
 	touchUi: boolean;
 	closeButtonAllowed: boolean;
 }): ReactNode {
@@ -613,11 +613,7 @@ export function VerticalContents({
 					}
 					onNewTab={addTab}
 					disabled={!newTabCreationEnabled}
-					onContextMenu={(event) => {
-						if (newTabCreationEnabled && newTabMenuAvailable) {
-							setMenu({ kind: 'new-tab', x: event.clientX, y: event.clientY });
-						}
-					}}
+					onContextMenu={onOpenNewTabMenu}
 				/>
 			) : null}
 		</>

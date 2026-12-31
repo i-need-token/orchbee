@@ -170,7 +170,10 @@ export function WorkbenchTabList({
 			<ContextMenu
 				disabled={!newTabMenuAvailable}
 				open={newTabMenuOpen}
-				onOpenChange={setNewTabMenuOpen}
+				onOpenChange={(next) => {
+					if (next) for (const section of newTabSections ?? []) section.onMenuOpen?.();
+					setNewTabMenuOpen(next);
+				}}
 			>
 				<ContextMenuTrigger
 					className={styles['actions']}

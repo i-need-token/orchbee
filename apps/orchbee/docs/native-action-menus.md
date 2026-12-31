@@ -186,9 +186,13 @@ the saved launch profiles, the default first and marked Default, then a separate
 under its heading: every Agent the picker lists as Recent or Installed, in its order, by product
 name. `[v]` is painted only while the menu holds more than one row and the strip has room for it. An
 Agent row starts that Agent in a new Tab of the current Workspace without a question, through the
-[Start Agent picker](start-agent-picker.md)'s new-Tab place. The rows come from the Session's Agent catalog as already held:
-opening the menu never asks the Server to look again, and the rows are fixed when the menu opens,
-so a catalog that arrives later reorders nothing. While a lookup runs the section lists what is
+[Start Agent picker](start-agent-picker.md)'s new-Tab place. The rows come from the Session's Agent catalog as already held
+and are fixed when the menu opens, so a catalog that arrives later reorders nothing. Each opening also
+asks the Server to look again, as the lists of Agents in a child terminal's and a Workspace's menu do,
+so an Agent installed since is there at the next opening. A pane's and a Workspace's menu only lead to
+such a list and open for much else, so they ask once the last lookup is a minute old: on macOS and
+Linux one lookup starts the person's login shell. A menu whose terminals would start on another
+machine lists no Agent and asks for none. While a lookup runs the section lists what is
 known, and a provider still being checked or not found is never listed. Where the picker could not
 start an Agent in a new Tab — no Agent launch on this host, a Session that cannot start Agents, no
 catalog, or no current Workspace — the section is absent and the profiles stand alone. With a single profile and no section it opens no

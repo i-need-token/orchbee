@@ -188,6 +188,9 @@ function childTerminalEntries(
 			id: 'new-child-terminal',
 			kind: 'search-submenu',
 			label: view.messages.newChildTerminal,
+			onOpenChange: (open) => {
+				if (open) creation.lookForAgents('list');
+			},
 		},
 	];
 }
@@ -214,5 +217,14 @@ function terminalAgentStartEntries(
 	} as const;
 	return view.presentationAgentStatuses.has(presentationId)
 		? [{ ...row, disabled: true, kind: 'command', onSelect: () => undefined }]
-		: [{ ...row, ...catalog, kind: 'search-submenu' }];
+		: [
+				{
+					...row,
+					...catalog,
+					kind: 'search-submenu',
+					onOpenChange: (open) => {
+						if (open) view.childTerminalCreation(panelId)?.lookForAgents('list');
+					},
+				},
+			];
 }
