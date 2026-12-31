@@ -361,12 +361,17 @@ impl Locale {
         }
     }
 
-    /// The Agents that show their limits and keep no record of them.
+    /// The Agents that keep no record of their limits and have not handed any over yet.
     pub(crate) fn usage_quota_unknown(self, agents: &[String]) -> String {
         let agents = self.listed(agents);
         match self {
-            Self::EnUs => format!("Not recorded by {agents}: type /usage there to see it."),
-            Self::ZhCn => format!("{agents} 不在本机记录额度，在其中输入 /usage 可以查看。"),
+            Self::EnUs => format!(
+                "No limits from {agents} yet. They show after the next answer in Orchbee; with an API \
+                 key there are none."
+            ),
+            Self::ZhCn => format!(
+                "还没有 {agents} 的额度。在 Orchbee 里得到下一次回答后就会显示；用 API 密钥时没有额度。"
+            ),
         }
     }
 
