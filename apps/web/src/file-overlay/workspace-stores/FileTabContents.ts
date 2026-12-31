@@ -88,6 +88,13 @@ export interface FileTabShown {
 	readonly tabId: string;
 }
 
+/** What a tab that a Panel of this window shows holds and reads. */
+interface FileTabView {
+	readonly documents: CodeEditorOverlayDocuments | null;
+	readonly scope: CodeEditorOverlayDocuments | null;
+	readonly shown: FileTabShown | null;
+}
+
 /** Where the Markdown preview that a tab showed last was left. */
 export interface FileTabMarkdownPlace {
 	/** The view state the preview's scrolling left its file's editor in; another one is newer. */
@@ -273,14 +280,7 @@ export class FileTabContents {
 	 * By visible tab: what it shows of a file it can write, kept while that stays the same, and the
 	 * documents it reads, also where it shows no such file, as a change between two versions.
 	 */
-	private readonly views = new Map<
-		string,
-		{
-			readonly documents: CodeEditorOverlayDocuments | null;
-			readonly scope: CodeEditorOverlayDocuments | null;
-			readonly shown: FileTabShown | null;
-		}
-	>();
+	private readonly views = new Map<string, FileTabView>();
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
 	private readonly unwatch = new Map<string, () => void>();
@@ -317,18 +317,30 @@ export class FileTabContents {
 
 	/**
 	 * What a tab that a Panel of this window shows holds of a file it can write, as `getShown` gives
-	 * the active tab's; null until it is visible and its documents are attached.
+	 * the active tab's; null until its documents are attached, and for a tab that is neither visible nor
+	 * the active one.
 	 */
 	public readonly getViewShown = (tabId: string): FileTabShown | null =>
-		this.views.get(tabId)?.shown ?? null;
+		this.viewOf(tabId)?.shown ?? null;
 
 	/** The documents a visible tab reads, as `getDocuments` gives the active tab's. */
 	public readonly getViewDocuments = (tabId: string): CodeEditorOverlayDocuments | null =>
-		this.views.get(tabId)?.documents ?? null;
+		this.viewOf(tabId)?.documents ?? null;
 
 	/** What a visible tab reads in its terminal's scope, as `getScope` gives the active tab's. */
 	public readonly getViewScope = (tabId: string): CodeEditorOverlayDocuments | null =>
-		this.views.get(tabId)?.scope ?? null;
+		this.viewOf(tabId)?.scope ?? null;
+
+	/**
+	 * What a visible tab shows and reads. A Panel says that its tab is visible only once it has shown
+	 * it, and where a file takes another's place there, the active tab has what it shows by then: the
+	 * content goes over to it, and keeps the keys, rather than leaving the Panel empty in between.
+	 */
+	private viewOf(tabId: string): FileTabView | undefined {
+		const view = this.views.get(tabId);
+		if (view !== undefined || tabId !== this.activeId) return view;
+		return { documents: this.shownDocuments, scope: this.shownScope, shown: this.shown };
+	}
 
 	/**
 	 * The documents of what only this terminal's own scope serves, as versions in Git, or for null the

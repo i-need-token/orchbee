@@ -277,11 +277,8 @@ export function useWorkbenchFileContents({
 	const lastPreviewOpen = React.useRef(new Map<string, FileOpened>());
 	// By content, what this window asked of a file content and the Session has not published yet.
 	const pending = React.useRef(new Map<string, PendingFileContent>());
-	// What the Panels' views read of them, renewed with each change.
-	const [pendingShown, setPendingShown] = React.useState<ReadonlyMap<string, PendingFileContent>>(
-		() => new Map(),
-	);
-	const pendingChanged = (): void => setPendingShown(new Map(pending.current));
+	// The Panels' views read them again with each change.
+	const [, pendingChanged] = React.useReducer((count: number) => count + 1, 0);
 	const panelsOf = useMemoizedFn((workspace: WorkbenchWorkspace): PlacedPanel[] =>
 		withPendingContents(workspacePanels(runtime, workspace), pending.current),
 	);
@@ -1202,18 +1199,44 @@ export function useWorkbenchFileContents({
 		readOwnUnsaved,
 		readOwnUnsaved,
 	);
+	// What each content shows is read where the tabs read it. A Panel tells of a file the Session
+	// published only once it has rendered it, by when this window's request for that file is forgotten:
+	// a view that went by the Panel would go back to the file before for a moment, and let go of the
+	// editor or the preview with the keys in it.
+	const contentsShown = React.useRef<ReadonlyMap<string, PanelFileContent>>(new Map());
+	const readContentsShown = (): ReadonlyMap<string, PanelFileContent> => {
+		const workspace =
+			!areas || workspaceId === null
+				? undefined
+				: findWorkbenchWorkspace(runtime.getSnapshot(), workspaceId);
+		const panels = workspace === undefined ? [] : panelsOf(workspace);
+		const contents = new Map(
+			panels.flatMap(({ panel: { content } }) =>
+				content.kind === 'file' ? [[content.contentId, content] as const] : [],
+			),
+		);
+		const before = contentsShown.current;
+		const same =
+			contents.size === before.size &&
+			[...contents].every(([contentId, { editor, label }]) => {
+				const kept = before.get(contentId);
+				return kept !== undefined && kept.editor === editor && kept.label === label;
+			});
+		if (!same) contentsShown.current = contents;
+		return contentsShown.current;
+	};
+	const contents = React.useSyncExternalStore(
+		runtime.subscribe,
+		readContentsShown,
+		readContentsShown,
+	);
 	const panelViews = React.useMemo(
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
 				: files.flatMap((file) => {
 						const { content, offerTitleMenu } = file;
-						// A content this window renamed shows the new file before the Session publishes it.
-						const update = pendingUpdate(content, pendingShown);
-						const shown =
-							update === null
-								? content
-								: { ...content, editor: update.editor, label: update.label };
+						const shown = contents.get(content.contentId) ?? content;
 						// A file a layout placed by its path shows once a window names its view, as a file
 						// shows once it loads.
 						if (shown.editor === null) return [];
@@ -1232,7 +1255,7 @@ export function useWorkbenchFileContents({
 							},
 						];
 					}),
-		[areas, files, heldElsewhere, ownUnsaved, panelFiles, pendingShown, workspaceMachine],
+		[areas, contents, files, heldElsewhere, ownUnsaved, panelFiles, workspaceMachine],
 	);
 	const placeClosed = useMemoizedFn((id: string, fileTab: string) => closedPlaces.of(id, fileTab));
 	return { open, panelFiles, panelViews, placeClosed, placesOf, preview, show };
