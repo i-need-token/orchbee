@@ -69,8 +69,8 @@ pub(crate) use agent_resume::{
     ConversationTitleReader, FoundConversation, Location, ProcessSourceEntry, RecordMemory,
     RunProbe, SideReader, antigravity_deleted, antigravity_open, antigravity_run,
     antigravity_starting, antigravity_taken, comes_back, conversation_name, earlier_conversations,
-    locate_conversation, locate_known_conversation, qoder_program, read_process_sources,
-    resume_arguments,
+    locate_conversation, locate_known_conversation, programs_beside, qoder_program,
+    read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
@@ -115,6 +115,10 @@ pub(crate) struct SessionCoordinator {
     agent_catalog: Option<std::sync::Arc<crate::agent_catalog::AgentCatalog>>,
     /// Delivered Agent session references carried forward to later captures.
     carried_agent_sessions: agent_resume::CarriedSessions,
+    /// The conversation each line this Server composed opened, held by the run it started.
+    opened_conversations: agent_resume::OpenedConversations,
+    /// What tells a run's conversation from a neighbour's where a session store cannot.
+    known_conversations: agent_resume::KnownConversations,
     /// Which Agent started which.
     agent_starts: agent_starts::Starts,
     /// The messages that came to Agents at work.
@@ -150,6 +154,8 @@ impl SessionCoordinator {
             agents: None,
             agent_catalog: None,
             carried_agent_sessions: agent_resume::CarriedSessions::new(),
+            opened_conversations: agent_resume::OpenedConversations::new(),
+            known_conversations: agent_resume::KnownConversations::new(),
             agent_starts: agent_starts::Starts::new(),
             agent_messages: agent_messages::Messages::new(),
             agent_returns: agent_resume::Returns::new(),

@@ -38,7 +38,9 @@ fn id_arguments(session: &RetainedAgentSession) -> Vec<String> {
         | P::QwenCode => {
             vec![format!("--resume={id}")]
         }
-        P::OpenCode | P::Kilo | P::Mimo | P::Kimi => vec![format!("--session={id}")],
+        P::OpenCode | P::Kilo | P::Mimo | P::Kimi | P::MinimaxCode => {
+            vec![format!("--session={id}")]
+        }
         P::Antigravity => separate("--conversation"),
         P::Letta => match id.strip_prefix("default:") {
             Some(agent) => ["--conversation", "default", "--agent", agent]
@@ -112,6 +114,7 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
         P::GitHubCopilot => options(&["--resume", "-r", "--session-id"], &["--continue"]),
         P::QwenCode => options(&["--resume", "-r", "--session-id"], &["-c", "--continue"]),
         P::Cline => options(&["--id"], &[]),
+        P::MinimaxCode => options(&["--session"], &["-c", "--continue"]),
     }
 }
 

@@ -305,6 +305,7 @@ fn sessions() -> Vec<RetainedAgentSession> {
         P::Devin => "a1b2c3d4-e5f6",
         P::Hermes => "20261111_120000_a1b2c3",
         P::Cline => "1730000000000_a1b2c",
+        P::MinimaxCode => "mvs_0123456789abcdef0123456789abcdef",
         _ => "0f8fad5b-d9cb-469f-a165-70867728950e",
     };
     AgentResumeProvider::ALL

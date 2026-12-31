@@ -692,6 +692,11 @@ pub(super) mod grammar {
         ..DEFAULT
     };
 
+    pub const MINIMAX: AgentModeGrammar = AgentModeGrammar {
+        interactive_optional_options: &["--session"],
+        ..DEFAULT
+    };
+
     /// `chat` is the local terminal UI (`tui --local`); `tui` attaches it to a Gateway session.
     pub const OPENCLAW: AgentModeGrammar = AgentModeGrammar {
         noninteractive_commands: &["attach", "config", "hooks", "mcp", "sessions"],

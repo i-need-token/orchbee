@@ -271,8 +271,10 @@ after a restart without a hook:
   `--session-id`, `-r`, `--resume`; Qwen Code adds `-c`, `--continue`; Copilot `--session-id`,
   `-r`, `--resume`, `--continue`; Pi `--session-id`, `--session`, `-r`, `--resume`, `-c`,
   `--continue`, `--no-session`). Words after `--` are not options.
-- Orchbee keeps no copy of the id. The Server reads it back from the Agent process's own command
-  line, the same way it reads one the person typed.
+- The Server reads the id back from the Agent process's own command line, the same way it reads one
+  the person typed. For a start whose line it composed it also keeps the id for that exact run, as
+  Pi writes its title over its arguments on macOS and Linux
+  ([opened line](../../orchbee-server/docs/agent-session-resume.md#opened-line)).
 - Claude Code gets no id: its own run table follows the conversation it holds, which a launch id
   would not. The other providers document no launch-time id.
 - The command budget check reserves room for an id before admission, so a start that fits never

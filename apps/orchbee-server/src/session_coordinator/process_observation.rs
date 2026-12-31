@@ -236,6 +236,13 @@ pub(super) fn key(binding: &PresentationBinding) -> (String, String) {
         binding.terminal_id.as_str().into(),
     )
 }
+/// Whether `run`'s own process is in `sample`.
+pub(super) fn runs_in(run: RunAnchor, sample: &TerminalProcessInfo) -> bool {
+    sample
+        .processes
+        .iter()
+        .any(|process| process.pid == run.pid && process.creation_time == run.created)
+}
 /// Decodes one complete Host sample into identity rows, where the anchor row `proof` names keeps
 /// the recognition the proof gives it.
 fn rows(sample: &TerminalProcessInfo, proof: Option<&Proof>) -> Vec<AgentProcessRow> {
@@ -327,7 +334,7 @@ pub(crate) fn host_time_as_creation(unix_nanoseconds: std::num::NonZeroU64) -> O
 /// This Server's clock now in row creation-time units, when it reads after the Unix epoch. A
 /// remote Worker's rows follow that machine's clock, so a comparison is off by the two clocks'
 /// difference.
-fn now_as_creation() -> Option<u64> {
+pub(super) fn now_as_creation() -> Option<u64> {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?;
@@ -396,6 +403,11 @@ impl Sample {
     fn published_command_line(&self) -> Option<(Selected, &[String])> {
         let (run, arguments) = self.command_line.as_ref()?;
         (self.published() == Some(*run)).then_some((*run, arguments.as_slice()))
+    }
+
+    /// The folder of the run published in this sample, if read.
+    fn run_directory(&self) -> Option<&str> {
+        self.run_processes.as_ref()?.directory.as_deref()
     }
 
     fn settled(&self) -> Option<SettledRun> {
@@ -502,12 +514,17 @@ impl SessionCoordinator {
             None => self.carried_recognitions.get(&key).cloned(),
         }
         .filter(|proof| settled.is_none_or(|run| proof.anchor == run));
+        let proven = kept.as_ref().map(|proof| proof.anchor);
         let (rows, verdict) = evaluate(sample, settled, kept.as_ref());
         let old = prior.and_then(Sample::published);
         let departed = identity
             .observe(started, &rows, verdict, open)
             .filter(|run| run.published)
             .map(Selected::from);
+        if let Some(run) = departed {
+            let directory = prior.and_then(Sample::run_directory);
+            self.known_conversations.leave(run.provider, directory);
+        }
         let retained = identity.published().map(Selected::from);
         let proof = match identity.run() {
             Some(run) => Proof::of(sample, Selected::from(run), kept),
@@ -653,6 +670,9 @@ impl SessionCoordinator {
             workbench.event_journal().terminal_directory_moved();
         }
         self.bind_carried_agent_session(&physical, retained, identity.result(), sample);
+        let latest = self.latest_command_read_at(&physical, started);
+        self.follow_opened_conversation(&physical, retained, latest, sample);
+        self.settle_adopted_reference(&physical, proven, retained, identity.result(), sample);
         self.carried_recognitions.remove(&key);
         self.process_samples.insert(
             key,
@@ -887,9 +907,14 @@ impl SessionCoordinator {
     /// in any phase; a Terminal it no longer retains keeps none.
     fn retain_process_samples(&mut self, registered: &[TerminalAgentBinding]) {
         let carried = &mut self.carried_recognitions;
+        let known = &mut self.known_conversations;
         self.process_samples.retain(|key, sample| {
             if registered.contains(&sample.target) {
                 return true;
+            }
+            // A closed terminal's Agent is never seen gone in a sample.
+            if let Some(run) = sample.published() {
+                known.leave(run.provider, sample.run_directory());
             }
             if let Some(proof) = sample.proof.take() {
                 carried.insert(key.clone(), proof);
@@ -1176,6 +1201,8 @@ impl SessionCoordinator {
             self.carried_agent_sessions.clear();
             self.agent_messages.clear();
             self.agent_starts.clear();
+            self.opened_conversations.clear();
+            self.known_conversations.clear();
             return Ok(ProcessObservationScan {
                 targets: vec![],
                 retained: BTreeSet::new(),
@@ -1230,6 +1257,10 @@ impl SessionCoordinator {
         self.agent_messages
             .retain(|terminal| retains(terminals, terminal));
         self.agent_starts
+            .retain(|terminal| retains(terminals, terminal));
+        self.opened_conversations
+            .retain(|terminal, _| retains(terminals, terminal));
+        self.known_conversations
             .retain(|terminal| retains(terminals, terminal));
         Ok(ProcessObservationScan {
             targets: targets.into_values().collect(),
