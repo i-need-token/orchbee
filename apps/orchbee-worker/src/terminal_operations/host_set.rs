@@ -429,7 +429,7 @@ impl<'a> HostSet<'a> {
                 // attaches it before it starts the terminal this request needs.
                 self.add(slot, connection, ManagedHost::new(child), false);
                 #[cfg(unix)]
-                self.attach_keeper();
+                self.attach_keeper(readable);
                 Ok(self.hosts.len() - 1)
             }
             Err(failure) => {
@@ -506,10 +506,14 @@ impl HostSet<'_> {
     }
 
     /// Has each Host attach the Session's Keeper at once, starting it when none runs, ahead of the
-    /// care: for a macOS or Linux Host this Worker just started for a request.
+    /// care: for a macOS or Linux Host this Worker just started for the request that became readable
+    /// at `readable`, which waits for the Keeper only within its share.
     #[cfg(unix)]
-    pub(super) fn attach_keeper(&mut self) {
-        self.with_care(None, |care, cared, keepers| care.attach_now(cared, keepers));
+    pub(super) fn attach_keeper(&mut self, readable: Instant) {
+        let by = readable + crate::session_keeper::REQUEST_SHARE;
+        self.with_care(None, |care, cared, keepers| {
+            care.attach_now(cared, keepers, by);
+        });
     }
 
     /// Runs `turn` with the Keeper's care, each Host that still serves, with the terminals `kernel`
@@ -574,6 +578,16 @@ impl HostSet<'_> {
     /// When the next care is due, so the wait for a request wakes for it.
     pub(super) const fn care_due(&self) -> Instant {
         self.care.due()
+    }
+}
+
+impl Drop for HostSet<'_> {
+    /// Ends a Keeper that has not come up yet with this Worker, which alone knows that it holds
+    /// nothing: the next Worker would wait for it instead of giving up a lost Host's terminals.
+    fn drop(&mut self) {
+        if let Some(mut unused) = self.keeper.take_if(|keeper| keeper.unused()) {
+            unused.end(Instant::now() + super::keeper_care::END_BOUND);
+        }
     }
 }
 

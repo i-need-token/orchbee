@@ -22,6 +22,9 @@ pub(crate) const EXCHANGE_BOUND: Duration = Duration::from_secs(10);
 /// twenty-second reply window a three-second margin; with the exchange bound it means no exchange
 /// starts later than five seconds after the request became readable.
 pub(crate) const REQUEST_BOUND: Duration = Duration::from_secs(15);
+/// How long after its first bytes became readable a request may still start a whole exchange.
+#[cfg(unix)]
+pub(crate) const LAST_START: Duration = REQUEST_BOUND.saturating_sub(EXCHANGE_BOUND);
 /// An exchange that succeeds after longer than this is recorded as slow.
 pub(crate) const SLOW_EXCHANGE: Duration = Duration::from_secs(1);
 
