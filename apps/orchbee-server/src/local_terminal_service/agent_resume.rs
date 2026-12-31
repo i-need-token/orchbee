@@ -541,6 +541,10 @@ impl LocalTerminalService {
         let message = self.deliver_send(&request, |coordinator, sent| {
             let outcome = self.admit(coordinator, candidate, committed, target, *sent, &session);
             let admitted = outcome.is_none();
+            let marked = token.as_deref().and_then(prompt_line::marked_id);
+            if let (true, Some(marked)) = (admitted, marked) {
+                coordinator.open_conversation(target, session.clone(), Some(marked));
+            }
             admission = Some(outcome);
             admitted
         });

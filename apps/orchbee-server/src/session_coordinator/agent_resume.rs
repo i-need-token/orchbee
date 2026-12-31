@@ -3,19 +3,24 @@
 //! candidates joined to the exact Terminal generation, refuted by that generation's command and
 //! process evidence, and admitted only when exactly one remains; else, when none remains, the
 //! session the published run's own processes name: the one they registered in their Agent's run
-//! table, else the one the run's command line binds, else the sole one their Agent's session store
-//! holds for the run's directory since the run started. A reference carries the options the run
-//! was started with. Reports, process names and screen detection never grant a reference. It does
-//! not persist, deduplicate across Presentations or deliver a resume.
+//! table, else the one the run's command line binds, or, where that cannot be read, the one the line
+//! this Server started the run with opened, else the sole one their Agent's session store holds for
+//! the run's directory since the run started. A reference carries the options the run was started
+//! with, where its command line tells them. Reports, process names and screen detection never grant
+//! a reference. It does not persist, deduplicate across Presentations or deliver a resume.
 
 use super::process_observation::RunAnchor;
 use crate::agent_service::AgentResumeCandidate;
-use orchbee_agent_observation_protocol::AgentProcessIdentity;
+use orchbee_agent_observation_protocol::{
+    AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
+};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use std::collections::BTreeSet;
 
 mod conversation_ids;
 mod found;
+mod known;
+mod opened;
 mod process_sources;
 mod returning;
 #[cfg(test)]
@@ -23,7 +28,11 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
+pub(super) use known::KnownConversations;
+pub(super) use opened::{OpenedConversations, opened_by};
 pub(crate) use process_sources::read as read_process_sources;
+#[cfg(test)]
+pub(super) use process_sources::read_in as read_process_sources_in;
 pub(crate) use process_sources::{
     AnswerReader, AntigravityCompaction, AntigravityRun, Found as FoundConversation, Location,
     RecordMemory, SideReader, TitleReader as ConversationTitleReader, antigravity_deleted,
@@ -62,8 +71,11 @@ pub(crate) enum ProcessSourceKind {
     /// The Agent's run table: a record one of the run's own processes keeps under its exact process
     /// id, naming the conversation it holds now.
     RunTable,
+    /// The line this Server started the run with, which names the conversation it opened.
+    OpenedLine,
     /// The Agent's session store: the one session it holds for the run's directory, written since
-    /// the run started, while no other published run of that provider has that directory.
+    /// the run started and left there by no other run of that provider, while no other published one
+    /// has that directory.
     SessionStore,
 }
 
@@ -93,6 +105,11 @@ pub(crate) struct RunProbe {
     pub(crate) found: Option<FoundConversation>,
     /// Whether another published run of the same provider has the same directory.
     pub(crate) shared_directory: bool,
+    /// When, in Unix milliseconds, another run of the same provider was last there, or may have
+    /// been.
+    pub(crate) neighbour_left: Option<u64>,
+    /// The conversation it was last known in, if any, which its session store may name again.
+    pub(crate) known: Option<String>,
     /// The processes of the other published runs of the same provider.
     pub(crate) others: Vec<RunAnchor>,
 }
@@ -115,18 +132,20 @@ impl RunProbe {
 /// tokenless ones; an unmarked shell keeps all. An Agent process identity keeps its own provider,
 /// `None` drops every candidate, and `Unknown` or `Unsupported` refutes nothing. Exactly one
 /// distinct `(provider, native key)` that is also a valid id gives the reference; several give
-/// none. When none remains, the process source decides while the identity is `Agent`: the run
-/// table entry read for the generation's published `run` of that provider gives its session; else
-/// the `command_line` sampled from that same run, the arguments after its program, gives the one
-/// id it binds for that provider; else the session store entry read for that run. The run table
-/// wins because it follows the conversation the process holds now, while the command line names
-/// the one it started in; a session store entry rests only on the directory and the time, so it
-/// comes last. Anything else gives none.
+/// none. When none remains, the process source decides while the identity is `Agent`, or while it is
+/// `Unknown` only because a command line cannot be read, which leaves the provider `run`, the
+/// generation's published one, was recognised as: the run table entry read for that run gives its
+/// session; else the `command_line` sampled from that same run, the arguments after its program,
+/// gives the one id it binds for that provider; else, for a run whose command line was never read,
+/// the conversation the line that started it opened; else the session store entry read for that run.
+/// The run table wins because it follows the conversation the process holds now, while the command
+/// line names the one it started in; a session store entry rests only on the directory and the time,
+/// so it comes last. Anything else gives none.
 pub(crate) fn select(
     candidates: &[AgentResumeCandidate],
     evidence: CommandEvidence,
     identity: &AgentProcessIdentity,
-    run: Option<RunAnchor>,
+    run: Option<(AgentReportProvider, RunAnchor)>,
     entries: &[ProcessSourceEntry],
     command_line: Option<(RunAnchor, &[String])>,
 ) -> Option<RetainedAgentSession> {
@@ -163,7 +182,13 @@ pub(crate) fn select(
         (Some(_), Some(_)) => None,
         // No hook session of this run remains: only its own process can name one.
         (None, _) => {
-            let (provider, run) = (provider?, run?);
+            let (named, run) = run?;
+            let provider = match identity {
+                AgentProcessIdentity::Unknown(
+                    AgentIdentityUnknownReason::CommandLineUnreadable,
+                ) => named.native_provider_id(),
+                _ => provider?,
+            };
             let entry = |kind| {
                 entries
                     .iter()
@@ -175,13 +200,15 @@ pub(crate) fn select(
                     .map(|entry| entry.session.clone())
             };
             entry(ProcessSourceKind::RunTable)
-                .or_else(|| {
-                    let (_, arguments) = command_line.filter(|(sampled, _)| *sampled == run)?;
-                    conversation_ids::command_line_session(
-                        AgentResumeProvider::from_provider_id(provider)?,
-                        arguments,
-                    )
-                })
+                .or_else(
+                    || match command_line.filter(|(sampled, _)| *sampled == run) {
+                        Some((_, arguments)) => conversation_ids::command_line_session(
+                            AgentResumeProvider::from_provider_id(provider)?,
+                            arguments,
+                        ),
+                        None => entry(ProcessSourceKind::OpenedLine),
+                    },
+                )
                 .or_else(|| entry(ProcessSourceKind::SessionStore))
         }
     }
@@ -394,25 +421,34 @@ impl super::SessionCoordinator {
         }
     }
 
-    /// A probe of every tracked generation's published run whose identity is `Agent` of a
-    /// provider with a process source, for the read that precedes a capture. Capture checks each
-    /// entry against the generation's published run again, so a run that changed after this read
-    /// gains nothing.
+    /// A probe of every tracked generation's published run of a provider with a process source, for
+    /// the read that precedes a capture, whose identity is `Agent` of that provider or `Unknown` only
+    /// because a command line cannot be read. Capture checks each entry against the generation's
+    /// published run again, so a run that changed after this read gains nothing.
     pub(crate) fn process_source_probes(&self) -> Vec<RunProbe> {
-        self.run_probes(|run, identity| {
-            matches!(identity, AgentProcessIdentity::Agent { provider, .. } if provider == run.provider)
-        })
+        let read: Vec<RunAnchor> = self
+            .published_run_processes()
+            .filter(|(run, identity, ..)| match identity {
+                AgentProcessIdentity::Agent { provider, .. } => *provider == run.provider,
+                AgentProcessIdentity::Unknown(reason) => {
+                    *reason == AgentIdentityUnknownReason::CommandLineUnreadable
+                }
+                AgentProcessIdentity::None | AgentProcessIdentity::Unsupported(_) => false,
+            })
+            .map(|(run, ..)| run.anchor())
+            .collect();
+        let mut probes = self.conversation_run_probes();
+        probes.retain(|probe| read.contains(&probe.anchor));
+        probes
     }
 
-    /// A probe of every tracked generation's published run that is of a provider with a process
-    /// source and that `admits` with its generation's identity.
-    fn run_probes(
-        &self,
-        admits: impl Fn(super::process_observation::Selected, AgentProcessIdentity) -> bool,
-    ) -> Vec<RunProbe> {
+    /// A probe of every tracked generation's published run of a provider with a process source. A
+    /// run stands until a sample misses its process, so an Agent that samples cannot name for a
+    /// while, as while it runs more processes than one holds, still has its conversation, and still
+    /// shares its directory with the others there.
+    fn conversation_run_probes(&self) -> Vec<RunProbe> {
         let mut probes: Vec<RunProbe> = self
             .published_run_processes()
-            .filter(|(run, identity, ..)| admits(*run, *identity))
             .filter_map(|(run, _, processes, arguments)| {
                 let provider =
                     AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
@@ -422,11 +458,15 @@ impl super::SessionCoordinator {
                     created: run.created(),
                 };
                 let processes = processes.filter(|processes| processes.run == anchor);
+                let directory = processes.and_then(|p| p.directory.clone());
+                let neighbour_left = directory
+                    .as_deref()
+                    .and_then(|directory| self.neighbour_left(anchor, provider, directory));
                 Some(RunProbe {
                     provider,
                     anchor,
                     processes: processes.map_or_else(|| vec![anchor], |p| p.processes.clone()),
-                    directory: processes.and_then(|p| p.directory.clone()),
+                    directory,
                     named: arguments
                         .and_then(|arguments| {
                             conversation_ids::command_line_session(provider, arguments)
@@ -435,6 +475,10 @@ impl super::SessionCoordinator {
                     returns: None,
                     found: self.found_conversation(anchor).cloned(),
                     shared_directory: false,
+                    neighbour_left,
+                    known: self
+                        .known_conversation(anchor)
+                        .map(|session| session.session_id().to_owned()),
                     others: Vec::new(),
                 })
             })
@@ -458,13 +502,6 @@ impl super::SessionCoordinator {
             probe.others = others;
         }
         probes
-    }
-
-    /// A probe of every published run. A run stands until a sample misses its process, so an Agent
-    /// that samples cannot name for a while, as while it runs more processes than one holds, still
-    /// has its conversation.
-    fn conversation_run_probes(&self) -> Vec<RunProbe> {
-        self.run_probes(|_, _| true)
     }
 
     /// The probe, among `probes`, of the run the Agent in the terminal `physical` names is.
@@ -499,10 +536,12 @@ impl super::SessionCoordinator {
     /// or with a run table entry of its published run, drops its carried reference and takes the
     /// live rule; otherwise its carried reference decides. Without one, the live rule decides, and
     /// `entries`, the process sources read for published runs before this capture, and each
-    /// published run's sampled command line answer only where no hook candidate remains. A
-    /// reference the live rule gives carries the options of its published run's sampled command
-    /// line when that run is of its provider.
-    /// Capture owns cross-Presentation deduplication in its own order.
+    /// published run's sampled command line answer only where no hook candidate remains, and so does
+    /// the conversation the line this Server started that run with opened, also for a run no sample
+    /// has settled again since the terminal was taken over. The reference a takeover found for that
+    /// very run answers last, for a provider without a process source. A reference the live rule
+    /// gives carries the options of its published run's sampled command line when that run is of its
+    /// provider. Capture owns cross-Presentation deduplication in its own order.
     pub(crate) fn checkpoint_agent_sessions(
         &mut self,
         targets: &[super::ProcessObservationTarget],
@@ -545,6 +584,11 @@ impl super::SessionCoordinator {
         let Ok(candidates) = agents.resume_candidates(&identities) else {
             return Vec::new();
         };
+        let entries: Vec<_> = entries
+            .iter()
+            .cloned()
+            .chain(self.opened_entries())
+            .collect();
         let mut live = Vec::new();
         for (presentation, terminal) in physical {
             let own: Vec<_> = candidates
@@ -552,13 +596,18 @@ impl super::SessionCoordinator {
                 .filter(|c| c.presentation == presentation)
                 .cloned()
                 .collect();
-            let run = self.published_run(&terminal).map(|run| RunAnchor {
-                pid: run.pid(),
-                created: run.created(),
-            });
+            let run = self
+                .published_run(&terminal)
+                .map(|run| (run.provider, run.anchor()));
+            if !own.is_empty() {
+                self.forget_conversation(&terminal);
+            } else if let Some((_, run)) = run {
+                self.know_stored_conversation(&terminal, run, &entries);
+            }
             let named = !own.is_empty()
                 || entries.iter().any(|entry| {
-                    entry.kind == ProcessSourceKind::RunTable && Some(entry.anchor) == run
+                    entry.kind == ProcessSourceKind::RunTable
+                        && run.is_some_and(|(_, run)| run == entry.anchor)
                 });
             let session = match self.capture_carried_agent_session(&terminal, named) {
                 Some(decided) => decided,
@@ -576,10 +625,21 @@ impl super::SessionCoordinator {
                         evidence,
                         &self.process_identity(&terminal),
                         run,
-                        entries,
+                        &entries,
                         command_line,
                     )
                     .map(|session| carry_options(session, self.published_command_line(&terminal)))
+                    .or_else(|| {
+                        self.unsettled_opened_conversation(&terminal)
+                            .filter(|_| own.is_empty())
+                    })
+                    // Only a hook tells the conversation of such an Agent, and it tells a Server
+                    // that took the terminal over nothing before its next report.
+                    .or_else(|| {
+                        self.known_conversation(run?.1)
+                            .filter(|session| !process_sources::reads(session.provider()))
+                            .cloned()
+                    })
                 }
             };
             if let Some(session) = session {
@@ -696,6 +756,8 @@ impl super::SessionCoordinator {
             self.carried_agent_sessions.remove(&key);
         }
         self.drop_agent_return(target);
+        // No line opened it there.
+        self.opened_conversations.remove(&key);
         if let Some(workbench) = self.workbench.as_mut() {
             workbench.return_pending_agent_session(presentation, session);
         }

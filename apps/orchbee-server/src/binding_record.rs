@@ -12,7 +12,8 @@
 //! whose image an updater renamed while that process reads with the same command line. An `agents`
 //! member this build cannot use reads as none. The remote ports forwarded to this computer ride
 //! there under `forwards` the same way, each with the machine, its port and the port here, and the
-//! starts of Agents by other Agents under `starts`.
+//! starts of Agents by other Agents under `starts`, and the runs in a conversation that a line of the
+//! Server's own opened under `conversations`.
 
 use std::{
     collections::BTreeSet,
@@ -34,7 +35,9 @@ use orchbee_workbench_protocol::{
 };
 use serde::{Deserialize, Serialize};
 
+mod conversations;
 mod starts;
+pub(crate) use conversations::RecordedConversation;
 pub(crate) use starts::{RecordedRun, RecordedStart};
 
 const VERSION: u8 = 1;
@@ -71,6 +74,9 @@ pub(crate) struct BindingRecord {
     pub(crate) forwards: Vec<PortForward>,
     /// The starts of Agents by other Agents, kept in `extensions` under `starts`.
     pub(crate) starts: Vec<RecordedStart>,
+    /// The runs in a conversation a line of the Server's own opened, kept in `extensions` under
+    /// `conversations`.
+    pub(crate) conversations: Vec<RecordedConversation>,
     /// Members a later release added, kept unread and written back unchanged.
     pub(crate) extensions: serde_json::Map<String, serde_json::Value>,
 }
@@ -244,6 +250,8 @@ pub(crate) struct Capture {
     pub(crate) forwards: Vec<PortForward>,
     /// The starts of Agents by other Agents.
     pub(crate) starts: Vec<RecordedStart>,
+    /// The runs in a conversation a line of the Server's own opened.
+    pub(crate) conversations: Vec<RecordedConversation>,
 }
 
 impl Capture {
@@ -289,6 +297,7 @@ impl BindingRecord {
             agents,
             forwards,
             starts,
+            conversations,
         } = capture;
         let known: Vec<HostEpoch> = hosts.iter().filter_map(|host| host.epoch).collect();
         let mut others = terminals
@@ -339,6 +348,7 @@ impl BindingRecord {
                 agents,
                 forwards,
                 starts,
+                conversations,
                 extensions,
             },
             mixed,
@@ -367,9 +377,9 @@ impl BindingRecord {
         self.next_identity.checked_add(ADOPTION_IDENTITY_MARGIN)
     }
 
-    /// The same record without the explicit programs the terminals launched, the Agent recognitions
-    /// and the starts of Agents by other Agents, which are the only large members; a record over the
-    /// bound is written this way.
+    /// The same record without the explicit programs the terminals launched, the Agent recognitions,
+    /// the starts of Agents by other Agents and the runs in a conversation a line opened, which are
+    /// the only large members; a record over the bound is written this way.
     pub(crate) fn without_large_members(&self) -> Self {
         let mut record = self.clone();
         let nodes = record.nodes.iter_mut().flat_map(|node| &mut node.terminals);
@@ -378,6 +388,7 @@ impl BindingRecord {
         }
         record.agents.clear();
         record.starts.clear();
+        record.conversations.clear();
         record
     }
 }
@@ -598,6 +609,9 @@ impl From<&BindingRecord> for Stored {
         if let Some(starts) = starts::store(&record.starts) {
             extensions.insert(starts::STARTS.to_owned(), starts);
         }
+        if let Some(conversations) = conversations::store(&record.conversations) {
+            extensions.insert(conversations::CONVERSATIONS.to_owned(), conversations);
+        }
         Self {
             version: VERSION,
             extensions,
@@ -762,6 +776,7 @@ impl Stored {
         let agents = self.extensions.remove(AGENTS);
         let forwards = self.extensions.remove(FORWARDS);
         let starts = self.extensions.remove(starts::STARTS);
+        let conversations = self.extensions.remove(conversations::CONVERSATIONS);
         if self.version != VERSION
             || self.hosts.len() > MAXIMUM_HOSTS
             || self.terminals.len() > MAXIMUM_TERMINALS
@@ -808,6 +823,9 @@ impl Stored {
             agents: agents.and_then(admit_agents).unwrap_or_default(),
             forwards: forwards.and_then(admit_forwards).unwrap_or_default(),
             starts: starts.and_then(starts::admit).unwrap_or_default(),
+            conversations: conversations
+                .and_then(conversations::admit)
+                .unwrap_or_default(),
             extensions: self.extensions,
         })?;
         record.nodes = nodes

@@ -152,6 +152,8 @@ fn an_antigravity_run_is_where_its_lock_says_else_where_it_was_found() {
             returns: None,
             found: found.cloned(),
             shared_directory: false,
+            neighbour_left: None,
+            known: None,
             others: Vec::new(),
         };
         stand(&probe, held, taken)

@@ -1,9 +1,12 @@
 //! The session stores of Agents that keep no run table: a run's session is the one session the store
 //! holds for the run's directory that was written since the run started. Several such sessions, or
 //! none, give nothing; so does a directory another published run of the same provider shares, which
-//! the caller withholds. Only sessions a run adds or rewrites count: a store layout that files new
-//! sessions under per-directory folders is read through the folders written since the run started,
-//! so a session reopened from an older folder inside the Agent is not seen.
+//! the caller withholds. Where such a run was there and left, only what it cannot have left behind
+//! counts: a thread Codex still holds open for a run, and in the other stores what was written since.
+//! OpenCode's one file for all its runs tells no writer, so nothing of it is left out. Only sessions
+//! a run adds or rewrites count: a store layout that files new sessions under per-directory folders
+//! is read through the folders written since the run started, so a session reopened from an older
+//! folder inside the Agent is not seen.
 //!
 //! - Codex: `~/.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`, whose first line is the
 //!   `session_meta` of a user thread with its `id` and `cwd`. A thread Codex holds open since counts
@@ -45,17 +48,22 @@ pub(super) fn reads(provider: AgentResumeProvider) -> bool {
     )
 }
 
-/// The sole session of `provider`'s store in `directory` written since `started`, Unix
-/// milliseconds.
+/// The sole session of `provider`'s store in `directory` that a run which started at `started` may
+/// have written, beside which another run of that provider was there until `left`; both Unix
+/// milliseconds. A folder counts by `started`, since a file in it that goes on leaves the folder's
+/// own time as it was.
 pub(super) fn read(
     home: &Path,
     provider: AgentResumeProvider,
     directory: &str,
     started: u64,
+    left: Option<u64>,
 ) -> Option<RetainedAgentSession> {
     use AgentResumeProvider as P;
+    // Just past the second by which times compare loosely.
+    let written = left.map_or(started, |left| started.max(left.saturating_add(1_001)));
     let found = match provider {
-        P::Codex => super::codex::stored_sessions(home, directory, started)
+        P::Codex => super::codex::stored_sessions(home, directory, started, left)
             .iter()
             .filter_map(|id| session(provider, id))
             .collect(),
@@ -64,34 +72,40 @@ pub(super) fn read(
             provider,
             directory,
             started,
+            written,
         ),
         P::Omp => headed(
             &home.join(".omp").join("agent").join("sessions"),
             provider,
             directory,
             started,
+            written,
         ),
         P::Droid => headed(
             &home.join(".factory").join("sessions"),
             provider,
             directory,
             started,
+            written,
         ),
-        P::QoderCli => qoder(home, directory, started),
-        P::Kimi => kimi(home, directory, started),
-        P::Gemini => gemini(home, directory, started),
-        P::Antigravity => return antigravity(home, directory, started),
+        P::QoderCli => qoder(home, directory, started, written),
+        P::Kimi => kimi(home, directory, started, written),
+        P::Gemini => gemini(home, directory, written),
+        P::Antigravity => return antigravity(home, directory, written),
+        // Every OpenCode of the account writes the one file, so its time tells nothing of who wrote
+        // the tab of this directory.
         P::OpenCode => return opencode(home, directory, started),
         _ => return None,
     };
     sole(found)
 }
 
-/// The JSON Lines session files under `root`'s per-directory folders written since `started`.
-fn folder_files(root: &Path, started: u64) -> Vec<PathBuf> {
+/// The JSON Lines session files written since `written` under `root`'s per-directory folders that
+/// gained one since `started`.
+fn folder_files(root: &Path, started: u64, written: u64) -> Vec<PathBuf> {
     directories_since(root, started)
         .into_iter()
-        .flat_map(|(_, folder)| files_since(&folder, ".jsonl", started))
+        .flat_map(|(_, folder)| files_since(&folder, ".jsonl", written))
         .collect()
 }
 
@@ -102,8 +116,9 @@ fn headed(
     provider: AgentResumeProvider,
     directory: &str,
     started: u64,
+    written: u64,
 ) -> Vec<RetainedAgentSession> {
-    folder_files(root, started)
+    folder_files(root, started, written)
         .iter()
         .filter_map(|path| {
             let header = leading_lines(path, 2)
@@ -134,10 +149,10 @@ pub(crate) fn qoder_program(id: &str) -> &'static str {
         .map_or(QODER_EDITIONS[0].1, |(_, program)| program)
 }
 
-fn qoder(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
+fn qoder(home: &Path, directory: &str, started: u64, written: u64) -> Vec<RetainedAgentSession> {
     QODER_EDITIONS
         .into_iter()
-        .flat_map(|(folder, _)| folder_files(&home.join(folder).join("projects"), started))
+        .flat_map(|(folder, _)| folder_files(&home.join(folder).join("projects"), started, written))
         .collect::<Vec<_>>()
         .iter()
         .filter_map(|path| {
@@ -150,14 +165,14 @@ fn qoder(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession
         .collect()
 }
 
-fn kimi(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
+fn kimi(home: &Path, directory: &str, started: u64, written: u64) -> Vec<RetainedAgentSession> {
     directories_since(&home.join(".kimi-code").join("sessions"), started)
         .into_iter()
         .flat_map(|(_, folder)| super::listed(&folder))
         .filter(|(name, _, metadata)| metadata.is_dir() && name.starts_with("session_"))
         .filter_map(|(name, folder, _)| {
             let path = folder.join("state.json");
-            if !written_since(&path, started) {
+            if !written_since(&path, written) {
                 return None;
             }
             let state: serde_json::Value = json_file(&path)?;
@@ -168,7 +183,7 @@ fn kimi(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession>
         .collect()
 }
 
-fn gemini(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
+fn gemini(home: &Path, directory: &str, since: u64) -> Vec<RetainedAgentSession> {
     let root = home.join(".gemini");
     let Some(projects) = json_file::<serde_json::Value>(&root.join("projects.json")) else {
         return Vec::new();
@@ -194,7 +209,7 @@ fn gemini(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSessio
         .filter(|(name, _, metadata)| {
             metadata.is_file()
                 && name.starts_with("session-")
-                && super::modified(metadata).is_some_and(|written| super::since(written, started))
+                && super::modified(metadata).is_some_and(|written| super::since(written, since))
         })
         .filter_map(|(_, path, _)| {
             let line = leading_lines(&path, 1).into_iter().next()?;
@@ -205,7 +220,7 @@ fn gemini(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSessio
         .collect()
 }
 
-fn antigravity(home: &Path, directory: &str, started: u64) -> Option<RetainedAgentSession> {
+fn antigravity(home: &Path, directory: &str, since: u64) -> Option<RetainedAgentSession> {
     let root = home.join(".gemini").join("antigravity-cli");
     let last: serde_json::Value = json_file(&root.join("cache").join("last_conversations.json"))?;
     let id = sole_text(
@@ -215,7 +230,7 @@ fn antigravity(home: &Path, directory: &str, started: u64) -> Option<RetainedAge
             .filter_map(|(_, id)| id.as_str()),
     )?;
     let reference = session(AgentResumeProvider::Antigravity, id)?;
-    written_since(&root.join("presence").join(format!("{id}.lock")), started).then_some(reference)
+    written_since(&root.join("presence").join(format!("{id}.lock")), since).then_some(reference)
 }
 
 fn opencode(home: &Path, directory: &str, started: u64) -> Option<RetainedAgentSession> {

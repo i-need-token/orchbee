@@ -278,9 +278,10 @@ impl LocalTerminalService {
 
     /// Hands a settled creation's Agent start to the thread as one candidate for the terminal it
     /// started, and its first message to the holder, which this thread steps too; an earlier
-    /// conversation it opens shows from then on, as one its Agent comes back to. The caller holds
-    /// the registry and coordinator locks the creation settled under, so notes about that terminal
-    /// start before any Client input can reach it.
+    /// conversation it opens shows from then on, as one its Agent comes back to, and any its command
+    /// names is kept for the run that command starts. The caller holds the registry and coordinator
+    /// locks the creation settled under, so notes about that terminal start before any Client input
+    /// can reach it.
     pub(in crate::local_terminal_service) fn deliver_agent_start(
         &self,
         coordinator: &mut SessionCoordinator,
@@ -302,6 +303,9 @@ impl LocalTerminalService {
         }
         if let Some(conversation) = launch.conversation() {
             coordinator.expect_agent_return(&target, conversation);
+        }
+        if let Some(session) = launch.opens() {
+            coordinator.open_conversation(&target, session, None);
         }
         let now = Instant::now();
         let candidate = Candidate {
@@ -403,7 +407,16 @@ impl LocalTerminalService {
                 // a typed start's own.
                 let command = if created {
                     let marked = facts.marks.and_then(|marks| marks.command);
-                    candidate.command = candidate.command.or(marked.map(|marked| marked.id));
+                    if let (None, Some(marked)) = (candidate.command, marked) {
+                        candidate.command = Some(marked.id);
+                        // While nobody has typed there, its shell can have marked no other command
+                        // than the start's own.
+                        if signals.input(candidate.target.target).is_none()
+                            && let Ok(mut coordinator) = self.coordinator.lock()
+                        {
+                            coordinator.mark_opening_line(&candidate.target, marked.id);
+                        }
+                    }
                     start_command(&facts, candidate.command)
                 } else {
                     StartCommand::Untold
@@ -554,6 +567,10 @@ impl LocalTerminalService {
                 // pending for this terminal.
                 self.note_client_input(*sent);
                 self.note_interface_input(*sent);
+                let marked = token.as_deref().and_then(prompt_line::marked_id);
+                if let (Some(session), Some(marked)) = (candidate.launch.opens(), marked) {
+                    coordinator.open_conversation(&candidate.target, session, Some(marked));
+                }
             }
             admission == Admission::Admitted
         });
