@@ -1,7 +1,7 @@
 //! A retained child on Linux starts through [`crate::retained_spawn_linux`], so it receives only
 //! its standard streams, whatever descriptors this process inherited.
 use std::{
-    ffi::{OsStr, OsString},
+    ffi::OsStr,
     fs::File,
     io::{self, PipeWriter, Write as _},
     os::fd::AsFd,
@@ -18,9 +18,8 @@ pub(super) struct Process {
 }
 
 impl Process {
-    /// Starts `executable`, an absolute path, in `/` with null standard streams and this process's
-    /// environment without either spelling of the relaunch protocol's variable, `path` replacing
-    /// `PATH` when given.
+    /// Starts `executable`, an absolute path, in `/` with null standard streams and the environment
+    /// [`super::environment`] takes from this process's, `path` replacing `PATH` when given.
     pub(super) fn spawn(
         executable: &Path,
         arguments: &[&OsStr],
@@ -60,13 +59,7 @@ impl Process {
         gated: bool,
         group: bool,
     ) -> io::Result<Self> {
-        let relaunch = crate::RELAUNCH_PROTOCOL_VARIABLE;
-        let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
-            .filter(|(name, _)| !relaunch.is(name) && (path.is_none() || name != "PATH"))
-            .collect();
-        if let Some(path) = path {
-            environment.push(("PATH".into(), path.to_owned()));
-        }
+        let environment = super::environment::for_child(std::env::vars_os(), path);
         let null = File::options().read(true).write(true).open("/dev/null")?;
         let (input, gate) = if gated {
             let (reader, writer) = io::pipe()?;

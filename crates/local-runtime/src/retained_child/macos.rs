@@ -1,12 +1,6 @@
 //! A retained child on macOS starts through the reviewed `posix_spawn` adapter, so it receives only
 //! its standard streams however many threads of this process are creating descriptors meanwhile.
-use std::{
-    ffi::{OsStr, OsString},
-    io,
-    os::unix::process::ExitStatusExt,
-    path::Path,
-    process::ExitStatus,
-};
+use std::{ffi::OsStr, io, os::unix::process::ExitStatusExt, path::Path, process::ExitStatus};
 
 /// One spawned child, reaped at most once; its status, once read, answers every later wait.
 pub(super) struct Process {
@@ -15,9 +9,8 @@ pub(super) struct Process {
 }
 
 impl Process {
-    /// Starts `executable`, an absolute path, in `/` with null standard streams and this process's
-    /// environment without either spelling of the relaunch protocol's variable, `path` replacing
-    /// `PATH` when given.
+    /// Starts `executable`, an absolute path, in `/` with null standard streams and the environment
+    /// [`super::environment`] takes from this process's, `path` replacing `PATH` when given.
     pub(super) fn spawn(
         executable: &Path,
         arguments: &[&OsStr],
@@ -61,13 +54,7 @@ impl Process {
                 "a retained child's executable must be an absolute path",
             ));
         }
-        let relaunch = crate::RELAUNCH_PROTOCOL_VARIABLE;
-        let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
-            .filter(|(name, _)| !relaunch.is(name) && (path.is_none() || name != "PATH"))
-            .collect();
-        if let Some(path) = path {
-            environment.push(("PATH".into(), path.to_owned()));
-        }
+        let environment = super::environment::for_child(std::env::vars_os(), path);
         let id = crate::retained_spawn_native::spawn(
             executable,
             arguments,
