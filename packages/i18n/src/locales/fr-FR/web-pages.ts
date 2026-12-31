@@ -124,7 +124,6 @@ export const frFRWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Copier la référence',
 	'webPages.reference.copyFailed': 'Impossible de copier la référence',
 	'webPages.reference.copyOnly': 'Copier la référence uniquement',
-	'webPages.reference.element': '{role}{named, select, true { « {name} »} other {}} ({path})',
 	'webPages.reference.notTaken':
 		'{agent} ne peut pas recevoir de texte pour le moment, la référence n’a donc pas été envoyée.',
 	'webPages.reference.send': 'Envoyer la référence',

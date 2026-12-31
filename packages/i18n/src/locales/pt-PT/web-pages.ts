@@ -123,7 +123,6 @@ export const ptPTWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Copiar referência',
 	'webPages.reference.copyFailed': 'Não foi possível copiar a referência',
 	'webPages.reference.copyOnly': 'Apenas copiar a referência',
-	'webPages.reference.element': '{role}{named, select, true { «{name}»} other {}} ({path})',
 	'webPages.reference.notTaken':
 		'O {agent} não pode receber texto neste momento, por isso a referência não foi enviada.',
 	'webPages.reference.send': 'Enviar referência',

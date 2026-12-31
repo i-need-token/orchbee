@@ -123,7 +123,6 @@ export const deDEWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Verweis kopieren',
 	'webPages.reference.copyFailed': 'Der Verweis konnte nicht kopiert werden',
 	'webPages.reference.copyOnly': 'Nur Verweis kopieren',
-	'webPages.reference.element': '{role}{named, select, true { „{name}“} other {}} ({path})',
 	'webPages.reference.notTaken':
 		'{agent} kann gerade keinen Text annehmen, daher wurde der Verweis nicht gesendet.',
 	'webPages.reference.send': 'Verweis senden',
