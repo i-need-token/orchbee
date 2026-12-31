@@ -38,4 +38,5 @@ export type { AgentConversationViewProps } from './components/agent-conversation
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';
 export { agentName } from './components/agent-conversation-view/utils/agentName';
+export { resetTime } from './components/agent-conversation-view/utils/resetTime';
 export { AGENT_OWN_SETTING } from './components/agent-conversation-view/utils/control-names';

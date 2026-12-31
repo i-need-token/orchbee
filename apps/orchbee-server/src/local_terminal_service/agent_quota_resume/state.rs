@@ -1,22 +1,37 @@
 //! A notice has one wall-clock deadline and one Host input floor. A resize
 //! changes the frame used for a send while preserving both of those facts.
 //!
+//! A turn that works ends a notice, and so does another limit in its place or another Codex.
+//! Nothing else does, above all no empty composer under something else: `/new`, `/resume`, `/model`
+//! and a resize all show one, and the same notice can stand there again after each. One that ended
+//! by mistake would come back as a new one that nobody called off; one that is kept too long is
+//! only hidden, and nothing is typed or told of it until it is back. A scrolled transcript does not
+//! say whose it is, so it is the notice's only where the last screen before it showed the notice.
+//!
+//! A person's no outlasts the notice: it counts for that reset in this terminal, whichever
+//! conversation, turn or Codex there stops at a limit that ends then, until they ask again. Two
+//! conversations that stand at one limit look alike here, so they share one notice: what was called
+//! off in one is off in both, and what is due goes into the one on the screen, whose line says so.
+//!
 //! While nobody has acted since the floor, the prompt and its Enter go in as one input. Someone
 //! who only looked, clicked or scrolled has not gone on, so after that the rows from the notice to
 //! the composer decide: the prompt goes in alone while they stand, and its Enter follows once the
 //! composer shows it. The prompt is typed at most once.
 use std::{
-    num::{NonZeroU32, NonZeroU64},
+    num::NonZeroU32,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use orchbee_capability_node_protocol::{HostTerminalIdentity, SendScreenGate};
 use orchbee_local_runtime::LocalTime;
 use orchbee_terminal_protocol::{SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRoute};
+use orchbee_workbench_protocol::{
+    MAXIMUM_QUOTA_RESUME_SHOWN_PROMPT_BYTES, QuotaResumePhase, QuotaResumeStop, QuotaResumeView,
+};
 
 use crate::session_coordinator::HostAgentRun;
 
-use super::codex::{Input, RetryTime, Rows, Unread};
+use super::codex::{Input, Reset, RetryTime, Rows, Unread};
 
 const RETRY_WINDOW_MILLISECONDS: u64 = 5 * 60_000;
 const RETRY_INTERVAL: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISECONDS);
@@ -29,6 +44,24 @@ const ENTER_DELAY: Duration = Duration::from_millis(500);
 /// person wrote is submitted or a transcript they scrolled is taken back to its end, 30 seconds in
 /// all: they may be writing or reading, with a pause to think.
 const LEFT_ALONE: Duration = Duration::from_millis(30_000 - SCREEN_GATE_QUIET_MILLISECONDS);
+
+/// How long the screens have to agree before Clients are told that a notice names no time, or are
+/// told nothing more of one that is not shown, so that a screen still being drawn or a list that
+/// opens while a person types changes nothing.
+const SETTLED: Duration = Duration::from_secs(3);
+
+/// How far apart two notices of one reset can be. Codex prints the minute, and the service can name
+/// another second each time.
+const SAME_RESET_MILLISECONDS: u64 = 2 * 60_000;
+/// The most ended notices that are remembered in one terminal.
+const MAXIMUM_PAST: usize = 64;
+
+/// The person's saved settings.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Saved {
+    pub(super) enabled: bool,
+    pub(super) prompt: String,
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Screen {
@@ -156,6 +189,8 @@ pub(super) enum Arming {
     NoDeadline,
     /// The time zone of the machine it was printed on could not be read. A later sample may.
     NoTimeZone,
+    /// A person called off the resume after that reset before.
+    CalledOff,
 }
 
 pub(super) struct Run {
@@ -169,6 +204,19 @@ pub(super) struct Run {
     gates_rows: bool,
     /// Since when the screens have shown a notice they cannot use, and whether that is recorded.
     unread: Option<(Instant, bool)>,
+    /// Names the notice that has stood for a while without a time that can be read.
+    timeless: Option<u64>,
+    /// The notices that ended in this terminal, the latest last.
+    past: Vec<Past>,
+    /// The last screen that was no scrolled transcript showed the notice, with or without a time.
+    here: bool,
+    /// Clients are told nothing: the Agent is not in the terminal now, or its screens have hidden
+    /// the notice for a while.
+    away: bool,
+    /// Since when no sample has shown what Clients are told of.
+    hidden: Option<Instant>,
+    /// The last name given to a notice.
+    named: u64,
 }
 
 enum Phase {
@@ -176,13 +224,79 @@ enum Phase {
     Notice(Notice),
 }
 
+/// What is remembered of a notice that ended.
+struct Past {
+    id: u64,
+    /// None for one that named no time.
+    retry: Option<RetryTime>,
+    at: Option<u64>,
+    choice: Option<bool>,
+}
+
 struct Notice {
+    /// Names the notice to Clients.
+    id: u64,
     retry: RetryTime,
-    generation: NonZeroU64,
+    /// The clear composer seen since, which another notice can have followed.
+    since: Option<Origin>,
+    due: Due,
+    /// Whether a person asked for the resume or called it off, for this notice alone.
+    choice: Option<bool>,
+    /// The composer last held text other than the typed prompt.
+    draft: bool,
     wait: Option<Wait>,
+    /// How the last wait ended.
+    end: Option<End>,
     /// Its origin and the revision that first showed it, until the time zone of its machine can be
     /// read.
-    unzoned: Option<(Origin, u64)>,
+    unzoned: Option<(Option<Origin>, u64)>,
+}
+
+/// When a notice comes due, as Clients show it.
+#[derive(Clone, Copy)]
+enum Due {
+    /// Its origin was seen, so it is answered by itself while the switch is on.
+    At(u64),
+    /// It may be an old one, so only a person's word has it answered.
+    Unseen(u64),
+    /// Its time had passed when a person's own step showed it, as `codex resume` does, so there is
+    /// nothing to wait for.
+    Passed,
+    Unknown(QuotaResumeStop),
+}
+
+impl Due {
+    /// When it can be answered, by itself or at a person's word.
+    const fn at(self) -> Option<u64> {
+        match self {
+            Self::At(at) | Self::Unseen(at) => Some(at),
+            Self::Passed | Self::Unknown(_) => None,
+        }
+    }
+
+    /// Of a notice that came with `origin` and got `wait`, on the clock `there` of its machine.
+    fn of(
+        retry: RetryTime,
+        origin: Option<Origin>,
+        wait: Option<&Wait>,
+        there: Option<LocalTime>,
+        now: u64,
+    ) -> Self {
+        if let Some(wait) = wait {
+            return Self::At(wait.deadline);
+        }
+        let Some(there) = there else {
+            return Self::Unknown(QuotaResumeStop::NoTimeZone);
+        };
+        match retry.reset(there, now) {
+            Reset::At(at) => Self::Unseen(at),
+            // As after a Session restart, whose person may still count on the resume.
+            Reset::Passed if origin.is_none() => Self::Unseen(now),
+            Reset::Passed => Self::Passed,
+            Reset::TooFar => Self::Unknown(QuotaResumeStop::TooFar),
+            Reset::ClockChange => Self::Unknown(QuotaResumeStop::ClockChange),
+        }
+    }
 }
 
 /// Where the current notice can have originated. A birth after the observer
@@ -240,21 +354,109 @@ impl Origin {
             Self::Clear(at) => (at, revision),
             Self::Working { at, revision } => (at, revision),
         };
-        Some(Wait {
-            deadline: retry.deadline(there, now, observed_at)?,
+        Some(Wait::new(
+            retry.deadline(there, now, observed_at)?,
             first_revision,
-            fresh: matches!(self, Self::Working { .. }),
+            matches!(self, Self::Working { .. }),
+        ))
+    }
+}
+
+impl Notice {
+    /// The prompt was typed, or may have been, and waits for its Enter.
+    fn typed(&self) -> bool {
+        (self.wait.as_ref()).is_some_and(|wait| matches!(wait.prompt, Prompt::Typed { .. }))
+    }
+
+    /// Whether the notice is answered, given whether the switch is on.
+    fn wanted(&self, enabled: impl FnOnce() -> bool) -> bool {
+        self.choice.unwrap_or_else(enabled)
+    }
+
+    fn phase(&self, enabled: bool) -> Option<(QuotaResumePhase, Option<QuotaResumeStop>)> {
+        let stopped = |stop| Some((QuotaResumePhase::Stopped, Some(stop)));
+        match self.end {
+            // Codex goes on, and its next screen retires the notice.
+            Some(End::Queued) => return None,
+            // Whoever called it off may have done so while the keys were on their way.
+            Some(End::Unknown) => return stopped(QuotaResumeStop::Unconfirmed),
+            _ if self.choice == Some(false) => return Some((QuotaResumePhase::CalledOff, None)),
+            _ => {}
+        }
+        match (self.due, &self.wait, self.end) {
+            (Due::Unknown(stop), ..) if enabled => stopped(stop),
+            // Without the switch nothing was to come of it, so there is nothing to say.
+            (Due::Passed | Due::Unknown(_), ..) => None,
+            (Due::At(_) | Due::Unseen(_), Some(wait), _) if self.wanted(|| enabled) => {
+                let held = wait.window.is_some() && wait.reason == Some(Reason::PersonRecent);
+                let phase = if held {
+                    QuotaResumePhase::Held
+                } else {
+                    QuotaResumePhase::Waiting
+                };
+                Some((phase, None))
+            }
+            (Due::Unseen(_), None, None) => {
+                let phase = if enabled {
+                    QuotaResumePhase::Stopped
+                } else {
+                    QuotaResumePhase::Offered
+                };
+                Some((phase, Some(QuotaResumeStop::MayBeOld)))
+            }
+            (Due::At(_) | Due::Unseen(_), None, Some(end)) if !end.switched_off() => {
+                stopped(end.stop())
+            }
+            (Due::At(_) | Due::Unseen(_), ..) => Some((QuotaResumePhase::Offered, None)),
+        }
+    }
+}
+
+impl End {
+    /// The delivery window closed while the switch was off.
+    fn switched_off(self) -> bool {
+        self == Self::Expired(Some(Reason::Off))
+    }
+
+    /// What Clients say about a notice that was not answered.
+    const fn stop(self) -> QuotaResumeStop {
+        match self {
+            Self::Queued | Self::Unknown => QuotaResumeStop::Unconfirmed,
+            Self::Unsubmitted(_) => QuotaResumeStop::NotSent,
+            Self::Refused(reason) | Self::Expired(Some(reason)) => match reason {
+                Reason::Unsupported => QuotaResumeStop::HostTooOld,
+                Reason::PersonRecent => QuotaResumeStop::PersonBusy,
+                Reason::PersonInput => QuotaResumeStop::PersonInput,
+                Reason::PromptRemoved => QuotaResumeStop::PromptRemoved,
+                Reason::ScrolledAway => QuotaResumeStop::ScrolledAway,
+                Reason::Off
+                | Reason::Unavailable
+                | Reason::Rejected
+                | Reason::AgentGone
+                | Reason::ScreenChanged
+                | Reason::InputPending
+                | Reason::AlreadyTyped => QuotaResumeStop::NotReady,
+            },
+            Self::Expired(None) => QuotaResumeStop::NotReady,
+        }
+    }
+}
+
+impl Wait {
+    const fn new(deadline: u64, first_revision: u64, fresh: bool) -> Self {
+        Self {
+            deadline,
+            first_revision,
+            fresh,
             window: None,
             retry_after: None,
             attempts: 0,
             reason: None,
             prompt: Prompt::Whole,
             returned: false,
-        })
+        }
     }
-}
 
-impl Wait {
     /// Whether the delivery window has closed. It opens at the first screen after the deadline that
     /// shows the notice or a scrolled transcript.
     fn closed(&mut self, now: u64) -> bool {
@@ -285,7 +487,59 @@ impl Run {
             phase: Phase::BeforeNotice(born_while_observed.map(Origin::Born)),
             gates_rows: true,
             unread: None,
+            timeless: None,
+            past: Vec::new(),
+            here: false,
+            away: false,
+            hidden: None,
+            named: 0,
         }
+    }
+
+    /// Another Codex is in the terminal, as after `codex resume`, or another Host has it. It starts
+    /// anew, but for what is remembered of the notices here.
+    pub(super) fn follow(
+        &mut self,
+        identity: HostTerminalIdentity,
+        agent: HostAgentRun,
+        born_while_observed: Option<u64>,
+    ) {
+        self.replace(Phase::BeforeNotice(None));
+        *self = Self {
+            past: std::mem::take(&mut self.past),
+            named: self.named,
+            ..Self::new(identity, agent, born_while_observed)
+        };
+    }
+
+    /// Ends the notice there is, and remembers it.
+    fn replace(&mut self, next: Phase) {
+        let past = match std::mem::replace(&mut self.phase, next) {
+            Phase::Notice(notice) => Some(Past {
+                id: notice.id,
+                retry: Some(notice.retry),
+                at: notice.due.at(),
+                choice: notice.choice,
+            }),
+            Phase::BeforeNotice(_) => self.timeless.take().map(|id| Past {
+                id,
+                retry: None,
+                at: None,
+                choice: None,
+            }),
+        };
+        let Some(mut past) = past else {
+            return;
+        };
+        // It can have been here before, and have come back when its time could not be told.
+        if let Some(earlier) = self.past.iter().position(|earlier| earlier.id == past.id) {
+            let earlier = self.past.remove(earlier);
+            past.at = past.at.or(earlier.at);
+            past.choice = past.choice.or(earlier.choice);
+        } else if self.past.len() == MAXIMUM_PAST {
+            self.past.remove(0);
+        }
+        self.past.push(past);
     }
 
     /// Takes note of a sample of the terminal, whatever it showed. After a gap as long as the
@@ -303,87 +557,235 @@ impl Run {
         }
     }
 
+    /// A sample saw no Agent in the terminal, or another one.
+    pub(super) const fn leave(&mut self) {
+        self.away = true;
+    }
+
+    /// What a person asked of the notice `id`: to have it answered, at once where its time has
+    /// come, or not. False when that notice is gone or cannot be answered.
+    pub(super) fn choose(&mut self, id: u64, resume: bool) -> bool {
+        let Phase::Notice(notice) = &mut self.phase else {
+            return false;
+        };
+        let Some(at) = notice.due.at() else {
+            return false;
+        };
+        if self.away || notice.id != id || notice.end == Some(End::Queued) {
+            return false;
+        }
+        if resume && !(notice.choice == Some(true) && notice.wait.is_some()) {
+            // They see the notice and vouch for it, and what they did before that is no answer.
+            let floor = self.last_revision.unwrap_or_default();
+            notice.wait = Some(Wait::new(at, floor, true));
+            notice.end = None;
+        }
+        notice.choice = Some(resume);
+        true
+    }
+
+    /// Whether the notice that an attempt was made for is still to be answered.
+    pub(super) fn admits(&self, id: u64, enabled: bool) -> bool {
+        matches!(&self.phase, Phase::Notice(notice)
+            if notice.id == id && notice.wait.is_some() && notice.wanted(|| enabled))
+    }
+
+    /// Whether `screen` shows a notice that has yet to be read on the clock of its machine.
+    pub(super) fn wants_local_time(&self, screen: Screen) -> bool {
+        matches!(screen, Screen::Quota { retry, .. }
+            if !matches!(&self.phase, Phase::Notice(notice)
+                if notice.retry == retry && notice.unzoned.is_none()))
+    }
+
+    /// The name of the notice on the screen.
+    pub(super) const fn notice(&self) -> Option<u64> {
+        match &self.phase {
+            Phase::Notice(notice) => Some(notice.id),
+            Phase::BeforeNotice(_) => None,
+        }
+    }
+
+    /// What Clients show about the notice on the screen.
+    pub(super) fn view(&self, saved: &Saved, now: u64) -> Option<QuotaResumeView> {
+        if self.away {
+            return None;
+        }
+        let (id, phase, stop, at, draft) = match &self.phase {
+            Phase::Notice(notice) => {
+                let (phase, stop) = notice.phase(saved.enabled)?;
+                (notice.id, phase, stop, notice.due.at(), notice.draft)
+            }
+            Phase::BeforeNotice(_) => {
+                let id = self.timeless.filter(|_| saved.enabled)?;
+                let stop = Some(QuotaResumeStop::NoTime);
+                (id, QuotaResumePhase::Stopped, stop, None, false)
+            }
+        };
+        Some(QuotaResumeView {
+            notice: id,
+            phase,
+            stop,
+            // Asking again would meet the same Host.
+            at: at.filter(|_| stop != Some(QuotaResumeStop::HostTooOld)),
+            due: at.is_some_and(|at| at <= now),
+            draft,
+            prompt: shown_prompt(&saved.prompt),
+        })
+    }
+
+    /// Takes note of whether a sample shows what Clients are told of: a notice that can be answered
+    /// there, or a transcript scrolled away from it. Nothing is typed while a picker, a shell or
+    /// another conversation hides it, so nothing is promised either until it shows again.
+    fn look(&mut self, screen: Option<Screen>, tick: Instant) {
+        self.here = match screen {
+            Some(Screen::Quota { .. }) => true,
+            // Whichever conversation was there is the one that was scrolled.
+            Some(Screen::Away(_)) => self.here,
+            Some(Screen::Unread(Unread::Time)) => matches!(self.phase, Phase::BeforeNotice(_)),
+            Some(Screen::Clear | Screen::Working | Screen::Unread(_)) | None => false,
+        };
+        if self.here {
+            self.hidden = None;
+            self.away = false;
+        } else {
+            let since = *self.hidden.get_or_insert(tick);
+            self.away |= tick.duration_since(since) >= SETTLED;
+        }
+    }
+
+    /// The name of the notice that has just come up with this time: the one it had before, where no
+    /// turn ended with it now, so that a line somebody closed stays closed. Else one that no earlier
+    /// notice of this terminal has, also none before a Session restart.
+    fn name(&mut self, retry: Option<RetryTime>, turn: bool, now: u64) -> u64 {
+        let known = (self.past.iter().rev()).find(|past| !turn && past.retry == retry);
+        if let Some(past) = known {
+            return past.id;
+        }
+        self.named = now.max(self.named + 1);
+        self.named
+    }
+
+    /// Whether the last that a person said of the reset `at`, or of this very notice where no turn
+    /// ended with it now, was no.
+    fn called_off(&self, retry: RetryTime, turn: bool, at: u64) -> bool {
+        let said = self.past.iter().rev().find_map(|past| {
+            let same = (past.at).is_some_and(|past| past.abs_diff(at) <= SAME_RESET_MILLISECONDS);
+            past.choice
+                .filter(|_| same || (!turn && past.retry == Some(retry)))
+        });
+        said == Some(false)
+    }
+
+    /// Decides what one sample asks for; no screen where it shows nothing that is known.
     pub(super) fn observe(
         &mut self,
         frame: TerminalFrameRoute,
-        screen: Screen,
+        screen: Option<Screen>,
         now: u64,
         tick: Instant,
         local_time: impl FnOnce() -> Option<LocalTime>,
         enabled: impl FnOnce() -> bool,
     ) -> Step {
-        let TerminalFrameRoute {
-            generation,
-            revision,
-            ..
-        } = frame;
+        let TerminalFrameRoute { revision, .. } = frame;
         if self.last_revision.is_some_and(|seen| revision < seen) {
             return Step::Quiet;
         }
-        let changed = self.last_revision != Some(revision);
+        self.look(screen, tick);
+        let Some(screen) = screen else {
+            return Step::Quiet;
+        };
         self.last_revision = Some(revision);
         let unread = self.unread.take();
 
         match screen {
             Screen::Clear => {
-                // A different viewport may omit the notice. A visible working
-                // turn or a positive replacement in the same view can retire it.
-                let replaces = match &self.phase {
-                    Phase::Notice(notice) => changed && notice.generation == generation,
-                    // A clear composer ends an observed turn, so the key that
-                    // submits the next turn cannot fall under this turn's floor.
-                    Phase::BeforeNotice(_) => true,
-                };
-                if replaces {
-                    self.phase = Phase::BeforeNotice(Some(Origin::Clear(now)));
-                }
+                // A clear composer ends an observed turn, so the key that submits the next turn
+                // cannot fall under this turn's floor.
+                let (Phase::BeforeNotice(origin) | Phase::Notice(Notice { since: origin, .. })) =
+                    &mut self.phase;
+                *origin = Some(Origin::Clear(now));
                 Step::Quiet
             }
             Screen::Working => {
                 // Each working screen follows every key a person typed before
                 // it, the one that submitted the turn included.
-                self.phase = Phase::BeforeNotice(Some(Origin::Working { at: now, revision }));
+                self.replace(Phase::BeforeNotice(Some(Origin::Working {
+                    at: now,
+                    revision,
+                })));
                 Step::Quiet
             }
             Screen::Quota { retry, input, rows } => {
-                let (origin, first_shown, again) = match self.phase {
-                    Phase::Notice(ref notice) if notice.retry == retry => match notice.unzoned {
-                        Some((origin, first_shown)) => (Some(origin), first_shown, true),
-                        None => {
-                            return self.deliver(frame, Some(input), Some(rows), now, tick, enabled);
-                        }
-                    },
-                    Phase::Notice(_) => (None, revision, false),
-                    Phase::BeforeNotice(origin) => (origin, revision, false),
-                };
-                let mut unzoned = None;
-                let (wait, arming) = match origin.map(|origin| (origin, local_time())) {
-                    None => (None, Arming::NoOrigin),
-                    Some((origin, None)) => {
-                        unzoned = Some((origin, first_shown));
-                        (None, Arming::NoTimeZone)
+                let (known, origin, first_shown) = match &mut self.phase {
+                    Phase::Notice(notice) if notice.retry == retry => {
+                        notice.since = None;
+                        notice.draft = input == Input::Draft && !notice.typed();
+                        let Some((origin, first_shown)) = notice.unzoned else {
+                            return self.deliver(
+                                frame,
+                                Some(input),
+                                Some(rows),
+                                now,
+                                tick,
+                                enabled,
+                            );
+                        };
+                        (true, origin, first_shown)
                     }
-                    Some((origin, Some(there))) => origin
-                        .arm(retry, there, now, first_shown)
-                        .map_or((None, Arming::NoDeadline), |wait| {
-                            let delay = wait.deadline.saturating_sub(now);
-                            (Some(wait), Arming::Armed(delay))
-                        }),
+                    Phase::Notice(notice) => {
+                        let since = notice.since;
+                        self.replace(Phase::BeforeNotice(since));
+                        (false, since, revision)
+                    }
+                    Phase::BeforeNotice(origin) => (false, *origin, revision),
                 };
-                self.phase = Phase::Notice(Notice {
-                    retry,
-                    generation,
-                    wait,
-                    unzoned,
-                });
-                if again && arming == Arming::NoTimeZone {
-                    Step::Quiet
-                } else {
-                    Step::Notice(arming)
+                let there = local_time();
+                let wait = origin
+                    .zip(there)
+                    .and_then(|(origin, there)| origin.arm(retry, there, now, first_shown));
+                let due = Due::of(retry, origin, wait.as_ref(), there, now);
+                let turn = matches!(origin, Some(Origin::Working { .. }));
+                let off = (due.at()).is_some_and(|at| self.called_off(retry, turn, at));
+                let choice = off.then_some(false);
+                let wait = wait.filter(|_| !off);
+                let arming = match (&wait, origin, there) {
+                    _ if off => Arming::CalledOff,
+                    (Some(wait), ..) => Arming::Armed(wait.deadline.saturating_sub(now)),
+                    (None, None, _) => Arming::NoOrigin,
+                    (None, Some(_), None) => Arming::NoTimeZone,
+                    (None, Some(_), Some(_)) => Arming::NoDeadline,
+                };
+                let unzoned = there.is_none().then_some((origin, first_shown));
+                if known && let Phase::Notice(notice) = &mut self.phase {
+                    // It is the notice that Clients know, whose time can be told now or still not.
+                    notice.due = due;
+                    notice.choice = choice;
+                    notice.wait = wait;
+                    notice.unzoned = unzoned;
+                    return match arming {
+                        Arming::Armed(_) | Arming::NoDeadline | Arming::CalledOff => {
+                            Step::Notice(arming)
+                        }
+                        Arming::NoOrigin | Arming::NoTimeZone => Step::Quiet,
+                    };
                 }
+                let id = self.name(Some(retry), turn, now);
+                self.replace(Phase::Notice(Notice {
+                    id,
+                    retry,
+                    since: None,
+                    due,
+                    choice,
+                    draft: input == Input::Draft,
+                    wait,
+                    end: None,
+                    unzoned,
+                }));
+                Step::Notice(arming)
             }
             // The notice was the end of the transcript before a person scrolled it.
-            Screen::Away(rows) => self.deliver(frame, None, rows, now, tick, enabled),
+            Screen::Away(rows) if self.here => self.deliver(frame, None, rows, now, tick, enabled),
+            Screen::Away(_) => Step::Quiet,
             Screen::Unread(reason) => {
                 if let Phase::Notice(Notice {
                     wait: Some(wait), ..
@@ -396,7 +798,16 @@ impl Run {
                 }
                 // The notice keeps its deadline; a later screen may be usable again.
                 let (since, recorded) = unread.unwrap_or((tick, false));
-                let due = !recorded && tick.duration_since(since) >= UNREAD_HOLD;
+                let stood = tick.duration_since(since);
+                if reason == Unread::Time
+                    && stood >= SETTLED
+                    && self.timeless.is_none()
+                    && let Phase::BeforeNotice(origin) = &self.phase
+                {
+                    let turn = matches!(origin, Some(Origin::Working { .. }));
+                    self.timeless = Some(self.name(None, turn, now));
+                }
+                let due = !recorded && stood >= UNREAD_HOLD;
                 self.unread = Some((since, recorded || due));
                 if due {
                     Step::Unread(reason)
@@ -419,7 +830,9 @@ impl Run {
         enabled: impl FnOnce() -> bool,
     ) -> Step {
         let Phase::Notice(Notice {
-            wait: Some(wait), ..
+            wait: Some(wait),
+            choice,
+            ..
         }) = &mut self.phase
         else {
             return Step::Quiet;
@@ -441,7 +854,7 @@ impl Run {
         if wait.retry_after.is_some_and(|after| tick < after) {
             return Step::Quiet;
         }
-        if !enabled() {
+        if !choice.unwrap_or_else(enabled) {
             wait.reason = Some(Reason::Off);
             return Step::Quiet;
         }
@@ -554,13 +967,23 @@ impl Run {
     /// Ends the notice's wait.
     fn end(&mut self, end: End) -> Step {
         match &mut self.phase {
-            Phase::Notice(notice) => notice
-                .wait
-                .take()
-                .map_or(Step::Quiet, |wait| Step::End(end, wait.attempts)),
+            Phase::Notice(notice) => notice.wait.take().map_or(Step::Quiet, |wait| {
+                notice.end = Some(end);
+                Step::End(end, wait.attempts)
+            }),
             Phase::BeforeNotice(_) => Step::Quiet,
         }
     }
+}
+
+/// The prompt as Clients show it, cut at its end where it is long.
+fn shown_prompt(prompt: &str) -> String {
+    const ELLIPSIS: &str = "…";
+    if prompt.len() <= MAXIMUM_QUOTA_RESUME_SHOWN_PROMPT_BYTES {
+        return prompt.to_owned();
+    }
+    let kept = prompt.floor_char_boundary(MAXIMUM_QUOTA_RESUME_SHOWN_PROMPT_BYTES - ELLIPSIS.len());
+    format!("{}{ELLIPSIS}", &prompt[..kept])
 }
 
 pub(super) fn unix_now() -> Option<u64> {

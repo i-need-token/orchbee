@@ -37,6 +37,17 @@ pub(super) struct RetryTime {
     minute: u16,
 }
 
+/// When a notice whose origin was not seen says its time is over.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Reset {
+    At(u64),
+    Passed,
+    /// Later than a resume waits for.
+    TooFar,
+    /// The clock of its machine skips that minute, or shows it twice.
+    ClockChange,
+}
+
 /// Rows of a frame, down to the one before `end`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Rows {
@@ -101,24 +112,49 @@ impl From<Rows> for Range<usize> {
 }
 
 impl RetryTime {
-    /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
-    /// Wait through that minute so the time it rounded down has passed. A time without a date means
-    /// today on that clock, so the evidence has to come from the same day there.
+    /// The deadline of a notice that came up after `observed_before`. A time without a date means
+    /// today on the clock `there`, so that evidence has to come from the same day there.
     pub(super) fn deadline(self, there: LocalTime, now: u64, observed_before: u64) -> Option<u64> {
+        if self.date.is_none() {
+            let elapsed = now.saturating_sub(observed_before);
+            if date(there, there.now.checked_sub(elapsed)?)? != date(there, there.now)? {
+                return None;
+            }
+        }
+        match self.reset(there, now) {
+            Reset::At(deadline) => Some(deadline),
+            Reset::Passed | Reset::TooFar | Reset::ClockChange => None,
+        }
+    }
+
+    /// When the time this notice names is over, whenever it came up.
+    pub(super) fn reset(self, there: LocalTime, now: u64) -> Reset {
+        if let Some(at) = self.over(there) {
+            return if at <= now {
+                Reset::Passed
+            } else if at - now <= MAX_WAIT_MS {
+                Reset::At(at)
+            } else {
+                Reset::TooFar
+            };
+        }
+        // The zone is known for some days around the present alone.
+        let day = |unix_milliseconds| self.date.zip(date(there, unix_milliseconds));
+        if day(there.now).is_some_and(|(at, today)| at < today) {
+            Reset::Passed
+        } else if day(there.now.saturating_add(MAX_WAIT_MS)).is_some_and(|(at, last)| at > last) {
+            Reset::TooFar
+        } else {
+            Reset::ClockChange
+        }
+    }
+
+    /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
+    /// Wait through that minute so the time it rounded down has passed.
+    fn over(self, there: LocalTime) -> Option<u64> {
         let (year, month, day) = match self.date {
             Some(date) => date,
-            None => {
-                let date = |unix_milliseconds| {
-                    let clock = there.clock_at(unix_milliseconds)?;
-                    Some((clock.year, clock.month, clock.day))
-                };
-                let today = date(there.now)?;
-                let elapsed = now.saturating_sub(observed_before);
-                if date(there.now.checked_sub(elapsed)?)? != today {
-                    return None;
-                }
-                today
-            }
+            None => date(there, there.now)?,
         };
         let minute = there.unix_milliseconds_at(LocalClock {
             year,
@@ -127,9 +163,14 @@ impl RetryTime {
             hour: self.hour,
             minute: self.minute,
         })?;
-        let deadline = minute.checked_add(MINUTE_MS)?;
-        (deadline > now && deadline - now <= MAX_WAIT_MS).then_some(deadline)
+        minute.checked_add(MINUTE_MS)
     }
+}
+
+/// The day the clock `there` shows at `unix_milliseconds`.
+fn date(there: LocalTime, unix_milliseconds: u64) -> Option<(u16, u16, u16)> {
+    let clock = there.clock_at(unix_milliseconds)?;
+    Some((clock.year, clock.month, clock.day))
 }
 
 pub(super) fn composer(frame: &TerminalTextFrame) -> Option<Composer> {

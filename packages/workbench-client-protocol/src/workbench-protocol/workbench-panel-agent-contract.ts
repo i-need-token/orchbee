@@ -116,6 +116,69 @@ const PresentationConfirmationRowSchema = z
 	})
 	.refine((row) => row.confirmation === null || row.binding !== null)
 	.readonly();
+/** The name of a phase or a reason that a later Server gives and this Client does not know. */
+const laterName = z
+	.string()
+	.max(64)
+	.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
+	.transform(() => 'unknown' as const);
+const quotaResumeNumber = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+/** One usage-limit notice that ends an Agent's conversation, and whether the Agent goes on by itself. */
+const QuotaResumeViewSchema = z
+	.strictObject({
+		/** Names the notice, so that a choice about it never meets a later one. */
+		notice: quotaResumeNumber,
+		phase: z.enum(['offered', 'waiting', 'held', 'called-off', 'stopped']).or(laterName),
+		/**
+		 * Why it will not go on by itself, or could not; present with `stopped`, and with an `offered`
+		 * where a person should know it before they ask.
+		 */
+		stop: z
+			.enum([
+				'may-be-old',
+				'no-time',
+				'too-far',
+				'clock-change',
+				'no-time-zone',
+				'prompt-removed',
+				'person-input',
+				'person-busy',
+				'scrolled-away',
+				'not-sent',
+				'unconfirmed',
+				'host-too-old',
+				'not-ready',
+			])
+			.or(laterName)
+			.nullable(),
+		/** When it goes on, in Unix milliseconds; null where it cannot, whatever a person asks. */
+		at: quotaResumeNumber.nullable(),
+		/** That time has come, by the Server's clock. */
+		due: z.boolean(),
+		/** The input box holds text, which is sent as it stands in place of the prompt. */
+		draft: z.boolean(),
+		/** The prompt, one line shortened with an ellipsis. */
+		prompt: z
+			.string()
+			.refine(
+				(v) => v.length > 0 && !/\p{Cc}/u.test(v) && new TextEncoder().encode(v).length <= 256,
+			),
+	})
+	.refine((view) => {
+		if (view.phase === 'unknown') return true;
+		if (view.phase === 'stopped') return view.stop !== null;
+		return view.at !== null && (view.phase === 'offered' || view.stop === null);
+	})
+	.readonly();
+/** One requested Presentation; a resume needs the Presentation's binding. */
+const PresentationQuotaResumeRowSchema = z
+	.strictObject({
+		presentationId: TerminalPresentationIdSchema,
+		binding: WorkbenchPresentationBindingSchema.nullable(),
+		resume: QuotaResumeViewSchema.nullable(),
+	})
+	.refine((row) => row.resume === null || row.binding !== null)
+	.readonly();
 const conversationPath = z
 	.string()
 	.refine(
@@ -1140,6 +1203,25 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z
 		.strictObject({
+			kind: z.literal('quota-resumes'),
+			presentationIds: z
+				.array(TerminalPresentationIdSchema)
+				.max(64)
+				.refine((ids) => new Set(ids).size === ids.length)
+				.readonly(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resume-choose'),
+			presentationId: TerminalPresentationIdSchema,
+			expectedBinding: WorkbenchPresentationBindingSchema,
+			notice: quotaResumeNumber,
+			resume: z.boolean(),
+		})
+		.readonly(),
+	z
+		.strictObject({
 			kind: z.literal('confirmation-choose'),
 			presentationId: TerminalPresentationIdSchema,
 			expectedBinding: WorkbenchPresentationBindingSchema,
@@ -1742,6 +1824,22 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 				.max(64)
 				.refine((rows) => new Set(rows.map((row) => row.presentationId)).size === rows.length)
 				.readonly(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resumes'),
+			presentations: z
+				.array(PresentationQuotaResumeRowSchema)
+				.max(64)
+				.refine((rows) => new Set(rows.map((row) => row.presentationId)).size === rows.length)
+				.readonly(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resume-chosen'),
+			presentation: PresentationQuotaResumeRowSchema,
 		})
 		.readonly(),
 	z

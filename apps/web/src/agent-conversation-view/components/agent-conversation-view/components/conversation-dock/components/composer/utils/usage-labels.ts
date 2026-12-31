@@ -19,7 +19,7 @@ export function quotaLabel(
 		? intl.formatMessage(messages.quotaChipNoReset, { share: quota.used })
 		: intl.formatMessage(messages.quotaChip, {
 				share: quota.used,
-				time: resetTime(intl, quota.resetsAt, now),
+				time: resetTime(intl, quota.resetsAt, now).time,
 			});
 }
 

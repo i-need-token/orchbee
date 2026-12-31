@@ -68,6 +68,7 @@ import {
 	askServerAgentLookup,
 	startServerAgentInTerminal,
 	ServerAgentConfirmations,
+	ServerQuotaResumes,
 	ServerAgentConversations,
 	ServerAgentInterfaces,
 	ServerAgentNameSource,
@@ -274,6 +275,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentConfirmations?: boolean | undefined;
 	/**
+	 * Whether the Session's Server tells when its Agents go on after a usage limit, as its handshake
+	 * answer lists `agent-quota-resume`. Without it, no terminal says anything about it.
+	 */
+	readonly quotaResumes?: boolean | undefined;
+	/**
 	 * Follows Agents' records where the Session's Server reads the conversations of its Agents, as
 	 * its handshake answer lists `agent-conversation-record`. Without it, no Panel offers a
 	 * conversation.
@@ -357,6 +363,7 @@ export function createServerWorkbenchRuntime({
 	showsProcesses = false,
 	navigationIcons = false,
 	agentConfirmations = false,
+	quotaResumes = false,
 	agentConversations,
 	agentInterfaces = false,
 	agentOffers = NO_AGENT_OFFERS,
@@ -532,6 +539,7 @@ export function createServerWorkbenchRuntime({
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
+	const resumes = quotaResumes ? new ServerQuotaResumes(connection, session) : undefined;
 	const conversations =
 		agentConversations === undefined
 			? undefined
@@ -722,6 +730,7 @@ export function createServerWorkbenchRuntime({
 		if (disposed || previous === 'serving' || terminalRuntimeState !== 'serving') return;
 		agentObservationSource.reopenClosed();
 		confirmations?.reopenClosed();
+		resumes?.reopenClosed();
 		conversations?.reopenClosed();
 		interfaces?.reopenClosed();
 		processes?.reopenClosed();
@@ -816,6 +825,7 @@ export function createServerWorkbenchRuntime({
 		presentationSnapshots,
 		projectionClient,
 		quitAll,
+		quotaResumes: resumes,
 		...(sessionSwitch === undefined ? {} : { sessionSwitch }),
 		readTerminalPasteRoute: (presentationId) => {
 			// Only a terminal on this computer opens its paths and reads its clipboard; one on another
@@ -932,6 +942,7 @@ export function createServerWorkbenchRuntime({
 					() => navigationIconChoices?.dispose(),
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
+					() => resumes?.dispose(),
 					() => conversations?.dispose(),
 					() => interfaces?.dispose(),
 					() => terminalFiles?.dispose(),

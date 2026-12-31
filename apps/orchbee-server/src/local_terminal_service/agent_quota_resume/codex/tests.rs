@@ -565,7 +565,9 @@ fn today_is_the_date_a_wrong_clock_on_that_machine_shows() {
     assert_eq!(retry.deadline(fast, now, now - MINUTE_MS), due);
 }
 
-use super::super::state::{Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
+use super::super::state::{
+    Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Saved, Screen, Step,
+};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
@@ -574,6 +576,7 @@ use orchbee_terminal_protocol::{
     AttachmentId, SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRoute, TerminalId, TerminalProcess,
     TerminalProcessConsole, TerminalProcessInfo,
 };
+use orchbee_workbench_protocol::{QuotaResumePhase, QuotaResumeStop, QuotaResumeView};
 use std::{
     num::NonZeroU64,
     time::{Duration, Instant},
@@ -661,11 +664,12 @@ impl Timeline {
         self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0)))
     }
 
+    /// One sample; no screen where it shows nothing that is known.
     fn step(
         &mut self,
         generation: u64,
         revision: u64,
-        screen: Screen,
+        screen: impl Into<Option<Screen>>,
         now: u64,
         enabled: bool,
     ) -> Step {
@@ -681,7 +685,7 @@ impl Timeline {
         let zone_known = self.zone_known;
         self.run.observe(
             frame,
-            screen,
+            screen.into(),
             now,
             self.at(now),
             || zone_known.then(|| machine(now, 0)),
@@ -739,6 +743,8 @@ fn a_time_zone_that_was_not_read_with_the_notice_is_read_with_a_later_sample() {
     now += 1000;
     let unzoned = timeline.step(1, 11, quota, now, true);
     assert_eq!(unzoned, Step::Notice(Arming::NoTimeZone));
+    let told = shown(&timeline, true, now).unwrap();
+    assert_eq!(told.stop, Some(QuotaResumeStop::NoTimeZone));
     // It is recorded once, however long it lasts.
     for revision in 11..20 {
         now += 1000;
@@ -747,11 +753,26 @@ fn a_time_zone_that_was_not_read_with_the_notice_is_read_with_a_later_sample() {
     timeline.zone_known = true;
     let armed = timeline.step(1, 20, quota, now, true);
     assert_eq!(armed, Step::Notice(Arming::Armed(due - now)));
+    let view = shown(&timeline, true, now).unwrap();
+    let waiting = QuotaResumePhase::Waiting;
+    assert_eq!((view.phase, view.at), (waiting, Some(due)));
+    assert_eq!(
+        view.notice, told.notice,
+        "a line closed before stays closed"
+    );
     let gate = timeline.see(1, 20, quota, due, true).unwrap();
     assert_eq!(
         gate.first_revision, 11,
         "a person's input since the notice first showed still counts"
     );
+
+    // The same goes for a notice that no turn was seen to end with.
+    let mut timeline = Timeline::new(None);
+    timeline.zone_known = false;
+    timeline.step(1, 10, quota, now, true);
+    timeline.zone_known = true;
+    assert_eq!(timeline.step(1, 10, quota, now + 1, true), Step::Quiet);
+    assert_eq!(shown(&timeline, true, now + 1).unwrap().at, Some(due));
 }
 
 #[test]
@@ -1256,4 +1277,457 @@ fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
         .see(1, 13, draft, due, true)
         .expect("the draft is due");
     assert_eq!((gate.revision, gate.first_revision), (13, 13));
+}
+
+/// What Clients show about the notice of `timeline` at `now`, with the switch on or off.
+fn shown(timeline: &Timeline, enabled: bool, now: u64) -> Option<QuotaResumeView> {
+    let prompt = "continue".into();
+    timeline.run.view(&Saved { enabled, prompt }, now)
+}
+
+fn phase(timeline: &Timeline, enabled: bool, now: u64) -> Option<QuotaResumePhase> {
+    shown(timeline, enabled, now).map(|view| view.phase)
+}
+
+#[test]
+fn a_persons_word_decides_one_notice_whatever_the_switch_says() {
+    use QuotaResumePhase::{CalledOff, Offered, Waiting};
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    for switch in [false, true] {
+        let mut timeline = stopped(due);
+        let before = due - MINUTE_MS;
+        let standing = if switch { Waiting } else { Offered };
+        let view = shown(&timeline, switch, before).unwrap();
+        assert_eq!(
+            (view.phase, view.at, view.due),
+            (standing, Some(due), false)
+        );
+
+        // Called off, nothing is typed, however long the notice stands.
+        assert!(timeline.run.choose(view.notice, false));
+        assert_eq!(phase(&timeline, switch, before), Some(CalledOff));
+        for minute in 0..10 {
+            let now = due + minute * MINUTE_MS;
+            assert!(!matches!(
+                timeline.step(1, 11, quota, now, switch),
+                Step::Send(_)
+            ));
+            assert_eq!(phase(&timeline, switch, now), Some(CalledOff));
+        }
+
+        // Asked for once its time has come, it goes in at once and once only.
+        let now = due + 10 * MINUTE_MS;
+        assert!(timeline.run.choose(view.notice, true));
+        assert_eq!(phase(&timeline, switch, now), Some(Waiting));
+        assert!(timeline.see(1, 11, quota, now, switch).is_some());
+        timeline.answer(Keys::Prompt, Delivery::Queued, now);
+        assert_eq!(shown(&timeline, switch, now), None);
+        assert!(!timeline.run.choose(view.notice, true));
+        assert!(
+            timeline
+                .see(1, 11, quota, now + MINUTE_MS, switch)
+                .is_none()
+        );
+
+        // The next notice is another one, which that word says nothing about.
+        let next = local_at(24, 12, 0);
+        timeline.step(1, 12, Screen::Working, next, switch);
+        assert_eq!(shown(&timeline, switch, next), None);
+        timeline.step(1, 13, quota, next, switch);
+        assert!(!timeline.run.choose(view.notice, false));
+        let view = shown(&timeline, switch, next).unwrap();
+        assert_eq!((view.phase, view.at), (standing, Some(local_at(24, 17, 1))));
+    }
+}
+
+#[test]
+fn a_notice_of_unknown_age_waits_for_a_persons_word() {
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    // As after a Session restart, which saw no turn end with it.
+    let mut timeline = Timeline::new(None);
+    timeline.step(1, 10, quota, due - MINUTE_MS, true);
+    let view = shown(&timeline, true, due - MINUTE_MS).unwrap();
+    assert_eq!(view.stop, Some(QuotaResumeStop::MayBeOld));
+    assert_eq!(view.at, Some(due));
+    assert!(timeline.see(1, 10, quota, due, true).is_none());
+    assert!(timeline.run.choose(view.notice, true));
+    assert!(timeline.see(1, 10, quota, due, true).is_some());
+
+    // So it does once its time is over, and whatever the switch says: a person who counted on the
+    // resume before the restart reads why none came.
+    let explicit = |day| Screen::Quota {
+        retry: RetryTime {
+            date: Some((2026, 11, day)),
+            hour: 17,
+            minute: 0,
+        },
+        input: Input::Empty,
+        rows: ROWS,
+    };
+    for notice in [quota, explicit(23), explicit(3)] {
+        for (switch, standing) in [
+            (true, QuotaResumePhase::Stopped),
+            (false, QuotaResumePhase::Offered),
+        ] {
+            let mut timeline = Timeline::new(None);
+            let now = due + 1;
+            timeline.step(1, 10, notice, now, switch);
+            let view = shown(&timeline, switch, now).unwrap();
+            assert_eq!((view.phase, view.due), (standing, true));
+            assert_eq!(view.stop, Some(QuotaResumeStop::MayBeOld));
+            assert!(timeline.see(1, 10, notice, now, switch).is_none());
+            assert!(timeline.run.choose(view.notice, true));
+            assert!(timeline.see(1, 10, notice, now, switch).is_some());
+        }
+    }
+    // With the switch off, a time of day that may be yesterday's is offered with the same word.
+    let mut timeline = Timeline::new(None);
+    timeline.step(1, 10, quota, due - MINUTE_MS, false);
+    let view = shown(&timeline, false, due - MINUTE_MS).unwrap();
+    let told = (QuotaResumePhase::Offered, Some(QuotaResumeStop::MayBeOld));
+    assert_eq!((view.phase, view.stop), told);
+    // Whoever reopens an old conversation that ends with one reads nothing about it.
+    let mut timeline = Timeline::new(Some(due));
+    timeline.step(1, 10, quota, due + 1, true);
+    assert_eq!(shown(&timeline, true, due + 1), None);
+
+    // One that names no time is told of where a person counts on the resume, once it has stood.
+    let mut timeline = Timeline::new(None);
+    let unread = Screen::Unread(Unread::Time);
+    timeline.step(1, 10, unread, due, true);
+    assert_eq!(shown(&timeline, true, due), None);
+    timeline.step(1, 10, unread, due + 5000, true);
+    let view = shown(&timeline, true, due + 5000).unwrap();
+    assert_eq!((view.stop, view.at), (Some(QuotaResumeStop::NoTime), None));
+    assert!(!timeline.run.choose(view.notice, true));
+    assert_eq!(shown(&timeline, false, due + 5000), None);
+}
+
+/// Nothing can be typed while a picker, a shell or a transcript view hides the notice, and the last
+/// that was said of it would stand there for hours.
+#[test]
+fn a_hidden_notice_promises_nothing_until_it_shows_again() {
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    for hides in [None, Some(Screen::Unread(Unread::Composer))] {
+        let mut timeline = stopped(due);
+        let before = shown(&timeline, true, due - MINUTE_MS).unwrap();
+        // For a moment, as under a list that opens while a person types, the line stands.
+        let mut now = due - 50_000;
+        for _ in 0..20 {
+            timeline.step(1, 12, hides, now, true);
+            assert!(shown(&timeline, true, now).is_some());
+            timeline.step(1, 12, quota, now + 1000, true);
+            now += 2000;
+        }
+        // A machine that slept wakes to one such screen.
+        now += 1000;
+        timeline.step(1, 12, hides, now, true);
+        assert!(shown(&timeline, true, now).is_some());
+        timeline.step(1, 13, hides, now + 5000, true);
+        assert_eq!(shown(&timeline, true, now + 5000), None);
+        assert!(!timeline.run.choose(before.notice, false));
+        // A transcript scrolled away from its end is the notice's only where that was on the screen.
+        let away = Screen::Away(Some(ROWS));
+        timeline.step(1, 14, away, due - 3000, true);
+        assert_eq!(shown(&timeline, true, due - 3000), None);
+        timeline.step(1, 14, quota, due - 2000, true);
+        timeline.step(1, 14, away, due - 1000, true);
+        assert!(shown(&timeline, true, due - 1000).is_some());
+
+        // It is the same notice that comes back, with what became of it meanwhile.
+        assert!(timeline.see(1, 15, quota, due, true).is_some());
+        timeline.answer(Keys::Prompt, Delivery::Retry(Reason::PersonRecent), due);
+        for second in 1..=10 * 60 {
+            timeline.step(1, 16, hides, due + second * 1000, true);
+        }
+        let now = due + 10 * MINUTE_MS;
+        assert_eq!(shown(&timeline, true, now), None);
+        assert!(!matches!(
+            timeline.step(1, 17, quota, now, true),
+            Step::Send(_)
+        ));
+        let view = shown(&timeline, true, now).unwrap();
+        let told = (before.notice, Some(QuotaResumeStop::PersonBusy));
+        assert_eq!((view.notice, view.stop), told);
+    }
+}
+
+/// What a terminal can show between two looks at a notice.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Look {
+    /// The notice, or that of another conversation at the same limit, which looks the same.
+    Limit,
+    /// Another notice of that reset, which names its day too.
+    LimitInOtherWords,
+    LaterLimit,
+    /// An empty composer under something else: `/new`, `/resume`, `/model`, or a resize whose first
+    /// drawing leaves the notice out.
+    Other,
+    /// A turn in another conversation.
+    Turn,
+    /// A turn that stops at the same reset.
+    TurnToLimit,
+    Scrolled,
+    /// Codex's transcript view, or the shell over a suspended Codex.
+    Hidden,
+    Picker,
+    /// Codex was started again in the terminal.
+    Restart,
+}
+
+const LOOKS: [Look; 10] = [
+    Look::Limit,
+    Look::LimitInOtherWords,
+    Look::LaterLimit,
+    Look::Other,
+    Look::Turn,
+    Look::TurnToLimit,
+    Look::Scrolled,
+    Look::Hidden,
+    Look::Picker,
+    Look::Restart,
+];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Fate {
+    Armed,
+    CalledOff,
+    Sent,
+}
+
+struct Walk {
+    timeline: Timeline,
+    now: u64,
+    /// The last screen that was not scrolled showed a limit that ends at the notice's time.
+    at_limit: bool,
+    /// How often the prompt went in.
+    sent: u32,
+}
+
+impl Walk {
+    /// Shows `look` for so long that no screen before it counts as a moment ago.
+    fn look(&mut self, look: Look) {
+        let [dated, later] = ["Nov 23rd, 2026 5:00 PM", "9:00 PM"].map(|time| Screen::Quota {
+            retry: retry_time(&format!(
+                "■ You've hit your usage limit. Try again at {time}."
+            ))
+            .unwrap(),
+            input: Input::Empty,
+            rows: ROWS,
+        });
+        let screens = match look {
+            Look::Limit => vec![Some(same_time_quota())],
+            Look::LimitInOtherWords => vec![Some(dated)],
+            Look::LaterLimit => vec![Some(later)],
+            Look::Other => vec![Some(Screen::Clear)],
+            Look::Turn => vec![Some(Screen::Working), Some(Screen::Clear)],
+            Look::TurnToLimit => vec![Some(Screen::Working), Some(same_time_quota())],
+            Look::Scrolled => vec![Some(Screen::Away(Some(ROWS)))],
+            Look::Hidden | Look::Restart => vec![None],
+            Look::Picker => vec![Some(Screen::Unread(Unread::Composer))],
+        };
+        if look == Look::Restart {
+            let (identity, agent) = (self.timeline.run.identity, self.timeline.run.agent);
+            self.timeline.run.follow(identity, agent, Some(self.now));
+        }
+        if look != Look::Scrolled {
+            self.at_limit = matches!(
+                look,
+                Look::Limit | Look::LimitInOtherWords | Look::TurnToLimit
+            );
+        }
+        for screen in screens {
+            for _ in 0..4 {
+                self.now += 1000;
+                let now = self.now;
+                // Every screen is of another size.
+                let step = self.timeline.step(now, now, screen, now, true);
+                if let Step::Send(Attempt { keys, .. }) = step {
+                    assert!(self.at_limit, "{keys:?} went into something else");
+                    self.sent += u32::from(keys != Keys::Escape);
+                    self.timeline.answer(keys, Delivery::Queued, now);
+                }
+            }
+        }
+    }
+
+    fn view(&self) -> Option<QuotaResumeView> {
+        shown(&self.timeline, true, self.now)
+    }
+}
+
+/// A resume that was called off or sent is not sent again, and nothing goes into a screen that does
+/// not show the limit, whatever way a person takes through other conversations.
+#[test]
+fn no_way_back_to_a_notice_undoes_what_became_of_it() {
+    let due = local_at(23, 17, 1);
+    let ways = LOOKS.into_iter().flat_map(|first| {
+        LOOKS
+            .into_iter()
+            .flat_map(move |second| LOOKS.map(|third| [first, second, third]))
+    });
+    for way in ways {
+        for (fate, soon) in [
+            (Fate::Armed, false),
+            (Fate::Armed, true),
+            (Fate::CalledOff, false),
+            (Fate::CalledOff, true),
+            (Fate::Sent, true),
+        ] {
+            let case = format!("{way:?}, {fate:?}, due soon: {soon}");
+            let mut walk = Walk {
+                timeline: stopped(due),
+                now: due - if soon { 10_000 } else { MINUTE_MS },
+                at_limit: true,
+                sent: 0,
+            };
+            let notice = walk.view().unwrap().notice;
+            match fate {
+                Fate::Armed => {}
+                Fate::CalledOff => assert!(walk.timeline.run.choose(notice, false)),
+                Fate::Sent => {
+                    walk.now = due;
+                    walk.look(Look::Limit);
+                    assert_eq!(walk.sent, 1, "{case}");
+                }
+            }
+            for look in way {
+                walk.look(look);
+            }
+            walk.look(Look::Limit);
+            if walk.now < due {
+                let view = walk.view().unwrap();
+                let called_off = view.phase == QuotaResumePhase::CalledOff;
+                assert_eq!(called_off, fate == Fate::CalledOff, "{case}");
+                // A line that was closed stays closed until a turn stops at a limit of its own.
+                if !way.contains(&Look::TurnToLimit) {
+                    assert_eq!(view.notice, notice, "{case}");
+                }
+                walk.now = due;
+                walk.look(Look::Limit);
+            }
+            match fate {
+                Fate::CalledOff => assert_eq!(walk.sent, 0, "{case}"),
+                // Another limit in between leaves it to the person, and a turn or another Codex that
+                // came before a time that is over by now ended it.
+                Fate::Armed
+                    if way.iter().any(|look| match look {
+                        Look::LimitInOtherWords | Look::LaterLimit => true,
+                        Look::Turn | Look::TurnToLimit | Look::Restart => soon,
+                        _ => false,
+                    }) =>
+                {
+                    assert!(walk.sent <= 1, "{case}");
+                }
+                Fate::Armed | Fate::Sent => assert_eq!(walk.sent, 1, "{case}"),
+            }
+        }
+    }
+}
+
+/// A notice without a time takes no word, but its line can be closed.
+#[test]
+fn a_notice_that_names_no_time_keeps_its_name() {
+    let now = local_at(23, 17, 1);
+    let unread = Some(Screen::Unread(Unread::Time));
+    for between in [
+        Some(Screen::Away(Some(ROWS))),
+        Some(Screen::Clear),
+        Some(Screen::Unread(Unread::Composer)),
+        None,
+    ] {
+        let mut timeline = Timeline::new(None);
+        let mut told = Vec::new();
+        for (second, screen) in (0..).zip([[unread; 5], [between; 5], [unread; 5]].concat()) {
+            let now = now + second * 1000;
+            timeline.step(1, second, screen, now, true);
+            told.extend(shown(&timeline, true, now).map(|view| view.notice));
+        }
+        // Hidden for more than a moment, it is told of again once it has been seen again.
+        assert!(shown(&timeline, true, now + 15_000).is_some());
+        told.dedup();
+        assert_eq!(told.len(), 1);
+    }
+}
+
+/// A line that says "no time" under a notice that shows one is wrong.
+#[test]
+fn a_time_that_cannot_be_waited_for_says_why() {
+    let now = local_at(23, 8, 0);
+    let reset = |there, (month, day), hour| {
+        RetryTime {
+            date: Some((2026, month, day)),
+            hour,
+            minute: 30,
+        }
+        .reset(there, now)
+    };
+    let steady = machine(now, 0);
+    assert_eq!(reset(steady, (12, 1), 8), Reset::TooFar);
+    // Past the days for which the clock there is known.
+    assert_eq!(reset(steady, (12, 20), 8), Reset::TooFar);
+    assert_eq!(reset(steady, (11, 3), 8), Reset::Passed);
+    // Clocks go an hour back at 2:00 on the 25th, or forward.
+    for hours in [-1, 1] {
+        let change = Some((local_at(25, 2, 0), hours * 3600));
+        let there = LocalTime { change, ..steady };
+        let hour = if hours < 0 { 1 } else { 2 };
+        assert_eq!(reset(there, (11, 25), hour), Reset::ClockChange);
+        assert!(matches!(reset(there, (11, 25), 4), Reset::At(_)));
+    }
+
+    let mut timeline = Timeline::new(None);
+    let month = Screen::Quota {
+        retry: retry_time("■ You've hit your usage limit. Try again at Dec 20th, 2026 5:00 PM.")
+            .unwrap(),
+        input: Input::Empty,
+        rows: ROWS,
+    };
+    timeline.step(1, 10, Screen::Working, now, true);
+    timeline.step(1, 11, month, now, true);
+    let view = shown(&timeline, true, now).unwrap();
+    assert_eq!((view.stop, view.at), (Some(QuotaResumeStop::TooFar), None));
+}
+
+#[test]
+fn what_became_of_a_resume_is_told_until_the_notice_goes() {
+    let due = local_at(23, 17, 1);
+    let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
+    let mut timeline = stopped(due);
+    timeline.step(1, 12, draft, due - 1000, true);
+    assert!(shown(&timeline, true, due - 1000).unwrap().draft);
+    assert!(timeline.by_rows(12, draft, due).is_some());
+    timeline.answer(Keys::Enter, Delivery::Retry(Reason::PersonRecent), due);
+    assert_eq!(phase(&timeline, true, due), Some(QuotaResumePhase::Held));
+
+    // Called off while the keys were on their way, it may have been sent all the same.
+    let notice = shown(&timeline, true, due).unwrap().notice;
+    assert!(timeline.run.choose(notice, false));
+    assert_eq!(
+        phase(&timeline, true, due),
+        Some(QuotaResumePhase::CalledOff)
+    );
+    timeline.answer(Keys::Enter, Delivery::Unknown, due);
+    let view = shown(&timeline, true, due).unwrap();
+    assert_eq!(view.stop, Some(QuotaResumeStop::Unconfirmed));
+
+    // The typed prompt is no draft of theirs, and whoever takes it out has decided for now.
+    let mut timeline = typed_alone(due, Delivery::Queued);
+    let now = due + 1000;
+    timeline.step(1, 12, draft, now, true);
+    assert!(!shown(&timeline, true, now).unwrap().draft);
+    timeline.step(1, 13, empty, now + 1000, true);
+    let view = shown(&timeline, true, now + 1000).unwrap();
+    assert_eq!(view.stop, Some(QuotaResumeStop::PromptRemoved));
+    assert!(timeline.run.choose(view.notice, true));
+    assert!(timeline.see(1, 13, empty, now + 2000, true).is_some());
+
+    // Codex left the terminal, then came back to the front.
+    timeline.run.leave();
+    assert_eq!(shown(&timeline, true, now + 2000), None);
+    timeline.step(1, 13, empty, now + 3000, true);
+    assert!(shown(&timeline, true, now + 3000).is_some());
 }

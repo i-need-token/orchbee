@@ -362,6 +362,17 @@ impl ApplicationRequest {
             )
         )
     }
+    /// A read of when Agents go on after their usage limit, whose value changes with what the Server
+    /// sees and decides about that as well as with commits, which move bindings and save settings.
+    pub(super) fn follows_quota_resumes(&self) -> bool {
+        matches!(
+            self.workbench(),
+            Some(WorkbenchRequest::PanelAgent(request)) if matches!(
+                request.action,
+                orchbee_workbench_protocol::PanelAgentAction::QuotaResumes { .. }
+            )
+        )
+    }
     /// An Agent catalog read, whose value changes only with the catalog's own revisions.
     pub(super) fn follows_agent_catalog(&self) -> bool {
         matches!(self.workbench(), Some(WorkbenchRequest::AgentCatalog(_)))

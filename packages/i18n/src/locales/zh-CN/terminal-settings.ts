@@ -373,7 +373,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.agentConfirmations.request': '可在 GitHub issue 中申请更多 Agent。',
 	'terminal.settings.page.quotaResume.group': '额度恢复后继续',
 	'terminal.settings.page.quotaResume.description':
-		'在 Codex 报告的可重试时间向当前会话发送提示词。',
+		'在 Codex 报告的可重试时间向当前会话发送提示词。终端里会显示这个时间，也可以在那里取消。',
 	'terminal.settings.page.quotaResume.enabled': '自动继续',
 	'terminal.settings.page.quotaResume.prompt': '继续提示词',
 	'terminal.settings.page.quotaResume.promptDescription':

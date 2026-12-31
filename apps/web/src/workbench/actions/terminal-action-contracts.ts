@@ -14,6 +14,8 @@ export const TERMINAL_ACTION_IDS = {
 	paste: 'terminal.clipboard.paste',
 	promptNext: 'terminal.history.prompt-next',
 	promptPrevious: 'terminal.history.prompt-previous',
+	quotaResumeAsk: 'terminal.quota-resume.ask',
+	quotaResumeCallOff: 'terminal.quota-resume.call-off',
 	reset: 'terminal.reset',
 	scrollLineDown: 'terminal.history.scroll-line-down',
 	scrollLineUp: 'terminal.history.scroll-line-up',
@@ -107,6 +109,13 @@ export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.link.open': ActionSignature<WorkbenchTerminalLinkActionInput>;
 	/** Types paths into the terminal as a drop of them does: it takes focus, then pastes them. */
 	readonly 'terminal.paths.insert': ActionSignature<WorkbenchTerminalPathsInput>;
+	/**
+	 * Has the terminal's Agent go on by itself once the usage limit it stopped at is over, at once
+	 * where it is over already, for this limit alone.
+	 */
+	readonly 'terminal.quota-resume.ask': ActionSignature<void>;
+	/** Keeps the terminal's Agent from going on by itself after the usage limit it stopped at. */
+	readonly 'terminal.quota-resume.call-off': ActionSignature<void>;
 	readonly 'terminal.reset': ActionSignature<void>;
 	readonly 'terminal.search.next': ActionSignature<void>;
 	/** Opens the find with the text given, else with the selected text, else with its last text. */

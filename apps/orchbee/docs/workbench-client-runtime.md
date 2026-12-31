@@ -1363,6 +1363,40 @@ What the rows say to the person:
 The [action menu contract](native-action-menus.md) owns the menus that answer, and the
 [Server reference](../../orchbee-server/docs/agent-confirmation.md) owns what is pressed and when.
 
+## Quota resume line
+
+The same module follows the Server's `quota-resumes` rows in the same way, behind the capability
+`agent-quota-resume`. `ui/quota_resumes.rs` keeps the latest row for each Presentation, and
+`tui_render/quota_resume.rs` paints the focused terminal's as one line on the status line:
+
+| Row            | Line (`en-US`)                                                                                              | Action                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `waiting`      | `Resumes at 04:10 · will send: continue`, or `… will send what is in the input box`                         | `Don't resume`                           |
+| `waiting`, due | `Resuming…`                                                                                                 | `Don't resume`                           |
+| `held`         | `Waiting until you stop typing`                                                                             | `Don't resume`                           |
+| `offered`      | `Resume at 04:10?`, once due `Quota has reset`; `… · this limit may be an old one` where the Server says so | `Resume then`, once due `Resume now`     |
+| `called-off`   | `Won't resume: you called it off`                                                                           | `Resume at 04:10`, once due `Resume now` |
+| `stopped`      | `Won't resume: …` or `Couldn't resume: …` with the reason                                                   | the same, or none where `at` is null     |
+
+The time is this computer's, with the date when it is not today. The prompt is cut to the room there
+is, then dropped before the time; that a limit may be an old one outlasts the offer. `[x]` closes
+the line for that notice in this Client, also where the Server sent no row for a while in between,
+and the resume stays as it is; the global action menu's Hide the line about this quota reset does
+the same. That menu also holds the action as Resume after this quota reset or Don't resume after
+this quota reset while it would change something, also after the line was closed; choosing it shows
+the line again. The line follows the focus: it speaks of the focused Panel's terminal alone. It
+gives way to every notice, input mode and lasting state, View only among them, and stands in place
+of context such as Maximized. A row for another terminal than the Presentation now shows says
+nothing. A choice is one `quota-resume-choose` with the terminal and notice of the line that was
+pressed or of the menu as it opened, and the line changes only with the Server's answer or its next
+row. A second press before the answer is dropped, and so is one in a double click's time after the
+action turned into its opposite.
+
+The desktop window shows the same line in the terminal's own Panel
+([Workbench](../../web/docs/workbench.md#usage-limit-line)), and the
+[Server reference](../../orchbee-server/docs/agent-screen-model.md#one-notice) owns what follows a
+notice.
+
 ## Native grouped and pinned Tab projection
 
 The selected-context projection retains every canonical group record, including unused groups,

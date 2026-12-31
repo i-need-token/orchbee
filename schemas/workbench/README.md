@@ -1462,6 +1462,35 @@ Server's handshake answer lists the `client-server` capability `agent-confirmati
 Shared conformance cases in `workbench-panel-agent-confirmation-conformance-v1.json`
 cover the actions, the outcomes, each choice, a pressed text and the rejected shapes.
 
+Quota resume reads and choices add two Panel Agent actions and two outcomes.
+`quota-resumes` takes at most 64 unique Presentation IDs and answers one row per ID in
+request order from what the Server already holds. A row carries the Presentation's binding
+or null and a `resume` view or null; the view is null while the terminal shows no
+usage-limit notice the Server has something to say about, also while nothing could answer
+it there, as behind an open picker, and a present view needs a non-null binding. It
+carries the `notice` it is about, a number from 1 to the largest safe integer that names
+no other notice of that terminal and stays the same when the view was null for a while, a
+`phase`, a `stop` reason with `stopped`, and with an `offered` where a person should know
+it before they ask, such as `may-be-old`, `at`, when the Agent goes on in Unix
+milliseconds or null where it cannot whatever a person asks, `due` once that time has come
+by the Server's clock, `draft` while the input box holds text that would be sent as it
+stands, and the `prompt`, one line of 1 to 256 UTF-8 bytes that a longer one is cut to
+with an ellipsis. `offered` waits for a person to ask, `waiting` goes on by itself, `held`
+is due and waits for a person at the terminal, `called-off` was called off, at this notice
+or an earlier one of the same reset in that terminal, and `stopped` will not go on or could
+not. Later Servers may name other phases and reasons: a Client
+shows nothing for a phase it does not know, and an unknown reason as one it cannot name.
+`quota-resume-choose` takes one Presentation ID, the binding and the `notice` the person
+saw and `resume`, true to have the Agent go on after that notice, at once when it is due,
+and false not to; it changes no setting. `quota-resume-chosen` carries the Presentation's
+row after the choice took effect. A notice that is gone, or that nothing can answer, fails
+`not-found`, a Presentation without a terminal `unbound`, and another terminal than the
+expected one `binding-changed`; none of these changes anything. A State stream of the rows
+changes only when a row changes. A Client sends these actions only after the Server's
+handshake answer lists the `client-server` capability `agent-quota-resume`. Shared
+conformance cases in `workbench-panel-agent-quota-resume-conformance-v1.json` cover the
+actions, the outcomes, each phase, unknown phases and reasons, and the rejected shapes.
+
 `completion-acknowledge` takes one Presentation ID and the binding the Client expects, and
 marks the finished turn of the Agent in that terminal as seen, as typed input accepted there
 does: a completion awaiting input becomes acknowledged until the Agent's state changes, and

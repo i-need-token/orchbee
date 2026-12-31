@@ -33,6 +33,27 @@
 	);
 }
 
+/*
+ * What stands over the terminal's last rows without moving them: one band along the bottom, its
+ * notices at the end side by side, so that none covers another. The band itself lets every press
+ * through to the terminal.
+ */
+.notices {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	inset-block-end: var(--ob-ref-space-2);
+	inset-inline: var(--ob-ref-space-2);
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+	container-type: inline-size;
+	pointer-events: none;
+}
+
+.notices > * {
+	pointer-events: auto;
+}
+
 @keyframes projected-terminal-bell-a {
 	0% {
 		background-color: var(--ob-sys-color-status-info-surface);
@@ -216,6 +237,12 @@
 		padding-block-end: calc(
 			var(--ob-ref-size-control-lg) + var(--ob-ref-space-4) + var(--ob-ref-size-control-xs) + 2 *
 				var(--ob-ref-space-1) + 2 * var(--ob-ref-border-width-default) + var(--ob-ref-space-2)
+		);
+	}
+
+	[data-projected-terminal-mobile-controls='visible'] > .notices {
+		inset-block-end: calc(
+			var(--ob-ref-size-control-lg) + var(--ob-ref-space-4) + var(--ob-ref-space-2)
 		);
 	}
 }

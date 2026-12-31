@@ -487,6 +487,7 @@ fn host_facts() -> host_facts::HostFacts {
                 Some(crate::environment_marker::MarkedEnvironment::Test)
             }
         },
+        local_clock: orchbee_local_runtime::local_clock,
     }
 }
 

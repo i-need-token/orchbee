@@ -234,10 +234,15 @@ impl Group {
                 "Applies to new conversations started by Orchbee.",
                 "应用于之后通过 Orchbee 新建的会话。",
             ),
-            Self::QuotaResume => titled("Resume after quota reset", "额度恢复后继续").described(
-                "Sends a prompt to a live Codex session at its reported retry time.",
-                "在 Codex 报告的可重试时间向当前会话发送提示词。",
-            ),
+            Self::QuotaResume => titled("Resume after quota reset", "额度恢复后继续")
+                .described(
+                    "Sends a prompt to a live Codex session at its reported retry time.",
+                    "在 Codex 报告的可重试时间向当前会话发送提示词。",
+                )
+                .noted(
+                    "The terminal shows the time; call it off there.",
+                    "终端里会显示这个时间，也可以在那里取消。",
+                ),
             Self::AgentConfirmations => titled("Allow routine confirmations", "自动允许常规确认")
                 .described(
                     "Presses the Agent's allow-once for you.",

@@ -140,6 +140,8 @@ impl<P: ObservationPort> Reader<'_, P> {
             | PanelAgentOutcome::PresentationTitles { .. }
             | PanelAgentOutcome::Confirmations { .. }
             | PanelAgentOutcome::ConfirmationChosen { .. }
+            | PanelAgentOutcome::QuotaResumes { .. }
+            | PanelAgentOutcome::QuotaResumeChosen { .. }
             | PanelAgentOutcome::CompletionAcknowledged { .. }
             | PanelAgentOutcome::Conversation { .. }
             | PanelAgentOutcome::InterfaceActed { .. }

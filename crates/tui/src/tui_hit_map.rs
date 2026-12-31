@@ -267,6 +267,10 @@ pub enum HitTarget {
     HintPageButton(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control.
     HintCloseButton,
+    /// The control beside the line about a usage-limit notice.
+    QuotaResumeButton(bool),
+    /// That line's close control.
+    QuotaResumeCloseButton,
     TabListButton,
     TabListCloseButton,
     Popup {
@@ -446,7 +450,7 @@ pub enum ContentCardAction {
 
 /// Stable Client-owned actions painted in the root chrome. Their live
 /// availability is still revalidated by the dispatcher on release.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GlobalChromeAction {
     /// The Tab strip's toggle while the sidebar is hidden.
     RestoreSidebar,
@@ -460,6 +464,10 @@ pub enum GlobalChromeAction {
     OpenHintPage(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control, which takes it away for good.
     CloseHint,
+    /// Has the Agent that stopped at this usage limit go on by itself, or not to.
+    QuotaResume(crate::client_actions::SeenQuotaNotice, bool),
+    /// Closes the line about that limit and changes nothing else.
+    CloseQuotaResume(crate::client_actions::SeenQuotaNotice),
     /// The Session switcher's control: the switcher, as `Ctrl+b s` opens it.
     Sessions,
     /// The stopped Session's Start, as `Enter` on its page.

@@ -29,7 +29,9 @@ its slice 1 switch, and a search lists it alone. Agents holds the Allow routine 
 described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
-GitHub issue. Agents' Web pages group holds the Allow Agents to use web pages switch
+GitHub issue. The Resume after quota reset group ends with a line that says where the time shows and
+that the person can call the resume off there, on its
+[terminal line](workbench-client-runtime.md#quota-resume-line). Agents' Web pages group holds the Allow Agents to use web pages switch
 (`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
 `workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
@@ -290,7 +292,7 @@ name:
 | `autoAllowCodex`                   | No preview                                                                    | Confirmations Codex shows from now on; Off also stops an answer already decided                                                       |
 | `autoAllowGemini`                  | No preview                                                                    | Confirmations Gemini CLI shows from now on; Off also stops an answer already decided                                                  |
 | `autoAllowOpencode`                | No preview                                                                    | Confirmations OpenCode shows from now on; Off also stops an answer already decided                                                    |
-| `quotaResumeEnabled`               | No preview                                                                    | Pending and future Codex quota resumes on the Session's machine                                                                       |
+| `quotaResumeEnabled`               | No preview                                                                    | Pending and future Codex quota resumes on the Session's machine, but a notice a person decided about on its terminal                  |
 | `quotaResumePrompt`                | No preview                                                                    | Text used when the current Codex resume is admitted                                                                                   |
 | `launchProfiles`                   | Child-page edits apply as one edit on leaving                                 | Subsequent default launches capture the catalog/default; existing programs keep their launch facts                                    |
 

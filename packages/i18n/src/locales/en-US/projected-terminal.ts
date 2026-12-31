@@ -21,6 +21,8 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Scroll to top',
 	'terminal.projected.action.selectAll': 'Select all',
 	'terminal.projected.action.takeControl': 'Type here',
+	'terminal.projected.action.quotaResumeAsk': 'Resume after this quota reset',
+	'terminal.projected.action.quotaResumeCallOff': "Don't resume after this quota reset",
 	'terminal.projected.unavailable.disconnected': 'Terminal disconnected',
 	'terminal.projected.unavailable.noSelection': 'Select text first',
 	'terminal.projected.accessibility.deleted': 'Deleted: {text}',
@@ -83,6 +85,44 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Send your typing to this terminal. Until then only the part around the cursor is shown; scroll up to read the rest.',
 	'terminal.projected.control.viewOnlyReason': 'Send your typing to this terminal.',
+	'terminal.projected.quotaResume.hide': 'Hide',
+	'terminal.projected.quotaResume.hideStillResumes': 'Hide and still resume',
+	'terminal.projected.quotaResume.waiting':
+		'Resumes {day, select, today {at {time}} other {{time}}}',
+	'terminal.projected.quotaResume.sendsPrompt': 'will send: {prompt}',
+	'terminal.projected.quotaResume.sendsDraft': 'will send what is in the input box',
+	'terminal.projected.quotaResume.due': 'Resuming…',
+	'terminal.projected.quotaResume.held': 'Waiting until you stop typing',
+	'terminal.projected.quotaResume.offered':
+		'Resume {day, select, today {at {time}} other {{time}}}?',
+	'terminal.projected.quotaResume.offeredDue': 'Quota has reset',
+	'terminal.projected.quotaResume.mayBeOld': 'this limit may be an old one',
+	'terminal.projected.quotaResume.calledOff': "Won't resume: you called it off",
+	'terminal.projected.quotaResume.stop.mayBeOld': "Won't resume: this limit may be an old one",
+	'terminal.projected.quotaResume.stop.noTime': "Won't resume: the notice gives no time",
+	'terminal.projected.quotaResume.stop.tooFar': "Won't resume: Orchbee waits 8 days at most",
+	'terminal.projected.quotaResume.stop.clockChange': "Won't resume: the clocks change at that time",
+	'terminal.projected.quotaResume.stop.noTimeZone':
+		"Won't resume: this machine's time zone isn't known",
+	'terminal.projected.quotaResume.stop.promptRemoved': "Won't resume: the prompt was removed",
+	'terminal.projected.quotaResume.stop.personInput':
+		"Won't resume: there was input here after the limit",
+	'terminal.projected.quotaResume.stop.personBusy': "Couldn't resume: the terminal was in use",
+	'terminal.projected.quotaResume.stop.scrolledAway':
+		"Couldn't resume: the conversation was scrolled up",
+	'terminal.projected.quotaResume.stop.notSent':
+		"Couldn't resume: the prompt is typed but not sent",
+	'terminal.projected.quotaResume.stop.unconfirmed':
+		'It may have been sent. Check, then try again.',
+	'terminal.projected.quotaResume.stop.hostTooOld':
+		"Couldn't resume: an older Orchbee started this terminal",
+	'terminal.projected.quotaResume.stop.notReady': "Couldn't resume: Codex took no input",
+	'terminal.projected.quotaResume.callOff': "Don't resume",
+	'terminal.projected.quotaResume.accept': 'Resume then',
+	'terminal.projected.quotaResume.resumeAt':
+		'Resume {day, select, today {at {time}} other {{time}}}',
+	'terminal.projected.quotaResume.resumeNow': 'Resume now',
+	'terminal.projected.quotaResume.notChanged': "Couldn't apply the change.",
 	'terminal.projected.failure.control': 'Not sure it finished. Check, then try again.',
 	'terminal.projected.failure.input': "Couldn't send the input.",
 	'terminal.projected.failure.request': "Couldn't finish the terminal action.",

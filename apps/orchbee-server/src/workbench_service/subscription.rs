@@ -79,6 +79,7 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
                 | PanelAgentAction::Titles { .. }
                 | PanelAgentAction::PresentationTitles { .. }
                 | PanelAgentAction::Confirmations { .. }
+                | PanelAgentAction::QuotaResumes { .. }
                 | PanelAgentAction::Explain { .. }
                 | PanelAgentAction::States { .. }
                 | PanelAgentAction::Observe { .. }

@@ -4,6 +4,7 @@ import type {
 	ProjectedTerminalEndBeforeRestart,
 	ProjectedTerminalFailedDirectory,
 } from '../contexts/projected-terminal-surface-capability';
+import type { ProjectedTerminalQuotaResumeView } from '../hooks/useProjectedTerminalQuotaResume';
 import type { ProjectedPasteReview } from '@orchbee/terminal';
 import type { ProjectedTerminalControlPresentation } from '../../projected-terminal-actions';
 import type {
@@ -45,11 +46,15 @@ export interface ProjectedTerminalSurfaceView {
 	readonly mobileInputState: MobileTerminalInputState;
 	readonly pasteReview: ProjectedPasteReview | null;
 	readonly projectionState: 'failed' | 'inactive' | 'recovering' | 'requested';
+	/** The usage-limit notice the terminal's Agent stopped at, while its line shows. */
+	readonly quotaResume: ProjectedTerminalQuotaResumeView | null;
 	readonly root: RefObject<HTMLDivElement | null>;
 	/** How the shown terminal ended, absent while it runs. */
 	readonly terminalOutcome: ProjectedTerminalOutcome | null;
 	approvePaste(): void;
 	cancelPaste(): void;
+	/** Gives the terminal the focus that a control over it had when it left. */
+	takeFocusBack(): void;
 	/** Closes the terminal this surface shows; null where it cannot be closed from here. */
 	readonly closeTerminal: (() => void) | null;
 	/**

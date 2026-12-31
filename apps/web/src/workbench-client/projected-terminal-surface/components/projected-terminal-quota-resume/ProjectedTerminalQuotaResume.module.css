@@ -1,0 +1,76 @@
+.root {
+	box-sizing: border-box;
+	display: flex;
+	flex: 0 1000 auto;
+	align-items: center;
+	gap: 0 var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.text {
+	display: flex;
+	flex: 1 1 auto;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	max-inline-size: max-content;
+}
+
+.failure,
+.state,
+.more {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* What is sent gives way before when it is sent, and a long prompt never spreads the line over the
+   whole width of what the Agent writes there. A request that was not applied is told before both. */
+.failure,
+.state {
+	flex: none;
+	max-inline-size: 100%;
+	color: var(--ob-sys-color-text-primary);
+}
+
+.failure + .state {
+	flex: 0 1 auto;
+}
+
+.more {
+	flex: 0 1 auto;
+	max-inline-size: var(--ob-ref-container-xs);
+}
+
+.more::before {
+	content: '· ';
+}
+
+.controls {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+}
+
+/* In a Panel too narrow for the words beside the control, the control goes below them. The two rows
+   stay as low as the rows under the composer an Agent draws, so that they cover none of its text. */
+@container (max-inline-size: 24rem) {
+	.root:has([data-slot='projected-terminal-quota-resume-choose']) {
+		flex-direction: column;
+		align-items: flex-end;
+		margin-block-end: calc(-1 * var(--ob-ref-space-1));
+		padding-block: var(--ob-ref-space-0-5);
+	}
+
+	.root:has([data-slot='projected-terminal-quota-resume-choose']) > .text {
+		max-inline-size: 100%;
+	}
+}
