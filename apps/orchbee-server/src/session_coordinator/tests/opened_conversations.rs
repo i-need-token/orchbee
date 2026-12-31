@@ -35,7 +35,7 @@ type Process = (u32, u64);
 const SHELL: Process = (10, 100);
 /// A Pi that wrote its title over its arguments, and a Kilo.
 const PI: (&str, &str) = ("/usr/bin/node", "pi");
-const KILO: (&str, &str) = ("/usr/lib/node_modules/@kilocode/cli/bin/kilo", "kilo");
+const MIMO: (&str, &str) = ("/usr/lib/node_modules/@mimo-ai/cli/bin/mimo", "mimo");
 /// An Agent, and one that a person starts after it.
 const AGENT: Process = (20, 200);
 const LATER: Process = (21, 210);
@@ -438,9 +438,9 @@ fn a_restarted_server_keeps_the_conversation_until_it_opens_it() {
 /// process it was kept for.
 #[test]
 fn an_adopting_server_lets_go_of_a_conversation_whose_agent_left() {
-    let kilo =
-        RetainedAgentSession::new(AgentResumeProvider::Kilo, "ses_0123456789abABCDEFGHIJKLMN");
-    for (program, kept) in [(PI, pi(FIRST)), (KILO, kilo.unwrap())] {
+    let mimo =
+        RetainedAgentSession::new(AgentResumeProvider::Mimo, "ses_0123456789abABCDEFGHIJKLMN");
+    for (program, kept) in [(PI, pi(FIRST)), (MIMO, mimo.unwrap())] {
         let mut before = Fixture::new();
         before.program = program;
         before.sample(0, Some(AGENT), None);
@@ -461,8 +461,8 @@ fn an_adopting_server_lets_go_of_a_conversation_whose_agent_left() {
             let mut after = adopted();
             if settled {
                 after.sample(0, Some(AGENT), None);
-                // Only a hook names a Kilo conversation, and none reported to this Server yet.
-                let stands = kept_id.clone().filter(|_| program == KILO);
+                // Only a hook names a MiMo Code conversation, and none reported to this Server yet.
+                let stands = kept_id.clone().filter(|_| program == MIMO);
                 assert_eq!(after.written(0), stands, "{program:?}");
             }
             after.sample(0, next, None);

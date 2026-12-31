@@ -307,13 +307,13 @@ line stays readable.
 | Source        | Provider ids                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `minimax-code`                                                |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `cline`, `minimax-code`                               |
 | Command line  | every provider in the [table](#rows)                                                                                                                  |
 | Opened line   | every provider in the [table](#rows), for a run whose command line cannot be read                                                                     |
 
-Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read for
-them: nothing here shows which of their tables' rows a person holds. MiniMax Code's source does, so
-its table is read.
+MiMo Code keeps a session's directory only in SQLite, which the Server does not read for it: it was
+never run here, so nothing shows which of its table's rows a person holds. OpenCode 1.x, Kilo and
+MiniMax Code were, so their tables are read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
 conversation under another id in SQLite, so its run entry would resume nothing. Letta, Devin and
 Cursor have no file source here. These resume only through the command line or a hook session.
@@ -427,8 +427,8 @@ left for that process. So the one that stays is resumed only once it wrote again
   minute later, so a thread counts whose lock was made after that run left, or still stands once
   that minute is over, however long ago it was written; one without a lock counts only when it was
   written after that minute, or, where Codex keeps no locks, since that run left.
-- OpenCode keeps one file for all its runs, which tells no writer, so nothing of it is withheld: one
-  that has no conversation yet may be given the tab another one left in the folder.
+- OpenCode 2.x keeps one file for all its runs, which tells no writer, so nothing of it is withheld:
+  one that has no conversation yet may be given the tab another one left in the folder.
 
 A run that no sample published, as one that ended within a second, is not seen as a neighbour. Only
 folders and files written since the run started are read, so a session reopened inside the Agent
@@ -448,8 +448,27 @@ or separator.
 | `kimi`         | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
 | `gemini`       | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
 | `antigravity`  | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |
-| `opencode`     | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| `opencode` 2.x | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| `opencode` 1.x | `~/.local/share/opencode/opencode.db`, without that `tabs.json`  | the `id` of a row of `session`, in its `directory`                              |
+| `kilo`         | `~/.local/share/kilo/kilo.db`                                    | as OpenCode 1.x                                                                 |
+| `cline`        | `~/.cline/data/sessions/<id>/<id>.json`                          | `session_id`, its `cwd` being the directory, its `pid` the hub's                |
 | `minimax-code` | `~/.minimax/v2/sqlite/runtime-state.sqlite`                      | the `session_id` of a row of `local_runtime_sessions`, in its `workspace_dir`   |
+
+As Gemini 0.74.1 starts, it adds a summary to the session the folder had before, so that file is as
+new as the run's own. A Gemini session therefore counts by the last `lastUpdated` its file's last
+64 KiB name, and by the file's time only where they name none.
+
+Cline 3.0.77 leaves a hub behind in the background, and every later run has it hold the session, whose
+record then names the hub's process. The run table knows only the run's own, so the store gives such
+a session: an interactive one, named for a time since the run started, whose `pid` a file of
+`~/.cline/data/locks/hub/` names.
+
+OpenCode 1.x and Kilo keep the sessions of every folder in one table, which is read with what its
+write-ahead log holds, without a lock or a write, its columns found by their names. A row counts by
+its `time_updated`. One with a `parent_id`, which a subagent has, and one with a `time_archived` are
+left out, and a value of another type in a row of the directory gives nothing. No column tells
+whether the interface, `opencode run` or `opencode serve` wrote a row, so a session one of those
+writes in the directory while the interface has none yet passes for the interface's.
 
 MiniMax Code's `manifest.json` files name no directory, so its table is read instead, with what its
 write-ahead log holds, without a lock or a write. MiniMax Code adds columns to that table as it
@@ -1008,13 +1027,21 @@ reopened in its Panel through managed PowerShell, Claude Code's and Codex's with
 2.2.5 and the versions of Grok, Qwen Code, Pi, Oh My Pi, Droid, Gemini, Antigravity and Codex
 installed then.
 
+Manual runs on Linux started real Agents by hand in bash, each in a folder of its own and answered
+by a fake model on the same computer, sent each a message, killed every process of theirs and
+Orchbee's at once and opened Orchbee again: each came back in its conversation, and what they sent the
+model next still held the first message. They ran Claude Code 2.1.358, Codex 0.180.0, Copilot 1.0.129,
+Cline 3.0.77, Gemini 0.74.1, Grok 1.0.122, Kilo 7.11.3, Kimi Code 2.9.1, MiniMax Code 0.9.4, Oh My Pi
+19.9.1, OpenCode 1.19.6, Pi 1.12.0 and Qwen Code 0.35.0.
+
 It does not prove:
 
 - the managed PowerShell line, which has no end-to-end witness that keeps a real provider out of
   reach;
 - anything on macOS or Linux, which have no automated end-to-end witness: the zsh, bash and fish line,
-  the POSIX directory rule, capture there and the stop and start paths rest on the decision tables
-  and, on macOS, on manual runs with stub providers in a scratch home;
+  the POSIX directory rule, capture there and the stop and start paths rest on the decision tables,
+  on macOS on manual runs with stub providers in a scratch home, and on Linux on the manual runs
+  above, whose shell was bash alone;
 - a refused send's retry, a give-up or its notice, which no CLI read can provoke or observe; they
   rest on the decision tables and the end batch's real-window checks;
 - the capture rule's hook candidates and every row only a hook names, Letta's forms, Kilo's and
@@ -1032,10 +1059,10 @@ It does not prove:
   Node writes `procStart` as the sampled creation time, and whether it rewrites `sessionId` on
   `/clear` or `/resume`. The format and the native build's equality with the Host's sample were
   read from one 2.1.322 run, and a 2.1.331 run resumed;
-- that a real Pi, Kimi Code or MiniMax Code resumes on macOS or Linux through its retitled process:
-  the samples of the decision tables are written, not recorded;
-- any run table or session store on macOS or Linux, any Agent version other than those run, or Cline
-  or MiniMax Code at all, whose table and its values were read from fragments of its source: store
+- that a real Pi, Kimi Code or MiniMax Code resumes on macOS through its retitled process: the
+  samples of the decision tables are written, not recorded;
+- any run table or session store on macOS, any Agent version other than those run, or Cline or
+  MiniMax Code on Windows, whose table and its values were read from fragments of its source: store
   layouts change between versions, and a changed layout gives no entry. That Claude Code's POSIX
   build keeps `startedAt` after its process starts, and that each `agy` holds exactly one
   conversation lock open, were read from one macOS machine each, unresumed;

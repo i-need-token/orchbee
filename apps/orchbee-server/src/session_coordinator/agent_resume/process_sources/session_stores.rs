@@ -19,11 +19,18 @@
 //!   files under `~/.qoder-cn`.
 //! - Kimi: `~/.kimi-code/sessions/<folder>/session_<id>/state.json` with `id` and `cwd`.
 //! - Gemini: `~/.gemini/tmp/<project>/chats/session-*.jsonl`, the project named for the directory in
-//!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId`.
+//!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId` and whose last
+//!   `lastUpdated` says when it last went on.
 //! - Antigravity: the conversation `~/.gemini/antigravity-cli/cache/last_conversations.json` names
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
-//! - OpenCode: the one tab `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory,
-//!   when that file was written since the run started.
+//! - OpenCode 2.x: the one tab `~/.local/state/opencode/latest/tui/tabs.json` keeps for the
+//!   directory, when that file was written since the run started.
+//! - OpenCode 1.x, which keeps no such file, and Kilo: the table `session` of
+//!   `~/.local/share/opencode/opencode.db` and of `~/.local/share/kilo/kilo.db`, whose rows name each
+//!   session, its folder, the session that started it and when it was last written.
+//! - Cline: `~/.cline/data/sessions/<session>/<session>.json` with `session_id` and `cwd`, where its
+//!   `pid` is the background hub's, which `~/.cline/data/locks/hub/*.json` names. A run that finds
+//!   the hub there has it hold the session, so the run table knows no process of the run's.
 //! - MiniMax Code: the table `local_runtime_sessions` of `~/.minimax/v2/sqlite/runtime-state.sqlite`,
 //!   whose rows name each session, its folder, its kind and when it was last written.
 
@@ -51,6 +58,8 @@ pub(super) fn reads(provider: AgentResumeProvider) -> bool {
             | P::Gemini
             | P::Antigravity
             | P::OpenCode
+            | P::Kilo
+            | P::Cline
             | P::MinimaxCode
     )
 }
@@ -101,7 +110,10 @@ pub(super) fn read(
         P::Antigravity => return antigravity(home, directory, written),
         // Every OpenCode of the account writes the one file, so its time tells nothing of who wrote
         // the tab of this directory.
-        P::OpenCode => return opencode(home, directory, started),
+        P::OpenCode if opencode_tabs(home).exists() => return opencode(home, directory, started),
+        P::OpenCode => opencode_table(home, "opencode", provider, directory, written)?,
+        P::Kilo => opencode_table(home, "kilo", provider, directory, written)?,
+        P::Cline => cline(home, directory, started, written),
         P::MinimaxCode => minimax(home, directory, written)?,
         _ => return None,
     };
@@ -221,8 +233,50 @@ fn gemini(home: &Path, directory: &str, since: u64) -> Vec<RetainedAgentSession>
         })
         .filter_map(|(_, path, _)| {
             let line = leading_lines(&path, 1).into_iter().next()?;
-            let main = text(&line, "kind").is_none_or(|kind| kind == "main");
+            let main = text(&line, "kind").is_none_or(|kind| kind == "main")
+                && gemini_updated(&path).is_none_or(|updated| super::since(updated, since));
             main.then(|| session(AgentResumeProvider::Gemini, text(&line, "sessionId")?))
+                .flatten()
+        })
+        .collect()
+}
+
+/// When the session in the file at `path` last went on, where the file's end says so. As Gemini
+/// starts it adds a summary to the folder's session before, which changes that file's time alone.
+fn gemini_updated(path: &Path) -> Option<u64> {
+    const END_BYTES: u64 = 64 * 1024;
+    let end = super::conversations::tail_text(path, END_BYTES).ok()?;
+    end.lines().rev().find_map(|line| {
+        let line: serde_json::Value = serde_json::from_str(line).ok()?;
+        super::rfc3339_milliseconds(text(line.get("$set")?, "lastUpdated")?)
+    })
+}
+
+fn cline(home: &Path, directory: &str, started: u64, written: u64) -> Vec<RetainedAgentSession> {
+    let data = home.join(".cline").join("data");
+    let process = |record: &serde_json::Value| record.get("pid")?.as_u64();
+    let hubs: Vec<u64> = super::listed(&data.join("locks").join("hub"))
+        .into_iter()
+        .filter(|(name, _, _)| name.ends_with(".json"))
+        .filter_map(|(_, path, _)| process(&json_file(&path)?))
+        .collect();
+    if hubs.is_empty() {
+        return Vec::new();
+    }
+    super::listed(&data.join("sessions"))
+        .into_iter()
+        .filter(|(name, _, metadata)| metadata.is_dir() && super::cline_since(name, started))
+        .filter_map(|(name, folder, _)| {
+            let path = folder.join(format!("{name}.json"));
+            if !written_since(&path, written) {
+                return None;
+            }
+            let record: serde_json::Value = json_file(&path)?;
+            let own = text(&record, "session_id")? == name
+                && record.get("interactive")?.as_bool()?
+                && hubs.contains(&process(&record)?)
+                && same_directory(text(&record, "cwd")?, directory);
+            own.then(|| session(AgentResumeProvider::Cline, &name))
                 .flatten()
         })
         .collect()
@@ -242,13 +296,7 @@ fn antigravity(home: &Path, directory: &str, since: u64) -> Option<RetainedAgent
 }
 
 fn opencode(home: &Path, directory: &str, started: u64) -> Option<RetainedAgentSession> {
-    let path = home
-        .join(".local")
-        .join("state")
-        .join("opencode")
-        .join("latest")
-        .join("tui")
-        .join("tabs.json");
+    let path = opencode_tabs(home);
     if !written_since(&path, started) {
         return None;
     }
@@ -266,6 +314,73 @@ fn opencode(home: &Path, directory: &str, started: u64) -> Option<RetainedAgentS
         return None;
     };
     session(AgentResumeProvider::OpenCode, text(tab, "sessionID")?)
+}
+
+/// The file OpenCode 2.x keeps its tabs in; OpenCode 1.x keeps none.
+fn opencode_tabs(home: &Path) -> PathBuf {
+    home.join(".local")
+        .join("state")
+        .join("opencode")
+        .join("latest")
+        .join("tui")
+        .join("tabs.json")
+}
+
+/// The sessions of `directory` written since `since` in the database `program`, OpenCode 1.x or Kilo,
+/// keeps; two stand for any number. None where the table does not tell. A subagent's session has a
+/// parent, and one the person put away is archived: neither is the one a run shows.
+fn opencode_table(
+    home: &Path,
+    program: &str,
+    provider: AgentResumeProvider,
+    directory: &str,
+    since: u64,
+) -> Option<Vec<RetainedAgentSession>> {
+    let database = (home.join(".local").join("share"))
+        .join(program)
+        .join(format!("{program}.db"));
+    let wanted = [
+        "time_updated",
+        "directory",
+        "parent_id",
+        "time_archived",
+        "id",
+    ];
+    let mut found = Some(Vec::new());
+    let read = sqlite_table::columns(&database, "session", wanted, &mut Log::default(), |row| {
+        let Some(sessions) = &mut found else {
+            return;
+        };
+        match opencode_session(&row, provider, directory, since) {
+            Some(Some(session)) if sessions.len() < 2 => sessions.push(session),
+            Some(_) => {}
+            None => found = None,
+        }
+    });
+    found.filter(|_| matches!(read, Ok(true)))
+}
+
+/// The session `row` holds, where it is one of `directory` that a run could show, written since
+/// `since`. The outer none stands for a row that tells nothing certain.
+fn opencode_session(
+    row: &[Option<Value>; 5],
+    provider: AgentResumeProvider,
+    directory: &str,
+    since: u64,
+) -> Option<Option<RetainedAgentSession>> {
+    let [Some(Value::Integer(written)), folder, parent, archived, id] = row else {
+        return None;
+    };
+    if !super::since(u64::try_from(*written).ok()?, since)
+        || !same_directory(word(folder)?, directory)
+    {
+        return Some(None);
+    }
+    match (parent, archived) {
+        (Some(Value::Other), Some(Value::Other)) => session(provider, word(id)?).map(Some),
+        (Some(Value::Bytes(_)), _) | (_, Some(Value::Integer(_))) => Some(None),
+        _ => None,
+    }
 }
 
 /// The leases the programs of MiniMax Code keep, each with the process it names, if it names one,

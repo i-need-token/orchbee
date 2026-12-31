@@ -1575,7 +1575,7 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
     const CLAUDE_RELEASE: &str = "/Users/u/.local/share/claude/versions/2.0.14";
     const PYTHON: &str = "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python";
     let unreadable = |provider| unresolved(Some(provider), U::CommandLineUnreadable);
-    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 30] = [
+    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 31] = [
         // A shebang run through a package manager's bin link: the link path is the script.
         (
             "node bin link",
@@ -1718,6 +1718,12 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
         ),
         (
             "alias-named release",
+            "/usr/lib/node_modules/@xai-official/grok/bin/grok-native",
+            Some(&["grok"]),
+            interactive(P::Grok, S::NativeImage),
+        ),
+        (
+            "alias-named release",
             "/Users/u/Downloads/grok-macos-aarch64",
             Some(&["grok"]),
             NOT,
@@ -1766,12 +1772,24 @@ fn bin_links_of_shared_aliases_prove_a_provider_only_through_their_real_path() {
         Option<(usize, &'static str)>,
         AgentProcessRecognition,
     );
-    let rows: [Row; 8] = [
+    let rows: [Row; 10] = [
         (
             NODE,
             &["node", "/opt/homebrew/bin/copilot"],
             Some((1, "@github/copilot/index.js")),
             interactive(P::Copilot, S::PackageEntry),
+        ),
+        (
+            NODE,
+            &["node", "/opt/homebrew/bin/copilot"],
+            Some((1, "@github/copilot/npm-loader.js")),
+            interactive(P::Copilot, S::PackageEntry),
+        ),
+        (
+            "/opt/homebrew/lib/node_modules/@github/copilot-darwin-arm64/copilot",
+            &["/opt/homebrew/lib/node_modules/@github/copilot-darwin-arm64/copilot"],
+            None,
+            interactive(P::Copilot, S::NativeImage),
         ),
         (
             NODE,

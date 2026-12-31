@@ -195,6 +195,14 @@ fn session(provider: AgentResumeProvider, id: &str) -> Option<RetainedAgentSessi
     RetainedAgentSession::new(provider, id)
 }
 
+/// Whether the Cline session `name`, which its start in Unix milliseconds opens, started at or after
+/// `instant`.
+fn cline_since(name: &str, instant: u64) -> bool {
+    name.get(..13)
+        .and_then(|digits| digits.parse().ok())
+        .is_some_and(|named| since(named, instant))
+}
+
 /// The one distinct session of `found`, or none when there are several or none.
 fn sole(found: impl IntoIterator<Item = RetainedAgentSession>) -> Option<RetainedAgentSession> {
     let mut found = found.into_iter();
