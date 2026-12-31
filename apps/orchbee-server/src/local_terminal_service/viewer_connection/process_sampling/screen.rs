@@ -942,17 +942,19 @@ pub(super) fn observe(
         );
     }
     if !stop.load(Ordering::Acquire)
-        && let Some((resumes, agent)) = quota_resumes.zip(agent)
-        && let Some(frame) = projection
+        && let Some(resumes) = quota_resumes
     {
-        resumes.observe(
-            viewer.service,
-            &viewer.handle,
-            viewer.target,
-            agent,
-            frame,
-            detection,
-        );
+        resumes.sampled(viewer.target);
+        if let Some((agent, frame)) = agent.zip(projection) {
+            resumes.observe(
+                viewer.service,
+                &viewer.handle,
+                viewer.target,
+                agent,
+                frame,
+                detection,
+            );
+        }
     }
     screen
 }
