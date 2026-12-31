@@ -14,7 +14,7 @@ import type {
 import type { WorkbenchAgentTitleSource } from './resolveWorkbenchAgentTitle';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
-type WorkbenchAgentTerminalPosition =
+export type WorkbenchAgentTerminalPosition =
 	| { readonly kind: 'primary' }
 	| { readonly kind: 'child'; readonly position: number };
 

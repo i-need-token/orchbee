@@ -839,6 +839,7 @@ export function Workbench({
 		confirmations: view.authority.agentConfirmations,
 		floatingWindows,
 		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
+		locations: workspaceLocationSource,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,

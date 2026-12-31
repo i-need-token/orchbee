@@ -39,8 +39,6 @@ export const esESAgentObservationMessages = {
 	'agent.observation.provider.openClaw': 'OpenClaw',
 	'agent.observation.provider.doubaoCli': 'Doubao CLI',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
-	'agent.observation.notification.body': '{workspace} · {location}',
-	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',
 	'agent.observation.notification.done.title': '{provider} ha terminado',
 	'agent.observation.notification.request.title': '{provider} requiere atención',
 	'agent.observation.status.failed': 'Error',

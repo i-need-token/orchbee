@@ -147,10 +147,12 @@ decoders only.
   `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `hostEpoch`
   and `hostTerminalId`, its Terminal Host's epoch and terminal in the same spelling; `sequence`,
   decimal digits that advance when the Agent's label or state changes; `agent`, its label; `state`
-  and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the Tab's shown name;
-  `panel`, the Panel's place in its Tab from 1; `child`, the terminal's place among its Panel's
-  child terminals from 1, or null for the primary one; and `label`, the terminal's own label. The
-  four names carry at most 64 characters, a longer one ending in `…`. It also adds `machines`: at
+  and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the name the Tab was
+  given, or for one that nobody named its place from 1 among its Workspace's Tabs, counted through all
+  Areas in the layout's order and then the floating windows; `panel`, the Panel's place in its Tab
+  from 1; `child`, the terminal's place among its Panel's child terminals from 1, or null for the
+  primary one; and `label`, the terminal's own label. The four names carry at most 64 characters, a
+  longer one ending in `…`. It also adds `machines`: at
   most 64 objects in machine order, one for each machine other than this computer that runs
   terminals of the Session, each with exactly `machine`, the machine's name as the Workbench names
   it; `terminals`, how many of the terminals the Server's entry counts run there, from 1; and

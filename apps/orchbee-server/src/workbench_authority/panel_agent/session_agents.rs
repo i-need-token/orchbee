@@ -25,7 +25,8 @@ pub struct SessionAgent {
     pub state: PanelAgentState,
     pub completion: AgentCompletion,
     pub workspace: String,
-    /// The Tab's name as its terminal context shows it.
+    /// The Tab's name; for one that nobody named, its place among its Workspace's Tabs, counted on
+    /// from one Area to the next, since a reader outside the Session is told of no Areas.
     pub tab: String,
     /// The Panel's place among its Tab's Panels, from 1.
     pub panel: usize,
@@ -52,20 +53,15 @@ impl WorkbenchAuthority {
             .map(|fact| (key(&fact.binding), fact))
             .collect();
         let mut agents = Vec::new();
-        let areas = snapshot.navigation.workspaces.iter().flat_map(|workspace| {
-            workspace
-                .terminal_contexts()
-                .into_iter()
-                .filter_map(move |id| {
-                    let context = snapshot
-                        .terminal_contexts
-                        .iter()
-                        .find(|context| &context.terminal_context_id == id)?;
-                    Some((workspace, context))
-                })
-        });
-        for (workspace, context) in areas {
-            for (position, tab) in context.tabs.iter().enumerate() {
+        for workspace in &snapshot.navigation.workspaces {
+            let tabs = workspace.terminal_contexts().into_iter().flat_map(|id| {
+                snapshot
+                    .terminal_contexts
+                    .iter()
+                    .filter(move |context| &context.terminal_context_id == id)
+                    .flat_map(|context| &context.tabs)
+            });
+            for (position, tab) in tabs.enumerate() {
                 let mut panels = Vec::new();
                 leaves(&tab.root, &mut panels);
                 let terminals = (1_usize..)

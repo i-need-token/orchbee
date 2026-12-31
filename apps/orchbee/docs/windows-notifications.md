@@ -40,10 +40,8 @@ their system delivery follows the [session routes](tui-platforms.md#linux-and-ma
 The Windows main-TUI Client may notify for state changes from already detected terminal Agents. This
 first slice uses only complete physical observations; canonical-only Agents do not enter the model,
 and canonical plus physical observations are never merged heuristically. A notification carries a
-normalized detected Agent label and bounded workspace, Tab and pane context, which the label of the
-Session the Agent runs in leads while two or more of this computer's Sessions exist, as the
-[Session switcher](session-switcher.md) shows it. It never includes the Agent's prompt, response,
-report message or terminal contents.
+normalized detected Agent label and [where the Agent is](#where-an-agent-is). It never includes the
+Agent's prompt, response, report message or terminal contents.
 
 `notifications.agent_reminder` and `notifications.sound` govern automatic reminders. Both
 default to off (`never` and `false`). The same table supplies the delay and per-Agent sound
@@ -67,6 +65,42 @@ Agent keys are lowercase detector IDs of at most 64 ASCII letters, digits, dots 
 alphanumeric first and last character. No Agent is muted by default. Done uses the Windows information cue and request uses the Windows
 exclamation cue. Custom files, decoder dependencies and helper processes are not part of this
 contract; [opening the notification target](#opening-the-notification-target) is its only navigation.
+
+### Where an Agent is
+
+The GUI and the TUI word a notification's second line alike: what a person needs to tell the Agent
+that waits from another of its kind, in as few words as that takes.
+
+1. The label of the Agent's Session, as the [Session switcher](session-switcher.md) shows it, while
+   two or more of this computer's Sessions exist.
+2. The Workspace's name.
+3. The name a person gave the Tab, then the one they gave the Panel, each with its place where another
+   Tab or Panel of the Workspace has that name too. Without either name, the branch the Agent works on
+   where the Client knows it, and the Tab's place.
+4. The Panel's place, unless a name of its own tells it, and the terminal's.
+
+A Tab's place counts all of its Workspace's Tabs, on from one Area to the next in the layout's order
+and then through the floating windows, since each Area has a first Tab. A place counts only among
+several, so a Tab's only Panel, a Panel's only terminal and a Workspace's only Tab have none, and a
+name that repeats the title or a name before it is left out. The
+[shared cases](../../../schemas/workbench/v1/agent-notice-bodies-conformance-v1.json) hold both
+Clients to this.
+
+A notification can show on a locked screen. A terminal's own title and the title of an Agent's
+conversation tell what the conversation is about, so no automatic name of a Tab, a Panel or a terminal
+is in one. The branch and the folder's name are, as they are: an Agent often names its own branch after
+its task, which then says as much. A name given to the Tab takes their place.
+
+Git is read for a Workspace's folder alone, which is that of its first terminal, so both Clients
+know the branch of the Agent there, though only while they show branches, as the sidebar does: with
+the sidebar hidden, or an answer more than ten seconds old, a notification names none, since the
+person may have switched since. The GUI also knows the folders of the terminals it has shown: one
+in the Workspace's folder is on that branch, and one elsewhere, as in another worktree, goes by its
+folder's name. With the folder unknown, neither is named. A Server lists the Agents of its
+Session to other Clients without branch, folder or counts, so a notification about a
+[Session in the background](session-switcher.md#sessions-in-the-background) has no branch, gives
+a place that is not the first or that sets the Agent apart from another listed one, and tells two Tabs
+that a person named alike by nothing more.
 
 ### Domain model and transitions
 

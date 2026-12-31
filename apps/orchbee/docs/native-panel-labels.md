@@ -123,14 +123,8 @@ binding; a child's frame never names its parent.
 An explicit custom number stays exact. A creation label or current directory never outranks
 that rule. Agent tokens and state remain separate annotations.
 
-The TUI Panel menu, split header, close confirmation, rename placeholder and notification context
-use this name, notification context without the conversation title, since no notification carries
-conversation content. A notification about an Agent in a child terminal adds the child by the name its
-bottom bar shows, as `Panel <name> · Child terminal <name>`. One about another machine's Agent
-names a main terminal as `Panel <name>` and a child as `Child terminal <name>`, by its custom
-label, explicit title or program-set title. One about another Session's Agent, whose Server lists
-no titles, locates the terminal by place, as `Panel 2` or `Panel 2 · Terminal 3`. None uses a
-creation label. Rename placeholders omit the current override, showing what a clear would restore.
+The TUI Panel menu, split header, close confirmation and rename placeholder use this name; a
+notification uses [the custom label alone](windows-notifications.md#where-an-agent-is). Rename placeholders omit the current override, showing what a clear would restore.
 The navigator lists Tabs rather than Panels and keeps the existing Tab naming rule. GUI Panel
 headers, close confirmations and rename placeholders use the primary custom/automatic rule; child
 terminal strips and terminal accessibility names still identify their own Presentation. The

@@ -132,6 +132,8 @@ export function createServerWorkspaceLocations({
 }: ServerWorkspaceLocationsOptions): ServerWorkspaceLocations {
 	const listeners = new Set<() => void>();
 	let disposed = false;
+	/** When the last round that read every Workspace ended. */
+	let roundEndedAt = Number.NEGATIVE_INFINITY;
 	let presented: ReadonlyMap<string, WorkbenchWorkspaceLocation> = new Map();
 	let state: WorkspaceLocationState = NO_WORKSPACE_LOCATIONS;
 	let watch: Watch | null = null;
@@ -220,6 +222,7 @@ export function createServerWorkspaceLocations({
 		current.reading = false;
 		let next = state;
 		if (complete) {
+			if (only === null) roundEndedAt = performance.now();
 			current.failures = 0;
 			reached(current);
 			for (const workspaceId of unanswered) {
@@ -293,6 +296,7 @@ export function createServerWorkspaceLocations({
 			stop();
 		},
 		getSnapshot: () => presented,
+		isCurrent: () => performance.now() - roundEndedAt <= FRESH_MILLISECONDS,
 		shortenFolder:
 			homeDirectory === null
 				? undefined

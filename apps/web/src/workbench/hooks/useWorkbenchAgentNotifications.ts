@@ -10,10 +10,13 @@ import type { WorkbenchAgentNavigationInput } from '../model/project-workbench-a
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentNotificationObserver } from '../types/workbench-agent-notification';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
+import type { WorkbenchWorkspaceLocationSource } from '../types/workbench-workspace-location';
 import { projectWorkbenchAgentNotification } from '../utils/projectWorkbenchAgentNotification';
 
 interface UseWorkbenchAgentNotificationsOptions {
 	readonly intl: IntlShape;
+	/** Where the Workspaces stand, read as a notification is raised and never watched for one. */
+	readonly locations: WorkbenchWorkspaceLocationSource | undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	readonly observer: WorkbenchAgentNotificationObserver | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -25,6 +28,7 @@ interface UseWorkbenchAgentNotificationsOptions {
 /** Schedules this Client's Agent notifications and returns the paint witness that withholds them. */
 export function useWorkbenchAgentNotifications({
 	intl,
+	locations,
 	navigateAgent,
 	observer,
 	projectWorkspaceRuntime,
@@ -35,6 +39,7 @@ export function useWorkbenchAgentNotifications({
 		const notification = projectWorkbenchAgentNotification({
 			candidate,
 			intl,
+			locations,
 			navigateAgent,
 			runtime: projectWorkspaceRuntime,
 			session: session(),

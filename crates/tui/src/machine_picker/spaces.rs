@@ -192,6 +192,32 @@ impl Picker {
             (workspace_id == workspace).then_some(row.project_id.as_ref())
         })
     }
+    /// The branch the folder of a Workspace of the Session on screen has checked out; none for a
+    /// detached checkout, a folder without one, until Git answers, and once its answer is no longer
+    /// current, as while nothing on screen reads it.
+    pub(crate) fn workspace_branch(
+        &self,
+        workspace: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
+    ) -> Option<&str> {
+        use crate::workbench_projection::ClientContextLocation;
+        if !self.spaces.settings.needs_git() || self.space_stale.contains(&self.current) {
+            return None;
+        }
+        self.space_checkpoint(&self.current)?
+            .rows
+            .iter()
+            .find(|row| {
+                matches!(
+                    &row.target.location,
+                    ClientContextLocation::Workspace { workspace_id, .. } if workspace_id == workspace
+                )
+            })
+            .filter(|row| !row.git_stale)?
+            .git
+            .as_ref()?
+            .branch
+            .as_deref()
+    }
     pub fn wants_spaces(&self) -> bool {
         self.spaces.visible() || self.search_reads
     }

@@ -50,6 +50,7 @@ import type {
 	WorkbenchWorkspaceAgentOverviewView,
 	WorkbenchWorkspaceAgentRowView,
 } from '../types/workbench-agent-overview';
+import type { WorkbenchWorkspaceLocationSource } from '../types/workbench-workspace-location';
 import {
 	formatWorkbenchAgentGroupName,
 	formatWorkbenchAgentName,
@@ -75,6 +76,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** The docked Areas this window keeps out of view, whose terminals the person does not see. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
+	/** Where the Workspaces stand, whose branches a notification tells Agents apart by. */
+	readonly locations?: WorkbenchWorkspaceLocationSource | undefined;
 	/** The names the Server reports for Agents, which an Agent row's title comes from first. */
 	readonly nameSource?: WorkbenchAgentNameSource | undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
@@ -234,6 +237,7 @@ export function useWorkbenchAgentPresentation({
 	confirmations,
 	floatingWindows,
 	hiddenDockedAreas,
+	locations,
 	nameSource,
 	navigateAgent,
 	notificationObserver,
@@ -248,6 +252,7 @@ export function useWorkbenchAgentPresentation({
 	const intl = useOrchbeeIntl();
 	const painted = useWorkbenchAgentNotifications({
 		intl,
+		locations,
 		navigateAgent,
 		observer: notificationObserver,
 		projectWorkspaceRuntime,

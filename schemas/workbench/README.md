@@ -2228,9 +2228,9 @@ as a login shell.
 
 ## Cross-Client parity sources
 
-Four version-1 files hold parity data that native and GUI tests share. Three hold data that native
-tests previously read from GUI package sources, and the fourth holds a display rule both Clients
-implement. Each carries `contractVersion: 1`; TypeScript and Rust tests read the same file, and
+Five version-1 files hold parity data that native and GUI tests share. Three hold data that native
+tests previously read from GUI package sources, and the other two each hold a display rule both
+Clients implement. Each carries `contractVersion: 1`; TypeScript and Rust tests read the same file, and
 neither reads the other's source.
 
 - The [action identity registry](v1/workbench-action-identities-v1.json) lists, per owning GUI
@@ -2278,8 +2278,15 @@ neither reads the other's source.
   rows a case needs, in catalog order, so they meet the catalog schema but not the bindings'
   one-row-per-provider rule. Both protocol packages check that the corpus is well formed; the
   native and GUI row models must produce its rows.
+- The [Agent notice corpus](v1/agent-notice-bodies-conformance-v1.json) gives what a Client knows of
+  where a Claude Code runs, with the parts that the second line of its notification then says, in
+  order: a name as it stands, or `{ "tab": n }`, `{ "panel": n }` and `{ "terminal": n }` for a place,
+  where terminal 0 is a Panel's main one. An absent field of `place` is unknown or false, and the
+  Workspace is `storefront` unless it says otherwise. Each Client puts the places in its own words. The
+  [rule](../../apps/orchbee/docs/windows-notifications.md#where-an-agent-is) stands with the
+  notifications.
 
 Reusing another identity, changing Close target policy, changing a shared color or changing the
-Agent start display rule updates the file and every consumer in one change.
-`scripts/verification-scope.mjs` records the exact consumers of the first three files; a change to
-the Agent start rows corpus runs the full gate.
+display rule of the Agent start rows or of an Agent's notification updates the file and every consumer
+in one change. `scripts/verification-scope.mjs` records the exact consumers of the first three files; a
+change to either corpus of a display rule runs the full gate.

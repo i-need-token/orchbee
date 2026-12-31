@@ -10,7 +10,7 @@ use crate::agent_notifications::{
     AgentNotificationIdentity, AgentNotificationKind, AgentNotificationObservation,
     AgentNotificationPolicy, AgentNotificationScheduler, AgentNotificationState,
 };
-use crate::localization::Locale;
+use crate::localization::{Locale, NoticePlace, NoticeTerminal};
 use orchbee_agent_observation_protocol::{
     AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
     AgentPresentationId,
@@ -52,6 +52,46 @@ fn physical(agent: &Agent) -> Option<AgentLaunchBinding> {
         host_epoch: AgentHostEpoch::parse(&agent.host_epoch).ok()?,
         host_terminal_id: AgentHostTerminalId::parse(&agent.host_terminal_id).ok()?,
     })
+}
+
+/// Where `agent` is among the Agents its Session lists. The list has no branch and counts no Tabs,
+/// Panels or terminals, so a place stands where it is not the first, or where another listed Agent
+/// has a different one. A Tab nobody named is listed by its place among its Workspace's. Two main
+/// terminals at one place are in two Panels all the same, as an older Server counts each Area's Tabs
+/// from 1 and none gives a named Tab's place.
+pub(super) fn notice<'a>(agent: &'a Agent, listed: &[Agent]) -> NoticePlace<'a> {
+    let in_workspace = |other: &&Agent| other.workspace == agent.workspace;
+    let in_tab = |other: &&Agent| in_workspace(other) && other.tab == agent.tab;
+    let in_panel = |other: &&Agent| in_tab(other) && other.panel == agent.panel;
+    let (workspace, tab, panel) = (
+        listed.iter().filter(in_workspace).count(),
+        listed.iter().filter(in_tab).count(),
+        listed.iter().filter(in_panel).count(),
+    );
+    let place = |place: Option<u32>| place.and_then(|place| usize::try_from(place).ok());
+    let tab_place = agent
+        .tab
+        .parse::<u32>()
+        .ok()
+        .filter(|place| *place > 0 && place.to_string() == agent.tab);
+    NoticePlace {
+        workspace: Some(&agent.workspace),
+        tab_name: tab_place.is_none().then_some(agent.tab.as_str()),
+        tab_position: place(tab_place.filter(|place| *place > 1 || workspace > tab)),
+        panel_position: place(Some(agent.panel).filter(|place| *place > 1 || tab > panel)),
+        terminal: match place(agent.child) {
+            Some(position) => Some(NoticeTerminal::Child {
+                name: None,
+                position,
+            }),
+            None => listed
+                .iter()
+                .filter(in_panel)
+                .any(|other| other.child.is_some())
+                .then_some(NoticeTerminal::Main),
+        },
+        ..NoticePlace::default()
+    }
 }
 
 impl Switcher {
@@ -133,27 +173,19 @@ impl Switcher {
             &command.agent,
             matches!(command.kind, AgentNotificationKind::Request),
         );
-        // The Server lists no title for another Session's terminal, so the terminal goes by its
-        // place, as the GUI locates it, never by the label it was given at creation.
-        let context = locale.agent_notification_context(
-            Some(&agent.workspace),
-            None,
-            Some(&agent.tab),
-            crate::localization::NotificationTerminal::Place {
-                panel: agent.panel,
-                child: agent.child,
+        let body = locale.agent_notification_body(
+            &command.agent,
+            &NoticePlace {
+                session: Some(Self::label(row, self.default_label)),
+                ..notice(agent, &row.agents)
             },
-        );
-        let body = Locale::agent_notification_in_session(
-            Self::label(row, self.default_label),
-            Some(&context),
         );
         let sound = match (command.sound, command.kind) {
             (false, _) => NotificationSound::None,
             (true, AgentNotificationKind::Done) => NotificationSound::Done,
             (true, AgentNotificationKind::Request) => NotificationSound::Request,
         };
-        let message = Notification::normalize(&title, Some(&body), None, sound).ok()?;
+        let message = Notification::normalize(&title, body.as_deref(), None, sound).ok()?;
         let opening = physical(agent).map(|physical| AgentOpening {
             session: row.name.clone(),
             physical,

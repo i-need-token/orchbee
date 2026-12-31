@@ -7,10 +7,9 @@
 
 // module-layer: state
 
+use crate::agent_provider::name_key;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 
-mod names;
-pub(crate) use names::{LivePlacementNames, NameFacts};
 pub(crate) mod picker;
 pub(crate) mod session_agents;
 pub mod start;
@@ -130,20 +129,63 @@ impl AgentBoardInputContext {
 }
 
 /// A workbench placement resolved from a `TerminalPresentationId`: which
-/// context owns it, which tab, which panel — plus the display labels the
-/// snapshot carried at index-build time.
+/// context owns it, which tab, which panel — plus the names and places the
+/// snapshot carried at index-build time that say where it is.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct PresentationPlacement {
     pub(crate) location: crate::workbench_projection::ClientContextLocation,
     pub(crate) tab_id: orchbee_workbench_protocol::WorkbenchTabId,
     pub(crate) panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
-    pub(crate) tab_label: String,
-    pub(crate) panel_name: NameFacts,
-    pub(crate) panel_position: usize,
-    /// The attached Presentation's naming facts for the Tab strip's rule.
-    pub(crate) presentation_name: NameFacts,
+    /// The name a person gave the Tab.
+    pub(crate) tab_name: Option<String>,
+    /// Whether another Tab of the Workspace has that name.
+    pub(crate) tab_name_repeats: bool,
+    /// The Tab's place among its Workspace's, from 1, counted on from one Area to the next; none for
+    /// the only one.
+    pub(crate) tab_position: Option<usize>,
+    /// The name a person gave the Panel, which its main terminal carries.
+    pub(crate) panel_name: Option<String>,
+    /// Whether another Panel of the Workspace has that name.
+    pub(crate) panel_name_repeats: bool,
+    /// The Panel's place among its Tab's, from 1; none for the only one.
+    pub(crate) panel_position: Option<usize>,
+    /// The name a person gave the terminal itself, unless another child terminal of its Panel has it.
+    pub(crate) terminal_name: Option<String>,
+    /// The terminal's place in its Panel, where 0 is the main one; none for the only one.
+    pub(crate) terminal_position: Option<usize>,
+    /// Whether it leads its Workspace, whose folder is then this terminal's.
+    pub(crate) leads_workspace: bool,
+    pub(crate) binding: Option<crate::workbench_projection::ClientTerminalBinding>,
     pub(crate) project_label: Option<String>,
     pub(crate) workspace_label: Option<String>,
+}
+
+impl PresentationPlacement {
+    /// Where a notification says the Agent of this terminal is, but for its Session and branch.
+    pub(crate) fn notice(&self) -> crate::localization::NoticePlace<'_> {
+        use crate::localization::{NoticePlace, NoticeTerminal};
+        NoticePlace {
+            session: None,
+            workspace: self
+                .workspace_label
+                .as_deref()
+                .or(self.project_label.as_deref()),
+            tab_name: self.tab_name.as_deref(),
+            tab_name_repeats: self.tab_name_repeats,
+            branch: None,
+            tab_position: self.tab_position,
+            panel_name: self.panel_name.as_deref(),
+            panel_name_repeats: self.panel_name_repeats,
+            panel_position: self.panel_position,
+            terminal: self.terminal_position.map(|position| match position {
+                0 => NoticeTerminal::Main,
+                position => NoticeTerminal::Child {
+                    name: self.terminal_name.as_deref(),
+                    position,
+                },
+            }),
+        }
+    }
 }
 
 /// `presentation_id → placement` over the latest observed Workbench
@@ -197,31 +239,68 @@ impl PresentationIndex {
                 )
             })
             .unwrap_or((None, None));
+        // A place says something only among several.
+        let among = |index: usize, count: usize| (count > 1).then_some(index + 1);
+        let workspace = workspace_tabs(tabs);
+        let tab_names: Vec<String> = workspace
+            .iter()
+            .filter(|tab| !tab.automatic_label)
+            .map(|tab| name_key(&tab.label))
+            .collect();
+        let panel_names: Vec<String> = workspace
+            .iter()
+            .flat_map(|tab| tab.root.panels())
+            .flat_map(|panel| panel.terminals())
+            .filter_map(|terminal| terminal.primary_presentation.custom_label.as_ref())
+            .map(|name| name_key(name.as_str()))
+            .collect();
         for (tab_index, tab) in tabs.tabs().iter().enumerate() {
+            let tab_name = (!tab.automatic_label()).then(|| tab.tab_label().as_str().to_owned());
+            let tab_position = workspace
+                .iter()
+                .position(|other| other.tab_id == *tab.tab_id())
+                .and_then(|index| among(index, workspace.len()));
             for panel_index in 0..tab.panel_count() {
                 let Some(panel) = tab.panel(panel_index) else {
                     continue;
                 };
-                for member in panel.presentations() {
-                    if member.binding().is_some() {
-                        self.bound.push(member.presentation_id().clone());
+                for terminal in panel.terminals() {
+                    let panel_name = terminal.primary().custom_label().map(str::to_owned);
+                    let count = terminal.presentations().count();
+                    let child_names: Vec<String> = terminal
+                        .presentations()
+                        .skip(1)
+                        .filter_map(|child| child.custom_label().map(name_key))
+                        .collect();
+                    for (index, member) in terminal.presentations().enumerate() {
+                        if member.binding().is_some() {
+                            self.bound.push(member.presentation_id().clone());
+                        }
+                        self.placements.insert(
+                            member.presentation_id().as_str().to_owned(),
+                            PresentationPlacement {
+                                location: tabs.location().clone(),
+                                tab_id: tab.tab_id().clone(),
+                                panel_id: panel.panel_id().clone(),
+                                tab_name: tab_name.clone(),
+                                tab_name_repeats: repeats(tab_name.as_deref(), &tab_names),
+                                tab_position,
+                                panel_name: panel_name.clone(),
+                                panel_name_repeats: repeats(panel_name.as_deref(), &panel_names),
+                                panel_position: among(panel_index, tab.panel_count()),
+                                terminal_name: member
+                                    .custom_label()
+                                    .filter(|name| !repeats(Some(name), &child_names))
+                                    .map(str::to_owned),
+                                terminal_position: (count > 1).then_some(index),
+                                leads_workspace: tabs.location() == tabs.docked_location()
+                                    && (tab_index, panel_index, index) == (0, 0, 0),
+                                binding: member.binding().cloned(),
+                                project_label: project_label.clone(),
+                                workspace_label: workspace_label.clone(),
+                            },
+                        );
                     }
-                    self.placements.insert(
-                        member.presentation_id().as_str().to_owned(),
-                        PresentationPlacement {
-                            location: tabs.location().clone(),
-                            tab_id: tab.tab_id().clone(),
-                            panel_id: panel.panel_id().clone(),
-                            tab_label: tab.display_label(tab_index).into_owned(),
-                            panel_name: NameFacts::of(
-                                panel.main_of(member.presentation_id()).unwrap_or(member),
-                            ),
-                            panel_position: panel_index + 1,
-                            presentation_name: NameFacts::of(member),
-                            project_label: project_label.clone(),
-                            workspace_label: workspace_label.clone(),
-                        },
-                    );
                 }
             }
         }
@@ -252,13 +331,46 @@ impl PresentationIndex {
     ) -> Option<Option<&crate::workbench_projection::ClientTerminalBinding>> {
         self.placements
             .get(presentation.as_str())
-            .map(|placement| placement.presentation_name.binding.as_ref())
+            .map(|placement| placement.binding.as_ref())
     }
 
     #[cfg(test)]
     fn len(&self) -> usize {
         self.placements.len()
     }
+}
+
+/// The Tabs of the Workspace that `tabs` shows an Area of, in its layout's order, then those of its
+/// floating Areas.
+fn workspace_tabs(
+    tabs: &crate::workbench_projection::ClientContextTabs,
+) -> Vec<&orchbee_workbench_protocol::Tab> {
+    use crate::workbench_projection::ClientContextLocation;
+    let snapshot = tabs.canonical_snapshot();
+    let areas = match tabs.location() {
+        ClientContextLocation::Workspace { workspace_id, .. } => snapshot
+            .navigation
+            .workspace(workspace_id)
+            .map(orchbee_workbench_protocol::Workspace::terminal_contexts),
+        ClientContextLocation::NoWorkspace => None,
+    };
+    areas
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|id| {
+            snapshot
+                .terminal_contexts
+                .iter()
+                .find(|context| &context.terminal_context_id == id)
+        })
+        .flat_map(|context| &context.tabs)
+        .collect()
+}
+
+/// Whether `name` stands more than once among the names `keys` compares.
+fn repeats(name: Option<&str>, keys: &[String]) -> bool {
+    name.map(name_key)
+        .is_some_and(|key| keys.iter().filter(|other| **other == key).count() > 1)
 }
 
 /// Every `ClientContextLocation` a snapshot's navigation declares, in
