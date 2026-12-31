@@ -72,6 +72,9 @@
 .ob-product-icon[data-icon='arrow-up']::before {
 	mask-image: url('./product-icon/icons/arrow-up.svg');
 }
+.ob-product-icon[data-icon='arrow-up-right']::before {
+	mask-image: url('./product-icon/icons/arrow-up-right.svg');
+}
 .ob-product-icon[data-icon='bell']::before {
 	mask-image: url('./product-icon/icons/bell.svg');
 }

@@ -105,6 +105,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.rail.recents': '不在项目里的工作区',
 	'workbench.rail.scopeState': '{scope}，{state}',
 	'workbench.rail.more': '设置及其他',
+	'workbench.rail.more.inBrowser': '{name}，在系统浏览器中打开',
 	'workbench.rail.more.shortcuts': '键盘快捷键',
 	'workbench.rail.more.whatsNew': '更新内容',
 	'workbench.rail.more.x': 'X (Twitter)',

@@ -13,7 +13,7 @@ export type WorkbenchActionMenuCells =
 	| { readonly kind: 'word'; readonly text: string };
 
 export interface WorkbenchActionMenuCommand {
-	/** The row's accessible name where its cells say more than its label, as a machine's figures do. */
+	/** The row's accessible name where its end says more than its label, as a machine's figures do. */
 	readonly accessibleLabel?: string | undefined;
 	/** What the row ends with under its group's columns, which a row with a shortcut never has. */
 	readonly cells?: WorkbenchActionMenuCells | undefined;
@@ -21,6 +21,11 @@ export interface WorkbenchActionMenuCommand {
 	/** Metadata the trailing slot shows where the command has no shortcut, such as why it is unavailable. */
 	readonly detail?: string | undefined;
 	readonly disabled?: boolean;
+	/**
+	 * Whether it opens a page in the person's own browser, which an arrow in the place of a shortcut
+	 * says, and `accessibleLabel` in words.
+	 */
+	readonly external?: boolean | undefined;
 	readonly icon: ProductIconName;
 	readonly id: string;
 	readonly kind: 'command';

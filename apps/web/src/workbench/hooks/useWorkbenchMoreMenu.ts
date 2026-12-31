@@ -94,6 +94,13 @@ export function useWorkbenchMoreMenu({
 							onSelect: ({ detail }) => afterMenu(() => open(detail === 0 ? 'keyboard' : 'button')),
 						},
 					];
+		const outside = (
+			name: string,
+		): Pick<WorkbenchActionMenuCommand, 'accessibleLabel' | 'external' | 'label'> => ({
+			accessibleLabel: intl.formatMessage(workbenchMessages.railMoreInBrowser, { name }),
+			external: true,
+			label: name,
+		});
 		const groups = [
 			newVersion === null
 				? []
@@ -130,14 +137,14 @@ export function useWorkbenchMoreMenu({
 				: [
 						...row(
 							{
+								...outside(intl.formatMessage(terminalSettingsMessages.pageAboutGithubLabel)),
 								icon: 'github',
 								id: 'github',
-								label: intl.formatMessage(terminalSettingsMessages.pageAboutGithubLabel),
 							},
 							openRepository,
 						),
 						...row(
-							{ icon: 'x', id: 'x', label: intl.formatMessage(workbenchMessages.railMoreX) },
+							{ ...outside(intl.formatMessage(workbenchMessages.railMoreX)), icon: 'x', id: 'x' },
 							() => openExternal(ORCHBEE_X_URL),
 						),
 					],

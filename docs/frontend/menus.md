@@ -105,10 +105,15 @@ not implement parallel mutations for those invocation paths.
 | Shortcut or metadata     | Trailing aligned slot            | Muted at rest; never replaces the accessible action name         |
 | Column cell              | As wide as its column            | Ends under the column's name in the group heading; muted at rest |
 | Submenu disclosure arrow | `--ob-ref-size-icon-sm` (`14px`) | Trailing only; not treated as the command's semantic icon        |
+| Arrow to the browser     | `--ob-ref-size-icon-sm` (`14px`) | Trailing only, in the place of a shortcut                        |
 
 Facts that rows are compared by, such as what each machine has free, stand in columns the group's
 heading names, each figure in digits of one width, rather than in the trailing slot, which keeps a
 single short value. A row's accessible name says its cells in words.
+
+A row that opens a page in the system browser says so before the press: by `link-external` as its
+leading icon, or, where that icon is the site's own mark, by the arrow to the upper right at its end
+and in its accessible name.
 
 A row stays on one line. Where its label and its trailing slot do not both fit, the label gives way
 first, down to two fifths of the row, then the trailing slot, each cut with an ellipsis, while the

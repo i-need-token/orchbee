@@ -93,6 +93,7 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 	const commandItem = (command: WorkbenchActionMenuCommand) => (
 		<DropdownMenuItem
 			key={command.id}
+			aria-label={command.accessibleLabel}
 			className={command.reason === undefined ? undefined : styles['explained']}
 			disabled={command.disabled}
 			variant={command.destructive === true ? 'destructive' : 'default'}
@@ -107,6 +108,11 @@ function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.React
 					<span className={styles['reason']}>{command.reason}</span>
 				</span>
 			)}
+			{command.external === true ? (
+				<DropdownMenuShortcut className={styles['external']}>
+					<ProductIcon name='arrow-up-right' />
+				</DropdownMenuShortcut>
+			) : null}
 			{(command.shortcut ?? command.detail) === undefined ? null : (
 				<DropdownMenuShortcut
 					className={styles[command.shortcut === undefined ? 'detail' : 'trailing']}

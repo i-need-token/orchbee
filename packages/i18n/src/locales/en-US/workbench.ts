@@ -109,6 +109,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.rail.recents': 'Workspaces outside Projects',
 	'workbench.rail.scopeState': '{scope}, {state}',
 	'workbench.rail.more': 'Settings and More',
+	'workbench.rail.more.inBrowser': '{name}, opens in the system browser',
 	'workbench.rail.more.shortcuts': 'Keyboard Shortcuts',
 	'workbench.rail.more.whatsNew': "What's New",
 	'workbench.rail.more.x': 'X (Twitter)',

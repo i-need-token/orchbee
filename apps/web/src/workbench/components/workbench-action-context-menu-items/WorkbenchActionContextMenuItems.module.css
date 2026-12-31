@@ -15,6 +15,10 @@
 	composes: detail from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
 }
 
+.external {
+	composes: external from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}
+
 .explained {
 	composes: explained from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
 }

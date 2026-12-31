@@ -14,6 +14,7 @@ export type ProductIconName =
 	| 'arrow-right'
 	| 'arrow-swap'
 	| 'arrow-up'
+	| 'arrow-up-right'
 	| 'bell'
 	| 'book'
 	| 'calendar'

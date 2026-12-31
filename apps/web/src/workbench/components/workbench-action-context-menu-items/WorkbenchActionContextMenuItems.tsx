@@ -38,6 +38,7 @@ export function WorkbenchActionContextMenuItems({
 	const commandItem = (command: WorkbenchActionMenuCommand) => (
 		<ContextMenuItem
 			key={command.id}
+			aria-label={command.accessibleLabel}
 			className={command.reason === undefined ? undefined : styles['explained']}
 			disabled={command.disabled}
 			variant={command.destructive === true ? 'destructive' : 'default'}
@@ -52,6 +53,11 @@ export function WorkbenchActionContextMenuItems({
 					<span className={styles['reason']}>{command.reason}</span>
 				</span>
 			)}
+			{command.external === true ? (
+				<ContextMenuShortcut className={styles['external']}>
+					<ProductIcon name='arrow-up-right' />
+				</ContextMenuShortcut>
+			) : null}
 			{(command.shortcut ?? command.detail) === undefined ? null : (
 				<ContextMenuShortcut
 					className={styles[command.shortcut === undefined ? 'detail' : 'trailing']}

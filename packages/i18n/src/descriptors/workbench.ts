@@ -2152,6 +2152,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Name and tooltip of the gear at the narrow bar's foot, whose menu holds what belongs to the whole window: Usage, Ports & Processes, links to Orchbee's own pages, and Settings.",
 	},
+	railMoreInBrowser: {
+		id: 'workbench.rail.more.inBrowser',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.more.inBrowser'],
+		description:
+			"Accessible name of a row of the gear's menu that ends with an arrow, because it opens a page outside Orchbee; {name} is what the row shows, such as GitHub.",
+	},
 	railMoreShortcuts: {
 		id: 'workbench.rail.more.shortcuts',
 		defaultMessage: enUSWorkbenchMessages['workbench.rail.more.shortcuts'],

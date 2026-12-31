@@ -9,6 +9,7 @@ import arrowLeft from '../product-icon/icons/arrow-left.svg?raw';
 import arrowRight from '../product-icon/icons/arrow-right.svg?raw';
 import arrowSwap from '../product-icon/icons/arrow-swap.svg?raw';
 import arrowUp from '../product-icon/icons/arrow-up.svg?raw';
+import arrowUpRight from '../product-icon/icons/arrow-up-right.svg?raw';
 import bell from '../product-icon/icons/bell.svg?raw';
 import book from '../product-icon/icons/book.svg?raw';
 import calendar from '../product-icon/icons/calendar.svg?raw';
@@ -170,6 +171,7 @@ export const PRODUCT_ICON_DRAWINGS: Readonly<Record<ProductIconName, string>> = 
 	'arrow-right': arrowRight,
 	'arrow-swap': arrowSwap,
 	'arrow-up': arrowUp,
+	'arrow-up-right': arrowUpRight,
 	bell,
 	book,
 	calendar,

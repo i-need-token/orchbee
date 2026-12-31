@@ -32,6 +32,13 @@
 	letter-spacing: normal;
 }
 
+/* The arrow of a row that leaves for the browser, whose line ends where a shortcut's text does. */
+.external {
+	display: flex;
+	flex: none;
+	margin-inline-end: calc(-1 * var(--ob-ref-space-0-5));
+}
+
 /* A row that says why it is unavailable has that under its label, as long as it is, with the icon
    on the label's line. */
 .explained {
