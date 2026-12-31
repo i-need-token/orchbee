@@ -1,4 +1,4 @@
-import type { LimitLayer } from '../../../../limit-meter/utils/limitLayers';
+import type { LimitFill } from '../../../../limit-meter/utils/limitFill';
 import {
 	beginPicture,
 	cutText,
@@ -17,8 +17,8 @@ export interface LimitsPicture {
 	/** When it was so. */
 	readonly about: string;
 	readonly accounts: readonly PictureAccount[];
-	/** What the bar and the line of a meter stand for, and what a bar past its line means. */
-	readonly keys: { readonly past: string; readonly time: string; readonly used: string };
+	/** What the bar and the line of a meter stand for, and what the bar's other colors warn of. */
+	readonly keys: Readonly<Record<LimitFill['tone'] | 'time', string>>;
 }
 
 interface PictureAccount {
@@ -35,12 +35,10 @@ interface PictureWindow {
 	/** When it starts again. */
 	readonly reset: string;
 	readonly share: string;
-	/** What its meter shows, each layer over those before it. */
-	readonly layers: readonly LimitLayer[];
+	/** What its meter is filled with. */
+	readonly fill: LimitFill | null;
 	/** How much of its time is gone, where the line across it stands; null where that is not known. */
 	readonly gone: number | null;
-	/** Whether little is left of it. */
-	readonly scarce: boolean;
 }
 
 /** The marks of the Agents, by their names, as far as they are there. */
@@ -52,8 +50,6 @@ const TITLE_TRACKING = -2;
 /** Where the accounts stand. */
 const ROOM = { bottom: 668, top: 252 } as const;
 const KEYS = { gap: 10, high: 8, next: 30, wide: 24 } as const;
-/** What parts the use of an allowance from the mark at its end, as a share of the meter's height. */
-const CLEAR = 0.4;
 /** The line of the time across a meter, as shares of the meter's height: how wide, and how much taller. */
 const LINE = { over: 0.4, wide: 0.32 } as const;
 const KEY_LINE = { high: 22, wide: 4 } as const;
@@ -181,7 +177,7 @@ function drawAccount(
 function drawMeter(
 	context: CanvasRenderingContext2D,
 	write: Write,
-	{ gone, layers, name, reset, scarce, share }: PictureWindow,
+	{ fill, gone, name, reset, share }: PictureWindow,
 	{ label, meter, reset: below, share: large, thick, words }: Measures,
 	width: number,
 	inks: PictureInks,
@@ -190,65 +186,50 @@ function drawMeter(
 	write(name, 0, words, quiet);
 	write(share, width, words, {
 		align: 'right',
-		color: scarce ? inks.scarce : inks.text,
+		color: fill?.tone === 'scarce' ? inks.scarce : inks.text,
 		size: large,
 		tracking: -1,
 		weight: 500,
 	});
-	const marked = layers.some(({ tone }) => tone === 'mark');
-	const most = marked ? width - thick * (1 + CLEAR) : width;
-	for (const { to, tone } of layers) {
-		const length = tone === 'mark' ? thick : Math.max(thick, to * width);
-		context.fillStyle = inks.gauges.get(tone) ?? inks.muted;
-		context.beginPath();
-		context.roundRect(
-			tone === 'mark' ? width - thick : 0,
-			meter,
-			tone === 'used' ? Math.min(length, most) : length,
-			thick,
-			thick / 2,
-		);
-		context.fill();
+	drawBar(context, inks, 'rest', 0, meter, width, thick);
+	if (fill !== null) {
+		drawBar(context, inks, fill.tone, 0, meter, Math.max(thick, fill.to * width), thick);
 	}
 	if (gone !== null) {
 		const [wide, over] = [thick * LINE.wide, thick * LINE.over];
-		drawLine(context, inks, gone * (width - wide), meter - over, wide, thick + 2 * over);
+		drawBar(context, inks, 'time', gone * (width - wide), meter - over, wide, thick + 2 * over);
 	}
 	if (below !== null && reset !== '') write(reset, 0, below, { ...quiet, size: label * 0.9 });
 }
 
-/** Draws the line of the time. */
-function drawLine(
+/** Draws a part of a meter, or the line across it, with round ends. */
+function drawBar(
 	context: CanvasRenderingContext2D,
 	inks: PictureInks,
+	tone: LimitFill['tone'] | 'rest' | 'time',
 	x: number,
 	y: number,
 	wide: number,
 	high: number,
 ): void {
-	context.fillStyle = inks.gauges.get('time') ?? inks.text;
+	context.fillStyle = inks.gauges.get(tone) ?? inks.muted;
 	context.beginPath();
-	context.roundRect(x, y, wide, high, wide / 2);
+	context.roundRect(x, y, wide, high, Math.min(wide, high) / 2);
 	context.fill();
 }
 
 function drawKeys(
 	context: CanvasRenderingContext2D,
 	write: Write,
-	{ past, time, used }: LimitsPicture['keys'],
+	keys: LimitsPicture['keys'],
 	inks: PictureInks,
 ): void {
-	const words = { color: inks.muted, size: NAME_SIZE };
 	const middle = LAST_LINE - NAME_SIZE * 0.36;
 	let x = PICTURE.margin;
-	context.fillStyle = inks.gauges.get('used') ?? inks.muted;
-	context.beginPath();
-	context.roundRect(x, middle - KEYS.high / 2, KEYS.wide, KEYS.high, KEYS.high / 2);
-	context.fill();
-	x += KEYS.wide + KEYS.gap;
-	x += write(used, x, LAST_LINE, words) + KEYS.next;
-	drawLine(context, inks, x, middle - KEY_LINE.high / 2, KEY_LINE.wide, KEY_LINE.high);
-	x += KEY_LINE.wide + KEYS.gap;
-	x += write(time, x, LAST_LINE, words) + KEYS.next;
-	write(past, x, LAST_LINE, words);
+	for (const tone of ['used', 'time', 'ahead', 'scarce'] as const) {
+		const { high, wide } = tone === 'time' ? KEY_LINE : KEYS;
+		drawBar(context, inks, tone, x, middle - high / 2, wide, high);
+		x += wide + KEYS.gap;
+		x += write(keys[tone], x, LAST_LINE, { color: inks.muted, size: NAME_SIZE }) + KEYS.next;
+	}
 }

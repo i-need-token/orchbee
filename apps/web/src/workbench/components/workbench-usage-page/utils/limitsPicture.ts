@@ -1,8 +1,7 @@
 import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import { formatWorkbenchAgentProvider } from '../../../utils/workbench-agent-names';
-import { isLimitScarce } from '../../limit-meter/utils/isLimitScarce';
-import { limitLayers } from '../../limit-meter/utils/limitLayers';
+import { limitFill } from '../../limit-meter/utils/limitFill';
 import { timeGone } from '../../limit-meter/utils/timeGone';
 import type { LimitsPicture } from '../components/share-view/utils/drawLimits';
 import type { UsageAccount, UsageWindow } from '../model/usageAccounts';
@@ -29,8 +28,8 @@ export function limitsPicture(
 		if (window === null || window.used === null || window.estimated) return null;
 		const { minutes, span, used } = window;
 		return {
+			fill: limitFill(window, now),
 			gone: timeGone(span, now),
-			layers: limitLayers(window, now),
 			name: lengthName(intl, minutes),
 			reset:
 				span === null
@@ -38,7 +37,6 @@ export function limitsPicture(
 					: intl.formatMessage(workbenchMessages.limitsResets, {
 							when: formatReset(intl, span.to, now),
 						}),
-			scarce: isLimitScarce(used),
 			share: formatShare(intl, used),
 		};
 	};
@@ -72,7 +70,8 @@ export function limitsPicture(
 		}),
 		accounts: known.slice(0, MOST_ACCOUNTS).map(({ account }) => account),
 		keys: {
-			past: intl.formatMessage(workbenchMessages.limitsPastTime),
+			ahead: intl.formatMessage(workbenchMessages.limitsPastTime),
+			scarce: intl.formatMessage(workbenchMessages.limitsScarce),
 			time: intl.formatMessage(workbenchMessages.limitsTime),
 			used: intl.formatMessage(usagePageMessages.quotaUsed),
 		},

@@ -1,14 +1,13 @@
 import type * as React from 'react';
 
-import type { LimitLayer } from '../../../../../limit-meter/utils/limitLayers';
+import type { LimitFill } from '../../../../../limit-meter/utils/limitFill';
 import styles from './GaugeInks.module.css';
 
-const TONES: readonly (LimitLayer['tone'] | 'time')[] = [
+const TONES: readonly (LimitFill['tone'] | 'rest' | 'time')[] = [
 	'rest',
 	'used',
 	'ahead',
-	'mark',
-	'up',
+	'scarce',
 	'time',
 ];
 

@@ -158,18 +158,6 @@
 	white-space: nowrap;
 }
 
-/* The color of the stretch over it, which it explains. */
-.limit:not([data-scarce]) .pace::before {
-	display: inline-block;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	margin-inline-end: var(--ob-ref-space-1-5);
-	background: var(--ob-comp-limit-ahead);
-	content: '';
-	vertical-align: middle;
-}
-
 .limit[data-scarce] .share {
 	color: var(--ob-sys-color-status-danger-text);
 }

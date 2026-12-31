@@ -2,7 +2,7 @@ import type * as React from 'react';
 
 import type { UsageWindow } from '../workbench-usage-page/model/usageAccounts';
 import styles from './LimitMeter.module.css';
-import { limitLayers } from './utils/limitLayers';
+import { limitFill } from './utils/limitFill';
 import { timeGone } from './utils/timeGone';
 
 interface LimitMeterProps {
@@ -16,20 +16,19 @@ const ROUND = 3;
 
 /** How much of an allowance is used as a bar, with a line across it where its time stands. */
 export function LimitMeter({ now, window }: LimitMeterProps): React.ReactNode {
-	const gone = timeGone(window.span, now);
+	const [fill, gone] = [limitFill(window, now), timeGone(window.span, now)];
 	return (
 		<span aria-hidden='true' className={styles['meter']} data-slot='limit-meter'>
 			<svg>
-				{limitLayers(window, now).map(({ to, tone }) => (
+				{fill === null ? null : (
 					<rect
-						key={tone}
 						className={styles['tone']}
-						data-limit-tone={tone}
+						data-limit-tone={fill.tone}
 						height='100%'
 						rx={ROUND}
-						style={{ '--ob-comp-limit-share': `${to * 100}%` } satisfies React.CSSProperties}
+						style={{ '--ob-comp-limit-share': `${fill.to * 100}%` } satisfies React.CSSProperties}
 					/>
-				))}
+				)}
 			</svg>
 			{gone === null ? null : (
 				<span

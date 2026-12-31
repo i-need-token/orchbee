@@ -3252,7 +3252,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.pastTime',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.pastTime'],
 		description:
-			"Stands after the legend of the accounts' limits, beside “Used” for the bar and “Time gone” for the line across it: what it means that the bar reaches past the line.",
+			"Names the amber of the meters of the accounts' limits, beside “Used” for their blue and “Time gone” for the line across them: more is used than time has passed, so that the limit may be used up before it starts again.",
 	},
 	limitsRefresh: {
 		id: 'workbench.limits.refresh',
@@ -3265,6 +3265,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.resets'],
 		description:
 			'Beside the name of an allowance: when it starts again. when is a time as in “in 2h 13m” or “Wed 4 PM”.',
+	},
+	limitsScarce: {
+		id: 'workbench.limits.scarce',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.scarce'],
+		description:
+			"Names the red of the meters of the accounts' limits, beside “Used” for their blue: less than a tenth is left.",
 	},
 	limitsShow: {
 		id: 'workbench.limits.show',

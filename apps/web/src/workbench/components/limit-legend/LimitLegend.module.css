@@ -22,12 +22,16 @@
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-space-1);
 	flex: none;
+	border-radius: var(--ob-ref-radius-full);
 	fill: currentColor;
 }
 
-.keys > [data-line] {
+.keys > svg:has([data-limit-tone='time']) {
 	width: var(--ob-ref-space-0-5);
 	height: var(--ob-ref-space-2-5);
+}
+
+.keys > svg:not(:first-child) {
 	margin-inline-start: var(--ob-ref-space-1-5);
 }
 

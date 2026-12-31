@@ -32,6 +32,46 @@ pub(crate) struct Window {
     pub(crate) reached: Vec<Span>,
 }
 
+/// How the use of an allowance stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Pace {
+    /// It lasts, for all anyone knows.
+    Even,
+    /// If it goes on as it did, it is used up well before it starts again.
+    Ahead,
+    /// Little of it is left.
+    Scarce,
+}
+
+impl Window {
+    /// How its use stands at `now` by what was `told` then, both on the person's clock.
+    pub(crate) fn pace(&self, told: Option<i64>, now: i64) -> Pace {
+        /// Below a tenth left, a person may want to change their plans.
+        const SCARCE: f64 = 0.9;
+        /// Too little of its time says nothing of the pace, and neither does a word that is older
+        /// than that share of it, or than a day.
+        const TELLS: f64 = 0.1;
+        /// An allowance that would last until about its end is used evenly.
+        const EVEN: f64 = 0.05;
+        let used = self.used.unwrap_or_default();
+        if used >= SCARCE {
+            return Pace::Scarce;
+        }
+        let Some(span) = self.span.filter(|_| used > 0.0) else {
+            return Pace::Even;
+        };
+        let (gone, length) = ((now - span.from) as f64, span.minutes() as f64);
+        let holds = (length * TELLS).min(MINUTES_A_DAY as f64);
+        let old = told.is_some_and(|told| (now - told) as f64 > holds);
+        let lasts = gone / used > length * (1.0 - EVEN);
+        if old || lasts || gone < length * TELLS {
+            Pace::Even
+        } else {
+            Pace::Ahead
+        }
+    }
+}
+
 /// What one account may still use.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Account {

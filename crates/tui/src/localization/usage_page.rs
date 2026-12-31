@@ -340,12 +340,22 @@ impl Locale {
         self.words(words("estimated", "估算"))
     }
 
-    /// What the mark on an allowance's bar says.
+    /// What the line across an allowance's bar says.
     pub(crate) const fn usage_quota_gone(self) -> &'static str {
+        self.words(words("Time gone", "时间进度"))
+    }
+
+    /// What the bar's color says where it runs ahead of its time.
+    pub(crate) const fn usage_quota_ahead(self) -> &'static str {
         self.words(words(
-            "Time gone. Past the line, it may run out before it resets.",
-            "时间进度。用量越过竖线，就是用得偏快，可能撑不到恢复。",
+            "Past the line, may run out early",
+            "越过竖线，可能撑不到恢复",
         ))
+    }
+
+    /// What the bar's color says where little is left.
+    pub(crate) const fn usage_quota_scarce(self) -> &'static str {
+        self.words(words("Almost out", "快用完"))
     }
 
     pub(crate) fn usage_quota_estimates(self, agents: &[String]) -> String {

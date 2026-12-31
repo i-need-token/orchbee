@@ -7,7 +7,7 @@ use super::names::clean;
 use super::rows::{MARKS, Pressable, fold, heading};
 use super::{PROSE, Shows};
 use crate::agent_provider::product_name;
-use crate::terminal_text::truncate_display;
+use crate::terminal_text::{truncate_display, wrap_text};
 use crate::tui_hit_map::UsagePart;
 use crate::tui_render::controls::{
     ControlSurface, PointerPresentation, RowContentBand, RowFocusCue, RowTracks,
@@ -17,15 +17,16 @@ use crate::tui_render::machine_marks::Mark;
 use crate::tui_render::page_parts::{Cells, Column, GAP, MARGIN, cells, wrapped};
 use crate::tui_theme::{Role, Theme};
 use crate::usage_page::count::{
-    Account, Counted, DAYS_A_WEEK, Length, MINUTES_A_DAY, Time, Window, minute_on_clock,
+    Account, Counted, DAYS_A_WEEK, Length, MINUTES_A_DAY, Pace, Time, Window, minute_on_clock,
 };
 use crate::usage_page::layout::{Block, Section};
 use crate::usage_page::quota::{Column as Head, Order, has_short, shown, unrecorded};
 use crate::usage_page::{Page, Stop};
-use ratatui::{layout::Rect, text::Line};
+use ratatui::{
+    layout::Rect,
+    text::{Line, Span, Text},
+};
 
-/// Below a tenth left, a person may want to change their plans.
-const SCARCE: f64 = 0.9;
 /// Stands where nothing is known.
 const NOTHING: &str = "–";
 /// The fewest cells of a name with what stands behind it: other columns make room for it. It takes
@@ -38,9 +39,13 @@ const LEAST_ABOUT: u16 = 6;
 const METER: u16 = 10;
 const WIDEST_METER: u16 = 24;
 
+/// The blanks between two marks and what they stand for.
+const BETWEEN: u16 = 3;
+
 /// One allowance in words.
 struct Allowed {
     used: Option<f64>,
+    pace: Pace,
     /// How much of its time is gone; nothing where nobody knows when that began.
     gone: Option<f64>,
     share: String,
@@ -148,15 +153,22 @@ impl<'a> Quota<'a> {
                 tokens: Column::default(),
                 told: Column::default(),
             },
-            notes: notes(shows, theme, counted, width),
+            notes: Vec::new(),
         };
         quota.tracks = quota.fitting(shows, has_short(counted), width);
+        quota.notes = notes(shows, theme, counted, quota.has_meters(), width);
         quota
     }
 
     /// The rows of what is said below the accounts.
     pub(super) fn notes(&self) -> u16 {
         u16::try_from(self.notes.len()).unwrap_or(u16::MAX)
+    }
+
+    /// Whether there is room for the bars.
+    fn has_meters(&self) -> bool {
+        let groups = [Some(&self.tracks.long), self.tracks.short.as_ref()];
+        groups.into_iter().flatten().any(|it| it.meter.width > 0)
     }
 
     /// Whether the allowances of a day at most have a place of their own.
@@ -562,10 +574,10 @@ fn allowed(line: &mut Cells<'_, '_>, group: &Group, allowed: Option<&Allowed>) {
     };
     let theme = line.theme;
     let used = allowed.used.unwrap_or_default();
-    let (ink, said) = if used >= SCARCE {
-        (Role::StatusWarning, Role::StatusWarning)
-    } else {
-        (Role::TextSecondary, Role::TextPrimary)
+    let (ink, said) = match allowed.pace {
+        Pace::Even => (Role::TextSecondary, Role::TextPrimary),
+        Pace::Ahead => (Role::StatusWarning, Role::TextPrimary),
+        Pace::Scarce => (Role::StatusError, Role::StatusError),
     };
     if group.meter.width > 0 {
         let bar = meter(theme, group.meter.width, used, theme.style(ink), true);
@@ -623,6 +635,7 @@ fn entry<'a>(
         );
         Allowed {
             used: window.used,
+            pace: window.pace(account.told.map(minute), now),
             gone: window.span.map(|span| {
                 let gone = (now - span.from) as f64 / span.minutes().max(1) as f64;
                 gone.clamp(0.0, 1.0)
@@ -661,8 +674,14 @@ fn entry<'a>(
     }
 }
 
-/// What the marks say, and what no record tells.
-fn notes(shows: &Shows<'_>, theme: &Theme, counted: &Counted, width: u16) -> Vec<Line<'static>> {
+/// What the marks on the bars say, where there are `meters`, and what no record tells.
+fn notes(
+    shows: &Shows<'_>,
+    theme: &Theme,
+    counted: &Counted,
+    meters: bool,
+    width: u16,
+) -> Vec<Line<'static>> {
     let locale = shows.locale;
     let windows = || {
         let accounts = counted.accounts.iter();
@@ -682,16 +701,61 @@ fn notes(shows: &Shows<'_>, theme: &Theme, counted: &Counted, width: u16) -> Vec
         .map(|agent| product_name(agent).to_owned())
         .collect();
     let says = [
-        runs.then(|| {
-            let tick = theme.glyphs.vertical_rule;
-            format!("{tick} {}", locale.usage_quota_gone())
-        }),
         (!estimated.is_empty()).then(|| locale.usage_quota_estimates(&estimated)),
         (!unknown.is_empty()).then(|| locale.usage_quota_unknown(&unknown)),
     ];
     let width = width.saturating_sub(2 * MARGIN).min(PROSE);
-    says.into_iter()
-        .flatten()
-        .flat_map(|says| wrapped(says, Role::TextSecondary, width, theme))
+    let marks = if meters && runs {
+        legend(shows, theme, width)
+    } else {
+        Vec::new()
+    };
+    let says = says.into_iter().flatten();
+    marks
+        .into_iter()
+        .chain(says.flat_map(|says| wrapped(says, Role::TextSecondary, width, theme)))
         .collect()
+}
+
+/// What the line across a bar and the colors of one stand for, beside each other where that fits.
+fn legend(shows: &Shows<'_>, theme: &Theme, width: u16) -> Vec<Line<'static>> {
+    let (glyphs, locale) = (&theme.glyphs, shows.locale);
+    let colored = theme.data.colored();
+    let mark = |sign: &'static str, role: Role, says: &'static str| {
+        let says = Span::styled(says, theme.style(Role::TextSecondary));
+        if sign.is_empty() {
+            return Line::from(says);
+        }
+        Line::from(vec![
+            Span::styled(sign, theme.style(role)),
+            " ".into(),
+            says,
+        ])
+    };
+    // Without colors a bar says by its line alone that it runs ahead.
+    let sign = if colored { glyphs.data_sign } else { "" };
+    let mut marks = vec![
+        mark(
+            glyphs.vertical_rule,
+            Role::TextPrimary,
+            locale.usage_quota_gone(),
+        ),
+        mark(sign, Role::StatusWarning, locale.usage_quota_ahead()),
+    ];
+    if colored {
+        marks.push(mark(sign, Role::StatusError, locale.usage_quota_scarce()));
+    }
+    let blanks = " ".repeat(usize::from(BETWEEN));
+    let mut beside = Line::default();
+    for (at, mark) in marks.iter().enumerate() {
+        if at > 0 {
+            beside.push_span(blanks.clone());
+        }
+        beside.extend(mark.iter().cloned());
+    }
+    if beside.width() <= usize::from(width) {
+        vec![beside]
+    } else {
+        wrap_text(&Text::from(marks), width).lines
+    }
 }

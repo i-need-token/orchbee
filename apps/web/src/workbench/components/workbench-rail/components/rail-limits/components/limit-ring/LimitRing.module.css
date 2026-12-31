@@ -11,12 +11,16 @@
 	height: 100%;
 	fill: none;
 	stroke-linecap: round;
-	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 .tone {
 	composes: tone from '../../../../../limit-meter/LimitMeter.module.css';
 	stroke: currentColor;
+}
+
+.tone,
+.middle {
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 .middle {
@@ -32,12 +36,12 @@
 	height: var(--ob-ref-size-icon-sm);
 }
 
-/* At rest a ring stays behind the rail's doors, however full it is. Where a person points at it, it is
-   as strong as the meters in its card. */
-button:not(:hover, :focus-visible, [data-popup-open]) > .root > svg {
+/* At rest the colors of a ring stay behind the rail's doors, however little is left. They are as strong
+   as those of its card once a person points at it. */
+button:not(:hover, :focus-visible, [data-popup-open]) > .root .tone:not([data-limit-tone='rest']) {
 	opacity: var(--ob-comp-limit-opacity-rest);
 }
 
 button:not(:hover, :focus-visible, [data-popup-open]) > .root > .middle {
-	opacity: var(--ob-sys-opacity-muted);
+	opacity: var(--ob-comp-limit-mark-opacity-rest);
 }

@@ -1,13 +1,11 @@
-/* The tones of an allowance's gauge by their names, for whatever draws one. */
+/* The tones of an allowance's gauge by their names, for whatever draws one. The used part alone changes
+   its color; what is left is the same gray in every gauge. */
 .tone {
 	color: var(--ob-comp-limit-hue);
 }
 
 .tone[data-limit-tone='rest'] {
-	color: light-dark(
-		color-mix(in oklab, var(--ob-comp-limit-hue) 18%, transparent),
-		color-mix(in oklab, var(--ob-comp-limit-hue) 24%, transparent)
-	);
+	color: var(--ob-comp-limit-rest);
 }
 
 .tone[data-limit-tone='time'] {
@@ -18,8 +16,7 @@
 	color: var(--ob-comp-limit-ahead);
 }
 
-.tone[data-limit-tone='mark'],
-.tone[data-limit-tone='up'] {
+.tone[data-limit-tone='scarce'] {
 	color: var(--ob-comp-limit-scarce);
 }
 
@@ -35,24 +32,13 @@
 	width: 100%;
 	height: var(--ob-ref-space-1-5);
 	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-limit-rest);
 	fill: currentColor;
 }
 
+/* Use shows as a dot at least. */
 .meter rect {
-	width: var(--ob-comp-limit-share);
-}
-
-/* The mark is a dot at the very end, and the use keeps clear of it. */
-.meter rect[data-limit-tone='mark'] {
-	width: var(--ob-ref-space-1-5);
-	x: calc(100% - var(--ob-ref-space-1-5));
-}
-
-.meter rect[data-limit-tone='used']:has(+ [data-limit-tone='mark']) {
-	width: min(
-		var(--ob-comp-limit-share),
-		calc(100% - var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5))
-	);
+	width: max(var(--ob-comp-limit-share), var(--ob-ref-space-1-5));
 }
 
 /* The time is a line across the bar, a little taller than it, and does not leave it at its ends. */

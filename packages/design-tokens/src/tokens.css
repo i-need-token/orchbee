@@ -698,6 +698,7 @@
 	--ob-ref-motion-easing-step-end: steps(1, end);
 	--ob-ref-motion-easing-breath: ease-in-out;
 	--ob-ref-motion-easing-spin: steps(30);
+	--ob-ref-opacity-35: 0.35;
 	--ob-ref-opacity-50: 0.5;
 	--ob-ref-opacity-72: 0.72;
 	--ob-ref-layer-base: 0;
@@ -1730,18 +1731,23 @@
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 8%, var(--ob-sys-color-surface-canvas))
 	);
 
-	/* The gauges of allowances are one blue, whichever Agent they belong to and whatever the theme. Only
-	   use that runs ahead of its time, and an allowance that comes to its end, stand out from it. The
-	   line across a gauge, where its time stands, is ink. */
+	/* What is used of an allowance is one blue in its gauge, whichever Agent it belongs to and whatever
+	   the theme, but amber where it runs out early and red where little is left. What is not used is
+	   the same gray in every gauge, and the line across one, where its time stands, is ink. */
 	--ob-comp-limit-hue: light-dark(
 		var(--ob-ref-color-data-blue-on-light),
 		var(--ob-ref-color-data-blue)
 	);
 	--ob-comp-limit-share: 0%;
-	--ob-comp-limit-opacity-rest: var(--ob-ref-opacity-50);
-	--ob-comp-limit-ahead: light-dark(var(--ob-ref-color-amber-500), var(--ob-ref-color-amber-400));
+	--ob-comp-limit-opacity-rest: var(--ob-ref-opacity-35);
+	--ob-comp-limit-mark-opacity-rest: var(--ob-ref-opacity-50);
+	--ob-comp-limit-ahead: var(--ob-ref-color-amber-500);
 	--ob-comp-limit-scarce: var(--ob-sys-color-status-agent-error);
 	--ob-comp-limit-time: var(--ob-sys-color-text-primary);
+	--ob-comp-limit-rest: light-dark(
+		color-mix(in oklab, var(--ob-sys-color-text-primary) 10%, transparent),
+		color-mix(in oklab, var(--ob-sys-color-text-primary) 16%, transparent)
+	);
 }
 
 [data-theme='dark'] {

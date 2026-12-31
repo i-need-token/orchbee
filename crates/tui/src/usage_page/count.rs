@@ -19,7 +19,7 @@ mod series;
 mod table;
 mod view;
 
-pub(crate) use accounts::{Account, Length, Window};
+pub(crate) use accounts::{Account, Length, Pace, Window};
 pub(crate) use curve::{Bucket, Curve, Cut, Stretch, Unit};
 pub(crate) use filters::Filters;
 use filters::Gate;
