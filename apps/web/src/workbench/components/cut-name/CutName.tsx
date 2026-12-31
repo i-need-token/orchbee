@@ -1,7 +1,7 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { isTextCutShort } from '../../../../utils/isTextCutShort';
+import { isTextCutShort } from '../../utils/isTextCutShort';
 import styles from './CutName.module.css';
 
 interface CutNameProps {

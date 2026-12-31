@@ -5,7 +5,7 @@
 	},
 	"plan-limits": {
 		"title": "Your plans' limits at a glance",
-		"text": "Each account has a ring in the narrow bar: the left half is its 5-hour limit, the right half its weekly one, and the line across each shows how far its time has come. Use turns amber past the line, where it may run out before it resets, and red when little is left. Point at a ring for the rest, such as the limits of single models, and at a bar for what its marks mean. The numbers come from the Agents themselves: Claude Code, Codex and Antigravity CLI pass them on as they work, an open one checks again once they are 5 minutes old, and **Refresh** checks at once, all without using tokens."
+		"text": "Each account has a ring in the narrow bar: the left half is its 5-hour limit, the right half its weekly one. Use turns amber where it may run out before it resets, and red when little is left. Point at a ring for the rest, such as when each limit resets, how far its time has come and the limits of single models, and press it for all accounts on all your machines. The numbers come from the Agents themselves: Claude Code, Codex and Antigravity CLI pass them on as they work, an open one checks again once they are 5 minutes old, and **Refresh** checks at once, all without using tokens."
 	},
 	"machine-conversations": {
 		"title": "Conversations on your other machines",

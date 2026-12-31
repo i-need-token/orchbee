@@ -14,7 +14,7 @@ import {
 	speedRows,
 	type UsageListRow,
 } from '../../utils/usage-rows';
-import { CutName } from '../cut-name/CutName';
+import { CutName } from '../../../cut-name/CutName';
 import { PartSwatch } from '../part-swatch/PartSwatch';
 import styles from './UsageBreakdown.module.css';
 

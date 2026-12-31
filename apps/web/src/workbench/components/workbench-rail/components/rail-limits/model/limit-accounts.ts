@@ -49,6 +49,7 @@ interface LimitWindow {
 
 /** The accounts the rail shows by itself, until a person chooses. */
 const FIRST_SHOWN = 3;
+const DAY_MILLISECONDS = 24 * 60 * 60_000;
 
 function named(account: LimitAccount, keys: readonly string[]): boolean {
 	return account.keys.some((key) => keys.includes(key));
@@ -63,9 +64,13 @@ function knownWindows({ long, short }: UsageAccount): readonly LimitWindow[] {
 	);
 }
 
-/** The accounts that the machines know, those with nothing told last. */
+/**
+ * The accounts that the machines know, one machine after the other as `order` has them, and those with
+ * nothing told last on each. So none changes its place when there is news of another.
+ */
 export function limitAccounts(
 	machines: readonly MachineLimits[],
+	order: readonly string[],
 	now: number,
 ): readonly LimitAccount[] {
 	const asksOf = (keys: readonly string[]): LimitAccount['asks'] => {
@@ -104,22 +109,44 @@ export function limitAccounts(
 			{ agent, asks, keys: [key], machine, name: known.name, parts: [], plan: null, told: null },
 		];
 	});
-	return [...told, ...untold];
+	const placeOf = ({ machine }: LimitAccount): number => {
+		const place = order.indexOf(machine);
+		return place < 0 ? order.length : place;
+	};
+	return [...told, ...untold].sort((left, right) => placeOf(left) - placeOf(right));
+}
+
+/**
+ * Which half of its account's ring in the rail shows an allowance, the one at `place` of `part`: a
+ * ring has two halves for the two allowances of the first part, and none for one alone.
+ */
+export function ringHalf(
+	{ parts }: LimitAccount,
+	part: number,
+	place: number,
+): 'left' | 'right' | undefined {
+	if (part > 0 || (parts[0]?.windows.length ?? 0) < 2) return undefined;
+	return place === 0 ? 'left' : 'right';
 }
 
 /**
  * The accounts that the rail shows: those a person chose, and beside them the ones used last that
- * they said nothing about, until there are enough.
+ * they said nothing about, until there are enough. Which were used last counts in whole days, so that
+ * accounts in use at the same time do not take turns in the rail.
  */
 export function shownLimitAccounts(
 	accounts: readonly LimitAccount[],
 	{ hidden, shown }: WorkbenchShownLimits,
+	now: number,
 ): readonly LimitAccount[] {
+	// The clock of another machine may be ahead.
+	const daysSince = (account: LimitAccount): number =>
+		Math.max(0, Math.floor((now - (account.told ?? 0)) / DAY_MILLISECONDS));
 	const told = accounts.filter(({ parts }) => parts.length > 0);
 	const chosen = told.filter((account) => named(account, shown) && !named(account, hidden));
 	const open = told
 		.filter((account) => !named(account, shown) && !named(account, hidden))
-		.sort((left, right) => (right.told ?? 0) - (left.told ?? 0))
+		.sort((left, right) => daysSince(left) - daysSince(right))
 		.slice(0, Math.max(0, FIRST_SHOWN - chosen.length));
 	return told.filter((account) => chosen.includes(account) || open.includes(account));
 }
@@ -132,9 +159,12 @@ export function chooseLimitAccount(
 	accounts: readonly LimitAccount[],
 	choice: WorkbenchShownLimits,
 	account: LimitAccount,
+	now: number,
 ): WorkbenchShownLimits {
-	const now = shownLimitAccounts(accounts, choice);
-	const next = now.includes(account) ? now.filter((each) => each !== account) : [...now, account];
+	const before = shownLimitAccounts(accounts, choice, now);
+	const next = before.includes(account)
+		? before.filter((each) => each !== account)
+		: [...before, account];
 	const keysOf = (some: readonly LimitAccount[]): readonly string[] =>
 		some.flatMap(({ keys }) => keys);
 	const here = keysOf(accounts);

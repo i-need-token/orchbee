@@ -12,6 +12,12 @@
 	scrollbar-width: none;
 }
 
+/* More rings than the rail shows by itself give their room to the Projects above, down to that of three. */
+.root:has(> :nth-child(4)) {
+	min-height: calc(3 * var(--ob-ref-size-control-lg));
+	flex-shrink: 10000;
+}
+
 .tile {
 	display: flex;
 	width: var(--ob-ref-size-control-lg);
@@ -70,7 +76,6 @@
 
 /* The card of one account and the list of all are as wide as the cards of the Sidebar's other rows. */
 .card,
-.accounts,
 .foot {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -81,13 +86,13 @@
 		var(--ob-ref-size-menu-wide) - 2 * (var(--ob-ref-space-3) + var(--ob-ref-border-width-default))
 	);
 	max-width: 100%;
-	padding-block-start: var(--ob-ref-space-0-5);
+	padding-block: var(--ob-ref-space-0-5);
 	gap: var(--ob-ref-space-3);
 }
 
 /* The way to the other accounts, whose words end where the lines above do. */
 .card > .door {
-	margin-block: calc(-1 * var(--ob-ref-space-1));
+	margin-block: calc(-1 * var(--ob-ref-space-1-5));
 	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
 }
 
@@ -97,17 +102,10 @@
 	flex-direction: column;
 }
 
-.accounts {
-	min-height: 0;
-	flex: 0 1 auto;
-	padding: var(--ob-ref-space-3);
-	gap: var(--ob-ref-space-6);
-	overflow-y: auto;
-}
-
+/* Its words end where the lines above do. */
 .foot {
 	flex: none;
-	padding: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 

@@ -12,7 +12,7 @@ import type { UsageAccount, UsageWindow } from '../../model/usageAccounts';
 import { memberName } from '../../utils/memberName';
 import { formatAllowance, formatReset } from '../../utils/time-format';
 import { formatShare } from '../../utils/usage-format';
-import { CutName } from '../cut-name/CutName';
+import { CutName } from '../../../cut-name/CutName';
 import styles from './AccountLimitsTable.module.css';
 
 /** A cycle of an account, which the page can show alone. */

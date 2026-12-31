@@ -1,0 +1,82 @@
+/* The columns are those of the list, so that the meters of all its accounts begin and end alike. */
+.root,
+.part,
+.limit {
+	display: grid;
+	align-items: center;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.root {
+	position: relative;
+}
+
+.root > :first-child,
+.models,
+.note {
+	grid-column: 1 / -1;
+}
+
+.plan,
+.age {
+	flex: none;
+	margin-inline-start: var(--ob-ref-space-1);
+	white-space: nowrap;
+}
+
+/* The first to give way, but for the few letters most plans have. It does so by itself, since a title
+   that loses a part of a pixel ends in an ellipsis. */
+.plan {
+	overflow: hidden;
+	min-width: var(--ob-ref-space-5);
+	flex-shrink: 10000;
+	text-overflow: ellipsis;
+}
+
+.plan + .age {
+	margin-inline-start: 0;
+}
+
+/* Numbers of this hour need no word until the account is pointed at. */
+@media (pointer: fine) {
+	.root:not(:hover, :has(:focus-visible)) .age[data-quiet] {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+}
+
+.plan,
+.age,
+.models,
+.limit,
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.part + .part {
+	margin-block-start: var(--ob-ref-space-1);
+}
+
+.limit {
+	min-height: var(--ob-ref-size-control-2xs);
+	white-space: nowrap;
+}
+
+.share {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+}
+
+.limit[data-scarce] .share {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.note {
+	margin: 0;
+	text-wrap: pretty;
+}
