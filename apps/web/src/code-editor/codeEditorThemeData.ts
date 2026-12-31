@@ -23,12 +23,6 @@ type EditorColor = readonly [id: string, token: string, use: ColorUse];
 /** How much of a change's color its mark beside the scrollbar takes, in percent. */
 const RULER_MARK = 30;
 
-/**
- * How much of the stronger surface the changed text within a changed line takes, in percent: enough
- * to show within its line, and no more than the syntax roles stay readable on.
- */
-const CHANGED_TEXT = 50;
-
 /** The canvas the editor paints, as the terminal does, with its text, cursor and line numbers. */
 const TEXT_COLORS: readonly EditorColor[] = [
 	['editor.background', '--ob-sys-color-surface-canvas', 'as-is'],
@@ -210,20 +204,16 @@ const WIDGET_COLORS: readonly EditorColor[] = [
 ];
 
 /**
- * A diff: additions and removals take the success and danger roles, the line in the quiet surface
- * and the changed text within it a part of the stronger one.
+ * A diff: what came and what went take the diff roles, the line in one and the changed words within
+ * it in the other, which lies over it.
  */
 const DIFF_COLORS: readonly EditorColor[] = [
-	['diffEditor.insertedLineBackground', '--ob-sys-color-status-success-surface', 'as-is'],
-	[
-		'diffEditor.insertedTextBackground',
-		'--ob-sys-color-status-success-surface-hover',
-		CHANGED_TEXT,
-	],
-	['diffEditor.removedLineBackground', '--ob-sys-color-status-danger-surface', 'as-is'],
-	['diffEditor.removedTextBackground', '--ob-sys-color-status-danger-surface-hover', CHANGED_TEXT],
-	['diffEditorGutter.insertedLineBackground', '--ob-sys-color-status-success-surface', 'as-is'],
-	['diffEditorGutter.removedLineBackground', '--ob-sys-color-status-danger-surface', 'as-is'],
+	['diffEditor.insertedLineBackground', '--ob-sys-color-diff-added', 'as-is'],
+	['diffEditor.insertedTextBackground', '--ob-sys-color-diff-added-words', 'as-is'],
+	['diffEditor.removedLineBackground', '--ob-sys-color-diff-removed', 'as-is'],
+	['diffEditor.removedTextBackground', '--ob-sys-color-diff-removed-words', 'as-is'],
+	['diffEditorGutter.insertedLineBackground', '--ob-sys-color-diff-added', 'as-is'],
+	['diffEditorGutter.removedLineBackground', '--ob-sys-color-diff-removed', 'as-is'],
 	['diffEditorOverview.insertedForeground', '--ob-sys-color-status-success', RULER_MARK],
 	['diffEditorOverview.removedForeground', '--ob-sys-color-status-danger', RULER_MARK],
 	['diffEditor.border', '--ob-sys-color-border-default', 'as-is'],

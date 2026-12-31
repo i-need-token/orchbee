@@ -402,6 +402,20 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
             colors.push((format!("status-{status}{variant}"), value));
         }
     }
+    // A diff's lines take the quiet status fill, and the changed words over one half of the stronger
+    // fill: a named theme's code colors are its own, and hold no more.
+    for (change, color) in [
+        ("added", roles.status_success),
+        ("removed", roles.status_error),
+    ] {
+        let words = f32::from(tint_hover) / 2.0;
+        for (part, percent) in [("", f32::from(tint)), ("-words", words)] {
+            colors.push((
+                format!("diff-{change}{part}"),
+                format!("color-mix(in oklch, {color} {percent}%, transparent)"),
+            ));
+        }
+    }
     let magenta = theme.ansi()[5].value();
     for (index, color) in [
         roles.accent_action,
