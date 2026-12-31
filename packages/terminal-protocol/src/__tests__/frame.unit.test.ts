@@ -20,9 +20,23 @@ import { encodeTerminalGraphics, TerminalGraphicsUpdateKind } from '../terminal-
 /** The wire kinds of the frame extensions these cases build, as `schemas/terminal` assigns them. */
 const TerminalFrameExtensionKind = {
 	commandCompletion: 4,
+	commandObservation: 5,
 	kittyGraphics: 2,
 	progress: 3,
 } as const;
+
+/** Without an invocation the payload ends after its phase, and with one 56 bytes follow. */
+function commandObservationExtension(
+	outputEpoch: bigint,
+	{ byteLength = 10, phase = 0, ready = 0 } = {},
+): { data: Uint8Array; kind: number; required: false } {
+	const data = new Uint8Array(byteLength);
+	const view = new DataView(data.buffer);
+	view.setBigUint64(0, outputEpoch, true);
+	view.setUint8(8, ready);
+	view.setUint8(9, phase);
+	return { data, kind: TerminalFrameExtensionKind.commandObservation, required: false };
+}
 
 function commandCompletionExtension(
 	sequence = 7n,
@@ -196,6 +210,30 @@ it('round trips every ANSI tag without folding inverse, bold or faint into its i
 });
 
 describe('packed terminal frame', () => {
+	it('tells which oldest row row numbers count from, and refuses a malformed observation', () => {
+		const epochOf = (extensions: ReturnType<typeof commandObservationExtension>[]) => {
+			const encoded = encodeTerminalFrame({ ...oneCellFrame(), extensions });
+			if (!encoded.ok) return encoded.code;
+			const decoded = decodeTerminalFrame(encoded.value);
+			return decoded.ok ? decoded.value.outputEpoch : decoded.code;
+		};
+		expect(epochOf([])).toBeNull();
+		expect(epochOf([commandObservationExtension(9n)])).toBe(9n);
+		expect(epochOf([commandObservationExtension(9n, { byteLength: 66, phase: 2, ready: 1 })])).toBe(
+			9n,
+		);
+		for (const malformed of [
+			[commandObservationExtension(0n)],
+			[commandObservationExtension(9n, { ready: 2 })],
+			[commandObservationExtension(9n, { phase: 1 })],
+			[commandObservationExtension(9n, { byteLength: 66 })],
+			[commandObservationExtension(9n, { byteLength: 66, phase: 3 })],
+			[commandObservationExtension(9n), commandObservationExtension(9n)],
+		]) {
+			expect(epochOf(malformed)).toBe('invalid-field');
+		}
+	});
+
 	it('decodes complete rows into typed columns', () => {
 		const frame = oneCellFrame();
 		const encoded = encodeTerminalFrame(frame);

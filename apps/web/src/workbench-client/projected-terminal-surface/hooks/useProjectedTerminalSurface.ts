@@ -324,6 +324,10 @@ export function useProjectedTerminalSurface(
 		const controller = new ProjectedTerminalRecoveryController({
 			onActivationReady: () => reportPresentationReady('activation-ready'),
 			onDisplayReady: () => reportPresentationReady('display-ready'),
+			onHistoryPosition: (position) => {
+				if (position === null) capability.historyPositions?.delete(presentation.presentationId);
+				else capability.historyPositions?.set(presentation.presentationId, position);
+			},
 			onRedrawn: () => reportPresentationReady('redraw-ready'),
 			onRetainedSnapshot: (snapshot) => {
 				capability.presentationSnapshots?.set(presentation.presentationId, snapshot);
@@ -401,6 +405,7 @@ export function useProjectedTerminalSurface(
 					readPasteRoute === undefined
 						? undefined
 						: () => readPasteRoute(presentation.presentationId),
+					capability.historyPositions?.get(presentation.presentationId),
 				);
 			},
 		});

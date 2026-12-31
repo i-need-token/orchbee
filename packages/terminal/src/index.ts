@@ -20,6 +20,7 @@ export type {
 	ProjectedTerminalFileLinkProbe,
 	ProjectedTerminalFileLinkTarget,
 	ProjectedTerminalFrameTelemetry,
+	ProjectedTerminalHistoryPosition,
 	ProjectedTerminalImagePaste,
 	ProjectedTerminalImagePasteKey,
 	ProjectedTerminalInputCapability,

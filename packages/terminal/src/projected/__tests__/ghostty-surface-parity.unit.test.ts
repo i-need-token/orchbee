@@ -955,6 +955,7 @@ describe('Ghostty surface parity', () => {
 			defaultColors: expectedFrameMetadata.defaultColors,
 			generation: 13n,
 			interaction: EXPECTED_RENDER_INTERACTION,
+			outputEpoch: null,
 			pasteEvents: false,
 			progress: { state: 'remove', value: null },
 			revision: 11n,

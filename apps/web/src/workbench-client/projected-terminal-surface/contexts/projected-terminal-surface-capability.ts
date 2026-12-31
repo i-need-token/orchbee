@@ -1,5 +1,6 @@
 import type { WorkbenchAgentSource } from '../../../workbench';
 import type {
+	ProjectedTerminalHistoryPosition,
 	ProjectedTerminalMetadata,
 	ProjectedTerminalPresentationSnapshot,
 	TerminalInteractionConfigurationSource,
@@ -186,6 +187,10 @@ export interface ProjectedTerminalSurfaceCapability {
 	 */
 	readonly readTerminalPasteRoute?:
 		| ((presentationId: TerminalPresentationId) => ProjectedTerminalPasteRoute)
+		| undefined;
+	/** Where the person read each terminal's history when its surface ended; none at the bottom. */
+	readonly historyPositions?:
+		| Map<TerminalPresentationId, ProjectedTerminalHistoryPosition>
 		| undefined;
 	readonly presentationSnapshots?:
 		| {

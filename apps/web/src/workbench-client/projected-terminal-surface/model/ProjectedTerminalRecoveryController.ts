@@ -1,4 +1,7 @@
-import type { ProjectedTerminalPresentationSnapshot } from '@orchbee/terminal';
+import type {
+	ProjectedTerminalHistoryPosition,
+	ProjectedTerminalPresentationSnapshot,
+} from '@orchbee/terminal';
 
 import type { ProjectedTerminalControlPresentation } from '../../projected-terminal-actions';
 import type {
@@ -32,6 +35,10 @@ interface ManagedProjectedTerminalSession extends ManagedProjectionRequest {
 export interface ProjectedTerminalRecoveryControllerOptions {
 	readonly onActivationReady?: (() => void) | undefined;
 	readonly onDisplayReady?: (() => void) | undefined;
+	/** Told where the person read as the session they used ends; null at the terminal's bottom. */
+	readonly onHistoryPosition?:
+		| ((position: ProjectedTerminalHistoryPosition | null) => void)
+		| undefined;
 	readonly onRedrawn?: (() => void) | undefined;
 	readonly onRetainedSnapshot?:
 		| ((snapshot: ProjectedTerminalPresentationSnapshot) => void)
@@ -49,6 +56,7 @@ type RecoveryAttemptSource = 'automatic' | 'initial' | 'manual';
 export class ProjectedTerminalRecoveryController {
 	readonly #onActivationReady: () => void;
 	readonly #onDisplayReady: () => void;
+	readonly #onHistoryPosition: (position: ProjectedTerminalHistoryPosition | null) => void;
 	readonly #onRedrawn: () => void;
 	readonly #onRetainedSnapshot: (snapshot: ProjectedTerminalPresentationSnapshot) => void;
 	readonly #onStateChange: ProjectedTerminalRecoveryControllerOptions['onStateChange'];
@@ -77,6 +85,7 @@ export class ProjectedTerminalRecoveryController {
 	constructor(options: ProjectedTerminalRecoveryControllerOptions) {
 		this.#onActivationReady = options.onActivationReady ?? (() => undefined);
 		this.#onDisplayReady = options.onDisplayReady ?? (() => undefined);
+		this.#onHistoryPosition = options.onHistoryPosition ?? (() => undefined);
 		this.#onRedrawn = options.onRedrawn ?? (() => undefined);
 		this.#onRetainedSnapshot = options.onRetainedSnapshot ?? (() => undefined);
 		this.#onStateChange = options.onStateChange;
@@ -113,7 +122,7 @@ export class ProjectedTerminalRecoveryController {
 			this.#freezeProjection(candidate, 'retention');
 		} else if (this.#active !== undefined) {
 			const active = this.#active;
-			this.#active = undefined;
+			this.#retireActive(active);
 			this.#freezeProjection(active, 'retention');
 			if (this.#disposed) return;
 			this.#notifyMobileInputState();
@@ -155,7 +164,7 @@ export class ProjectedTerminalRecoveryController {
 		else pending?.release();
 		const active = this.#active;
 		if (active === undefined) return;
-		this.#active = undefined;
+		this.#retireActive(active);
 		this.#freezeProjection(active, 'recovery');
 		if (this.#disposed) return;
 		this.#notifyMobileInputState();
@@ -275,6 +284,9 @@ export class ProjectedTerminalRecoveryController {
 		this.#frozen = undefined;
 		runApplicationCleanup(
 			[
+				() => {
+					if (active !== undefined) this.#reportHistoryPosition(active);
+				},
 				() => {
 					if (retryTimer !== undefined) globalThis.clearTimeout(retryTimer);
 				},
@@ -432,7 +444,7 @@ export class ProjectedTerminalRecoveryController {
 
 	#handleTransportUnavailable(managed: ManagedProjectedTerminalSession): void {
 		if (!this.#ownsActive(managed)) return;
-		this.#active = undefined;
+		this.#retireActive(managed);
 		this.#automaticRetryIndex = 0;
 		this.#freezeProjection(managed, 'recovery');
 		if (!this.#ownsFrozen(managed)) return;
@@ -502,6 +514,19 @@ export class ProjectedTerminalRecoveryController {
 
 	#ownsFrozen(managed: ManagedProjectedTerminalSession): boolean {
 		return !this.#disposed && this.#frozen === managed;
+	}
+
+	/**
+	 * Only a session the person could use tells where they read: one that never became active leaves
+	 * the position it was to return to as it is.
+	 */
+	#reportHistoryPosition(managed: ManagedProjectedTerminalSession): void {
+		this.#onHistoryPosition(managed.session.captureHistoryPosition?.() ?? null);
+	}
+
+	#retireActive(managed: ManagedProjectedTerminalSession): void {
+		this.#active = undefined;
+		this.#reportHistoryPosition(managed);
 	}
 
 	#freezeProjection(

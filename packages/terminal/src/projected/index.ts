@@ -21,6 +21,7 @@ export {
 	type ProjectedTerminalFileLinkProbe,
 	type ProjectedTerminalFileLinkTarget,
 	type ProjectedTerminalFrameTelemetry,
+	type ProjectedTerminalHistoryPosition,
 	type ProjectedTerminalImagePaste,
 	type ProjectedTerminalImagePasteKey,
 	type ProjectedTerminalInputCapability,

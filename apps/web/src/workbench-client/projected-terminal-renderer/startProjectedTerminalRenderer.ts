@@ -15,6 +15,7 @@ import {
 	type ProjectedTerminalThemePreparationResult,
 	type ProjectedTerminalThemeReadinessResult,
 	type ProjectedPasteReview,
+	type ProjectedTerminalHistoryPosition,
 	type ProjectedTerminalMetadata,
 	type ProjectedTerminalOptions,
 	type ProjectedTerminalPresentationSnapshot,
@@ -155,7 +156,9 @@ type ProjectedTerminalDriver = Pick<
 	Partial<
 		Pick<
 			ProjectedTerminal,
+			| 'captureHistoryPosition'
 			| 'capturePresentationSnapshot'
+			| 'returnToHistoryPosition'
 			| 'blur'
 			| 'focusMobileInput'
 			| 'injectInput'
@@ -284,6 +287,8 @@ export interface ProjectedTerminalRendererDependencies {
 export type ProjectedTerminalOutcome = 'exited' | 'failed';
 
 export interface ProjectedTerminalRendererSession {
+	/** Where the person reads the terminal's history, or null at its bottom. */
+	captureHistoryPosition?(): ProjectedTerminalHistoryPosition | null;
 	capturePresentationSnapshot?(): ProjectedTerminalPresentationSnapshot | null;
 	dispose(): void;
 	readonly displayReady?: Promise<void> | undefined;
@@ -349,6 +354,7 @@ export async function startProjectedTerminalRenderer(
 	trailingBlankRowsPresentationSource: TerminalTrailingBlankRowsPresentationSource = DEFAULT_TERMINAL_TRAILING_BLANK_ROWS_PRESENTATION_SOURCE,
 	ctrlCCopiesSelection = false,
 	readPasteRoute?: () => ProjectedTerminalPasteRoute,
+	historyPosition?: ProjectedTerminalHistoryPosition,
 ): Promise<ProjectedTerminalRendererSession> {
 	if (!(rootElement instanceof HTMLElement)) {
 		throw new Error('The Orchbee projected terminal root element is missing.');
@@ -726,6 +732,24 @@ export async function startProjectedTerminalRenderer(
 			`${terminalProgress.value}%`,
 		);
 	};
+	let returnPosition = historyPosition;
+	/**
+	 * Returns once to where the person read this terminal, as soon as it is open, a live frame is
+	 * committed and its first theme is presented, which happens only while it follows the bottom.
+	 */
+	const returnToHistoryPosition = (): void => {
+		if (
+			returnPosition === undefined ||
+			!terminalOpened ||
+			!presentationVisible ||
+			lastMetadata === undefined
+		) {
+			return;
+		}
+		const position = returnPosition;
+		returnPosition = undefined;
+		terminal.returnToHistoryPosition?.(position);
+	};
 	const reportProjectionReady = (): void => {
 		if (!terminalOpened || terminalOutcomeKind !== undefined) return;
 		rootElement.dataset['projectedTerminalState'] = 'open';
@@ -991,6 +1015,7 @@ export async function startProjectedTerminalRenderer(
 						rootElement.style.visibility = initialRootVisibility;
 						rootElement.dataset['projectedTerminalThemeState'] = 'presented';
 						presentationVisible = true;
+						returnToHistoryPosition();
 						resolveReadiness();
 					},
 					terminal,
@@ -1577,6 +1602,7 @@ export async function startProjectedTerminalRenderer(
 				if (result === 'committed' || result === 'duplicate') {
 					committedFrames += 1;
 					rootElement.dataset['projectedTerminalCommittedFrames'] = String(committedFrames);
+					returnToHistoryPosition();
 					reportProjectionReady();
 				}
 				return;
@@ -1700,6 +1726,7 @@ export async function startProjectedTerminalRenderer(
 				resolveReadiness();
 			}
 		}
+		returnToHistoryPosition();
 		reportProjectionReady();
 		if (terminalThemeSource !== undefined && themeParticipant !== undefined) {
 			unregisterThemeParticipant = terminalThemeSource.registerThemeParticipant(themeParticipant);
@@ -1807,6 +1834,7 @@ export async function startProjectedTerminalRenderer(
 	}
 
 	return {
+		captureHistoryPosition: () => terminal.captureHistoryPosition?.() ?? null,
 		capturePresentationSnapshot: () =>
 			isProjectedTerminalSnapshotDriver(terminal) ? terminal.capturePresentationSnapshot() : null,
 		dispose: () => {

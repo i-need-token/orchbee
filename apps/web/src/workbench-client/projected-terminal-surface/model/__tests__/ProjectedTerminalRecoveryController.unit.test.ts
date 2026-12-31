@@ -1,3 +1,4 @@
+import type { ProjectedTerminalHistoryPosition } from '@orchbee/terminal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -468,6 +469,45 @@ describe('ProjectedTerminalRecoveryController', () => {
 		expect(first.dispose).toHaveBeenCalledOnce();
 		expect(activationReady).toHaveBeenCalledOnce();
 		controller.dispose();
+	});
+
+	it('tells where the person read only from a session they could use', async () => {
+		const position = { startRow: 10n } as unknown as ProjectedTerminalHistoryPosition;
+		const captureHistoryPosition = vi.fn<() => ProjectedTerminalHistoryPosition>(() => position);
+		const used = rendererSession({ captureHistoryPosition });
+		const neverUsed = rendererSession({
+			captureHistoryPosition: () => null,
+			presentationReady: new Promise(() => undefined),
+		});
+		const firstRequest = projectionRequest();
+		const secondRequest = projectionRequest();
+		const onHistoryPosition = vi.fn<(position: ProjectedTerminalHistoryPosition | null) => void>();
+		const activated = vi.fn<() => void>();
+		const controller = new ProjectedTerminalRecoveryController({
+			onActivationReady: activated,
+			onHistoryPosition,
+			onStateChange: () => undefined,
+			open: vi
+				.fn<() => TerminalProjectionRequest>()
+				.mockReturnValueOnce(firstRequest.request)
+				.mockReturnValueOnce(secondRequest.request),
+			startRenderer: vi
+				.fn<(projection: TerminalProjection) => Promise<ProjectedTerminalRendererSession>>()
+				.mockResolvedValueOnce(used.session)
+				.mockResolvedValueOnce(neverUsed.session),
+		});
+		controller.start();
+		firstRequest.resolve();
+		await vi.waitFor(() => expect(activated).toHaveBeenCalledOnce());
+		controller.retain();
+		expect(captureHistoryPosition).toHaveBeenCalledBefore(used.freeze);
+
+		controller.resume();
+		secondRequest.resolve();
+		await drainMicrotasks();
+		controller.retain();
+		controller.dispose();
+		expect(onHistoryPosition.mock.calls).toEqual([[position]]);
 	});
 
 	it('retains a display-ready candidate when transport fails before activation', async () => {

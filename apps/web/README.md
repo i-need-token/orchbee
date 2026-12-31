@@ -159,8 +159,13 @@ barrier; input, pointer interaction, and `autoFocus` remain disabled until the c
 first live frame and satisfies activation-ready. On a miss or oversized snapshot, the outgoing
 frozen layer remains visible until live or honest failure content is ready. Returning to a
 still-frozen surface reuses its canvas for the display barrier while attaching a fresh candidate
-behind it. Superseded or inactive sessions cannot acknowledge frames or publish metadata, and each
-surface still releases its per-terminal Canvas, atlas, buffers, and renderer after handoff.
+behind it. Where the person read the terminal's history is kept apart from the snapshots, as one
+[history position](../../packages/terminal/README.md#returning-to-a-history-position) for each open
+terminal, so a surface shows the same rows again however many Tabs were shown between. Only a session
+that became active reports its position, as it ends; a candidate left before that keeps the one it was
+to return to. A new document starts without positions. Superseded or inactive sessions cannot
+acknowledge frames or publish metadata, and each surface still releases its per-terminal Canvas,
+atlas, buffers, and renderer after handoff.
 
 Initial active surfaces also report display readiness from the same painted-frame or non-canvas
 outcome evidence. Workbench uses that witness to withhold an Agent's notification for a state the
