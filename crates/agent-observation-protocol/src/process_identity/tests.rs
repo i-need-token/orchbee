@@ -1021,6 +1021,30 @@ fn recognition_matrix_rows_and_counterexamples() {
             noninteractive(P::Antigravity, S::NativeImage),
         ),
         (
+            "noninteractive",
+            "agy.exe",
+            Some(vec!["agy", "login", "--no-browser"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "noninteractive",
+            "agy.exe",
+            Some(vec!["agy", "server", "run"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "noninteractive",
+            "agy.exe",
+            Some(vec!["agy", "--hub", "--hub-port", "4400"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
+            "interactive form",
+            "agy.exe",
+            Some(vec!["agy", "agentview"]),
+            interactive(P::Antigravity, S::NativeImage),
+        ),
+        (
             "unclassified",
             "agy.exe",
             Some(vec!["agy", "--unlisted-flag"]),
