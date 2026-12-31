@@ -198,6 +198,7 @@ pub(super) fn run(
                         | WorkerAction::SelectionExport { .. }
                         | WorkerAction::SelectionExportChunkApplied { .. }
                         | WorkerAction::SelectionExportCancel { .. }
+                        | WorkerAction::ReadLocalTime
                         | WorkerAction::Sample { .. } => {
                             WorkerOutcome::Rejected(ViewerRejection::HostRejected)
                         }

@@ -99,7 +99,7 @@ pub use terminal_viewer::{
     PUSHED_BYTES_AHEAD, PUSHED_FRAMES_AHEAD, TerminalViewerAction, TerminalViewerOutcome,
     TerminalViewerRecordPushed, TerminalViewerRecordReady, TerminalViewerRequest,
     TerminalViewerResult, VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerDelivery, ViewerFrameVersion,
-    ViewerHistoryDemand, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
+    ViewerHistoryDemand, ViewerLocalTime, ViewerProjectionDemand, ViewerRejection, ViewerRowDetail,
     ViewerRowsRejectedReason, ViewerSampleRows, ViewerSampleStep, ViewerSelectionCommand,
     ViewerSelectionExportCancelReason, ViewerSelectionExportFormat, ViewerSelectionGestureAction,
     ViewerSelectionGestureGeometry, ViewerSelectionGesturePosition, ViewerSelectionPoint,

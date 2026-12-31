@@ -11,6 +11,7 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{HostTerminalIdentity, SendScreenGate};
+use orchbee_local_runtime::LocalTime;
 use orchbee_terminal_protocol::{SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRoute};
 
 use crate::session_coordinator::HostAgentRun;
@@ -150,9 +151,11 @@ pub(super) enum Arming {
     Armed(u64),
     /// No observed turn, clear composer or birth came before it, as after a Session restart.
     NoOrigin,
-    /// Its time has passed, lies too far ahead or names no unique local instant, or it gives
-    /// only a time and its evidence came from another day.
+    /// On the clock of the machine it was printed on, its time has passed, lies too far ahead or
+    /// names no unique instant, or it gives only a time and its evidence came from another day.
     NoDeadline,
+    /// The time zone of the machine it was printed on could not be read. A later sample may.
+    NoTimeZone,
 }
 
 pub(super) struct Run {
@@ -177,6 +180,9 @@ struct Notice {
     retry: RetryTime,
     generation: NonZeroU64,
     wait: Option<Wait>,
+    /// Its origin and the revision that first showed it, until the time zone of its machine can be
+    /// read.
+    unzoned: Option<(Origin, u64)>,
 }
 
 /// Where the current notice can have originated. A birth after the observer
@@ -228,14 +234,14 @@ enum Prompt {
 }
 
 impl Origin {
-    fn arm(self, retry: RetryTime, now: u64, revision: u64) -> Option<Wait> {
+    fn arm(self, retry: RetryTime, there: LocalTime, now: u64, revision: u64) -> Option<Wait> {
         let (observed_at, first_revision) = match self {
             Self::Born(at) => (at, 0),
             Self::Clear(at) => (at, revision),
             Self::Working { at, revision } => (at, revision),
         };
         Some(Wait {
-            deadline: retry.deadline(now, observed_at)?,
+            deadline: retry.deadline(there, now, observed_at)?,
             first_revision,
             fresh: matches!(self, Self::Working { .. }),
             window: None,
@@ -303,6 +309,7 @@ impl Run {
         screen: Screen,
         now: u64,
         tick: Instant,
+        local_time: impl FnOnce() -> Option<LocalTime>,
         enabled: impl FnOnce() -> bool,
     ) -> Step {
         let TerminalFrameRoute {
@@ -339,26 +346,41 @@ impl Run {
                 Step::Quiet
             }
             Screen::Quota { retry, input, rows } => {
-                let (wait, arming) = match self.phase {
-                    Phase::BeforeNotice(Some(origin)) => match origin.arm(retry, now, revision) {
-                        Some(wait) => {
+                let (origin, first_shown, again) = match self.phase {
+                    Phase::Notice(ref notice) if notice.retry == retry => match notice.unzoned {
+                        Some((origin, first_shown)) => (Some(origin), first_shown, true),
+                        None => {
+                            return self.deliver(frame, Some(input), Some(rows), now, tick, enabled);
+                        }
+                    },
+                    Phase::Notice(_) => (None, revision, false),
+                    Phase::BeforeNotice(origin) => (origin, revision, false),
+                };
+                let mut unzoned = None;
+                let (wait, arming) = match origin.map(|origin| (origin, local_time())) {
+                    None => (None, Arming::NoOrigin),
+                    Some((origin, None)) => {
+                        unzoned = Some((origin, first_shown));
+                        (None, Arming::NoTimeZone)
+                    }
+                    Some((origin, Some(there))) => origin
+                        .arm(retry, there, now, first_shown)
+                        .map_or((None, Arming::NoDeadline), |wait| {
                             let delay = wait.deadline.saturating_sub(now);
                             (Some(wait), Arming::Armed(delay))
-                        }
-                        None => (None, Arming::NoDeadline),
-                    },
-                    Phase::BeforeNotice(None) => (None, Arming::NoOrigin),
-                    Phase::Notice(ref notice) if notice.retry == retry => {
-                        return self.deliver(frame, Some(input), Some(rows), now, tick, enabled);
-                    }
-                    Phase::Notice(_) => (None, Arming::NoOrigin),
+                        }),
                 };
                 self.phase = Phase::Notice(Notice {
                     retry,
                     generation,
                     wait,
+                    unzoned,
                 });
-                Step::Notice(arming)
+                if again && arming == Arming::NoTimeZone {
+                    Step::Quiet
+                } else {
+                    Step::Notice(arming)
+                }
             }
             // The notice was the end of the transcript before a person scrolled it.
             Screen::Away(rows) => self.deliver(frame, None, rows, now, tick, enabled),

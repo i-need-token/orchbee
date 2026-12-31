@@ -1124,6 +1124,19 @@ matched private cohort deploys or rolls back together with no persistent migrati
 
 Private viewer action tag 15 `ReadLifecycle` pins Host creation ID, epoch and terminal ID (three 16-byte identities). Result tag 7 `LifecycleObserved` echoes that identity, a big-endian u64 revision and a closed 0/1 settled byte. Worker validates its admitted viewer target and issues one exact lookup when the Host negotiated `terminal-lifecycle-read`. Older Hosts serve the bounded inventory walk. Only exact Exited/Failed observations mean settled. Absence, paging/identity conflict and transport failure do not mean exit. The read never enters the exclusive lifecycle kernel or claims Close ownership. Server checks Worker generation, exact target and temporary-viewer cleanup before publishing settlement. Older tags keep their bytes; old cohorts reject these additive tags. Upgrade and roll back the matched cohort together.
 
+## Worker local time
+
+Private viewer action tag 24 `ReadLocalTime` has no operand and asks no Host. Result tag 11
+`LocalTime` carries the clock of the Worker's computer as big-endian Unix milliseconds (`u64`), its
+seconds east of UTC (`i32`) from two days before that clock on, and a strict 0/1 byte, at 1 followed
+by the Unix milliseconds (`u64`) at which that offset changes before ten days after the clock and the
+seconds east of UTC (`i32`) from then on. `Empty` answers for a computer whose time zone cannot be
+read. With these the Server converts a local time that a program there printed; the
+[local clock](../local-runtime/README.md#local-clock) owns their meaning. A Worker takes the step in
+every [sample](#sampled-observation) that reads rows, and the Server never asks this computer's
+Worker for it. Older tags keep their bytes, and an older decoder rejects these; upgrade and roll back
+the matched cohort together.
+
 ## Sampled observation
 
 Private viewer action tag 21 `Sample` asks a Worker for one whole observation of a terminal in a
@@ -1138,7 +1151,7 @@ frame's revision is at or past the revision the lifecycle read named, which show
 than the process sample, `NeedSnapshot` with `StoreReset` at that frame's sequence and a second
 frame read; then, unless the rows are `Skip`, the fresh frame's visible rows as text at its own
 sequence with `maximumBytes` 8,388,608, after a text record and with `Styled` the same rows
-rendered at the next sequence, and `ReadProcessInfo` again. Once the snapshot is accepted, the first
+rendered at the next sequence, `ReadProcessInfo` again, and `ReadLocalTime`. Once the snapshot is accepted, the first
 frame's step answers `FrameSuperseded` in place of its record. When the fresh frame is of the
 version the sample names, its step answers `FrameUnchanged` and the rows are not read; the Host
 advances that version with every committed change to the terminal's content, so the Server's last
@@ -1153,7 +1166,7 @@ The result uses the `OBNV` envelope: four-byte magic, big-endian version 1 (`u16
 field (`u16`) and big-endian body length (`u32`, 33 through `MAXIMUM_VIEWER_SAMPLE_BYTES`, two
 whole records and 1 MiB), then request ID (16), attachment ID (16), a step count (1 through 32) and
 the steps. A step is its request ID (16), its action as kind 5 encodes it, where a nested `Sample`
-is refused, and its outcome: one of kind 6's tags 1 through 7, tag 8 with a big-endian `u32` length
+is refused, and its outcome: one of kind 6's tags 1 through 7 or 11, tag 8 with a big-endian `u32` length
 and one OBTP record of 64 through `64 + 36 MiB` bytes, tag 9 `FrameSuperseded` or tag 10
 `FrameUnchanged`. Tags 9 and 10 exist only in a step, never in kind 6. `admits` accepts `Sampled`
 whose every step its own action admits, a `Poll` that answers `FrameSuperseded`, or one that answers

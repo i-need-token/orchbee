@@ -17,6 +17,7 @@ use orchbee_capability_node_protocol::{
     VIEWER_FRAME_POLL_WAITS_MILLISECONDS, ViewerFrameVersion, ViewerRowDetail, ViewerSampleRows,
     ViewerSnapshotReason,
 };
+use orchbee_local_runtime::LocalTime;
 use orchbee_terminal_protocol::{
     TerminalProcessInfo, TerminalProgramStatus, TerminalProgress, TerminalTextFrame,
     TerminalTextStyle, decode_terminal_render_row_window, decode_terminal_text_frame,
@@ -130,6 +131,7 @@ fn read_frame(
             WorkerOutcome::Attached
             | WorkerOutcome::FeedbackAccepted
             | WorkerOutcome::LifecycleObserved { .. }
+            | WorkerOutcome::LocalTime(..)
             | WorkerOutcome::Detached
             | WorkerOutcome::Rejected(..)
             | WorkerOutcome::RowsRejected(..)
@@ -815,6 +817,7 @@ pub(super) fn observe(
         | WorkerOutcome::Record(..)
         | WorkerOutcome::FeedbackAccepted
         | WorkerOutcome::LifecycleObserved { .. }
+        | WorkerOutcome::LocalTime(..)
         | WorkerOutcome::Detached
         | WorkerOutcome::Rejected(..)
         | WorkerOutcome::RowsRejected(..)
@@ -953,10 +956,32 @@ pub(super) fn observe(
                 agent,
                 frame,
                 detection,
+                || local_time(viewer, template, stop),
             );
         }
     }
     screen
+}
+
+/// The clock and time zone of the machine the terminal is on, by which a program there prints a
+/// time: a remote node's as its Worker read them with the sample, else this computer's. None when
+/// that machine's zone is not known.
+fn local_time(
+    viewer: &ViewerAttachment<'_>,
+    template: WorkerRequest,
+    stop: &AtomicBool,
+) -> Option<LocalTime> {
+    if viewer.sample.is_none() {
+        return LocalTime::here();
+    }
+    match request(viewer, template, stop, WorkerAction::ReadLocalTime)? {
+        (_, WorkerOutcome::LocalTime(time)) => Some(LocalTime {
+            now: time.now,
+            offset: time.offset,
+            change: time.change,
+        }),
+        _ => None,
+    }
 }
 
 /// The program status report decides when the Host received it after the Agent process was

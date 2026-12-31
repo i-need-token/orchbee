@@ -140,8 +140,23 @@ observe the same notice. Re-enabling can send within that notice's delivery wind
 the controls when the Server publishes both keys. Diagnostic settings exports redact the custom
 prompt.
 
-Codex prints the host-local time, abbreviating a retry on the current day to a clock time and
-truncating seconds. The sampler waits through the displayed minute. A notice must follow an
+Codex prints the local time of the machine it runs on, abbreviating a retry on that machine's
+current day to a clock time and truncating seconds. The sampler reads it on
+[that machine's clock and time zone](../../../crates/local-runtime/README.md#local-clock): this
+computer's for a terminal here, and for one on a remote node those its Worker sends with the
+[sample](../../../crates/capability-node-protocol/README.md#sampled-observation) that shows the
+notice. A clock there that is some hours wrong changes neither the deadline nor the day a time
+without a date means. A Linux or macOS machine without `/etc/localtime`, such as a minimal container,
+is on UTC. Where the time zone cannot be read, no other zone stands in: the notice has no deadline,
+and later samples try again while it stands.
+
+Codex can print another zone's time than its machine's, and is then resumed at the wrong time or
+never. It follows a `TZ` variable, which is not seen on any machine, whether it was set for Codex
+alone or is exported in the account's profile; what counts is the environment that Codex's
+background server was started in. Without `/etc/localtime` it takes an installed zone that
+`/etc/timezone` names, which is not read here either.
+
+The sampler waits through the displayed minute. A notice must follow an
 observed clear composer, a visible active turn, or a process birth while the observer was running.
 A time-only notice needs that evidence on the same local day. An already running Agent's first
 notice after a Session restart stays unarmed. A local time with no unique instant supplies no deadline.
