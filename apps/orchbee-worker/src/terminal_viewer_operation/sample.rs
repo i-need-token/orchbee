@@ -74,7 +74,8 @@ struct Sample<'a> {
 
 impl Sample<'_> {
     /// The process sample, the terminal's lifecycle, and a fresh frame; with rows, the frame's
-    /// visible rows unless it is the one `seen`, and a second process sample, which bracket them.
+    /// visible rows unless it is the one `seen`, a second process sample, which bracket them, and
+    /// this computer's local time, in which an Agent there prints one.
     fn observe(
         &mut self,
         target: HostTerminalIdentity,
@@ -105,6 +106,7 @@ impl Sample<'_> {
             }
         }
         self.run(TerminalViewerAction::ReadProcessInfo)?;
+        self.run(TerminalViewerAction::ReadLocalTime)?;
         Ok(())
     }
 

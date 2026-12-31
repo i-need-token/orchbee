@@ -7,7 +7,7 @@
 //! rewords its hints.
 use std::borrow::Cow;
 
-use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
+use orchbee_local_runtime::{LocalClock, LocalTime};
 use orchbee_terminal_protocol::{
     COLOR_DEFAULT, TerminalTextCell, TerminalTextFrame, TerminalTextRow, terminal_palette_index,
 };
@@ -69,21 +69,26 @@ enum Latest {
 }
 
 impl RetryTime {
-    /// Codex prints the host-local time to the minute. Wait through that minute so
-    /// the time it rounded down has passed. A time without a date means today.
-    pub(super) fn deadline(self, now: u64, observed_before: u64) -> Option<u64> {
+    /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
+    /// Wait through that minute so the time it rounded down has passed. A time without a date means
+    /// today on that clock, so the evidence has to come from the same day there.
+    pub(super) fn deadline(self, there: LocalTime, now: u64, observed_before: u64) -> Option<u64> {
         let (year, month, day) = match self.date {
             Some(date) => date,
             None => {
-                let today = local_clock(now)?;
-                let since = local_clock(observed_before)?;
-                if (since.year, since.month, since.day) != (today.year, today.month, today.day) {
+                let date = |unix_milliseconds| {
+                    let clock = there.clock_at(unix_milliseconds)?;
+                    Some((clock.year, clock.month, clock.day))
+                };
+                let today = date(there.now)?;
+                let elapsed = now.saturating_sub(observed_before);
+                if date(there.now.checked_sub(elapsed)?)? != today {
                     return None;
                 }
-                (today.year, today.month, today.day)
+                today
             }
         };
-        let minute = unix_milliseconds_at_local(LocalClock {
+        let minute = there.unix_milliseconds_at(LocalClock {
             year,
             month,
             day,

@@ -1097,9 +1097,15 @@ native process-crash/restart and machine-restart witnesses remain separate evide
 zone's rules in force at that instant; daily log and backup folder names and displayed times use
 it. Windows asks the system. macOS and Linux parse the TZif file `/etc/localtime` links to, with
 its POSIX `TZ` footer rule past the last transition, and keep the parsed zone until that file's
-identity changes; like Windows they ignore `TZ`. A missing or malformed zone file offers no local
+identity changes; like Windows they ignore `TZ`. Without that file, as in a minimal container, the
+zone is UTC, by the C library's rule. A file that cannot be read or is malformed offers no local
 clock rather than a guessed offset, and leap-second records are skipped. The parser's evidence is
 its own tests against published zone rules; reading the system zone needs a native run.
+
+`LocalTime` is a computer's clock with its offset from UTC and the next change of that offset, from
+two days before to ten days after, so that another computer can convert a local time of that one, on
+either side of a daylight saving change, without its zone rules. It converts nothing outside those
+days, and a minute that the zone skips or repeats has no unique instant.
 
 ## Diagnostic log
 

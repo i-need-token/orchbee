@@ -21,6 +21,7 @@ fn viewer_controls_round_trip_every_closed_action_and_outcome() -> TestResult {
                 HostTerminalId::from_bytes([4; 16])?,
             ),
         },
+        TerminalViewerAction::ReadLocalTime,
         TerminalViewerAction::FrameApplied {
             sequence: NonZeroU64::MIN,
             generation: NonZeroU64::MIN,
@@ -279,6 +280,48 @@ fn lifecycle_viewer_pins_all_host_identity_fields_and_rejects_non_boolean_settle
     invalid = encoded;
     invalid.push(0);
     assert!(decode_message(&invalid).is_err());
+    Ok(())
+}
+
+/// A Worker's local time, in Lima and in Los Angeles just before daylight time ends there.
+#[test]
+fn local_time_layout_is_fixed_with_and_without_a_change() -> TestResult {
+    let id = OperationId::from_bytes([1; 16])?;
+    let lima = ViewerLocalTime {
+        now: 0x0102_0304_0506_0708,
+        offset: -18_000,
+        change: None,
+    };
+    let los_angeles = ViewerLocalTime {
+        offset: -25_200,
+        change: Some((0x1112_1314_1516_1718, -28_800)),
+        ..lima
+    };
+    let layout = |time: ViewerLocalTime, tail: &[u8]| {
+        let head = [11, 1, 2, 3, 4, 5, 6, 7, 8].into_iter();
+        let offset = time.offset.to_be_bytes().into_iter();
+        head.chain(offset)
+            .chain(tail.iter().copied())
+            .collect::<Vec<_>>()
+    };
+    let mut changed = vec![1, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18];
+    changed.extend((-28_800_i32).to_be_bytes());
+    for (time, tail) in [(lima, vec![0]), (los_angeles, changed)] {
+        let message = CapabilityNodeMessage::TerminalViewerResult(TerminalViewerResult {
+            request_id: id,
+            attachment_id: id,
+            outcome: TerminalViewerOutcome::LocalTime(time),
+        });
+        let encoded = encode_message(&message)?;
+        assert_eq!(&encoded[41..], layout(time, &tail));
+        assert_eq!(decode_message(&encoded)?, message);
+        for end in 0..encoded.len() {
+            assert!(decode_message(&encoded[..end]).is_err());
+        }
+        let mut unknown = encoded;
+        unknown[54] = 2;
+        assert!(decode_message(&unknown).is_err());
+    }
     Ok(())
 }
 

@@ -80,7 +80,9 @@ reads a Codex usage-limit notice, when that notice's delivery ends, and once whe
 screen could not be used for a minute. A notice records `outcome`
 `armed`, with `waitSeconds` until its deadline, or `unarmed`, with `reason` `no-origin` when no
 observed turn, clear composer or launch came before it, as for a notice already shown when the
-Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
+Session started, `no-deadline` when its time names no instant ahead within reach, or `no-time-zone`
+when the time zone of the terminal's machine could not be read; that notice records a second
+`outcome` when a later sample reads it. An end records
 `attempts` and `outcome`: `queued` when the Host took the prompt or the draft; `refused`, with
 `reason` `screen-person-input` for a person's input since the turn's last working screen, the
 notice, or the frame that showed a draft, `screen-already-typed`, `unsupported` or `rejected`;

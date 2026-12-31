@@ -1,12 +1,14 @@
 //! Reads the system time zone from `/etc/localtime`, the TZif file macOS and Linux link to the
 //! configured zone, and keeps the parsed zone until that file changes, so a caller that converts
-//! every log record reads the file only once per zone change.
+//! every log record reads the file only once per zone change. A system without that file is on UTC,
+//! by the C library's rule.
 
 use super::tzif::Zone;
 use std::{
     fs,
-    io::Read,
+    io::{ErrorKind, Read},
     os::unix::fs::MetadataExt,
+    path::Path,
     sync::{Mutex, PoisonError},
 };
 
@@ -40,33 +42,35 @@ impl Identity {
 /// The last file read and its zone, `None` when that file was not a usable zone.
 static ZONE: Mutex<Option<(Identity, Option<Zone>)>> = Mutex::new(None);
 
-/// The system zone's offset east of UTC at `seconds`, or `None` when no usable zone is installed.
+/// The system zone's offset east of UTC at `seconds`, or `None` when its file cannot be read or
+/// holds no usable zone.
 pub(super) fn offset_at(seconds: i64) -> Option<i32> {
-    with_zone(|zone| zone.offset_at(seconds))
+    offset_in(Path::new(PATH), seconds)
 }
 
-pub(super) fn at_local(seconds: i64) -> Option<i64> {
-    with_zone(|zone| zone.at_local(seconds))
-}
-
-fn with_zone<T>(use_zone: impl FnOnce(&Zone) -> Option<T>) -> Option<T> {
-    let identity = Identity::of(&fs::metadata(PATH).ok()?);
+fn offset_in(path: &Path, seconds: i64) -> Option<i32> {
+    let identity = match fs::metadata(path) {
+        Ok(metadata) => Identity::of(&metadata),
+        // Also a link to a zone that is not installed.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Some(0),
+        Err(_) => return None,
+    };
     // The cache holds no invariant a panicking holder could break, so a poisoned lock is reused.
     let mut held = ZONE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((known, zone)) = held.as_ref()
         && *known == identity
     {
-        return use_zone(zone.as_ref()?);
+        return zone.as_ref()?.offset_at(seconds);
     }
-    let (identity, zone) = read()?;
-    let result = zone.as_ref().and_then(use_zone);
+    let (identity, zone) = read(path)?;
+    let offset = zone.as_ref().and_then(|zone| zone.offset_at(seconds));
     *held = Some((identity, zone));
-    result
+    offset
 }
 
 /// Reads the file once through one handle, so its identity and content agree.
-fn read() -> Option<(Identity, Option<Zone>)> {
-    let file = fs::File::open(PATH).ok()?;
+fn read(path: &Path) -> Option<(Identity, Option<Zone>)> {
+    let file = fs::File::open(path).ok()?;
     let identity = Identity::of(&file.metadata().ok()?);
     let mut bytes = Vec::new();
     file.take(LIMIT as u64 + 1).read_to_end(&mut bytes).ok()?;
@@ -75,3 +79,6 @@ fn read() -> Option<(Identity, Option<Zone>)> {
         .flatten();
     Some((identity, zone))
 }
+
+#[cfg(test)]
+mod tests;

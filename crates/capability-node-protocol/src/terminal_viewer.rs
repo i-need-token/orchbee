@@ -153,6 +153,20 @@ impl ViewerHistoryDemand {
     }
 }
 
+/// The clock and time zone of the computer a Worker runs on, by which a program there prints a
+/// time: its offset from UTC and the next change of it, so a time after a daylight saving change
+/// converts as well as one before.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ViewerLocalTime {
+    /// That computer's clock, in Unix milliseconds.
+    pub now: u64,
+    /// Seconds east of UTC, from two days before `now` until `change`.
+    pub offset: i32,
+    /// The Unix milliseconds of the change that starts within ten days after `now`, or started in
+    /// the two before, and the seconds east of UTC from then on.
+    pub change: Option<(u64, i32)>,
+}
+
 /// The row window origin a `read-viewport-rows` action resolves against the
 /// Host's retained rows. Binary `origin` tag: 1 `Tail` then `u32`
 /// `rows_before`, 2 `Committed` then `i32` `delta`, 3 `Absolute` then `u64`
@@ -270,6 +284,8 @@ pub enum TerminalViewerAction {
     ReadLifecycle {
         target: crate::HostTerminalIdentity,
     },
+    /// The clock and time zone of the Worker's own computer, for which it asks no Host.
+    ReadLocalTime,
     FrameApplied {
         sequence: NonZeroU64,
         generation: NonZeroU64,
@@ -401,6 +417,7 @@ pub enum TerminalViewerOutcome {
         revision: u64,
         settled: bool,
     },
+    LocalTime(ViewerLocalTime),
     Detached,
     Rejected(ViewerRejection),
     RowsRejected(ViewerRowsRejectedReason),
@@ -437,6 +454,13 @@ impl TerminalViewerAction {
             Self::ReadProcessInfo => matches!(outcome, TerminalViewerOutcome::Record(_)) || failed,
             Self::ReadLifecycle { .. } => {
                 matches!(outcome, TerminalViewerOutcome::LifecycleObserved { .. }) || failed
+            }
+            // Empty where that computer's time zone cannot be read.
+            Self::ReadLocalTime => {
+                matches!(
+                    outcome,
+                    TerminalViewerOutcome::LocalTime(_) | TerminalViewerOutcome::Empty
+                ) || failed
             }
             Self::FrameApplied { .. } => {
                 matches!(outcome, TerminalViewerOutcome::FeedbackAccepted) || failed

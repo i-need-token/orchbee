@@ -426,25 +426,32 @@ fn a_conversation_is_read_from_its_own_columns() {
     assert_eq!(text(&conversation(&table, 2)), text(&table));
 }
 
+/// The clock of a machine `offset` seconds east of UTC at `now`.
+fn machine(now: u64, offset: i32) -> LocalTime {
+    LocalTime {
+        now,
+        offset,
+        change: None,
+    }
+}
+
+/// The start of a minute of November 2026 in UTC, where the machine of these fixtures is.
+fn local_at(day: u16, hour: u16, minute: u16) -> u64 {
+    const FIRST: u64 = 1_793_491_200_000;
+    FIRST + ((u64::from(day) - 1) * 24 * 60 + u64::from(hour * 60 + minute)) * MINUTE_MS
+}
+
 #[test]
 fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
-    let at = |day, hour, minute| {
-        unix_milliseconds_at_local(LocalClock {
-            year: 2026,
-            month: 11,
-            day,
-            hour,
-            minute,
-        })
-        .expect("fixture uses unambiguous dates and times")
-    };
+    let at = local_at;
     let now = at(23, 8, 0);
     let today = retry_time("■ You've hit your usage limit. Try again at 12:03 PM.").unwrap();
-    assert_eq!(today.deadline(now, now), Some(at(23, 12, 4)));
-    assert_eq!(today.deadline(now, at(22, 8, 0)), None);
-    assert_eq!(today.deadline(at(23, 12, 4), now), None);
+    let deadline = |retry: RetryTime, now, since| retry.deadline(machine(now, 0), now, since);
+    assert_eq!(deadline(today, now, now), Some(at(23, 12, 4)));
+    assert_eq!(deadline(today, now, at(22, 8, 0)), None);
+    assert_eq!(deadline(today, at(23, 12, 4), now), None);
     let week = retry_time("■ You’ve hit your usage limit for Example. Switch to another model now, or try again at Nov 30th, 2026 12:01 AM.").unwrap();
-    assert_eq!(week.deadline(now, now), Some(at(30, 0, 2)));
+    assert_eq!(deadline(week, now, now), Some(at(30, 0, 2)));
     for message in [
         "■ You've hit your usage limit. Try again later.",
         "■ Your workspace is out of credits. Try again at 10:30 AM.",
@@ -456,7 +463,56 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     }
 }
 
-use super::super::state::{Run, Screen, Step};
+/// This computer is on Pacific time, eight hours behind the machine on UTC that Codex runs on.
+#[test]
+fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
+    let read = |time: &str| {
+        retry_time(&format!(
+            "■ You've hit your usage limit. Try again at {time}."
+        ))
+        .unwrap()
+    };
+    let at = |retry: RetryTime, now, since| retry.deadline(machine(now, 0), now, since);
+    // 20:00 on the 22nd here is already the 23rd there, and 22:09 here is 6:09 there.
+    let evening = local_at(23, 4, 0);
+    let morning = Some(local_at(23, 6, 10));
+    assert_eq!(at(read("6:09 AM"), evening, evening - MINUTE_MS), morning);
+    let dated = read("Nov 23rd, 2026 6:09 AM");
+    assert_eq!(at(dated, evening, evening - MINUTE_MS), morning);
+    // 16:05 on the 22nd here is just past midnight there: a time read before it named the 22nd.
+    let midnight = local_at(23, 0, 5);
+    assert_eq!(at(read("6:09 AM"), midnight, local_at(22, 23, 50)), None);
+    assert_eq!(at(dated, midnight, local_at(22, 23, 50)), morning);
+    // Midnight here, 8:00 there, parts neither the evidence from the notice nor today from its time.
+    let late = local_at(23, 8, 10);
+    let noon = Some(local_at(23, 11, 31));
+    assert_eq!(at(read("11:30 AM"), late, local_at(23, 7, 50)), noon);
+    // The other way round, a machine on Pacific time that this computer on UTC reads.
+    let there = |retry: RetryTime, now, since| retry.deadline(machine(now, -28_800), now, since);
+    let same_day = Some(local_at(23, 7, 31));
+    assert_eq!(
+        there(read("11:30 PM"), local_at(23, 0, 5), local_at(22, 23, 50)),
+        same_day
+    );
+    let dated = read("Nov 23rd, 2026 12:30 AM");
+    let next_day = Some(local_at(23, 8, 31));
+    assert_eq!(
+        there(dated, local_at(23, 0, 5), local_at(22, 23, 50)),
+        next_day
+    );
+}
+
+#[test]
+fn today_is_the_date_a_wrong_clock_on_that_machine_shows() {
+    let retry = retry_time("■ You've hit your usage limit. Try again at 1:00 AM.").unwrap();
+    // Ten minutes fast, it shows the 23rd already, so it leaves the date of 1:00 out.
+    let now = local_at(22, 23, 55);
+    let fast = machine(now + 10 * MINUTE_MS, 0);
+    let due = Some(local_at(23, 1, 1));
+    assert_eq!(retry.deadline(fast, now, now - MINUTE_MS), due);
+}
+
+use super::super::state::{Arming, Run, Screen, Step};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
@@ -475,6 +531,8 @@ struct Timeline {
     attachment_id: AttachmentId,
     epoch: [u8; 16],
     tick: Instant,
+    /// Whether samples can read the time zone of the terminal's machine.
+    zone_known: bool,
 }
 
 impl Timeline {
@@ -508,6 +566,7 @@ impl Timeline {
             attachment_id,
             epoch,
             tick: Instant::now(),
+            zone_known: true,
         }
     }
 
@@ -541,25 +600,16 @@ impl Timeline {
             revision,
             base_revision: None,
         };
+        let zone_known = self.zone_known;
         self.run.observe(
             frame,
             screen,
             now,
             self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0))),
+            || zone_known.then(|| machine(now, 0)),
             || enabled,
         )
     }
-}
-
-fn local_at(day: u16, hour: u16, minute: u16) -> u64 {
-    unix_milliseconds_at_local(LocalClock {
-        year: 2026,
-        month: 11,
-        day,
-        hour,
-        minute,
-    })
-    .unwrap()
 }
 
 fn same_time_quota() -> Screen {
@@ -590,6 +640,32 @@ fn a_restart_does_not_arm_an_existing_notice() {
             .is_none()
     );
     assert!(timeline.see(1, 11, explicit, due, true).is_none());
+}
+
+#[test]
+fn a_time_zone_that_was_not_read_with_the_notice_is_read_with_a_later_sample() {
+    let due = local_at(23, 17, 1);
+    let quota = same_time_quota();
+    let mut timeline = Timeline::new(None);
+    let mut now = due - 9 * MINUTE_MS;
+    assert_eq!(timeline.step(1, 10, Screen::Clear, now, true), Step::Quiet);
+    timeline.zone_known = false;
+    now += 1000;
+    let unzoned = timeline.step(1, 11, quota, now, true);
+    assert_eq!(unzoned, Step::Notice(Arming::NoTimeZone));
+    // It is recorded once, however long it lasts.
+    for revision in 11..20 {
+        now += 1000;
+        assert_eq!(timeline.step(1, revision, quota, now, true), Step::Quiet);
+    }
+    timeline.zone_known = true;
+    let armed = timeline.step(1, 20, quota, now, true);
+    assert_eq!(armed, Step::Notice(Arming::Armed(due - now)));
+    let gate = timeline.see(1, 20, quota, due, true).unwrap();
+    assert_eq!(
+        gate.first_revision, 11,
+        "a person's input since the notice first showed still counts"
+    );
 }
 
 #[test]
