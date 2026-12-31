@@ -73,7 +73,7 @@ import type { DesktopMachinesAttachment, DesktopMachinesProcess } from '../remot
 import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
 import { runStarHintStep, serveDesktopStarHint } from '../star-hint';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
-import { type DesktopPagesProcess, DesktopWebPages } from '../web-pages';
+import { type DesktopPagesProcess, DesktopWebPages, type EditCommand } from '../web-pages';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
 import { followRendererCrashes } from './followRendererCrashes';
 import { withholdPageCredentials } from './withholdPageCredentials';
@@ -453,6 +453,11 @@ export class DesktopServerClientApplication {
 	 */
 	askToQuit(quitId: number, pages: readonly string[]): boolean {
 		return this.#document?.fileHost.askQuit(quitId, pages) ?? false;
+	}
+
+	/** Runs `command` of the Edit menu in the web page that has the keyboard; false while none has it. */
+	editPage(command: EditCommand): boolean {
+		return this.#webPages?.edit(command) ?? false;
 	}
 
 	/** Whether the window runs web pages, whose leave checks a quit runs first. */

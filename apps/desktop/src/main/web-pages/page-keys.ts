@@ -96,9 +96,18 @@ export function strokeEvents(stroke: KeyStroke): KeyboardInputEvent[] {
 	];
 }
 
-type MenuCommand = 'copy' | 'cut' | 'paste' | 'redo' | 'selectAll' | 'undo';
+/** The commands of the Edit menu, as Electron's web contents name them. */
+export type EditCommand =
+	| 'copy'
+	| 'cut'
+	| 'delete'
+	| 'paste'
+	| 'pasteAndMatchStyle'
+	| 'redo'
+	| 'selectAll'
+	| 'undo';
 
-const MENU_COMMANDS = new Map<string, MenuCommand>([
+const MENU_COMMANDS = new Map<string, EditCommand>([
 	['meta+a', 'selectAll'],
 	['meta+c', 'copy'],
 	['meta+shift+z', 'redo'],
@@ -111,7 +120,7 @@ const MENU_COMMANDS = new Map<string, MenuCommand>([
  * The command of the Edit menu that a key down runs on macOS: Chromium leaves these keys to the menu
  * there, which Electron's key events never reach, and runs the commands itself elsewhere.
  */
-export function menuCommand({ keyCode, modifiers = [] }: KeyboardInputEvent): MenuCommand | null {
+export function menuCommand({ keyCode, modifiers = [] }: KeyboardInputEvent): EditCommand | null {
 	if (process.platform !== 'darwin') return null;
 	const key = [...[...modifiers].sort(), keyCode.toLowerCase()].join('+');
 	return MENU_COMMANDS.get(key) ?? null;

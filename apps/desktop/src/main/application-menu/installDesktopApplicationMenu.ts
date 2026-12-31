@@ -12,6 +12,7 @@ import { Menu, type KeyboardEvent, type MenuItem, type MenuItemConstructorOption
 
 import type { DesktopDiagnosticsActionSource } from '../diagnostics';
 import type { DesktopSecureKeyboardEntryActionSource } from '../secure-keyboard-entry';
+import type { EditCommand } from '../web-pages';
 import type { DesktopWindowActionSource } from '../window-actions';
 
 const DESKTOP_APPLICATION_MENU_ITEM_IDS = {
@@ -70,6 +71,8 @@ interface DesktopApplicationMenuBackground {
 
 export interface DesktopApplicationMenuTarget {
 	readonly background?: DesktopApplicationMenuBackground | undefined;
+	/** Runs a command of the macOS Edit menu in the web page with the keyboard; false where none has it. */
+	editPage(command: EditCommand): boolean;
 	getSecureKeyboardEntryAvailability(): ActionAvailability;
 	getToggleFullScreenAvailability(): ActionAvailability;
 	getToggleMaximizedAvailability(): ActionAvailability;
@@ -82,12 +85,14 @@ export interface DesktopApplicationMenuTarget {
 interface DesktopApplicationMenuApi {
 	buildFromTemplate(template: Array<MenuItemConstructorOptions | MenuItem>): Menu;
 	getApplicationMenu(): Menu | null;
+	sendActionToFirstResponder(action: string): void;
 	setApplicationMenu(menu: Menu | null): void;
 }
 
 const defaultMenuApi: DesktopApplicationMenuApi = {
 	buildFromTemplate: (template) => Menu.buildFromTemplate(template),
 	getApplicationMenu: () => Menu.getApplicationMenu(),
+	sendActionToFirstResponder: (action) => Menu.sendActionToFirstResponder(action),
 	setApplicationMenu: (menu) => Menu.setApplicationMenu(menu),
 };
 
@@ -95,7 +100,8 @@ const defaultMenuApi: DesktopApplicationMenuApi = {
  * Installs the menu Electron's default menu would be, every root and item labeled from `text`, with
  * the window Actions, macOS Secure Keyboard Entry, the macOS background items and the diagnostic
  * bundle in it. The standard items keep their roles, so the system still performs them, and macOS
- * still fills some of them, such as Services, in its own language.
+ * still fills some of them, such as Services, in its own language; those of the macOS Edit menu act in
+ * the web page that has the keyboard first.
  */
 export function installDesktopApplicationMenu(
 	actions: DesktopApplicationMenuTarget,
@@ -126,6 +132,27 @@ export function installDesktopApplicationMenu(
 	const background = darwin ? actions.background : undefined;
 	const diagnostics = actions.saveDiagnosticBundle;
 
+	/**
+	 * An item of the Edit menu. On macOS its key does all the editing, as Chromium leaves these keys to
+	 * the menu there: a web page hears the key first, and only one it leaves comes here. A page is a
+	 * view of its own over the document, so the item names the page that has the keyboard rather than
+	 * leave to its role which contents it reaches; anywhere else the system finds what has it, as the
+	 * role would. Elsewhere the page and the document act on the keys themselves.
+	 */
+	const edit = (
+		command: EditCommand,
+		descriptor: MessageDescriptor,
+		accelerator?: string,
+	): MenuItemConstructorOptions => {
+		if (!darwin) return standard(command, descriptor);
+		return {
+			...(accelerator === undefined ? {} : { accelerator }),
+			click: () => {
+				if (!actions.editPage(command)) menuApi.sendActionToFirstResponder(`${command}:`);
+			},
+			label: format(descriptor),
+		};
+	};
 	const separator = (): MenuItemConstructorOptions => ({ type: 'separator' });
 	// The item has no key: Workbench closes a terminal, a file or a web page with the key its role
 	// would take, which must not close the window where nothing else takes it.
@@ -184,17 +211,21 @@ export function installDesktopApplicationMenu(
 					: { label: formatNamed(desktopMenuMessages.quit), role: 'quit' },
 			];
 	const editMenu: MenuItemConstructorOptions[] = [
-		standard('undo', desktopMenuMessages.undo),
-		standard('redo', desktopMenuMessages.redo),
+		edit('undo', desktopMenuMessages.undo, 'Command+Z'),
+		edit('redo', desktopMenuMessages.redo, 'Shift+Command+Z'),
 		separator(),
-		standard('cut', desktopMenuMessages.cut),
-		standard('copy', desktopMenuMessages.copy),
-		standard('paste', desktopMenuMessages.paste),
+		edit('cut', desktopMenuMessages.cut, 'Command+X'),
+		edit('copy', desktopMenuMessages.copy, 'Command+C'),
+		edit('paste', desktopMenuMessages.paste, 'Command+V'),
 		...(darwin
 			? [
-					standard('pasteAndMatchStyle', desktopMenuMessages.pasteAndMatchStyle),
-					standard('delete', desktopMenuMessages.delete),
-					standard('selectAll', desktopMenuMessages.selectAll),
+					edit(
+						'pasteAndMatchStyle',
+						desktopMenuMessages.pasteAndMatchStyle,
+						'Command+Option+Shift+V',
+					),
+					edit('delete', desktopMenuMessages.delete),
+					edit('selectAll', desktopMenuMessages.selectAll, 'Command+A'),
 					separator(),
 					{
 						label: format(desktopMenuMessages.speech),
@@ -205,9 +236,9 @@ export function installDesktopApplicationMenu(
 					},
 				]
 			: [
-					standard('delete', desktopMenuMessages.delete),
+					edit('delete', desktopMenuMessages.delete),
 					separator(),
-					standard('selectAll', desktopMenuMessages.selectAll),
+					edit('selectAll', desktopMenuMessages.selectAll),
 				]),
 	];
 	const viewMenu: MenuItemConstructorOptions[] = [

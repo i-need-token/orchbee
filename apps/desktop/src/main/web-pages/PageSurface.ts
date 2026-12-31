@@ -34,6 +34,7 @@ import {
 } from './page-partitions';
 import { mayNavigate } from './mayNavigate';
 import { nameEmptyError } from './nameEmptyError';
+import type { EditCommand } from './page-keys';
 import { wellFormed } from './page-operations';
 import { PageOwnNavigation } from './PageOwnNavigation';
 
@@ -468,6 +469,11 @@ export class PageSurface {
 
 	focus(): void {
 		if (this.#live) this.#contents.focus();
+	}
+
+	/** Runs `command` in the frame of the surface that has the keyboard. */
+	edit(command: EditCommand): void {
+		if (this.#live) this.#contents[command]();
 	}
 
 	capture(): Promise<NativeImage> {

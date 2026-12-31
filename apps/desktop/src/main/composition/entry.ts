@@ -835,6 +835,7 @@ function installPlatformActions(application: DesktopServerClientApplication): ()
 								undefined,
 							),
 						},
+			editPage: menuListener((command) => application.editPage(command), false),
 			getSecureKeyboardEntryAvailability: () => secureKeyboardEntryActions.getToggleAvailability(),
 			getToggleFullScreenAvailability: () => windowActions.getToggleFullScreenAvailability(),
 			getToggleMaximizedAvailability: () => windowActions.getToggleMaximizedAvailability(),

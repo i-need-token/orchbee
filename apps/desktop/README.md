@@ -782,7 +782,10 @@ its process and reloads it once that process is gone.
 - The menu with the window Actions and, on macOS, Secure Keyboard Entry. Every menu and item, the
   standard ones included, carries a label in the system's preferred language, as the icon's menu
   and Main's dialogs do, so none shows Electron's English default; the standard items keep their
-  roles, so the system still performs them. It is installed once the window has opened, because a hidden title bar never opens the menu that would refresh what its
+  roles, so the system still performs them. The macOS Edit menu is the exception, as its keys do the
+  editing there: Chromium leaves them to the menu once the page has heard and not kept them. Each of
+  its commands runs in the web page that has the keyboard, or its popup, and goes to the system's
+  first responder, as its role would, where none has it. The menu is installed once the window has opened, because a hidden title bar never opens the menu that would refresh what its
   accelerators may do. On macOS, Workbench owns `Command+W` as Close Terminal: the native Close
   Window item stays clickable but registers no accelerator, so a terminal-close key cannot fall
   through and close the window. Workbench sizes text with the standard zoom keys, so the zoom items
