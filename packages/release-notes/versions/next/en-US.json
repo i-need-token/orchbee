@@ -50,6 +50,9 @@
 	"strict-powershell": {
 		"text": "A PowerShell profile with `Set-StrictMode` no longer brings up an error in every new terminal."
 	},
+	"shell-named-agent": {
+		"text": "An Agent started in Git Bash or in the Bash of a Linux system no longer shows a folder's path as its name in the Sidebar."
+	},
 	"ended-agent": {
 		"text": "If an Agent ends by itself while you are in its conversation, Ctrl+C there takes you back to its terminal."
 	},

@@ -14,6 +14,12 @@ const ABSOLUTE_DRIVE_PATH = /^[A-Za-z]:[\\/]/u;
 const EXECUTABLE_EXTENSIONS: ReadonlySet<string> = new Set(['exe', 'com', 'bat', 'cmd']);
 
 /**
+ * What a shell titles its terminal with at its prompt, to say where it stands: `MINGW64:/c/code` in
+ * Git Bash, `name@host: ~/code` in the Bash of most Linux systems.
+ */
+const SHELL_PLACE = /^(?:MSYS|MINGW32|MINGW64|UCRT64|CLANG64|CLANGARM64|[^\s@:]+@[^\s@:]+): ?[~/]/u;
+
+/**
  * Names a terminal by the title its program set, as the TUI's chrome does. A console host titles a
  * window with the absolute path of its launched program until that program sets a title, and cmd
  * extends it to `<path> - <command>` while it runs one. That path is launch identity rather than a
@@ -43,8 +49,9 @@ export function nameServerPublishedTitle(title: string, intl: IntlShape): string
 
 /**
  * What a terminal's title names for its Agent, as the TUI's Agent rows read it: the title without
- * its elevation prefix and activity mark, or null when nothing is left or a console host's launch
- * path names only the program, which is launch identity rather than a task.
+ * its elevation prefix and activity mark, or null when nothing is left, when a console host's launch
+ * path names only the program, which is launch identity rather than a task, or when the shell's own
+ * title still stands there because the Agent set none.
  */
 export function readServerTerminalTask(title: string): string | null {
 	const stripped = stripTerminalTitle(title);
@@ -53,7 +60,7 @@ export function readServerTerminalTask(title: string): string | null {
 
 /** What a title the Server published, already stripped, names for its Agent, by the same rule. */
 export function readServerPublishedTask(title: string): string | null {
-	if (consoleProgramPath(title)) return null;
+	if (consoleProgramPath(title) || SHELL_PLACE.test(title)) return null;
 	for (const separator of title.matchAll(/ - /gu)) {
 		if (consoleProgramPath(title.slice(0, separator.index))) return null;
 	}

@@ -102,6 +102,28 @@ const SHELLS: [(&str, KnownShell); 5] = [
     ("zsh", KnownShell::Zsh),
 ];
 
+/// Whether a title is what a shell gives its terminal at its prompt, to say where it stands:
+/// `MINGW64:/c/code` in Git Bash, `name@host: ~/code` in the Bash of most Linux systems.
+pub(crate) fn says_where_a_shell_stands(title: &str) -> bool {
+    const MSYS: [&str; 6] = [
+        "MSYS",
+        "MINGW32",
+        "MINGW64",
+        "UCRT64",
+        "CLANG64",
+        "CLANGARM64",
+    ];
+    let Some((shell, place)) = title.split_once(':') else {
+        return false;
+    };
+    let person = !shell.contains(char::is_whitespace)
+        && shell.split_once('@').is_some_and(|(name, host)| {
+            !name.is_empty() && !host.is_empty() && !host.contains('@')
+        });
+    let place = place.strip_prefix(' ').unwrap_or(place);
+    (person || MSYS.contains(&shell)) && place.starts_with(['~', '/'])
+}
+
 /// The program that a console default title names: an absolute drive or UNC path to a Windows
 /// executable.
 fn console_program(title: &str) -> Option<Program<'_>> {

@@ -119,13 +119,26 @@ describe('readServerTerminalTask', () => {
 			'⠋ C:\\Windows\\System32\\wsl.exe',
 			'⠋   ',
 		];
-		expect(read(launchPaths)).toEqual(launchPaths.map((title) => [title, null]));
+		const places = [
+			'MINGW64:/c/Users/dev/shop',
+			'dev@box: ~/shop',
+			'dev@box:~',
+			'(chroot)dev@box: /srv/shop',
+		];
+		const nothing = [...launchPaths, ...places];
+		expect(read(nothing)).toEqual(nothing.map((title) => [title, null]));
 		expect(
-			read(['✳ Fix the login bug', 'Administrator: make test', 'PS C:\\work\\app.exe']),
+			read([
+				'✳ Fix the login bug',
+				'Administrator: make test',
+				'PS C:\\work\\app.exe',
+				'Fix: ~/shop breaks',
+			]),
 		).toEqual([
 			['✳ Fix the login bug', 'Fix the login bug'],
 			['Administrator: make test', 'make test'],
 			['PS C:\\work\\app.exe', 'PS C:\\work\\app.exe'],
+			['Fix: ~/shop breaks', 'Fix: ~/shop breaks'],
 		]);
 	});
 });

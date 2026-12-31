@@ -6,7 +6,7 @@ use super::checkpoint::Row;
 use crate::client_context::{ClientContextLocation, ClientContextTarget};
 use crate::machine_overview::display_label;
 use crate::machines::Choice;
-use crate::terminal_title::ChromeName;
+use crate::terminal_title::{ChromeName, says_where_a_shell_stands};
 use orchbee_workbench_protocol::{
     AgentViewSpec, MetadataState, PanelAgentState, TerminalTitleObservation,
 };
@@ -35,9 +35,10 @@ impl Row {
 
     /// What names this Agent ahead of its provider, sanitized: a person's name for it, then a Panel
     /// name the person chose, then an explicit title, then the title of the conversation it holds,
-    /// then the title its terminal program set, then the Panel's creation label. Blank text, an automatic number, a console's launch path, text
-    /// that only names the provider or its program, as an Agent's idle title does, and the title of
-    /// an Agent whose title only reports its state, name nothing.
+    /// then the title its terminal program set, then the Panel's creation label. Blank text, an
+    /// automatic number, a console's launch path, a shell's own title, text that only names the
+    /// provider or its program, as an Agent's idle title does, and the title of an Agent whose title
+    /// only reports its state, name nothing.
     pub(crate) fn identity_title(&self) -> Option<String> {
         // A Panel name the person chose outranks a title a program reported, as in the Panel header.
         let explicit = self
@@ -49,9 +50,10 @@ impl Row {
             TerminalTitleObservation::Observed {
                 title: Some(title), ..
             } => match ChromeName::of_title(title) {
-                Some(ChromeName::Text(title)) => Some(title),
+                Some(ChromeName::Text(title)) if !says_where_a_shell_stands(title) => Some(title),
                 Some(
-                    ChromeName::Program { .. }
+                    ChromeName::Text(_)
+                    | ChromeName::Program { .. }
                     | ChromeName::Conversation(_)
                     | ChromeName::Processes
                     | ChromeName::Usage,

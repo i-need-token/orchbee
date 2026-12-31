@@ -84,3 +84,18 @@ fn launch_paths_name_their_program_by_one_rule_on_every_platform() {
         assert_eq!(Program::from_path(path), None, "{path}");
     }
 }
+
+#[test]
+fn a_shells_own_title_says_where_it_stands_and_a_task_does_not() {
+    for place in [
+        "MINGW64:/c/Users/dev/shop",
+        "dev@box: ~/shop",
+        "dev@box:~",
+        "(chroot)dev@box: /srv/shop",
+    ] {
+        assert!(says_where_a_shell_stands(place), "{place}");
+    }
+    for task in ["Fix: ~/shop breaks", "ask dev@box: ~/shop", "MINGW64", ""] {
+        assert!(!says_where_a_shell_stands(task), "{task}");
+    }
+}

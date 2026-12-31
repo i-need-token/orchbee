@@ -50,6 +50,9 @@
 	"strict-powershell": {
 		"text": "PowerShell 配置文件里用了 `Set-StrictMode` 时，新开的终端不再报错。"
 	},
+	"shell-named-agent": {
+		"text": "在 Git Bash 或 Linux 的 Bash 里启动的 Agent，在边栏里不再把文件夹路径显示成名字。"
+	},
 	"ended-agent": {
 		"text": "Agent 在对话里自己结束后，按 Ctrl+C 就能回到它的终端。"
 	},
