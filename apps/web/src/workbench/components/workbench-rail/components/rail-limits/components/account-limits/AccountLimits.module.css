@@ -19,6 +19,10 @@
 	overflow-wrap: anywhere;
 }
 
+.age {
+	white-space: nowrap;
+}
+
 /* The allowances of some models alone stand apart from those before them. */
 .limits {
 	display: grid;

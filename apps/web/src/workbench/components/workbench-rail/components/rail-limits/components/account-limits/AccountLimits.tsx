@@ -35,7 +35,8 @@ export function AccountLimits({ machineMark, now, view }: AccountLimitsProps): R
 	const { account, asking, shown } = view;
 	const { agent, name, parts } = account;
 	const product = formatWorkbenchAgentProvider(intl, agent);
-	const facts = [name, planName(account), accountAge(intl, account, now)?.words].filter(Boolean);
+	const plan = planName(account);
+	const age = accountAge(intl, account, now);
 	const note = accountNote(intl, account, asking);
 	return (
 		<section aria-label={`${product} ${name}`} className={styles['root']}>
@@ -46,7 +47,15 @@ export function AccountLimits({ machineMark, now, view }: AccountLimitsProps): R
 					</span>
 				)}
 			</AccountHead>
-			<p className={styles['facts']}>{facts.join(' · ')}</p>
+			<p className={styles['facts']}>
+				{plan === null ? name : `${name} · ${plan}`}
+				{age === null ? null : (
+					<>
+						{' · '}
+						<span className={styles['age']}>{age.words}</span>
+					</>
+				)}
+			</p>
 			{parts.length === 0 ? null : (
 				<div className={styles['limits']}>
 					{parts.map(({ models, windows }, part) => (

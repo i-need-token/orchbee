@@ -25,13 +25,23 @@
 	white-space: nowrap;
 }
 
-/* The first to give way, but for the few letters most plans have. It does so by itself, since a title
-   that loses a part of a pixel ends in an ellipsis. */
+/* The first to give way, and then whole, with the dot behind it: without room its words fall to a second
+   line, which is cut off. It gives way alone, since a title that loses a part of a pixel ends in an
+   ellipsis. */
 .plan {
+	display: flex;
 	overflow: hidden;
-	min-width: var(--ob-ref-space-5);
+	min-width: 0;
+	height: var(--ob-ref-size-control-2xs);
 	flex-shrink: 10000;
-	text-overflow: ellipsis;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+/* Holds the first line. */
+.plan::before {
+	height: 100%;
+	content: '';
 }
 
 .plan + .age {

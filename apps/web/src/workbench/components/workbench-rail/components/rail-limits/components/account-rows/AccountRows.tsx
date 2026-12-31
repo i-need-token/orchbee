@@ -35,14 +35,26 @@ export function AccountRows({ alone, now, view }: AccountRowsProps): React.React
 	const product = formatWorkbenchAgentProvider(intl, agent);
 	const plan = planName(account);
 	const age = accountAge(intl, account, now);
+	const quiet = age?.isFresh === true ? '' : undefined;
 	const note = accountNote(intl, account, asking);
 	return (
 		<section aria-label={`${product} ${name}`} className={styles['root']}>
 			<AccountHead title={alone ? product : name} view={view}>
-				{plan === null ? null : <span className={styles['plan']}>{plan}</span>}
+				{plan === null ? null : (
+					<span className={styles['plan']}>
+						<span>
+							{plan}
+							{age === null ? null : (
+								<span className={styles['age']} data-quiet={quiet}>
+									·
+								</span>
+							)}
+						</span>
+					</span>
+				)}
 				{age === null ? null : (
-					<span className={styles['age']} data-quiet={age.isFresh ? '' : undefined}>
-						{plan === null ? age.words : `· ${age.words}`}
+					<span className={styles['age']} data-quiet={quiet}>
+						{age.words}
 					</span>
 				)}
 			</AccountHead>
