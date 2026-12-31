@@ -63,6 +63,11 @@
 	padding-inline-start: var(--ob-ref-space-2-5);
 }
 
+/* The machine the account is on stands a space behind its name. */
+.name > [data-slot='workbench-machine-mark'] {
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
 .about {
 	overflow: hidden;
 	min-width: 0;
@@ -105,12 +110,13 @@ button.allowance:focus-visible {
 	min-width: 0;
 }
 
+/* It stands right behind the share, with a little room around it for the ground of a choice. */
 .reset {
 	padding: 0 var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-sm);
-	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
+	margin-inline: calc(-1 * var(--ob-ref-space-1));
 	color: var(--ob-sys-color-text-muted);
-	justify-self: end;
+	justify-self: start;
 }
 
 button.allowance:hover .reset {
