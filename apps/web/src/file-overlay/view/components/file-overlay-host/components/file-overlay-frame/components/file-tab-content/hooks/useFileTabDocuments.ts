@@ -34,8 +34,6 @@ interface FileTabDocuments {
 const LOADING: CodeEditorLoad = { kind: 'loading' };
 const FAILED: CodeEditorLoad = { kind: 'failed' };
 const subscribeToNothing = (): (() => void) => () => undefined;
-const nothingShown = (): null => null;
-const noDocuments = (): null => null;
 
 /**
  * Loads the code editor for the content area, gives the tabs their documents once it has loaded,
@@ -71,18 +69,20 @@ export function useFileTabDocuments(
 		if (runtime === null || contents === null) return;
 		contents.attach((lease) => runtime.createCodeEditorFileDocuments(runtime, lease));
 	}, [contents, runtime]);
-	const shownOf = useMemoizedFn((): FileTabShown | null => {
-		if (contents === null) return nothingShown();
+	// Read as the content renders, so of the tab it renders with: a memoized function would still read
+	// the tab before, and the editor or the preview that moves to the next one would go in between.
+	const shownOf = (): FileTabShown | null => {
+		if (contents === null) return null;
 		return tabId === undefined ? contents.getShown() : contents.getViewShown(tabId);
-	});
-	const documentsOf = useMemoizedFn((): CodeEditorOverlayDocuments | null => {
-		if (contents === null) return noDocuments();
+	};
+	const documentsOf = (): CodeEditorOverlayDocuments | null => {
+		if (contents === null) return null;
 		return tabId === undefined ? contents.getDocuments() : contents.getViewDocuments(tabId);
-	});
-	const scopeOf = useMemoizedFn((): CodeEditorOverlayDocuments | null => {
-		if (contents === null) return noDocuments();
+	};
+	const scopeOf = (): CodeEditorOverlayDocuments | null => {
+		if (contents === null) return null;
 		return tabId === undefined ? contents.getScope() : contents.getViewScope(tabId);
-	});
+	};
 	const subscribe = contents?.subscribe ?? subscribeToNothing;
 	const shown = useSyncExternalStore(subscribe, shownOf, shownOf);
 	const documents = useSyncExternalStore(subscribe, documentsOf, documentsOf);
