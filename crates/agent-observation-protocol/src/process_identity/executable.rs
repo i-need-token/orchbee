@@ -133,6 +133,15 @@ pub fn unverified_script_operand(image: Option<&str>, argv: Option<&[String]>) -
     }
 }
 
+/// Whether [classify_agent_process] leaves `image` unverified as a native image, because its shared or
+/// generic alias stands outside every listed install root. A reader that can see the file system may
+/// find the package the image was released in, such as from the `package.json` beside it, and
+/// classify the process again with the image inside that package's folder, `node_modules/<package>`;
+/// the name alone still proves nothing.
+pub fn unverified_native_image(image: &str) -> bool {
+    matches!(resolve_name(image), Name::Unproven(_))
+}
+
 /// What a process resolves to before its provider's mode grammar applies.
 enum Resolved<'a> {
     /// A provider shape with the arguments after its program; `None` when they are unreadable.

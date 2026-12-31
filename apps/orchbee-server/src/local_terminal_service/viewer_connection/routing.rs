@@ -8,7 +8,7 @@ use super::{
     WorkerOperationResult, WorkerOutcome, WorkerRequest, WorkerRequestError, rejected,
     snapshot_reason, unavailable,
 };
-use crate::session_coordinator::resolve_script_operands;
+use crate::session_coordinator::resolve_unverified_rows;
 use crate::viewer_ready::{PushedFailure, PushedPoll, PushedViewer};
 use crate::worker_obcn_carrier::CompletionEffect;
 use orchbee_capability_node_protocol::{
@@ -802,7 +802,7 @@ fn process_evidence(
         {
             return Err(());
         }
-        let resolved = resolve_script_operands(&info)
+        let resolved = resolve_unverified_rows(&info)
             .and_then(|sample| Some((carried_record(&envelope, &sample)?, sample)));
         return Ok(Some(match resolved {
             Some((carried, sample)) => ProcessEvidence {
