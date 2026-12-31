@@ -94,6 +94,10 @@ fn failed_and_missing_workspace_rounds_retain_git_groups_scroll_and_current_iden
             .target
             .clone();
         picker.observe_focus(Choice::Local, Some(current.clone()), None);
+        let ClientContextLocation::Workspace { workspace_id, .. } = current.location.clone() else {
+            panic!("the row shows a Workspace");
+        };
+        assert_eq!(picker.workspace_branch(&workspace_id), Some("main"));
         let project = picker.sidebar_navigation_rows()[0].target();
         if collapsed {
             assert!(picker.toggle_sidebar_group(&project));
@@ -138,6 +142,8 @@ fn failed_and_missing_workspace_rounds_retain_git_groups_scroll_and_current_iden
                     .as_deref(),
                 Some("main")
             );
+            // The row keeps what it showed, yet a notification names no branch that may be past.
+            assert_eq!(picker.workspace_branch(&workspace_id), None);
         }
         picker.observe_spaces(vec![(Choice::Local, Spaces::Ready(git_checkpoint(1)))]);
         assert!(picker.workspace_checkpoint_covers(&current.session_id, WorkbenchRevision::new(2)));

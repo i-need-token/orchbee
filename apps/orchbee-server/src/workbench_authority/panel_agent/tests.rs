@@ -110,6 +110,60 @@ fn completion_is_a_server_fact_visible_to_a_client_that_never_observed_working()
     );
 }
 
+/// A reader outside the Session is told of no Areas, so a Tab nobody named has its place among all of
+/// its Workspace's Tabs, and two Agents in two Areas never share one.
+#[test]
+fn a_listed_tab_without_a_name_counts_on_from_one_area_to_the_next() {
+    let id = |n: u128| format!("{n:032x}");
+    let mut doc = tree();
+    let context = doc["terminalContexts"][0].clone();
+    doc["terminalContexts"][0]["tabs"][0]["automaticLabel"] = json!(true);
+    doc["terminalContexts"][0]["tabs"][0]["root"]["childPresentations"] = json!([]);
+    for (index, (area, terminal)) in [(11, 2), (12, 3)].into_iter().enumerate() {
+        let mut other = context.clone();
+        let tab = &mut other["tabs"][0];
+        tab["automaticLabel"] = json!(index == 1);
+        tab["tabId"] = json!(id(area + 10));
+        tab["root"]["panelId"] = json!(id(area + 20));
+        tab["root"]["primaryPresentation"]["presentationId"] = json!(id(area + 30));
+        tab["root"]["primaryPresentation"]["binding"] = json!(binding(terminal));
+        tab["root"]["childPresentations"] = json!([]);
+        other["terminalContextId"] = json!(id(area));
+        doc["terminalContexts"].as_array_mut().unwrap().push(other);
+    }
+    let split = |split: u128, left: Value, right: Value| {
+        json!({"kind":"split","splitId":id(split),"orientation":"horizontal","children":[
+            {"slotId":id(split + 1),"node":left},{"slotId":id(split + 2),"node":right}]})
+    };
+    let area = |context: u128| json!({"kind":"tabs","terminalContextId":id(context)});
+    let file_bar = json!({"kind":"file-bar","areaId":id(60)});
+    doc["navigation"]["workspaces"][0]["layout"] = json!({
+        "root": split(40, area(1), split(50, area(11), file_bar)),
+        "floating": [area(12)],
+    });
+    let mut a = owner();
+    install(&mut a, &doc);
+    let facts = [physical(1, 1), physical(2, 1), physical(3, 1)];
+    for (panel, terminal) in [(3, 1), (31, 2), (32, 3)] {
+        let report = Action::Report {
+            panel_id: WorkbenchPanelId::parse(&id(panel)).unwrap(),
+            expected_binding: binding(terminal),
+            report: Box::new(
+                serde_json::from_value(json!({"kind":"state","source":"custom","agent":"Agent",
+                    "state":"working","message":null,"sequence":"1"}))
+                .unwrap(),
+            ),
+        };
+        invoke(&mut a, report, &facts);
+    }
+    let tabs: Vec<String> = a
+        .session_agents(&facts, 10)
+        .into_iter()
+        .map(|agent| agent.tab)
+        .collect();
+    assert_eq!(tabs, ["1", "tab", "3"]);
+}
+
 #[test]
 fn compact_states_cover_primary_child_unavailable_and_replaced_physical_generations() {
     let mut a = owner();

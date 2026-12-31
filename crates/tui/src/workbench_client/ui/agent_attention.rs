@@ -136,12 +136,14 @@ impl WorkbenchClientUi {
     }
 
     /// The next due notification about an Agent of the Session on screen; its body begins with
-    /// `session`, the Session's label, while two or more Sessions exist.
+    /// `session`, the Session's label, while two or more Sessions exist, and may name the branch
+    /// `branch` gives for the Agent's Workspace.
     pub fn take_agent_notification(
         &mut self,
         locale: crate::localization::Locale,
         sink_available: bool,
         session: Option<&str>,
+        branch: impl FnOnce(&orchbee_workbench_protocol::WorkbenchWorkspaceId) -> Option<String>,
     ) -> Option<(
         orchbee_user_settings::notification_policy::NotificationDelivery,
         orchbee_workbench_protocol::Notification,
@@ -164,62 +166,27 @@ impl WorkbenchClientUi {
             &command.agent,
             matches!(command.kind, AgentNotificationKind::Request),
         );
-        let body = placement.map(|placement| {
-            let view = self.view().without_conversation_titles();
-            let tab = self
-                .state
-                .as_ref()
-                .filter(|state| state.cache().location() == &placement.location)
-                .and_then(|_| view.tab_by_id(&placement.tab_id));
-            let live = tab.as_ref().and_then(|tab| {
-                let panel = (0..tab.panel_count())
-                    .filter_map(|index| tab.panel(index))
-                    .find(|panel| panel.panel_id() == &placement.panel_id)?;
-                Some(view.panel_label(tab, panel, locale))
+        // Only the terminal that leads the Workspace is known to be in its folder, and so on its
+        // branch.
+        let branch = placement
+            .filter(|placement| placement.leads_workspace)
+            .and_then(|placement| match &placement.location {
+                crate::workbench_projection::ClientContextLocation::Workspace {
+                    workspace_id,
+                    ..
+                } => branch(workspace_id),
+                crate::workbench_projection::ClientContextLocation::NoWorkspace => None,
             });
-            let titles: &dyn crate::agent_board::LivePlacementNames = &view;
-            let panel_label = live.unwrap_or_else(|| {
-                super::panel_label(
-                    placement.panel_name.chrome(Some(titles)),
-                    placement.panel_position,
-                    locale,
-                )
-            });
-            // A child terminal goes by its own name, as the Panel's bottom bar shows it.
-            let terminal =
-                if placement.presentation_name.presentation == placement.panel_name.presentation {
-                    None
-                } else {
-                    Some(
-                        placement
-                            .presentation_name
-                            .chrome(Some(titles))
-                            .map(|name| locale.chrome_name(name)),
-                    )
-                };
-            let terminal_name = terminal.as_ref().map(|name| name.as_deref());
-            locale.agent_notification_context(
-                placement.workspace_label.as_deref(),
-                placement.project_label.as_deref(),
-                Some(&placement.tab_label),
-                terminal_name.map_or(
-                    crate::localization::NotificationTerminal::Main {
-                        panel: Some(&panel_label),
-                    },
-                    |name| crate::localization::NotificationTerminal::Child {
-                        panel: Some(&panel_label),
-                        name,
-                    },
-                ),
-            )
-        });
-        let body = match session {
-            Some(session) => Some(crate::localization::Locale::agent_notification_in_session(
+        let body = locale.agent_notification_body(
+            &command.agent,
+            &crate::localization::NoticePlace {
                 session,
-                body.as_deref(),
-            )),
-            None => body,
-        };
+                branch: branch.as_deref(),
+                ..placement
+                    .map(crate::agent_board::PresentationPlacement::notice)
+                    .unwrap_or_default()
+            },
+        );
         let sound = if command.sound {
             match command.kind {
                 AgentNotificationKind::Done => NotificationSound::Done,

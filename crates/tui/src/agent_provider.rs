@@ -133,6 +133,38 @@ pub fn product_name(label: &str) -> &str {
     AgentReportProvider::lookup(label).map_or(label, |provider| provider.product_name())
 }
 
+/// A name as names are compared: without case, spacing and punctuation, so `Claude Code` names
+/// `claude-code`. A name of symbols alone, such as an emoji, is compared as it is.
+pub(crate) fn name_key(name: &str) -> String {
+    let key: String = name
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    if key.is_empty() { name.to_owned() } else { key }
+}
+
+/// Whether `text` only names the provider of `agent`: its reported label, product name, canonical
+/// ID, or a command of it.
+pub(crate) fn names_agent(agent: &str, text: &str) -> bool {
+    let text = name_key(text);
+    let known = AgentReportProvider::lookup(agent);
+    [agent, product_name(agent)]
+        .into_iter()
+        .chain(known.into_iter().flat_map(|provider| {
+            let id = provider.native_provider_id();
+            [
+                Some(provider.report_label()),
+                Some(id),
+                executable(id),
+                other_edition(id),
+            ]
+            .into_iter()
+            .flatten()
+        }))
+        .any(|name| name_key(name) == text)
+}
+
 /// The integration writer identity that manages a canonical
 /// interactive identity, when a managed integration exists for it.
 pub fn integration_id(canonical: &str) -> Option<&'static str> {

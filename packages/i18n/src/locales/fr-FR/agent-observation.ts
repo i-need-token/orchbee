@@ -39,8 +39,6 @@ export const frFRAgentObservationMessages = {
 	'agent.observation.provider.openClaw': 'OpenClaw',
 	'agent.observation.provider.doubaoCli': 'Doubao CLI',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
-	'agent.observation.notification.body': '{workspace} · {location}',
-	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',
 	'agent.observation.notification.done.title': '{provider} a terminé',
 	'agent.observation.notification.request.title': '{provider} requiert votre attention',
 	'agent.observation.status.failed': 'Échec',

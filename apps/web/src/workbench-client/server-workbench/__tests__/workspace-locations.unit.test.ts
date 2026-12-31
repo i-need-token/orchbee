@@ -247,6 +247,7 @@ describe('createServerWorkspaceLocations', () => {
 		});
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(asked).toEqual([]);
+		expect(locations.isCurrent()).toBe(false);
 
 		const stop = locations.subscribe(() => undefined);
 		await vi.advanceTimersByTimeAsync(0);
@@ -262,9 +263,13 @@ describe('createServerWorkspaceLocations', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(asked).toEqual(['1', '2']);
 
+		// The last answer stays for the next watch, yet says nothing of where the Workspace is by then.
 		stop();
+		expect(locations.isCurrent()).toBe(true);
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(asked).toEqual(['1', '2']);
+		expect(locations.getSnapshot().get(WORKSPACE_ID)?.git?.branch).toBe('main');
+		expect(locations.isCurrent()).toBe(false);
 		locations.dispose();
 	});
 });

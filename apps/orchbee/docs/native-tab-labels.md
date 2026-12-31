@@ -29,8 +29,9 @@ Automatic names come from that Panel's primary Presentation, even while the Pane
 terminal, so opening or switching a child never renames the Tab. They prefer its custom label, the
 name a person gave the Panel, then the title of the conversation the Agent in its terminal holds,
 the Presentation's [`conversationTitle`](../../../schemas/workbench/README.md#projection), in
-terminal mode as in conversation mode. A notification names the terminal as this rule would without
-that title, since no notification carries conversation content. Then its new conversation: a
+terminal mode as in conversation mode. No automatic name is in a
+[notification](windows-notifications.md#where-an-agent-is), which carries no conversation content.
+Then its new conversation: a
 Presentation that holds an
 [Agent draft](../../../schemas/workbench/README.md#agent-drafts), or whose `newConversation` names
 the Agent a draft's start runs, is named `New conversation with {agent}` (`与 {agent} 的新对话` in

@@ -78,6 +78,28 @@ fn agent(state: PanelAgentState, sequence: u64) -> Agent {
     }
 }
 
+/// A Server that counts the Tabs of each Area from 1 gives two Panels one place, which makes them no
+/// two terminals of one Panel; a child terminal does.
+#[test]
+fn a_background_agent_is_in_the_main_terminal_only_beside_a_child_terminal() {
+    use crate::localization::Locale;
+    let body = |other: Agent| {
+        let agent = agent(PanelAgentState::Blocked, 2);
+        let listed = [agent.clone(), other];
+        Locale::EnUs
+            .agent_notification_body("claude", &super::notifications::notice(&agent, &listed))
+            .unwrap()
+    };
+    let alike = agent(PanelAgentState::Blocked, 2);
+    let child = Agent {
+        child: Some(1),
+        ..alike.clone()
+    };
+    let main = Locale::EnUs.panel_terminal_label(0);
+    assert!(!body(alike).contains(&*main));
+    assert!(body(child).contains(&*main));
+}
+
 #[test]
 fn an_agent_of_a_session_in_the_background_notifies_and_its_card_switches_there() {
     use crate::localization::Locale;

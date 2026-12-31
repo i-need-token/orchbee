@@ -22,6 +22,7 @@ fn compact_terminal_end_copy_keeps_complete_results_within_twenty_cells_in_both_
 
 #[cfg(unix)]
 mod location_labels;
+mod notification;
 
 #[cfg(windows)]
 #[test]

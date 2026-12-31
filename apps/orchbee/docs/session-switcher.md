@@ -59,8 +59,9 @@ Tabs. A stopped Session has no Agents to list.
 
 Their Agents notify as the shown Session's do, under the same profile, delay and transitions, read
 from each reading's `agents`: a finished turn, or a new request for input. The body begins with the
-Session's label, as a shown Session's body does while two or more Sessions exist, such as
-`Personal · Blog redesign · Fix the login page · Panel 1 · Main terminal` on the desktop. Nothing on
+Session's label, as a shown Session's body does while two or more Sessions exist, and then says
+[where the Agent is](windows-notifications.md#where-an-agent-is), as in
+`Personal · Blog redesign · Login page`. Nothing on
 screen shows those Agents, so no paint withholds one; an Agent first read, and every Agent after a
 switch, is a baseline, so a switch raises nothing. Opening the notification shows its Session and
 then that Agent. The TUI's card, by a click or `Ctrl+b o`, switches and then

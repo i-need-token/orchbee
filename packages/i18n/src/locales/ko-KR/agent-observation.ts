@@ -39,8 +39,6 @@ export const koKRAgentObservationMessages = {
 	'agent.observation.provider.openClaw': 'OpenClaw',
 	'agent.observation.provider.doubaoCli': 'Doubao CLI',
 	'agent.observation.provider.primeAgent': 'Prime Agent',
-	'agent.observation.notification.body': '{workspace} · {location}',
-	'agent.observation.notification.sessionBody': '{session} · {workspace} · {location}',
 	'agent.observation.notification.done.title': '{provider} 완료',
 	'agent.observation.notification.request.title': '{provider} 확인 필요',
 	'agent.observation.status.failed': '실패',

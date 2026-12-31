@@ -246,6 +246,96 @@ fn presentation_snapshot() -> Snapshot {
     }
 }
 
+/// What a notification says of the Agent in each of `presentations`.
+fn bodies(snapshot: &Snapshot, presentations: &[u64]) -> Vec<String> {
+    let index = PresentationIndex::rebuild(snapshot);
+    presentations
+        .iter()
+        .map(|presentation| {
+            let placement = index
+                .placement_by_presentation(&hex(*presentation))
+                .unwrap();
+            crate::localization::Locale::EnUs
+                .agent_notification_body("claude", &placement.notice())
+                .unwrap()
+        })
+        .collect()
+}
+
+/// `presentation` as another terminal's, both numbered `seed`.
+fn another(presentation: &mut Presentation, seed: u64) {
+    presentation.presentation_id = TerminalPresentationId::parse(&hex(seed)).unwrap();
+    presentation.binding.as_mut().unwrap().terminal_id = TerminalId::parse(&hex(seed)).unwrap();
+}
+
+/// Two Agents never read alike because each is the only Tab of its Area, nor because a person gave
+/// two Tabs, Panels or child terminals one name.
+#[test]
+fn notifications_tell_agents_apart_across_areas_and_under_one_name() {
+    use orchbee_workbench_protocol::PanelCustomLabel;
+    let mut snapshot = presentation_snapshot();
+    let mut other = snapshot.terminal_contexts[0].clone();
+    other.terminal_context_id = context_id(3);
+    other.tabs[0].tab_id = tab_id(15);
+    let PanelNode::Panel(panel) = &mut other.tabs[0].root else {
+        unreachable!()
+    };
+    panel.panel_id = panel_id(16);
+    another(
+        &mut panel.sole_terminal_mut().unwrap().primary_presentation,
+        52,
+    );
+    snapshot.terminal_contexts.push(other);
+    snapshot.navigation.workspaces[0].layout = Some(
+        serde_json::from_value(serde_json::json!({
+            "root": {
+                "kind": "split",
+                "splitId": hex(70),
+                "orientation": "horizontal",
+                "children": [
+                    {"slotId": hex(71), "node": {"kind": "tabs", "terminalContextId": hex(2)}},
+                    {"slotId": hex(72), "node": {"kind": "file-bar", "areaId": hex(73)}},
+                ],
+            },
+            "floating": [{"kind": "tabs", "terminalContextId": hex(3)}],
+        }))
+        .unwrap(),
+    );
+    let named = bodies(&snapshot, &[42, 52]);
+    assert!(named.iter().all(|body| body.contains(" · Tab · ")));
+    assert_ne!(named[0], named[1], "two Tabs a person named alike");
+
+    for context in &mut snapshot.terminal_contexts {
+        context.tabs[0].automatic_label = true;
+    }
+    let unnamed = bodies(&snapshot, &[42, 52]);
+    assert_ne!(unnamed[0], unnamed[1], "the only Tab of each Area");
+
+    for context in &mut snapshot.terminal_contexts {
+        let PanelNode::Panel(panel) = &mut context.tabs[0].root else {
+            unreachable!()
+        };
+        let terminal = panel.sole_terminal_mut().unwrap();
+        terminal.primary_presentation.custom_label = Some(PanelCustomLabel::parse("API").unwrap());
+    }
+    let panels = bodies(&snapshot, &[42, 52]);
+    assert!(panels.iter().all(|body| body.ends_with(" · API")));
+    assert_ne!(panels[0], panels[1], "two Panels a person named alike");
+
+    let PanelNode::Panel(panel) = &mut snapshot.terminal_contexts[0].tabs[0].root else {
+        unreachable!()
+    };
+    let terminal = panel.sole_terminal_mut().unwrap();
+    for child in [62, 63] {
+        let mut presentation = terminal.primary_presentation.clone();
+        another(&mut presentation, child);
+        presentation.custom_label = Some(PanelCustomLabel::parse("Tests").unwrap());
+        terminal.child_presentations.push(presentation);
+    }
+    let children = bodies(&snapshot, &[62, 63]);
+    assert_ne!(children[0], children[1], "two child terminals named alike");
+}
+
 #[test]
 fn presentation_index_resolves_only_live_panel_identities() {
     let snapshot = presentation_snapshot();

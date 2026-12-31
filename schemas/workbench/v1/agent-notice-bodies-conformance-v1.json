@@ -1,0 +1,86 @@
+{
+	"contractVersion": 1,
+	"cases": [
+		{
+			"name": "the Workspace's only terminal needs no more than the Workspace",
+			"place": {},
+			"expected": ["storefront"]
+		},
+		{
+			"name": "the Session leads",
+			"place": { "session": "Work" },
+			"expected": ["Work", "storefront"]
+		},
+		{
+			"name": "a Tab's given name tells it, so neither branch nor place follows",
+			"place": { "tabName": "Checkout copy", "tabPosition": 2, "checkout": "main" },
+			"expected": ["storefront", "Checkout copy"]
+		},
+		{
+			"name": "without a given name the branch and the Tab's place tell it",
+			"place": { "tabPosition": 1, "checkout": "fix-cart-total" },
+			"expected": ["storefront", "fix-cart-total", { "tab": 1 }]
+		},
+		{
+			"name": "a name that another Tab has too takes its place along",
+			"place": { "tabName": "Checkout", "tabNameRepeats": true, "tabPosition": 3 },
+			"expected": ["storefront", "Checkout", { "tab": 3 }]
+		},
+		{
+			"name": "a Panel's own name tells it under a Tab name that repeats",
+			"place": {
+				"tabName": "Checkout",
+				"tabNameRepeats": true,
+				"tabPosition": 3,
+				"panelName": "API",
+				"panelPosition": 2
+			},
+			"expected": ["storefront", "Checkout", "API"]
+		},
+		{
+			"name": "a name that another Panel has too takes both places along",
+			"place": {
+				"tabPosition": 2,
+				"panelName": "API",
+				"panelNameRepeats": true,
+				"panelPosition": 1
+			},
+			"expected": ["storefront", { "tab": 2 }, "API", { "panel": 1 }]
+		},
+		{
+			"name": "names that say what the title or the Workspace says stay out, however they are written",
+			"place": {
+				"tabName": "claude code",
+				"tabPosition": 1,
+				"panelName": "Store-front",
+				"panelPosition": 2
+			},
+			"expected": ["storefront", { "tab": 1 }, { "panel": 2 }]
+		},
+		{
+			"name": "names of symbols alone are names",
+			"place": { "workspace": "🛒", "tabName": "🚀", "tabPosition": 2 },
+			"expected": ["🛒", "🚀"]
+		},
+		{
+			"name": "a name of symbols that repeats the Workspace's stays out",
+			"place": { "workspace": "🚀", "tabName": "🚀", "tabPosition": 2 },
+			"expected": ["🚀", { "tab": 2 }]
+		},
+		{
+			"name": "a main terminal with child terminals says that it is the main one",
+			"place": { "tabName": "Checkout", "terminal": { "position": 0, "name": null } },
+			"expected": ["storefront", "Checkout", { "terminal": 0 }]
+		},
+		{
+			"name": "a child terminal goes by its given name",
+			"place": { "terminal": { "position": 2, "name": "Tests" } },
+			"expected": ["storefront", "Tests"]
+		},
+		{
+			"name": "a child terminal without a name goes by its place",
+			"place": { "terminal": { "position": 2, "name": null } },
+			"expected": ["storefront", { "terminal": 2 }]
+		}
+	]
+}
