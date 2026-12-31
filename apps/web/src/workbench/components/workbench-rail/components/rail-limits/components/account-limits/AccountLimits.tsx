@@ -15,7 +15,6 @@ import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import type { LimitAccount } from '../../model/limit-accounts';
 import { limitName, toldInWords } from '../../utils/limit-words';
-import { RingKey } from '../ring-key/RingKey';
 import styles from './AccountLimits.module.css';
 
 interface AccountLimitsProps {
@@ -85,11 +84,21 @@ export function AccountLimits({
 		isAsking ? workbenchMessages.limitsAsking : workbenchMessages.limitsRefresh,
 		{ agent: product },
 	);
+	/** An account in the rail has a ring there, of two halves for two allowances. */
+	const halfOf = (part: number, place: number, count: number): 'left' | 'right' | undefined => {
+		if (!shown || part > 0 || count < 2) return undefined;
+		return place === 0 ? 'left' : 'right';
+	};
 	const showWords = intl.formatMessage(
 		shown ? workbenchMessages.limitsHide : workbenchMessages.limitsShow,
 	);
 	const untold = isAsking ? refreshWords : intl.formatMessage(workbenchMessages.limitsUntold);
 	const note = refusal ?? (parts.length === 0 ? untold : null);
+	const facts = [
+		name,
+		...(plan === null ? [] : [plan.charAt(0).toUpperCase() + plan.slice(1)]),
+		...(told === null ? [] : [toldInWords(intl, told, now)]),
+	];
 	return (
 		<section aria-label={`${product} ${name}`} className={styles['root']}>
 			<div className={styles['head']}>
@@ -102,53 +111,47 @@ export function AccountLimits({
 						<WorkbenchMachineMarkText lineEnd mark={machineMark} />
 					</span>
 				)}
-				<span className={styles['told']}>
-					{told === null ? null : toldInWords(intl, told, now)}
+				<span className={styles['tools']}>
+					{onAsk === undefined ? null : (
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<button
+										aria-disabled={isAsking || undefined}
+										aria-label={refreshWords}
+										className={styles['tool']}
+										data-asking={isAsking ? '' : undefined}
+										type='button'
+										onClick={onAsk}
+									/>
+								}
+							>
+								<ProductIcon name='refresh' />
+							</TooltipTrigger>
+							<TooltipContent side='top'>{refreshWords}</TooltipContent>
+						</Tooltip>
+					)}
+					{parts.length === 0 ? null : (
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<button
+										aria-label={intl.formatMessage(workbenchMessages.limitsShow)}
+										aria-pressed={shown}
+										className={styles['tool']}
+										type='button'
+										onClick={onShow}
+									/>
+								}
+							>
+								<ProductIcon name={shown ? 'eye' : 'eye-closed'} />
+							</TooltipTrigger>
+							<TooltipContent side='top'>{showWords}</TooltipContent>
+						</Tooltip>
+					)}
 				</span>
-				{onAsk === undefined ? null : (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<button
-									aria-disabled={isAsking || undefined}
-									aria-label={refreshWords}
-									className={styles['tool']}
-									data-asking={isAsking ? '' : undefined}
-									type='button'
-									onClick={onAsk}
-								/>
-							}
-						>
-							<ProductIcon name='refresh' />
-						</TooltipTrigger>
-						<TooltipContent side='top'>{refreshWords}</TooltipContent>
-					</Tooltip>
-				)}
-				{parts.length === 0 ? null : (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<button
-									aria-label={intl.formatMessage(workbenchMessages.limitsShow)}
-									aria-pressed={shown}
-									className={styles['tool']}
-									type='button'
-									onClick={onShow}
-								/>
-							}
-						>
-							<ProductIcon name={shown ? 'eye' : 'eye-closed'} />
-						</TooltipTrigger>
-						<TooltipContent side='top'>{showWords}</TooltipContent>
-					</Tooltip>
-				)}
 			</div>
-			<div className={styles['tags']}>
-				<span className={styles['tag']}>{name}</span>
-				{plan === null ? null : (
-					<span className={styles['tag']}>{plan.charAt(0).toUpperCase() + plan.slice(1)}</span>
-				)}
-			</div>
+			<p className={styles['facts']}>{facts.join(' · ')}</p>
 			{parts.length === 0 ? null : (
 				<div className={styles['limits']}>
 					{parts.flatMap(({ models, windows }, part) =>
@@ -161,12 +164,8 @@ export function AccountLimits({
 									className={styles['limit']}
 									data-scarce={isLimitScarce(used) ? '' : undefined}
 								>
-									<span className={styles['name']}>
-										{limitName(intl, minutes)}
-										{models === null ? null : <span className={styles['tag']}>{models}</span>}
-										{part > 0 || windows.length < 2 ? null : (
-											<RingKey half={place === 0 ? 'left' : 'right'} />
-										)}
+									<span>
+										{[...(models === null ? [] : [models]), limitName(intl, minutes)].join(' · ')}
 									</span>
 									<span className={styles['reset']}>
 										{span === null
@@ -175,8 +174,16 @@ export function AccountLimits({
 													when: formatReset(intl, span.to, now),
 												})}
 									</span>
-									<span className={styles['share']}>{formatShare(intl, used)}</span>
-									<LimitMeter now={now} window={window} />
+									<span className={styles['share']}>
+										{intl.formatMessage(workbenchMessages.limitsShare, {
+											share: formatShare(intl, used),
+										})}
+									</span>
+									<LimitMeter
+										half={halfOf(part, place, windows.length)}
+										now={now}
+										window={window}
+									/>
 									{end === null ? null : (
 										<span className={styles['pace']}>
 											{intl.formatMessage(workbenchMessages.limitsPace, {

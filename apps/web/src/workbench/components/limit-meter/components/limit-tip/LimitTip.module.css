@@ -1,0 +1,37 @@
+/* A mark and its words beside each other, a line for each. */
+.root {
+	display: grid;
+	align-items: center;
+	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	grid-template-columns: var(--ob-ref-size-icon-xs) auto;
+	justify-items: center;
+}
+
+.root > span {
+	justify-self: start;
+}
+
+.root > svg {
+	width: 100%;
+	height: var(--ob-ref-size-icon-xs);
+}
+
+.root > .bar,
+.root > .line {
+	border-radius: var(--ob-ref-radius-full);
+	fill: currentColor;
+}
+
+.root > .bar {
+	height: var(--ob-ref-space-1);
+}
+
+.root > .line {
+	width: var(--ob-ref-space-0-5);
+	height: var(--ob-ref-space-2-5);
+}
+
+.tone {
+	composes: tone from '../../LimitMeter.module.css';
+}

@@ -37,11 +37,13 @@
 }
 
 /* At rest the colors of a ring stay behind the rail's doors, however little is left. They are as strong
-   as those of its card once a person points at it. */
-button:not(:hover, :focus-visible, [data-popup-open]) > .root .tone:not([data-limit-tone='rest']) {
+   as those of its card once a person points at it, and as long as that card is open. */
+button:not(:hover, :focus-visible, [data-carded], [data-popup-open])
+	> .root
+	.tone:not([data-limit-tone='rest']) {
 	opacity: var(--ob-comp-limit-opacity-rest);
 }
 
-button:not(:hover, :focus-visible, [data-popup-open]) > .root > .middle {
+button:not(:hover, :focus-visible, [data-carded], [data-popup-open]) > .root > .middle {
 	opacity: var(--ob-comp-limit-mark-opacity-rest);
 }

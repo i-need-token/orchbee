@@ -156,7 +156,7 @@ impl<'a> Quota<'a> {
             notes: Vec::new(),
         };
         quota.tracks = quota.fitting(shows, has_short(counted), width);
-        quota.notes = notes(shows, theme, counted, quota.has_meters(), width);
+        quota.notes = notes(shows, theme, counted, &quota.barred(), width);
         quota
     }
 
@@ -165,10 +165,16 @@ impl<'a> Quota<'a> {
         u16::try_from(self.notes.len()).unwrap_or(u16::MAX)
     }
 
-    /// Whether there is room for the bars.
-    fn has_meters(&self) -> bool {
-        let groups = [Some(&self.tracks.long), self.tracks.short.as_ref()];
-        groups.into_iter().flatten().any(|it| it.meter.width > 0)
+    /// The allowances that have a bar.
+    fn barred(&self) -> Vec<&Allowed> {
+        let has_bar = |group: &Group| group.meter.width > 0;
+        let long_bars = has_bar(&self.tracks.long);
+        let short_bars = self.tracks.short.as_ref().is_some_and(has_bar);
+        let windows = self.entries.iter().flat_map(|entry| {
+            let long = entry.long.as_ref().filter(|_| long_bars);
+            [entry.short.as_ref().filter(|_| short_bars), long]
+        });
+        windows.flatten().collect()
     }
 
     /// Whether the allowances of a day at most have a place of their own.
@@ -674,12 +680,12 @@ fn entry<'a>(
     }
 }
 
-/// What the marks on the bars say, where there are `meters`, and what no record tells.
+/// What the marks on the bars of the allowances in `barred` say, and what no record tells.
 fn notes(
     shows: &Shows<'_>,
     theme: &Theme,
     counted: &Counted,
-    meters: bool,
+    barred: &[&Allowed],
     width: u16,
 ) -> Vec<Line<'static>> {
     let locale = shows.locale;
@@ -687,7 +693,6 @@ fn notes(
         let accounts = counted.accounts.iter();
         accounts.flat_map(|account| [(account, &account.short), (account, &account.long)])
     };
-    let runs = windows().any(|(_, window)| window.as_ref().is_some_and(|it| it.span.is_some()));
     let mut estimated: Vec<String> = Vec::new();
     for (account, _) in
         windows().filter(|(_, window)| window.as_ref().is_some_and(|it| it.estimated))
@@ -705,20 +710,16 @@ fn notes(
         (!unknown.is_empty()).then(|| locale.usage_quota_unknown(&unknown)),
     ];
     let width = width.saturating_sub(2 * MARGIN).min(PROSE);
-    let marks = if meters && runs {
-        legend(shows, theme, width)
-    } else {
-        Vec::new()
-    };
     let says = says.into_iter().flatten();
-    marks
+    legend(shows, theme, barred, width)
         .into_iter()
         .chain(says.flat_map(|says| wrapped(says, Role::TextSecondary, width, theme)))
         .collect()
 }
 
-/// What the line across a bar and the colors of one stand for, beside each other where that fits.
-fn legend(shows: &Shows<'_>, theme: &Theme, width: u16) -> Vec<Line<'static>> {
+/// What the line across a bar and the colors of one stand for, as far as any allowance in `barred`
+/// has them, beside each other where that fits.
+fn legend(shows: &Shows<'_>, theme: &Theme, barred: &[&Allowed], width: u16) -> Vec<Line<'static>> {
     let (glyphs, locale) = (&theme.glyphs, shows.locale);
     let colored = theme.data.colored();
     let mark = |sign: &'static str, role: Role, says: &'static str| {
@@ -734,16 +735,18 @@ fn legend(shows: &Shows<'_>, theme: &Theme, width: u16) -> Vec<Line<'static>> {
     };
     // Without colors a bar says by its line alone that it runs ahead.
     let sign = if colored { glyphs.data_sign } else { "" };
-    let mut marks = vec![
-        mark(
-            glyphs.vertical_rule,
-            Role::TextPrimary,
-            locale.usage_quota_gone(),
-        ),
-        mark(sign, Role::StatusWarning, locale.usage_quota_ahead()),
-    ];
-    if colored {
-        marks.push(mark(sign, Role::StatusError, locale.usage_quota_scarce()));
+    let has = |pace: Pace| barred.iter().any(|it| it.pace == pace);
+    let line = barred.iter().any(|it| it.gone.is_some()).then(|| {
+        let says = locale.usage_quota_gone();
+        mark(glyphs.vertical_rule, Role::TextPrimary, says)
+    });
+    let ahead =
+        has(Pace::Ahead).then(|| mark(sign, Role::StatusWarning, locale.usage_quota_ahead()));
+    let scarce = (colored && has(Pace::Scarce))
+        .then(|| mark(sign, Role::StatusError, locale.usage_quota_scarce()));
+    let marks: Vec<Line<'static>> = [line, ahead, scarce].into_iter().flatten().collect();
+    if marks.is_empty() {
+        return marks;
     }
     let blanks = " ".repeat(usize::from(BETWEEN));
     let mut beside = Line::default();

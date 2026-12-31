@@ -10,7 +10,6 @@ import type {
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
 } from '../../../../types/workbench-other-machines';
-import { LimitLegend } from '../../../limit-legend/LimitLegend';
 import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
 import { useNow } from '../../../workbench-usage-page/hooks/useNow';
 import { minuteOnClock } from '../../../workbench-usage-page/model/usage-clock';
@@ -175,19 +174,17 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 					))}
 				</div>
 				<div className={styles['foot']}>
-					<LimitLegend>
-						<button
-							className={styles['door']}
-							type='button'
-							onClick={() => {
-								setOpen(false);
-								onOpenUsage();
-							}}
-						>
-							{intl.formatMessage(workbenchMessages.limitsOpenUsage)}
-							<ProductIcon name='chevron-right' />
-						</button>
-					</LimitLegend>
+					<button
+						className={styles['door']}
+						type='button'
+						onClick={() => {
+							setOpen(false);
+							onOpenUsage();
+						}}
+					>
+						{intl.formatMessage(workbenchMessages.limitsOpenUsage)}
+						<ProductIcon name='chevron-right' />
+					</button>
 				</div>
 			</PopoverContent>
 			{/* No card stands over the list of all accounts. */}
@@ -198,22 +195,12 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 						return account === undefined ? null : (
 							<div className={styles['card']}>
 								{card(account)}
-								<div className={styles['cardFoot']}>
-									<LimitLegend>
-										{accounts.length === 1 ? null : (
-											<button
-												className={styles['door']}
-												type='button'
-												onClick={() => showAll(true)}
-											>
-												{intl.formatMessage(workbenchMessages.limitsSeeAll, {
-													count: accounts.length,
-												})}
-												<ProductIcon name='chevron-right' />
-											</button>
-										)}
-									</LimitLegend>
-								</div>
+								{accounts.length === 1 ? null : (
+									<button className={styles['door']} type='button' onClick={() => showAll(true)}>
+										{intl.formatMessage(workbenchMessages.limitsSeeAll, { count: accounts.length })}
+										<ProductIcon name='chevron-right' />
+									</button>
+								)}
 							</div>
 						);
 					}}

@@ -10,10 +10,11 @@ A long virtualized list does not give each row a tooltip of its own, because a t
 
 ## Admission
 
-A tooltip is admitted in exactly two cases:
+A tooltip is admitted in exactly three cases:
 
 - An icon-only control names its action, followed by its shortcut where it has one.
 - Text cut short by its container shows the rest of itself.
+- A drawn mark without words, such as the line across a limit's bar, says what it stands for, in place of a legend that stays in sight. The words beside the mark hold what a person needs without it. The mark is no Tab stop: its accessible name says the same, and so does a tap.
 
 Everything else stays without one: a tooltip that repeats visible text; one that adds secondary detail, such as a directory, branch, machine, count, or a state word beside text that already shows; and one on a row, a line, or another container rather than on a control. Information a row or chrome needs is shown in it or reached through its menu, never left to hover.
 

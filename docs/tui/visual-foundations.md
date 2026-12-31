@@ -289,7 +289,8 @@ combinations and control behavior.
   ASCII. A thin bar beside a value is `━`, ending in `╸` at half a cell, over the track `─` where it
   has a whole to fill, with `=` and `-` as ASCII fallbacks; `│` (`|`) across it marks a second share
   of the same whole, such as how much of the time is gone. A name in a legend follows `■` (`#`) in
-  its part's color, and without colors the mark that fills its area.
+  its part's color, and without colors the mark that fills its area. A legend names only the marks
+  that are on the page.
 - One glyph has one meaning across the Client. Document glyph meanings with the owning surface.
   ASCII fallbacks may share a character only when their tracks never coincide: the collapsed
   disclosure `>` follows a heading's label or stands over a Workspace's Agent guide,

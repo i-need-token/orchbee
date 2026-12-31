@@ -25,10 +25,12 @@ export function limitName(intl: IntlShape, minutes: number | null): string {
 /** How old what is known of an account is, which was `told` in Unix milliseconds. */
 export function toldInWords(intl: IntlShape, told: number, now: number): string {
 	const at = minuteOnClock(told);
-	const when = formatTold(intl, at, now);
-	return now - at < MINUTES_AN_HOUR
-		? when
-		: intl.formatMessage(workbenchMessages.limitsAsOf, { when });
+	const ago = now - at;
+	if (ago < 1) return intl.formatMessage(workbenchMessages.limitsJustUpdated);
+	return intl.formatMessage(
+		ago < MINUTES_AN_HOUR ? workbenchMessages.limitsUpdated : workbenchMessages.limitsAsOf,
+		{ when: formatTold(intl, at, now) },
+	);
 }
 
 /** How far all `names` begin alike, in whole words. */

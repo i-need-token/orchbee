@@ -20,6 +20,14 @@
 	color: var(--ob-comp-limit-scarce);
 }
 
+/* The pointer finds the bar from a little above and below it. */
+.root {
+	display: block;
+	width: 100%;
+	padding-block: var(--ob-ref-space-1-5);
+	margin-block: calc(-1 * var(--ob-ref-space-1-5));
+}
+
 .meter {
 	position: relative;
 	display: block;

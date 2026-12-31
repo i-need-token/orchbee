@@ -30,8 +30,7 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
-.tile:hover,
-.tile[data-popup-open] {
+.tile:is(:hover, [data-carded], [data-popup-open]) {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
@@ -86,8 +85,9 @@
 	gap: var(--ob-ref-space-3);
 }
 
-/* What bar and line mean, and the way to the other accounts, whose words end where the lines above do. */
-.cardFoot {
+/* The way to the other accounts, whose words end where the lines above do. */
+.card > .door {
+	margin-block: calc(-1 * var(--ob-ref-space-1));
 	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
 }
 
@@ -101,13 +101,13 @@
 	min-height: 0;
 	flex: 0 1 auto;
 	padding: var(--ob-ref-space-3);
-	gap: var(--ob-ref-space-5);
+	gap: var(--ob-ref-space-6);
 	overflow-y: auto;
 }
 
 .foot {
 	flex: none;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-2) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-1);
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
@@ -119,10 +119,10 @@
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-0-5);
-	margin-inline-start: auto;
+	justify-self: end;
 }
 
 .door > svg {

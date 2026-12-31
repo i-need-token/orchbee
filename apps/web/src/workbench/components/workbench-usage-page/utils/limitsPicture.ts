@@ -62,19 +62,24 @@ export function limitsPicture(
 				names.compare(left.models, right.models),
 		);
 	if (known.length === 0) return null;
+	const shown = known.slice(0, MOST_ACCOUNTS).map(({ account }) => account);
+	const windows = shown.flatMap((account) => account.windows).filter((window) => window !== null);
+	const drawn = new Set(
+		windows.flatMap(({ fill, gone }) => [fill?.tone, gone === null ? undefined : 'time']),
+	);
 	return {
 		about: intl.formatDate(clockDate(now), {
 			dateStyle: 'long',
 			timeStyle: 'short',
 			timeZone: 'UTC',
 		}),
-		accounts: known.slice(0, MOST_ACCOUNTS).map(({ account }) => account),
-		keys: {
-			ahead: intl.formatMessage(workbenchMessages.limitsPastTime),
-			scarce: intl.formatMessage(workbenchMessages.limitsScarce),
-			time: intl.formatMessage(workbenchMessages.limitsTime),
-			used: intl.formatMessage(usagePageMessages.quotaUsed),
-		},
+		accounts: shown,
+		keys: [
+			{ name: intl.formatMessage(usagePageMessages.quotaUsed), tone: 'used' as const },
+			{ name: intl.formatMessage(workbenchMessages.limitsTime), tone: 'time' as const },
+			{ name: intl.formatMessage(workbenchMessages.limitsPastTime), tone: 'ahead' as const },
+			{ name: intl.formatMessage(workbenchMessages.limitsScarce), tone: 'scarce' as const },
+		].filter(({ tone }) => drawn.has(tone)),
 		title: intl.formatMessage(usagePageMessages.shareLimitsTitle),
 	};
 }

@@ -17,8 +17,13 @@ export interface LimitsPicture {
 	/** When it was so. */
 	readonly about: string;
 	readonly accounts: readonly PictureAccount[];
-	/** What the bar and the line of a meter stand for, and what the bar's other colors warn of. */
-	readonly keys: Readonly<Record<LimitFill['tone'] | 'time', string>>;
+	/** What the marks of its meters stand for, each once. */
+	readonly keys: readonly PictureKey[];
+}
+
+interface PictureKey {
+	readonly name: string;
+	readonly tone: LimitFill['tone'] | 'time';
 }
 
 interface PictureAccount {
@@ -226,10 +231,10 @@ function drawKeys(
 ): void {
 	const middle = LAST_LINE - NAME_SIZE * 0.36;
 	let x = PICTURE.margin;
-	for (const tone of ['used', 'time', 'ahead', 'scarce'] as const) {
+	for (const { name, tone } of keys) {
 		const { high, wide } = tone === 'time' ? KEY_LINE : KEYS;
 		drawBar(context, inks, tone, x, middle - high / 2, wide, high);
 		x += wide + KEYS.gap;
-		x += write(keys[tone], x, LAST_LINE, { color: inks.muted, size: NAME_SIZE }) + KEYS.next;
+		x += write(name, x, LAST_LINE, { color: inks.muted, size: NAME_SIZE }) + KEYS.next;
 	}
 }

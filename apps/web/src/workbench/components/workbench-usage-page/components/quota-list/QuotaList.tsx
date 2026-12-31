@@ -6,7 +6,6 @@ import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
 import type { WorkbenchPlacement } from '../../../../types/workbench-usage';
 import { formatWorkbenchAgentProvider } from '../../../../utils/workbench-agent-names';
-import { LimitLegend } from '../../../limit-legend/LimitLegend';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { UsageAccount, UsageWindow } from '../../model/usageAccounts';
 import { MINUTES_A_DAY, minuteOnClock } from '../../model/usage-clock';
@@ -213,25 +212,24 @@ export function QuotaList({
 						: intl.formatMessage(usagePageMessages.listAll, { count: sorted.length })}
 				</button>
 			) : null}
-			<div className={styles['notes']}>
-				{accounts.some(({ long, short: brief }) => endOf(long ?? brief) !== null) ? (
-					<LimitLegend />
-				) : null}
-				{estimated.size === 0 ? null : (
-					<p>
-						{intl.formatMessage(usagePageMessages.quotaEstimates, {
-							agents: formatNames(intl, [...estimated]),
-						})}
-					</p>
-				)}
-				{unknown.length === 0 ? null : (
-					<p>
-						{intl.formatMessage(usagePageMessages.quotaUnknown, {
-							agents: formatNames(intl, unknown),
-						})}
-					</p>
-				)}
-			</div>
+			{estimated.size === 0 && unknown.length === 0 ? null : (
+				<div className={styles['notes']}>
+					{estimated.size === 0 ? null : (
+						<p>
+							{intl.formatMessage(usagePageMessages.quotaEstimates, {
+								agents: formatNames(intl, [...estimated]),
+							})}
+						</p>
+					)}
+					{unknown.length === 0 ? null : (
+						<p>
+							{intl.formatMessage(usagePageMessages.quotaUnknown, {
+								agents: formatNames(intl, unknown),
+							})}
+						</p>
+					)}
+				</div>
+			)}
 		</section>
 	);
 }

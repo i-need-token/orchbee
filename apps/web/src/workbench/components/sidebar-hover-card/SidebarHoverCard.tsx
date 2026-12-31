@@ -2,6 +2,7 @@ import { AnchoredHoverCard, type HoverCardAnchor } from '@orchbee/ui/components'
 import * as React from 'react';
 
 import type { ListHoverTarget } from '../../../list-hover';
+import { useCardedRow } from './hooks/useCardedRow';
 import { useSidebarHover, type SidebarHoverList } from './hooks/useSidebarHover';
 
 interface SidebarHoverCardProps<Target extends ListHoverTarget> extends SidebarHoverList<Target> {
@@ -45,6 +46,7 @@ export function SidebarHoverCard<Target extends ListHoverTarget>({
 	const hover = useSidebarHover({ column, listReference, targetAt }, cardOf, cardReference);
 	const view = React.useSyncExternalStore(hover.subscribe, hover.getSnapshot);
 	const row = view?.target.element;
+	useCardedRow(row, view?.open ?? false);
 	const place = React.useMemo(
 		() => (row === undefined ? null : { anchor: anchorOf(row, column), side: readSide(row) }),
 		[column, row],

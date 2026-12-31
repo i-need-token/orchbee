@@ -3204,7 +3204,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.asOf',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.asOf'],
 		description:
-			"Beside an account's name, once what is known of its limits is older than an hour; when is a time of today or a day.",
+			"Under an Agent's name, after its account, once what is known of its limits is older than an hour; when is a time of today or a day.",
 	},
 	limitsFailed: {
 		id: 'workbench.limits.failed',
@@ -3252,7 +3252,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.pastTime',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.pastTime'],
 		description:
-			"Names the amber of the meters of the accounts' limits, beside “Used” for their blue and “Time gone” for the line across them: more is used than time has passed, so that the limit may be used up before it starts again.",
+			"Names the amber of the meters in the picture of the accounts' limits, beside “Used” for their blue and “Time gone” for the line across them: more is used than time has passed, so that the limit may be used up before it starts again.",
 	},
 	limitsRefresh: {
 		id: 'workbench.limits.refresh',
@@ -3266,11 +3266,35 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Beside the name of an allowance: when it starts again. when is a time as in “in 2h 13m” or “Wed 4 PM”.',
 	},
+	limitsRingHalf: {
+		id: 'workbench.limits.ringHalf',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.ringHalf'],
+		description:
+			"Last line of the tip on the meter of an allowance, beside a small ring: which half of its account's ring in the narrow bar shows the same.",
+	},
 	limitsScarce: {
 		id: 'workbench.limits.scarce',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.scarce'],
 		description:
-			"Names the red of the meters of the accounts' limits, beside “Used” for their blue: less than a tenth is left.",
+			"Names the red of the meters in the picture of the accounts' limits, beside “Used” for their blue: less than a tenth is left.",
+	},
+	limitsShare: {
+		id: 'workbench.limits.share',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.share'],
+		description:
+			"How much of an allowance is used, at the end of its line in an account's limits, and in the tip on its meter beside the meter's blue. share is a percentage.",
+	},
+	limitsShareAhead: {
+		id: 'workbench.limits.shareAhead',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.shareAhead'],
+		description:
+			"In the tip on an allowance's meter, beside the meter's amber: more of it is used than time has passed, so that it may be used up before it starts again.",
+	},
+	limitsShareScarce: {
+		id: 'workbench.limits.shareScarce',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.shareScarce'],
+		description:
+			"In the tip on an allowance's meter, beside the meter's red: less than a tenth is left.",
 	},
 	limitsShow: {
 		id: 'workbench.limits.show',
@@ -3287,7 +3311,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.limits.time',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.time'],
 		description:
-			"Names the short line across the meters of the accounts' limits, beside “Used” for the bar: how much of the allowance's time has passed.",
+			"Names the short line across the meters in the picture of the accounts' limits, beside “Used” for the bar: how much of the allowance's time has passed.",
+	},
+	limitsTimeGone: {
+		id: 'workbench.limits.timeGone',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.timeGone'],
+		description:
+			"In the tip on an allowance's meter, beside the short line that stands across it: how much of the allowance's time has passed. share is a percentage.",
 	},
 	limitsTooSoon: {
 		id: 'workbench.limits.tooSoon',
@@ -3300,6 +3330,18 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.untold'],
 		description:
 			"Stands in place of an account's limits while nobody was told of any yet, beside the refresh button.",
+	},
+	limitsJustUpdated: {
+		id: 'workbench.limits.justUpdated',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.justUpdated'],
+		description:
+			"Under an Agent's name, after its account: its limits were told less than a minute ago.",
+	},
+	limitsUpdated: {
+		id: 'workbench.limits.updated',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.updated'],
+		description:
+			"Under an Agent's name, after its account: when its limits were last told, within the hour. when is as in “2m ago”.",
 	},
 	limitsUsed: {
 		id: 'workbench.limits.used',

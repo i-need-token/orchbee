@@ -4,7 +4,6 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 	font-variant-numeric: tabular-nums;
-	gap: var(--ob-ref-space-1-5);
 	grid-template-columns: minmax(0, 1fr);
 }
 
@@ -37,12 +36,11 @@
 	min-width: 0;
 }
 
-.told {
+.tools {
+	display: flex;
 	flex: none;
-	padding-inline-end: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-1);
 	margin-inline-start: auto;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
 }
 
 /* The eye of the other cards, and beside it what asks the Agent. */
@@ -100,28 +98,17 @@
 	}
 }
 
-.tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--ob-ref-space-1);
-}
-
-.tag {
-	overflow: hidden;
-	max-width: 100%;
-	padding: 0 var(--ob-ref-space-1-5);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+/* Whose account it is and how old its numbers are, below the name of its Agent. */
+.facts {
+	margin: 0;
+	overflow-wrap: anywhere;
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 }
 
 .limits {
 	display: grid;
-	gap: var(--ob-ref-space-2-5);
-	margin-block-start: var(--ob-ref-space-0-5);
+	gap: var(--ob-ref-space-3);
+	margin-block-start: var(--ob-ref-space-3);
 }
 
 /* What the allowance is, when it starts again and how much of it is used, over its meter. */
@@ -137,12 +124,7 @@
 	grid-column: 1 / -1;
 }
 
-.name {
-	display: inline-flex;
-	align-items: baseline;
-	gap: var(--ob-ref-space-1-5);
-}
-
+.facts,
 .pace,
 .reset,
 .note {
@@ -153,7 +135,6 @@
 
 .reset {
 	overflow: hidden;
-	text-align: end;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -163,6 +144,6 @@
 }
 
 .note {
-	margin: 0;
+	margin: var(--ob-ref-space-2) 0 0;
 	text-wrap: pretty;
 }
