@@ -1752,17 +1752,18 @@
 
 	/* What is used of an allowance is one blue in its gauge, whichever Agent it belongs to and whatever
 	   the theme, but amber where it runs out early and red where little is left. What is not used is
-	   the same gray in every gauge, and the line across one, where its time stands, is ink. */
+	   the same gray in every gauge, and the line across one, where its time stands, is ink a step
+	   behind the numbers. */
 	--ob-comp-limit-hue: light-dark(
 		var(--ob-ref-color-data-blue-on-light),
 		var(--ob-ref-color-data-blue)
 	);
-	--ob-comp-limit-share: 0%;
+	--ob-comp-limit-share: 0;
 	--ob-comp-limit-opacity-rest: var(--ob-ref-opacity-35);
 	--ob-comp-limit-mark-opacity-rest: var(--ob-ref-opacity-50);
 	--ob-comp-limit-ahead: var(--ob-ref-color-amber-500);
 	--ob-comp-limit-scarce: var(--ob-sys-color-status-agent-error);
-	--ob-comp-limit-time: var(--ob-sys-color-text-primary);
+	--ob-comp-limit-time: var(--ob-sys-color-text-secondary);
 	--ob-comp-limit-rest: light-dark(
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 10%, transparent),
 		color-mix(in oklab, var(--ob-sys-color-text-primary) 16%, transparent)

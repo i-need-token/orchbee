@@ -11,8 +11,8 @@ interface RingKeyProps {
 export function RingKey({ half }: RingKeyProps): ReactNode {
 	return (
 		<svg aria-hidden='true' className={styles['root']} strokeWidth={1.75} viewBox='0 0 14 14'>
-			<path d='M5.5 12.1A5.3 5.3 0 0 1 5.5 1.9' data-meant={half === 'left' ? '' : undefined} />
-			<path d='M8.5 1.9A5.3 5.3 0 0 1 8.5 12.1' data-meant={half === 'right' ? '' : undefined} />
+			<path d='M6.1 12.2A5.3 5.3 0 0 1 6.1 1.8' data-meant={half === 'left' ? '' : undefined} />
+			<path d='M7.9 1.8A5.3 5.3 0 0 1 7.9 12.2' data-meant={half === 'right' ? '' : undefined} />
 		</svg>
 	);
 }

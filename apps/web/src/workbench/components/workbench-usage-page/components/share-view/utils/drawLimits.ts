@@ -196,7 +196,11 @@ function drawMeter(
 	}
 	if (gone !== null) {
 		const [wide, over] = [thick * LINE.wide, thick * LINE.over];
-		drawBar(context, inks, 'time', gone * (width - wide), meter - over, wide, thick + 2 * over);
+		const at = gone * (width - wide);
+		// The meter is cut clear of the line, as on the page.
+		context.fillStyle = inks.ground;
+		context.fillRect(at - wide / 2, meter, 2 * wide, thick);
+		drawBar(context, inks, 'time', at, meter - over, wide, thick + 2 * over);
 	}
 	if (below !== null && reset !== '') write(reset, 0, below, { ...quiet, size: label * 0.9 });
 }

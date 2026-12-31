@@ -46,7 +46,7 @@
 
 /* Use shows as a dot at least. */
 .meter rect {
-	width: max(var(--ob-comp-limit-share), var(--ob-ref-space-1-5));
+	width: max(calc(var(--ob-comp-limit-share) * 100%), var(--ob-ref-space-1-5));
 }
 
 /* The time is a line across the bar, a little taller than it, and does not leave it at its ends. */
@@ -56,6 +56,24 @@
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-comp-limit-time);
 	inset-block: calc(-1 * var(--ob-ref-space-0-5));
-	inset-inline-start: var(--ob-comp-limit-share);
-	transform: translateX(calc(-1 * var(--ob-comp-limit-share)));
+	inset-inline-start: calc(var(--ob-comp-limit-share) * (100% - var(--ob-ref-space-0-5)));
+}
+
+/* The bar is cut clear of the line by half the line's width on each side, so that it reads on every
+   color. */
+.meter:has(> .time) > svg {
+	mask-image: linear-gradient(
+		to right,
+		black
+			calc(
+				var(--ob-comp-limit-share) * (100% - var(--ob-ref-space-0-5)) - 0.5 *
+					var(--ob-ref-space-0-5)
+			),
+		transparent 0
+			calc(
+				var(--ob-comp-limit-share) * (100% - var(--ob-ref-space-0-5)) + 1.5 *
+					var(--ob-ref-space-0-5)
+			),
+		black 0
+	);
 }

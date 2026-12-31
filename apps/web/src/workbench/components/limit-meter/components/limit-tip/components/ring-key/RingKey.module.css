@@ -1,7 +1,6 @@
 .root {
 	fill: none;
 	stroke: color-mix(in oklab, var(--ob-sys-color-text-inverse) 40%, transparent);
-	stroke-linecap: round;
 }
 
 .root [data-meant] {

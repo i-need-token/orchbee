@@ -60,7 +60,10 @@ export function LimitMeter({ half, now, window }: LimitMeterProps): React.ReactN
 			}
 			tip={words.length === 0 ? null : <LimitTip bar={bar} half={half} time={time} tone={tone} />}
 		>
-			<span className={styles['meter']}>
+			<span
+				className={styles['meter']}
+				style={{ '--ob-comp-limit-share': `${gone ?? 0}` } satisfies React.CSSProperties}
+			>
 				<svg>
 					{fill === null ? null : (
 						<rect
@@ -68,17 +71,11 @@ export function LimitMeter({ half, now, window }: LimitMeterProps): React.ReactN
 							data-limit-tone={fill.tone}
 							height='100%'
 							rx={ROUND}
-							style={{ '--ob-comp-limit-share': `${fill.to * 100}%` } satisfies React.CSSProperties}
+							style={{ '--ob-comp-limit-share': `${fill.to}` } satisfies React.CSSProperties}
 						/>
 					)}
 				</svg>
-				{gone === null ? null : (
-					<span
-						className={styles['time']}
-						data-limit-tone='time'
-						style={{ '--ob-comp-limit-share': `${gone * 100}%` } satisfies React.CSSProperties}
-					/>
-				)}
+				{gone === null ? null : <span className={styles['time']} data-limit-tone='time' />}
 			</span>
 		</MarkTip>
 	);

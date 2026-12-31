@@ -10,7 +10,6 @@
 	width: 100%;
 	height: 100%;
 	fill: none;
-	stroke-linecap: round;
 }
 
 .tone {
@@ -36,12 +35,19 @@
 	height: var(--ob-ref-size-icon-sm);
 }
 
-/* At rest the colors of a ring stay behind the rail's doors, however little is left. They are as strong
-   as those of its card once a person points at it, and as long as that card is open. */
+/* At rest the colors of a ring stay behind the rail's doors, however little is left, and its time is
+   not shown. They are as strong as those of its card once a person points at it, and as long as that
+   card is open. */
 button:not(:hover, :focus-visible, [data-carded], [data-popup-open])
 	> .root
 	.tone:not([data-limit-tone='rest']) {
 	opacity: var(--ob-comp-limit-opacity-rest);
+}
+
+button:not(:hover, :focus-visible, [data-carded], [data-popup-open])
+	> .root
+	.tone[data-limit-tone='time'] {
+	opacity: 0;
 }
 
 button:not(:hover, :focus-visible, [data-carded], [data-popup-open]) > .root > .middle {
