@@ -12,6 +12,8 @@ mod antigravity_limits;
 mod bounded_helper;
 #[cfg(any(unix, windows))]
 mod claude_code_limits;
+#[cfg(windows)]
+mod console_helper;
 #[cfg(any(unix, windows))]
 mod default_interactive_launch;
 #[cfg(any(unix, windows))]
@@ -82,7 +84,9 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     #[cfg(windows)]
-    if let Some(ended) = output_cancel::helper(env::args_os().skip(1)) {
+    if let Some(ended) =
+        console_helper::helper(env::args_os().skip(1), &[output_cancel::CANCEL_OUTPUT])
+    {
         return ended;
     }
     // A root whose layout this build cannot read is refused before anything in it is read, the

@@ -124,6 +124,10 @@ pub use command_outcome::{CommandFailure, CommandOutput};
 mod command;
 pub use command::{posix_command_line, posix_shell_word, windows_raw_command_encoded};
 #[cfg(windows)]
+mod console_sequence;
+#[cfg(windows)]
+pub use console_sequence::write_console_sequence;
+#[cfg(windows)]
 mod shell_path;
 #[cfg(windows)]
 pub use shell_path::{development_terminal_path, shell_search_path, shell_variable};
