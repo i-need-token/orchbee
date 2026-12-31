@@ -1,5 +1,7 @@
-//! Process-local cwd synchronization for recognized interactive Windows shells.
+//! What a launch of a recognized Windows shell gets beside its own arguments: a PowerShell its
+//! managed startup and first command, and each of them a way to have `agy`.
 
+use crate::antigravity_limits::Shell;
 use orchbee_capability_node_protocol::AgentStartCommand;
 use orchbee_local_runtime::{
     windows_agent_start_command, windows_interactive_powershell_initialization,
@@ -8,7 +10,7 @@ use orchbee_local_runtime::{
 /// Whether the Host runs a launch as managed PowerShell. This mirrors its classification: PowerShell
 /// with only plain flags, which the Host completes with the managed startup, or with the exact
 /// managed startup already prepared; never cmd or a custom shell.
-pub(super) fn is_managed(executable: &str, arguments: &[String]) -> bool {
+fn is_managed(executable: &str, arguments: &[String]) -> bool {
     const PLAIN: [&str; 5] = ["-NoLogo", "-NoProfile", "-NoExit", "-Login", "-l"];
     let plain = |flags: &[String]| {
         flags
@@ -40,13 +42,37 @@ pub(super) fn agent_start(
     windows_agent_start_command(start.program(), start.arguments())
 }
 
+/// How a launch gets its `agy`, where it runs a shell that can have one.
+pub(super) fn with_agy(executable: &str, arguments: &[String]) -> Option<Shell> {
+    if is_managed(executable, arguments) {
+        return Some(Shell::Managed);
+    }
+    let name = program_name(executable);
+    if name.eq_ignore_ascii_case("bash") {
+        return Some(Shell::Bash);
+    }
+    // These run a command and end.
+    let ends = |argument: &String| {
+        let switch = argument.get(..2);
+        switch.is_some_and(|switch| {
+            ["/c", "/r"]
+                .iter()
+                .any(|run| switch.eq_ignore_ascii_case(run))
+        })
+    };
+    (name.eq_ignore_ascii_case("cmd") && !arguments.iter().any(ends)).then_some(Shell::Cmd)
+}
+
 fn is_powershell(executable: &str) -> bool {
-    let name = executable.rsplit(['/', '\\']).next().unwrap_or(executable);
-    let name = name
-        .get(name.len().saturating_sub(4)..)
-        .filter(|suffix| suffix.eq_ignore_ascii_case(".exe"))
-        .map_or(name, |_| &name[..name.len() - 4]);
+    let name = program_name(executable);
     name.eq_ignore_ascii_case("pwsh") || name.eq_ignore_ascii_case("powershell")
+}
+
+fn program_name(executable: &str) -> &str {
+    let name = executable.rsplit(['/', '\\']).next().unwrap_or(executable);
+    name.get(name.len().saturating_sub(4)..)
+        .filter(|suffix| suffix.eq_ignore_ascii_case(".exe"))
+        .map_or(name, |_| &name[..name.len() - 4])
 }
 
 pub(super) fn interactive_arguments(executable: &str, mut arguments: Vec<String>) -> Vec<String> {

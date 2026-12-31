@@ -1,11 +1,11 @@
 //! Has every Antigravity of a terminal hand over what it knows of its account's limits, so that nobody
 //! has to be asked for them.
 //!
-//! In a managed shell `agy` is a program of Orchbee's: a copy of the `orchbee-files` beside this
-//! Worker, which starts Antigravity and names settings to it for that one run. This module lays the
-//! copy down and names it in the environment a terminal starts with. The startup of the shell defines
-//! `agy` by it once the person's own startup files ran, and only where the name stands for Antigravity
-//! itself and not for a function, an alias or a script of theirs. Nothing is written into their files.
+//! In a [`Shell`] of a terminal `agy` is a program of Orchbee's: a copy of the `orchbee-files` beside
+//! this Worker, which starts Antigravity and names settings to it for that one run. This module lays
+//! the copy down and gives the shell what it defines `agy` by, only where the name stands for
+//! Antigravity itself and not for a function, an alias or a script of the person's. Nothing is
+//! written into their files.
 //!
 //! No terminal waits long or fails for the copy. Without it `agy` is what it is outside Orchbee.
 use crate::bounded_helper::HelperPool;
@@ -32,6 +32,21 @@ mod windows;
 use self::posix as platform;
 #[cfg(windows)]
 use self::windows as platform;
+#[cfg(windows)]
+pub(crate) use self::windows::cmd::{DEFINE as DEFINE_IN_CMD, define_in_cmd};
+
+/// A shell that can have `agy`, by how it gets it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Shell {
+    /// One that the Host gives its managed startup, which defines `agy` after the person's own.
+    Managed,
+    /// bash on Windows, which takes a function from its environment.
+    #[cfg(windows)]
+    Bash,
+    /// cmd, whose console gets an alias [once it runs](define_in_cmd).
+    #[cfg(windows)]
+    Cmd,
+}
 
 /// How long the start of a terminal waits for the copy at most.
 const DEADLINE: Duration = Duration::from_millis(500);
@@ -47,26 +62,26 @@ const TIME_STEP: Duration = Duration::from_secs(2);
 static FAILED: AtomicUsize = AtomicUsize::new(0);
 const FAILURES: usize = 3;
 
-/// Names the copy in the environment a terminal starts with, unless `wanted` is false. One that is
+/// Names the copy in the environment that `shell` starts with, or nothing without one. What is
 /// inherited counts for nothing: it may be of another Orchbee.
-pub(crate) fn settle(environment: &mut Vec<LaunchEnvironmentEntry>, wanted: bool) {
-    let program = if wanted {
+pub(crate) fn settle(environment: &mut Vec<LaunchEnvironmentEntry>, shell: Option<Shell>) {
+    let program = || {
         STARTS
             .run("antigravity-limits", DEADLINE, program)
             .flatten()
-    } else {
-        None
     };
-    environment.push(LaunchEnvironmentEntry {
-        name: platform::VARIABLE.into(),
-        value: program.as_deref().and_then(platform::value),
-    });
+    let named = shell.and_then(|shell| Some((shell, program()?)));
+    let entries = platform::entries(named.as_ref().map(|(shell, program)| (*shell, &**program)));
+    environment.extend(entries.map(|(name, value)| LaunchEnvironmentEntry {
+        name: name.into(),
+        value,
+    }));
 }
 
-/// The path of the copy, where Antigravity was ever used here.
+/// The path of the copy, where there is an Antigravity.
 fn program() -> Option<String> {
     let used = env::home_dir()?.join(".gemini").join("antigravity-cli");
-    if !used.is_dir() || FAILED.load(Ordering::Relaxed) >= FAILURES {
+    if FAILED.load(Ordering::Relaxed) >= FAILURES || !(used.is_dir() || platform::installed()) {
         return None;
     }
     let files = current_executable().ok()?;

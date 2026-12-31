@@ -13,9 +13,11 @@ use std::{
     fs,
     io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
-    process::ExitCode,
+    process::{Command, ExitCode},
+    time::{Duration, Instant},
 };
 
+use orchbee_agent_records::Version;
 use orchbee_local_runtime::{DataRoot, current_executable};
 
 use super::status_line;
@@ -47,6 +49,8 @@ const WITHOUT: [&str; 8] = [
     "version",
     "gemini_dir",
 ];
+/// Antigravity says its release within a fraction of this, and the person waits for that.
+const SAYS_RELEASE: Duration = Duration::from_secs(2);
 
 /// Acts as Antigravity with `arguments`, without the program, where this program goes by that name.
 pub(crate) fn antigravity(arguments: &[OsString]) -> Option<ExitCode> {
@@ -54,10 +58,11 @@ pub(crate) fn antigravity(arguments: &[OsString]) -> Option<ExitCode> {
     if program.file_name()? != DataRoot::antigravity_program_name().as_str() {
         return None;
     }
+    let arguments = platform::typed(arguments);
     let Some(antigravity) = found(&program) else {
         return Some(refused("command not found", 127));
     };
-    let named = with_settings(&program, arguments);
+    let named = with_settings(&program, &antigravity, arguments);
     let error = platform::start(&antigravity, named.as_deref().unwrap_or(arguments));
     Some(refused(&error.to_string(), 126))
 }
@@ -81,9 +86,14 @@ fn found(program: &Path) -> Option<PathBuf> {
         .find(|found| platform::runs(found) && fs::canonicalize(found).ok() != own)
 }
 
-/// `arguments` and the settings by which the run hands over its limits, where it may have them.
-fn with_settings(program: &Path, arguments: &[OsString]) -> Option<Vec<OsString>> {
-    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+/// `arguments` and the settings by which the run of `antigravity` hands over its limits, where it may
+/// have them.
+fn with_settings(
+    program: &Path,
+    antigravity: &Path,
+    arguments: &[OsString],
+) -> Option<Vec<OsString>> {
+    if !in_terminal() {
         return None;
     }
     let root = DataRoot::of_antigravity_program(program)?;
@@ -93,13 +103,26 @@ fn with_settings(program: &Path, arguments: &[OsString]) -> Option<Vec<OsString>
     if !platform::reaches_shell() {
         return None;
     }
-    let settings = status_line::settings(&root, program, own)?;
+    let settings = status_line::settings(&root, program, own, || release(antigravity))?;
     let mut named = arguments.to_vec();
     named.splice(
         place..place,
         [format!("--{SETTINGS}").into(), settings.into()],
     );
     Some(named)
+}
+
+fn in_terminal() -> bool {
+    io::stdin().is_terminal() && io::stdout().is_terminal()
+}
+
+/// The release that `antigravity` says it is.
+fn release(antigravity: &Path) -> Option<Version> {
+    let mut command = Command::new(antigravity);
+    command.arg("--version");
+    let ran = platform::run(command, Instant::now() + SAYS_RELEASE);
+    let said = ran.failure.is_none().then_some(ran.stdout)?;
+    Version::parse(str::from_utf8(&said).ok()?)
 }
 
 /// Where a run with `arguments` is named settings, and the value of the `--settings` it has already:

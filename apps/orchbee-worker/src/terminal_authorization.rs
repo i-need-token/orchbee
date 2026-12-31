@@ -295,6 +295,19 @@ impl AuthorizedHostOperationKernel {
         )
     }
 
+    /// The launch of a terminal that has not started, until its start is admitted.
+    #[cfg(windows)]
+    pub(crate) fn unstarted(
+        &self,
+        start: &AuthorizedTerminalStart,
+    ) -> Option<&AuthorizedTerminalLaunch> {
+        let binding = self.bindings.get(&start.authorization().terminal_id())?;
+        match binding.operation()? {
+            AuthorizedHostOperation::Launch(launch) => Some(launch),
+            AuthorizedHostOperation::Start(_) => None,
+        }
+    }
+
     fn admit_operation(
         &mut self,
         operation: AuthorizedHostOperation,

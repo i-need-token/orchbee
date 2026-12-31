@@ -7,7 +7,9 @@ use super::{
 use super::{
     HandedOver, antigravity_status_line, antigravity_told, apart, claude, codex, records_in, titles,
 };
+use crate::Version;
 use std::{
+    cell::Cell,
     fs,
     path::{Path, PathBuf},
 };
@@ -724,8 +726,10 @@ fn what_antigravity_says_is_news_where_it_is_new_or_ends_an_answer() {
 #[test]
 fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
     let folder = Folder::new();
+    let own = Cell::new(None);
     let run = |settings: Option<&str>| {
-        let (beside, line) = antigravity_status_line(&folder.0, settings)?;
+        let release = || own.get().and_then(Version::parse);
+        let (beside, line) = antigravity_status_line(&folder.0, settings, release)?;
         Some((beside.len(), line.get("command").cloned()))
     };
     let settings = |text: &str| {
@@ -741,6 +745,8 @@ fn antigravity_gets_a_status_line_beside_the_one_that_is_known() {
         folder.write(".gemini/antigravity-cli/log/cli-20261217_015016.log", log);
     };
     assert_eq!(settings("{}"), None, "a release that is not known");
+    own.set(Some("1.6.2"));
+    assert_eq!(settings("{}"), Some(None), "the first run");
     release("1.6.1");
     assert_eq!(
         settings("{}"),

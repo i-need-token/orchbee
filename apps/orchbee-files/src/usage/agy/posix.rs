@@ -6,9 +6,19 @@ use std::{
     os::unix::{fs::PermissionsExt, process::CommandExt},
     path::Path,
     process::Command,
+    time::Instant,
 };
 
+use orchbee_local_runtime::{CommandOutput, run_unix_command};
+
 use super::NAME;
+/// What a command prints of itself is shorter.
+const OUTPUT_LIMIT: usize = 4 * 1024;
+
+/// What the person typed of `arguments`: all of them.
+pub(super) fn typed(arguments: &[OsString]) -> &[OsString] {
+    arguments
+}
 
 /// Whether a shell would run `file`.
 pub(super) fn runs(file: &Path) -> bool {
@@ -19,6 +29,11 @@ pub(super) fn runs(file: &Path) -> bool {
 /// Antigravity gives the command of its status line to `sh`.
 pub(super) fn reaches_shell() -> bool {
     true
+}
+
+/// Runs `command` until `deadline` at the latest.
+pub(super) fn run(command: Command, deadline: Instant) -> CommandOutput {
+    run_unix_command(command, OUTPUT_LIMIT, Some(deadline), || Ok(false))
 }
 
 /// Becomes `program`, under the name a shell gives it. Returns only why that failed.

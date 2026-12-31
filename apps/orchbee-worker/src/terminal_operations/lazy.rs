@@ -287,6 +287,8 @@ pub(crate) fn run(
             );
             // The kernel retains its launch for replay; the earlier output travels apart.
             let output_seed = launch.take_output_seed();
+            #[cfg(windows)]
+            let cmd = super::launch_facts::starts_cmd_with_agy(&launch, system_shell);
             let dispatch = match kernel.admit_launch(launch, unix_milliseconds()) {
                 Ok(HostOperationAdmission::Dispatch(dispatch)) => dispatch,
                 Ok(HostOperationAdmission::ResultReady) => {
@@ -387,6 +389,10 @@ pub(crate) fn run(
                     ));
                 }
                 Err(error) => return Err(super::exit_cause::attach(error, host)),
+            }
+            #[cfg(windows)]
+            if cmd && let Some(host) = hosts.host_process(hosts.primary_index()) {
+                crate::antigravity_limits::define_in_cmd(host);
             }
             return super::run_admitted_with_handoff(
                 server,

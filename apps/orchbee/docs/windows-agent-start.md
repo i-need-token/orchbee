@@ -461,7 +461,8 @@ name, and PowerShell resolves it as a typed line does, the person's own alias or
 Arguments of only `[A-Za-z0-9._:=-]` follow as they are, so the shell echoes one short line. Any
 other argument sends them all through the literal argument wrapper, PowerShell text that travels as
 UTF-8 in Base64, so it stays one line. Managed PowerShell runs it in the person's own shell; cmd
-runs it in a PowerShell without a profile, which finds programs and scripts only. No temporary
+runs it in a PowerShell without a profile, once that ran the commands in
+[`ORCHBEE_SHELL_COMMANDS`](environment-variables.md). No temporary
 launcher or execution-policy change is needed. Script arguments use
 single-quoted values and array splatting. Native executables use Windows argv quoting.
 Batch files use an explicit system cmd with command extensions enabled, delayed expansion

@@ -19,7 +19,10 @@ use std::{
     time::Duration,
 };
 
-use orchbee_agent_records::usage::{antigravity_status_line, antigravity_told};
+use orchbee_agent_records::{
+    Version,
+    usage::{antigravity_status_line, antigravity_told},
+};
 use orchbee_local_runtime::{DataRoot, PrivateCache};
 use serde_json::Value;
 
@@ -84,12 +87,17 @@ pub(crate) fn status_line(arguments: &[OsString]) -> Option<ExitCode> {
 
 /// Lays down the settings for a run of Antigravity, whose command is `program`, and gives their path.
 /// `named` is the value of the `--settings` that the person gave the run: Antigravity will not take
-/// that one, so what it says stands in a copy for this run alone. None where Antigravity is better
-/// started without: where it is too old, where settings cannot be read, and where they name a command
-/// that cannot stand beside this one.
-pub(super) fn settings(root: &DataRoot, program: &Path, named: Option<&str>) -> Option<PathBuf> {
+/// that one, so what it says stands in a copy for this run alone. `release` asks Antigravity for its
+/// own, which takes a moment. None where Antigravity is better started without: where it is too old,
+/// where settings cannot be read, and where they name a command that cannot stand beside this one.
+pub(super) fn settings(
+    root: &DataRoot,
+    program: &Path,
+    named: Option<&str>,
+    release: impl FnOnce() -> Option<Version>,
+) -> Option<PathBuf> {
     let home = std::env::home_dir()?;
-    let (mut settings, mut line) = antigravity_status_line(&home, named)?;
+    let (mut settings, mut line) = antigravity_status_line(&home, named, release)?;
     root.admit_layout().ok()?;
     let (told, folder) = (root.told_limits(), root.antigravity_limits());
     // The command creates no folder, so that it leaves none behind once Orchbee is gone.

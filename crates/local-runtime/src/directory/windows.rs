@@ -93,7 +93,8 @@ pub fn windows_powershell_agent_start_line(program: &str, arguments: &[String]) 
 }
 
 /// The line a marked cmd can take at its prompt. When an argument needs quoting, the encoded
-/// Windows argv adapter carries it intact without exposing it to cmd expansion.
+/// Windows argv adapter carries it intact without exposing it to cmd expansion. The commands that
+/// the launch defined for a PowerShell count there too.
 #[must_use]
 pub fn windows_cmd_agent_start_line(program: &str, arguments: &[String]) -> Option<String> {
     if !plain_agent_token(program) {
@@ -107,7 +108,11 @@ pub fn windows_cmd_agent_start_line(program: &str, arguments: &[String]) -> Opti
                 .join(" "),
         );
     }
-    crate::command::windows_cmd_program_invocation(program, arguments)
+    crate::command::windows_cmd_agent_invocation(
+        include_str!("windows/commands.ps1"),
+        program,
+        arguments,
+    )
 }
 
 fn plain_agent_token(token: &str) -> bool {

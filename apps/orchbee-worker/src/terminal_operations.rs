@@ -626,6 +626,17 @@ fn serve(
         }
         let now = unix_milliseconds();
         let mut output_seed = None;
+        // Whether a cmd starts by this request whose console gets `agy`.
+        #[cfg(windows)]
+        let cmd = match &request {
+            CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) => {
+                launch_facts::starts_cmd_with_agy(launch, aux.system_shell)
+            }
+            CapabilityNodeMessage::AuthorizedTerminalStart(start) => kernel
+                .unstarted(start)
+                .is_some_and(|launch| launch_facts::runs_cmd_with_agy(launch, aux.system_shell)),
+            _ => false,
+        };
         // A Start goes to the Host that serves its terminal; a Launch finds its Host once admitted.
         let (admission, declined, site, routed) = match request {
             CapabilityNodeMessage::AuthorizedTerminalLaunch(mut launch) => {
@@ -722,6 +733,10 @@ fn serve(
         // failed write abandons the process; it never causes a Host retry.
         if disposition == HostOperationDisposition::ResultReady {
             clean_and_send(&server, hosts.connection(answered), &result)?;
+            #[cfg(windows)]
+            if cmd && let Some(host) = hosts.host_process(answered) {
+                crate::antigravity_limits::define_in_cmd(host);
+            }
         } else {
             let _host_closed = server_transport::send(&server, None, &result)?;
             return Err(peer_closed().into());

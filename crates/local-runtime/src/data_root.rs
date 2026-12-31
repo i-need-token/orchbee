@@ -330,6 +330,11 @@ impl DataRoot {
         )
     }
 
+    /// What stands before the person's arguments where cmd runs [`Self::antigravity_program_name`]
+    /// for the `agy` they typed: cmd titles its window with the line it runs, and only there the
+    /// program names what was typed instead. A terminal keeps saying it for as long as it is open.
+    pub const ANTIGRAVITY_TYPED_IN_CMD: &str = "--typed-in-cmd";
+
     /// The root that holds `program`, the one of [`Self::antigravity_program_name`]. A shell that runs
     /// it may have another home folder by then.
     pub fn of_antigravity_program(program: &Path) -> Option<Self> {

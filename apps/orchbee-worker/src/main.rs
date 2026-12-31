@@ -84,9 +84,13 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     #[cfg(windows)]
-    if let Some(ended) =
-        console_helper::helper(env::args_os().skip(1), &[output_cancel::CANCEL_OUTPUT])
-    {
+    if let Some(ended) = console_helper::helper(
+        env::args_os().skip(1),
+        &[
+            output_cancel::CANCEL_OUTPUT,
+            antigravity_limits::DEFINE_IN_CMD,
+        ],
+    ) {
         return ended;
     }
     // A root whose layout this build cannot read is refused before anything in it is read, the

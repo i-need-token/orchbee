@@ -21,11 +21,16 @@ use nix::unistd::{Uid, User};
 use orchbee_capability_node_protocol::{
     AbsoluteCwd, AuthorizedTerminalLaunch, DefaultLaunchProgram, TerminalLaunchPreferences,
 };
+#[cfg(windows)]
+use orchbee_capability_node_protocol::{LaunchPreferences, TerminalLaunchMode};
+use orchbee_local_runtime::DefaultInteractiveLaunchError;
 use orchbee_terminal_protocol::{
     CreationId, CursorShape, DeviceAttributes, LaunchEnvironmentEntry, TerminalProfile,
     TerminalTheme,
 };
 
+#[cfg(windows)]
+use crate::antigravity_limits::Shell;
 use crate::{
     bounded_helper::HelperPool,
     default_interactive_launch::{SystemShell, default_launch_environment},
@@ -48,35 +53,7 @@ pub(super) fn resolve(
         )
         .into());
     }
-    // An authorized selection keeps its executable: no PATH search, no shell
-    // resolution, and no silent fallback to the default launch. The default
-    // environment entries are protocol-fixed, so an explicit selection does
-    // not depend on a usable shell existing on this Worker.
-    let (executable, arguments) = match selection {
-        Some(selection) => (
-            selection.executable().to_owned(),
-            selection.arguments().to_vec(),
-        ),
-        // The Session supplies only the selected profile; this Worker generation's single System
-        // shell resolution supplies the shell.
-        None => match preferences.and_then(TerminalLaunchPreferences::program) {
-            Some(DefaultLaunchProgram::Custom(program)) => (
-                program.executable().to_owned(),
-                program.arguments().to_vec(),
-            ),
-            Some(&DefaultLaunchProgram::SystemShell { login }) => {
-                let mut launch = system_shell.launch()?;
-                if login {
-                    launch.arguments.push("-l".into());
-                }
-                (launch.executable, launch.arguments)
-            }
-            None => {
-                let launch = system_shell.launch()?;
-                (launch.executable, launch.arguments)
-            }
-        },
-    };
+    let (executable, arguments) = program(launch, preferences, system_shell)?;
     #[cfg(windows)]
     let arguments = shells::interactive_arguments(&executable, arguments);
     let agent_start = shells::agent_start(&executable, &arguments, launch.agent_start());
@@ -108,8 +85,8 @@ pub(super) fn resolve(
     }
     let limits = preferences.is_some_and(TerminalLaunchPreferences::plan_limits);
     crate::claude_code_limits::settle(&mut environment, limits);
-    let managed = shells::is_managed(&executable, &arguments);
-    crate::antigravity_limits::settle(&mut environment, limits && managed);
+    let shell = shells::with_agy(&executable, &arguments).filter(|_| limits);
+    crate::antigravity_limits::settle(&mut environment, shell);
     // An explicit authorized path requires no home-directory lookup or translation.
     let themes = launch_themes(preferences);
     let cwd = match launch.cwd() {
@@ -146,6 +123,66 @@ pub(super) fn resolve(
             },
         ),
     ))
+}
+
+/// The program a launch runs and its arguments, before the startup of a managed shell is added.
+fn program(
+    launch: &AuthorizedTerminalLaunch,
+    preferences: Option<&TerminalLaunchPreferences>,
+    system_shell: &SystemShell,
+) -> Result<(String, Vec<String>), DefaultInteractiveLaunchError> {
+    // An authorized selection keeps its executable: no PATH search, no shell
+    // resolution, and no silent fallback to the default launch. The default
+    // environment entries are protocol-fixed, so an explicit selection does
+    // not depend on a usable shell existing on this Worker.
+    if let Some(selection) = launch.launch() {
+        return Ok((
+            selection.executable().to_owned(),
+            selection.arguments().to_vec(),
+        ));
+    }
+    // The Session supplies only the selected profile; this Worker generation's single System
+    // shell resolution supplies the shell.
+    let login = match preferences.and_then(TerminalLaunchPreferences::program) {
+        Some(DefaultLaunchProgram::Custom(program)) => {
+            return Ok((
+                program.executable().to_owned(),
+                program.arguments().to_vec(),
+            ));
+        }
+        Some(&DefaultLaunchProgram::SystemShell { login }) => login,
+        None => false,
+    };
+    let mut launch = system_shell.launch()?;
+    if login {
+        launch.arguments.push("-l".into());
+    }
+    Ok((launch.executable, launch.arguments))
+}
+
+/// Whether a cmd whose console gets `agy` starts with the launch itself.
+#[cfg(windows)]
+pub(super) fn starts_cmd_with_agy(
+    launch: &AuthorizedTerminalLaunch,
+    system_shell: &SystemShell,
+) -> bool {
+    matches!(launch.mode(), TerminalLaunchMode::Immediate(_))
+        && runs_cmd_with_agy(launch, system_shell)
+}
+
+/// Whether `launch` runs a cmd whose console gets `agy` once it started.
+#[cfg(windows)]
+pub(super) fn runs_cmd_with_agy(
+    launch: &AuthorizedTerminalLaunch,
+    system_shell: &SystemShell,
+) -> bool {
+    let LaunchPreferences::Available(preferences) = launch.preferences() else {
+        return false;
+    };
+    preferences.plan_limits()
+        && program(launch, Some(preferences), system_shell).is_ok_and(|(executable, arguments)| {
+            shells::with_agy(&executable, &arguments) == Some(Shell::Cmd)
+        })
 }
 
 /// The slots a launch takes cursor and ANSI colors from: the Session's capture, or the Orchbee pair

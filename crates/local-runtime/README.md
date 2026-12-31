@@ -1582,7 +1582,9 @@ restores that handler. Orchbee-submitted lines therefore never reach PSReadLine 
 saved file or Up-arrow recall. `directory/windows/commands.ps1` then runs the text of
 `ORCHBEE_SHELL_COMMANDS`, in which the Worker defines
 [a command of Orchbee's own](../../apps/orchbee-worker/README.md#antigravitys-limits) once the
-profile has defined the person's; the text clears the variable itself.
+profile has defined the person's; the text clears the variable itself. The PowerShell without a
+profile that [carries an Agent's arguments](../../apps/orchbee/docs/windows-agent-start.md#windows-argument-boundary)
+from a cmd runs it first too.
 `directory/windows/start.ps1` comes last: when the launch sets
 `AGENT_START_VARIABLE`, it clears the variable, mints a run token, writes the run's start
 marker and runs the line `windows_agent_start_command` composed, so an Agent starts as the shell's

@@ -67,16 +67,17 @@ struct Session {
 /// What a run of Antigravity in the home folder `home` is told by `settings`, the value of its
 /// `--settings`, beside the status line, and the status line in force for it: empty where none runs.
 /// None where Orchbee must not name one itself, since settings cannot be read or the release that ran
-/// there last is too old, and where there is nothing to hear, since the run uses an API key.
+/// there last is too old, and where there is nothing to hear, since the run uses an API key. `release`
+/// asks the program for its own where none ran there yet.
 #[must_use]
 pub fn antigravity_status_line(
     home: &Path,
     settings: Option<&str>,
+    release: impl FnOnce() -> Option<Version>,
 ) -> Option<(Map<String, Value>, Map<String, Value>)> {
-    let recent = last_release(home) >= Version::parse(SINCE);
-    recent
-        .then(|| settings::status_line(home, settings))
-        .flatten()
+    let status_line = settings::status_line(home, settings)?;
+    let release = last_release(home).or_else(release);
+    (release >= Version::parse(SINCE)).then_some(status_line)
 }
 
 /// What the file says once the command was told `input` by a run whose folder is `home`, at `at` in

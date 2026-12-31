@@ -1037,15 +1037,15 @@ does when the files cannot be laid down within half a second: no terminal fails 
 
 Under the same setting every Antigravity of a terminal hands over what it knows of its account's
 limits, whether the person types `agy`, an alias or a function of theirs calls it, or Orchbee
-[starts it](#agent-start-command). In a managed shell `agy` is a program of Orchbee's, which starts
-Antigravity and names settings to it for that one run
+[starts it](#agent-start-command). In a managed shell, and in bash and cmd on Windows, `agy` is a
+program of Orchbee's, which starts Antigravity and names settings to it for that one run
 ([Files](../orchbee-files/README.md#what-the-agents-used)). Nothing is written into the person's
 files.
 
 The program is a copy of the `orchbee-files` beside this Worker and acts by its name, `<stem>-agy`.
 It lies in the data root's `internal/limits/antigravity/` and not in the folder of a version, which a
-terminal can outlive. Before a managed shell starts on a machine where Antigravity was used, the
-Worker lays the copy down, anew only where it no longer has the size and the time of
+terminal can outlive. Before such a shell starts on a machine where Antigravity was used or can be
+found, the Worker lays the copy down, anew only where it no longer has the size and the time of
 `orchbee-files`. It counts only once it ran, since a home folder can forbid that. No terminal waits
 for this longer than half a second or fails for it. The copy is no hard link, because a cohort admits
 no file that has one. Windows replaces no program that runs, so there the earlier copy gets another
@@ -1055,9 +1055,21 @@ The managed startup of the shell defines `agy` after the person's own startup fi
 fish [define a function](../terminal-host/docs/runtime-model.md#prompt-gated-input) that runs the
 program in `ORCHBEE_ANTIGRAVITY`. PowerShell runs the commands in `ORCHBEE_SHELL_COMMANDS`. They
 define an alias, since a function there changes the arguments it hands on, and a second one,
-`agy.exe`, for functions that say so. What the person has under the name `agy` stays theirs: a
-function, a script and, in PowerShell and fish, an alias. A path, `command agy`, cmd and a shell that
-the Host does not manage start Antigravity as ever.
+`agy.exe`, for functions that say so.
+
+bash and cmd have no managed startup on Windows. A bash gets the function in its environment
+(`BASH_FUNC_agy%%`), so the scripts it runs know it too. A cmd gets an alias of its console, as
+`doskey` sets one, which counts for the lines typed there. Once the Host has started it, a
+short-lived process of the Worker's own program attaches to that console and sets it
+(`--define-antigravity <pid> <creation time> <program>`); nothing waits for that. cmd titles its window
+with the line it runs, which would name a terminal by the program's path, so the alias puts
+`--typed-in-cmd` first and the program has the title say `agy` again. The PowerShell that
+[carries an Agent's arguments](../orchbee/docs/windows-agent-start.md#windows-argument-boundary) from
+a cmd runs the commands in `ORCHBEE_SHELL_COMMANDS` as well.
+
+What the person has under the name `agy` stays theirs: a function, a script and, in PowerShell, fish
+and cmd, an alias. A path, `command agy`, a batch file and every other shell start Antigravity as
+ever.
 
 A resumed run takes over the
 [options](../orchbee-server/docs/agent-session-resume.md#carried-options) of the run before it but

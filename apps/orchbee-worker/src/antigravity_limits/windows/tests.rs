@@ -48,7 +48,10 @@ fn actual_powershell_defines_agy_only_where_it_is_the_program() {
             let output = Command::new(&shell)
                 .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
                 .arg(format!("{profile}\n{startup}\n{SAYS}"))
-                .env(VARIABLE, value(ours.to_str().unwrap()).unwrap())
+                .env(
+                    SHELL_COMMANDS_VARIABLE,
+                    commands(ours.to_str().unwrap()).unwrap(),
+                )
                 .env("PATH", env::join_paths(path).unwrap())
                 .creation_flags(0x0800_0000)
                 .output()
@@ -56,6 +59,57 @@ fn actual_powershell_defines_agy_only_where_it_is_the_program() {
             let said = String::from_utf8_lossy(&output.stdout);
             assert_eq!(said.trim(), expected, "{} {profile}", shell.display());
         }
+    }
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// Only a real bash tells what the name stands for, with its own idea of paths and programs.
+#[test]
+fn actual_bash_runs_agy_by_ours_only_where_it_is_the_program() {
+    let bash = PathBuf::from(env::var_os("ProgramFiles").unwrap()).join("Git/bin/bash.exe");
+    if !bash.is_file() {
+        return;
+    }
+    let folder = env::temp_dir().join(format!("orchbee agy bash {}", std::process::id()));
+    let (programs, scripts) = (folder.join("programs"), folder.join("scripts"));
+    fs::create_dir_all(&programs).unwrap();
+    fs::create_dir_all(&scripts).unwrap();
+    fs::write(programs.join("agy.exe"), "MZ").unwrap();
+    let says = |who: &str| format!("#!/bin/sh\nprintf '%s' {who}\nprintf ' [%s]' \"$@\"\nexit 7\n");
+    fs::write(scripts.join("agy"), says("script")).unwrap();
+    let ours = folder.join("it's here").join("ob-agy.exe");
+    fs::create_dir_all(ours.parent().unwrap()).unwrap();
+    fs::write(&ours, says("ours")).unwrap();
+    // What the startup file does, the search path, and what runs with which arguments.
+    let rows: [(&str, &[&Path], &str); 4] = [
+        ("", &[&programs], "ours [-p] [a  b] [$x] ended 7"),
+        (
+            "",
+            &[&scripts, &programs],
+            "script [-p] [a  b] [$x] ended 7",
+        ),
+        (
+            "agy() { printf function; }",
+            &[&programs],
+            "function ended 0",
+        ),
+        ("", &[], "ended 127"),
+    ];
+    let startup = folder.join("startup");
+    for (theirs, path, expected) in rows {
+        fs::write(&startup, theirs).unwrap();
+        let given = entries(Some((Shell::Bash, ours.to_str().unwrap())));
+        let output = Command::new(&bash)
+            .arg("--rcfile")
+            .arg(&startup)
+            .args(["-i", "-c", "agy -p 'a  b' '$x'; echo \" ended $?\""])
+            .envs(given.filter_map(|(name, value)| Some((name, value?))))
+            .env("PATH", env::join_paths(path).unwrap())
+            .creation_flags(0x0800_0000)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(said.trim(), expected, "{theirs}");
     }
     let _ = fs::remove_dir_all(&folder);
 }

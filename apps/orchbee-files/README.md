@@ -215,8 +215,10 @@ Antigravity gets exactly the person's arguments, and hands nothing over, where:
 - the run draws no status line: its input or output is no terminal, an option such as `--print` or
   `--help` stands there, or a command such as `agy usage`;
 - `--gemini_dir` names another folder, with other settings and another account;
-- the log of the last run names a release before 1.6.2 or there is none: on Windows an earlier one
-  opens a console window for each run of the command and fails over its quotes;
+- its release is before 1.6.2 or not known: on Windows an earlier one opens a console window for each
+  run of the command and fails over its quotes. The log of the last run names the release. Where
+  there is none, as before the first start, Antigravity is asked by `--version`, for two seconds at
+  most;
 - the settings cannot be read, or name a command that means something else behind another one;
 - they have it use a key of the Gemini API, which has no limits to tell. While an answer is written
   Antigravity runs the command three times a second, which on Windows takes about a fifth of one

@@ -1,8 +1,14 @@
 //! Pure literal argv encoding. Applications retain program selection and effect ownership.
 
-/// Carries the same literal argv through cmd's shorter interactive command line.
-pub(crate) fn windows_cmd_program_invocation(program: &str, args: &[String]) -> Option<String> {
-    let invocation = windows_script_line(&windows_program_invocation(program, args)?);
+/// Carries the literal argv of an Agent through cmd's shorter interactive command line, to a
+/// PowerShell without the person's profile that first runs `commands`.
+pub(crate) fn windows_cmd_agent_invocation(
+    commands: &str,
+    program: &str,
+    args: &[String],
+) -> Option<String> {
+    let invocation = windows_agent_invocation(program, args)?;
+    let invocation = windows_script_line(&format!("{commands}\n{invocation}"));
     let line = format!(
         r#""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "{invocation}""#
     );
@@ -18,22 +24,10 @@ pub(crate) fn windows_script_line(script: &str) -> String {
     )
 }
 
-/// Resolves a program and starts it with literal argv in a PowerShell command. Only an
-/// application or script is resolved, never an alias, function or cmdlet of that name, so a
-/// configured executable such as `curl` is never Windows PowerShell's built-in alias.
-pub(crate) fn windows_program_invocation(program: &str, args: &[String]) -> Option<String> {
-    invocation(program, args, "-CommandType Application,ExternalScript ")
-}
-
 /// Resolves an Agent's command name as a line typed at the prompt resolves it, an alias or function
 /// of that name first, and starts it with literal argv: an alias is taken as the command it names, a
-/// function takes the literal values as its arguments, and an application or script is started as
-/// [`windows_program_invocation`] starts it.
+/// function takes the literal values as its arguments, and an application or script is started.
 pub(crate) fn windows_agent_invocation(program: &str, args: &[String]) -> Option<String> {
-    invocation(program, args, "")
-}
-
-fn invocation(program: &str, args: &[String], kinds: &str) -> Option<String> {
     if program.is_empty()
         || program.chars().any(char::is_control)
         || args.len() > 128
@@ -48,7 +42,7 @@ fn invocation(program: &str, args: &[String], kinds: &str) -> Option<String> {
         .collect::<Vec<_>>()
         .join(",");
     Some(format!(
-        "& {{ $ErrorActionPreference='Stop';$c=Get-Command {} {kinds}-ErrorAction Stop | Select-Object -First 1;$a=@({values});{} }}",
+        "& {{ $ErrorActionPreference='Stop';$c=Get-Command {} -ErrorAction Stop | Select-Object -First 1;$a=@({values});{} }}",
         literal(program),
         include_str!("windows.ps1")
     ))
