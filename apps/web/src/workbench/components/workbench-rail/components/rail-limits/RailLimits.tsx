@@ -4,7 +4,6 @@ import * as React from 'react';
 
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { ListHoverTarget } from '../../../../../list-hover';
-import { machineColorValue } from '../../../../../machine-color';
 import type { WorkbenchLimitsView } from '../../../../types/workbench-limits';
 import type {
 	WorkbenchMachineMark,
@@ -14,7 +13,6 @@ import type { WorkbenchPlacement } from '../../../../types/workbench-usage';
 import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
 import { useNow } from '../../../workbench-usage-page/hooks/useNow';
 import { minuteOnClock } from '../../../workbench-usage-page/model/usage-clock';
-import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { AccountLimits } from './components/account-limits/AccountLimits';
 import { LimitRing } from './components/limit-ring/LimitRing';
 import { LimitsList } from './components/limits-list/LimitsList';
@@ -25,7 +23,7 @@ import {
 	type LimitAccount,
 } from './model/limit-accounts';
 import type { AccountView } from './types/account-view';
-import { accountName, limitsInWords } from './utils/limit-words';
+import { limitsInWords } from './utils/limit-words';
 import styles from './RailLimits.module.css';
 
 interface RailLimitsProps {
@@ -50,19 +48,15 @@ function ringAt(list: HTMLElement, node: EventTarget | null): LimitsTarget | nul
 	return { element, key, kind: 'card' };
 }
 
-/** The color of the machine an account is on, which its name has: there is no room for both. */
-function colorOf(mark: WorkbenchMachineMark | undefined): string | undefined {
-	return mark === undefined || mark.color === null ? undefined : machineColorValue(mark.color);
-}
-
 /** How far the list of all accounts stands from the rings, so that it opens where their cards do. */
 const LIST_OFFSET = 12;
 
 /**
- * How much of their plans the person's accounts have used, above the rail's doors: a ring for each.
- * The pointer brings a ring's card, with everything its account may use; a press opens the list of all
- * accounts by the machines they are on, short enough for many of them. There the person has the rail
- * show and hide them, and has an Agent say what nobody was told yet.
+ * How much of their plans the person's accounts have used, above the rail's gear: a ring for each and
+ * no word under it, however many accounts one Agent has. The pointer brings a ring's card, with whose
+ * it is and everything that account may use; a press opens the list of all accounts by the machines
+ * they are on, short enough for many of them. There the person has the rail show and hide them, and
+ * has an Agent say what nobody was told yet.
  */
 export function RailLimits({ machineMarks, view }: RailLimitsProps): React.ReactNode {
 	const { choice, limits, onChoose, onOpenUsage } = view;
@@ -111,43 +105,26 @@ export function RailLimits({ machineMarks, view }: RailLimitsProps): React.React
 				data-slot='workbench-rail-limits'
 				role='group'
 			>
-				{shown.map((account) => {
-					const [mark, name] = [markOf(account.machine), accountName(account, shown)];
-					return (
-						<PopoverTrigger
-							key={account.keys[0]}
-							render={
-								<button
-									aria-label={limitsInWords(intl, account, mark?.name)}
-									className={styles['tile']}
-									data-limits-account={account.keys[0]}
-									type='button'
-								/>
-							}
-						>
-							<LimitRing now={now} windows={account.parts[0]?.windows ?? []}>
-								<AgentProviderIcon
-									agents={[account.agent]}
-									gradientPrefix={`${gradientPrefix}-${account.agent}`}
-								/>
-							</LimitRing>
-							{name === '' && mark === undefined ? null : (
-								<span className={styles['name']}>
-									{name === '' && mark !== undefined ? (
-										<WorkbenchMachineMarkText folds mark={mark} />
-									) : (
-										<span
-											className={styles['folder']}
-											style={{ '--ob-comp-machine-color': colorOf(mark) }}
-										>
-											{name}
-										</span>
-									)}
-								</span>
-							)}
-						</PopoverTrigger>
-					);
-				})}
+				{shown.map((account) => (
+					<PopoverTrigger
+						key={account.keys[0]}
+						render={
+							<button
+								aria-label={limitsInWords(intl, account, markOf(account.machine)?.name)}
+								className={styles['tile']}
+								data-limits-account={account.keys[0]}
+								type='button'
+							/>
+						}
+					>
+						<LimitRing now={now} windows={account.parts[0]?.windows ?? []}>
+							<AgentProviderIcon
+								agents={[account.agent]}
+								gradientPrefix={`${gradientPrefix}-${account.agent}`}
+							/>
+						</LimitRing>
+					</PopoverTrigger>
+				))}
 				{shown.length > 0 ? null : (
 					<PopoverTrigger
 						render={

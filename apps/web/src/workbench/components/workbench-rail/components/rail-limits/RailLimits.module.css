@@ -22,7 +22,6 @@
 	display: flex;
 	width: var(--ob-ref-size-control-lg);
 	flex: none;
-	flex-direction: column;
 	align-items: center;
 	padding: 0;
 	border: none;
@@ -47,26 +46,6 @@
 .tile:focus-visible {
 	outline: none;
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-/* What tells several accounts of one Agent apart, and one on another machine. */
-.name {
-	display: flex;
-	box-sizing: border-box;
-	width: 100%;
-	align-items: center;
-	justify-content: center;
-	padding: 0 var(--ob-ref-space-0-5) var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.folder {
-	overflow: hidden;
-	min-width: 0;
-	color: var(--ob-comp-machine-color);
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .door:focus-visible {
