@@ -246,7 +246,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, ワークツリー, フォルダー, ディレクトリ, パス, 規則',
 	'terminal.settings.page.worktrees.path.description':
-		'リポジトリ フォルダーの名前には{repo}、ブランチには{branch}を使用します。相対パスはリポジトリのフォルダーを基準とし、~はホーム フォルダーを表します。',
+		'{repo}はリポジトリ フォルダーの名前、{branch}はブランチです。相対パスはこのフォルダーが基準です。',
 	'terminal.settings.page.worktrees.path.example': '例: {repository}のブランチ{branch}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'このコンピューター上のリポジトリでは、この場所を使用できません。',
@@ -261,7 +261,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, branch, tag, commit, HEAD, ワークツリー, ブランチ, タグ, コミット, 開始点, ベース',
 	'terminal.settings.page.worktrees.base.description':
-		'「ベース」が空欄のときに新しいワークツリーを開始する位置です（mainやorigin/mainなど）。これがないリポジトリではHEADを使用します。',
+		'「ベース」が空欄のときの開始位置です（origin/mainなど）。ないリポジトリではHEADを使用します。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'1024バイト以内の有効なブランチ、タグ、またはコミットを使用してください。',
 	'terminal.settings.page.groups.worktreeRepositories': 'リポジトリ',
@@ -281,7 +281,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'フォルダーの完全なパスを入力するか、~で始めてください。',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'「ベース」が空欄のときに新しいワークツリーを開始する位置です。リポジトリにこれがないと、作成は失敗します。',
+		'「ベース」が空欄のときの開始位置です。リポジトリにないと、作成は失敗します。',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'セットアップ コマンド',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'1行に1つ入力します。新しいワークツリーごとに、専用のタブで順に実行されます。チェックアウトするブランチも含め、信頼できるコードにのみ使用してください。',
@@ -338,7 +338,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.aliases':
 		'自動更新, 自動アップデート, アップグレード, automatic updates, upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'ダウンロードしたバージョンは、次にOrchbeeを起動したとき、または「更新」をクリックしたときにインストールされます。オフにしても、Orchbeeは新しいバージョンを確認し、「設定」にドットを付けて知らせます。',
+		'次のOrchbeeの起動時か、「更新」をクリックしたときにインストールします。オフでも新しいバージョンを確認し、設定にドットを付けます。',
 	'terminal.settings.page.accentColor.label': 'テーマ カラー',
 	'terminal.settings.page.accentColor.aliases':
 		'アクセント カラー, メイン カラー, 強調色, accent color, primary color, highlight color',
@@ -368,7 +368,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.font.label': 'フォント',
 	'terminal.settings.page.font.aliases': '書体, フォント ファミリ, typeface, font family',
 	'terminal.settings.page.font.description':
-		'ターミナルのテキストのフォントです。フォントがない場合は別のフォントで代用されます。',
+		'ターミナルのフォントです。ない場合は別のフォントを使います。',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono（組み込み）',
 	'terminal.settings.page.font.search': 'フォントを検索または入力',
 	'terminal.settings.page.font.browse': 'フォントの参照',

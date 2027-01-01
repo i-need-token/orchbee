@@ -231,7 +231,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, 工作树, 目录, 文件夹, 路径, 规则',
 	'terminal.settings.page.worktrees.path.description':
-		'用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。',
+		'{repo} 是仓库文件夹的名称，{branch} 是分支。相对路径从仓库所在文件夹开始。',
 	'terminal.settings.page.worktrees.path.example': '示例：{repository} 的 {branch} 分支',
 	'terminal.settings.page.worktrees.path.unresolvable': '这台电脑上的仓库用不了这个位置。',
 	'terminal.settings.page.worktrees.path.invalid':
@@ -244,7 +244,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, 工作树, 分支, 标签, 提交, HEAD, 基准',
 	'terminal.settings.page.worktrees.base.description':
-		'新建工作树时起点留空，新分支就从这里开始，例如 main 或 origin/main。没有它的仓库使用 HEAD。',
+		'新建工作树时起点留空，新分支就从这里开始，例如 origin/main。没有它的仓库使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'请使用有效的分支、标签或提交，最多 1024 个字节。',
 	'terminal.settings.page.groups.worktreeRepositories': '仓库',

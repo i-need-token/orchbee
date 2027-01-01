@@ -74,7 +74,7 @@ export const frFRUsagePageMessages = {
 	'usagePage.metric.up': '↑ {change}',
 	'usagePage.note.compared':
 		'Comparé à : {time}{running, select, true { jusqu’au même moment} other {}}',
-	'usagePage.note.first': 'Le premier enregistrement date du {day}.',
+	'usagePage.note.first': 'Premier enregistrement : {day}',
 	'usagePage.note.missing':
 		'Avant le {day}, l’utilisation comptée pour {agent} peut être incomplète : il supprime ses propres enregistrements au bout d’un certain temps. Ce qu’Orchbee a compté reste.',
 	'usagePage.note.unpriced': 'Hors {models} ({amount} tokens), prix inconnu',

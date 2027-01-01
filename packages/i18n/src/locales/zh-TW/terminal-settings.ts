@@ -232,7 +232,7 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, 工作樹, 資料夾, 目錄, 路徑, 規則',
 	'terminal.settings.page.worktrees.path.description':
-		'用 {repo} 代表存放庫資料夾的名稱，用 {branch} 代表分支。相對路徑從存放庫的資料夾開始，~ 則代表你的主資料夾。',
+		'{repo} 是存放庫資料夾的名稱，{branch} 是分支。相對路徑從這個資料夾開始。',
 	'terminal.settings.page.worktrees.path.example': '範例：{repository} 的 {branch} 分支',
 	'terminal.settings.page.worktrees.path.unresolvable': '這台電腦上的存放庫無法使用此位置。',
 	'terminal.settings.page.worktrees.path.invalid':
@@ -245,7 +245,7 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, 工作樹, 分支, 標籤, 提交, HEAD, 起點, 基底',
 	'terminal.settings.page.worktrees.base.description':
-		'「基底」留空時新工作樹的起點，例如 main 或 origin/main。沒有此項目的存放庫會使用 HEAD。',
+		'「基底」留空時新工作樹的起點，例如 origin/main。沒有此項目的存放庫會使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'請使用有效的分支、標籤或提交，最多 1024 個位元組。',
 	'terminal.settings.page.groups.worktreeRepositories': '存放庫',

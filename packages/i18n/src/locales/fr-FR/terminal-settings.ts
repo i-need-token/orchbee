@@ -248,7 +248,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, arbre de travail, git, dossier, répertoire, chemin, règle, folder, directory, path',
 	'terminal.settings.page.worktrees.path.description':
-		'Utilisez {repo} pour le nom du dossier du dépôt et {branch} pour la branche. Un chemin relatif part du dossier du dépôt, et ~ de votre dossier personnel.',
+		'{repo} est le nom du dossier du dépôt, {branch} la branche. Un chemin relatif part de ce dossier.',
 	'terminal.settings.page.worktrees.path.example': 'Exemple : branche {branch} de {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'Les dépôts de cet ordinateur ne peuvent pas utiliser cet emplacement.',
@@ -263,7 +263,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, arbre de travail, git, branche, branch, étiquette, tag, commit, HEAD, point de départ, start point',
 	'terminal.settings.page.worktrees.base.description':
-		'Point de départ d’un nouvel arbre de travail lorsque Base est vide, par exemple main ou origin/main. Les dépôts qui ne l’ont pas utilisent HEAD.',
+		'Point de départ d’un arbre de travail si Base est vide, comme origin/main. À défaut, HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Utilisez une branche, une étiquette ou un commit valide de 1 024 octets au maximum.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Dépôts',
@@ -284,7 +284,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'Utilisez le chemin complet du dossier, ou commencez par ~.',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'Point de départ d’un nouvel arbre de travail lorsque Base est vide. La création échoue tant que le dépôt ne le contient pas.',
+		'Point de départ d’un arbre de travail si Base est vide. S’il manque, la création échoue.',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'Commandes d’initialisation',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'Une par ligne, exécutées dans l’ordre, dans un onglet à part, dans chaque nouvel arbre de travail. Uniquement pour du code de confiance, y compris les branches que vous extrayez.',
@@ -335,7 +335,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.confirmClose.aliases':
 		'confirmer, confirmation, fermer un onglet, fermer un panneau, confirm, close tab, close panel',
 	'terminal.settings.page.confirmClose.description':
-		'Demande confirmation quand la fermeture d’un onglet ou d’un panneau met fin à quelque chose en cours. Si l’option est désactivée, seuls les modifications non enregistrées et les espaces de travail entiers la demandent encore.',
+		'Demande confirmation si une fermeture arrête quelque chose en cours. Désactivé : seulement pour des modifications non enregistrées ou un espace de travail entier.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurer les terminaux après un redémarrage',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reprend les conversations des agents pris en charge ; les autres terminaux affichent de nouveau leur sortie récente. Conservé sur cet ordinateur ; peut contenir des secrets.',
@@ -343,7 +343,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.aliases':
 		'mises à jour automatiques, mise à niveau, automatic updates, upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'Une version téléchargée s’installe au prochain démarrage d’Orchbee, ou quand vous cliquez sur Mettre à jour. Si l’option est désactivée, Orchbee recherche toujours les nouvelles versions et marque Paramètres d’un point.',
+		'Installation au prochain démarrage d’Orchbee ou avec Mettre à jour. Désactivé, Orchbee cherche toujours les nouvelles versions et marque Paramètres d’un point.',
 	'terminal.settings.page.accentColor.label': 'Couleur du thème',
 	'terminal.settings.page.accentColor.aliases':
 		'couleur d’accentuation, couleur principale, couleur de surbrillance, accent color, primary color, highlight color',
@@ -372,8 +372,7 @@ export const frFRTerminalSettingsMessages = {
 		'Couleur d’arrière-plan du terminal pour Personnalisées.',
 	'terminal.settings.page.font.label': 'Police',
 	'terminal.settings.page.font.aliases': 'police de caractères, famille de polices, typeface, font',
-	'terminal.settings.page.font.description':
-		'Police du texte du terminal ; une autre police prend le relais lorsqu’elle est absente.',
+	'terminal.settings.page.font.description': 'Police du terminal, ou une autre si elle manque.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (intégrée)',
 	'terminal.settings.page.font.search': 'Rechercher ou saisir une police',
 	'terminal.settings.page.font.browse': 'Parcourir les polices',
@@ -465,7 +464,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.groups.webPages': 'Pages web',
 	'terminal.settings.page.agentWebPages.label': 'Autoriser les agents à utiliser les pages web',
 	'terminal.settings.page.agentWebPages.description':
-		'Si cette option est désactivée, les commandes de page envoyées depuis la ligne de commande et les connexions de débogage sont refusées, et celles en cours prennent fin. Les pages que vous utilisez vous-même dans Orchbee ne sont pas concernées.',
+		'Désactivé, les commandes de page et les connexions de débogage sont refusées et celles en cours s’arrêtent. Vos propres pages ne sont pas concernées.',
 	'terminal.settings.page.agentLaunch.group': 'Options de lancement',
 	'terminal.settings.page.agentLaunch.description':
 		'S’applique aux nouvelles conversations démarrées par Orchbee.',

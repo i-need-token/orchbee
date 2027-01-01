@@ -239,7 +239,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, folder, directory, path, rule',
 	'terminal.settings.page.worktrees.path.description':
-		"Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
+		"{repo} is the repository folder's name, {branch} the branch. A relative path starts in that folder.",
 	'terminal.settings.page.worktrees.path.example': 'Example: branch {branch} of {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		"Repositories on this computer can't use this location.",
@@ -254,7 +254,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, branch, tag, commit, HEAD, start point, starting point',
 	'terminal.settings.page.worktrees.base.description':
-		'Where a new worktree starts when Base is blank, such as main or origin/main. Repositories without it use HEAD.',
+		'Where a new worktree starts when Base is blank, such as origin/main. Repositories without it use HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Use a valid branch, tag or commit of up to 1024 bytes.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Repositories',

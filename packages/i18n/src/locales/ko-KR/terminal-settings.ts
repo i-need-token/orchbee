@@ -242,7 +242,7 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, 작업 트리, 폴더, 디렉터리, 경로, 규칙',
 	'terminal.settings.page.worktrees.path.description':
-		'{repo}는 리포지토리 폴더의 이름, {branch}는 분기를 나타냅니다. 상대 경로는 리포지토리 폴더에서, ~는 홈 폴더에서 시작합니다.',
+		'{repo}는 리포지토리 폴더 이름, {branch}는 분기입니다. 상대 경로는 이 폴더에서 시작합니다.',
 	'terminal.settings.page.worktrees.path.example': '예: {repository}의 {branch} 분기',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'이 컴퓨터의 리포지토리는 이 위치를 사용할 수 없습니다.',
@@ -257,7 +257,7 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, 작업 트리, 분기, 브랜치, 태그, 커밋, HEAD, 시작 지점, 기준',
 	'terminal.settings.page.worktrees.base.description':
-		'기준을 비워 둘 때 새 작업 트리가 시작되는 지점입니다(예: main 또는 origin/main). 이 지점이 없는 리포지토리는 HEAD를 사용합니다.',
+		'기준을 비워 둘 때의 시작 지점입니다(예: origin/main). 없는 리포지토리는 HEAD를 사용합니다.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'최대 1024바이트의 유효한 분기, 태그 또는 커밋을 사용하세요.',
 	'terminal.settings.page.groups.worktreeRepositories': '리포지토리',

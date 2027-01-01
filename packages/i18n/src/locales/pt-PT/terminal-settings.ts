@@ -248,7 +248,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, árvore de trabalho, git, pasta, diretório, caminho, regra, folder, directory, path',
 	'terminal.settings.page.worktrees.path.description':
-		'Utilize {repo} para o nome da pasta do repositório e {branch} para o ramo. Um caminho relativo começa na pasta do repositório e ~ na sua pasta pessoal.',
+		'{repo} é o nome da pasta do repositório e {branch}, o ramo. Os caminhos relativos partem dela.',
 	'terminal.settings.page.worktrees.path.example': 'Exemplo: ramo {branch} de {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'Os repositórios neste computador não podem usar esta localização.',
@@ -263,7 +263,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, árvore de trabalho, git, ramo, branch, etiqueta, tag, commit, HEAD, ponto de partida, start point, starting point',
 	'terminal.settings.page.worktrees.base.description':
-		'Onde começa uma nova árvore de trabalho quando a Base está em branco, como main ou origin/main. Os repositórios sem esta definição usam HEAD.',
+		'Início de uma nova árvore de trabalho com a Base em branco, como origin/main. Sem ela, HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Utilize um ramo, uma etiqueta ou um commit válido com até 1024 bytes.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Repositórios',
@@ -283,7 +283,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'Utilize o caminho completo da pasta ou comece por ~.',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'Onde começa uma nova árvore de trabalho quando a Base está em branco. A criação falha enquanto o repositório não a tiver.',
+		'Início de uma nova árvore de trabalho com a Base em branco. Sem ela, a criação falha.',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'Comandos de preparação',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'Um por linha, executados por ordem num separador próprio em cada nova árvore de trabalho. Apenas para código em que confia, incluindo os ramos de que faz checkout.',
@@ -332,7 +332,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.confirmClose.aliases':
 		'confirmar, confirmação, fechar separador, fechar painel, confirm, close tab, close panel',
 	'terminal.settings.page.confirmClose.description':
-		'Pergunta primeiro quando fechar um separador ou painel termina algo em execução. Com a opção desativada, só as alterações não guardadas e os espaços de trabalho inteiros ainda pedem confirmação.',
+		'Pergunta quando fechar um separador ou painel termina algo em execução. Se desativado, só pergunta por alterações não guardadas e espaços de trabalho inteiros.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminais após reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Retoma as conversas dos agentes suportados; os outros terminais voltam a mostrar a saída recente. Guardado neste computador; pode incluir segredos.',
@@ -340,7 +340,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.aliases':
 		'atualizações automáticas, atualizar, upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'Uma versão transferida é instalada no próximo arranque do Orchbee ou ao clicar em Atualizar. Com a opção desativada, o Orchbee continua a procurar novas versões e assinala as Definições com um ponto.',
+		'Instala no próximo arranque do Orchbee ou ao clicar em Atualizar. Desativado, o Orchbee continua a procurar versões e assinala Definições com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases':
 		'cor de destaque, cor principal, cor de realce, accent color',
@@ -369,8 +369,7 @@ export const ptPTTerminalSettingsMessages = {
 		'Cor do fundo do terminal quando escolhe Personalizadas.',
 	'terminal.settings.page.font.label': 'Tipo de letra',
 	'terminal.settings.page.font.aliases': 'fonte, família de tipos de letra, typeface, font family',
-	'terminal.settings.page.font.description':
-		'Tipo de letra do texto do terminal; se não estiver disponível, é usado outro tipo de letra.',
+	'terminal.settings.page.font.description': 'Tipo de letra do terminal, ou outro se faltar.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (incorporado)',
 	'terminal.settings.page.font.search': 'Pesquisar ou escrever um tipo de letra',
 	'terminal.settings.page.font.browse': 'Procurar tipos de letra',
@@ -463,7 +462,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.groups.webPages': 'Páginas Web',
 	'terminal.settings.page.agentWebPages.label': 'Permitir que os agentes usem páginas Web',
 	'terminal.settings.page.agentWebPages.description':
-		'Quando desativado, os comandos de páginas enviados pela linha de comandos e as ligações de depuração são recusados, e os que estão em curso terminam. As páginas que utiliza no Orchbee não são afetadas.',
+		'Desativado, recusa comandos de páginas da linha de comandos e ligações de depuração, e termina os atuais. As páginas que utiliza não são afetadas.',
 	'terminal.settings.page.agentLaunch.group': 'Opções de início',
 	'terminal.settings.page.agentLaunch.description':
 		'Aplica-se a novas conversas iniciadas pelo Orchbee.',

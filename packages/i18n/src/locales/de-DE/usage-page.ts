@@ -74,7 +74,7 @@ export const deDEUsagePageMessages = {
 	'usagePage.metric.up': '↑ {change}',
 	'usagePage.note.compared':
 		'Gegenüber {time}{running, select, true { bis zur gleichen Uhrzeit} other {}}',
-	'usagePage.note.first': 'Die erste Aufzeichnung ist vom {day}.',
+	'usagePage.note.first': 'Am {day} beginnen die Aufzeichnungen.',
 	'usagePage.note.missing':
 		'Vor dem {day} fehlt womöglich ein Teil der Nutzung von {agent}: Der Agent löscht seine Aufzeichnungen nach einer Weile. Was Orchbee gezählt hat, bleibt erhalten.',
 	'usagePage.note.unpriced': 'Ohne {models} ({amount} Tokens), Preis unbekannt',

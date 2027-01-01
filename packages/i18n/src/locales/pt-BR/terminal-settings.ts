@@ -247,7 +247,7 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, árvore de trabalho, git, pasta, diretório, caminho, regra, folder, directory, path, rule',
 	'terminal.settings.page.worktrees.path.description':
-		'Use {repo} para o nome da pasta do repositório e {branch} para o branch. Um caminho relativo começa na pasta do repositório, e ~ na sua pasta pessoal.',
+		'{repo} é o nome da pasta do repositório e {branch}, o branch. Caminhos relativos partem dela.',
 	'terminal.settings.page.worktrees.path.example': 'Exemplo: branch {branch} de {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'Os repositórios deste computador não podem usar este local.',
@@ -262,7 +262,7 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, árvore de trabalho, git, branch, tag, commit, HEAD, ponto de partida, start point, starting point',
 	'terminal.settings.page.worktrees.base.description':
-		'Onde uma nova árvore de trabalho começa quando Base está em branco, como main ou origin/main. Os repositórios sem ela usam HEAD.',
+		'Início de uma nova árvore de trabalho se Base está em branco, como origin/main. Sem ela, HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Use um branch, tag ou commit válido de até 1024 bytes.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Repositórios',
@@ -282,7 +282,7 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'Use o caminho completo da pasta ou comece com ~.',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'Onde uma nova árvore de trabalho começa quando Base está em branco. A criação falha enquanto o repositório não tiver essa base.',
+		'Início de uma nova árvore de trabalho se Base está em branco. Sem ela, a criação falha.',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'Comandos de preparação',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'Um por linha, executados em ordem em uma aba própria em cada nova árvore de trabalho. Use só com código em que você confia, inclusive o dos branches em que faz checkout.',
@@ -340,7 +340,7 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.label': 'Baixar atualizações automaticamente',
 	'terminal.settings.page.automaticDownload.aliases': 'atualizações automáticas, upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'Uma versão baixada é instalada na próxima vez que o Orchbee iniciar ou quando você clicar em Atualizar. Quando desativado, o Orchbee continua procurando novas versões e marca Configurações com um ponto.',
+		'Instala na próxima vez que o Orchbee iniciar ou ao clicar em Atualizar. Desativado, o Orchbee ainda procura versões e marca Configurações com um ponto.',
 	'terminal.settings.page.accentColor.label': 'Cor do tema',
 	'terminal.settings.page.accentColor.aliases': 'cor de destaque, cor primária, cor de realce',
 	'terminal.settings.page.accentColor.custom': 'Cor personalizada',
@@ -367,8 +367,7 @@ export const ptBRTerminalSettingsMessages = {
 		'Cor de fundo do terminal para Personalizado.',
 	'terminal.settings.page.font.label': 'Fonte',
 	'terminal.settings.page.font.aliases': 'tipo de letra, família de fontes, typeface, font family',
-	'terminal.settings.page.font.description':
-		'Fonte do texto do terminal; outra fonte é usada quando ela não estiver disponível.',
+	'terminal.settings.page.font.description': 'Fonte do terminal; se faltar, outra é usada.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (integrada)',
 	'terminal.settings.page.font.search': 'Pesquise ou digite uma fonte',
 	'terminal.settings.page.font.browse': 'Procurar fontes',
@@ -461,7 +460,7 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.groups.webPages': 'Páginas web',
 	'terminal.settings.page.agentWebPages.label': 'Permitir que agentes usem páginas web',
 	'terminal.settings.page.agentWebPages.description':
-		'Quando desativado, os comandos de página da linha de comando e as conexões de depuração são recusados, e os que estão em andamento são encerrados. As páginas que você mesmo usa no Orchbee não são afetadas.',
+		'Desativado, recusa comandos de página da linha de comando e conexões de depuração, e encerra os atuais. As páginas que você usa não são afetadas.',
 	'terminal.settings.page.agentLaunch.group': 'Opções de inicialização',
 	'terminal.settings.page.agentLaunch.description':
 		'Aplica-se às novas conversas iniciadas pelo Orchbee.',

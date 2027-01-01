@@ -247,7 +247,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, árbol de trabajo, carpeta, directorio, ruta, regla, folder, directory, path',
 	'terminal.settings.page.worktrees.path.description':
-		'Usa {repo} para el nombre de la carpeta del repositorio y {branch} para la rama. Una ruta relativa empieza en la carpeta del repositorio, y ~ en tu carpeta personal.',
+		'{repo} es la carpeta del repositorio y {branch}, la rama. Las rutas relativas parten de ella.',
 	'terminal.settings.page.worktrees.path.example': 'Ejemplo: rama {branch} de {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'Los repositorios de este equipo no pueden usar esta ubicación.',
@@ -262,7 +262,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, árbol de trabajo, rama, etiqueta, confirmación, HEAD, punto de partida, branch, tag, commit, start point',
 	'terminal.settings.page.worktrees.base.description':
-		'Dónde empieza un árbol de trabajo nuevo cuando Base está en blanco, como main u origin/main. Los repositorios que no la tienen usan HEAD.',
+		'Inicio de un árbol de trabajo nuevo si Base está en blanco, como origin/main. Sin ella, HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Usa una rama, etiqueta o confirmación válida de hasta 1024 bytes.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Repositorios',
@@ -283,7 +283,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'Usa la ruta completa de la carpeta o empieza con ~.',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'Dónde empieza un árbol de trabajo nuevo cuando Base está en blanco. La creación falla mientras el repositorio no la tenga.',
+		'Inicio de un árbol de trabajo nuevo si Base está en blanco. Sin ella, la creación falla.',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'Comandos de preparación',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'Uno por línea, se ejecutan en orden en una pestaña propia en cada árbol de trabajo nuevo. Solo para código en el que confíes, incluidas las ramas que desprotejas.',
@@ -334,7 +334,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.confirmClose.aliases':
 		'confirmar, confirmación, cerrar pestaña, cerrar panel, confirm, confirmation, close tab, close panel',
 	'terminal.settings.page.confirmClose.description':
-		'Pregunta primero si al cerrar una pestaña o un panel se va a terminar algo en ejecución. Si se desactiva, solo se sigue preguntando por cambios sin guardar y al cerrar espacios de trabajo enteros.',
+		'Pregunta si cerrar una pestaña o un panel termina algo en ejecución. Si se desactiva, solo pregunta por cambios sin guardar y espacios de trabajo enteros.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminales tras reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reanuda las conversaciones de los agentes compatibles; los demás terminales vuelven a mostrar su salida reciente. Se guarda en este equipo y puede incluir secretos.',
@@ -342,7 +342,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.aliases':
 		'actualizaciones automáticas, actualizar, automatic updates, upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'Una versión descargada se instala la próxima vez que se inicie Orchbee o cuando pulses Actualizar. Si lo desactivas, Orchbee sigue buscando versiones nuevas y marca Configuración con un punto.',
+		'Se instala al volver a iniciar Orchbee o al pulsar Actualizar. Si se desactiva, Orchbee sigue buscando versiones y marca Configuración con un punto.',
 	'terminal.settings.page.accentColor.label': 'Color del tema',
 	'terminal.settings.page.accentColor.aliases':
 		'color de énfasis, color principal, color de resaltado, accent color, primary color, highlight color',
@@ -373,8 +373,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.font.label': 'Fuente',
 	'terminal.settings.page.font.aliases':
 		'tipografía, tipo de letra, familia de fuentes, typeface, font family',
-	'terminal.settings.page.font.description':
-		'Fuente del texto del terminal; si falta, otra fuente la sustituye.',
+	'terminal.settings.page.font.description': 'Fuente del terminal; si falta, otra la sustituye.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (integrada)',
 	'terminal.settings.page.font.search': 'Busca o escribe una fuente',
 	'terminal.settings.page.font.browse': 'Examinar fuentes',
@@ -468,7 +467,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.groups.webPages': 'Páginas web',
 	'terminal.settings.page.agentWebPages.label': 'Permitir que los agentes usen páginas web',
 	'terminal.settings.page.agentWebPages.description':
-		'Si se desactiva, se rechazan los comandos de página de la línea de comandos y las conexiones de depuración, y los que estén en curso finalizan. Las páginas que uses tú en Orchbee no se ven afectadas.',
+		'Si se desactiva, se rechazan los comandos de página y las conexiones de depuración, y terminan los que estén en curso. Las páginas que uses tú no cambian.',
 	'terminal.settings.page.agentLaunch.group': 'Opciones de inicio',
 	'terminal.settings.page.agentLaunch.description':
 		'Se aplica a las conversaciones nuevas que inicia Orchbee.',

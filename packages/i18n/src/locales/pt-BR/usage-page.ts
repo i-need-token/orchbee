@@ -73,7 +73,7 @@ export const ptBRUsagePageMessages = {
 	'usagePage.metric.up': '↑ {change}',
 	'usagePage.note.compared':
 		'Em relação a {time}{running, select, true { até o mesmo horário} other {}}',
-	'usagePage.note.first': 'O primeiro registro é de {day}.',
+	'usagePage.note.first': 'Primeiro registro: {day}',
 	'usagePage.note.missing':
 		'Antes de {day}, pode faltar parte do uso de {agent}: ele apaga os próprios registros depois de um tempo. O que o Orchbee já contou permanece.',
 	'usagePage.note.unpriced': 'Sem {models} ({amount} tokens), preço desconhecido',

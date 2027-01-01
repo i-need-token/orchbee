@@ -248,7 +248,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.path.aliases':
 		'worktrees.path, worktrees.directory, worktree, git, Ordner, folder, Verzeichnis, directory, Pfad, path, Regel, rule',
 	'terminal.settings.page.worktrees.path.description':
-		'Verwenden Sie {repo} für den Namen des Repository-Ordners und {branch} für den Branch. Ein relativer Pfad beginnt im Ordner des Repositorys, ~ in Ihrem Benutzerordner.',
+		'{repo} ist der Ordnername des Repositorys, {branch} der Branch. Relative Pfade beginnen dort.',
 	'terminal.settings.page.worktrees.path.example': 'Beispiel: Branch {branch} von {repository}',
 	'terminal.settings.page.worktrees.path.unresolvable':
 		'Repositorys auf diesem Computer können diesen Speicherort nicht verwenden.',
@@ -263,7 +263,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.base.aliases':
 		'worktrees.base, worktree, git, Branch, branch, Tag, tag, Commit, commit, HEAD, Startpunkt, start point, starting point',
 	'terminal.settings.page.worktrees.base.description':
-		'Wo ein neuer Worktree beginnt, wenn „Basis“ leer ist, etwa main oder origin/main. Repositorys ohne diesen Verweis verwenden HEAD.',
+		'Start neuer Worktrees, wenn „Basis“ leer ist, etwa origin/main. Ohne diesen Verweis gilt HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Verwenden Sie einen gültigen Branch, Tag oder Commit mit höchstens 1024 Byte.',
 	'terminal.settings.page.groups.worktreeRepositories': 'Repositorys',
@@ -283,7 +283,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.worktrees.repositories.folder.invalid':
 		'Geben Sie den vollständigen Pfad des Ordners an oder beginnen Sie mit ~.',
 	'terminal.settings.page.worktrees.repositories.base.description':
-		'Wo ein neuer Worktree beginnt, wenn „Basis“ leer ist. Das Erstellen schlägt fehl, solange das Repository diesen Verweis nicht hat.',
+		'Start neuer Worktrees, wenn „Basis“ leer ist. Ohne diesen Verweis schlägt das Erstellen fehl.',
 	'terminal.settings.page.worktrees.repositories.commands.label': 'Einrichtungsbefehle',
 	'terminal.settings.page.worktrees.repositories.commands.description':
 		'Einer pro Zeile, der Reihe nach in einem eigenen Tab jedes neuen Worktrees ausgeführt. Nur für Code, dem Sie vertrauen, einschließlich der Branches, die Sie auschecken.',
@@ -334,7 +334,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.confirmClose.aliases':
 		'bestätigen, Bestätigung, confirm, confirmation, Tab schließen, close tab, Panel schließen, close panel',
 	'terminal.settings.page.confirmClose.description':
-		'Fragt zuerst nach, wenn das Schließen eines Tabs oder Panels etwas Laufendes beendet. Wenn deaktiviert, wird nur noch bei nicht gespeicherten Änderungen und ganzen Arbeitsbereichen gefragt.',
+		'Fragt nach, wenn das Schließen eines Tabs oder Panels etwas Laufendes beendet. Wenn aus, nur noch bei ungespeicherten Änderungen und ganzen Arbeitsbereichen.',
 	'terminal.settings.page.restoreTerminals.label': 'Terminals nach Neustart wiederherstellen',
 	'terminal.settings.page.restoreTerminals.description':
 		'Setzt unterstützte Agent-Unterhaltungen fort; andere Terminals zeigen ihre letzte Ausgabe erneut an. Wird auf diesem Computer gespeichert und kann Geheimnisse enthalten.',
@@ -342,7 +342,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.automaticDownload.aliases':
 		'automatische Updates, Aktualisierung, Upgrade',
 	'terminal.settings.page.automaticDownload.installs':
-		'Eine heruntergeladene Version wird beim nächsten Start von Orchbee installiert oder wenn Sie auf „Aktualisieren“ klicken. Ist die Option aus, sucht Orchbee trotzdem nach neuen Versionen und markiert die Einstellungen mit einem Punkt.',
+		'Installiert wird beim nächsten Start von Orchbee oder mit „Aktualisieren“. Wenn aus, sucht Orchbee weiter nach Versionen und markiert die Einstellungen mit einem Punkt.',
 	'terminal.settings.page.accentColor.label': 'Designfarbe',
 	'terminal.settings.page.accentColor.aliases': 'Akzentfarbe, Primärfarbe, Hervorhebungsfarbe',
 	'terminal.settings.page.accentColor.custom': 'Eigene Farbe',
@@ -369,8 +369,7 @@ export const deDETerminalSettingsMessages = {
 		'Hintergrundfarbe im Terminal für „Benutzerdefiniert“.',
 	'terminal.settings.page.font.label': 'Schriftart',
 	'terminal.settings.page.font.aliases': 'Schrift, Schriftfamilie, typeface, font family',
-	'terminal.settings.page.font.description':
-		'Schriftart für Terminaltext; fehlt sie, springt eine andere Schriftart ein.',
+	'terminal.settings.page.font.description': 'Schrift im Terminal; fehlt sie, gilt eine andere.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (integriert)',
 	'terminal.settings.page.font.search': 'Schriftart suchen oder eingeben',
 	'terminal.settings.page.font.browse': 'Schriftarten durchsuchen',
@@ -463,7 +462,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.groups.webPages': 'Webseiten',
 	'terminal.settings.page.agentWebPages.label': 'Agenten die Nutzung von Webseiten erlauben',
 	'terminal.settings.page.agentWebPages.description':
-		'Wenn deaktiviert, werden Seitenbefehle aus der Befehlszeile und Debugverbindungen abgelehnt, und laufende werden beendet. Seiten, die Sie selbst in Orchbee verwenden, sind nicht betroffen.',
+		'Wenn aus, werden Seitenbefehle der Befehlszeile und Debugverbindungen abgelehnt und laufende beendet. Ihre eigenen Seiten in Orchbee sind nicht betroffen.',
 	'terminal.settings.page.agentLaunch.group': 'Startoptionen',
 	'terminal.settings.page.agentLaunch.description':
 		'Gilt für neue Unterhaltungen, die Orchbee startet.',
