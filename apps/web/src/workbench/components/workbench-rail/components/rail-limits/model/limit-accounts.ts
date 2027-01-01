@@ -24,6 +24,8 @@ export interface LimitAccount extends Omit<AccountLine, 'parts'> {
 	 * Empty where nobody was told.
 	 */
 	readonly parts: readonly LimitPart[];
+	/** Its place among all of them by itself, whatever order the person gives them. */
+	readonly place: number;
 }
 
 /** What has a ring in the rail. */
@@ -97,17 +99,20 @@ export function limitAccounts(
 		const own = machines.find((each) => each.machine === machine)?.report.accounts ?? [];
 		return own.findIndex((account) => keys.includes(accountKey(machine, account)));
 	};
-	const machineOf = ({ machine }: AccountLine): number => {
+	const machineOf = ({ machine }: Pick<AccountLine, 'machine'>): number => {
 		const place = machineOrder.indexOf(machine);
 		return place < 0 ? machineOrder.length : place;
 	};
-	const known = lines.sort((left, right) => placeOf(left) - placeOf(right));
-	return [...inOrder(known, order, placeOfOthers(order))]
-		.sort((left, right) => machineOf(left) - machineOf(right))
-		.map(({ parts, ...line }) => ({
+	const known = lines
+		.sort((left, right) => machineOf(left) - machineOf(right) || placeOf(left) - placeOf(right))
+		.map(({ parts, ...line }, place) => ({
 			...line,
 			parts: parts.map((part) => ({ models: part.models, windows: knownWindows(part) })),
+			place,
 		}));
+	return [...inOrder(known, order, placeOfOthers(order))].sort(
+		(left, right) => machineOf(left) - machineOf(right),
+	);
 }
 
 /**
@@ -126,7 +131,8 @@ export function ringHalf(
 /**
  * The accounts that have a ring of their own in the rail: those a person chose, and beside them the
  * ones used last that they said nothing about, until there are enough. Which were used last counts in
- * whole days, so that accounts in use at the same time do not take turns in the rail.
+ * whole days, so that accounts in use at the same time do not take turns in the rail. The order a
+ * person gives them does not count, so that no ring goes by being moved.
  */
 export function shownLimitAccounts(
 	accounts: readonly LimitAccount[],
@@ -140,7 +146,7 @@ export function shownLimitAccounts(
 	const chosen = allowed.filter((account) => named(account, shown));
 	const open = allowed
 		.filter((account) => !isUntold(account) && !named(account, shown))
-		.sort((left, right) => daysSince(left) - daysSince(right))
+		.sort((left, right) => daysSince(left) - daysSince(right) || left.place - right.place)
 		.slice(0, Math.max(0, FIRST_SHOWN - chosen.length));
 	return accounts.filter((account) => chosen.includes(account) || open.includes(account));
 }
@@ -215,13 +221,20 @@ export function chooseUntoldRing(choice: WorkbenchShownLimits): WorkbenchShownLi
 	};
 }
 
+/** Where the one that goes by `key` stands in `list`; -1 for nowhere. */
+function placeIn(list: readonly Pick<RailLimit, 'keys'>[], key: string | null | undefined): number {
+	return list.findIndex(({ keys }) => key !== null && key !== undefined && keys.includes(key));
+}
+
 /**
- * What a person chooses by moving the ring that goes by `moved` before the one that goes by `before`, or
- * to the end for null. All others keep their order, also those the rail does not show now.
+ * What a person chooses by moving the one of the `rings` that goes by `moved` before the one that goes
+ * by `before`, or to the end for null. All others keep their order, also the accounts without a ring:
+ * it passes none of those that stand below the ring it comes to stand under.
  */
 export function moveRailLimit(
 	accounts: readonly LimitAccount[],
 	choice: WorkbenchShownLimits,
+	rings: readonly RailLimit[],
 	moved: string,
 	before: string | null,
 ): WorkbenchShownLimits {
@@ -230,11 +243,16 @@ export function moveRailLimit(
 	// A machine that is away may come back with its accounts.
 	const away = choice.order.filter((key) => !here.has(key)).map((key) => ({ keys: [key] }));
 	const all = inOrder([...known, ...away], choice.order, placeOfOthers(choice.order));
-	const own = all.find(({ keys }) => keys.includes(moved));
+	const own = all[placeIn(all, moved)];
 	if (own === undefined) return choice;
 	const others = all.filter((each) => each !== own);
-	const next = others.findIndex(({ keys }) => before !== null && keys.includes(before));
-	const place = next < 0 ? others.length : next;
+	const still = rings.filter(({ keys }) => !keys.includes(moved));
+	const next = placeIn(still, before);
+	const above = still[(next < 0 ? still.length : next) - 1];
+	const place =
+		above === undefined
+			? Math.max(0, placeIn(others, still[0]?.keys[0]))
+			: placeIn(others, above.keys[0]) + 1;
 	return {
 		...choice,
 		order: [...others.slice(0, place), own, ...others.slice(place)].flatMap(({ keys }) => keys),

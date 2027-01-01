@@ -166,7 +166,7 @@ export function RailLimits({
 				keys={rings.flatMap(({ keys: [key = ''] }) => key)}
 				label={quota}
 				reorderModifier={reorderModifier}
-				onMove={(key, before) => onChoose(moveRailLimit(accounts, choice, key, before))}
+				onMove={(key, before) => onChoose(moveRailLimit(accounts, choice, rings, key, before))}
 			>
 				{rings.map(({ account, keys: [key] }) => (
 					<PopoverTrigger
