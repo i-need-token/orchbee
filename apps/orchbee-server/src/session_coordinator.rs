@@ -103,6 +103,8 @@ pub(crate) struct SessionCoordinator {
     /// carried from the Server this one replaced.
     carried_recognitions: process_observation::CarriedRecognitions,
     followed_directories: directory_label::FollowedDirectories,
+    /// The folders terminals reopened on a remote node are still to be in.
+    awaited_folders: node_reopen::AwaitedFolders,
     terminal_observations: semantic_events::Observations,
     /// The one Agent cell, shared by managed names and resume capture.
     agents: Option<std::sync::Weak<crate::agent_service::AgentService>>,
@@ -142,6 +144,7 @@ impl SessionCoordinator {
             watch_started: None,
             carried_recognitions: process_observation::CarriedRecognitions::new(),
             followed_directories: directory_label::FollowedDirectories::new(),
+            awaited_folders: node_reopen::AwaitedFolders::new(),
             terminal_observations: semantic_events::Observations::new(),
             agents: None,
             agent_catalogs: None,

@@ -195,6 +195,8 @@ During normal operation the existing process sampler caches only its already obs
 [terminal output replay](#terminal-output-replay), when it is on, reads recent output before a
 save.
 
+A terminal on a remote node keeps the last directory the sampler cached, also while its machine cannot be reached, else the one its creation named: no save, the clean stop's included, samples a node afresh. One started elsewhere because its machine could not tell whether it still has the directory keeps that directory until it leaves the one it started in. The path is stored as that machine spells it. The checks below that a directory still exists are this computer's; whether a node's terminal has its directory only its machine can say, when the node [starts it again](../README.md#remote-node-loss).
+
 Capture maps admitted observations to current Presentation identities. If observation is unavailable, retained restart intent remains; otherwise ordinary workspace/home defaults apply. Removed members disappear. Fresh launch prefers the retained directory, then workspace default; if that selected path no longer names a directory, restore holds the Presentation instead of launching (see [Held restore](#held-restore)). A terminal that had ended before the save launches nothing at all ([Ended terminals](#ended-terminals)). This restoration policy does not alter explicit user launch validation. The shared PowerShell prompt synchronization also runs in restored encoded-command shells, so directory changes after a provider exits can be observed.
 
 Evidence must cover exact identity/revision fences, primary/child separation, incompatible-format rejection, malformed rows, capture/reconstruct without live authority, unresolved viewer cleanup, actual Windows directory changes and a deleted saved directory. A process launch witness alone does not prove this directory lifecycle.
@@ -331,8 +333,7 @@ already ended, so a successful Retry resumes the Agent at once under the same ru
 ### Ended terminals
 
 A terminal that had ended stays ended across a restart. The Session records the validated end of
-each terminal with that binding, on whichever machine it runs, and the folder a terminal of this
-computer was launched in. `checkpoint/ended.rs` owns the optional `endedTerminals` list a save writes for each
+each terminal with that binding, on whichever machine it runs, and the folder it was launched in. `checkpoint/ended.rs` owns the optional `endedTerminals` list a save writes for each
 bound member whose terminal had ended: `presentationId`, `end` (`{"kind":"exited","code":N}`,
 `{"kind":"signaled","signal":N}`, `{"kind":"unknown"}` or `{"kind":"failed"}`) and an optional
 `output` token, which that member's `terminalDirectories` row then omits. A terminal whose directory
@@ -349,8 +350,9 @@ Restore launches nothing for such a member. `hold_ended_terminal` commits it unb
 none for the home folder, and drops its Agent reference, so no conversation resumes. The end and
 the kept output stay pending on `WorkbenchAuthority`, so each save while it is held writes the same
 row. `panel.restore-terminal` with `directory: saved` reopens it in that folder below its kept
-output; a folder that is gone answers `unavailable/directory-unavailable` and keeps the hold, and
-`directory: home` starts it in the home folder. The row leaves with the new binding; closing the
+output; a folder of this computer that is gone, or one its remote node cannot tell about, answers
+`unavailable/directory-unavailable` and keeps the hold, one that node finds gone or cannot open gives
+way to that machine's home, and `directory: home` starts it in the home folder. The row leaves with the new binding; closing the
 member is an ordinary close. The Server sends the launch failure only to a Client that negotiated
 `ended-before-restart`; any other sees an unbound member.
 
@@ -636,9 +638,9 @@ save.
   the last background save kept, at most one save period old. A node's terminal names the output
   captured from it, else the output its Presentation was restored with, and keeps naming it while
   its node no longer runs that terminal, so the node replays it where it starts the terminal again
-  ([remote node loss](../README.md#remote-node-loss)), into a fresh Presentation too. Its
-  `terminalDirectories` row is written only to name that output, with the folder it retained, else
-  its Workspace's folder on the machine.
+  ([remote node loss](../README.md#remote-node-loss)), into a fresh Presentation too. Where no
+  folder is known for it, its `terminalDirectories` row names that output with its Workspace's
+  folder on the machine.
 
 ## Layout lineage
 

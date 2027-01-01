@@ -4,18 +4,22 @@
 //! its terminal before it serves the Session, or once it serves, also after a Server that ended
 //! meanwhile, when nothing but that stop names the machine any more. A Session stop made then
 //! leaves the terminal running, and the next start ends it the same way, then starts its Tab's
-//! terminal there again, with the shell it was created with, in the Workspace's folder; nothing
-//! starts in its place while its stop waits. A Tab whose terminal ran a command is held ended
-//! instead, and starts a shell there once the person reopens it. A terminal the machine stopped for
-//! good, as a reclaim stops it, never starts there again, also after the Server starts from its
-//! checkpoint, and its Tab closes unasked. A node that answers late holds up no Close elsewhere. A
-//! viewer whose node went away before it answered holds back no observation, and neither does a
-//! node that has not answered a sample yet: this computer's terminals are read on, and the node's
-//! again once it answers. Titles are read on in the same way. A read with a time limit ends then
-//! whatever the node does, and one that decides what is typed there takes one request and no turn of
-//! the sampler. A Tab of a Workspace on this computer that names the machine starts on
-//! the node too, in the machine's home when the node lacks the Workspace's folder, and records the
-//! machine on the Tab and its terminal.
+//! terminal there again, with the shell it was created with, in the folder the terminal was last in
+//! while the machine still has it, else in the machine's home; nothing starts in its place while
+//! its stop waits. So does a terminal whose machine lost it start again while the Session runs on.
+//! Where the machine cannot tell, the terminal starts in its Workspace's folder if the machine finds
+//! that one, else in the home, and saves keep its own until it is taken elsewhere. A Tab whose
+//! terminal ran a command is held ended instead, and starts a shell there once the person reopens
+//! it, in the machine's home when the folder is gone. A terminal the machine stopped for good, as a
+//! reclaim stops it, never starts there again, also after the Server starts from its checkpoint, and
+//! its Tab closes unasked. A node that answers late holds up no Close elsewhere. A viewer whose node
+//! went away before it answered holds back no observation, and neither does a node that has not
+//! answered a sample yet: this computer's terminals are read on, and the node's again once it
+//! answers. Titles are read on in the same way. A read with a time limit ends then whatever the node
+//! does, and one that decides what is typed there takes one request and no turn of the sampler. A
+//! Tab of a Workspace on this computer that names the machine starts on the node too, in the
+//! machine's home when the node lacks the Workspace's folder, and records the machine on the Tab and
+//! its terminal.
 use super::*;
 use orchbee_capability_node_protocol::{
     MAXIMUM_READ_ROWS_BYTES, OperationId, TerminalCwdValidationOutcome,
@@ -680,15 +684,13 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
     );
     assert!(next.service.reopens_on(&machine_id(), next.held.worker_id));
     // Once the node's Worker serves, the Tab's terminal starts there again, with the shell it was
-    // created with, in the Workspace's folder on the machine.
-    let machine = orchbee_machine_protocol::MachineId::new(MACHINE).unwrap();
-    let handle = next.registry.lock().unwrap().node_handle(&machine).unwrap();
-    let reopening = {
-        let service = Arc::clone(&next.service);
-        thread::spawn(move || service.reopen_node_terminals(&machine_id(), &handle))
-    };
-    let launch = start_launch(&mut worker.peer, 6);
-    assert_eq!(reopening.join().unwrap(), 1);
+    // created with, in the Workspace's folder on the machine, where it was created.
+    let (_, launch) = reopened(
+        &next.service,
+        &next.registry,
+        &mut worker,
+        &[TerminalCwdValidationOutcome::DirectoryAvailable],
+    );
     assert_eq!(
         launch
             .launch()
@@ -710,8 +712,233 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
     next.local.end();
 }
 
+/// Has the Session start its one terminal on `MACHINE` again through the node's Worker on `wire`,
+/// which answers one of `outcomes` for each folder it is asked about: those folders and the launch.
+fn reopened(
+    service: &Arc<LocalTerminalService>,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    wire: &mut Wire,
+    outcomes: &[TerminalCwdValidationOutcome],
+) -> (
+    Vec<String>,
+    orchbee_capability_node_protocol::AuthorizedTerminalLaunch,
+) {
+    let machine = orchbee_machine_protocol::MachineId::new(MACHINE).unwrap();
+    let handle = registry.lock().unwrap().node_handle(&machine).unwrap();
+    let reopening = {
+        let service = Arc::clone(service);
+        thread::spawn(move || service.reopen_node_terminals(&machine_id(), &handle))
+    };
+    let mut asked = Vec::new();
+    for &outcome in outcomes {
+        let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
+            read_message(&mut wire.peer).unwrap()
+        else {
+            panic!("only the machine can say whether it still has the folder")
+        };
+        asked.push(request.cwd.as_str().to_owned());
+        let answer = TerminalCwdValidationResult { request, outcome };
+        write_message(
+            &mut wire.peer,
+            &CapabilityNodeMessage::TerminalCwdValidationResult(answer),
+        )
+        .unwrap();
+    }
+    let launch = start_launch(&mut wire.peer, 6);
+    assert_eq!(reopening.join().unwrap(), 1);
+    (asked, launch)
+}
+
+/// Commits a sample of the Session's one terminal that finds it in `folder`.
+fn found_in(service: &LocalTerminalService, folder: &str) {
+    let mut coordinator = service.coordinator.lock().unwrap();
+    let target = coordinator.process_observation_targets().unwrap().remove(0);
+    let now = Instant::now();
+    assert!(
+        coordinator.observe_host_screen_with_directory(
+            target.target,
+            &orchbee_terminal_protocol::TerminalProcessInfo {
+                attachment_id: orchbee_terminal_protocol::AttachmentId::from_bytes([1; 16])
+                    .unwrap(),
+                terminal_id: orchbee_terminal_protocol::TerminalId::from_bytes(
+                    target.target.identity.terminal_id().as_bytes(),
+                )
+                .unwrap(),
+                launch_kind: None,
+                root_pid: 1,
+                processes: Vec::new(),
+            },
+            None,
+            Some(orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(folder).unwrap()),
+            now,
+            now,
+        )
+    );
+}
+
+#[test]
+fn a_terminal_on_a_node_starts_again_in_the_folder_it_was_last_in_while_the_machine_has_it() {
+    use TerminalCwdValidationOutcome::{DirectoryAvailable, DirectoryMissing, WorkerUnavailable};
+    const FOLDER: &str = "/home/remote/code/pages";
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut first.peer);
+    found_in(&service, FOLDER);
+    let lost = node_placement(first.generation);
+    first.end();
+    let terminal = service.adoption_bindings(lost).unwrap()[0].terminal_id;
+    let workspace = read_snapshot(&service).navigation.directories[0]
+        .path
+        .clone();
+
+    for (outcomes, starts_in) in [
+        (&[DirectoryAvailable][..], Some(FOLDER)),
+        // The machine's home.
+        (&[DirectoryMissing], None),
+        // No answer to go by, so the terminal starts where nothing knows its own folder, but in no
+        // folder the machine cannot tell about either: a Host waits there for the disk, and no
+        // terminal of the machine starts.
+        (
+            &[WorkerUnavailable, DirectoryAvailable],
+            Some(workspace.as_str()),
+        ),
+        (&[WorkerUnavailable, WorkerUnavailable], None),
+    ] {
+        // The Session stops while no Worker serves the node, and once more before one does.
+        let once = Restarted::from(kept(&service, Some(&[])));
+        let twice = Restarted::from(kept(&once.service, Some(&[])));
+        once.local.end();
+        let mut worker =
+            ends_the_stop_before_serving(&twice.service, &twice.registry, twice.held, terminal);
+        let (asked, launch) = reopened(&twice.service, &twice.registry, &mut worker, outcomes);
+        assert_eq!(asked, [FOLDER, workspace.as_str()][..outcomes.len()]);
+        assert_eq!(launch.cwd().map(|cwd| cwd.as_str()), starts_in);
+        worker.end();
+        twice.local.end();
+    }
+
+    local.end();
+}
+
+#[test]
+fn a_terminal_its_machine_lost_starts_there_again_in_the_folder_it_was_last_in() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut first.peer);
+    found_in(&service, "/home/remote/code/pages");
+    let mut next = started_again(&service, &registry, first);
+    let (asked, _launch) = reopened(
+        &service,
+        &registry,
+        &mut next,
+        &[TerminalCwdValidationOutcome::DirectoryAvailable],
+    );
+    assert_eq!(asked, ["/home/remote/code/pages"]);
+
+    next.end();
+    local.end();
+}
+
+/// The machine of `wire` started again, so nothing of its node runs there any more; its next
+/// Worker's wire.
+fn started_again(
+    service: &LocalTerminalService,
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    wire: Wire,
+) -> Wire {
+    let lost = node_placement(wire.generation);
+    wire.end();
+    let terminal = service.adoption_bindings(lost).unwrap()[0].terminal_id;
+    service.lose_unadopted(lost, &[terminal]).unwrap();
+    node_wire(registry, true)
+}
+
+/// The folder a save names for the Session's one terminal, which its next start asks for, on either
+/// side of a Session restart.
+fn saved_folder(service: &LocalTerminalService) -> String {
+    let (checkpoint, _) = kept(service, None);
+    let checkpoint: serde_json::Value = serde_json::from_slice(&checkpoint).unwrap();
+    checkpoint["terminalDirectories"][0]["path"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Production: a machine that had just started again could not look at a folder on a network disk
+/// yet, and the first sample of the terminal it started elsewhere took that folder's place.
+#[test]
+fn a_folder_its_machine_could_not_tell_about_is_asked_for_again_until_the_terminal_is_taken_away() {
+    const FOLDER: &str = "/net/shop/pages";
+    const CANNOT_TELL: TerminalCwdValidationOutcome =
+        TerminalCwdValidationOutcome::WorkerUnavailable;
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut wire = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut wire.peer);
+    found_in(&service, FOLDER);
+
+    for (seen_in, asked_next) in [
+        (["/home/remote", "/home/remote"], FOLDER),
+        (["/home/remote", "/home/remote/new"], "/home/remote/new"),
+    ] {
+        wire = started_again(&service, &registry, wire);
+        let (asked, _launch) = reopened(&service, &registry, &mut wire, &[CANNOT_TELL; 2]);
+        assert_eq!(asked[0], FOLDER);
+        for folder in seen_in {
+            found_in(&service, folder);
+        }
+        assert_eq!(saved_folder(&service), asked_next);
+    }
+
+    // Where the Workspace's own folder is on that disk too, one look tells for both, whichever of
+    // them the terminal was in, and the terminal's is kept in the same way.
+    let workspace = read_snapshot(&service).navigation.directories[0]
+        .path
+        .clone();
+    for folder in [workspace.as_str(), &format!("{}/pages", workspace.as_str())] {
+        found_in(&service, folder);
+        wire = started_again(&service, &registry, wire);
+        let (asked, launch) = reopened(&service, &registry, &mut wire, &[CANNOT_TELL]);
+        assert_eq!(asked, [workspace.as_str()]);
+        assert_eq!(launch.cwd(), None);
+        found_in(&service, "/home/remote");
+        assert_eq!(saved_folder(&service), folder);
+    }
+
+    // A disk that stops answering once the Workspace's folder was found there: that answer no longer
+    // counts where the terminal would start.
+    let within = format!("{}/pages", workspace.as_str());
+    for (then, starts_in) in [
+        (CANNOT_TELL, None),
+        (
+            TerminalCwdValidationOutcome::DirectoryAvailable,
+            Some(workspace.as_str()),
+        ),
+    ] {
+        found_in(&service, &within);
+        wire = started_again(&service, &registry, wire);
+        let outcomes = [
+            TerminalCwdValidationOutcome::DirectoryAvailable,
+            CANNOT_TELL,
+            then,
+        ];
+        let (asked, launch) = reopened(&service, &registry, &mut wire, &outcomes);
+        assert_eq!(asked, [workspace.as_str(), &within, workspace.as_str()]);
+        assert_eq!(launch.cwd().map(|cwd| cwd.as_str()), starts_in);
+    }
+
+    wire.end();
+    local.end();
+}
+
 /// A command never runs again, and no default shell stands in for it: its Tab says that it ended,
-/// and a shell starts, on that machine, only once the person reopens it.
+/// and a shell starts, on that machine, only once the person reopens it: in the machine's home when
+/// the folder is gone, and not at all while the machine cannot tell.
 #[test]
 fn a_command_a_node_ran_is_held_ended_after_a_restart_and_reopens_as_a_shell_there() {
     use orchbee_workbench_protocol::{
@@ -746,61 +973,76 @@ fn a_command_a_node_ran_is_held_ended_after_a_restart_and_reopens_as_a_shell_the
     let terminal = service.adoption_bindings(lost).unwrap()[0].terminal_id;
     let saved = kept(&service, Some(&[]));
     local.end();
-    let next = Restarted::from(saved);
-    let mut worker =
-        ends_the_stop_before_serving(&next.service, &next.registry, next.held, terminal);
+    for (outcome, in_folder) in [
+        (TerminalCwdValidationOutcome::DirectoryAvailable, true),
+        (TerminalCwdValidationOutcome::DirectoryMissing, false),
+    ] {
+        let next = Restarted::from(saved.clone());
+        let mut worker =
+            ends_the_stop_before_serving(&next.service, &next.registry, next.held, terminal);
 
-    assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
-    let snapshot = read_snapshot(&next.service);
-    let (reopen, held) = shown(&snapshot);
-    assert_eq!(held.binding, None);
-    assert_eq!(
-        held.launch_failure.as_ref().unwrap().hold(),
-        Some(PresentationHold::EndedBeforeRestart {
-            end: PresentationTerminalEnd::Unknown,
-            directory: Some(&snapshot.navigation.directories[0].path),
-        })
-    );
+        assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
+        let snapshot = read_snapshot(&next.service);
+        let folder = &snapshot.navigation.directories[0].path;
+        let (reopen, held) = shown(&snapshot);
+        assert_eq!(held.binding, None);
+        assert_eq!(
+            held.launch_failure.as_ref().unwrap().hold(),
+            Some(PresentationHold::EndedBeforeRestart {
+                end: PresentationTerminalEnd::Unknown,
+                directory: Some(folder),
+            })
+        );
 
-    next.service
-        .configure_remote_nodes(ServingNode::new(&next.registry));
-    let reopening = {
-        let service = Arc::clone(&next.service);
-        let command = WorkbenchCommand {
-            protocol_version: ProtocolVersion,
-            request_id: id(40),
-            session_id: snapshot.session_id.clone(),
-            expected_revision: snapshot.revision,
-            action: reopen,
+        next.service
+            .configure_remote_nodes(ServingNode::new(&next.registry));
+        // The person reopens it, and the machine answers `outcome` of the folder.
+        let mut reopening = |request: u128, outcome| {
+            let service = Arc::clone(&next.service);
+            let command = WorkbenchCommand {
+                protocol_version: ProtocolVersion,
+                request_id: id(request),
+                session_id: snapshot.session_id.clone(),
+                expected_revision: snapshot.revision,
+                action: reopen.clone(),
+            };
+            let reopening = thread::spawn(move || service.execute_panel_restore(command));
+            let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
+                read_message(&mut worker.peer).unwrap()
+            else {
+                panic!("the machine checks the folder the shell starts in")
+            };
+            write_message(
+                &mut worker.peer,
+                &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
+                    request,
+                    outcome,
+                }),
+            )
+            .unwrap();
+            reopening
         };
-        thread::spawn(move || service.execute_panel_restore(command))
-    };
-    let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
-        read_message(&mut worker.peer).unwrap()
-    else {
-        panic!("the machine checks the folder the shell starts in")
-    };
-    write_message(
-        &mut worker.peer,
-        &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
-            request,
-            outcome: TerminalCwdValidationOutcome::DirectoryAvailable,
-        }),
-    )
-    .unwrap();
-    let launch = start_launch(&mut worker.peer, 6);
-    assert!(reopening.join().unwrap().is_ok());
-    assert_eq!(launch.launch(), None);
-    assert_eq!(
-        launch.cwd().map(|cwd| cwd.as_str()),
-        Some(snapshot.navigation.directories[0].path.as_str())
-    );
-    let reopened = read_snapshot(&next.service);
-    let (_, shell) = shown(&reopened);
-    assert!(shell.binding.is_some() && shell.launch_failure.is_none());
+        let cannot_tell = reopening(40, TerminalCwdValidationOutcome::WorkerUnavailable);
+        assert!(matches!(
+            cannot_tell.join().unwrap().unwrap().outcome,
+            WorkbenchCommandOutcome::Unavailable { .. }
+        ));
+        assert_eq!(read_snapshot(&next.service), snapshot);
+        let told = reopening(41, outcome);
+        let launch = start_launch(&mut worker.peer, 6);
+        assert!(told.join().unwrap().is_ok());
+        assert_eq!(launch.launch(), None);
+        assert_eq!(
+            launch.cwd().map(|cwd| cwd.as_str()),
+            in_folder.then_some(folder.as_str())
+        );
+        let reopened = read_snapshot(&next.service);
+        let (_, shell) = shown(&reopened);
+        assert!(shell.binding.is_some() && shell.launch_failure.is_none());
 
-    worker.end();
-    next.local.end();
+        worker.end();
+        next.local.end();
+    }
 }
 
 #[test]

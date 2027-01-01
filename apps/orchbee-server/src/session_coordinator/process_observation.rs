@@ -648,6 +648,7 @@ impl SessionCoordinator {
         }
         if let Some(directory) = &directory {
             self.follow_first_terminal_directory(&physical.binding, directory);
+            self.follow_awaited_folder(&key, directory);
         }
         if moved && let Some(workbench) = self.workbench.as_ref() {
             // The File Bar's terminal scopes stand where their terminals do.
@@ -904,6 +905,8 @@ impl SessionCoordinator {
         });
         let terminals = &self.terminals;
         carried.retain(|terminal, _| retains(terminals, terminal));
+        self.awaited_folders
+            .retain(|terminal, _| retains(terminals, terminal));
     }
 
     /// The published run of each tracked terminal of the Worker `worker`, so on one machine, with
@@ -1080,7 +1083,10 @@ impl SessionCoordinator {
             .collect()
     }
 
-    fn sampled_directory(&self, fact: &RegistrationFact) -> Option<WorkbenchDirectoryPath> {
+    pub(super) fn sampled_directory(
+        &self,
+        fact: &RegistrationFact,
+    ) -> Option<WorkbenchDirectoryPath> {
         let sample = self.process_samples.get(&key(fact.binding()))?;
         let physical = TerminalAgentBinding {
             binding: fact.binding().clone(),

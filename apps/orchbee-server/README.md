@@ -581,8 +581,10 @@ still shows a terminal the node's Host no longer runs, as `host-gone` or an adop
 missing leaves it unavailable. A fresh Presentation replaces such a one in its Panel, so that no
 Client takes the new terminal for the one it showed, and the old binding retires. It starts them
 one at a time, before the node takes anything else its start was for, each in the folder its
-Presentation retained, else its Workspace's folder when its Workspace is on that machine, else the
-machine's home, with [the program a restore launches](docs/workbench-checkpoint.md#terminal-programs)
+terminal was last in, else its Workspace's folder when its Workspace is on that machine, and in the
+machine's home where neither is known or the node's Worker finds the folder gone or cannot open it
+([where it cannot tell](docs/workspace-terminal-directory.md#remote-nodes)),
+with [the program a restore launches](docs/workbench-checkpoint.md#terminal-programs)
 and no Agent resumed, showing first the
 [output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the terminal it replaces; a
 launch that fails stays failed on its Presentation. One that had ended or ran a command starts

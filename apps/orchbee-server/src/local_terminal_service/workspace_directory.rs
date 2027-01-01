@@ -235,8 +235,10 @@ fn validate_observation(
             .map_err(|_| NoCompatibleWorker),
             TerminalCwdValidationOutcome::DirectoryMissing => Err(DirectoryMissing),
             TerminalCwdValidationOutcome::NotADirectory => Err(NotADirectory),
-            TerminalCwdValidationOutcome::DirectoryInaccessible => Err(DirectoryInaccessible),
-            TerminalCwdValidationOutcome::WorkerUnavailable => Err(NoCompatibleWorker),
+            // The Worker asked still serves, so one that cannot tell met a folder that does not
+            // answer, as on a stalled network share.
+            TerminalCwdValidationOutcome::DirectoryInaccessible
+            | TerminalCwdValidationOutcome::WorkerUnavailable => Err(DirectoryInaccessible),
         },
         Err(WorkerRequestError::Backpressure) => Err(ServerBusy),
         _ => Err(NoCompatibleWorker),

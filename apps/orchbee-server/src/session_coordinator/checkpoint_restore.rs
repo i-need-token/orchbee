@@ -171,9 +171,13 @@ impl SessionCoordinator {
     }
 
     /// What the Session knows of each of `bindings`, on whichever machine it runs: how its terminal
-    /// ended, if it did, and what a restart starts for one created with a program of its own.
+    /// ended, if it did, what a restart starts for one created with a program of its own, and the
+    /// folder one on a remote node was last in.
     pub(super) fn terminal_facts(&self, bindings: &[PresentationBinding]) -> TerminalFacts {
-        let mut terminals = TerminalFacts::default();
+        let mut terminals = TerminalFacts {
+            node_directories: self.node_directories(bindings),
+            ..TerminalFacts::default()
+        };
         for facts in self.terminals.binding_facts() {
             if facts.end.is_none() && facts.restart_program.is_none() {
                 continue;
@@ -191,6 +195,35 @@ impl SessionCoordinator {
             }
         }
         terminals
+    }
+
+    /// The folder each terminal of `bindings` on a remote node was last in: the one it still awaits,
+    /// else the one last sampled from it, which stays known while its machine cannot be reached,
+    /// else the one its creation started it in, since no save samples a remote node afresh.
+    fn node_directories(&self, bindings: &[PresentationBinding]) -> Vec<BoundDirectory> {
+        let Some(workbench) = self.workbench.as_ref() else {
+            return Vec::new();
+        };
+        let nodes = workbench.node_workers();
+        let on_nodes: Vec<_> = bindings
+            .iter()
+            .filter(|binding| nodes.contains(&binding.worker_id))
+            .cloned()
+            .collect();
+        // Terminals whose registration cannot be read keep the folders they retained.
+        self.agent_registration_for_bindings(&on_nodes)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|fact| {
+                let binding = fact.binding();
+                let directory = self
+                    .awaited_folder(binding)
+                    .cloned()
+                    .or_else(|| self.sampled_directory(fact))
+                    .or_else(|| self.terminal_launch_directory(binding))?;
+                Some((binding.clone(), directory))
+            })
+            .collect()
     }
 
     /// `observed` with the directory its creation started each terminal of `worker` in that ended,

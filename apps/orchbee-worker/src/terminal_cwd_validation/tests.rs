@@ -13,7 +13,8 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_local_worker_protocol::WorkerId;
 
-use super::validate;
+use super::{probe, validate};
+use crate::bounded_helper::HelperPool;
 
 const WORKER_ID: WorkerId = WorkerId::from_bytes([7; 16]);
 const GENERATION: NonZeroU64 = NonZeroU64::MIN;
@@ -100,6 +101,20 @@ fn rejects_the_wrong_worker_or_generation_before_directory_observation() -> Test
             GENERATION,
         )
         .outcome,
+        TerminalCwdValidationOutcome::WorkerUnavailable
+    );
+    Ok(())
+}
+
+/// Production: a terminal's folder on a disk that was slow to answer counted as gone, so its
+/// terminal started in the home and that folder was forgotten.
+#[test]
+fn a_folder_no_probe_could_look_at_is_not_reported_as_one_that_cannot_be_opened() -> TestResult {
+    static FULL: HelperPool = HelperPool::new(0);
+    let fixture = TestDirectory::new()?;
+    let path = fixture.path().to_string_lossy().into_owned();
+    assert_eq!(
+        probe(&FULL, path),
         TerminalCwdValidationOutcome::WorkerUnavailable
     );
     Ok(())
