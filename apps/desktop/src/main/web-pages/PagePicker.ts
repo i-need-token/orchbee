@@ -8,10 +8,16 @@ import type { PageDebugger } from './PageDebugger';
 const OBJECT_GROUP = 'orchbee-pick';
 /** The script world of a selection, apart from the page's own, which cannot reach it. */
 const WORLD_NAME = 'orchbee-pick';
-/** How Chromium's inspect overlay marks the element a selection is on: its box, tag and size. */
+/** The tint over the element a selection is on. */
+const TINT = { a: 0.2, b: 246, g: 130, r: 59 };
+/**
+ * How Chromium's inspect overlay marks the element a selection is on: its whole box, whose content
+ * and padding the overlay paints apart, its tag and its size.
+ */
 const HIGHLIGHT_CONFIG = {
 	borderColor: { a: 1, b: 246, g: 130, r: 59 },
-	contentColor: { a: 0.2, b: 246, g: 130, r: 59 },
+	contentColor: TINT,
+	paddingColor: TINT,
 	showInfo: true,
 };
 /** The most characters of an element's text a reference carries. */

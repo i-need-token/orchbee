@@ -124,7 +124,6 @@ export const koKRWebPagesMessages = {
 	'webPages.reference.copyAnswer': '참조 복사',
 	'webPages.reference.copyFailed': '참조를 복사할 수 없습니다',
 	'webPages.reference.copyOnly': '참조만 복사',
-	'webPages.reference.element': '{role}{named, select, true { “{name}”} other {}} ({path})',
 	'webPages.reference.notTaken':
 		'지금은 {agent}에 텍스트를 입력할 수 없어 참조를 보내지 않았습니다.',
 	'webPages.reference.send': '참조 보내기',

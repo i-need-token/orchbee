@@ -122,7 +122,8 @@ export const enUSWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Copy reference',
 	'webPages.reference.copyFailed': "Couldn't copy the reference",
 	'webPages.reference.copyOnly': 'Copy Reference Only',
-	'webPages.reference.element': '{role}{named, select, true { “{name}”} other {}} ({path})',
+	'webPages.reference.element':
+		'{role}{named, select, true { “{name}”} other {}} on {page} ({path})',
 	'webPages.reference.notTaken': "{agent} can't take text right now, so the reference wasn't sent.",
 	'webPages.reference.send': 'Send Reference',
 	'webPages.reference.sendFailed': "Couldn't send the reference to {agent}.",

@@ -122,7 +122,6 @@ export const zhTWWebPagesMessages = {
 	'webPages.reference.copyAnswer': '複製參照',
 	'webPages.reference.copyFailed': '無法複製參照',
 	'webPages.reference.copyOnly': '僅複製參照',
-	'webPages.reference.element': '{role}{named, select, true {「{name}」} other {}}（{path}）',
 	'webPages.reference.notTaken': '{agent} 目前無法接收文字，因此參照沒有送出。',
 	'webPages.reference.send': '傳送參照',
 	'webPages.reference.sendFailed': '無法將參照傳送給 {agent}。',

@@ -124,7 +124,6 @@ export const jaJPWebPagesMessages = {
 	'webPages.reference.copyAnswer': '参照をコピー',
 	'webPages.reference.copyFailed': '参照をコピーできませんでした',
 	'webPages.reference.copyOnly': '参照のみコピー',
-	'webPages.reference.element': '{role}{named, select, true {「{name}」} other {}}（{path}）',
 	'webPages.reference.notTaken':
 		'{agent}は現在テキストを受け取れないため、参照は送信されませんでした。',
 	'webPages.reference.send': '参照を送信',
