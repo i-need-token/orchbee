@@ -369,7 +369,7 @@ export const ptPTTerminalSettingsMessages = {
 		'Cor do fundo do terminal quando escolhe Personalizadas.',
 	'terminal.settings.page.font.label': 'Tipo de letra',
 	'terminal.settings.page.font.aliases': 'fonte, família de tipos de letra, typeface, font family',
-	'terminal.settings.page.font.description': 'Tipo de letra do terminal, ou outro se faltar.',
+	'terminal.settings.page.font.description': 'Tipo de letra; se faltar, é usado outro.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (incorporado)',
 	'terminal.settings.page.font.search': 'Pesquisar ou escrever um tipo de letra',
 	'terminal.settings.page.font.browse': 'Procurar tipos de letra',

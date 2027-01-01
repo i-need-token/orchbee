@@ -369,7 +369,7 @@ export const deDETerminalSettingsMessages = {
 		'Hintergrundfarbe im Terminal für „Benutzerdefiniert“.',
 	'terminal.settings.page.font.label': 'Schriftart',
 	'terminal.settings.page.font.aliases': 'Schrift, Schriftfamilie, typeface, font family',
-	'terminal.settings.page.font.description': 'Schrift im Terminal; fehlt sie, gilt eine andere.',
+	'terminal.settings.page.font.description': 'Terminalschrift; fehlt sie, gilt eine andere.',
 	'terminal.settings.page.font.builtIn': 'JetBrains Mono (integriert)',
 	'terminal.settings.page.font.search': 'Schriftart suchen oder eingeben',
 	'terminal.settings.page.font.browse': 'Schriftarten durchsuchen',
