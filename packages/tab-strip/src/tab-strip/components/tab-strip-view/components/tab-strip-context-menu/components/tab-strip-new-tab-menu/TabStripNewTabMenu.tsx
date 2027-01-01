@@ -26,7 +26,7 @@ interface TabStripNewTabMenuProps {
  * The New Tab menu, section by section: a separator between sections and a section's heading above
  * its choices, or, for a section with a submenu icon, one row whose submenu lists its choices under a
  * search field. Mounted with the menu, it keeps the choices the menu opened with, so a later change
- * of the host's choices moves no row under the pointer.
+ * of the host's choices moves no row under the pointer; only a submenu's list takes the later ones.
  */
 export function TabStripNewTabMenu({
 	messages,
@@ -47,7 +47,7 @@ export function TabStripNewTabMenu({
 					</ContextMenuSubTrigger>
 					<ContextMenuSubContent aria-label={section.label}>
 						<TabStripNewTabSearch
-							choices={section.choices}
+							choices={sections?.find(({ id }) => id === section.id)?.choices ?? section.choices}
 							messages={messages}
 							onChoose={onChoose}
 						/>

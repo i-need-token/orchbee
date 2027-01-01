@@ -1400,6 +1400,10 @@ impl WorkbenchClientUi {
                 return false;
             }
         };
+        // The menu keeps the rows it opens with; what the lookup finds is there at the next opening.
+        if self.menu_looks_for_agents(&entry, &target) {
+            self.board.request_catalog_refresh();
+        }
         if matches!(
             entry,
             MenuTarget::WorkspaceWorktrees(_) | MenuTarget::CreationWorktrees(_)
@@ -2295,6 +2299,36 @@ impl WorkbenchClientUi {
             0
         };
         !self.starts_elsewhere(place) && self.creation_profiles(place).len().max(1) + agents > 1
+    }
+
+    /// Whether a menu that opens has the Server look for installed Agents again. A list of them
+    /// does each time. A pane's or a Workspace's menu, which only leads to such a list and may open
+    /// before any Agent is known, does once the last lookup is no longer recent. Where the list's
+    /// terminals start on another machine it names no Agent, so nothing asks.
+    fn menu_looks_for_agents(&self, entry: &MenuTarget, target: &Target) -> bool {
+        use super::launch_profiles::NewTerminal;
+        if self.menu_agent_board().is_none() {
+            return false;
+        }
+        match entry {
+            MenuTarget::TabCreate(_) | MenuTarget::TabProfiles(_) => {
+                !self.starts_elsewhere(NewTerminal::Tab)
+            }
+            MenuTarget::ChildProfiles(_) | MenuTarget::Pane(_) => {
+                let drawn = match entry {
+                    MenuTarget::ChildProfiles(drawn) => Some(drawn.clone()),
+                    _ => self.child_creation_target(target, entry),
+                };
+                self.child_terminal_actions()
+                    && drawn.is_some_and(|drawn| !self.starts_elsewhere(NewTerminal::Child(&drawn)))
+                    && !(matches!(entry, MenuTarget::Pane(_)) && self.looked_for_agents_recently())
+            }
+            MenuTarget::WorkspaceAgents(_) => !agents_elsewhere(self.state.as_ref(), target),
+            MenuTarget::Workspace(_) => {
+                !agents_elsewhere(self.state.as_ref(), target) && !self.looked_for_agents_recently()
+            }
+            _ => false,
+        }
     }
 
     /// The copy readiness of a Pane target's selection; only the focused pane can copy.

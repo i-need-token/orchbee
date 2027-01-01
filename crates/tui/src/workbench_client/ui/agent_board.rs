@@ -19,6 +19,11 @@ use crate::client_view::{KeyCode, KeyEvent, Modifiers, PanelDirection};
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use std::rc::Rc;
+use std::time::Duration;
+
+/// How long a lookup of installed Agents counts as recent. One runs the person's login shell, and
+/// a pane's or a Workspace's menu opens for something else most of the time.
+const RECENT_LOOKUP: Duration = Duration::from_secs(60);
 
 impl WorkbenchClientUi {
     /// Gives each feature the port it needs to the Session's Server.
@@ -116,7 +121,7 @@ impl WorkbenchClientUi {
 
     /// The new-Tab menu's Agents from the catalog already held, fixed when it opens, or `None`
     /// where the picker's new-Tab start would be hidden or refused, so the section is absent
-    /// rather than disabled. Opening the menu never asks for a new lookup.
+    /// rather than disabled.
     pub(super) fn new_tab_menu_agents(&self) -> Option<Vec<&'static str>> {
         if self.view().no_current_workspace() {
             return None;
@@ -129,6 +134,25 @@ impl WorkbenchClientUi {
     pub(super) fn menu_agents(&self) -> Option<Vec<&'static str>> {
         self.menu_agent_board()
             .map(crate::agent_board::AgentBoard::menu_agents)
+    }
+
+    /// Whether the last lookup of installed Agents ended, or was asked for, too short a while ago
+    /// for a menu that opens for much else to ask for another.
+    pub(super) fn looked_for_agents_recently(&self) -> bool {
+        let now = self.clock.now();
+        let asked = self
+            .agent_catalog
+            .refreshed_at()
+            .is_some_and(|at| now.saturating_duration_since(at) < RECENT_LOOKUP);
+        let ended = self.board.agents_checked_at();
+        asked
+            || self
+                .clock
+                .unix_millis()
+                .zip(ended)
+                // The Server's clock may be ahead of this one, which makes no lookup recent for as long.
+                .and_then(|(now, at)| now.checked_sub(at))
+                .is_some_and(|ago| Duration::from_millis(ago) < RECENT_LOOKUP)
     }
 
     /// The board whose Agents the menus list, or `None` where no Agent can start.
@@ -332,7 +356,7 @@ impl WorkbenchClientUi {
     }
 
     /// Settles the Session's catalog stream into the start state, then sends the new lookup an
-    /// opened picker asked for. Nothing is polled: the stream pushes every change.
+    /// opened picker or menu asked for. Nothing is polled: the stream pushes every change.
     fn drive_agent_catalog(&mut self) -> bool {
         let session = self
             .state

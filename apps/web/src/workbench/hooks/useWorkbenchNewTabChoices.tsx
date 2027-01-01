@@ -63,6 +63,12 @@ interface WorkbenchNewTabChoices {
 }
 
 /**
+ * How long ago a lookup may have ended for a Panel's menu to leave it at that as it opens. One runs the
+ * person's login shell, and most of those menus open for something else, as to copy or paste.
+ */
+const RECENT_LOOKUP_MS = 60_000;
+
+/**
  * A view a New Tab menu starts in the row of the Area it stands in: New File's file without a name,
  * and Git Graph's graph of the repository whose files the File Bar shows.
  */
@@ -101,6 +107,8 @@ interface UseWorkbenchNewTabChoicesOptions {
 	readonly machines: WorkbenchNewTerminalMachines;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
+	/** Asks for a new lookup of the Agents installed on a machine. */
+	readonly lookForAgentsOn: (machine: string) => void;
 	/** Runs `workbench.agent.start-provider` with the new-Tab place in the Area of Tabs. */
 	readonly startAgentIn: (
 		terminalContextId: string,
@@ -138,6 +146,7 @@ export function useWorkbenchNewTabChoices({
 	machines,
 	inWorkspace,
 	launchProfiles,
+	lookForAgentsOn,
 	startAgentIn,
 	startAgentInTerminal,
 	startConversation,
@@ -152,6 +161,18 @@ export function useWorkbenchNewTabChoices({
 	);
 	const tabMachine = machines.tab;
 	const tabAgents = agentsOn(tabMachine) ?? null;
+	const askedAt = React.useRef(new Map<string, number>());
+	const lookForAgents = useMemoizedFn((machine: string) => {
+		askedAt.current.set(machine, Date.now());
+		lookForAgentsOn(machine);
+	});
+	const lookedRecently = useMemoizedFn((machine: string) => {
+		const now = Date.now();
+		const recent = (at: number | null = null) =>
+			at !== null && at <= now && now - at < RECENT_LOOKUP_MS;
+		// A lookup that failed leaves no time of its own, and another machine's clock may be off.
+		return recent(askedAt.current.get(machine)) || recent(agentsOn(machine)?.lookup.checkedAt);
+	});
 	const createIn = useMemoizedFn(createTabIn);
 	const startIn = useMemoizedFn(startAgentIn);
 	const openPageIn = useMemoizedFn((terminalContextId: string) =>
@@ -190,6 +211,7 @@ export function useWorkbenchNewTabChoices({
 					chooseAgent: (providerId) => startIn(terminalContextId, providerId),
 					chooseDefault: () => createIn(terminalContextId, null),
 					chooseProfile: (profile) => createIn(terminalContextId, profile),
+					lookForAgents: () => lookForAgents(tabMachine),
 				},
 			);
 			const all = withOtherChoices(sections, [
@@ -206,6 +228,7 @@ export function useWorkbenchNewTabChoices({
 		createIn,
 		inWorkspace,
 		intl,
+		lookForAgents,
 		markPrefix,
 		openPageIn,
 		pagesOpen,
@@ -221,9 +244,10 @@ export function useWorkbenchNewTabChoices({
 		() =>
 			(panelId: string): WorkbenchChildTerminalCreation | undefined => {
 				const machine = machines.child(panelId);
+				const agents = agentsOn(machine);
 				const sections = buildNewTabSections(
 					{
-						agents: childTerminalActions ? (agentsOn(machine) ?? null) : null,
+						agents: childTerminalActions ? (agents ?? null) : null,
 						elsewhere: machine !== THIS_COMPUTER,
 						inWorkspace,
 						intl,
@@ -234,16 +258,22 @@ export function useWorkbenchNewTabChoices({
 						chooseAgent: (agentStart) => createChild(panelId, { agentStart }, 'menu'),
 						chooseDefault: () => createChild(panelId, null, 'menu'),
 						chooseProfile: (profile) => createChild(panelId, { profile }, 'menu'),
+						lookForAgents: () => lookForAgents(machine),
 					},
 				);
 				if (sections === undefined) return undefined;
 				const create = (source: WorkbenchChildTerminalCreationSource) =>
 					createChild(panelId, null, source);
+				// The Panel's menus list the Agents its running terminal can start too.
+				const lookAgain = (opened: 'list' | 'panel-menu') => {
+					if (agents?.startable !== true) return;
+					if (opened === 'list' || !lookedRecently(machine)) lookForAgents(machine);
+				};
 				// One choice is what the + already starts.
 				if (sections.reduce((count, section) => count + section.choices.length, 0) < 2) {
-					return { catalog: undefined, create };
+					return { catalog: undefined, create, lookForAgents: lookAgain };
 				}
-				return { catalog: newTabCatalog(sections, intl), create };
+				return { catalog: newTabCatalog(sections, intl), create, lookForAgents: lookAgain };
 			},
 		[
 			agentsOn,
@@ -251,6 +281,8 @@ export function useWorkbenchNewTabChoices({
 			createChild,
 			inWorkspace,
 			intl,
+			lookedRecently,
+			lookForAgents,
 			machines,
 			markPrefix,
 			profileCatalog,
@@ -347,6 +379,8 @@ interface NewTabChoiceStarts {
 	/** Starts the default launch profile, which another machine starts as its own System shell. */
 	readonly chooseDefault: () => void;
 	readonly chooseProfile: (profile: UserLaunchProfile) => void;
+	/** Asks for a new lookup of installed Agents, as a menu that lists them opens. */
+	readonly lookForAgents: () => void;
 }
 
 /** The most Agents the New Tab menu lists itself; more stand in a submenu of their own. */
@@ -358,7 +392,7 @@ const MAXIMUM_LISTED_AGENTS = 5;
  */
 function buildNewTabSections(
 	{ agents, elsewhere, inWorkspace, intl, markPrefix, profileCatalog }: NewTabChoiceSources,
-	{ chooseAgent, chooseDefault, chooseProfile }: NewTabChoiceStarts,
+	{ chooseAgent, chooseDefault, chooseProfile, lookForAgents }: NewTabChoiceStarts,
 ): TabStripNewTabSection[] | undefined {
 	if (profileCatalog === undefined || !inWorkspace) return undefined;
 	const { defaultProfileId, profiles } = profileCatalog;
@@ -398,6 +432,7 @@ function buildNewTabSections(
 	sections.push({
 		choices,
 		id: 'agents',
+		onMenuOpen: lookForAgents,
 		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
 		...(choices.length > MAXIMUM_LISTED_AGENTS ? { submenuIcon: 'agent' } : {}),
 	});

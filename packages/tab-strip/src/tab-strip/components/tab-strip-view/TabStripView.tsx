@@ -62,7 +62,7 @@ export function TabStripView({
 		onNameGroup,
 		offerGroups,
 		newTabSections,
-		newTabMenuAvailable,
+		openNewTabMenu,
 		ariaLabel,
 		snapshot,
 		verticalTabCountTransitionSuppressed,
@@ -240,7 +240,7 @@ export function TabStripView({
 						newTabCreationEnabled={
 							actions.getCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled'
 						}
-						newTabMenuAvailable={newTabMenuAvailable}
+						onOpenNewTabMenu={openNewTabMenu}
 						touchUi={touchUi}
 						closeButtonAllowed
 					/>

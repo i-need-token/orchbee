@@ -1618,6 +1618,9 @@ export function useWorkbench({
 	const activeWorkspaceMachineDeleted =
 		activeWorkspaceId !== null && workspacesOnDeletedMachines.includes(activeWorkspaceId);
 	const agentsOn = useWorkbenchAgentsOn(authorityNotice.authority, machineLevels);
+	const lookForAgentsOn = useMemoizedFn((machine: string) =>
+		agentCatalogOn(authorityNotice.authority, machine)?.refresh(),
+	);
 	// A new Tab runs on its Workspace's machine, and a child terminal on its Panel's main terminal's.
 	const newTerminalMachines = React.useMemo(
 		(): WorkbenchNewTerminalMachines => ({
@@ -1700,6 +1703,7 @@ export function useWorkbench({
 			machines: newTerminalMachines,
 			inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 			launchProfiles: authorityNotice.authority.launchProfiles,
+			lookForAgentsOn,
 			startAgentIn,
 			startAgentInTerminal:
 				authorityNotice.authority.startAgentInTerminal === undefined
@@ -1951,7 +1955,7 @@ export function useWorkbench({
 	// The sidebar, the Tab bar and the panels skip renders whose inputs keep their identity, so the
 	// callbacks and message sets handed to them stay the same object from render to render.
 	const refreshWorkspaceAgents = useMemoizedFn((workspaceId: string) =>
-		agentCatalogOn(authorityNotice.authority, agentStartMachine('new-tab', workspaceId))?.refresh(),
+		lookForAgentsOn(agentStartMachine('new-tab', workspaceId)),
 	);
 	const workspaceAgentLaunch = React.useMemo(
 		(): WorkbenchWorkspaceAgentLaunch | undefined =>

@@ -16,6 +16,7 @@ import type {
 	WorkbenchTerminalSurfaceProps,
 } from '../../../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../../../model/resolveWorkbenchFocusTarget';
+import { usePanelMenuView } from '../../hooks/usePanelMenuView';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { useWorkbenchTerminalContextMenu } from './hooks/useWorkbenchTerminalContextMenu';
 import { useWorkbenchTerminalActions } from './hooks/useWorkbenchTerminalActions';
@@ -88,6 +89,7 @@ export function WorkbenchTerminalViewport({
 		terminalActions.selectionText,
 	);
 	const closeTerminal = terminalClose(terminalRole, panelId, terminal, view);
+	const menuView = usePanelMenuView(panelId, view);
 	const panelEntries = buildWorkbenchPanelMenuEntries({
 		agentStartPresentationId: terminal.presentationId,
 		close:
@@ -102,7 +104,7 @@ export function WorkbenchTerminalViewport({
 		source: 'context-menu',
 		split: contextMenu.split,
 		takeControl: terminalActions.takeControl,
-		view,
+		view: menuView.view,
 	});
 	const entries: readonly WorkbenchActionMenuEntry[] =
 		terminalActions.entries.length === 0
@@ -115,7 +117,10 @@ export function WorkbenchTerminalViewport({
 
 	return (
 		<ContextMenu
-			onOpenChange={terminalActions.onMenuOpenChange}
+			onOpenChange={(open) => {
+				if (open) menuView.menuOpens();
+				terminalActions.onMenuOpenChange(open);
+			}}
 			onOpenChangeComplete={terminalActions.onMenuOpenChangeComplete}
 		>
 			<ContextMenuTrigger

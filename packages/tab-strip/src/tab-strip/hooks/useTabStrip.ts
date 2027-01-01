@@ -2627,6 +2627,13 @@ export function useTabStrip(
 		onNewTabButtonPressed?.();
 		actions.createTab({ groupId: null, title: messages.newTabTitle }, 'button');
 	};
+	const openNewTabMenu = (event: React.MouseEvent) => {
+		const creation = actions.getCreationAvailability({ groupId: null, kind: 'new-tab' });
+		if (creation.kind !== 'enabled') return;
+		// Too few choices for a menu may be all that is known yet, so the host looks again then too.
+		for (const section of newTabSections ?? []) section.onMenuOpen?.();
+		if (newTabMenuAvailable) setMenu({ kind: 'new-tab', x: event.clientX, y: event.clientY });
+	};
 
 	const animatedHorizontalBoundsById = new Map(
 		tabCountChanged
@@ -2685,7 +2692,7 @@ export function useTabStrip(
 		onNameGroup,
 		offerGroups,
 		newTabSections,
-		newTabMenuAvailable,
+		openNewTabMenu,
 		newTabMenuButtonShown,
 		ariaLabel: ariaLabel ?? messages.tabStripLabel,
 		snapshot,
