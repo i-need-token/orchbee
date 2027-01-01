@@ -424,6 +424,25 @@ impl super::SessionCoordinator {
         live
     }
 
+    /// The session of the Agent that ended in each of `targets` only just before that terminal was
+    /// last seen, as it was known in it.
+    pub(crate) fn just_left_agent_sessions(
+        &self,
+        targets: &[super::ProcessObservationTarget],
+    ) -> Vec<(
+        orchbee_workbench_protocol::PresentationBinding,
+        RetainedAgentSession,
+    )> {
+        (targets.iter())
+            .filter_map(|target| {
+                let physical = target.physical();
+                let run = self.just_left_run(&physical)?;
+                let known = self.known_session(run.anchor())?;
+                Some((physical.binding, known.session.clone()))
+            })
+            .collect()
+    }
+
     /// The reference the Agent in `terminal` gives a capture, noted as what its run is known in.
     /// The session a typed line opened stands until a hook candidate, the run's own report or its
     /// table names one. Otherwise the run tells it by [`select`], with the options of its command

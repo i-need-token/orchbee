@@ -79,11 +79,6 @@ impl SessionCoordinator {
 
     /// Whether the shell of this exact Terminal generation has echoed any command.
     pub(crate) fn agent_resume_command_observed(&self, target: &ProcessObservationTarget) -> bool {
-        self.latest_command(&orchbee_server::TerminalAgentBinding {
-            binding: target.binding.clone(),
-            worker_generation: target.target.worker.generation,
-            identity: target.target.identity,
-        })
-        .is_some()
+        self.latest_command(&target.physical()).is_some()
     }
 }

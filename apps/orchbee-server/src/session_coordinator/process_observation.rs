@@ -28,7 +28,7 @@ use orchbee_workbench_protocol::{
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
-    time::Instant,
+    time::{Duration, Instant},
 };
 mod host_conventions;
 pub(crate) use host_conventions::root_shell;
@@ -44,6 +44,9 @@ pub(crate) use identity::STALE;
 pub(crate) use orchbee_agent_records::RunAnchor;
 pub(crate) use run_processes::RunProcesses;
 pub(crate) use unverified_rows::resolve_unverified_rows;
+/// How long an Agent or a terminal that ended may have done so only because its computer goes down,
+/// which ends one program after another and Orchbee's own perhaps last.
+pub(crate) const GOING_DOWN: Duration = Duration::from_secs(15);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Selected {
     pid: u32,
@@ -234,6 +237,9 @@ pub(super) struct Sample {
     /// What last recognised the settled run's anchor row, or, before a run settles, the anchor of
     /// the run an earlier generation of this Terminal or the Server this one replaced proved.
     proof: Option<Proof>,
+    /// The run that ended here last and when, until the Terminal was seen without an Agent for
+    /// [`GOING_DOWN`]. A Terminal that is never seen again keeps it.
+    left: Option<(Selected, Instant)>,
 }
 pub(super) type Samples = BTreeMap<(String, String), Sample>;
 
@@ -565,6 +571,12 @@ impl SessionCoordinator {
             RunProcesses::of(anchor, sample)
         });
         let reported = retained.and_then(|run| reported(sample, run));
+        let just_left = departed
+            .map(|run| (run, started))
+            .or_else(|| tracked.and_then(|p| p.left))
+            .filter(|(_, at)| {
+                retained.is_none() && started.saturating_duration_since(*at) < GOING_DOWN
+            });
         let mut fallback = None;
         let since_seen = started.saturating_duration_since(first_seen);
         if departed.is_none()
@@ -701,6 +713,7 @@ impl SessionCoordinator {
                 reported,
                 entered: entered(&sample.resume_evidence.enter_times),
                 proof,
+                left: just_left,
             },
         );
         true
@@ -780,6 +793,15 @@ impl ProcessObservationTarget {
     pub(crate) fn key(&self) -> (String, String) {
         key(&self.binding)
     }
+
+    /// The exact Terminal generation it names.
+    pub(super) fn physical(&self) -> TerminalAgentBinding {
+        TerminalAgentBinding {
+            binding: self.binding.clone(),
+            worker_generation: self.target.worker.generation,
+            identity: self.target.identity,
+        }
+    }
 }
 /// A published run, as the latest sample of its terminal gave it.
 pub(crate) struct SampledRun<'a> {
@@ -830,14 +852,29 @@ impl SessionCoordinator {
             .and_then(Sample::proven)
     }
 
-    /// The run of every tracked generation as [`Self::proven_run`] has it, and each one whose proof
-    /// waits for its Terminal's next generation.
+    /// The run of every tracked generation as [`Self::proven_run`] or [`Self::just_left_run`] has it,
+    /// and each one whose proof waits for its Terminal's next generation.
     pub(super) fn proven_runs(&self) -> impl Iterator<Item = Selected> {
         let waiting = self.carried_recognitions.values().map(|proof| proof.anchor);
         self.process_samples
             .values()
-            .filter_map(Sample::proven)
+            .filter_map(|sample| sample.proven().or(sample.left.map(|(run, _)| run)))
             .chain(waiting)
+    }
+
+    /// The run that ended in the exact physical generation no longer than [`GOING_DOWN`] before that
+    /// was last seen, if any.
+    pub(super) fn just_left_run(&self, physical: &TerminalAgentBinding) -> Option<Selected> {
+        let (run, _) = (self.process_samples.get(&key(&physical.binding)))
+            .filter(|sample| sample.target == *physical)?
+            .left?;
+        Some(run)
+    }
+
+    /// How many tracked generations have such a run.
+    pub(super) fn just_left_runs(&self) -> usize {
+        let samples = self.process_samples.values();
+        samples.filter(|sample| sample.left.is_some()).count()
     }
 
     /// Whether the last sample of the terminal the Presentation `presentation` shows held no Agent.

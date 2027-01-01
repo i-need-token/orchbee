@@ -2,7 +2,10 @@
 //! requests and checkpoint directory facts, and settles a restored terminal's launch. It does not
 //! read storage, launch a terminal, or adopt a physical terminal from another incarnation.
 
-use super::{PostcommitCoordinationError, SessionCoordinator, presentation_binding};
+use super::{
+    PostcommitCoordinationError, SessionCoordinator, presentation_binding,
+    process_observation::GOING_DOWN,
+};
 use crate::terminal_coordinator::{
     Completion, CreateInputs, PendingOperation, WorkerPlacement, marks_prompts,
 };
@@ -15,13 +18,23 @@ use orchbee_workbench_protocol::{
     PresentationBinding, TerminalPresentationId, WorkbenchTerminalGeometry,
     WorkbenchTerminalOutcome,
 };
-use std::io;
+use std::{io, time::Instant};
 
 /// A bound terminal and the directory a save keeps for it.
 type BoundDirectory = (
     PresentationBinding,
     orchbee_workbench_protocol::WorkbenchDirectoryPath,
 );
+
+/// What a save makes of an Agent or a terminal that ended no longer than [`GOING_DOWN`] before it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum JustEnded {
+    /// It ended: the save belongs to the Session's own stop, until which all of it was watched.
+    Ended,
+    /// It counts as still there, since it may have ended because its computer goes down. No other
+    /// save may follow.
+    StillThere,
+}
 
 impl SessionCoordinator {
     /// The last identity the Session gave out, which a checkpoint keeps.
@@ -133,6 +146,7 @@ impl SessionCoordinator {
             )],
         >,
         outputs: Option<&[(orchbee_workbench_protocol::PresentationBinding, u64)]>,
+        just_ended: JustEnded,
     ) -> io::Result<Vec<u8>> {
         let recent = self
             .agent_catalogs
@@ -143,8 +157,15 @@ impl SessionCoordinator {
             .workbench
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
-        let terminals = self.terminal_facts(&workbench.terminal_restart_bindings());
+        let mut terminals = self.terminal_facts(&workbench.terminal_restart_bindings());
         let directories = self.with_ended_directories(worker, directories, &terminals);
+        if just_ended == JustEnded::StillThere {
+            let still: Vec<_> = self
+                .just_ended_terminals(Instant::now())
+                .filter_map(presentation_binding)
+                .collect();
+            terminals.ends.retain(|(ended, _)| !still.contains(ended));
+        }
         workbench
             .checkpoint_with_terminal_facts(
                 worker,
@@ -166,8 +187,29 @@ impl SessionCoordinator {
         end: orchbee_workbench_protocol::PresentationTerminalEnd,
     ) {
         if self.target_lifecycle(target) == super::TargetLifecycle::Unfenced {
-            self.terminals.note_end(target, end);
+            self.terminals.note_end(target, end, Instant::now());
         }
+    }
+
+    /// The terminals that ended no longer than [`GOING_DOWN`] before `now`.
+    fn just_ended_terminals(
+        &self,
+        now: Instant,
+    ) -> impl Iterator<Item = orchbee_capability_node_protocol::TerminalOperationAuthorization>
+    {
+        (self.terminals.binding_facts())
+            .filter(move |facts| {
+                facts
+                    .end
+                    .is_some_and(|(_, at)| now.saturating_duration_since(at) < GOING_DOWN)
+            })
+            .map(|facts| facts.authorization)
+    }
+
+    /// How many Agents and terminals a save counts as [still there](JustEnded::StillThere) now. Once
+    /// that changes, a save says something else.
+    pub(crate) fn just_ended(&self) -> usize {
+        self.just_left_runs() + self.just_ended_terminals(Instant::now()).count()
     }
 
     /// What the Session knows of each of `bindings`, on whichever machine it runs: how its terminal
@@ -190,7 +232,7 @@ impl SessionCoordinator {
             if let Some(program) = facts.restart_program {
                 terminals.programs.push((binding.clone(), program.clone()));
             }
-            if let Some(end) = facts.end {
+            if let Some((end, _)) = facts.end {
                 terminals.ends.push((binding, end));
             }
         }

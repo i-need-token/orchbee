@@ -6,6 +6,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     num::NonZeroU64,
     sync::Arc,
+    time::Instant,
 };
 
 use orchbee_capability_node_protocol::{
@@ -349,8 +350,8 @@ struct TerminalBinding {
     /// The directory the creation asked the terminal to start in; none for the machine's home
     /// folder, and none for a terminal adopted from a binding record, which keeps no directory.
     launch_directory: Option<orchbee_client_server_protocol::WorkingDirectory>,
-    /// How the Host settled the started terminal's end, once a viewer validated it.
-    end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
+    /// How the Host settled the started terminal's end, and when a viewer validated it.
+    end: Option<(orchbee_workbench_protocol::PresentationTerminalEnd, Instant)>,
 }
 
 /// What a restart starts for a terminal created with `launch`: that program again where `again`,
@@ -369,13 +370,13 @@ fn restart_program(
 }
 
 /// What the Session knows of one retained binding's terminal for a checkpoint: what a restart
-/// starts for it, where its creation started it and how it ended, if it did.
+/// starts for it, where its creation started it and how and when it ended, if it did.
 pub(crate) struct BindingFacts<'coordinator> {
     pub(crate) authorization: TerminalOperationAuthorization,
     pub(crate) restart_program: Option<&'coordinator RestartProgram>,
     pub(crate) launch_directory:
         Option<&'coordinator orchbee_client_server_protocol::WorkingDirectory>,
-    pub(crate) end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
+    pub(crate) end: Option<(orchbee_workbench_protocol::PresentationTerminalEnd, Instant)>,
 }
 
 pub(crate) struct RetainedTerminalCreate<'coordinator> {
@@ -486,11 +487,13 @@ impl TerminalCoordinator {
     }
 
     /// Records how the Host settled the end of the started terminal `target` names, which a viewer
-    /// has just validated. Any other incarnation, and an end already recorded, changes nothing.
+    /// has just validated, `now`. Any other incarnation, and an end already recorded, changes
+    /// nothing.
     pub(crate) fn note_end(
         &mut self,
         target: BindingViewerTarget,
         end: orchbee_workbench_protocol::PresentationTerminalEnd,
+        now: Instant,
     ) {
         let mut matches = self.bindings.values_mut().filter(|binding| {
             binding.authorization.terminal_id() == target.terminal_id
@@ -500,7 +503,7 @@ impl TerminalCoordinator {
                     if identity == target.identity)
         });
         if let (Some(binding), None) = (matches.next(), matches.next()) {
-            binding.end.get_or_insert(end);
+            binding.end.get_or_insert((end, now));
         }
     }
 

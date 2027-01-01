@@ -222,6 +222,13 @@ impl Fixture {
             .replaced_agent_session(&self.terminals[at].binding, &presentation, &entries)
             .map(|session| session.session_id().to_owned())
     }
+
+    /// The session of the Agent that ended in terminal `at` only just before it was last seen.
+    fn just_left(&self, at: usize) -> Option<String> {
+        let target = std::slice::from_ref(&self.terminals[at]);
+        let left = self.session.just_left_agent_sessions(target).pop();
+        left.map(|(_, session)| session.session_id().to_owned())
+    }
 }
 
 /// Pis in one folder each come back in their own session, which only the lines that started them
@@ -302,6 +309,32 @@ fn a_session_the_replaced_server_left_goes_with_its_agent() {
     let mut after = succeeding(false);
     after.sample(0, None, LATER_LINE);
     assert_eq!(after.comes_back(0, None).as_deref(), Some(FIRST));
+}
+
+/// A computer that goes down may end an Agent a while before it ends the Server, whose last save then
+/// has it no more; one that a person left does not come back.
+#[test]
+fn an_agent_that_ended_with_its_computer_is_still_there_for_the_last_save() {
+    const AGENT: Process = (20, 200);
+    let mut fixture = Fixture::new();
+    fixture.start(0, FIRST);
+    fixture.sample(0, Some(AGENT), LINE);
+    assert_eq!(fixture.just_left(0), None, "it runs");
+    fixture.sample(0, None, LINE);
+    assert_eq!(fixture.comes_back(0, None), None);
+    assert_eq!(fixture.just_left(0).as_deref(), Some(FIRST));
+    // Another one in its place is there for itself.
+    fixture.sample(0, Some((21, 210)), LATER_LINE);
+    assert_eq!(fixture.just_left(0), None);
+
+    let mut fixture = Fixture::new();
+    fixture.start(0, FIRST);
+    fixture.sample(0, Some(AGENT), LINE);
+    fixture.sample(0, None, LINE);
+    fixture.now += Duration::from_secs(20);
+    fixture.sample(0, None, LINE);
+    assert_eq!(fixture.comes_back(0, None), None);
+    assert_eq!(fixture.just_left(0), None, "the person left it");
 }
 
 /// The regression: of several Pis typed by hand in one folder, which its store cannot tell apart,

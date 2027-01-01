@@ -5,7 +5,9 @@
 
 use crate::{
     local_terminal_service::{LocalTerminalService, agent_resume::AgentResumeCandidates},
-    session_coordinator::{ProcessObservationTarget, ProcessSourceEntry, SessionCoordinator},
+    session_coordinator::{
+        JustEnded, ProcessObservationTarget, ProcessSourceEntry, SessionCoordinator,
+    },
     terminal_coordinator::WorkerPlacement,
 };
 use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
@@ -49,15 +51,25 @@ impl Resume {
         crate::session_coordinator::read_process_sources(&probes)
     }
 
-    /// Each terminal's Agent session for the checkpoint, or none while resuming is off.
+    /// Each terminal's Agent session for the checkpoint, or none while resuming is off; `just_ended`
+    /// says whether that of an Agent that ended a moment ago is among them.
     pub(super) fn agent_sessions(
         self,
         coordinator: &mut SessionCoordinator,
         targets: &[ProcessObservationTarget],
         entries: &[ProcessSourceEntry],
+        just_ended: JustEnded,
     ) -> Option<Vec<(PresentationBinding, RetainedAgentSession)>> {
-        self.0
-            .then(|| coordinator.checkpoint_agent_sessions(targets, entries))
+        if !self.0 {
+            return None;
+        }
+        let mut sessions = coordinator.checkpoint_agent_sessions(targets, entries);
+        if just_ended == JustEnded::StillThere {
+            let mut left = coordinator.just_left_agent_sessions(targets);
+            left.retain(|(binding, _)| sessions.iter().all(|(live, _)| live != binding));
+            sessions.append(&mut left);
+        }
+        Some(sessions)
     }
 
     /// Whether a Presentation held for an unavailable directory keeps its Agent reference; one it

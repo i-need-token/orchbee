@@ -23,6 +23,7 @@ mod agent_answers;
 mod agent_messages;
 mod agent_starts;
 mod checkpoint_restore;
+pub(crate) use checkpoint_restore::JustEnded;
 mod configured_command;
 mod exit_close;
 mod held_restore;

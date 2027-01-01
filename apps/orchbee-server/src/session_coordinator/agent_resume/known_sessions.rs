@@ -98,11 +98,7 @@ impl SessionCoordinator {
         arguments: Vec<String>,
         line: Option<[u8; 16]>,
     ) {
-        let physical = TerminalAgentBinding {
-            binding: target.binding.clone(),
-            worker_generation: target.target.worker.generation,
-            identity: target.target.identity,
-        };
+        let physical = target.physical();
         let before = (self.latest_command(&physical))
             .map(|command| command.id)
             .filter(|id| Some(*id) != line);

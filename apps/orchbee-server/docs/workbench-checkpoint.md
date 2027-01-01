@@ -342,6 +342,13 @@ was never sampled is saved with the folder it was launched in. A duplicate or fo
 kind or field, or an output token in both lists rejects the whole document; an empty list is
 omitted.
 
+A computer that goes down ends its programs one after another, and Orchbee's own perhaps last and
+without a word. A terminal whose end was noted no longer than 15 seconds ago, and an Agent that ended
+in its terminal that lately, therefore count as still there in every save that no other may follow: the
+background saver's, an update's, and the one after the Worker ended. Once the 15 seconds are over,
+another save follows that names the end. The final capture of a stop somebody asks for names every
+end at once, since until then the Session watched all of it.
+
 A terminal that was still running a command ends with the restart, since no command runs again and no
 other program stands in for one. Unless its Agent resumes there, restore holds it as ended with
 `{"kind":"unknown"}`, which later saves write as such a row.

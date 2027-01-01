@@ -10,7 +10,7 @@
 use super::{LocalTerminalService, create_reference, lease_expiry, placement, random_session_id};
 use crate::{
     binding_record::{BindingRecord, RecordedTerminal},
-    session_coordinator::SessionCoordinator,
+    session_coordinator::{JustEnded, SessionCoordinator},
     terminal_coordinator::{
         Completion, CreateInputs, LaunchCapture, PendingOperation, WorkerPlacement,
     },
@@ -57,13 +57,15 @@ type OfferedTerminal<'record> = (
 );
 
 /// What a checkpoint holds that can change: the Workbench revision, the count of the changes of
-/// the Presentations a machine stopped, and the last identity the Session gave out, which a Peek
-/// page advances; the last two keep that revision.
+/// the Presentations a machine stopped, the last identity the Session gave out, which a Peek
+/// page advances, and how many Agents and terminals it counts as still there though they just
+/// ended; the last three keep that revision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CheckpointMark {
     pub(crate) revision: orchbee_workbench_protocol::WorkbenchRevision,
     pub(crate) machine_stops: u64,
     pub(crate) identities: u128,
+    pub(crate) just_ended: usize,
 }
 
 pub(crate) struct CheckpointRestore {
@@ -103,13 +105,15 @@ impl LocalTerminalService {
             revision: coordinator.checkpoint_revision()?,
             machine_stops: coordinator.machine_stop_changes(),
             identities: coordinator.identity_mark(),
+            just_ended: coordinator.just_ended(),
         })
     }
 
     /// Build a bounded configuration from committed state and cached observations. The caller
     /// performs disk publication only after every Session/Worker gate below has been released. A
     /// restart's exact capture builds it too, while its hold keeps every request from the Worker,
-    /// so the placement it checks is the held Worker's.
+    /// so the placement it checks is the held Worker's. What just ended counts as still there: a
+    /// computer that goes down may end Orchbee without a word.
     pub(crate) fn cached_checkpoint(
         &self,
         worker: &WorkerId,
@@ -133,6 +137,8 @@ impl LocalTerminalService {
             return Err(io::Error::other("checkpoint Worker changed"));
         }
         let directories = coordinator.cached_checkpoint_directories(&targets);
+        // Counted first: what stops counting while this save is made is then saved again.
+        let just_ended = coordinator.just_ended();
         let bytes = riders.checkpoint(
             self,
             &mut coordinator,
@@ -140,11 +146,13 @@ impl LocalTerminalService {
             &directories,
             &targets,
             &entries,
+            JustEnded::StillThere,
         )?;
         let mark = CheckpointMark {
             revision,
             machine_stops: coordinator.machine_stop_changes(),
             identities: coordinator.identity_mark(),
+            just_ended,
         };
         Ok((mark, bytes))
     }
@@ -530,6 +538,7 @@ impl LocalTerminalService {
             &directories,
             &targets,
             &entries,
+            JustEnded::Ended,
         )
     }
 
@@ -550,7 +559,8 @@ impl LocalTerminalService {
             .map(|(_, targets)| targets)
             .unwrap_or_default();
         let directories = coordinator.cached_checkpoint_directories(&targets);
-        // Output kept from earlier saves still names the exited terminals' files.
+        // Output kept from earlier saves still names the exited terminals' files. The Worker may
+        // have ended with its computer, and what just ended before it too.
         riders.checkpoint(
             self,
             &mut coordinator,
@@ -558,6 +568,7 @@ impl LocalTerminalService {
             &directories,
             &targets,
             &entries,
+            JustEnded::StillThere,
         )
     }
 }

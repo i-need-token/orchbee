@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::WorkbenchFixture;
+use crate::{session_coordinator::JustEnded, test_support::WorkbenchFixture};
 use orchbee_server::{WorkbenchCheckpoint, WorkbenchRestoreTarget};
 use serde_json::{Value, json};
 
@@ -273,7 +273,8 @@ fn restart_refusal_does_not_commit_a_second_physical_reservation() {
 
 /// A terminal that ended before its folder was ever sampled is still saved ended, in the folder its
 /// creation started it in, and its restore holds it instead of starting it again. Only the exact
-/// incarnation's first end counts.
+/// incarnation's first end counts. Its computer may have ended it on the way down, so a save that may
+/// be the last one starts it again until a while later.
 #[test]
 fn an_ended_terminal_is_saved_ended_in_the_folder_it_started_in() {
     use crate::terminal_coordinator::BindingViewerTarget;
@@ -324,21 +325,26 @@ fn an_ended_terminal_is_saved_ended_in_the_folder_it_started_in() {
         u128::from_be_bytes(worker(1).worker_id.as_bytes())
     ))
     .unwrap();
-    let saved = coordinator
-        .checkpoint_with_observations(&owner, &[], None, None)
-        .unwrap();
-    let restored = WorkbenchCheckpoint::parse(&saved)
-        .unwrap()
-        .reconstruct(SessionId::parse(&format!("{:032x}", 2000)).unwrap(), &owner)
-        .unwrap();
-    let [target] =
-        <[WorkbenchRestoreTarget; 1]>::try_from(restored.restoration_targets(&owner).unwrap())
+    for (just_ended, end) in [
+        (JustEnded::Ended, Some(End::Exited { code: 3 })),
+        (JustEnded::StillThere, None),
+    ] {
+        let saved = coordinator
+            .checkpoint_with_observations(&owner, &[], None, None, just_ended)
             .unwrap();
-    assert_eq!(target.restored_end(), Some(End::Exited { code: 3 }));
-    assert_eq!(
-        target.restored_directory().map(|path| path.as_str()),
-        Some("C:/work")
-    );
+        let restored = WorkbenchCheckpoint::parse(&saved)
+            .unwrap()
+            .reconstruct(SessionId::parse(&format!("{:032x}", 2000)).unwrap(), &owner)
+            .unwrap();
+        let [target] =
+            <[WorkbenchRestoreTarget; 1]>::try_from(restored.restoration_targets(&owner).unwrap())
+                .unwrap();
+        assert_eq!(target.restored_end(), end);
+        assert_eq!(
+            target.restored_directory().map(|path| path.as_str()),
+            Some("C:/work")
+        );
+    }
 }
 
 /// A restart starts a terminal's own program again, also at the restart after the launch profile it
@@ -353,7 +359,7 @@ fn a_restart_starts_a_terminals_own_program_again_and_never_its_command() {
     .unwrap();
     let restart = |coordinator: &SessionCoordinator| {
         let saved = coordinator
-            .checkpoint_with_observations(&owner, &[], None, None)
+            .checkpoint_with_observations(&owner, &[], None, None, JustEnded::Ended)
             .unwrap();
         let authority = WorkbenchCheckpoint::parse(&saved)
             .unwrap()

@@ -270,7 +270,8 @@ live reference, else its pending one, beside a directory row; the first Presenta
 
 Capture uses the existing triggers: the background saver after a layout change or every 30 seconds,
 and the fresh final capture at clean stop. An Agent started less than 30 seconds before a crash may
-be missed.
+be missed. One that ended a moment before its computer went down is captured in the session it was
+known in, as [ended terminals](workbench-checkpoint.md#ended-terminals) says.
 
 ### Process source
 

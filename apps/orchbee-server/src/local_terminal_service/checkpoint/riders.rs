@@ -9,7 +9,9 @@
 
 use super::super::LocalTerminalService;
 use crate::{
-    session_coordinator::{PendingHeldRestore, ProcessObservationTarget, SessionCoordinator},
+    session_coordinator::{
+        JustEnded, PendingHeldRestore, ProcessObservationTarget, SessionCoordinator,
+    },
     terminal_coordinator::{PendingOperation, WorkerPlacement},
     terminal_output::TakenOver,
 };
@@ -126,8 +128,9 @@ impl Riders {
         directories: &[(PresentationBinding, WorkbenchDirectoryPath)],
         targets: &[ProcessObservationTarget],
         entries: &resume::Entries,
+        just_ended: JustEnded,
     ) -> io::Result<Vec<u8>> {
-        let agents = self.resume().agent_sessions(coordinator, targets, entries);
+        let agents = (self.resume()).agent_sessions(coordinator, targets, entries, just_ended);
         let outputs =
             service.checkpoint_outputs(self.restore, targets, &coordinator.node_bindings());
         coordinator.checkpoint_with_observations(
@@ -135,6 +138,7 @@ impl Riders {
             directories,
             agents.as_deref(),
             outputs.as_deref(),
+            just_ended,
         )
     }
 

@@ -92,11 +92,7 @@ impl SessionCoordinator {
         target: &ProcessObservationTarget,
         session: RetainedAgentSession,
     ) {
-        let terminal = TerminalAgentBinding {
-            binding: target.binding.clone(),
-            worker_generation: target.target.worker.generation,
-            identity: target.target.identity,
-        };
+        let terminal = target.physical();
         let typed = Instant::now();
         self.agent_returns
             .retain(|_, back| typed.saturating_duration_since(back.typed) < OPENS);

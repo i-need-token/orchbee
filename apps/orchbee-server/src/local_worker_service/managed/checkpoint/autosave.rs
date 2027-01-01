@@ -1,6 +1,7 @@
 //! One managed writer. Disk I/O never runs on a Client request or under the Session gate. A change of
-//! the Workbench revision, of the Presentations a machine stopped or of the identities the Session
-//! gave out is saved once it waited [`DEBOUNCE`], and each save reports the stops it holds.
+//! the Workbench revision, of the Presentations a machine stopped, of the identities the Session
+//! gave out or of what counts as still there though it just ended is saved once it waited
+//! [`DEBOUNCE`], and each save reports the stops it holds.
 use crate::local_terminal_service::{CheckpointMark, LocalTerminalService};
 use orchbee_local_runtime::SessionStore;
 use orchbee_server::WorkbenchCheckpoint;
