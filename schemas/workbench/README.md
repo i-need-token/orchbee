@@ -964,10 +964,12 @@ explicit null is invalid.
   stays, empty. `last-docked-area` rejects a command that would float that Area or join it to the
   floating window.
 - `content.file.open` opens a file content of `workspaceId` on `machine`, with its `label`, `editor`
-  text and optional `path`, in a Tab of its own: `new-tab`, a new Tab of that Workspace's Area of
-  Tabs `terminalContextId`, or `float`. A file content of that Workspace on the same machine with
-  equal `editor` text is the same view: the Server opens nothing and names it in
-  `file-content-opened` with `existing: true`.
+  text and optional `path`: `new-tab`, a new Tab of that Workspace's Area of Tabs
+  `terminalContextId`; `split`, a new Panel on the `direction` side of the Panel `panelId` of the
+  Tab `tabId` there, which a split past a bound refuses as `resource-limit`; or `float`. A Client
+  sends `split` only to a Server whose handshake answer also lists `file-content-split`. A file
+  content of that Workspace on the same machine with equal `editor` text is the same view: the
+  Server opens nothing and names it in `file-content-opened` with `existing: true`.
 - `content.file.update` changes at least one of a file content's `label`, `path` and `editor`.
 - `panel.relocate` also takes a `float` destination. Its `panel-relocated-to-new-tab` result
   carries a `transfer` naming the floating window's Terminal Context.
@@ -986,7 +988,8 @@ explicit null is invalid.
   refusal as `terminal-busy`. Moves and `content.file.update` go ahead.
 
 The [Area command corpus](v1/workbench-command-areas-conformance-v1.json) holds their cases for
-every binding.
+every binding, and the [file split corpus](v1/workbench-command-file-split-conformance-v1.json)
+those of `split` in `content.file.open`.
 
 ## Web page commands
 

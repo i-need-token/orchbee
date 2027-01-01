@@ -5204,7 +5204,7 @@
 			]
 		},
 		"fileOpenDestination": {
-			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; or the Workspace's floating window.",
+			"$comment": "Where content.file.open puts a new file content: a new Tab of an Area of Tabs of the Workspace, at a boundary among its Tabs that a window sends as the one after its current Tab there, or at its end; a new Panel on one side of a Panel, sent only to a Server that lists file-content-split; or the Workspace's floating window.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -5220,6 +5220,28 @@
 						}
 					},
 					"required": ["kind", "terminalContextId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "split"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "direction"],
 					"additionalProperties": false
 				},
 				{

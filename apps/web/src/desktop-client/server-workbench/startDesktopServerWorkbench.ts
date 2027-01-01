@@ -569,6 +569,7 @@ async function run(
 			'manage-child-terminals',
 		),
 		clientKind: serverSessionServes(bootstrap.negotiatedCapabilities, 'report-client-kind'),
+		fileContentSplit: serverSessionServes(bootstrap.negotiatedCapabilities, 'open-files-beside'),
 		agentConfirmations: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',

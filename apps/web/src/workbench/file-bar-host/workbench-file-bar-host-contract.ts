@@ -70,6 +70,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly actionRuntime: ActionRuntime;
 	/** Whether the authority serves the Area commands, so that files show as contents of Panels. */
 	readonly areaCommands: boolean;
+	/** Moves a content to another place, where the authority serves the Area commands. */
+	readonly changeAreas: WorkbenchAuthority['changeAreas'];
 	/** Opens a file content in a Panel, where the authority serves the Area commands. */
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	/** Shows a file as a web page; null where the window opens no files as pages. */

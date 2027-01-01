@@ -530,7 +530,7 @@ fn route(
 
 /// The Area of Tabs `terminal_context_id` of `workspace`: one no Workspace holds is
 /// `terminal-context-unavailable`, and one of another Workspace `area-unavailable`.
-fn area_of<'a>(
+pub(super) fn area_of<'a>(
     snapshot: &'a Snapshot,
     workspace: &Workspace,
     terminal_context_id: &WorkbenchTerminalContextId,
@@ -551,7 +551,7 @@ fn area_of<'a>(
 }
 
 /// The place among `context`'s Tabs of the Tab `tab_id`, which must hold the Panel `panel_id`.
-fn tab_holding(
+pub(super) fn tab_holding(
     context: &TerminalContext,
     tab_id: &WorkbenchTabId,
     panel_id: &WorkbenchPanelId,

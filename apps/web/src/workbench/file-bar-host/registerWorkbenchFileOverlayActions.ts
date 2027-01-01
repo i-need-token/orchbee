@@ -352,8 +352,10 @@ export function registerWorkbenchFileOverlayActions({
 		const { machine, terminal } = place;
 		const opened = noteOpening(openings, input, getState().tabs, machine);
 		const before = 'resource' in input ? input.before : undefined;
+		const beside = 'markdownPreview' in input && input.toSide === true ? input.from : undefined;
 		const result = apply({
 			before,
+			beside,
 			input: opened,
 			machine,
 			preview: input.preview,

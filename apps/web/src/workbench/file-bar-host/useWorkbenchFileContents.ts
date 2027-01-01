@@ -45,10 +45,12 @@ import { fileTabCloseSettled } from './fileTabCloseSettled';
 import { machineTerminals } from './machineTerminals';
 import { WorkbenchClosedFilePlaces, type WorkbenchFilePlace } from './WorkbenchClosedFilePlaces';
 import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
+import { standFileBeside } from './standFileBeside';
 import {
 	fileContentLabel,
 	fileContentPath,
 	findFileContent,
+	findPreviewBeside,
 	UNCANCELLED,
 	workspacePanels,
 	type PanelPlace,
@@ -80,6 +82,8 @@ interface UseWorkbenchFileContentsOptions {
 	 * Area commands lays them out; otherwise nothing here acts.
 	 */
 	readonly areas: boolean;
+	/** Moves a content, as one that shows already goes beside the Panel an open names. */
+	readonly changeAreas: WorkbenchAuthority['changeAreas'];
 	/**
 	 * Closes a Panel's content as this window's own Close does: asks about unsaved text first and
 	 * says what it left undone.
@@ -183,12 +187,12 @@ function withPendingContents(
 
 interface WorkbenchFileContents {
 	/**
-	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
-	 * already, else in the Area of Tabs of the Workspace that last showed a file in this window, else
-	 * in its floating window. There it takes a new Tab or, in preview, the one before it opened so, as
-	 * long as that one stands as it opened. One that opens again after its close, `reopened`, takes a
-	 * new Tab where it stood while its Area is there. Answers whether this window shows it in a Panel
-	 * of the active Workspace.
+	 * Opens a file the File Bar opened as a content of the Workspace and shows it: right of the Panel
+	 * of the tab it names, where it names one, else where it is open already, else in the Area of Tabs
+	 * of the Workspace that last showed a file in this window, else in its floating window. There it
+	 * takes a new Tab or, in preview, the one before it opened so, as long as that one stands as it
+	 * opened. One that opens again after its close, `reopened`, takes a new Tab where it stood while
+	 * its Area is there. Answers whether this window shows it in a Panel of the active Workspace.
 	 */
 	readonly open: (workspaceId: string, event: FileOpened, reopened?: boolean) => Promise<boolean>;
 	/** The Panels that show file contents, as they tell of themselves. */
@@ -242,6 +246,7 @@ function contentsKey(contents: readonly FileTabContentSync[]): string {
  */
 export function useWorkbenchFileContents({
 	areas,
+	changeAreas,
 	closeContent,
 	floatingWindows,
 	focusFiles,
@@ -851,10 +856,16 @@ export function useWorkbenchFileContents({
 	/**
 	 * Shows a content's Tab where this window shows its Area, the floating window large, and makes that
 	 * Area the one the keys act on, so the content's view takes the keys the opening asks for; whether
-	 * it did. The Area is then where the next file opens.
+	 * it did. The Area is then where the next file opens. One that stands `beside` another Panel shows
+	 * with it, even where that one was maximized.
 	 */
 	const reveal = useMemoizedFn(
-		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
+		(
+			contentId: string,
+			place: PanelPlace,
+			workspace: WorkbenchWorkspace,
+			beside = false,
+		): boolean => {
 			// The Area shows a file now, whether or not this window shows it.
 			lastFileAreas.current.set(workspace.id, place.terminalContextId);
 			// An open settles once its publication applied, before this window renders it.
@@ -874,6 +885,10 @@ export function useWorkbenchFileContents({
 				type: 'content-shown',
 			});
 			if (transition.outcome === 'rejected') return false;
+			if (beside) {
+				const { panelId, tabId } = place;
+				context.panelWorkspaceStore.transition({ panelId, tabId, type: 'panel-revealed' });
+			}
 			// The floating window a file opened into shows large, as for a request that names it.
 			runtime.enterArea(place.terminalContextId);
 			// The content's tab is the active one before the opening asks for the keys, which the
@@ -1072,6 +1087,36 @@ export function useWorkbenchFileContents({
 		const workspaceMachine = machineOf(id);
 		const panels = panelsOf(workspace);
 		const fileTab = fileTabId(input, event.machine);
+		const path = fileContentPath(input) ?? undefined;
+		const machine = event.machine ?? workspaceMachine;
+		const openAt = (destination: Parameters<typeof openFileContent>[1]['destination']) =>
+			openFileContent(UNCANCELLED, { destination, editor, label, machine, path, workspaceId: id });
+		const sayFailed = (): void => {
+			void notifications.notify({
+				message: intl.formatMessage(fileOverlayMessages.panelOpenFailed, { name: label }),
+				severity: 'error',
+			});
+		};
+		// A view of this window's own stands in no Panel, so nothing stands beside it.
+		const source =
+			event.beside === undefined
+				? null
+				: (findFileContent(panels, workspaceMachine, event.beside)?.place ?? null);
+		if (source !== null) {
+			const stood = await standFileBeside({
+				changeAreas,
+				existing:
+					findPreviewBeside(panels, workspaceMachine, event, source) ??
+					findFileContent(panels, workspaceMachine, fileTab),
+				open: openAt,
+				source,
+			});
+			if (stood === 'failed') {
+				sayFailed();
+				return false;
+			}
+			if (stood !== 'refused') return reveal(stood.contentId, stood.place, workspace, true);
+		}
 		// The same file on the same machine opens once: where it is open, its Tab shows, kept where the
 		// open does not ask for a look alone.
 		const existing = findFileContent(panels, workspaceMachine, fileTab);
@@ -1079,7 +1124,6 @@ export function useWorkbenchFileContents({
 			if (!event.preview) registry.peek(id)?.dispatch({ id: fileTab, type: 'tab-kept' });
 			return reveal(existing.contentId, existing.place, workspace);
 		}
-		const machine = event.machine ?? workspaceMachine;
 		const ownView = ownViewPlace(id, fileTab);
 		// A row whose menu asked holds the view as a new Tab at its end, while its Area is there.
 		const row: FileOpenDestination | null =
@@ -1106,29 +1150,16 @@ export function useWorkbenchFileContents({
 			const shownHere = reveal(content.contentId, place, workspace);
 			if ((await updated) === 'updated') return shownHere;
 		}
-		const path = fileContentPath(input) ?? undefined;
 		// The floating window shows large with the file this window opens there.
 		const release = destination.kind === 'float' ? floatingWindows.expect() : null;
 		let result: Awaited<ReturnType<typeof openFileContent>>;
 		try {
-			result = await openFileContent(UNCANCELLED, {
-				destination,
-				editor,
-				label,
-				machine,
-				path,
-				workspaceId: id,
-			});
+			result = await openAt(destination);
 		} finally {
 			release?.();
 		}
 		if (result.kind !== 'completed' || result.value === undefined) {
-			if (result.kind !== 'cancelled') {
-				void notifications.notify({
-					message: intl.formatMessage(fileOverlayMessages.panelOpenFailed, { name: label }),
-					severity: 'error',
-				});
-			}
+			if (result.kind !== 'cancelled') sayFailed();
 			return false;
 		}
 		const { contentId, panelId, tabId, terminalContextId } = result.value;

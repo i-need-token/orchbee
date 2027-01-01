@@ -156,6 +156,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly focusWindow: () => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
 	readonly machineOf: (id: string) => string;
+	/** Moves a content to another place, where the authority serves the Area commands. */
+	readonly changeAreas: WorkbenchAuthority['changeAreas'];
 	/** Opens a file content in a Panel, where the authority serves the Area commands. */
 	readonly openFileContent: WorkbenchAuthority['openFileContent'];
 	/**
@@ -423,6 +425,7 @@ export function useWorkbenchFileOverlay({
 	actionScope,
 	afterMenu,
 	areas,
+	changeAreas,
 	changes,
 	coverTerminal,
 	elsewhere,
@@ -463,6 +466,7 @@ export function useWorkbenchFileOverlay({
 	const focusFiles = useMemoizedFn((stands?: () => boolean) => focusOverlay(true, stands));
 	const fileContents = useWorkbenchFileContents({
 		areas,
+		changeAreas,
 		closeContent,
 		floatingWindows,
 		focusFiles,

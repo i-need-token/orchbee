@@ -231,6 +231,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	/** The Session negotiated Agent starts and scoped closes for child terminals. */
 	readonly childTerminalActions?: boolean | undefined;
 	/**
+	 * Whether the Session's Server opens a file in a new Panel beside another, as its handshake answer
+	 * lists `file-content-split`. Without it, one asked for there opens in a Tab of its own.
+	 */
+	readonly fileContentSplit?: boolean | undefined;
+	/**
 	 * Whether the Session's Server keeps the kind of Client a view comes from, as its handshake answer
 	 * lists `client-kind`; the window then names itself a Desktop window, which the CLI shows.
 	 */
@@ -364,6 +369,7 @@ export function createServerWorkbenchRuntime({
 	areaCommands = false,
 	childTerminalActions = false,
 	clientKind = false,
+	fileContentSplit = false,
 	machineHome = false,
 	machinePlacement = false,
 	workspaceIdle = false,
@@ -594,6 +600,7 @@ export function createServerWorkbenchRuntime({
 	const authority = createServerWorkbenchAuthority({
 		areaCommands,
 		childTerminalActions,
+		fileContentSplit,
 		machineHome,
 		machinePlacement,
 		workspaceIdle,

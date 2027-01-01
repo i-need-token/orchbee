@@ -385,11 +385,6 @@ const WorkbenchAreaRelocateDestinationSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('layout') }).readonly(),
 ]);
 
-/**
- * Where `content.file.open` puts a new file content: a new Tab of an Area of Tabs of the Workspace,
- * at a boundary among its Tabs that a window sends as the one after its current Tab there, or at
- * its end; or the Workspace's floating Area, a new one only where there is none.
- */
 const WorkbenchNewContentTabDestinationSchema = z
 	.strictObject({
 		kind: z.literal('new-tab'),
@@ -397,8 +392,25 @@ const WorkbenchNewContentTabDestinationSchema = z
 		index: WorkbenchNewTabIndexSchema.optional(),
 	})
 	.readonly();
+const WorkbenchNewContentSplitDestinationSchema = z
+	.strictObject({
+		kind: z.literal('split'),
+		terminalContextId: WorkbenchTerminalContextIdSchema,
+		tabId: WorkbenchTabIdSchema,
+		panelId: WorkbenchPanelIdSchema,
+		direction: WorkbenchPanelSplitDirectionSchema,
+	})
+	.readonly();
+
+/**
+ * Where `content.file.open` puts a new file content: a new Tab of an Area of Tabs of the Workspace,
+ * at a boundary among its Tabs that a window sends as the one after its current Tab there, or at
+ * its end; a new Panel on one side of a Panel, sent only to a Server that lists
+ * `file-content-split`; or the Workspace's floating Area, a new one only where there is none.
+ */
 const WorkbenchFileOpenDestinationSchema = z.discriminatedUnion('kind', [
 	WorkbenchNewContentTabDestinationSchema,
+	WorkbenchNewContentSplitDestinationSchema,
 	WorkbenchFloatDestinationSchema,
 ]);
 
@@ -415,15 +427,7 @@ const WorkbenchWebOpenDestinationSchema = z.discriminatedUnion('kind', [
 			panelId: WorkbenchPanelIdSchema,
 		})
 		.readonly(),
-	z
-		.strictObject({
-			kind: z.literal('split'),
-			terminalContextId: WorkbenchTerminalContextIdSchema,
-			tabId: WorkbenchTabIdSchema,
-			panelId: WorkbenchPanelIdSchema,
-			direction: WorkbenchPanelSplitDirectionSchema,
-		})
-		.readonly(),
+	WorkbenchNewContentSplitDestinationSchema,
 	WorkbenchNewContentTabDestinationSchema,
 	WorkbenchContentFloatDestinationSchema,
 ]);

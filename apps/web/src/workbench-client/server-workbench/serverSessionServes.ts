@@ -26,6 +26,7 @@ type ServerSessionAction =
 	| 'hold-agent-drafts'
 	| 'keep-navigation-icons'
 	| 'open-file-sessions'
+	| 'open-files-beside'
 	| 'open-local-pages'
 	| 'read-busy-terminals'
 	| 'release-machines'
@@ -101,6 +102,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A new Workspace beside one on another machine learns that machine's home only where it is
 	// listed; elsewhere it opens in that one's folder, and the folder field expands no `~` there.
 	['current-directory-home', ['name-machine-home']],
+	// Open Preview to the Side puts a new preview in a Panel beside the file only where it is listed;
+	// elsewhere it opens in a Tab of its own.
+	['file-content-split', ['open-files-beside']],
 	// The File Bar opens file sessions only where it is listed.
 	['files', ['open-file-sessions']],
 	// Every level changes the machine it runs on only where it is listed.

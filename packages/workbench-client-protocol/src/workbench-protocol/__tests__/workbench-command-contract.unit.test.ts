@@ -131,6 +131,7 @@ describe('Workbench command contract', () => {
 			machineCorpusText,
 			machineDisconnectedCorpusText,
 			areasCorpusText,
+			fileSplitCorpusText,
 			webPagesCorpusText,
 			localPagesCorpusText,
 			processesCorpusText,
@@ -209,6 +210,13 @@ describe('Workbench command contract', () => {
 			),
 			readFile(
 				new URL(
+					'../../../../../schemas/workbench/v1/workbench-command-file-split-conformance-v1.json',
+					import.meta.url,
+				),
+				'utf8',
+			),
+			readFile(
+				new URL(
 					'../../../../../schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json',
 					import.meta.url,
 				),
@@ -274,6 +282,7 @@ describe('Workbench command contract', () => {
 			machineCorpusText,
 			machineDisconnectedCorpusText,
 			areasCorpusText,
+			fileSplitCorpusText,
 			webPagesCorpusText,
 			localPagesCorpusText,
 			processesCorpusText,

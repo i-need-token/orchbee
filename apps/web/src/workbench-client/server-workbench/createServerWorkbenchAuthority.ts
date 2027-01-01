@@ -83,6 +83,11 @@ interface ServerWorkbenchAuthorityOptions {
 	/** The Session serves the Area commands, as {@link serverServesAreaCommands} decides. */
 	readonly areaCommands?: boolean;
 	readonly childTerminalActions?: boolean;
+	/**
+	 * The Session opens a file in a new Panel beside another, as its handshake answer lists
+	 * `file-content-split`.
+	 */
+	readonly fileContentSplit?: boolean;
 	/** The Session changes the machine each level runs on, as its handshake answer lists `machine-placement`. */
 	readonly machinePlacement?: boolean;
 	/** The Session reads which terminals of a Workspace run something, as its handshake answer lists `workspace-idle`. */
@@ -430,6 +435,7 @@ export function createServerWorkbenchAuthority({
 	configuredCommands,
 	defaultDirectory,
 	defaultWorkspaceLabel,
+	fileContentSplit = false,
 	focusedWorkspaceId,
 	launchProfiles,
 	leave,
@@ -458,6 +464,7 @@ export function createServerWorkbenchAuthority({
 			? {
 					openFileContent: async (context, request) => {
 						const { destination, editor, label, machine, path, workspaceId } = request;
+						if (destination.kind === 'split' && !fileContentSplit) return { kind: 'unsupported' };
 						const submission = await session.submit(() =>
 							handOverServerWorkbenchAction(
 								context,

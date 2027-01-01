@@ -244,6 +244,11 @@ pub const STREAM_OUTCOME_UNKNOWN: &str = "stream-outcome-unknown";
 /// reads `unavailable` for that refusal, as its own release did.
 pub const CONFIGURED_COMMAND_SOURCE_EXITED: &str = "configured-command-source-exited";
 
+/// The `client-server` capability before a Client may send `content.file.open` with the `split`
+/// destination, which opens a file content in a new Panel beside another. A Client whose Server
+/// lacks it opens the content in a Tab of its own.
+pub const FILE_CONTENT_SPLIT: &str = "file-content-split";
+
 /// The `client-server` capability before a Client may open File Bar streams, whose OBFB records
 /// carry the operations `schemas/files` states, and a Server may answer them. It requires
 /// `stream-outcome-unknown`, with which a Server closes a File Bar mutation whose outcome it cannot
@@ -613,6 +618,7 @@ impl ConnectionKind {
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
                 ENDED_BEFORE_RESTART,
+                FILE_CONTENT_SPLIT,
                 FILES,
                 FILES_EDIT,
                 FILES_GRAPH,
@@ -718,6 +724,7 @@ impl ConnectionKind {
                 CONFIGURED_COMMAND_SOURCE_EXITED,
                 CURRENT_DIRECTORY_HOME,
                 ENDED_BEFORE_RESTART,
+                FILE_CONTENT_SPLIT,
                 FILES,
                 FILES_EDIT,
                 FILES_GRAPH,

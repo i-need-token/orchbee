@@ -215,6 +215,11 @@ type FileOverlayOpenInput = {
 			readonly grant?: FileOverlayOpenGrant | undefined;
 			/** A Markdown file's preview in a tab of its own. */
 			readonly markdownPreview: FileTabMarkdownPreviewInput;
+			/**
+			 * Stands the preview right of the Panel that shows the tab `from`, in the same Tab, where that
+			 * Panel can be split; the preview opens as any other elsewhere.
+			 */
+			readonly toSide?: boolean | undefined;
 	  }
 	| {
 			/**
@@ -454,7 +459,9 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 		}
 		const previewed = markdownPreview(input['markdownPreview']);
 		if (previewed !== null) {
+			const { toSide } = input;
 			if (fragment !== undefined && typeof fragment !== 'string') return FAILURE;
+			if (toSide !== undefined && typeof toSide !== 'boolean') return FAILURE;
 			return {
 				data: {
 					focus,
@@ -464,6 +471,7 @@ export const fileOverlayOpenInput: ActionInputValidation<FileOverlayOpenInput> =
 					markdownPreview: previewed,
 					preview,
 					terminal,
+					toSide,
 					workspaceId,
 				},
 				success: true,

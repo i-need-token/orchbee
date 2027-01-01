@@ -56,6 +56,7 @@ it("keeps a Panel's view on its new file as the Session publishes it, before the
 		() => {
 			const contents = useWorkbenchFileContents({
 				areas: true,
+				changeAreas: undefined,
 				closeContent: () => Promise.resolve({ kind: 'completed' }),
 				floatingWindows,
 				focusFiles: () => undefined,
