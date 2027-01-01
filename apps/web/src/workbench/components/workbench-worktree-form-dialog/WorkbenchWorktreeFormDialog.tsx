@@ -25,9 +25,12 @@ import {
 } from 'react';
 
 import {
+	findWorktreeRepository,
 	isSettingSet,
 	readSetting,
 	readWorktreePath,
+	readWorktreeRepositories,
+	WORKTREE_REPOSITORIES_KEY,
 	type UserSettingsControl,
 } from '../../../user-settings';
 import type {
@@ -75,11 +78,22 @@ function refusal(text: string): Refusal | null {
 }
 
 /**
- * What a blank Base takes. Only the Server matches a repository with the base its own settings
- * name, so the placeholder stays general while there are any.
+ * What a blank Base takes: the repository's own base, else the one for every repository. It stays
+ * general while a repository may have its own and this window cannot tell: until Git names the
+ * repository, and where an earlier Server does not name those with settings.
  */
-function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string {
-	if (snapshot === null || isSettingSet(snapshot, 'worktrees.repositories'))
+function defaultBase(
+	intl: IntlShape,
+	snapshot: SettingsSnapshot | null,
+	repositoryRoot: string | null,
+): string {
+	const own = findWorktreeRepository(snapshot, repositoryRoot)?.base;
+	if (own !== undefined) return own;
+	if (
+		snapshot === null ||
+		(isSettingSet(snapshot, WORKTREE_REPOSITORIES_KEY) &&
+			(repositoryRoot === null || readWorktreeRepositories(snapshot) === null))
+	)
 		return intl.formatMessage(workbenchMessages.worktreeFormBaseDefault);
 	const base = readSetting(snapshot, 'worktrees.base');
 	return base === null
@@ -90,8 +104,8 @@ function defaultBase(intl: IntlShape, snapshot: SettingsSnapshot | null): string
 /**
  * Defaults come from the Session at creation time. Only explicit overrides leave the form. Closed,
  * Base and location sums up where the checkout starts and goes as the person types: what they
- * entered, or the default base and the folder `worktrees.path` gives this repository and branch.
- * Open, the fields show the same defaults as placeholders.
+ * entered, or the default base and the folder the repository's own location, else
+ * `worktrees.path`, gives this branch. Open, the fields show the same defaults as placeholders.
  */
 export function WorkbenchWorktreeFormDialog({
 	branch: initialBranch,
@@ -113,7 +127,8 @@ export function WorkbenchWorktreeFormDialog({
 		() => settings?.getSnapshot().snapshot ?? null,
 		() => null,
 	);
-	const pattern = readWorktreePath(snapshot);
+	const pattern =
+		findWorktreeRepository(snapshot, repositoryRoot)?.path ?? readWorktreePath(snapshot);
 	const [expanded, setExpanded] = useState(false);
 	const options = useRef<HTMLDetailsElement>(null);
 	// Not `autoFocus`: the menu this opens from returns focus as it closes, after that has run.
@@ -131,8 +146,8 @@ export function WorkbenchWorktreeFormDialog({
 		branch: refusal(branch),
 		path: path === '' || WorkbenchDirectoryPathSchema.safeParse(path).success ? null : 'invalid',
 	};
-	// The folder `worktrees.path` gives this repository and branch, or the rule until Git names the
-	// repository.
+	// The folder the rule gives this repository and branch, or the rule for every repository until
+	// Git names this one.
 	let ruleLocation: string | null = null;
 	if (pattern !== null && repositoryRoot === null) ruleLocation = pattern;
 	else if (pattern !== null && repositoryRoot !== null) {
@@ -142,7 +157,8 @@ export function WorkbenchWorktreeFormDialog({
 	const location = path !== '' && errors.path === null ? path : ruleLocation;
 	// The Session's rule gives this repository no folder, so creating without a path would fail.
 	const unplaceable = location === null && pattern !== null && repositoryRoot !== null;
-	const startsFrom = base !== '' && errors.base === null ? base : defaultBase(intl, snapshot);
+	const blankBase = defaultBase(intl, snapshot, repositoryRoot);
+	const startsFrom = base !== '' && errors.base === null ? base : blankBase;
 	const summary =
 		location === null
 			? startsFrom
@@ -308,7 +324,7 @@ export function WorkbenchWorktreeFormDialog({
 								id: baseId,
 								input: baseInput,
 								label: intl.formatMessage(workbenchMessages.worktreeFormBase),
-								placeholder: defaultBase(intl, snapshot),
+								placeholder: blankBase,
 								setValue: setBase,
 								value: base,
 							})}

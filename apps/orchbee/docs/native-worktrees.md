@@ -29,8 +29,9 @@ correlation and Resume, and no record on disk stores it. A failed create shows t
 failure and starts nothing.
 
 The Server places the checkout by the [Worktree location](windows-worktrees.md#repository-defaults);
-the native create sends no path. Under Base the form shows where the checkout goes, from
-`worktreesPath` in the Session's applied configuration snapshot: the folder for the typed branch,
+the native create sends no path. Under Base the form shows where the checkout goes, by
+the repository's own `path` in the settings snapshot or else `worktreesPath` in the Session's
+applied configuration snapshot: the folder for the typed branch,
 `{branch}` while Branch is blank, or an error when the rule gives this repository no folder, which
 does not block Create. It never reads `config.toml`, and before the first snapshot is applied it
 shows no location. A Server whose handshake answer lacks `worktrees-path`, such as 0.1.0-beta.31,

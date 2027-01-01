@@ -43,6 +43,7 @@ fn snapshot(revision: u64, values: &UserSettingsValues, set: &[&str]) -> Setting
             .map(|key| SettingPath::parse(key).unwrap())
             .collect(),
         launch_profiles: values.launch_profiles.clone(),
+        worktree_repositories: None,
         diagnostics: Default::default(),
     }
 }

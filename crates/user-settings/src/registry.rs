@@ -823,7 +823,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Defaults for creating worktrees, including from linked checkouts.",
-    ),
+    )
+    .page(),
     key(
         "worktrees.repositories[].root",
         V::Path,
@@ -831,7 +832,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "The main checkout of a repository you trust.",
-    ),
+    )
+    .page(),
     key(
         "worktrees.repositories[].base",
         V::Text {
@@ -842,7 +844,23 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Starting point for a new branch in this repository when no base is given.",
-    ),
+    )
+    .page(),
+    key(
+        "worktrees.repositories[].path",
+        V::Text {
+            maximum_bytes: MAXIMUM_WORKTREE_PATH_PATTERN_BYTES,
+            shape: "a folder with {branch} and optionally {repo}; a relative one starts in the repository's folder, ~ in the home folder",
+        },
+        unset(
+            "worktrees.path decides",
+            "\"~/worktrees/example/{branch}\"",
+        ),
+        (C::Worktrees, G::Repositories),
+        SERVER,
+        "Where a new worktree of this repository goes. An Orchbee up to 0.1.0-beta.38 ignores the whole list while an entry sets it.",
+    )
+    .page(),
     key(
         "worktrees.repositories[].after_create",
         V::Structured("an array of shell commands, up to 4096 bytes joined with &&"),
@@ -850,7 +868,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Worktrees, G::Repositories),
         SERVER,
         "Run these commands in a separate Tab in each new worktree. Only enable this for trusted code.",
-    ),
+    )
+    .page(),
     key(
         "notifications.agent_reminder",
         V::Choice(&["never", "when-hidden"]),

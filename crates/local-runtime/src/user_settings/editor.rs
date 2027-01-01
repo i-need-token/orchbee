@@ -12,7 +12,7 @@
 //! replaced. A file that does not parse is never written.
 use super::{
     LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, computer,
-    document::{edit_root, restore_in, set_in},
+    document::{at, edit_root, keep_written, restore_in, set_in},
     parse_bytes,
     registry::{
         MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SettingDefault,
@@ -624,7 +624,11 @@ fn candidate(
                         reason: "wrong-type",
                     };
                     let pattern = find_setting(&segments).map_or("", |setting| setting.path);
-                    let item = item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
+                    let mut item =
+                        item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
+                    if let Some(written) = at(root, &segments) {
+                        keep_written(&mut item, written);
+                    }
                     set_in(root, &segments, item, "", leading).map_err(refused)?;
                 }
                 SettingChange::Restore { .. } => {

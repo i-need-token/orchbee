@@ -265,6 +265,49 @@ export const terminalSettingsMessages = defineMessages({
 	pageWorktreeBaseAliases: message('terminal.settings.page.worktrees.base.aliases'),
 	pageWorktreeBaseDescription: message('terminal.settings.page.worktrees.base.description'),
 	pageWorktreeBaseInvalid: message('terminal.settings.page.worktrees.base.invalid'),
+	pageWorktreeRepositoriesLabel: message('terminal.settings.page.groups.worktreeRepositories'),
+	pageWorktreeRepositoriesAliases: message('terminal.settings.page.worktrees.repositories.aliases'),
+	pageWorktreeRepositoriesDescription: message(
+		'terminal.settings.page.worktrees.repositories.description',
+	),
+	pageWorktreeRepositoriesRefused: message('terminal.settings.page.worktrees.repositories.refused'),
+	pageWorktreeRepositoriesAdd: message('terminal.settings.page.worktrees.repositories.add'),
+	pageWorktreeRepositoriesSummaryLocation: message(
+		'terminal.settings.page.worktrees.repositories.summary.location',
+	),
+	pageWorktreeRepositoriesSummaryBase: message(
+		'terminal.settings.page.worktrees.repositories.summary.base',
+	),
+	pageWorktreeRepositoriesSummaryCommands: message(
+		'terminal.settings.page.worktrees.repositories.summary.commands',
+	),
+	pageWorktreeRepositoriesSummaryNone: message(
+		'terminal.settings.page.worktrees.repositories.summary.none',
+	),
+	pageWorktreeRepositoriesFolder: message(
+		'terminal.settings.page.worktrees.repositories.folder.label',
+	),
+	pageWorktreeRepositoriesFolderInvalid: message(
+		'terminal.settings.page.worktrees.repositories.folder.invalid',
+	),
+	pageWorktreeRepositoriesBaseDescription: message(
+		'terminal.settings.page.worktrees.repositories.base.description',
+	),
+	pageWorktreeRepositoriesCommands: message(
+		'terminal.settings.page.worktrees.repositories.commands.label',
+	),
+	pageWorktreeRepositoriesCommandsDescription: message(
+		'terminal.settings.page.worktrees.repositories.commands.description',
+	),
+	pageWorktreeRepositoriesCommandsTooLong: message(
+		'terminal.settings.page.worktrees.repositories.commands.tooLong',
+	),
+	pageWorktreeRepositoriesRemove: message(
+		'terminal.settings.page.worktrees.repositories.remove.label',
+	),
+	pageWorktreeRepositoriesRemoveDescription: message(
+		'terminal.settings.page.worktrees.repositories.remove.description',
+	),
 	pageUpdating: message('terminal.settings.page.updating'),
 	pageGroupAfterRestart: message('terminal.settings.page.groups.afterRestart'),
 	pageGroupAppAppearance: message('terminal.settings.page.groups.appAppearance'),
@@ -289,6 +332,7 @@ export const terminalSettingsMessages = defineMessages({
 	pageFilterNoMatches: message('terminal.settings.page.filter.noMatches'),
 	pageFilterProfiles: message('terminal.settings.page.filter.profiles'),
 	pageFilterAgents: message('terminal.settings.page.filter.agents'),
+	pageFilterWorktreeRepositories: message('terminal.settings.page.filter.worktreeRepositories'),
 	pageFilterLightThemes: message('terminal.settings.page.filter.lightThemes'),
 	pageFilterDarkThemes: message('terminal.settings.page.filter.darkThemes'),
 	pageThemesNeutral: message(

@@ -62,6 +62,7 @@ export type {
 	SettingsRefusal,
 	SettingsRefusalReason,
 	SettingsSnapshot,
+	WorktreeRepositorySettings,
 } from './workbench-settings-contract';
 /** @internal The file state, for Web fixtures that publish one. */
 export type { SettingsFile } from './workbench-settings-contract';

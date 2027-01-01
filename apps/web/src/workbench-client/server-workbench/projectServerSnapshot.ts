@@ -16,6 +16,7 @@ import {
 	panelContent,
 	panelPresentations,
 	panelTerminals,
+	sameDirectorySpelling,
 	workbenchContentId,
 	type TerminalPresentationLifecycle,
 	type WorkbenchPanelNode,
@@ -28,7 +29,6 @@ import {
 import type { ServerLeavingView } from './ServerLeaving';
 import { observedServerTerminalEnd, type ObservedServerTerminalEnds } from './server-terminal-ends';
 import { inDisplayOrder } from './inDisplayOrder';
-import { sameDirectorySpelling } from './sameDirectorySpelling';
 import { nameServerTerminalProgram } from './server-terminal-names';
 
 type Navigation = WorkbenchSnapshot['navigation'];

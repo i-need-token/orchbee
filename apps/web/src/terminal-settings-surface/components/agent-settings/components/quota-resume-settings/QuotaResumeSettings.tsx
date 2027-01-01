@@ -7,6 +7,7 @@ import type { UserSettingsControl } from '../../../../../user-settings';
 import { TERMINAL_SETTING_ENTRIES } from '../../../../constants/terminal-setting-entries';
 import { useSetting } from '../../../../hooks/useSetting';
 import { useSettingDraft } from '../../../../hooks/useSettingDraft';
+import { leavesForRowAction } from '../../../../utils/leavesForRowAction';
 import { SettingFailure } from '../../../setting-failure/SettingFailure';
 import { SettingsGroup } from '../../../settings-group/SettingsGroup';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
@@ -88,11 +89,7 @@ export function QuotaResumeSettings({
 					size='sm'
 					value={editor.draft}
 					onBlur={(event) => {
-						// Moving to this row's Restore discards the draft instead of saving it first.
-						const next = event.relatedTarget;
-						const row = event.currentTarget.closest('[data-settings-row]');
-						if (next instanceof HTMLButtonElement && row?.contains(next) === true) return;
-						commit();
+						if (!leavesForRowAction(event)) commit();
 					}}
 					onChange={(event) => {
 						editor.change(event.currentTarget.value);

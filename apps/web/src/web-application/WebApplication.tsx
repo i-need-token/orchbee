@@ -395,6 +395,11 @@ export const WebApplication = React.memo(function WebApplication({
 				machines={machines}
 				onOpenSettingsFile={settingsFileDoor === undefined ? undefined : openSettingsFile}
 				onRequestClose={view.closeSettings}
+				selectFolder={
+					projectFolderAcquisition === undefined
+						? undefined
+						: () => projectFolderAcquisition.selectExistingFolder()
+				}
 				terminalFeedbackSettingsController={terminalFeedbackSettingsController}
 				terminalLaunchProfileClient={terminalLaunchProfileClient}
 				terminalDefaultSettingsControl={terminalDefaultSettingsControl}

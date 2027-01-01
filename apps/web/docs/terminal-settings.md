@@ -128,6 +128,16 @@ startup. The [checkpoint contract](../../orchbee-server/docs/workbench-checkpoin
 owns what is kept, deleted and replayed, and the
 [Agent resume contract](../../orchbee-server/docs/agent-session-resume.md) what is resumed.
 
+### Repositories with Worktree settings of their own
+
+The Worktrees category's Repositories group lists the entries of `worktrees.repositories`, only
+while the Session's snapshot names them. Each has a page for its location, base and setup commands.
+The settings file takes the list whole, so every change sends all of it, built on the change before
+while that has no answer, and a list the reader refuses is not edited. Add opens the host's folder
+dialog, or a path field where there is none. A search finds the group by its name and never by a
+folder. [Repository defaults](../../orchbee/docs/windows-worktrees.md#repository-defaults) says what
+each value does.
+
 ### Automatic download preference
 
 About holds “Download updates automatically”, the `update.automatic` key, on by default, under the
@@ -408,7 +418,8 @@ theme list that is one setting carries the dot after its heading.
 No action changes a row's height. A refusal, a failed save, or an invalid shortcut appears on the
 notice line, a dismissible line that floats at the content column's foot and stays in view while the
 page scrolls; it is the Desktop counterpart of the TUI's Settings status line. A launch profile's
-editor and an Agent's diagnosis open as a child page that replaces the category's content under a
+editor, a repository's Worktree settings and an Agent's diagnosis open as a child page that
+replaces the category's content under a
 Back action; Escape goes back first, and going back restores the list's scroll offset and focus.
 Every finite choice but the themes and the theme color, which are chosen by sight, is
 the shared Select from `@orchbee/ui`: a filled trigger whose list opens below it, end-aligned, with a
@@ -426,6 +437,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Appearance    | App appearance; Terminal colors, with custom text and background colors; Terminal text |
 | Themes        | Theme color; Light theme; Dark theme                                                   |
 | Terminal      | Selection and keys; Output: terminal history; After a restart; Launch profiles         |
+| Worktrees     | Location; Base; Repositories                                                           |
 | File Bar      | Layout: position; Explorer: confirmations; Source Control: Git questions and warnings  |
 | Notifications | When to notify; Sound and delivery                                                     |
 | Keyboard      | Window and panel shortcuts                                                             |

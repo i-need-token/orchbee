@@ -12,6 +12,11 @@ import type { TerminalInteractionSettingsController } from '../../terminal-inter
 import type { TerminalLaunchProfileControl } from '../../terminal-launch-profile-control';
 import type { TerminalSettingsController } from '../../terminal-settings';
 
+/** Opens the host's own dialog for one existing folder and answers what the person chose there. */
+export type TerminalSettingsFolderPicker = () => Promise<
+	{ readonly kind: 'cancelled' | 'failed' } | { readonly kind: 'selected'; readonly path: string }
+>;
+
 /** The Settings page's categories, in navigation order. */
 export type TerminalSettingsCategory =
 	| 'about'
@@ -499,6 +504,8 @@ export interface TerminalSettingsSurfaceProps {
 	readonly terminalInteractionSettingsController?:
 		| TerminalInteractionSettingsController
 		| undefined;
+	/** The host's folder dialog; absent where the host has none, and folders are typed. */
+	readonly selectFolder?: TerminalSettingsFolderPicker | undefined;
 	readonly terminalLaunchProfileClient?: TerminalLaunchProfileControl | undefined;
 	/** Whether the Session serves web pages; the settings that govern them show only then. */
 	readonly webPagesOffered?: boolean | undefined;

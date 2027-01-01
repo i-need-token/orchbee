@@ -221,7 +221,10 @@ impl Group {
                 "Use {repo} for the repository folder's name and {branch} for the branch. A relative path starts in the repository's folder, and ~ in your home folder.",
                 "用 {repo} 表示仓库文件夹的名称，{branch} 表示分支。相对路径从仓库所在文件夹开始，~ 表示主文件夹。",
             ),
-            Self::WorktreeBase => titled("Base", "起点"),
+            Self::WorktreeBase => titled("Base", "起点").noted(
+                "config.toml can set these for one repository.",
+                "可在 config.toml 中为单个仓库单独设置。",
+            ),
             Self::AppAppearance => titled("App appearance", "应用外观"),
             Self::TerminalColors => titled("Terminal colors", "终端颜色"),
             Self::LightThemes => titled("Light theme", "浅色主题").described(

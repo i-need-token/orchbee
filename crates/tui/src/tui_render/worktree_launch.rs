@@ -127,7 +127,7 @@ fn render_form(
         },
         help(errors[1], true),
     ];
-    // The path `worktrees.path` gives this repository and branch, once the Server published it.
+    // The path the location rule gives this repository and branch, once the Server published it.
     if let Some(location) = view.location() {
         rows.push(DialogRow::Blank);
         rows.push(DialogRow::Label(
@@ -198,7 +198,7 @@ fn render_form(
         hits,
     );
     let ellipsis = theme.glyphs.ellipsis;
-    let default_base = locale.worktree_base_placeholder(view.default_base());
+    let default_base = locale.worktree_base_placeholder(&view.default_base());
     let default_base = truncate_display(&sanitize_terminal_text(&default_base), width, ellipsis);
     for (row, raw, active, placeholder) in [
         (

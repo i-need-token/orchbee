@@ -68,7 +68,7 @@ fn complete_one_shell(fixture: &mut Fixture) -> Option<String> {
 fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
     use orchbee_capability_node_protocol::TerminalLaunchRejection;
     use orchbee_local_runtime::{UserSettingsLoad, WorktreeRepository};
-    use orchbee_workbench_protocol::WorktreeReference;
+    use orchbee_workbench_protocol::{WorktreeReference, WorktreeRepositorySettings};
 
     let reference = |base: &str| WorktreeReference::parse(base).unwrap();
     for (explicit, repository, every, expected) in [
@@ -83,9 +83,14 @@ fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
         load.settings
             .worktree_repositories
             .push(WorktreeRepository {
-                root: r"c:\Repo".into(),
-                base: repository.map(reference),
-                after_create: Some("echo marker".into()),
+                settings: WorktreeRepositorySettings {
+                    root: r"c:\Repo".into(),
+                    directory: WorkbenchDirectoryPath::parse(r"c:\Repo").unwrap(),
+                    base: repository.map(reference),
+                    path: None,
+                    after_create: vec!["echo marker".into()],
+                },
+                destination: None,
             });
         fixture.service.install_configuration(&load).unwrap();
         let intent = WorktreeIntent::Create {
@@ -133,6 +138,62 @@ fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
         .unwrap();
         assert!(
             matches!(fixture.start(intent), Outcome::Available { status, .. } if *status == created)
+        );
+    }
+}
+
+/// A create without a path goes where its repository's own rule puts it, else where the rule for
+/// every repository does.
+#[test]
+fn a_create_without_a_path_follows_its_repositorys_own_location_first() {
+    use orchbee_local_runtime::{UserSettingsLoad, WorktreeRepository};
+    use orchbee_workbench_protocol::{
+        WorktreePathPattern, WorktreeReference, WorktreeRepositorySettings,
+    };
+
+    let pattern = |text: &str| WorktreePathPattern::parse(text).unwrap();
+    for (root, expected) in [
+        ("c:/REPO", "D:/own/topic"),
+        ("c:/other", "D:/every/repo/topic"),
+    ] {
+        let mut fixture = Fixture::new();
+        let mut load = UserSettingsLoad::default();
+        load.settings.worktree_destination = pattern("D:/every/{repo}/{branch}");
+        load.settings.worktree_repositories = vec![WorktreeRepository {
+            settings: WorktreeRepositorySettings {
+                root: root.into(),
+                directory: WorkbenchDirectoryPath::parse(root).unwrap(),
+                base: None,
+                path: Some(pattern("D:/own/{branch}")),
+                after_create: vec![],
+            },
+            destination: Some(pattern("D:/own/{branch}")),
+        }];
+        fixture.service.install_configuration(&load).unwrap();
+        assert!(matches!(
+            fixture.start(WorktreeIntent::Create {
+                source: WorktreeSource::Workspace {
+                    workspace_id: fixture.workspace.clone(),
+                },
+                branch: Some(WorktreeReference::parse("topic").unwrap()),
+                base: None,
+                path: None,
+                label: None,
+                geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
+                trust_repository: false,
+                agent_start: None,
+                agent_choices: None,
+                agent_message: None,
+            }),
+            Outcome::Available { .. }
+        ));
+        fixture.finish_job(checkout(false));
+        let create = fixture.finish_job(opened());
+        assert!(
+            matches!(create.action, WorktreeMutationJobAction::Start(intent)
+                if matches!(intent.mutation(), WorktreeMutation::Create { path, .. }
+                    if path.as_str() == expected)),
+            "{root}"
         );
     }
 }

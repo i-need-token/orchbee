@@ -167,6 +167,78 @@ fn set_changes_only_its_key_and_keeps_comments_order_and_unknown_keys() {
     assert_eq!(SettingChanges::new(Vec::new()), None);
 }
 
+/// A page that edits one entry of a list sends the whole list.
+#[test]
+fn an_edited_list_keeps_the_text_of_every_entry_that_stays() {
+    let fixture = Fixture::new();
+    let env = |name: &str| match name {
+        "HOME" | "USERPROFILE" => Some(fixture.0.clone().into_os_string()),
+        _ => fixture.env()(name),
+    };
+    let edit = |entries: &str| {
+        let value = toml::from_str::<toml::Table>(&format!("list = [{entries}]")).unwrap();
+        let change = set("worktrees.repositories", value["list"].clone());
+        edit_settings(&changes(vec![change]), env).unwrap();
+        fixture.text()
+    };
+    fixture.write(
+        "\
+# The ones I trust
+[[worktrees.repositories]]
+root = '~/code/first' # the big one
+after_create = [
+  'pnpm install', # needs the network
+  # 'pnpm build',
+  'pnpm types'
+]
+
+[[worktrees.repositories]]
+root = '~/code/second'
+base = 'main'
+
+# still trying this
+[[worktrees.repositories]]
+root = '~/code/third'
+
+[appearance]
+mode = 'dark'
+",
+    );
+    let text = edit(
+        "{ root = '~/code/first', base = 'dev', after_create = ['pnpm install', 'pnpm types', 'pnpm lint'] },
+         { root = '~/code/third' }, { root = '~/code/fourth' }",
+    );
+    assert_eq!(
+        text,
+        "\
+# The ones I trust
+[[worktrees.repositories]]
+root = '~/code/first' # the big one
+after_create = [
+  'pnpm install', # needs the network
+  # 'pnpm build',
+  'pnpm types',
+  \"pnpm lint\"
+]
+base = \"dev\"
+
+# still trying this
+[[worktrees.repositories]]
+root = '~/code/third'
+
+[[worktrees.repositories]]
+root = \"~/code/fourth\"
+
+[appearance]
+mode = 'dark'
+"
+    );
+    let text = edit("{ root = '~/code/third' }, { root = '~/code/first' }");
+    let [third, first] = ["# still trying this", "# The ones I trust"].map(|note| text.find(note));
+    assert!(third.is_some() && third < first, "{text}");
+    assert!(text.ends_with("mode = 'dark'\n"), "{text}");
+}
+
 #[test]
 fn restore_removes_the_key_and_only_tables_left_empty_without_comments() {
     let fixture = Fixture::new();

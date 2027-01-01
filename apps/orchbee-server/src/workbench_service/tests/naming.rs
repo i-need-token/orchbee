@@ -37,6 +37,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_screen_rows: true,
         agent_exit_hint: true,
         worktrees_path: true,
+        worktree_repositories: true,
         worktree_branch_removal: true,
         worktree_progress: true,
         workbench_areas: true,
@@ -875,6 +876,54 @@ fn a_worktree_operation_counts_files_and_names_what_is_in_use_only_to_a_peer_tha
     for (told, earlier) in told.into_iter().zip(earlier) {
         assert_eq!(named_for_client(told.clone(), named), told);
         assert_eq!(named_for_client(told, Naming::default()), earlier);
+    }
+}
+
+/// A Client whose handshake answer lacks `worktree-repositories` refuses a settings snapshot with a
+/// member it does not know, and would lose every setting with it.
+#[test]
+fn a_settings_snapshot_names_repositories_only_to_a_client_that_reads_them() {
+    use orchbee_workbench_protocol::{SettingsOutcome, SettingsResult, WorktreeRepositorySettings};
+
+    let mut told = orchbee_local_runtime::settings_snapshot(
+        &orchbee_local_runtime::UserSettingsLoad::default(),
+        1,
+    );
+    told.worktree_repositories = Some(vec![WorktreeRepositorySettings {
+        root: "~/code/example".into(),
+        directory: orchbee_workbench_protocol::WorkbenchDirectoryPath::parse("/code/example")
+            .unwrap(),
+        base: None,
+        path: None,
+        after_create: vec!["echo marker".into()],
+    }]);
+    let mut earlier = told.clone();
+    earlier.worktree_repositories = None;
+    let answer = |outcome| {
+        WorkbenchExecution::Response(WorkbenchResponse::Settings(SettingsResult {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 8)).unwrap(),
+            outcome,
+        }))
+    };
+    let named = Naming {
+        worktree_repositories: true,
+        ..Naming::default()
+    };
+    for outcome in [
+        (|snapshot| SettingsOutcome::Current { snapshot }) as fn(_) -> _,
+        |snapshot| SettingsOutcome::Edited {
+            snapshot,
+            changed: true,
+        },
+    ] {
+        let told = answer(outcome(Box::new(told.clone())));
+        assert_eq!(named_for_client(told.clone(), named), told);
+        assert_eq!(
+            named_for_client(told, Naming::default()),
+            answer(outcome(Box::new(earlier.clone())))
+        );
     }
 }
 

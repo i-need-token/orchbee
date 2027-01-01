@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
 import { UserLaunchProfileCatalogSchema } from '../user-launch-profile-contract';
+import { worktreePathPatternRefusal } from '../worktree-path-pattern';
+import { WorktreeReferenceSchema } from '../worktree-reference';
 import { ConfigurationDiagnosticsSchema } from './workbench-configuration-contract';
 import {
 	SessionIdSchema,
+	WorkbenchDirectoryPathSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WORKBENCH_PROTOCOL_VERSION,
@@ -115,6 +118,23 @@ const SettingsFileSchema = z.discriminatedUnion('status', [
 	z.strictObject({ status: z.literal('unreadable'), reason: TokenSchema }).readonly(),
 ]);
 
+/**
+ * One admitted `worktrees.repositories` entry: `root` as the file spells it and the absolute
+ * `directory` it names, then the entry's own base, location rule and setup commands.
+ */
+const WorktreeRepositorySettingsSchema = z
+	.strictObject({
+		root: SettingTextSchema.refine((value) => value !== ''),
+		directory: WorkbenchDirectoryPathSchema,
+		base: WorktreeReferenceSchema.optional(),
+		path: z
+			.string()
+			.refine((value) => worktreePathPatternRefusal(value) === null)
+			.optional(),
+		afterCreate: z.array(SettingTextSchema).readonly(),
+	})
+	.readonly();
+
 /** Parser for the Web's in-memory settings in tests, Stories and the website demo; a Server's snapshots parse inside the settings result schema. */
 export const SettingsSnapshotSchema = z
 	.strictObject({
@@ -138,6 +158,12 @@ export const SettingsSnapshotSchema = z
 			.readonly()
 			.refine((keys) => keys.every((key, index) => index === 0 || (keys[index - 1] ?? '') < key)),
 		launchProfiles: UserLaunchProfileCatalogSchema,
+		/** Only from a Session whose handshake answer lists `worktree-repositories`. */
+		worktreeRepositories: z
+			.array(WorktreeRepositorySettingsSchema)
+			.max(MAXIMUM_SETTING_ENTRIES)
+			.readonly()
+			.optional(),
 		diagnostics: ConfigurationDiagnosticsSchema,
 	})
 	.readonly();
@@ -220,5 +246,6 @@ export type SettingEntries = z.infer<typeof SettingEntriesSchema>;
 /** @internal The file state, for Web fixtures that publish one; production reads it from the snapshot. */
 export type SettingsFile = z.infer<typeof SettingsFileSchema>;
 export type SettingsSnapshot = z.infer<typeof SettingsSnapshotSchema>;
+export type WorktreeRepositorySettings = z.infer<typeof WorktreeRepositorySettingsSchema>;
 export type SettingsRefusal = z.infer<typeof SettingsRefusalSchema>;
 export type SettingsRefusalReason = (typeof SETTINGS_REFUSAL_REASONS)[number];

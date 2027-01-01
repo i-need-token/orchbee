@@ -20,7 +20,7 @@ use orchbee_connection_handshake::{
     UNBOUNDED_CHILD_TERMINALS, UPDATE_AVAILABLE, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS,
     WORKBENCH_LOCAL_PAGES, WORKBENCH_PROCESSES, WORKBENCH_USAGE, WORKBENCH_WEB_PAGES,
     WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
-    WORKTREES_PATH,
+    WORKTREE_REPOSITORIES, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -223,6 +223,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, a running operation shows no count of files, and a
     // removal that a program holds up names neither the file nor the program.
     (WORKTREE_PROGRESS, &[]),
+    // The Server reads it itself: without it, its settings name no repository's own values, and the
+    // New Worktree form shows those for every repository.
+    (WORKTREE_REPOSITORIES, &[]),
     // The Server reads it itself: without it, its configuration names the sealed folder, if any,
     // under which the New Worktree form places a checkout itself; the form shows no location and
     // Settings no Worktree location row.

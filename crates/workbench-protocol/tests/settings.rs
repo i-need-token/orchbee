@@ -3,10 +3,17 @@ use orchbee_workbench_protocol::*;
 
 #[test]
 fn settings_matches_shared_corpus_and_roundtrips_the_distinct_carrier() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../schemas/workbench/v1/workbench-settings-conformance-v1.json"
-    ))
-    .unwrap();
+    for corpus in [
+        include_str!("../../../schemas/workbench/v1/workbench-settings-conformance-v1.json"),
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-settings-worktree-repositories-conformance-v1.json"
+        ),
+    ] {
+        matches_corpus(&serde_json::from_str(corpus).unwrap());
+    }
+}
+
+fn matches_corpus(corpus: &serde_json::Value) {
     for (group, accepted) in [("valid", true), ("invalid", false)] {
         for case in corpus[group].as_array().unwrap() {
             let bytes = serde_json::to_vec(&case["document"]).unwrap();

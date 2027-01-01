@@ -13,11 +13,13 @@ import {
 	type SettingsSnapshot,
 	type SettingValues,
 	type UserLaunchProfileCatalog,
+	type WorktreeRepositorySettings,
 } from '@orchbee/workbench-client-protocol';
 
 import {
 	launchProfileKeys,
 	settingChange,
+	WORKTREE_REPOSITORIES_KEY,
 	type UserSettingsControl,
 	type UserSettingsResult,
 	type UserSettingsState,
@@ -28,9 +30,19 @@ export interface MemoryUserSettingsOptions {
 	readonly filePath?: string | null;
 	readonly launchProfiles?: UserLaunchProfileCatalog;
 	readonly platform?: SettingsPlatform;
+	/** Keys the file sets besides those of `values`, such as a structured one. */
+	readonly setKeys?: readonly string[];
 	/** Values the file sets, in the file's spelling. */
 	readonly values?: Partial<SettingValues>;
+	/** The repositories with Worktree settings; absent as from a Session that names none. */
+	readonly worktreeRepositories?: readonly MemoryWorktreeRepository[];
 }
+
+/** A repository before the snapshot's schema admits its base and folder. */
+export type MemoryWorktreeRepository = Omit<WorktreeRepositorySettings, 'base' | 'directory'> & {
+	readonly base?: string;
+	readonly directory: string;
+};
 
 export interface MemoryUserSettings extends UserSettingsControl {
 	/** Publishes the file in a new state, as the Server does when the file changes under it. */
@@ -48,7 +60,7 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 	const listeners = new Set<() => void>();
 	const platform = options.platform ?? 'windows';
 	let refusal: SettingsRefusal | null = null;
-	const set = new Set<string>();
+	const set = new Set<string>(options.setKeys);
 	const values: Record<string, SettingsSnapshot['values'][string]> = {};
 	for (const key of SETTING_KEYS) values[key] = settingDefault(key);
 	for (const [key, value] of Object.entries(options.values ?? {})) {
@@ -68,6 +80,7 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 		revision: '1',
 		set: [...set].sort(),
 		values,
+		worktreeRepositories: options.worktreeRepositories,
 	});
 	let state: UserSettingsState = { available: true, failure: null, pending: false, snapshot };
 
@@ -92,7 +105,7 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 		}
 		const nextValues = { ...snapshot.values };
 		const nextSet = new Set(snapshot.set);
-		let launchProfiles = snapshot.launchProfiles;
+		let { launchProfiles, worktreeRepositories } = snapshot;
 		const profileKeys = launchProfileKeys(snapshot.platform);
 		for (const change of changes) {
 			if (change.key === profileKeys.profiles) {
@@ -108,6 +121,10 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 							? change.value
 							: BUILT_IN_USER_LAUNCH_PROFILE_ID,
 				});
+			} else if (change.key === WORKTREE_REPOSITORIES_KEY) {
+				worktreeRepositories = withRepositories(
+					'value' in change && Array.isArray(change.value) ? change.value : [],
+				);
 			}
 			if ('restore' in change) {
 				nextSet.delete(change.key);
@@ -122,6 +139,7 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 			launchProfiles,
 			set: [...nextSet].sort(),
 			values: nextValues,
+			worktreeRepositories,
 		});
 		publish({ ...state, failure: null, pending: false, snapshot });
 		return { changed: true, kind: 'edited', snapshot };
@@ -183,6 +201,17 @@ function builtInCatalog(): UserLaunchProfileCatalog {
 		],
 		version: 1,
 	});
+}
+
+/** The repositories the reader takes from the file's entries; home is `/home/me`. */
+function withRepositories(entries: SettingEntries): SettingsSnapshot['worktreeRepositories'] {
+	return SettingsSnapshotSchema.unwrap().shape.worktreeRepositories.parse(
+		entries.map(({ after_create: afterCreate = [], ...entry }) => ({
+			...entry,
+			afterCreate,
+			directory: String(entry['root']).replace(/^~/u, '/home/me'),
+		})),
+	);
 }
 
 /** The catalog the reader builds from the file's entries; null restores the built-in one. */

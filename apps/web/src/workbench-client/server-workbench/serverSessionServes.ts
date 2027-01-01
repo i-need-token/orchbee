@@ -160,6 +160,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// The Session reads it itself: elsewhere a running operation counts no files, and a removal that
 	// a program holds up names neither the file nor the program.
 	['worktree-progress', []],
+	// Settings and the New Worktree form read its entries from the settings snapshot, which carries
+	// them only where it is listed; elsewhere Settings lists no repository.
+	['worktree-repositories', []],
 ];
 
 /**

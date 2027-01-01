@@ -1,24 +1,28 @@
 //! User-owned defaults for an exact main checkout. A malformed or ambiguous list grants no
-//! command, and neither a settings snapshot nor debug output carries the command text.
+//! command. A settings snapshot carries the commands for the page that edits them; debug output and
+//! a diagnostic bundle never do.
 
 use super::{MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, normalize};
-use orchbee_workbench_protocol::{WorktreeReference, same_directory_spelling};
-use std::{ffi::OsString, fmt, path::Path};
+use orchbee_workbench_protocol::{
+    WorkbenchDirectoryPath, WorktreePathPattern, WorktreeReference, WorktreeRepositorySettings,
+};
+use std::{ffi::OsString, path::Path};
 
-#[derive(Clone, Eq, PartialEq)]
+/// What the file says of one repository, and where a create without a path goes there.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorktreeRepository {
-    pub root: String,
-    pub base: Option<WorktreeReference>,
-    pub after_create: Option<String>,
+    pub settings: WorktreeRepositorySettings,
+    /// The entry's `path` with a leading `~` resolved.
+    pub destination: Option<WorktreePathPattern>,
 }
 
-impl fmt::Debug for WorktreeRepository {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("WorktreeRepository")
-            .field("root", &self.root)
-            .field("base", &self.base)
-            .field("has_setup", &self.after_create.is_some())
-            .finish()
+impl WorktreeRepository {
+    /// The setup as one launch, in the configured-command shell's own syntax. No repository data,
+    /// including the branch or destination, ever becomes part of this line.
+    #[must_use]
+    pub fn setup_line(&self) -> Option<String> {
+        let lines = &self.settings.after_create;
+        (!lines.is_empty()).then(|| lines.join(" && "))
     }
 }
 
@@ -27,6 +31,7 @@ impl fmt::Debug for WorktreeRepository {
 struct Entry {
     root: String,
     base: Option<WorktreeReference>,
+    path: Option<String>,
     #[serde(default)]
     after_create: Vec<String>,
 }
@@ -46,11 +51,23 @@ pub(super) fn parse(
     let mut repositories: Vec<WorktreeRepository> = Vec::with_capacity(entries.len());
     for entry in entries {
         let entry: Entry = entry.clone().try_into().map_err(|_| "invalid-value")?;
-        let root = normalize(&entry.root, file, env, "worktrees.repositories")
-            .map_err(|_| "invalid-path")?;
+        let directory = normalize(&entry.root, file, env, "worktrees.repositories")
+            .ok()
+            .and_then(|root| WorkbenchDirectoryPath::parse(&root).ok())
+            .ok_or("invalid-path")?;
+        let path = entry
+            .path
+            .as_deref()
+            .map(WorktreePathPattern::parse)
+            .transpose()
+            .map_err(|error| error.reason())?;
+        let destination = path
+            .as_ref()
+            .map(|path| destination(path, file, env).ok_or("invalid-path"))
+            .transpose()?;
         if repositories
             .iter()
-            .any(|repo| same_directory_spelling(&repo.root, &root))
+            .any(|repository| repository.settings.names(directory.as_str()))
             || entry
                 .after_create
                 .iter()
@@ -58,17 +75,38 @@ pub(super) fn parse(
         {
             return Err("invalid-value");
         }
-        // One launch, using the configured-command shell's own syntax. No repository data,
-        // including the branch or destination, ever becomes part of this line.
-        let command = entry.after_create.join(" && ");
-        if entry.after_create.len() > MAXIMUM_STRUCTURED_ENTRIES || command.len() > 4096 {
+        let repository = WorktreeRepository {
+            settings: WorktreeRepositorySettings {
+                root: entry.root,
+                directory,
+                base: entry.base,
+                path,
+                after_create: entry.after_create,
+            },
+            destination,
+        };
+        if repository.settings.after_create.len() > MAXIMUM_STRUCTURED_ENTRIES
+            || repository
+                .setup_line()
+                .is_some_and(|line| line.len() > 4096)
+        {
             return Err("value-too-long");
         }
-        repositories.push(WorktreeRepository {
-            root,
-            base: entry.base,
-            after_create: (!command.is_empty()).then_some(command),
-        });
+        repositories.push(repository);
     }
     Ok(repositories)
+}
+
+/// The pattern a create follows: a leading `~` is resolved here, and a relative one stays, because
+/// it starts in each repository.
+pub(super) fn destination(
+    pattern: &WorktreePathPattern,
+    file: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Option<WorktreePathPattern> {
+    if !pattern.starts_at_home() {
+        return Some(pattern.clone());
+    }
+    let resolved = normalize(pattern.as_str(), file, env, "worktrees.path").ok()?;
+    WorktreePathPattern::parse(&resolved).ok()
 }

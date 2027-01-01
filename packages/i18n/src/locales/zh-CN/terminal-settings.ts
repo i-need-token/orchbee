@@ -247,6 +247,30 @@ export const zhCNTerminalSettingsMessages = {
 		'新建工作树时起点留空，新分支就从这里开始，例如 main 或 origin/main。没有它的仓库使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'请使用有效的分支、标签或提交，最多 1024 个字节。',
+	'terminal.settings.page.groups.worktreeRepositories': '仓库',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, 工作树, 仓库, 项目, 文件夹, 起点, 位置, 初始化, 命令',
+	'terminal.settings.page.worktrees.repositories.description':
+		'为单个仓库单独设置位置、起点和初始化命令。添加时请选择它的主检出文件夹。',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'设置文件里的仓库列表有误，全部没有生效。请先在 config.toml 中改正，再在这里编辑。',
+	'terminal.settings.page.worktrees.repositories.add': '添加仓库',
+	'terminal.settings.page.worktrees.repositories.summary.location': '位置 {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': '起点 {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands': '{count, number} 条初始化命令',
+	'terminal.settings.page.worktrees.repositories.summary.none': '使用上面的默认值。',
+	'terminal.settings.page.worktrees.repositories.folder.label': '仓库文件夹',
+	'terminal.settings.page.worktrees.repositories.folder.invalid': '请使用完整路径，或以 ~ 开头。',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'新建工作树时起点留空，新分支就从这里开始。仓库里没有它时会创建失败。',
+	'terminal.settings.page.worktrees.repositories.commands.label': '初始化命令',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'每行一条，在每个新工作树里用单独的标签页依次运行。仅用于你信任的代码，包括你要检出的分支。',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'最多 64 条命令，合计不超过 4096 字节。',
+	'terminal.settings.page.worktrees.repositories.remove.label': '移出列表',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'只移除这些设置，仓库、工作树和其中的文件都会保留。',
 	'terminal.settings.page.updating': '正在更新设置…',
 	'terminal.settings.page.groups.afterRestart': '重启之后',
 	'terminal.settings.page.groups.appAppearance': '应用外观',
@@ -267,6 +291,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': '没有符合筛选的项。',
 	'terminal.settings.page.filter.profiles': '筛选启动配置',
 	'terminal.settings.page.filter.agents': '筛选 Agent',
+	'terminal.settings.page.filter.worktreeRepositories': '筛选仓库',
 	'terminal.settings.page.filter.lightThemes': '筛选浅色主题',
 	'terminal.settings.page.filter.darkThemes': '筛选深色主题',
 	'terminal.settings.page.themes.neutral': '中性',

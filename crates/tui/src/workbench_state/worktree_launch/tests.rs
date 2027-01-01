@@ -358,6 +358,56 @@ fn worktree_reference_utf8_limit_is_atomic_and_base_empty_preserves_head_default
         WorktreeIntent::Create { base: None, .. }
     ));
 }
+/// The form names what the Server will do, which follows a repository's own settings first.
+#[test]
+fn worktree_create_previews_the_repositorys_own_base_and_location_before_the_common_ones() {
+    use crate::localization::WorktreeDefaultBase as Base;
+    use orchbee_workbench_protocol::{
+        SettingsSnapshot, WorktreeLocation, WorktreePathPattern, WorktreeRepositorySettings,
+    };
+    let entry = |root: &str| WorktreeRepositorySettings {
+        root: "~/repo".into(),
+        directory: path(root),
+        base: Some(WorktreeReference::parse("develop").unwrap()),
+        path: Some(WorktreePathPattern::parse("D:/own/{branch}").unwrap()),
+        after_create: vec![],
+    };
+    for (repositories, base, location) in [
+        (
+            Some(vec![entry("c:/REPO/")]),
+            Base::Own("develop".into()),
+            "D:/own/x",
+        ),
+        (
+            Some(vec![entry("C:/other")]),
+            Base::Named("main".into()),
+            "C:/repo-worktrees/x",
+        ),
+        (None, Base::Unknown, "C:/repo-worktrees/x"),
+    ] {
+        let (mut l, _) = fixture(1, WorktreeMode::Create);
+        let mut settings: SettingsSnapshot = serde_json::from_value(serde_json::json!({
+            "revision": "1",
+            "filePath": null,
+            "file": { "status": "ok" },
+            "platform": "windows",
+            "values": { "worktrees.base": "main" },
+            "set": ["worktrees.base", "worktrees.repositories"],
+            "launchProfiles": orchbee_workbench_protocol::UserLaunchProfiles::default(),
+            "diagnostics": { "items": [], "omittedCount": 0 },
+        }))
+        .unwrap();
+        settings.worktree_repositories = repositories;
+        l.observe_settings(&settings);
+        l.set_placement(Placement::of(&WorktreeLocation::Rule(
+            "../{repo}-worktrees/{branch}".into(),
+        )));
+        edit(&mut l, WorktreeEdit::Paste("x"));
+        let view = l.view().unwrap();
+        assert_eq!(view.default_base(), base);
+        assert_eq!(view.location(), Some(Some(location.to_owned())));
+    }
+}
 #[test]
 fn worktree_cancellation_and_foreign_late_discovery_never_issue_a_plan() {
     let (mut l, origin) = fixture(1, WorktreeMode::Create);

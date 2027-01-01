@@ -1,7 +1,7 @@
 //! Changes to the text of a settings file, one key at a time, that leave every other line as the
 //! person wrote it.
 use super::unknown_field;
-use toml_edit::{Decor, DocumentMut, Item, Table};
+use toml_edit::{Array, Decor, DocumentMut, Item, RawString, Table, TableLike, Value};
 
 /// Runs `edit` on the root of `document`. Comments that end the file stay above a table it adds
 /// there, so a file that began as the printed reference gains its settings below the reference:
@@ -45,17 +45,7 @@ pub(super) fn set_in(
         if inline {
             item.make_value();
         }
-        match table.get_mut(first) {
-            Some(slot) => {
-                if let (Some(previous), Item::Value(value)) = (slot.as_value(), &mut item) {
-                    *value.decor_mut() = previous.decor().clone();
-                }
-                *slot = item;
-            }
-            None => {
-                table.insert(first, item);
-            }
-        }
+        put(table, first, item);
         return Ok(());
     }
     if table.get(first).is_none() {
@@ -82,6 +72,127 @@ pub(super) fn set_in(
     match table.get_mut(first) {
         Some(child) => set_in(child, rest, item, &unknown_field(parent, first), leading),
         None => Ok(()),
+    }
+}
+
+/// Sets `key` of `table`; one already present keeps its comments.
+fn put(table: &mut dyn TableLike, key: &str, mut item: Item) {
+    match table.get_mut(key) {
+        Some(slot) => {
+            if let (Some(previous), Item::Value(value)) = (slot.as_value(), &mut item) {
+                *value.decor_mut() = previous.decor().clone();
+            }
+            *slot = item;
+        }
+        None => {
+            table.insert(key, item);
+        }
+    }
+}
+
+/// What `source` has at `segments`.
+pub(super) fn at<'a>(source: &'a Item, segments: &[&str]) -> Option<&'a Item> {
+    segments.iter().try_fold(source, |item, segment| {
+        item.as_table_like().and_then(|table| table.get(segment))
+    })
+}
+
+/// Gives the list `next` the text that list has in `written`: an entry that stays keeps its place,
+/// its spelling and its comments. A table is known by its first field, which names it.
+pub(super) fn keep_written(next: &mut Item, written: &Item) {
+    match (&mut *next, written) {
+        (Item::ArrayOfTables(tables), Item::ArrayOfTables(written)) => {
+            let mut places = Vec::with_capacity(tables.len());
+            for table in tables.iter_mut() {
+                let place = table.iter().next().and_then(|(name, value)| {
+                    written
+                        .iter()
+                        .position(|entry| entry.get(name).is_some_and(|had| same(had, value)))
+                });
+                if let Some(entry) = place.and_then(|place| written.get(place)) {
+                    *table = keep_fields(table, entry);
+                }
+                places.push(place.unwrap_or(usize::MAX));
+            }
+            // A table prints where the file had it, so a new order is printed as a new list.
+            if !places.is_sorted() {
+                unplace(next);
+            }
+        }
+        (Item::Value(Value::Array(next)), Item::Value(Value::Array(written))) => {
+            keep_values(next, written);
+        }
+        _ => {}
+    }
+}
+
+/// The table `written` with what `next` says: a field that says the same stays as it is.
+fn keep_fields(next: &Table, written: &Table) -> Table {
+    let mut kept = written.clone();
+    kept.retain(|key, _| next.contains_key(key));
+    for (key, value) in next.iter() {
+        let had = written.get(key);
+        if had.is_some_and(|had| same(had, value)) {
+            continue;
+        }
+        let mut value = value.clone();
+        if let Some(had) = had {
+            keep_written(&mut value, had);
+        }
+        put(&mut kept, key, value);
+    }
+    kept
+}
+
+/// [`keep_written`] for a list of values on lines of their own; a new one gets a line like the
+/// last. On one line there is nothing to keep.
+fn keep_values(next: &mut Array, written: &Array) {
+    let text = |raw: Option<&RawString>| {
+        raw.and_then(RawString::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let Some(last) = written.iter().last() else {
+        return;
+    };
+    let before = text(last.decor().prefix());
+    let Some(line) = before.rfind('\n').map(|start| &before[start..]) else {
+        return;
+    };
+    let mut kept = written.clone();
+    kept.clear();
+    if !written.trailing_comma() {
+        // Without that comma the text before the bracket counts as the last value's.
+        kept.set_trailing(text(last.decor().suffix()));
+    }
+    for value in next.iter() {
+        let mut value = written
+            .iter()
+            .find(|had| same_value(had, value))
+            .cloned()
+            .unwrap_or_else(|| value.clone().decorated(line, ""));
+        value.decor_mut().set_suffix("");
+        kept.push_formatted(value);
+    }
+    *next = kept;
+}
+
+fn same(left: &Item, right: &Item) -> bool {
+    matches!((left.as_value(), right.as_value()), (Some(left), Some(right)) if same_value(left, right))
+}
+
+/// Whether two values are the same text or list, however each is spelled.
+fn same_value(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::String(left), Value::String(right)) => left.value() == right.value(),
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right.iter())
+                    .all(|(left, right)| same_value(left, right))
+        }
+        _ => false,
     }
 }
 
@@ -113,10 +224,7 @@ pub(super) fn bring(
     segments: &[&str],
     leading: &mut Option<String>,
 ) -> Result<(), String> {
-    let found = segments.iter().try_fold(source, |item, segment| {
-        item.as_table_like().and_then(|table| table.get(segment))
-    });
-    let Some(mut item) = found.cloned() else {
+    let Some(mut item) = at(source, segments).cloned() else {
         return Ok(());
     };
     if let Item::Value(value) = &mut item {

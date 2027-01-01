@@ -1,0 +1,41 @@
+/* The card's last line, as Add profile is on the launch profiles' card. */
+.action {
+	display: flex;
+	width: 100%;
+	min-height: calc(var(--ob-ref-space-10) + var(--ob-ref-space-1));
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-3);
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+.action:hover:not(:disabled) {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.action:focus-visible {
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+.action:disabled {
+	opacity: var(--ob-sys-opacity-muted);
+}
+
+/* The path box opens in that line's place at the same height. */
+.pathBox {
+	display: flex;
+	min-height: calc(var(--ob-ref-space-10) + var(--ob-ref-space-1));
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-3);
+}
+
+.path {
+	flex: 1;
+}

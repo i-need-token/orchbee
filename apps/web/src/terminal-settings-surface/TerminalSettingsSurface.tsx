@@ -362,7 +362,13 @@ function CategoryContent({
 				/>
 			);
 		case 'worktrees':
-			return <WorktreeSettings query={query} userSettings={userSettings} />;
+			return (
+				<WorktreeSettings
+					query={query}
+					selectFolder={props.selectFolder}
+					userSettings={userSettings}
+				/>
+			);
 		case 'file-bar':
 			return <FileBarSettings query={query} userSettings={userSettings} />;
 		case 'notifications':

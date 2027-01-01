@@ -1,0 +1,9 @@
+.commands {
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.confirm {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}

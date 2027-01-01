@@ -10,17 +10,27 @@ fn worktree_setup_is_private_and_ambiguous_or_invalid_rules_grant_nothing() {
         "/code/example"
     };
     let rule = format!(
-        "[[worktrees.repositories]]\nroot = '{root}'\nbase = 'main'\nafter_create = ['echo sensitive-marker', 'pnpm install']\n"
+        "[[worktrees.repositories]]\nroot = '{root}'\nbase = 'main'\npath = '~/trees/{{branch}}'\nafter_create = ['echo sensitive-marker', 'pnpm install']\n"
     );
-    let read = |text: &str| parse(text, Path::new("config.toml"), &|_| None);
+    let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    let env = |name: &str| (name == home).then(|| root.into());
+    let read = |text: &str| parse(text, Path::new("config.toml"), &env);
     let loaded = read(&rule);
     let [repo] = loaded.worktree_repositories.as_slice() else {
         panic!("one repository")
     };
-    assert_eq!(repo.base.as_ref().unwrap().as_str(), "main");
+    assert_eq!(repo.settings.base.as_ref().unwrap().as_str(), "main");
     assert_eq!(
-        repo.after_create.as_deref(),
+        repo.setup_line().as_deref(),
         Some("echo sensitive-marker && pnpm install")
+    );
+    // A page shows the location as written; a create goes to the resolved one.
+    let written = repo.settings.path.as_ref().unwrap().as_str();
+    let resolved = repo.destination.as_ref().unwrap().as_str();
+    assert_eq!(written, "~/trees/{branch}");
+    assert!(
+        resolved.starts_with(&root[..2]) && resolved.ends_with("{branch}"),
+        "{resolved}"
     );
     assert!(
         !format!("{loaded:?} {:?}", settings_snapshot(&loaded, 1)).contains("sensitive-marker")
@@ -28,6 +38,7 @@ fn worktree_setup_is_private_and_ambiguous_or_invalid_rules_grant_nothing() {
     for invalid in [
         format!("{rule}{rule}"),
         rule.replace("'main'", "'--help'"),
+        rule.replace("{branch}", "{user}"),
         rule.replace("'pnpm install'", "'  '"),
     ] {
         let rejected = read(&invalid);

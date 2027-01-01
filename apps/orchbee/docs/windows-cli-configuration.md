@@ -47,8 +47,8 @@ Paths use the Windows CLI path adapter: relative paths resolve against the folde
 or of the file `ORCHBEE_CONFIG_FILE` names, in every settings file, tilde paths use Windows home,
 and ambiguous drive-relative, UNC and device paths are rejected. A path must also be a workbench
 directory path, so a bare verbatim drive such as `\\?\C:` is invalid; the same rules apply to
-`worktrees.directory`. `worktrees.path` takes only the home expansion, since its relative rules
-start in each repository's folder. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves no data root, so
+`worktrees.directory`. `worktrees.path` and a repository's own `path` take only the home expansion,
+since relative rules start in each repository's folder. A missing `USERPROFILE`, with no `ORCHBEE_HOME`, leaves no data root, so
 every command that opens one, `config check` and Session activation included, fails as
 configuration `USERPROFILE`/`missing` (exit 1) before it reads or starts anything. An explicit
 malformed value does not silently fall back.

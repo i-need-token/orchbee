@@ -441,7 +441,7 @@ pub use command::settings::{
     MAXIMUM_SNAPSHOT_SETTING_KEYS, SettingChange, SettingEntry, SettingEntryValue, SettingPath,
     SettingScalar, SettingValue, SettingsFile, SettingsOperation, SettingsOutcome,
     SettingsPlatform, SettingsRefusal, SettingsRequest, SettingsResult, SettingsSnapshot,
-    SettingsSyntaxReason,
+    SettingsSyntaxReason, WorktreeRepositorySettings,
 };
 
 pub use command::notification::{

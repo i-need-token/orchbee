@@ -394,9 +394,25 @@ impl<'a> WorktreeView<'a> {
             _ => "",
         }
     }
+    /// The settings of the repository the draft creates in, where it has its own.
+    fn repository(&self) -> Option<&'a super::WorktreeRepositorySettings> {
+        let Phase::Draft(d) = &self.launcher.phase else {
+            return None;
+        };
+        let root = d.discovery.source.repository_root.as_str();
+        self.launcher
+            .repositories
+            .iter()
+            .find(|entry| entry.names(root))
+    }
     /// What a blank Base takes.
-    pub(crate) fn default_base(&self) -> &'a super::WorktreeDefaultBase {
-        &self.launcher.default_base
+    pub(crate) fn default_base(&self) -> super::WorktreeDefaultBase {
+        self.repository()
+            .and_then(|own| own.base.as_ref())
+            .map_or_else(
+                || self.launcher.default_base.clone(),
+                |base| super::WorktreeDefaultBase::Own(base.as_str().to_owned()),
+            )
     }
     pub(crate) fn source_path(&self) -> Option<&'a str> {
         match &self.launcher.phase {
@@ -404,10 +420,10 @@ impl<'a> WorktreeView<'a> {
             _ => None,
         }
     }
-    /// Where the Server will create the checkout by `worktrees.path`, for the form to show: the
-    /// path, a leading `~` as written, or `None` inside for a pattern this repository cannot
-    /// resolve. Absent before the Server's configuration arrives, and from a Server without
-    /// `worktrees-path`, which publishes no rule.
+    /// Where the Server will create the checkout, by the repository's own rule or else by
+    /// `worktrees.path`, for the form to show: the path, a leading `~` as written, or `None` inside
+    /// for a pattern this repository cannot resolve. Absent before the Server's configuration
+    /// arrives, and from a Server without `worktrees-path`, which publishes no rule.
     pub(crate) fn location(&self) -> Option<Option<String>> {
         let Phase::Draft(d) = &self.launcher.phase else {
             return None;
@@ -415,8 +431,9 @@ impl<'a> WorktreeView<'a> {
         let Some(super::Placement::Rule(rule)) = &self.launcher.placement else {
             return None;
         };
+        let own = self.repository().and_then(|own| own.path.as_ref());
         let branch = d.branch.text();
-        Some(rule.example(
+        Some(own.unwrap_or(rule).example(
             &d.discovery.source.repository_root,
             (!branch.is_empty()).then_some(branch),
         ))

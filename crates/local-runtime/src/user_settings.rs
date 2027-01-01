@@ -791,13 +791,7 @@ fn parse_worktree_path(
         .text("worktrees.path")
         .and_then(|text| WorktreePathPattern::parse(&text).ok())
         .and_then(|pattern| {
-            if !pattern.starts_at_home() {
-                return Some((pattern.clone(), pattern));
-            }
-            // Only the home folder resolves here: a relative pattern starts in each repository.
-            let resolved = normalize(pattern.as_str(), base, env, "worktrees.path")
-                .ok()
-                .and_then(|text| WorktreePathPattern::parse(&text).ok());
+            let resolved = worktrees::destination(&pattern, base, env);
             if resolved.is_none() {
                 fields.push("worktrees.path", "invalid-path");
             }

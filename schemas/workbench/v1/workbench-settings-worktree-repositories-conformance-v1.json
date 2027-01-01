@@ -1,0 +1,406 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "no-repository",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "every-default",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "~/code/example",
+								"directory": "C:\\Users\\person\\code\\example",
+								"afterCreate": ["pnpm install", "pnpm build"],
+								"base": "main",
+								"path": "~/trees/{repo}/{branch}"
+							},
+							{
+								"root": "D:\\code\\other",
+								"directory": "D:\\code\\other",
+								"path": "worktrees\\{branch}",
+								"afterCreate": []
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "null-repositories",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": null,
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "empty-root",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "",
+								"directory": "C:\\Users\\person\\code\\example",
+								"afterCreate": []
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "relative-directory",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "~/code/example",
+								"directory": "code/example",
+								"afterCreate": []
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "base-like-an-option",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "~/code/example",
+								"directory": "C:\\Users\\person\\code\\example",
+								"afterCreate": [],
+								"base": "--help"
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "path-without-branch",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "~/code/example",
+								"directory": "C:\\Users\\person\\code\\example",
+								"afterCreate": [],
+								"path": "~/trees/{repo}"
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "unknown-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.settings.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"outcome": "current",
+					"snapshot": {
+						"revision": "3",
+						"filePath": "C:\\Users\\person\\.orchbee\\config.toml",
+						"file": {
+							"status": "ok"
+						},
+						"platform": "windows",
+						"values": {
+							"worktrees.path": "../{repo}-worktrees/{branch}"
+						},
+						"set": ["worktrees.repositories"],
+						"launchProfiles": {
+							"version": 1,
+							"defaultProfileId": "system-default",
+							"profiles": [
+								{
+									"id": "system-default",
+									"name": null,
+									"command": {
+										"kind": "system-shell",
+										"login": false
+									}
+								}
+							]
+						},
+						"worktreeRepositories": [
+							{
+								"root": "~/code/example",
+								"directory": "C:\\Users\\person\\code\\example",
+								"afterCreate": [],
+								"after_create": []
+							}
+						],
+						"diagnostics": {
+							"items": [],
+							"omittedCount": 0
+						}
+					}
+				}
+			}
+		}
+	]
+}

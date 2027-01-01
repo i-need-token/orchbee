@@ -12,8 +12,8 @@ use orchbee_workbench_protocol::{
     SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
     WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeFileCount, WorktreeIntent,
     WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern, WorktreeProgress,
-    WorktreeQueryEntry, WorktreeQuerySource, WorktreeSource, directory_spelling_within,
-    same_directory_spelling,
+    WorktreeQueryEntry, WorktreeQuerySource, WorktreeRepositorySettings, WorktreeSource,
+    directory_spelling_within, same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
@@ -118,15 +118,18 @@ pub(crate) struct Launcher {
     client_directory: Option<String>,
     /// Where a create without a path of its own goes, by the applied Server configuration.
     placement: Option<Placement>,
-    /// What a blank Base takes, by the Session's settings.
+    /// What a blank Base takes, by the Session's settings, in a repository without its own.
     default_base: WorktreeDefaultBase,
+    /// The repositories with settings of their own, as the Session's settings list them.
+    repositories: Vec<WorktreeRepositorySettings>,
 }
-/// Where a create without a base starts by the Session's settings.
+/// Where a create without a base starts by the Session's settings, in a repository without its own.
 fn default_base(settings: &SettingsSnapshot) -> WorktreeDefaultBase {
-    if settings
-        .set
-        .iter()
-        .any(|key| key.as_str() == "worktrees.repositories")
+    if settings.worktree_repositories.is_none()
+        && settings
+            .set
+            .iter()
+            .any(|key| key.as_str() == "worktrees.repositories")
     {
         return WorktreeDefaultBase::Unknown;
     }
@@ -183,6 +186,7 @@ impl Default for Launcher {
             client_directory: None,
             placement: None,
             default_base: WorktreeDefaultBase::default(),
+            repositories: Vec::new(),
         }
     }
 }
@@ -195,6 +199,7 @@ impl Launcher {
     }
     pub(crate) fn observe_settings(&mut self, settings: &SettingsSnapshot) {
         self.default_base = default_base(settings);
+        self.repositories = settings.worktree_repositories.clone().unwrap_or_default();
     }
     pub(crate) fn open_sidebar(
         &mut self,

@@ -9,7 +9,7 @@ use orchbee_local_runtime::WorktreeRepository;
 use orchbee_workbench_protocol::{
     LaunchOptions, ProtocolVersion, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchTerminalOutcome, WorktreeCheckoutFacts,
-    WorktreeIntent, WorktreeWorkspaceDisposition, same_directory_spelling,
+    WorktreeIntent, WorktreeWorkspaceDisposition,
 };
 
 pub(super) struct Repository {
@@ -26,7 +26,7 @@ pub(super) fn repository(
         let defaults = settings
             .worktree_repositories
             .iter()
-            .find(|entry| same_directory_spelling(&entry.root, source.repository_root.as_str()))?;
+            .find(|entry| entry.settings.names(source.repository_root.as_str()))?;
         Some((defaults.clone(), settings.values.locale))
     })??;
     Some(Repository {
@@ -45,10 +45,10 @@ impl Driver<'_> {
         let Some(repository) = &self.repository else {
             return;
         };
-        let Some(line) = &repository.defaults.after_create else {
+        let Some(line) = repository.defaults.setup_line() else {
             return;
         };
-        if self.launch_setup(repository, line).is_none() {
+        if self.launch_setup(repository, &line).is_none() {
             // The terminal carries any program output. Never put a command or path in diagnostics.
             eprintln!(
                 "orchbee-server diagnostic component=worktree operation=setup stage=launch cause=unconfirmed"
@@ -68,10 +68,10 @@ impl Driver<'_> {
         };
         let checkout = self.plan.progress.checkout.as_ref()?;
         if checkout.common_directory != repository.common
-            || !same_directory_spelling(
-                &repository.defaults.root,
-                checkout.repository_root.as_str(),
-            )
+            || !repository
+                .defaults
+                .settings
+                .names(checkout.repository_root.as_str())
         {
             return None;
         }
