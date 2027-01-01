@@ -3,6 +3,7 @@ const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const protocol = @import("terminal-protocol");
 const projection = @import("projection/root.zig");
+const graphics_projection = @import("projection/graphics.zig");
 const row_encoding = @import("row_encoding.zig");
 
 pub const columns: u16 = 8;
@@ -201,9 +202,12 @@ fn createRenderRowWindow(io: std.Io, allocator: std.mem.Allocator) ![]u8 {
     const screen = terminal.screens.active;
     const start_pin = screen.pages.pin(.{ .screen = .{ .x = 0, .y = 0 } }) orelse
         return error.InvalidFixture;
+    var graphics = graphics_projection.State.init(allocator);
+    defer graphics.deinit();
     return row_encoding.encode(allocator, &terminal, .{
         .cell_pixel_height = 16,
         .cell_pixel_width = 8,
+        .graphics = &graphics,
         .hard_limit = protocol.Limits.row_window_bytes,
         .request = .{
             .animation_tick = 0,

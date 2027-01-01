@@ -421,6 +421,80 @@ test "retained history render rows include graphics while text rows exclude them
         .little,
     ));
 }
+test "render rows fit their images to the bytes their reader takes" {
+    const side = 64;
+    const color = [_]u8{ 200, 100, 50, 255 };
+    const pixels = color ** (side * side);
+    var encoded: [std.base64.standard.Encoder.calcSize(pixels.len)]u8 = undefined;
+    const payload = std.base64.standard.Encoder.encode(&encoded, &pixels);
+
+    var terminal: ghostty_vt.Terminal = try .init(std.testing.io, std.testing.allocator, .{
+        .cols = 4,
+        .kitty_image_loading_limits = .direct,
+        .kitty_image_storage_limit = protocol.Limits.terminal_graphics_resource_bytes,
+        .max_scrollback_bytes = 1_000_000,
+        .rows = 2,
+    });
+    defer terminal.deinit(std.testing.allocator);
+    terminal.width_px = @as(u32, terminal.cols) * 8;
+    terminal.height_px = @as(u32, terminal.rows) * 16;
+    var stream = terminal.vtStream();
+    defer stream.deinit();
+    stream.nextSlice("\x1b_Ga=T,t=d,f=32,s=64,v=64,i=1,p=1,C=1;");
+    stream.nextSlice(payload);
+    stream.nextSlice("\x1b\\\r\none\r\ntwo");
+
+    var manager = Manager.init(std.testing.allocator);
+    defer manager.deinit(&terminal);
+    const attachment = attachmentId(0x0f);
+    try manager.attach(attachment);
+    const limits = [_]u32{ max_row_window_bytes, 8 * 1024 };
+    var sides: [limits.len]u32 = undefined;
+    var generations: [limits.len]u64 = undefined;
+    for (limits, 0..) |limit, index| {
+        const rows = try manager.readRows(std.testing.allocator, &terminal, 1, 1, 8, 16, .{
+            .attachment_id = attachment,
+            .detail = .render,
+            .generation = 1,
+            .host_epoch = hostEpoch(1),
+            .maximum_bytes = limit,
+            .origin = .{ .absolute = 0 },
+            .purpose = .search,
+            .request_sequence = index + 1,
+            .revision = 1,
+            .row_count = 1,
+        });
+        defer std.testing.allocator.free(rows.bytes);
+        try std.testing.expect(rows.bytes.len <= limit);
+        _ = try protocol.validateTerminalRowWindow(std.testing.allocator, rows.bytes);
+        const projection_length = std.mem.readInt(u32, rows.bytes[101..105], .little);
+        const graphics = rows.bytes[protocol.terminal_row_window_header_bytes + projection_length ..];
+        const summary = try protocol.validateTerminalGraphics(graphics);
+        try std.testing.expectEqual(@as(u16, 1), summary.image_count);
+        try std.testing.expectEqual(@as(u16, 1), summary.placement_count);
+
+        const image = graphics[40..];
+        generations[index] = std.mem.readInt(u64, image[8..16], .little);
+        sides[index] = std.mem.readInt(u32, image[16..20], .little);
+        try std.testing.expectEqual(sides[index], std.mem.readInt(u32, image[20..24], .little));
+        const data_length = std.mem.readInt(u32, image[24..28], .little);
+        var data = std.mem.window(u8, image[32..][0..data_length], color.len, color.len);
+        while (data.next()) |pixel| try std.testing.expectEqualSlices(u8, &color, pixel);
+
+        // The placement shows the whole copy where, and as large as, the program placed the image.
+        const placement = image[32 + data_length ..];
+        for ([_]u32{ 0, 0, 0, 0, 0, 0, sides[index], sides[index], side, side }, 2..) |expected, field| {
+            try std.testing.expectEqual(
+                expected,
+                std.mem.readInt(u32, placement[field * 4 ..][0..4], .little),
+            );
+        }
+    }
+    try std.testing.expectEqual(@as(u32, side), sides[0]);
+    try std.testing.expect(sides[1] > side / 2 and sides[1] < side);
+    // A client that keeps images by their generation does not take one size for the other.
+    try std.testing.expect(generations[0] != generations[1]);
+}
 test "render row window reuses one long OSC 8 hyperlink byte range across 80 by 24 cells" {
     const columns = 80;
     const row_count = 24;

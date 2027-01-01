@@ -6,6 +6,7 @@ const attachments_ops = @import("attachments.zig");
 const rows_ops = @import("rows.zig");
 const events_ops = @import("events.zig");
 const selection_ops = @import("selection_ops.zig");
+const graphics_projection = @import("../projection/graphics.zig");
 
 const max_row_window_rows = contracts.max_row_window_rows;
 const max_pending_export_cancellations = contracts.max_pending_export_cancellations;
@@ -43,12 +44,14 @@ const AttachmentState = storage.AttachmentState;
 pub const Manager = struct {
     allocator: std.mem.Allocator,
     animation_tick: u64 = 0,
+    /// Keeps the images of the last render window while they are smaller copies, until its readers leave.
+    row_graphics: graphics_projection.State,
     selection_count: usize = 0,
     states: std.ArrayList(AttachmentState) = .empty,
     viewing_count: usize = 0,
 
     pub fn init(allocator: std.mem.Allocator) Manager {
-        return .{ .allocator = allocator };
+        return .{ .allocator = allocator, .row_graphics = .init(allocator) };
     }
 
     pub fn deinit(self: *Manager, terminal: *ghostty_vt.Terminal) void {

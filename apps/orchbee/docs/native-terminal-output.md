@@ -171,11 +171,12 @@ section, alignment pad, UTF-8 range, row/wrap/wide-cell invariant, color/style v
 placement bound and crop reference is checked. Borrowed string ranges avoid expansion through
 repeated aliases; graphics bytes are validated without copying pixels or replaying them.
 
-The read payload limit remains 8 MiB. A render window can exceed it because of graphics even when
-text would fit. Report that bounded failure; never silently change detail, discard payload bytes,
-increase the budget or retry a different request. Old binaries reject the new detail/tag. Deploy or
-roll back the matching Client/Server/Worker/Host development cohort together; no durable state or
-migration is added. Linux, macOS and Windows share the command runtime and wire/codecs.
+The read payload limit remains 8 MiB. The Host sends a render window's images smaller where they
+would pass it, so only the cells can exceed it. Report that bounded failure; never silently change
+detail, discard payload bytes, increase the budget or retry a different request. Old binaries reject
+the new detail/tag. Deploy or roll back the matching Client/Server/Worker/Host development cohort
+together; no durable state or migration is added. Linux, macOS and Windows share the command runtime
+and wire/codecs.
 
 | Observation                                                | Required outcome                                                           |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------- |

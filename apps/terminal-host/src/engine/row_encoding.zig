@@ -25,6 +25,8 @@ pub const RequestMetadata = struct {
 pub const Parameters = struct {
     cell_pixel_height: u16,
     cell_pixel_width: u16,
+    /// Captures the window's graphics, and keeps smaller copies of them for the next window.
+    graphics: *graphics_projection.State,
     hard_limit: usize,
     request: RequestMetadata,
     row_count: u16,
@@ -134,8 +136,9 @@ fn encodeToWriter(
                 },
             );
             projection_length = writer.written().len - projection_offset;
-            var graphics = graphics_projection.State.init(scratch_allocator);
-            defer graphics.deinit();
+            const graphics_offset = writer.written().len;
+            const graphics = parameters.graphics;
+            defer if (!graphics.holdsSmallerCopies()) graphics.reset();
             try graphics.captureRows(
                 terminal,
                 parameters.request.revision,
@@ -143,8 +146,8 @@ fn encodeToWriter(
                 parameters.cell_pixel_width,
                 parameters.cell_pixel_height,
                 pins,
+                parameters.hard_limit - (graphics_offset - row_window_offset),
             );
-            const graphics_offset = writer.written().len;
             try graphics.encode(writer, true);
             graphics_length = writer.written().len - graphics_offset;
             break :render entries;

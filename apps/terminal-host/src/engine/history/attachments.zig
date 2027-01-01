@@ -39,6 +39,7 @@ const AttachmentState = storage.AttachmentState;
 pub fn deinit(self: anytype, terminal: *ghostty_vt.Terminal) void {
     for (self.states.items) |*state| storage.clearState(self, terminal, state);
     self.states.deinit(self.allocator);
+    self.row_graphics.deinit();
     self.* = undefined;
 }
 
@@ -61,6 +62,7 @@ pub fn detach(self: anytype, terminal: *ghostty_vt.Terminal, attachment_id: Atta
     const index = storage.findIndex(self, attachment_id) orelse return;
     var state = self.states.orderedRemove(index);
     if (state.demand == .viewing_history) self.viewing_count -= 1;
+    if (self.viewing_count == 0) self.row_graphics.reset();
     storage.clearState(self, terminal, &state);
 }
 
@@ -78,6 +80,7 @@ pub fn setDemand(
         self.viewing_count += 1;
         state.history_dirty = true;
     } else {
+        if (self.viewing_count == 0) self.row_graphics.reset();
         storage.releaseAnchor(self, terminal, &state.committed);
         storage.releaseAnchor(self, terminal, &state.pending);
         state.history_dirty = false;

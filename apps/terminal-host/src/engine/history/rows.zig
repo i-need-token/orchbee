@@ -200,6 +200,7 @@ fn readRowsTo(
     const parameters: row_encoding.Parameters = .{
         .cell_pixel_height = cell_pixel_height,
         .cell_pixel_width = cell_pixel_width,
+        .graphics = &self.row_graphics,
         .hard_limit = hard_limit,
         .request = .{
             .animation_tick = self.animation_tick,

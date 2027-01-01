@@ -117,19 +117,6 @@ pub fn containsImageReference(references: []const ImageReference, image_id: u32)
     return false;
 }
 
-pub fn sameImages(images: []const Image, references: []const ImageReference) bool {
-    if (images.len != references.len) return false;
-    for (images, references) |image, reference| {
-        if (image.id != reference.id or image.generation != reference.generation or
-            image.width != reference.width or image.height != reference.height or
-            image.format != reference.format)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 pub fn appendBoundedPlacement(
     allocator: std.mem.Allocator,
     placements: *std.ArrayList(Placement),

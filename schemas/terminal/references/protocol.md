@@ -1335,7 +1335,10 @@ Every row window begins with this fixed 112-byte little-endian header:
 Render detail concatenates one OBPB snapshot and one complete OBKG graphics snapshot. The OBPB
 identity, sequence, revision, generation, columns, rows, and scrollback-row origin agree with the
 outer window. Every graphics placement intersects the selected
-row interval and is rebased to the window; every referenced image is included. Text detail requires
+row interval and is rebased to the window; every referenced image is included. Images that would take
+the window past the requested byte maximum are included as smaller copies, all at one scale: such a
+copy has an image generation of its own, and the placements address its pixels while their
+destinations stay as they are. Text detail requires
 both section lengths to be zero and stores each row as a 12-byte header followed by
 strict UTF-8 text and, when required, ordered 12-byte UTF-8/UTF-16/column/width mappings. Row flag
 bit `2` (`0x04`) requires zero serialized mappings and declares that

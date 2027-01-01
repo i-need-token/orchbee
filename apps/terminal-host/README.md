@@ -99,9 +99,10 @@ The accepted contract requires these externally visible properties:
 - Kitty graphics remain bounded native state. Ghostty owns direct, regular-file, temporary-file,
   and supported POSIX shared-memory media plus animation, virtual/relative placement, cropping,
   query/delete, and signed-z composition. Host projects only owned decoded pixels and resolved
-  placements through OBKG; render-detail OBRW includes a graphics snapshot, while
-  text detail excludes graphics. macOS and supported libc-backed Linux targets enable every medium;
-  Windows enables direct, regular-file, and temporary-file media but not POSIX shared memory.
+  placements through OBKG; render-detail OBRW includes a graphics snapshot, with smaller copies of
+  images that would not fit its reader's byte maximum, while text detail excludes graphics. macOS
+  and supported libc-backed Linux targets enable every medium; Windows enables direct, regular-file,
+  and temporary-file media but not POSIX shared memory.
   Non-direct media are read off the terminal lock within size, memory, and time bounds; a failed
   or late read drops the image while the text goes on. On Windows a medium path must be absolute
   on a local drive; UNC, device, and reserved-name paths are refused untouched.

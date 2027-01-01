@@ -3,6 +3,7 @@ const std = @import("std");
 const ghostty_vt = @import("ghostty-vt");
 const protocol = @import("terminal-protocol");
 const capture = @import("graphics_capture.zig");
+const scaling = @import("graphics_scaling.zig");
 
 const graphics_header_bytes = 40;
 const image_record_bytes = 32;
@@ -17,7 +18,6 @@ const appendBoundedPlacement = capture.appendBoundedPlacement;
 const captureCanonicalPlacement = capture.captureCanonicalPlacement;
 const containsImageReference = capture.containsImageReference;
 const imageReference = capture.imageReference;
-const sameImages = capture.sameImages;
 const sameScreen = capture.sameScreen;
 const validatePlacementGeometry = capture.validatePlacementGeometry;
 
@@ -31,6 +31,8 @@ pub const State = struct {
     images: std.ArrayList(Image) = .empty,
     placements: std.ArrayList(Placement) = .empty,
     resource_revision: u64 = 0,
+    /// The scale of `images` against the retained ones.
+    scale: u32 = scaling.full_scale,
     screen_identity: ?ScreenIdentity = null,
 
     pub fn init(allocator: std.mem.Allocator) State {
@@ -50,6 +52,7 @@ pub const State = struct {
         self.placements = .empty;
         self.animation_tick = 0;
         self.resource_revision = 0;
+        self.scale = scaling.full_scale;
         self.screen_identity = null;
     }
 
@@ -70,11 +73,13 @@ pub const State = struct {
             cell_pixel_height,
             top,
             bottom,
+            null,
         );
     }
 
     /// Captures graphics intersecting an arbitrary retained row interval. The
     /// first selected row becomes row zero in the encoded history projection.
+    /// Images that do not fit `maximum_bytes` of encoding are captured smaller.
     pub fn captureRows(
         self: *State,
         terminal: *ghostty_vt.Terminal,
@@ -83,8 +88,11 @@ pub const State = struct {
         cell_pixel_width: u16,
         cell_pixel_height: u16,
         pins: []const ghostty_vt.Pin,
+        maximum_bytes: usize,
     ) !void {
         if (pins.len == 0) return error.ProjectionTooLarge;
+        // No placement is captured without pixel metrics, so no image of an earlier window belongs here.
+        if (cell_pixel_width == 0 or cell_pixel_height == 0) self.reset();
         self.animation_tick = animation_tick;
         var bottom = pins[pins.len - 1];
         bottom.x = terminal.cols - 1;
@@ -95,6 +103,7 @@ pub const State = struct {
             cell_pixel_height,
             pins[0],
             bottom,
+            maximum_bytes,
         );
     }
 
@@ -106,6 +115,7 @@ pub const State = struct {
         cell_pixel_height: u16,
         top: ghostty_vt.Pin,
         bottom: ghostty_vt.Pin,
+        maximum_bytes: ?usize,
     ) !void {
         const storage = &terminal.screens.active.kitty_images;
         const screen_identity: ScreenIdentity = .{
@@ -303,8 +313,30 @@ pub const State = struct {
             }
         }.lessThan);
 
+        var scale: u32 = scaling.full_scale;
+        if (maximum_bytes) |maximum| {
+            const records = graphics_header_bytes + references.items.len * image_record_bytes +
+                placements.items.len * placement_record_bytes;
+            if (scaling.largestScale(
+                references.items,
+                @min(maximum -| records, protocol.Limits.terminal_graphics_resource_bytes),
+            )) |largest| {
+                scale = largest;
+            } else {
+                references.clearRetainingCapacity();
+                placements.clearRetainingCapacity();
+            }
+        }
+        if (scale != scaling.full_scale) for (placements.items) |*placement| {
+            for (references.items) |reference| {
+                if (reference.id != placement.image_id) continue;
+                scaling.scalePlacement(placement, reference, scale);
+                break;
+            }
+        };
+
         if (!sameScreen(self.screen_identity, screen_identity) or
-            !sameImages(self.images.items, references.items))
+            !scaling.sameCopies(self.images.items, references.items, scale))
         {
             var images: std.ArrayList(Image) = .empty;
             errdefer {
@@ -313,33 +345,32 @@ pub const State = struct {
             }
             var total_bytes: usize = 0;
             for (references.items) |reference| {
-                total_bytes = std.math.add(usize, total_bytes, reference.data.len) catch
+                total_bytes = std.math.add(usize, total_bytes, scaling.copyLength(reference, scale)) catch
                     return error.ProjectionTooLarge;
                 if (total_bytes > protocol.Limits.terminal_graphics_resource_bytes) {
                     return error.ProjectionTooLarge;
                 }
-                const data = try self.allocator.dupe(u8, reference.data);
-                errdefer self.allocator.free(data);
-                try images.append(self.allocator, .{
-                    .data = data,
-                    .format = reference.format,
-                    .generation = reference.generation,
-                    .height = reference.height,
-                    .id = reference.id,
-                    .width = reference.width,
-                });
+                var image = try scaling.copyAtScale(self.allocator, reference, scale);
+                errdefer image.deinit(self.allocator);
+                try images.append(self.allocator, image);
             }
             for (self.images.items) |*image| image.deinit(self.allocator);
             self.images.deinit(self.allocator);
             self.images = images;
             images = .empty;
             self.resource_revision = revision;
+            self.scale = scale;
             self.screen_identity = screen_identity;
         }
 
         self.placements.deinit(self.allocator);
         self.placements = placements;
         placements = .empty;
+    }
+
+    /// Smaller copies take tens of milliseconds to make, so a reader that asks again keeps them.
+    pub fn holdsSmallerCopies(self: *const State) bool {
+        return self.scale != scaling.full_scale;
     }
 
     pub fn requiresSnapshot(self: *const State, base_revision: ?u64) bool {

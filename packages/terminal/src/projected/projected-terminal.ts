@@ -194,6 +194,7 @@ const textEncoder = new TextEncoder();
 const INPUT_DEDUPLICATION_MS = 100;
 const BRACKETED_PASTE_END = '\u001b[201~';
 const MAX_PTY_PIXEL_DIMENSION = 0xffff;
+/** What a window of rows may hold here. The Host makes its images smaller where they would pass it. */
 const MAX_HISTORY_CACHE_BYTES = 8 * 1024 * 1024;
 const HISTORY_OVERSCAN_ROWS = 16;
 const LINK_LOOKUP_INITIAL_PAGE_ROWS = 16;
@@ -4168,7 +4169,7 @@ export class ProjectedTerminal {
 			expectedStartRow,
 			kind: 'tail-presentation',
 			lane: 'viewport',
-			maximumBytes: PROTOCOL_LIMITS.maxRowWindowBytes,
+			maximumBytes: MAX_HISTORY_CACHE_BYTES,
 			requestSequence,
 			revision: metadata.revision,
 			rowsBefore,
@@ -4182,7 +4183,7 @@ export class ProjectedTerminal {
 					attachmentId: this.#attachmentId,
 					detail: 'render',
 					generation: CanonicalUint64TextSchema.parse(metadata.generation.toString()),
-					maximumBytes: PROTOCOL_LIMITS.maxRowWindowBytes,
+					maximumBytes: MAX_HISTORY_CACHE_BYTES,
 					origin: { kind: 'tail', rowsBefore },
 					purpose: 'viewport',
 					requestSequence,
@@ -4488,7 +4489,7 @@ export class ProjectedTerminal {
 			expectedStartRow: revisionPolicy === 'current-view' ? null : visibleStartRow,
 			kind: 'viewport',
 			lane: 'viewport',
-			maximumBytes: PROTOCOL_LIMITS.maxRowWindowBytes,
+			maximumBytes: MAX_HISTORY_CACHE_BYTES,
 			origin,
 			overscanned: cacheRowCount > visibleRowCount,
 			requestSequence,
@@ -4502,7 +4503,7 @@ export class ProjectedTerminal {
 					attachmentId: this.#attachmentId,
 					detail: 'render',
 					generation: CanonicalUint64TextSchema.parse(this.#historyGeneration.toString()),
-					maximumBytes: PROTOCOL_LIMITS.maxRowWindowBytes,
+					maximumBytes: MAX_HISTORY_CACHE_BYTES,
 					origin: requestOrigin,
 					purpose: 'viewport',
 					requestSequence,
