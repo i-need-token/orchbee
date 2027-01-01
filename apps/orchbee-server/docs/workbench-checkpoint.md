@@ -221,7 +221,9 @@ another: PowerShell is in a new one only from its next prompt on, so not in the 
 `cd project; claude` went to, a subshell changes only its own, and OpenCode enters the one it is
 given. Where the two differ, a save, a restart in place and a node that starts its terminals again
 therefore name the Agent's own, as the last sample gave it, while the Agent runs there or left only
-just before. The live directory that Clients show stays the terminal's.
+just before. Where a launcher started the Agent and waits for it, the Agent's process counts: on
+Windows those of programs in Python go to the temporary directory meanwhile. The live directory that
+Clients show stays the terminal's.
 `process_observation/opening_directory.rs` decides it from the spelling of the paths alone, since a
 file system that does not answer could keep the Session waiting. The terminal's own stays where:
 

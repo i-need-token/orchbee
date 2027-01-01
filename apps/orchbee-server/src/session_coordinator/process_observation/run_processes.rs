@@ -2,8 +2,12 @@
 //! processes descending from it, and the directories it and its terminal's root process are in. It
 //! reads no file and decides no capture.
 
+use orchbee_agent_observation_protocol::agent_arguments;
 use orchbee_agent_records::RunAnchor;
 use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessInfo};
+
+#[cfg(test)]
+mod tests;
 
 /// At most this many processes of one run are kept for a process source to look up.
 const MAXIMUM_RUN_PROCESSES: usize = 32;
@@ -42,11 +46,37 @@ impl RunProcesses {
             run,
             processes,
             parent: row.parent_pid,
-            directory: row.current_directory.clone(),
+            directory: itself(rows, row).current_directory.clone(),
             root_directory: (rows.iter().find(|row| row.pid == sample.root_pid))
                 .and_then(|root| root.current_directory.clone()),
         })
     }
+}
+
+/// The row of the Agent itself, which `run` may only have launched: the last of those each started
+/// by the one before as its only child with the same arguments. The launchers `uv` makes for
+/// programs in Python leave their folder for the temporary one on Windows while they wait.
+fn itself<'a>(rows: &'a [TerminalProcess], run: &'a TerminalProcess) -> &'a TerminalProcess {
+    let given = |row: &TerminalProcess| {
+        let arguments = row.arguments();
+        agent_arguments(row.image.as_deref(), arguments.as_deref())
+    };
+    let Some(own) = given(run) else {
+        return run;
+    };
+    let mut last = run;
+    for _ in rows {
+        let mut started = rows.iter().filter(|row| {
+            row.parent_pid == Some(last.pid)
+                && row.creation_time >= last.creation_time
+                && given(row).as_ref() == Some(&own)
+        });
+        let (Some(only), None) = (started.next(), started.next()) else {
+            break;
+        };
+        last = only;
+    }
+    last
 }
 
 /// Whether `row` descends from `run` through parents created no later than their children.
