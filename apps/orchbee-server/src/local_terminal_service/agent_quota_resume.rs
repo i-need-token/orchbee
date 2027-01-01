@@ -11,15 +11,16 @@ use std::{
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_capability_node_protocol::{
     SendKey, SendKeyStroke, SendPasteContent, SendPrecondition, SendProgress, SendRecord,
-    SendRecords, SendRejection, SendScreenGate, SendScreenState, SendStrokeKey, SendUnavailable,
+    SendRecords, SendRejection, SendScreenState, SendStrokeKey, SendUnavailable,
     TerminalSendOutcome,
 };
 use orchbee_local_runtime::{LogLevel, LogValue, UserSettingsField, log_event};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::PanelAgentState;
 
-use super::LocalTerminalService;
+use super::{LocalTerminalService, agent_interface::gate as rows_gate};
 use crate::{
+    agent_interface::{Capture, rows as screen_rows},
     agent_screen::Detection,
     session_coordinator::HostAgentRun,
     terminal_coordinator::BindingViewerTarget,
@@ -28,18 +29,12 @@ use crate::{
 
 mod codex;
 mod state;
-use codex::{Composer, Input, Unread};
-use state::{Arming, Run, Screen, Step, unix_now};
+use codex::{Composer, Unread};
+use state::{Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step, unix_now};
 
 const RECORD: &str = "agent-quota-resume";
-/// The switch was off, so nothing was sent.
-const OFF: &str = "off";
-/// The Session, its Worker or the Host could not take the prompt then; nothing was typed.
-const UNAVAILABLE: &str = "unavailable";
-/// The terminal's Host cannot type a screen-gated key.
-const UNSUPPORTED: &str = "unsupported";
-/// Any other refusal of the request.
-const REJECTED: &str = "rejected";
+/// The modifier bit of a [`SendKeyStroke`].
+const CONTROL: u8 = 1;
 
 pub(super) struct QuotaResumes {
     observed_since: Option<u64>,
@@ -92,33 +87,19 @@ impl QuotaResumes {
         } else if run.agent != agent {
             *run = Run::new(target.identity, agent, born);
         }
-        let step = run.observe(frame.route, observed, now, Instant::now(), || {
+        let tick = Instant::now();
+        let mut step = run.observe(frame.route, observed, now, tick, || {
             service.quota_resume_enabled()
         });
+        if let Step::Send(attempt) = step {
+            let delivery = service.type_at_notice(handle, target, agent, frame, attempt);
+            step = run.answered(attempt.keys, delivery, tick, Instant::now());
+        }
         match step {
-            Step::Quiet => {}
+            Step::Quiet | Step::Send(_) => {}
             Step::Notice(arming) => record_notice(arming),
             Step::Unread(reason) => record_unread(reason),
-            Step::Send(gate, input) => match service
-                .resume_quota_prompt(handle, target, agent, gate, input)
-            {
-                Delivery::Retry(reason) => run.refused(reason),
-                Delivery::Queued => record_end(LogLevel::Info, "queued", None, run.finish()),
-                Delivery::Refused(reason) => {
-                    record_end(LogLevel::Warning, "refused", Some(reason), run.finish());
-                }
-                Delivery::Unknown => record_end(LogLevel::Warning, "unknown", None, run.finish()),
-            },
-            Step::Expired(expiry) => record_end(
-                LogLevel::Warning,
-                "expired",
-                if expiry.off {
-                    Some(OFF)
-                } else {
-                    expiry.refused
-                },
-                expiry.attempts,
-            ),
+            Step::End(end, attempts) => record_end(end, attempts),
         }
     }
 }
@@ -156,16 +137,41 @@ fn record_unread(reason: Unread) {
 }
 
 /// Records how a notice's delivery ended after `attempts` attempts.
-fn record_end(level: LogLevel, outcome: &'static str, reason: Option<&'static str>, attempts: u32) {
+fn record_end(end: End, attempts: u32) {
+    let (level, outcome, reason) = match end {
+        End::Queued => (LogLevel::Info, "queued", None),
+        End::Refused(reason) => (LogLevel::Warning, "refused", Some(reason)),
+        End::Unknown => (LogLevel::Warning, "unknown", None),
+        End::Expired(reason) => (LogLevel::Warning, "expired", reason),
+        End::Unsubmitted(reason) => (LogLevel::Warning, "unsubmitted", reason),
+    };
     let outcome = ("outcome", LogValue::Token(outcome));
     let attempts = ("attempts", LogValue::Count(u64::from(attempts)));
-    match reason {
+    match reason.map(reason_token) {
         Some(reason) => log_event(
             level,
             RECORD,
             &[outcome, ("reason", LogValue::Token(reason)), attempts],
         ),
         None => log_event(level, RECORD, &[outcome, attempts]),
+    }
+}
+
+/// The token a reason is recorded as. A screen refusal keeps the Host's own name for its rule.
+const fn reason_token(reason: Reason) -> &'static str {
+    match reason {
+        Reason::Off => "off",
+        Reason::Unavailable => "unavailable",
+        Reason::Unsupported => "unsupported",
+        Reason::Rejected => "rejected",
+        Reason::AgentGone => "screen-agent-gone",
+        Reason::ScreenChanged => "screen-changed",
+        Reason::InputPending => "screen-input-pending",
+        Reason::AlreadyTyped => "screen-already-typed",
+        Reason::PersonRecent => "screen-person-recent",
+        Reason::PersonInput => "screen-person-input",
+        Reason::ScrolledAway => "scrolled-away",
+        Reason::PromptRemoved => "prompt-removed",
     }
 }
 
@@ -188,7 +194,10 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
         {
             match composer? {
                 Composer::Clear => Some(Screen::Clear),
-                Composer::Quota { retry, input } => Some(Screen::Quota { retry, input }),
+                Composer::Quota { retry, input, rows } => {
+                    Some(Screen::Quota { retry, input, rows })
+                }
+                Composer::Away(rows) => Some(Screen::Away(rows)),
                 Composer::Unread(reason) => Some(Screen::Unread(reason)),
             }
         }
@@ -196,35 +205,31 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
     }
 }
 
-/// A transient result can be tried again only with proof that no input queued.
-/// Each refusal carries the token its record names.
-#[derive(Debug, Eq, PartialEq)]
-enum Delivery {
-    Queued,
-    Retry(&'static str),
-    Refused(&'static str),
-    Unknown,
-}
-
-fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>) -> Delivery {
+/// Reads one attempt's answer; `by_rows` says that rows gated it. A transient result can be tried
+/// again only with proof that no input queued.
+fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>, by_rows: bool) -> Delivery {
     match result {
         Ok(WorkerOperationResult::Send(result)) => match result.outcome() {
             TerminalSendOutcome::Accepted { .. } => Delivery::Queued,
             TerminalSendOutcome::OutcomeUnknown { .. } => Delivery::Unknown,
             TerminalSendOutcome::Rejected {
                 reason, progress, ..
-            } => match rejection(reason) {
-                (true, token) if progress == SendProgress::none() => Delivery::Retry(token),
-                (_, token) => Delivery::Refused(token),
+            } => match rejection(reason, by_rows) {
+                Delivery::Retry(reason) if progress != SendProgress::none() => {
+                    Delivery::Refused(reason)
+                }
+                delivery => delivery,
             },
             TerminalSendOutcome::Unavailable {
                 reason: SendUnavailable::HostUnavailable | SendUnavailable::InputBudgetExhausted,
                 progress,
                 ..
-            } if progress == SendProgress::none() => Delivery::Retry(UNAVAILABLE),
-            TerminalSendOutcome::Unavailable { .. } => Delivery::Refused(REJECTED),
+            } if progress == SendProgress::none() => Delivery::Retry(Reason::Unavailable),
+            TerminalSendOutcome::Unavailable { .. } => Delivery::Refused(Reason::Rejected),
         },
         Ok(_) | Err(WorkerRequestError::PostDeliveryOutcomeUnknown(_)) => Delivery::Unknown,
+        // A Worker that does not read the gate on rows declines the request before any effect.
+        Err(WorkerRequestError::Declined) if by_rows => Delivery::TooOld,
         Err(
             WorkerRequestError::Unavailable
             | WorkerRequestError::Backpressure
@@ -232,35 +237,38 @@ fn delivery(result: Result<WorkerOperationResult, WorkerRequestError>) -> Delive
             | WorkerRequestError::WrongGeneration
             | WorkerRequestError::NotDelivered(_)
             | WorkerRequestError::Declined,
-        ) => Delivery::Retry(UNAVAILABLE),
-        Err(WorkerRequestError::InvalidRequest(_)) => Delivery::Refused(REJECTED),
+        ) => Delivery::Retry(Reason::Unavailable),
+        Err(WorkerRequestError::InvalidRequest(_)) => Delivery::Refused(Reason::Rejected),
     }
 }
 
-/// Whether a rejection that typed nothing may be tried again, and the token it is recorded as.
-/// A screen refusal keeps the Host's own name for its rule.
-fn rejection(reason: SendRejection) -> (bool, &'static str) {
+/// What a rejection that typed nothing says. Under a gate on rows, a person's input counts by its
+/// time and the last typed one grows old, so neither refuses for good.
+const fn rejection(reason: SendRejection, by_rows: bool) -> Delivery {
     match reason {
         SendRejection::ScreenRefused(state) => match state {
-            SendScreenState::AgentGone => (true, "screen-agent-gone"),
-            SendScreenState::Changed => (true, "screen-changed"),
-            SendScreenState::InputPending => (true, "screen-input-pending"),
-            SendScreenState::PersonRecent => (true, "screen-person-recent"),
-            SendScreenState::AlreadyTyped => (false, "screen-already-typed"),
-            SendScreenState::PersonInput => (false, "screen-person-input"),
+            SendScreenState::AgentGone => Delivery::Retry(Reason::AgentGone),
+            SendScreenState::Changed => Delivery::Retry(Reason::ScreenChanged),
+            SendScreenState::InputPending => Delivery::Retry(Reason::InputPending),
+            SendScreenState::PersonRecent => Delivery::Retry(Reason::PersonRecent),
+            SendScreenState::AlreadyTyped if by_rows => Delivery::Retry(Reason::AlreadyTyped),
+            SendScreenState::AlreadyTyped => Delivery::Refused(Reason::AlreadyTyped),
+            SendScreenState::PersonInput if by_rows => Delivery::Retry(Reason::PersonRecent),
+            SendScreenState::PersonInput => Delivery::Refused(Reason::PersonInput),
         },
         SendRejection::WrongWorker
         | SendRejection::StaleWorkerGeneration
         | SendRejection::StaleHostEpoch
         | SendRejection::TerminalUnavailable
         | SendRejection::HostInputBackpressure
-        | SendRejection::HostInputUnavailable => (true, UNAVAILABLE),
-        SendRejection::HostScreenGateUnsupported => (false, UNSUPPORTED),
+        | SendRejection::HostInputUnavailable => Delivery::Retry(Reason::Unavailable),
+        SendRejection::HostScreenGateUnsupported if by_rows => Delivery::TooOld,
+        SendRejection::HostScreenGateUnsupported => Delivery::Refused(Reason::Unsupported),
         SendRejection::HostRejected
         | SendRejection::HostInputInvalid
         | SendRejection::HostInputLimitExceeded
         | SendRejection::PromptUnconfirmed(_)
-        | SendRejection::HostPromptGateUnsupported => (false, REJECTED),
+        | SendRejection::HostPromptGateUnsupported => Delivery::Refused(Reason::Rejected),
     }
 }
 
@@ -279,39 +287,37 @@ impl LocalTerminalService {
             .flatten()
     }
 
-    fn resume_quota_prompt(
+    /// Types `attempt` at the notice that `frame` shows.
+    fn type_at_notice(
         &self,
         handle: &WorkerRequestHandle,
         target: BindingViewerTarget,
         agent: HostAgentRun,
-        gate: SendScreenGate,
-        input: Input,
+        frame: &TerminalTextFrame,
+        attempt: Attempt,
     ) -> Delivery {
         let Some(prompt) = self.quota_resume_prompt() else {
-            return Delivery::Retry(OFF);
+            return Delivery::Retry(Reason::Off);
         };
-        let records = match input {
-            Input::Empty => prompt_records(&prompt),
-            Input::Draft => draft_records(),
+        let precondition = match attempt.gate {
+            Gate::Frame(gate) => Some(SendPrecondition::Screen(gate)),
+            Gate::Rows { rows, age } => screen_rows(frame)
+                .and_then(|text| rows_gate(agent, &Capture::new(frame, text), rows.into(), age))
+                .map(SendPrecondition::Region),
         };
-        let Some(records) = records else {
-            return Delivery::Refused(REJECTED);
+        let Some((precondition, records)) = precondition.zip(records(attempt.keys, &prompt)) else {
+            return Delivery::Refused(Reason::Rejected);
         };
-        self.send_at_agent_screen(
-            handle,
-            target,
-            Some(agent),
-            SendPrecondition::Screen(gate),
-            records,
-            || {
-                self.configuration
-                    .with_settings(|settings| {
-                        quota_enabled(settings) && settings.values.quota_resume_prompt == prompt
-                    })
-                    .unwrap_or(false)
-            },
-        )
-        .map_or(Delivery::Retry(UNAVAILABLE), delivery)
+        self.send_at_agent_screen(handle, target, Some(agent), precondition, records, || {
+            self.configuration
+                .with_settings(|settings| {
+                    quota_enabled(settings) && settings.values.quota_resume_prompt == prompt
+                })
+                .unwrap_or(false)
+        })
+        .map_or(Delivery::Retry(Reason::Unavailable), |result| {
+            delivery(result, matches!(attempt.gate, Gate::Rows { .. }))
+        })
     }
 }
 
@@ -323,31 +329,35 @@ fn quota_enabled(settings: &orchbee_local_runtime::UserSettings) -> bool {
         && (!settings.file_keys.contains(key) || settings.file_values.contains_key(key))
 }
 
-fn prompt_records(prompt: &str) -> Option<SendRecords> {
-    if !orchbee_workbench_protocol::valid_quota_resume_prompt(prompt) {
-        return None;
-    }
-    let mut records = vec![SendRecord::Paste {
-        content: SendPasteContent::new(prompt.as_bytes().to_vec()).ok()?,
-    }];
-    // Windows Codex consumes Enter as part of a pending paste burst. Right
-    // flushes that burst at the end of the draft before the queued Enter.
-    if cfg!(windows) {
-        records.push(SendRecord::Stroke(
-            SendKeyStroke::new(SendStrokeKey::Named(SendKey::Right), 0).ok()?,
-        ));
-    }
-    records.push(enter_record()?);
+fn records(keys: Keys, prompt: &str) -> Option<SendRecords> {
+    // Codex opens a list at a last word that starts with `@` or `$`, and Enter then picks from the
+    // list. A blank ends the word, and Codex drops it from what it sends.
+    let paste = || {
+        orchbee_workbench_protocol::valid_quota_resume_prompt(prompt)
+            .then(|| SendPasteContent::new([prompt.as_bytes(), b" "].concat()).ok())
+            .flatten()
+            .map(|content| SendRecord::Paste { content })
+    };
+    let records = match keys {
+        // Windows Codex consumes Enter as part of a pending paste burst. Right
+        // flushes that burst at the end of the draft before the queued Enter.
+        Keys::Prompt if cfg!(windows) => {
+            vec![paste()?, key(SendKey::Right)?, key(SendKey::Enter)?]
+        }
+        Keys::Prompt => vec![paste()?, key(SendKey::Enter)?],
+        Keys::PromptAlone => vec![paste()?],
+        Keys::Submit => vec![key(SendKey::Enter)?],
+        Keys::GoBack => vec![stroke(SendKey::End, CONTROL)?],
+    };
     SendRecords::new(records).ok()
 }
 
-/// A draft is submitted as it stands: a lone Enter, with no prompt typed before it.
-fn draft_records() -> Option<SendRecords> {
-    SendRecords::new(vec![enter_record()?]).ok()
+fn key(key: SendKey) -> Option<SendRecord> {
+    stroke(key, 0)
 }
 
-fn enter_record() -> Option<SendRecord> {
+fn stroke(key: SendKey, modifiers: u8) -> Option<SendRecord> {
     Some(SendRecord::Stroke(
-        SendKeyStroke::new(SendStrokeKey::Named(SendKey::Enter), 0).ok()?,
+        SendKeyStroke::new(SendStrokeKey::Named(key), modifiers).ok()?,
     ))
 }

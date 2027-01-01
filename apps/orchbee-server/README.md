@@ -82,11 +82,14 @@ screen could not be used for a minute. A notice records `outcome`
 observed turn, clear composer or launch came before it, as for a notice already shown when the
 Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
 `attempts` and `outcome`: `queued` when the Host took the prompt or the draft; `refused`, with
-`reason` `screen-person-input` for a person's input since the turn's last working screen, the
-notice, or the frame that showed a draft, `screen-already-typed`, `unsupported` or `rejected`;
-`unknown` when the prompt or draft may have been typed;
-or `expired` when the retry window closed, with the last retryable `reason`: `screen-person-recent`,
-`screen-changed`, `screen-input-pending`, `screen-agent-gone`, `unavailable` or `off`. A notice that
+`reason` `prompt-removed` when a person took the typed prompt out, `screen-person-input` for a
+person's input at a notice that may be an old one or at a Host that cannot date it,
+`screen-already-typed`, `unsupported` or `rejected`;
+`unknown` when the prompt or draft may have been submitted;
+`expired` when the retry window closed, with the last retryable `reason`: `screen-person-recent`,
+`screen-changed`, `screen-input-pending`, `screen-agent-gone`, `screen-already-typed`,
+`scrolled-away`, `unavailable` or `off`; or `unsubmitted`, with the same reasons, when the prompt is
+in the composer and its Enter did not follow. A notice that
 could not be used records `outcome` `unread`, with `reason` `composer` when no composer would send
 the conversation's next message, `footer` when something else is drawn under the composer, or `time`
 when the notice names no readable time. `armed`, `unarmed` and `queued` are `info`, the rest

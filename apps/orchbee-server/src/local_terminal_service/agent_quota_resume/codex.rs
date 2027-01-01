@@ -5,7 +5,7 @@
 //! The composer and its footer are known by how Codex draws them, not by their words: the catalog
 //! names models and efforts, a person orders the status items and remaps the keys, and Codex
 //! rewords its hints.
-use std::borrow::Cow;
+use std::{borrow::Cow, ops::Range};
 
 use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
 use orchbee_terminal_protocol::{
@@ -23,6 +23,10 @@ const OTHER_CONVERSATIONS: [&str; 2] = [
 const MAX_NOTICE_ROWS: usize = 12;
 /// The most rows of status and hints Codex draws under its composer.
 const MAX_FOOTER_ROWS: usize = 4;
+/// What Codex offers over its composer while the transcript is scrolled away from its end, and the
+/// key it names for that in its hint row.
+const WAYS_BACK: [&str; 2] = ["↓ Back to bottom", "↓ Bottom"];
+const ESC_GOES_BACK: &str = "esc latest";
 const MINUTE_MS: u64 = 60_000;
 const MAX_WAIT_MS: u64 = 8 * 24 * 60 * MINUTE_MS;
 
@@ -31,6 +35,13 @@ pub(super) struct RetryTime {
     date: Option<(u16, u16, u16)>,
     hour: u16,
     minute: u16,
+}
+
+/// Rows of a frame, down to the one before `end`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Rows {
+    first: usize,
+    end: usize,
 }
 
 /// What the composer held when the reset came due.
@@ -55,17 +66,34 @@ pub(super) enum Unread {
 
 pub(super) enum Composer {
     Clear,
-    Quota { retry: RetryTime, input: Input },
+    Quota {
+        retry: RetryTime,
+        input: Input,
+        /// The rows from the notice down to the cursor's.
+        rows: Rows,
+    },
+    /// The transcript is scrolled away from its end, over these rows of the composer.
+    Away(Rows),
     Unread(Unread),
 }
 
 /// What ends the visible transcript.
 enum Latest {
-    /// A usage-limit notice, its rows joined into one line, and whether a list opened over the
-    /// composer takes Enter for its marked row.
-    Limit { message: String, listed: bool },
+    /// A usage-limit notice from this row, its rows joined into one line, and whether a list opened
+    /// over the composer takes Enter for its marked row.
+    Limit {
+        first: usize,
+        message: String,
+        listed: bool,
+    },
     /// A message, or the welcome card.
     Other,
+}
+
+impl From<Rows> for Range<usize> {
+    fn from(rows: Rows) -> Self {
+        rows.first..rows.end
+    }
 }
 
 impl RetryTime {
@@ -174,18 +202,36 @@ fn composer_at(rows: &[TerminalTextRow], cursor: usize) -> Option<Composer> {
     let below = rows.get(cursor + 1..)?;
     let through = &rows[..=cursor];
     let start = prompt_start(through);
-    let latest = latest(&rows[..start.unwrap_or(cursor)])?;
+    let above = &rows[..start.unwrap_or(cursor)];
     let input = start.and_then(|start| input_state(&through[start..]));
     let footer = footer(below);
-    match latest {
-        Latest::Limit { message, listed } => {
+    if scrolled(above, below) {
+        let composer = Rows {
+            first: start?,
+            end: cursor + 1,
+        };
+        return (footer && input.is_some()).then_some(Composer::Away(composer));
+    }
+    match latest(above)? {
+        Latest::Limit {
+            first,
+            message,
+            listed,
+        } => {
             let input = input
                 .filter(|input| !listed && (*input == Input::Draft || !vim_normal_mode(below)));
             Some(match (input, footer, retry_time(&message)) {
                 (None, _, _) => Composer::Unread(Unread::Composer),
                 (_, false, _) => Composer::Unread(Unread::Footer),
                 (_, _, None) => Composer::Unread(Unread::Time),
-                (Some(input), true, Some(retry)) => Composer::Quota { retry, input },
+                (Some(input), true, Some(retry)) => Composer::Quota {
+                    retry,
+                    input,
+                    rows: Rows {
+                        first,
+                        end: cursor + 1,
+                    },
+                },
             })
         }
         // Only an empty composer ends an observed turn. A draft at a later entry is not recognized.
@@ -194,9 +240,6 @@ fn composer_at(rows: &[TerminalTextRow], cursor: usize) -> Option<Composer> {
 }
 
 fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
-    if matches!(latest_entry(above)?.1, [row] if way_back(row)) {
-        return None;
-    }
     let mut unmarked_rows = 0;
     let mut over_hint = false;
     let mut listed = false;
@@ -218,7 +261,11 @@ fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
             return message
                 .to_ascii_lowercase()
                 .contains("usage limit")
-                .then_some(Latest::Limit { message, listed });
+                .then_some(Latest::Limit {
+                    first: earlier.len(),
+                    message,
+                    listed,
+                });
         }
         if let Some(option) = entry.iter().find_map(marked_option) {
             // Codex lists what a person can do about a limit by number, over a faint line of keys,
@@ -247,13 +294,21 @@ fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
     }
 }
 
-/// Codex's centered offer to go back to the end of a transcript that is scrolled away from it.
-fn way_back(row: &TerminalTextRow) -> bool {
-    row.cells
+/// Whether the transcript is scrolled away from its end. Codex offers the way back in the row over
+/// its composer, right under whatever the transcript was scrolled to, and names the key in its hint
+/// row. A short screen has no room for the offer, and another hint can take the key's place.
+fn scrolled(above: &[TerminalTextRow], below: &[TerminalTextRow]) -> bool {
+    let offered = above
         .iter()
-        .position(|cell| !blank_cell(cell))
-        .is_some_and(|column| column > 2)
-        && row.cells.iter().any(|cell| cell.text.as_ref() == "↓")
+        .rfind(|row| !separates(row))
+        .is_some_and(|row| {
+            let text = row_text(row);
+            WAYS_BACK.iter().any(|offer| text.contains(offer))
+        });
+    offered
+        || below
+            .iter()
+            .any(|row| row_text(row).contains(ESC_GOES_BACK))
 }
 
 /// The text of a list's marked row. The same mark is faint at a message Codex has sent.

@@ -159,25 +159,39 @@ hints. Only what is drawn like the main composer but would send nothing there is
 a side conversation, a sub-agent's view and Vim's normal mode. A document or another conversation
 beside the main one is left out by the line between them.
 Every turn starts with a marked message entry, so an unmarked cell that Codex prints after the
-notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
-Worker reconnect on the same Host terminal preserves the original input floor. A newly observed
-turn may produce a separate notice with the same retry time. A new Host epoch requires new evidence
-because it owns a different input record.
+notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden
+notice preserves the original deadline and suspends delivery, also while an empty composer stands
+under something else. A resize or Worker reconnect on the same Host terminal preserves the original
+input floor. A newly observed turn may produce a separate notice with the same retry time. A new
+Host epoch requires new evidence because it owns a different input record.
 
-The [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input) checks human
+The [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input) takes the
+prompt and its Enter as one input while nobody has acted. It checks human
 input since the last visible working frame before the notice, or since the first trusted notice
-when a clear composer came before it. A draft is gated at the frame that shows it instead, so the
-input that wrote it is part of what is sent, and input after that frame still refuses the key.
-Codex takes text typed during a turn as a follow-up, so input
+when a clear composer came before it. Codex takes text typed during a turn as a follow-up, so input
 that a later working frame followed belongs to the turn and does not take over its notice. For an
 initial prompt launched with Codex, the gate uses revision zero and requires a terminal with no
 human input.
+
+A click, a turn of the wheel or text typed and deleted again is no answer to the notice: people look
+at what stopped, and go. That gate would still refuse it for good, because it dates input by the
+revision it landed on and a screen that stands still keeps its revision. So after human input the
+Host's region gate, which dates input by time, takes the prompt alone once nobody has acted for
+three seconds, and its Enter on a later frame that shows the prompt. The prompt is typed at most
+once, and a person who takes it out has decided. Only a notice that ended an observed turn gets this
+second way. Any other may be an old one that `codex resume` shows, whose time of day reads as
+today's, and human input since its floor spends it, as it does at a Host without that gate.
+
+A draft or a transcript that a person scrolled away from its end waits for half a minute without
+input instead, since a pause to think ends neither writing nor reading. One Ctrl+End then takes the
+transcript back, which leaves the composer alone, and its end decides what goes in.
+
 Transient refusals that prove zero queued input can retry from a fresh frame every three seconds
-for up to five minutes from the first sample after the deadline, so a machine that slept through
-the deadline still resumes when it wakes. A human takeover or an outcome that may have queued
-input consumes the notice. On Windows, Right ends the Codex paste burst before Enter submits the
-composer. Each notice's arming, the end of its delivery and a screen that keeps it from being used
-are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
+for up to five minutes from the first look at the due notice, so a machine that slept through
+the deadline still resumes when it wakes. An outcome that may have submitted the composer
+consumes the notice. On Windows, Right ends the Codex paste burst before an Enter in the same input
+submits the composer. Each notice's arming, the end of its delivery and a screen that keeps it from
+being used are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
 
 ## Program status precedence
 
