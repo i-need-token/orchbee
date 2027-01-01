@@ -41,7 +41,7 @@ export interface MemoryUserSettingsOptions {
 }
 
 /** A repository before the snapshot's schema admits its base and folder. */
-export type MemoryWorktreeRepository = Omit<WorktreeRepositorySettings, 'base' | 'directory'> & {
+type MemoryWorktreeRepository = Omit<WorktreeRepositorySettings, 'base' | 'directory'> & {
 	readonly base?: string;
 	readonly directory: string;
 };
