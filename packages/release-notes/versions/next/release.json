@@ -145,11 +145,19 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "covered-file",
+			"kind": "fixed"
+		},
+		{
 			"id": "sankey-names",
 			"kind": "fixed"
 		},
 		{
 			"id": "installed-agents",
+			"kind": "fixed"
+		},
+		{
+			"id": "worktree-reasons",
 			"kind": "fixed"
 		},
 		{

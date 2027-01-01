@@ -135,11 +135,17 @@
 	"markdown-beside": {
 		"text": "Markdown 的「打开侧边预览」把预览放在原文旁边，不再开到另一个标签页。"
 	},
+	"covered-file": {
+		"text": "有面板最大化时，打开被它盖住的文件，也会显示出来。"
+	},
 	"sankey-names": {
 		"text": "桑基图里有中文名字时，也能正常画出来。"
 	},
 	"installed-agents": {
 		"text": "开着 Orchbee 时新装的 Agent，会出现在每个能启动 Agent 的菜单里。"
+	},
+	"worktree-reasons": {
+		"text": "Git 拒绝创建工作树时，会写明原因。终端界面里，前面是已结束的终端、文件或网页时，现在也能创建。"
 	},
 	"agy-error": {
 		"text": "Antigravity CLI 还没问模型就出错时，对话里会显示错误，并可以重新发送，不再一直显示“正在思考”。"

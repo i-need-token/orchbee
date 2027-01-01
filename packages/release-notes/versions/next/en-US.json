@@ -135,11 +135,17 @@
 	"markdown-beside": {
 		"text": "Open Preview to the Side puts a Markdown preview beside its text, no longer in another Tab."
 	},
+	"covered-file": {
+		"text": "A file you open shows even where another Panel was maximized over it."
+	},
 	"sankey-names": {
 		"text": "Sankey diagrams with Chinese, Japanese, Korean or accented names are drawn."
 	},
 	"installed-agents": {
 		"text": "An Agent you install while Orchbee runs appears in every menu that starts Agents."
+	},
+	"worktree-reasons": {
+		"text": "When Git refuses to make a worktree, Orchbee says why. The terminal interface now makes one beside an ended terminal, a file or a web page too."
 	},
 	"agy-error": {
 		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."
