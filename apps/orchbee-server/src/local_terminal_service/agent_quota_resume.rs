@@ -14,7 +14,7 @@ use orchbee_capability_node_protocol::{
     SendRecords, SendRejection, SendScreenState, SendStrokeKey, SendUnavailable,
     TerminalSendOutcome,
 };
-use orchbee_local_runtime::{LogLevel, LogValue, UserSettingsField, log_event};
+use orchbee_local_runtime::{LocalTime, LogLevel, LogValue, UserSettingsField, log_event};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::PanelAgentState;
 
@@ -55,6 +55,8 @@ impl QuotaResumes {
         self.runs.retain(|terminal, _| retained.contains(terminal));
     }
 
+    /// `there` reads the clock of the machine the terminal is on.
+    #[expect(clippy::too_many_arguments, reason = "the parts of one sample")]
     pub(super) fn observe(
         &mut self,
         service: &LocalTerminalService,
@@ -63,6 +65,7 @@ impl QuotaResumes {
         agent: HostAgentRun,
         frame: &TerminalTextFrame,
         detection: Option<Detection>,
+        there: impl FnOnce() -> Option<LocalTime>,
     ) {
         if agent.provider != AgentReportProvider::Codex {
             return;
@@ -88,7 +91,7 @@ impl QuotaResumes {
             *run = Run::new(target.identity, agent, born);
         }
         let tick = Instant::now();
-        let mut step = run.observe(frame.route, observed, now, tick, || {
+        let mut step = run.observe(frame.route, observed, now, tick, there, || {
             service.quota_resume_enabled()
         });
         if let Step::Send(attempt) = step {
@@ -125,6 +128,7 @@ fn record_unread(reason: Unread) {
         Unread::Composer => "composer",
         Unread::Footer => "footer",
         Unread::Time => "time",
+        Unread::TimeZone => "time-zone",
     };
     log_event(
         LogLevel::Warning,
@@ -339,12 +343,9 @@ fn records(keys: Keys, prompt: &str) -> Option<SendRecords> {
             .map(|content| SendRecord::Paste { content })
     };
     let records = match keys {
-        // Windows Codex consumes Enter as part of a pending paste burst. Right
-        // flushes that burst at the end of the draft before the queued Enter.
-        Keys::Prompt if cfg!(windows) => {
-            vec![paste()?, key(SendKey::Right)?, key(SendKey::Enter)?]
-        }
-        Keys::Prompt => vec![paste()?, key(SendKey::Enter)?],
+        // Codex on Windows, also on another machine, consumes Enter as part of a pending paste
+        // burst. Right flushes that burst, and at the end of the draft it does nothing else.
+        Keys::Prompt => vec![paste()?, key(SendKey::Right)?, key(SendKey::Enter)?],
         Keys::PromptAlone => vec![paste()?],
         Keys::Submit => vec![key(SendKey::Enter)?],
         Keys::GoBack => vec![stroke(SendKey::End, CONTROL)?],

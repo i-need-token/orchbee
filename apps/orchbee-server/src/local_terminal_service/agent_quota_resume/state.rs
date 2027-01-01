@@ -15,6 +15,7 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{HostTerminalIdentity, SendScreenGate};
+use orchbee_local_runtime::LocalTime;
 use orchbee_terminal_protocol::{SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRoute};
 
 use crate::session_coordinator::HostAgentRun;
@@ -153,8 +154,8 @@ pub(super) enum Arming {
     Armed(u64),
     /// No observed turn, clear composer or birth came before it, as after a Session restart.
     NoOrigin,
-    /// Its time has passed, lies too far ahead or names no unique local instant, or it gives
-    /// only a time and its evidence came from another day.
+    /// On the clock of the machine it was printed on, its time has passed, lies too far ahead or
+    /// names no unique instant, or it gives only a time and its evidence came from another day.
     NoDeadline,
 }
 
@@ -231,14 +232,14 @@ enum Prompt {
 }
 
 impl Origin {
-    fn arm(self, retry: RetryTime, now: u64, revision: u64) -> Option<Wait> {
+    fn arm(self, retry: RetryTime, there: LocalTime, now: u64, revision: u64) -> Option<Wait> {
         let (observed_at, first_revision) = match self {
             Self::Born(at) => (at, 0),
             Self::Clear(at) => (at, revision),
             Self::Working { at, revision } => (at, revision),
         };
         Some(Wait {
-            deadline: retry.deadline(now, observed_at)?,
+            deadline: retry.deadline(there, now, observed_at)?,
             first_revision,
             fresh: matches!(self, Self::Working { .. }),
             due_since: None,
@@ -277,12 +278,14 @@ impl Run {
         }
     }
 
+    /// `there` reads the clock of the machine the Agent runs on.
     pub(super) fn observe(
         &mut self,
         frame: TerminalFrameRoute,
         screen: Screen,
         now: u64,
         tick: Instant,
+        there: impl FnOnce() -> Option<LocalTime>,
         enabled: impl FnOnce() -> bool,
     ) -> Step {
         let revision = frame.revision;
@@ -317,11 +320,17 @@ impl Run {
                         *origin
                     }
                 };
-                let wait = origin.and_then(|origin| origin.arm(retry, now, revision));
-                let arming = match (&wait, origin) {
-                    (Some(wait), _) => Arming::Armed(wait.deadline.saturating_sub(now)),
-                    (None, Some(_)) => Arming::NoDeadline,
-                    (None, None) => Arming::NoOrigin,
+                let (wait, arming) = if let Some(origin) = origin {
+                    let Some(there) = there() else {
+                        return self.unread(Unread::TimeZone, unread, tick);
+                    };
+                    let wait = origin.arm(retry, there, now, revision);
+                    let arming = wait.as_ref().map_or(Arming::NoDeadline, |wait| {
+                        Arming::Armed(wait.deadline.saturating_sub(now))
+                    });
+                    (wait, arming)
+                } else {
+                    (None, Arming::NoOrigin)
                 };
                 self.phase = Phase::Notice(Notice {
                     retry,
@@ -337,17 +346,20 @@ impl Run {
                 }
                 Phase::Notice(_) | Phase::BeforeNotice(_) => Step::Quiet,
             },
-            Screen::Unread(reason) => {
-                // The notice keeps its deadline; a later screen may be usable again.
-                let (since, recorded) = unread.unwrap_or((tick, false));
-                let due = !recorded && tick.duration_since(since) >= UNREAD_HOLD;
-                self.unread = Some((since, recorded || due));
-                if due {
-                    Step::Unread(reason)
-                } else {
-                    Step::Quiet
-                }
-            }
+            Screen::Unread(reason) => self.unread(reason, unread, tick),
+        }
+    }
+
+    /// A notice that cannot be used now keeps its deadline, or the evidence for one: a later
+    /// screen may be usable. `since` is what the last screen left of [`Self::unread`].
+    fn unread(&mut self, reason: Unread, since: Option<(Instant, bool)>, tick: Instant) -> Step {
+        let (since, recorded) = since.unwrap_or((tick, false));
+        let due = !recorded && tick.duration_since(since) >= UNREAD_HOLD;
+        self.unread = Some((since, recorded || due));
+        if due {
+            Step::Unread(reason)
+        } else {
+            Step::Quiet
         }
     }
 

@@ -512,6 +512,7 @@ impl LocalTerminalConnection<'_> {
                 WorkerOutcome::Rejected(_)
                 | WorkerOutcome::Attached
                 | WorkerOutcome::LifecycleObserved { .. }
+                | WorkerOutcome::LocalTime(..)
                 | WorkerOutcome::Sampled(..)
                 | WorkerOutcome::FrameSuperseded
                 | WorkerOutcome::FrameUnchanged => self.release_viewer(index, request.action()),

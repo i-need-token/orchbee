@@ -140,10 +140,16 @@ observe the same notice. Re-enabling can send within that notice's delivery wind
 the controls when the Server publishes both keys. Diagnostic settings exports redact the custom
 prompt.
 
-Codex prints the host-local time, abbreviating a retry on the current day to a clock time and
-truncating seconds. The sampler waits through the displayed minute. A notice must follow an
+Codex prints the local time of the machine it runs on, abbreviating a retry on the current day there
+to a clock time and truncating seconds. It is read on
+[that machine's clock and time zone](../../../crates/local-runtime/README.md#local-clock), which a
+remote node's Worker sends with each [sample](../../../crates/capability-node-protocol/README.md#sampled-observation).
+No other zone stands in for one that is not known: the notice then waits for a later sample. A
+`TZ` variable is not seen, so a Codex that follows one resumes at the wrong time or not at all.
+
+The sampler waits through the displayed minute. A notice must follow an
 observed clear composer, a visible active turn, or a process birth while the observer was running.
-A time-only notice needs that evidence on the same local day. An already running Agent's first
+A time-only notice needs that evidence on the same day there. An already running Agent's first
 notice after a Session restart stays unarmed. A local time with no unique instant supplies no deadline.
 [Codex's error formatter](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/error.rs)
 owns that format.
@@ -189,8 +195,8 @@ transcript back, which leaves the composer alone, and its end decides what goes 
 Transient refusals that prove zero queued input can retry from a fresh frame every three seconds
 for up to five minutes from the first look at the due notice, so a machine that slept through
 the deadline still resumes when it wakes. An outcome that may have submitted the composer
-consumes the notice. On Windows, Right ends the Codex paste burst before an Enter in the same input
-submits the composer. Each notice's arming, the end of its delivery and a screen that keeps it from
+consumes the notice. Right ends the paste burst of a Codex on Windows before an Enter in the same
+input submits the composer, and changes nothing elsewhere. Each notice's arming, the end of its delivery and a screen that keeps it from
 being used are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
 
 ## Program status precedence

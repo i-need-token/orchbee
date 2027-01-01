@@ -453,25 +453,31 @@ fn a_conversation_is_read_from_its_own_columns() {
     assert_eq!(text(&conversation(&table, 2)), text(&table));
 }
 
+/// The clock of a machine `offset` seconds east of UTC that shows `now`.
+fn machine(now: u64, offset: i32) -> LocalTime {
+    LocalTime {
+        now,
+        offset,
+        change: None,
+    }
+}
+
+/// The start of a minute of November 2026 in UTC.
+fn at(day: u16, hour: u16, minute: u16) -> u64 {
+    const FIRST: u64 = 1_793_491_200_000;
+    FIRST + ((u64::from(day) - 1) * 24 * 60 + u64::from(hour * 60 + minute)) * MINUTE_MS
+}
+
 #[test]
-fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
-    let at = |day, hour, minute| {
-        unix_milliseconds_at_local(LocalClock {
-            year: 2026,
-            month: 11,
-            day,
-            hour,
-            minute,
-        })
-        .expect("fixture uses unambiguous dates and times")
-    };
+fn reset_time_uses_the_date_there_and_waits_through_the_displayed_minute() {
     let now = at(23, 8, 0);
+    let deadline = |retry: RetryTime, now, since| retry.deadline(machine(now, 0), now, since);
     let today = retry_time("■ You've hit your usage limit. Try again at 12:03 PM.").unwrap();
-    assert_eq!(today.deadline(now, now), Some(at(23, 12, 4)));
-    assert_eq!(today.deadline(now, at(22, 8, 0)), None);
-    assert_eq!(today.deadline(at(23, 12, 4), now), None);
+    assert_eq!(deadline(today, now, now), Some(at(23, 12, 4)));
+    assert_eq!(deadline(today, now, at(22, 8, 0)), None);
+    assert_eq!(deadline(today, at(23, 12, 4), now), None);
     let week = retry_time("■ You’ve hit your usage limit for Example. Switch to another model now, or try again at Nov 30th, 2026 12:01 AM.").unwrap();
-    assert_eq!(week.deadline(now, now), Some(at(30, 0, 2)));
+    assert_eq!(deadline(week, now, now), Some(at(30, 0, 2)));
     for message in [
         "■ You've hit your usage limit. Try again later.",
         "■ Your workspace is out of credits. Try again at 10:30 AM.",
@@ -483,7 +489,56 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     }
 }
 
-use super::super::state::{Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
+#[test]
+fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
+    const HOURS: i32 = 3600;
+    let read = |time: &str| {
+        let notice = format!("■ You've hit your usage limit. Try again at {time}.");
+        retry_time(&notice).unwrap()
+    };
+    // The evidence, the notice and its deadline in UTC, for a machine ahead of it or behind.
+    for (offset, time, since, now, due) in [
+        // It is four in the morning of the 23rd there.
+        (
+            8 * HOURS,
+            "6:09 AM",
+            at(22, 20, 0),
+            at(22, 20, 5),
+            Some(at(22, 22, 10)),
+        ),
+        // Midnight there lies between the two, so the time may name either day.
+        (8 * HOURS, "6:09 AM", at(22, 15, 50), at(22, 16, 5), None),
+        // Midnight here does not count.
+        (
+            -8 * HOURS,
+            "11:30 PM",
+            at(22, 23, 50),
+            at(23, 0, 5),
+            Some(at(23, 7, 31)),
+        ),
+        (
+            -8 * HOURS,
+            "Nov 23rd, 2026 12:30 AM",
+            at(22, 23, 50),
+            at(23, 0, 5),
+            Some(at(23, 8, 31)),
+        ),
+    ] {
+        let there = machine(now, offset);
+        assert_eq!(
+            read(time).deadline(there, now, since),
+            due,
+            "{offset} {time}"
+        );
+    }
+    // Ten minutes fast, that clock shows the 23rd already, so Codex leaves the date out.
+    let now = at(22, 23, 55);
+    let fast = machine(now + 10 * MINUTE_MS, 0);
+    let due = read("1:00 AM").deadline(fast, now, now - MINUTE_MS);
+    assert_eq!(due, Some(at(23, 1, 1)));
+}
+
+use super::super::state::{Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
@@ -501,7 +556,9 @@ struct Timeline {
     run: Run,
     attachment_id: AttachmentId,
     epoch: [u8; 16],
-    tick: Instant,
+    start: Instant,
+    /// Whether samples can read the time zone of the terminal's machine.
+    zone_known: bool,
 }
 
 impl Timeline {
@@ -534,7 +591,8 @@ impl Timeline {
             run: Run::new(identity, agent, born),
             attachment_id,
             epoch,
-            tick: Instant::now(),
+            start: Instant::now(),
+            zone_known: true,
         }
     }
 
@@ -569,11 +627,11 @@ impl Timeline {
 
     fn answer(&mut self, keys: Keys, delivery: Delivery, now: u64) -> Step {
         self.run
-            .answered(keys, delivery, self.at(now), self.at(now))
+            .answered(keys, delivery, self.tick(now), self.tick(now))
     }
 
-    fn at(&self, now: u64) -> Instant {
-        self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0)))
+    fn tick(&self, now: u64) -> Instant {
+        self.start + Duration::from_millis(now.saturating_sub(at(22, 0, 0)))
     }
 
     fn step(
@@ -592,20 +650,11 @@ impl Timeline {
             revision,
             base_revision: None,
         };
+        let there = self.zone_known.then(|| machine(now, 0));
+        let tick = self.tick(now);
         self.run
-            .observe(frame, screen, now, self.at(now), || enabled)
+            .observe(frame, screen, now, tick, || there, || enabled)
     }
-}
-
-fn local_at(day: u16, hour: u16, minute: u16) -> u64 {
-    unix_milliseconds_at_local(LocalClock {
-        year: 2026,
-        month: 11,
-        day,
-        hour,
-        minute,
-    })
-    .unwrap()
 }
 
 const ROWS: Rows = Rows { first: 3, end: 9 };
@@ -624,7 +673,7 @@ fn same_time_quota() -> Screen {
 
 #[test]
 fn a_restart_does_not_arm_an_existing_notice() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(timeline.see(1, 10, quota, due - MINUTE_MS, true).is_none());
@@ -649,7 +698,7 @@ fn a_restart_does_not_arm_an_existing_notice() {
 #[test]
 fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
     let mut timeline = Timeline::new(None);
-    let due = local_at(22, 17, 1);
+    let due = at(22, 17, 1);
     let quota = same_time_quota();
     assert!(
         timeline
@@ -659,7 +708,7 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
     assert!(timeline.see(1, 2, quota, due - MINUTE_MS, true).is_none());
     // Samples without a complete composer or readable notice do not enter the
     // state machine. A new generation cannot manufacture a new occurrence.
-    let tomorrow = local_at(23, 17, 1);
+    let tomorrow = at(23, 17, 1);
     assert!(
         timeline
             .see(2, 5, Screen::Clear, tomorrow - MINUTE_MS, true)
@@ -676,7 +725,7 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
 #[test]
 fn a_notice_that_stays_unreadable_is_recorded_once_and_keeps_its_deadline() {
     let mut timeline = Timeline::new(None);
-    let due = local_at(22, 17, 1);
+    let due = at(22, 17, 1);
     let mut see = |revision, screen, now| timeline.step(1, revision, screen, now, true);
     let unread = Screen::Unread(Unread::Footer);
     let quota = same_time_quota();
@@ -700,8 +749,31 @@ fn a_notice_that_stays_unreadable_is_recorded_once_and_keeps_its_deadline() {
 }
 
 #[test]
+fn a_notice_waits_for_a_sample_that_knows_the_time_zone_of_its_machine() {
+    let due = at(23, 17, 1);
+    let quota = same_time_quota();
+    let mut timeline = Timeline::new(None);
+    let turn = timeline.step(1, 10, Screen::Working, due - 9 * MINUTE_MS, true);
+    assert_eq!(turn, Step::Quiet);
+    timeline.zone_known = false;
+    let since = due - 8 * MINUTE_MS;
+    assert_eq!(timeline.step(1, 11, quota, since, true), Step::Quiet);
+    assert_eq!(
+        timeline.step(1, 11, quota, since + MINUTE_MS, true),
+        Step::Unread(Unread::TimeZone)
+    );
+    timeline.zone_known = true;
+    assert_eq!(
+        timeline.step(1, 12, quota, due - MINUTE_MS, true),
+        Step::Notice(Arming::Armed(MINUTE_MS))
+    );
+    let gate = timeline.see(1, 12, quota, due, true).unwrap();
+    assert_eq!(gate.first_revision, 10);
+}
+
+#[test]
 fn resizing_and_switching_off_preserve_the_original_input_floor() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(
@@ -723,7 +795,7 @@ fn resizing_and_switching_off_preserve_the_original_input_floor() {
 
 #[test]
 fn a_new_observed_turn_can_hit_the_same_reset_time() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(Some(due - 3 * MINUTE_MS));
     assert!(
@@ -753,7 +825,7 @@ fn a_new_observed_turn_can_hit_the_same_reset_time() {
 
 #[test]
 fn input_that_a_working_turn_took_does_not_take_over_its_notice() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     let start = due - 30 * MINUTE_MS;
@@ -775,7 +847,7 @@ fn input_that_a_working_turn_took_does_not_take_over_its_notice() {
 
 #[test]
 fn each_observed_turn_has_its_own_input_floor() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     let start = due - 10 * MINUTE_MS;
@@ -798,7 +870,7 @@ fn each_observed_turn_has_its_own_input_floor() {
 
 #[test]
 fn a_machine_that_slept_through_the_deadline_resumes_on_waking() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(
@@ -818,7 +890,7 @@ fn a_machine_that_slept_through_the_deadline_resumes_on_waking() {
 
 #[test]
 fn safe_retries_outlast_redraws_and_reconnections_but_expire() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(Some(due - 2 * MINUTE_MS));
     assert!(timeline.see(1, 10, quota, due - MINUTE_MS, true).is_none());
@@ -932,7 +1004,7 @@ fn typed_alone(due: u64, delivery: Delivery) -> Timeline {
 
 #[test]
 fn a_person_who_only_looked_leaves_the_notice_to_be_answered_once() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
     // An answer that was lost may stand for a prompt that was typed.
     for delivery in [Delivery::Queued, Delivery::Unknown] {
@@ -959,7 +1031,7 @@ fn a_person_who_only_looked_leaves_the_notice_to_be_answered_once() {
 
 #[test]
 fn an_enter_never_follows_the_prompt_at_once() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let draft = quota_with(Input::Draft);
     let mut timeline = stopped(due);
     assert!(timeline.see(1, 11, same_time_quota(), due, true).is_some());
@@ -967,7 +1039,7 @@ fn an_enter_never_follows_the_prompt_at_once() {
     assert_eq!(timeline.answer(Keys::Prompt, touched, due), Step::Quiet);
     assert!(timeline.by_rows(11, same_time_quota(), due).is_some());
     // The Host took the prompt at some time before its late answer.
-    let (asked, answered) = (timeline.at(due), timeline.at(due + 2000));
+    let (asked, answered) = (timeline.tick(due), timeline.tick(due + 2000));
     let typed = (timeline.run).answered(Keys::PromptAlone, Delivery::Queued, asked, answered);
     assert_eq!(typed, Step::Quiet);
     assert_eq!(timeline.by_rows(12, draft, due + 2050), None);
@@ -994,7 +1066,7 @@ fn a_prompt_that_ends_in_a_mention_goes_in_past_its_last_word() {
 
 #[test]
 fn a_typed_prompt_that_a_person_changes_waits_for_them_and_is_reported() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
     let busy = Delivery::Retry(Reason::PersonRecent);
     let mut timeline = typed_alone(due, Delivery::Queued);
@@ -1031,7 +1103,7 @@ fn a_typed_prompt_that_a_person_changes_waits_for_them_and_is_reported() {
 
 #[test]
 fn a_persons_input_spends_an_old_notice_and_one_at_an_older_host() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let touched = Delivery::Refused(Reason::PersonInput);
     let spent = End::Refused(Reason::PersonInput);
@@ -1063,7 +1135,7 @@ fn a_persons_input_spends_an_old_notice_and_one_at_an_older_host() {
 
 #[test]
 fn a_scrolled_transcript_is_taken_back_to_its_end_once() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let quota = same_time_quota();
     let away = Screen::Away(ROWS);
     let mut timeline = stopped(due);
@@ -1086,7 +1158,7 @@ fn a_scrolled_transcript_is_taken_back_to_its_end_once() {
 
 #[test]
 fn an_empty_composer_under_something_else_only_hides_the_notice() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let mut timeline = stopped(due);
     let clear = timeline.step(1, 12, Screen::Clear, due - 1000, true);
     assert_eq!(clear, Step::Quiet);
@@ -1099,7 +1171,7 @@ fn an_empty_composer_under_something_else_only_hides_the_notice() {
 
 #[test]
 fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
-    let due = local_at(23, 17, 1);
+    let due = at(23, 17, 1);
     let draft = quota_with(Input::Draft);
     let mut timeline = stopped(due);
     // A person types a draft after the notice has appeared.

@@ -91,8 +91,9 @@ person's input at a notice that may be an old one or at a Host that cannot date 
 `scrolled-away`, `unavailable` or `off`; or `unsubmitted`, with the same reasons, when the prompt is
 in the composer and its Enter did not follow. A notice that
 could not be used records `outcome` `unread`, with `reason` `composer` when no composer would send
-the conversation's next message, `footer` when something else is drawn under the composer, or `time`
-when the notice names no readable time. `armed`, `unarmed` and `queued` are `info`, the rest
+the conversation's next message, `footer` when something else is drawn under the composer, `time`
+when the notice names no readable time, or `time-zone` when that of the terminal's machine is not
+known. `armed`, `unarmed` and `queued` are `info`, the rest
 `warning`. A record names no terminal or Agent.
 
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
