@@ -1019,13 +1019,32 @@
 	--ob-sys-color-machine-brown: var(--ob-ref-color-amber-800);
 	--ob-sys-color-machine-slate: var(--ob-ref-color-slate-600);
 	--ob-sys-color-machine-grey: var(--ob-ref-color-neutral-600);
+	/* A diff's lines that came and went, and the changed words within one, which lie over its line. They
+	   are as strong as highlighted code can be read on, 4.5:1. */
+	--ob-sys-color-diff-added: color-mix(in oklch, var(--ob-ref-color-green-500) 20%, transparent);
+	--ob-sys-color-diff-added-words: color-mix(
+		in oklch,
+		var(--ob-ref-color-green-500) 18%,
+		transparent
+	);
+	--ob-sys-color-diff-removed: color-mix(in oklch, var(--ob-ref-color-red-500) 16%, transparent);
+	--ob-sys-color-diff-removed-words: color-mix(
+		in oklch,
+		var(--ob-ref-color-red-500) 11%,
+		transparent
+	);
 	/* Highlighted code: each role keeps 4.5:1 on the canvas, the current line and a selection. */
 	--ob-sys-color-syntax-comment: var(--ob-ref-color-neutral-600);
 	--ob-sys-color-syntax-keyword: var(--ob-ref-color-purple-700);
 	--ob-sys-color-syntax-string: var(--ob-ref-color-green-800);
 	--ob-sys-color-syntax-constant: var(--ob-ref-color-orange-800);
 	--ob-sys-color-syntax-type: var(--ob-ref-color-yellow-800);
-	--ob-sys-color-syntax-tag: var(--ob-ref-color-red-700);
+	/* Half a step deeper than its neighbours: the least that reads on a removed line's changed words. */
+	--ob-sys-color-syntax-tag: color-mix(
+		in srgb,
+		var(--ob-ref-color-red-700) 50%,
+		var(--ob-ref-color-red-800)
+	);
 	--ob-sys-color-syntax-attribute: var(--ob-ref-color-cyan-800);
 	--ob-sys-color-syntax-variable: var(--ob-ref-color-blue-700);
 }
@@ -2037,12 +2056,26 @@
 	);
 	--ob-sys-color-machine-slate: var(--ob-ref-color-slate-400);
 	--ob-sys-color-machine-grey: var(--ob-ref-color-neutral-400);
+	/* A diff's lines that came and went, and the changed words within one, which lie over its line. They
+	   are as strong as highlighted code can be read on, 4.5:1. */
+	--ob-sys-color-diff-added: color-mix(in oklch, var(--ob-ref-color-green-600) 26%, transparent);
+	--ob-sys-color-diff-added-words: color-mix(
+		in oklch,
+		var(--ob-ref-color-green-600) 16%,
+		transparent
+	);
+	--ob-sys-color-diff-removed: color-mix(in oklch, var(--ob-ref-color-red-600) 24%, transparent);
+	--ob-sys-color-diff-removed-words: color-mix(
+		in oklch,
+		var(--ob-ref-color-red-600) 24%,
+		transparent
+	);
 	/* Highlighted code: each role keeps 4.5:1 on the canvas, the current line and a selection. */
-	/* A quarter of the way from one neutral step to the next: the least that keeps a comment readable
-	   (4.5:1) on the changed text of an added line, and still quieter than every other syntax role. */
+	/* Four tenths of the way from one neutral step to the next: the least that keeps a comment readable
+	   (4.5:1) on the changed words of an added line, and still quieter than every other syntax role. */
 	--ob-sys-color-syntax-comment: color-mix(
 		in srgb,
-		var(--ob-ref-color-neutral-400) 75%,
+		var(--ob-ref-color-neutral-400) 60%,
 		var(--ob-ref-color-neutral-300)
 	);
 	--ob-sys-color-syntax-keyword: var(--ob-ref-color-purple-300);

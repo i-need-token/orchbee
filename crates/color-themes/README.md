@@ -244,7 +244,8 @@ themes and fails when either is stale:
 
 A block takes surfaces, text, frames, accents, and statuses from the resolver: canvas, chrome as
 `surface-raised`, overlay, the [grounds](#grounds), the text steps, the frame steps as borders, `accent-action` and
-`accent-link`, the four status roles, the machine colors, the Tab-group accents as the syntax colors and as the
+`accent-link`, the four status roles, a diff's lines in vivid tints of success and danger that the syntax colors stay
+readable on, the machine colors, the Tab-group accents as the syntax colors and as the
 Git state colors, which take VS Code's hue for each state and the comment grey for an ignored path, and give a
 count of added or removed lines its state's accent, as the
 source control graph's lanes, which take the accents nearest to VS Code's, and the

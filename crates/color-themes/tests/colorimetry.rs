@@ -208,15 +208,35 @@ pub(crate) fn oklab_mix(first: Rgb, second: Rgb, first_percent: u8) -> Rgb {
     let [l2, a2, b2] = to_oklab(second);
     let w1 = f64::from(first_percent) / 100.0;
     let w2 = 1.0 - w1;
-    let (light, a, b) = (l1 * w1 + l2 * w2, a1 * w1 + a2 * w2, b1 * w1 + b2 * w2);
+    encode(from_oklab([
+        l1 * w1 + l2 * w2,
+        a1 * w1 + a2 * w2,
+        b1 * w1 + b2 * w2,
+    ]))
+}
+
+/// The linear-light sRGB channels of an OKLab color, outside `0.0..=1.0` where sRGB has no such color.
+fn from_oklab([light, a, b]: [f64; 3]) -> [f64; 3] {
     let l = (light + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
     let m = (light - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
     let s = (light - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);
-    encode([
+    [
         4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s,
         -1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s,
         -0.004_196_086_3 * l - 0.703_418_614_7 * m + 1.707_614_701_0 * s,
-    ])
+    ]
+}
+
+/// The hue of `color` at an OKLab lightness and chroma, with less chroma where sRGB ends before it.
+pub(crate) fn vivid(color: Rgb, lightness: f64, chroma: f64) -> Rgb {
+    let [_, a, b] = to_oklab(color);
+    let hue = b.atan2(a);
+    let at = |part: u8| {
+        let chroma = chroma * f64::from(part) / 100.0;
+        from_oklab([lightness, chroma * hue.cos(), chroma * hue.sin()])
+    };
+    let inside = |&part: &u8| at(part).iter().all(|channel| (0.0..=1.0).contains(channel));
+    encode(at((0..=100).rev().find(inside).unwrap_or(0)))
 }
 
 /// OKLab perceptual lightness, `0.0` for black through `1.0` for white.

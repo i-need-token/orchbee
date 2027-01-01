@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use orchbee_color_themes::{Fill, Grounds, Polarity, Rgb, Roles, Theme, orchbee, shipped};
 
-use crate::colorimetry::{contrast, oklab_chroma};
+use crate::colorimetry::{contrast, oklab_chroma, srgb_composite, vivid};
 
 const CSS_PATH: &str = "packages/design-tokens/src/color-themes.generated.css";
 const TERMINAL_PATH: &str = "packages/terminal/src/color-themes/color-themes.generated.ts";
@@ -402,6 +402,9 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
             colors.push((format!("status-{status}{variant}"), value));
         }
     }
+    for (name, tint) in diff_tints(theme, &roles) {
+        colors.push((name, tint));
+    }
     let magenta = theme.ansi()[5].value();
     for (index, color) in [
         roles.accent_action,
@@ -487,6 +490,56 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         colors.push((format!("syntax-{role}"), color.to_string()));
     }
     colors
+}
+
+/// A diff's lines that came and went, and the changed words that lie over one: the theme's own hues for
+/// success and danger, but vivid, since a tint of the dark or pale step that text takes is next to gray.
+/// They are as strong as the Orchbee pair's, and less only where a theme's code would not read on them.
+fn diff_tints(theme: &Theme, roles: &Roles) -> Vec<(String, String)> {
+    let accents = &roles.tab_groups;
+    let code = [
+        accents.grey,
+        accents.purple,
+        accents.green,
+        accents.orange,
+        accents.yellow,
+        accents.red,
+        accents.cyan,
+        accents.blue,
+    ];
+    let strongest = |color: Rgb, ground: Rgb, most: u8| {
+        (1..=most)
+            .rev()
+            .find(|&percent| {
+                let filled = srgb_composite(color, ground, percent);
+                code.iter().all(|&ink| contrast(ink, filled) >= 4.5)
+            })
+            .unwrap_or(1)
+    };
+    let (success, danger) = (roles.status_success, roles.status_error);
+    let changes = match theme.polarity() {
+        Polarity::Light => [
+            ("added", vivid(success, 0.72, 0.17), 20, 18),
+            ("removed", vivid(danger, 0.64, 0.2), 16, 14),
+        ],
+        Polarity::Dark => [
+            ("added", vivid(success, 0.63, 0.17), 26, 16),
+            ("removed", vivid(danger, 0.58, 0.2), 24, 24),
+        ],
+    };
+    changes
+        .into_iter()
+        .flat_map(|(change, color, line, words)| {
+            let line = strongest(color, roles.surface_canvas, line);
+            let under = srgb_composite(color, roles.surface_canvas, line);
+            [("", line), ("-words", strongest(color, under, words))].map(|(part, percent)| {
+                (
+                    format!("diff-{change}{part}"),
+                    format!("color-mix(in oklch, {color} {percent}%, transparent)"),
+                )
+            })
+        })
+        .collect()
 }
 
 /// What the GUI paints under a theme, for a color that has to be told from it or read on it.
