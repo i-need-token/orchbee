@@ -200,6 +200,28 @@ fn input_needs_the_servers_current_agent_and_its_anchor_alone_in_this_sample() {
         let facts = sample(rows.into_iter().cloned().collect());
         assert_eq!(input_provider(&facts, server, shown), expected, "{shown}");
     }
+    // So does a title the Agent wrote over its command line, but not a row nobody can read.
+    let login = process(10, None, "/bin/zsh", "-zsh");
+    let titled = process(20, Some(10), "/opt/node/bin/node", "pi");
+    let server = ServerIdentity {
+        identity: unknown(Reason::CommandLineUnreadable),
+        anchor: Some(AgentProcessAnchor {
+            pid: 20,
+            provider: AgentReportProvider::Pi,
+        }),
+    };
+    for (rows, shown, expected) in [
+        (vec![&login, &titled], false, Err(Unidentified)),
+        (vec![&login, &titled], true, Ok("pi")),
+        (vec![&login, &titled, &opaque], true, Err(Unidentified)),
+    ] {
+        let facts = sample(rows.into_iter().cloned().collect());
+        assert_eq!(
+            input_provider(&facts, server, shown),
+            expected,
+            "titled {shown}"
+        );
+    }
     // Display keeps the run that input refuses.
     let server = ServerIdentity {
         identity: agent,

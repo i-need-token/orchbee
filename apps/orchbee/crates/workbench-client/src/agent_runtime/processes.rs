@@ -108,7 +108,8 @@ fn row(facts: &TerminalProcess, argv: Option<&[String]>) -> AgentProcessRow {
 /// it on its own as the only Agent by the verdict the Server applies.
 ///
 /// Arguments that no grammar lists, such as an option a newer Agent brought, prove neither an
-/// interactive run nor another one. Such a run may receive input where `interface_shown`: its state
+/// interactive run nor another one, and neither does the title some Agents write over their own
+/// command line on macOS and Linux. Such a run may receive input where `interface_shown`: its state
 /// was read off the Agent's own interface, or the Agent reported it.
 ///
 /// # Errors
@@ -120,7 +121,16 @@ pub fn input_provider(
     interface_shown: bool,
 ) -> Result<&'static str, InputRefusal> {
     let ambiguous = AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::AmbiguousCandidates);
-    let unlisted = AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::UnclassifiedArguments);
+    let shown = |identity| {
+        interface_shown
+            && matches!(
+                identity,
+                AgentProcessIdentity::Unknown(
+                    AgentIdentityUnknownReason::UnclassifiedArguments
+                        | AgentIdentityUnknownReason::CommandLineUnreadable
+                )
+            )
+    };
     let Some(anchor) = server.anchor else {
         return Err(if server.identity == ambiguous {
             InputRefusal::Ambiguous
@@ -143,16 +153,14 @@ pub fn input_provider(
         AgentProcessIdentity::Agent { provider, .. } if provider == anchor.provider => {}
         AgentProcessIdentity::Agent { .. } => return Err(InputRefusal::Ambiguous),
         identity if identity == ambiguous => return Err(InputRefusal::Ambiguous),
-        identity if identity == unlisted && interface_shown => {}
+        identity if shown(identity) => {}
         _ => return Err(InputRefusal::Unidentified),
     }
     let at_limit = sample.processes.len() >= MAXIMUM_PROCESS_SAMPLE_ROWS;
     match evaluate_agent_sample_for_run(&rows, at_limit, Some(anchor.pid)) {
         AgentSampleVerdict::Anchor(found) if found.pid == anchor.pid => match found.result() {
             AgentProcessIdentity::Agent { .. } => Ok(anchor.provider.native_provider_id()),
-            identity if identity == unlisted && interface_shown => {
-                Ok(anchor.provider.native_provider_id())
-            }
+            identity if shown(identity) => Ok(anchor.provider.native_provider_id()),
             _ => Err(InputRefusal::Unidentified),
         },
         AgentSampleVerdict::Unresolved { reason, .. }
