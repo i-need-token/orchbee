@@ -46,7 +46,7 @@
 	}
 }
 
-.root[data-asking] > svg {
+.root[data-asking] > [data-icon] {
 	animation: limit-refresh-ask var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
 		infinite;
 }
@@ -58,7 +58,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.root[data-asking] > svg {
+	.root[data-asking] > [data-icon] {
 		animation: none;
 		opacity: var(--ob-sys-opacity-disabled);
 	}

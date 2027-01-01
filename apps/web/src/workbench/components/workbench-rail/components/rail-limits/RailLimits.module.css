@@ -82,11 +82,6 @@
 	justify-self: end;
 }
 
-.door > svg {
-	width: var(--ob-ref-size-icon-sm);
-	height: var(--ob-ref-size-icon-sm);
-}
-
 .door:hover {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
