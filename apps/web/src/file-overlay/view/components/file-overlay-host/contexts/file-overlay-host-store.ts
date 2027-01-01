@@ -822,9 +822,10 @@ const NO_CONTENTS = (): (() => void) => () => undefined;
 export function useFileOverlayHostShownFile(): FileTabShown | null {
 	const { contents } = useFileOverlayHostValue();
 	const tabId = useContext(FileOverlayHostViewTabContext)?.tabId ?? null;
-	const shown = useMemoizedFn((): FileTabShown | null => {
+	// Read as the caller renders, so of the tab it renders with.
+	const shown = (): FileTabShown | null => {
 		if (contents === null) return null;
 		return tabId === null ? contents.getShown() : contents.getViewShown(tabId);
-	});
+	};
 	return useSyncExternalStore(contents?.subscribe ?? NO_CONTENTS, shown, shown);
 }

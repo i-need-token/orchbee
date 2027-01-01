@@ -9,7 +9,7 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 
 import { imageZoomText, type ImagePreviewHandle } from '../../../../../../../../../../code-editor';
 import { keepFrameKeys, type FrameKeysArea } from '../../../../../../../../../../floating-frame';
@@ -37,7 +37,8 @@ const VIEW = '[data-slot="file-overlay-panel-view"], [data-slot="floating-frame"
 /**
  * The row under an image: the previous and the next of its folder around the place the shown one has,
  * and how large it shows. The steps are left out where an image is the only one, and the zoom where
- * the file's content is no image.
+ * the file's content is no image. A press gives the keys to the image, also from elsewhere in its view,
+ * so that the arrow keys go on from there.
  */
 export function FileTabImageToolbar({
 	count,
@@ -58,6 +59,15 @@ export function FileTabImageToolbar({
 	const image = (status ?? kept)?.image ?? null;
 	const toolbar = useRef<HTMLDivElement>(null);
 	const keysArea = useMemoizedFn(() => toolbar.current?.closest(VIEW) ?? null);
+	const giveKeys = (event: MouseEvent<HTMLDivElement>): void => {
+		// While the next image loads there is none to give them to: they stay where the view has them.
+		if (handle === null) {
+			keepFrameKeys(event, keysArea);
+			return;
+		}
+		event.preventDefault();
+		handle.focus();
+	};
 	const run = (command: keyof typeof FILE_OVERLAY_IMAGE_ACTION_IDS): void =>
 		reportActionOutcome('button', () =>
 			actionRuntime.execute(FILE_OVERLAY_IMAGE_ACTION_IDS[command], undefined, {
@@ -72,6 +82,7 @@ export function FileTabImageToolbar({
 			data-slot='file-tab-image-toolbar'
 			ref={toolbar}
 			role='toolbar'
+			onMouseDown={giveKeys}
 			onPointerEnter={onPointerEnter}
 		>
 			{count === null || count === 1 ? null : (
