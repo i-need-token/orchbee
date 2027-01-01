@@ -71,7 +71,8 @@ as while a profile loads. So a shell function that asks something or downloads c
 although no program runs under the shell. cmd marks only its prompt, which tells that the line runs
 once that mark is gone. Where the marks tell nothing, as after a resize erased them or in a Host
 that passes none on, an idle shell stands for the command's end. Idle means a complete sample with
-nothing but the root shell and console hosts.
+nothing but the root shell, its forks, console hosts and the `gitstatusd` of Powerlevel10k's
+prompts.
 
 ### Typed line
 

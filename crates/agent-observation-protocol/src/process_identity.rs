@@ -28,6 +28,7 @@ pub use sample::{
 };
 pub use shell::{
     InteractiveShells, ShellRoot, classify_shell_root, idle_shell_only, is_console_host,
+    stays_beside_shell,
 };
 
 /// The POSIX shells identity reads, both as a terminal's interactive root and as the runtime of a

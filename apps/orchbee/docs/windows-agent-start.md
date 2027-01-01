@@ -198,17 +198,17 @@ second can still delay teardown; cancellation is not instantaneous.
 The terminal's root must be a shell the Host itself launched with prompt marks: managed PowerShell
 or pwsh, interactive cmd, or managed zsh, bash or fish, as the `launchKind` of the Host's process
 sample records. Startup never reads the root's command line. Any other root, running commands,
-missing process details and additional processes other than known console infrastructure refuse
-startup with `terminal-not-idle`. Unmanaged PowerShell and cmd started with `/Q` or under `echo off`
-show no marked prompt, so they cannot start an Agent. A sample without a launch kind comes from a
-Host that predates the prompt gate and refuses as `terminal-too-old`. The rest of this strict
-idle-shell rule is `idle_shell_only` in `orchbee-agent-observation-protocol`. The Server's
-[Agent session resume](../../orchbee-server/docs/agent-session-resume.md#delivery) types its command
-into a restored shell with the same run prefix and records, and leaves it to the Host's gate whether
-a program holds the terminal. Canonical readiness needs a provider integration, which this release
-does not offer; [Windows integrations](windows-agent-integrations.md) records the dormant engine and
-each provider's identity/state limits. Recognizing an executable does not establish hook coverage or
-verify a provider's own interactive UI.
+missing process details and additional processes other than console hosts and what the shell itself
+keeps beside it refuse startup with `terminal-not-idle`. Unmanaged PowerShell and cmd started with
+`/Q` or under `echo off` show no marked prompt, so they cannot start an Agent. A sample without a
+launch kind comes from a Host that predates the prompt gate and refuses as `terminal-too-old`. The
+rest of this strict idle-shell rule is `idle_shell_only` in `orchbee-agent-observation-protocol`.
+The Server's [Agent session resume](../../orchbee-server/docs/agent-session-resume.md#delivery)
+types its command into a restored shell with the same run prefix and records, and leaves it to the
+Host's gate whether a program holds the terminal. Canonical readiness needs a provider integration,
+which this release does not offer; [Windows integrations](windows-agent-integrations.md) records the
+dormant engine and each provider's identity/state limits. Recognizing an executable does not
+establish hook coverage or verify a provider's own interactive UI.
 
 ### Prompt-gated input
 

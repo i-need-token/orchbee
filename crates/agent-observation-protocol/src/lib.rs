@@ -87,5 +87,5 @@ pub use process_identity::{
     AgentRenamedImage, AgentSampleVerdict, AgentUnresolvedProcess, InteractiveShells, ShellRoot,
     agent_arguments, classify_agent_process, classify_shell_root, descends_from,
     evaluate_agent_sample, evaluate_agent_sample_for_run, idle_shell_only, is_console_host,
-    native_agent_basename, unverified_native_image, unverified_script_operand,
+    native_agent_basename, stays_beside_shell, unverified_native_image, unverified_script_operand,
 };

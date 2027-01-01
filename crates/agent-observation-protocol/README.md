@@ -202,14 +202,15 @@ reuse it rather than keeping their own tables.
   arguments as `ShellRoot`, among the `InteractiveShells` family of the caller's platform:
   interactive, another program, or unreadable. The Windows family is `cmd`, `powershell` or `pwsh`
   started with only interactive switches or the Worker's fixed PowerShell initialization (which the
-  caller passes in). The POSIX family is `sh`, `bash`, `zsh` or `fish` started with only the
-  options the Host's own interactive launch admits (`-i`, `-l`, `-il`, `-li`, `--login`,
-  `--noprofile`, `--norc`) and the one it gives a managed startup with (`--rcfile <file>` for `bash`,
+  caller passes in). The POSIX family is `sh`, `bash`, `zsh` or `fish` started with only the options
+  the Host's own interactive launch admits (`-i`, `-l`, `-il`, `-li`, `--login`, `--noprofile`,
+  `--norc`) and the one it gives a managed startup with (`--rcfile <file>` for `bash`,
   `--init-command=<command>` for `fish`), whose argv[0] may name any shell of the family or start
-  with `-`. A shell of the other family is another program. `is_console_host` names the console host a Windows Terminal's
-  process tree carries beside its shell. The Server's idle close, unless the Host's own record of the
-  launch names the shell, and the native Agent start read a root through this one rule and keep their
-  own verdicts over the rest of the sample.
+  with `-`. A shell of the other family is another program. `is_console_host` names the console host
+  a Windows Terminal's process tree carries beside its shell, `stays_beside_shell` also the
+  `gitstatusd` of Powerlevel10k's prompts. The Server's idle close, unless the Host's own record of
+  the launch names the shell, and the native Agent start read a root through this one rule and keep
+  their own verdicts over the rest of the sample.
 
 `evaluate_agent_sample` turns one complete sample of `AgentProcessRow` values into an
 `AgentSampleVerdict`: the outermost candidate anchor with its evidence (interactive, unclassified

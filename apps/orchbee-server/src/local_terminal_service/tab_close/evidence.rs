@@ -8,10 +8,12 @@
 //! by its sample alone and asks when that cannot answer. An Orchbee `cmd` marks only its prompt,
 //! so a cursor below that prompt reads as running.
 use crate::session_coordinator::root_shell;
-use orchbee_agent_observation_protocol::{ShellRoot, is_console_host};
+use orchbee_agent_observation_protocol::{
+    InteractiveShells, ShellRoot, classify_shell_root, stays_beside_shell,
+};
 use orchbee_terminal_protocol::{
-    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind, TerminalProcessConsole, TerminalProcessInfo,
-    TerminalTextFrame, TerminalTextRow,
+    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind, TerminalProcess, TerminalProcessConsole,
+    TerminalProcessInfo, TerminalTextFrame, TerminalTextRow,
 };
 
 /// What a shell's own integration says about the terminal's foreground. Neither fact below is
@@ -106,7 +108,11 @@ impl CloseSample {
                 Some(TerminalLaunchKind::ManagedPowershell | TerminalLaunchKind::Cmd) => {
                     ShellRoot::Interactive
                 }
-                _ => root_shell(root),
+                _ => match root_shell(root) {
+                    // Git Bash on Windows, which is not among the shells its Host starts itself.
+                    ShellRoot::Other => posix_shell(root),
+                    known => known,
+                },
             });
         match shell {
             ShellRoot::Interactive => {}
@@ -115,7 +121,10 @@ impl CloseSample {
         }
         let mut verdict = Self::ShellOnly;
         for row in &sample.processes {
-            if row.pid == sample.root_pid || row.image.as_deref().is_some_and(is_console_host) {
+            if row.pid == sample.root_pid
+                || row.image.as_deref().is_some_and(stays_beside_shell)
+                || posix_shell(row) == ShellRoot::Interactive
+            {
                 continue;
             }
             match row.console {
@@ -126,6 +135,18 @@ impl CloseSample {
         }
         verdict
     }
+}
+
+/// How a process reads as a POSIX shell, on any system. An interactive one does nothing by itself,
+/// and what it runs is a process of its own: so are the bash below Git Bash's launcher and the
+/// forks of a shell that Powerlevel10k keeps.
+fn posix_shell(row: &TerminalProcess) -> ShellRoot {
+    let arguments = row.arguments();
+    classify_shell_root(
+        row.image.as_deref(),
+        arguments.as_deref(),
+        InteractiveShells::Posix,
+    )
 }
 
 /// What the read of one live terminal produced before the close's budget ended. A fact still

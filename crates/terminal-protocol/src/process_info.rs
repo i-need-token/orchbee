@@ -86,6 +86,22 @@ pub enum TerminalHostSystem {
     Posix,
 }
 
+impl TerminalProcessInfo {
+    /// The processes beside the shell at the root. A fork of it, such as the workers of
+    /// Powerlevel10k, is the shell once more: what it runs is a process of its own here.
+    pub fn beside_shell(&self) -> impl Iterator<Item = &TerminalProcess> {
+        let root = (self.processes.iter()).find(|process| process.pid == self.root_pid);
+        let same = move |process: &TerminalProcess| {
+            process.command_line.is_some()
+                && root.is_some_and(|root| {
+                    (&process.image, &process.command_line) == (&root.image, &root.command_line)
+                })
+        };
+        (self.processes.iter())
+            .filter(move |process| process.pid != self.root_pid && !same(process))
+    }
+}
+
 impl TerminalProcess {
     /// The system this process runs on, which its image path tells: a POSIX path starts with `/`,
     /// a Windows one with a drive or `\\`. An opaque row has none. The reader's own system never

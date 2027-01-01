@@ -38,6 +38,12 @@ fn idle_shell_admits_only_a_shell_the_host_launched_with_prompt_marks() {
         .processes
         .push(process(2, "conhost.exe", "conhost.exe"));
     assert!(idle_shell(&sample).is_ok());
+    // A fork of the shell and the reader of its prompt's Git state are the shell's own.
+    let (image, line) = ("C:\\Windows\\cmd.exe", "cmd.exe /c task");
+    sample.processes.push(process(4, image, line));
+    let git = "/home/example/.cache/gitstatus/gitstatusd-linux-x86_64";
+    sample.processes.push(process(5, git, "gitstatusd"));
+    assert!(idle_shell(&sample).is_ok());
     sample
         .processes
         .push(process(3, "node.exe", "node.exe server.js"));

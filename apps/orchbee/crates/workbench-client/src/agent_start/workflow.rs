@@ -883,14 +883,10 @@ pub fn shell_is_idle(sample: &TerminalProcessInfo) -> bool {
 
 fn idle_shell(sample: &TerminalProcessInfo) -> Result<&TerminalProcess, Failure> {
     let refuse = || Failure::Start(StartFailure::TerminalNotIdle);
-    let interpreted = agent_start_runtime::interpret(sample);
     if !idle_shell_only(
         root_shell(sample)?,
         sample.processes.len() < orchbee_terminal_protocol::MAXIMUM_PROCESS_SAMPLE_ROWS,
-        interpreted
-            .iter()
-            .filter(|p| p.facts.pid != sample.root_pid)
-            .map(|p| p.facts.image.as_deref()),
+        sample.beside_shell().map(|p| p.image.as_deref()),
     ) {
         return Err(refuse());
     }

@@ -243,6 +243,22 @@ fn a_sample_counts_only_what_holds_the_console() {
     let mut root = sample(vec![]);
     root.root_pid = 9;
     assert_eq!(CloseSample::of(&root), CloseSample::Unknown);
+    // Git Bash is a launcher and the bash it starts.
+    let bash = r"C:\Program Files\Git\usr\bin\bash.exe";
+    let below = |given: &str| {
+        row(
+            2,
+            Some(bash),
+            &format!("bash.exe {given}"),
+            Console::Attached,
+        )
+    };
+    let mut git = sample(vec![below("--login -i")]);
+    git.processes[0].image = Some(r"C:\Program Files\Git\bin\bash.exe".into());
+    git.processes[0].command_line = Some("bash.exe --login -i".into());
+    assert_eq!(CloseSample::of(&git), CloseSample::ShellOnly);
+    git.processes[1] = below("build.sh");
+    assert_eq!(CloseSample::of(&git), CloseSample::Program);
 }
 
 /// A POSIX Host's terminal closes without asking when its shell is alone; anything else holding
@@ -288,6 +304,33 @@ fn a_posix_sample_counts_only_an_interactive_shell_alone() {
     assert_eq!(
         CloseSample::of(&sample(Some("-zsh"), vec![daemon])),
         CloseSample::ShellOnly
+    );
+    // Powerlevel10k keeps forks of the shell and the reader of its Git state; what runs in a fork
+    // is a program.
+    let fork = |pid| row(pid, Some(1), "/bin/zsh", Some("-zsh"), Console::Attached);
+    let git = "/Users/example/.cache/gitstatus/gitstatusd-darwin-arm64";
+    let theme = vec![
+        fork(2),
+        fork(3),
+        row(4, Some(3), git, None, Console::Attached),
+    ];
+    assert_eq!(
+        CloseSample::of(&sample(Some("-zsh"), theme.clone())),
+        CloseSample::ShellOnly
+    );
+    let sleep = row(
+        5,
+        Some(2),
+        "/bin/sleep",
+        Some("sleep 60"),
+        Console::Attached,
+    );
+    assert_eq!(
+        CloseSample::of(&sample(
+            Some("-zsh"),
+            theme.into_iter().chain([sleep]).collect()
+        )),
+        CloseSample::Program
     );
     for root in [Some("zsh -c 'make test'"), Some("zsh build.sh")] {
         assert_eq!(

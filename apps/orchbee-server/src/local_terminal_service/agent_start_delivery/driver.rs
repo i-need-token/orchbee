@@ -702,10 +702,7 @@ fn observation(
     command: StartCommand,
 ) -> Option<Observation> {
     let sample = facts.sample.as_ref()?;
-    let others = sample
-        .processes
-        .iter()
-        .filter(|process| process.pid != sample.root_pid);
+    let others = sample.beside_shell();
     let idle = sample
         .processes
         .iter()

@@ -132,9 +132,17 @@ pub fn is_console_host(image: &str) -> bool {
     )
 }
 
+/// Whether `image` belongs to the shell it runs beside and is no program a person runs there: a
+/// console host, or `gitstatusd`, which reads the Git state for the prompts of Powerlevel10k as
+/// long as their shell lives.
+#[must_use]
+pub fn stays_beside_shell(image: &str) -> bool {
+    is_console_host(image) || native_agent_basename(image).starts_with("gitstatusd")
+}
+
 /// The strict idle-shell rule that admits typing a command into a terminal: the sample is
-/// complete, its root is an interactive shell, and every other row is a console host. A row whose
-/// image cannot be read may be any program, so it refuses.
+/// complete, its root is an interactive shell, and every other row belongs to that shell. A row
+/// whose image cannot be read may be any program, so it refuses.
 #[must_use]
 pub fn idle_shell_only<'a>(
     root: ShellRoot,
@@ -145,5 +153,5 @@ pub fn idle_shell_only<'a>(
         && root == ShellRoot::Interactive
         && others
             .into_iter()
-            .all(|image| image.is_some_and(is_console_host))
+            .all(|image| image.is_some_and(stays_beside_shell))
 }

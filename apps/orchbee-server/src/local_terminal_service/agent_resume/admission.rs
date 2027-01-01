@@ -24,7 +24,7 @@ use crate::{
     },
     terminal_coordinator::prompting_shell,
 };
-use orchbee_agent_observation_protocol::is_console_host;
+use orchbee_agent_observation_protocol::stays_beside_shell;
 use orchbee_local_runtime::TypedLineShell;
 use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessConsole, TerminalProcessInfo};
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
@@ -99,7 +99,7 @@ fn shell_alone(sample: &TerminalProcessInfo) -> Alone {
         let holds = !matches!(
             row.console,
             TerminalProcessConsole::Detached | TerminalProcessConsole::None
-        ) && !row.image.as_deref().is_some_and(is_console_host);
+        ) && !row.image.as_deref().is_some_and(stays_beside_shell);
         if !root && !holds {
             continue;
         }
