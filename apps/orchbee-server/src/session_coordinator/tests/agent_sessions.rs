@@ -1,0 +1,279 @@
+//! Which session comes back in a terminal whose Agent wrote a title over its command line, as process
+//! samples, the marks of its shell and its Agent's session store tell it.
+
+use super::*;
+use crate::{
+    agent_service::{AgentPolicy, AgentService},
+    binding_record::RecordedAgent,
+    session_coordinator::process_observation::now_as_creation,
+};
+use orchbee_agent_observation_protocol::StartableAgent;
+use orchbee_agent_records::{RunProbe, Seen, SessionSource};
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_terminal_protocol::{
+    AttachmentId, TerminalId, TerminalObservedCommand, TerminalProcess, TerminalProcessConsole,
+    TerminalProcessInfo,
+};
+use orchbee_workbench_protocol::TerminalPresentationId;
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+const FIRST: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const SECOND: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+/// A process by its pid and creation time.
+type Process = (u32, u64);
+
+const SHELL: Process = (10, 100);
+/// The ids a shell marks the command of the line that started an Agent with, and a later one.
+const LINE: [u8; 16] = [1; 16];
+const LATER_LINE: [u8; 16] = [2; 16];
+const SECOND_IN_ROW_UNITS: u64 = 10_000_000;
+
+/// A Session with two terminals in one folder, and the time its samples count from.
+struct Fixture {
+    session: SessionCoordinator,
+    terminals: [ProcessObservationTarget; 2],
+    now: Instant,
+    _agents: Arc<AgentService>,
+}
+
+fn pi(id: &str) -> RetainedAgentSession {
+    RetainedAgentSession::new(AgentResumeProvider::Pi, id).unwrap()
+}
+
+impl Fixture {
+    fn new() -> Self {
+        Self::succeeding(&[], true)
+    }
+
+    /// The Session of a Server that succeeds the one which `recorded` these Agents: it took its
+    /// terminals over, or else launches its own, whose ids are the same.
+    fn succeeding(recorded: &[RecordedAgent], adopts: bool) -> Self {
+        let mut session = session();
+        if !adopts {
+            session.carry_agent_recognitions(recorded);
+        }
+        start_two_terminals(&mut session);
+        if adopts {
+            session.carry_agent_recognitions(recorded);
+        }
+        let agents = Arc::new(
+            AgentService::open(AgentPolicy {
+                read: true,
+                manage: false,
+            })
+            .unwrap(),
+        );
+        session.bind_agent_names(&agents).unwrap();
+        let terminals = session.process_observation_targets().unwrap();
+        Self {
+            session,
+            terminals: terminals.try_into().unwrap(),
+            now: Instant::now(),
+            _agents: agents,
+        }
+    }
+
+    fn presentation(&self, at: usize) -> TerminalPresentationId {
+        self.session
+            .agent_registration_for_bindings(std::slice::from_ref(&self.terminals[at].binding))
+            .unwrap()[0]
+            .presentation_id()
+            .clone()
+    }
+
+    /// Has a line start a Pi in the session `id` in terminal `at`, as an Agent start composes it.
+    fn start(&mut self, at: usize, id: &str) {
+        let arguments = StartableAgent::parse("pi")
+            .unwrap()
+            .start_arguments(Some(id));
+        self.session
+            .carry_agent_start(&self.terminals[at], "pi", &arguments, LINE);
+    }
+
+    /// Samples terminal `at` once: its shell, `agent`, a Pi, and the command its shell runs.
+    fn sample_once(&mut self, at: usize, agent: Option<Process>, command: [u8; 16]) {
+        self.now += Duration::from_millis(500);
+        let (now, target) = (self.now, self.terminals[at].target);
+        let one = NonZeroU64::MIN;
+        let command = TerminalObservedCommand {
+            id: command,
+            completed: agent.is_none(),
+            exit_code: 0,
+            start_row: 0,
+            start_column: 0,
+            end_row: 0,
+            end_column: 0,
+            generation: one,
+            output_epoch: one,
+            started_at: None,
+        };
+        let frame = Some((1, 1));
+        assert!((self.session).observe_terminal_projection(
+            target,
+            frame,
+            Some(command),
+            None,
+            now,
+            now
+        ));
+        let row = |(pid, creation_time), parent_pid, image: &str, line: &str| TerminalProcess {
+            pid,
+            parent_pid,
+            creation_time,
+            console: TerminalProcessConsole::Attached,
+            image: Some(image.into()),
+            command_line: Some(line.into()),
+            current_directory: Some("/home/u/project".into()),
+        };
+        let agent = agent.map(|agent| row(agent, Some(SHELL.0), "/usr/bin/node", "pi"));
+        let sample = TerminalProcessInfo {
+            attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
+            terminal_id: TerminalId::from_bytes(target.identity.terminal_id().as_bytes()).unwrap(),
+            root_pid: SHELL.0,
+            processes: std::iter::once(row(SHELL, None, "/bin/bash", "bash"))
+                .chain(agent)
+                .collect(),
+            launch_kind: None,
+        };
+        assert!(
+            (self.session)
+                .observe_host_screen_with_directory(target, &sample, None, None, now, now)
+        );
+    }
+
+    /// Samples terminal `at` until a run there has settled.
+    fn sample(&mut self, at: usize, agent: Option<Process>, command: [u8; 16]) {
+        for _ in 0..2 {
+            self.sample_once(at, agent, command);
+        }
+    }
+
+    /// The probe of the run whose process has the id `pid`, with what the Session saw of it.
+    fn probe(&self, pid: u32) -> (RunProbe, Seen) {
+        let mut probes = self.session.process_source_probes().into_iter();
+        probes.find(|(probe, _)| probe.anchor.pid == pid).unwrap()
+    }
+
+    /// The session that comes back in terminal `at` after a restart now, while the session store
+    /// tells that of the run with one process id, `told`, and no other.
+    fn comes_back(&mut self, at: usize, told: Option<(u32, &str)>) -> Option<String> {
+        let entries: Vec<_> = self
+            .session
+            .process_source_probes()
+            .into_iter()
+            .map(|(probe, seen)| {
+                let stored = told.filter(|(pid, _)| *pid == probe.anchor.pid);
+                let id = stored.map(|(_, id)| id.to_owned()).or(seen.known);
+                ProcessSourceEntry {
+                    anchor: probe.anchor,
+                    session: id.map(|id| (SessionSource::SessionStore, pi(&id))),
+                }
+            })
+            .collect();
+        let presentation = self.presentation(at);
+        self.session
+            .replaced_agent_session(&self.terminals[at].binding, &presentation, &entries)
+            .map(|session| session.session_id().to_owned())
+    }
+}
+
+/// Pis in one folder each come back in their own session, which only the lines that started them
+/// tell, and the next one in a terminal never in that of the last.
+#[test]
+fn a_run_stays_in_the_session_its_line_opened_and_leaves_it_to_no_other() {
+    let mut fixture = Fixture::new();
+    fixture.start(0, FIRST);
+    fixture.start(1, SECOND);
+    assert_eq!(fixture.comes_back(0, None), None, "nothing runs yet");
+    fixture.sample(0, Some((20, 200)), LINE);
+    fixture.sample(1, Some((30, 300)), LINE);
+    for _ in 0..2 {
+        assert_eq!(fixture.comes_back(0, None).as_deref(), Some(FIRST));
+        assert_eq!(fixture.comes_back(1, None).as_deref(), Some(SECOND));
+    }
+    // The person leaves the first and starts one by hand at once.
+    fixture.sample(0, Some((21, 210)), LATER_LINE);
+    assert_eq!(fixture.comes_back(0, None), None);
+    assert_eq!(fixture.comes_back(1, None).as_deref(), Some(SECOND));
+    // The started one failed before it was seen.
+    let mut fixture = Fixture::new();
+    fixture.start(0, FIRST);
+    fixture.sample(0, Some((21, 210)), LATER_LINE);
+    assert_eq!(fixture.comes_back(0, None), None);
+}
+
+/// The regression: an Agent a person left after an update came back at the next restart.
+#[test]
+fn a_session_the_replaced_server_left_goes_with_its_agent() {
+    const AGENT: Process = (20, 200);
+    let mut before = Fixture::new();
+    before.start(0, FIRST);
+    before.sample(0, Some(AGENT), LINE);
+    let recorded = before.session.agent_recognitions();
+    let succeeding = |adopts| {
+        let mut after = Fixture::succeeding(&recorded, adopts);
+        let presentation = after.presentation(0);
+        (after.session.workbench.as_mut().unwrap())
+            .return_pending_agent_session(&presentation, pi(FIRST));
+        after
+    };
+
+    let mut after = succeeding(true);
+    assert_eq!(after.comes_back(0, None).as_deref(), Some(FIRST), "unseen");
+    after.sample_once(0, Some(AGENT), LINE);
+    assert_eq!(
+        after.comes_back(0, None).as_deref(),
+        Some(FIRST),
+        "settling"
+    );
+    after.sample(0, Some(AGENT), LINE);
+    assert_eq!(after.comes_back(0, None).as_deref(), Some(FIRST));
+    after.sample(0, None, LINE);
+    assert_eq!(after.comes_back(0, None), None);
+    // It ended while no Server watched.
+    let mut after = succeeding(true);
+    after.sample_once(0, None, LINE);
+    assert_eq!(after.comes_back(0, None), None);
+    // In a terminal that was launched anew it waits for the line that opens it.
+    let mut after = succeeding(false);
+    after.sample(0, None, LATER_LINE);
+    assert_eq!(after.comes_back(0, None).as_deref(), Some(FIRST));
+}
+
+/// A session store tells sessions apart only by folder and time.
+#[test]
+fn a_stored_session_stays_with_its_run_beside_a_later_one_but_not_what_that_one_may_have_written() {
+    let started = now_as_creation().unwrap() + SECOND_IN_ROW_UNITS;
+    let later = started + 60 * SECOND_IN_ROW_UNITS;
+    let mut fixture = Fixture::new();
+    fixture.sample(0, Some((20, started)), LINE);
+    assert_eq!(
+        fixture.comes_back(0, Some((20, FIRST))).as_deref(),
+        Some(FIRST)
+    );
+    fixture.sample(1, Some((30, later)), LINE);
+    let (probe, seen) = fixture.probe(20);
+    assert!(probe.shared_directory);
+    assert_eq!(seen.neighbour_left, None);
+    assert_eq!(fixture.comes_back(0, None).as_deref(), Some(FIRST));
+    assert_eq!(fixture.comes_back(1, None), None);
+    // Its store is read again from when the other one left.
+    fixture.sample(1, None, LINE);
+    let (probe, seen) = fixture.probe(20);
+    assert!(!probe.shared_directory && seen.neighbour_left.is_some());
+    assert_eq!(seen.known.as_deref(), Some(FIRST));
+
+    // The other one ran already, and was yet to be seen, as the store told of the session.
+    let mut fixture = Fixture::new();
+    fixture.sample(0, Some((20, 200)), LINE);
+    assert_eq!(
+        fixture.comes_back(0, Some((20, SECOND))).as_deref(),
+        Some(SECOND)
+    );
+    fixture.sample(1, Some((30, 300)), LINE);
+    assert_eq!(fixture.comes_back(0, None), None);
+}

@@ -49,6 +49,11 @@ pub(super) fn run_token() -> Option<String> {
     Some(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
+/// The id by which a shell marks the command of a line that carried the run token `token`.
+pub(super) fn marked_command(token: &str) -> Option<[u8; 16]> {
+    (u128::from_str_radix(token, 16).ok()).map(u128::to_be_bytes)
+}
+
 /// Reads one gated send's result. Only a refusal that typed nothing is a refusal.
 pub(super) fn answer(message: &ServerMessage) -> Answer {
     let ServerMessage::TerminalSendResult(result) = message else {

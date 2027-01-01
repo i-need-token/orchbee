@@ -537,9 +537,11 @@ impl LocalTerminalService {
         else {
             return Delivery::Done(self.consume(candidate, Reason::SendFailed));
         };
+        let line = token.as_deref().and_then(prompt_line::marked_command);
         let mut admission = None;
         let message = self.deliver_send(&request, |coordinator, sent| {
-            let outcome = self.admit(coordinator, candidate, committed, target, *sent, &session);
+            let typed = (&session, line);
+            let outcome = self.admit(coordinator, candidate, committed, target, *sent, typed);
             let admitted = outcome.is_none();
             admission = Some(outcome);
             admitted
@@ -583,7 +585,7 @@ impl LocalTerminalService {
     }
 
     /// The final check under the send's locks. Nothing means admitted, with the reference taken
-    /// and handed to the coordinator to carry forward.
+    /// and handed to the coordinator to carry forward, with the command its shell marks as `line`.
     fn admit(
         &self,
         coordinator: &mut SessionCoordinator,
@@ -591,7 +593,7 @@ impl LocalTerminalService {
         committed: Option<&PresentationBinding>,
         target: &ProcessObservationTarget,
         sent: BindingViewerTarget,
-        session: &RetainedAgentSession,
+        (session, line): (&RetainedAgentSession, Option<[u8; 16]>),
     ) -> Option<Outcome> {
         let refusal = match self.refutation(
             coordinator,
@@ -613,7 +615,8 @@ impl LocalTerminalService {
             None => match coordinator.take_pending_agent_session(&candidate.presentation) {
                 Some(taken) if taken == *session => {
                     let typed = crate::session_coordinator::resume_arguments(session);
-                    coordinator.carry_agent_session(target, taken, typed);
+                    coordinator.expect_agent_return(target, taken.clone());
+                    coordinator.carry_agent_session(target, taken, typed, line);
                     None
                 }
                 _ => Some(Outcome::Skipped(Reason::Gone)),

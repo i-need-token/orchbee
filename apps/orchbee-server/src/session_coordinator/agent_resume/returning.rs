@@ -155,7 +155,7 @@ impl SessionCoordinator {
         let machine = (self.presentation_machine(presentation.as_str())).ok_or(Absence::NoAgent)?;
         let agent = match self.conversation_terminal(presentation) {
             Some(terminal) => {
-                let probes = self.conversation_run_probes();
+                let probes = self.run_probes();
                 self.terminal_agent(presentation, &terminal, &probes, resuming)?
             }
             // Its terminal is still to start, or the Host that runs it to be reached again.
@@ -190,7 +190,7 @@ impl SessionCoordinator {
     /// cannot be read.
     pub(crate) fn conversation_agents(&self, resuming: bool) -> Option<Vec<ConversationHolder>> {
         let facts = self.agent_registration_snapshot().ok()?;
-        let probes = self.conversation_run_probes();
+        let probes = self.run_probes();
         Some(
             facts
                 .into_iter()
@@ -235,6 +235,7 @@ impl SessionCoordinator {
                 match self
                     .agent_return(terminal)
                     .or_else(|| self.resumed_session(presentation, resuming))
+                    .or_else(|| self.settling_session(terminal))
                 {
                     Some(session) => ConversationAgent::Returns(session),
                     None => match self.process_identity(terminal) {
@@ -258,6 +259,13 @@ impl SessionCoordinator {
         resuming
             .then(|| self.pending_agent_session(presentation))
             .flatten()
+    }
+
+    /// The conversation of the Agent the replaced Server left in `terminal`, which still runs there
+    /// and which the samples of this one have yet to settle on.
+    fn settling_session(&self, terminal: &TerminalAgentBinding) -> Option<RetainedAgentSession> {
+        let known = self.known_session(self.proven_run(terminal)?.anchor())?;
+        Some(known.session.clone())
     }
 
     /// The exact Terminal generation `presentation` names, while it is registered.

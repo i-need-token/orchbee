@@ -196,7 +196,7 @@ impl SessionCoordinator {
     /// Binds `target` again to `terminal`, the recorded terminal the Host kept for it, entered as a
     /// settled binding of `worker`, the generation that adopted that Host; one the Host's inventory
     /// lacked, `missing`, binds unavailable. Nothing launches, and the Presentation keeps its
-    /// retained Agent reference, which later captures carry until one is observed. `capture`, the
+    /// retained Agent reference, which captures carry until the terminal is sampled. `capture`, the
     /// Session's launch settings, helps tell what a later restart starts for it. Only used while
     /// this entire coordinator is unpublished.
     pub(crate) fn adopt_recorded_terminal(

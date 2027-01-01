@@ -1,17 +1,20 @@
-//! Selects the live Agent session reference each checkpoint retains for a Presentation: a
-//! delivered reference carried forward while the process its delivery started lives; else Agent
-//! candidates joined to the exact Terminal generation, refuted by that generation's command and
-//! process evidence, and admitted only when exactly one remains; else, when none remains, the
-//! session the published run's own processes name: the one they registered in their Agent's run
-//! table, else the one the run's command line binds, else the sole one their Agent's session store
-//! holds for the run's directory since the run started. A reference carries the options the run
-//! was started with. Reports, process names and screen detection never grant a reference. It does
-//! not persist, deduplicate across Presentations or deliver a resume.
+//! Selects the live Agent session reference each checkpoint retains for a Presentation: the one a
+//! line typed here opened, while its run names no other; else Agent candidates joined to the exact
+//! Terminal generation, refuted by that generation's command and process evidence, and admitted
+//! only when exactly one remains; else, when none remains, the session the published run's own
+//! processes name: the one they registered in their Agent's run table, else the one the run's
+//! command line binds, else the sole one their Agent's session store holds for the run's directory
+//! since the run was alone there. The one a run was last known in stands while nothing can be read
+//! of it. A reference carries the options the run was started with. Reports, process names and
+//! screen detection never grant a reference. It does not persist, deduplicate across Presentations
+//! or deliver a resume.
 
-use super::process_observation::{RunAnchor, SampledRun};
+use super::process_observation::RunAnchor;
 use crate::agent_service::AgentResumeCandidate;
-use orchbee_agent_observation_protocol::AgentProcessIdentity;
-use orchbee_agent_records::{Agent, SessionSource};
+use orchbee_agent_observation_protocol::{
+    AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
+};
+use orchbee_agent_records::{Agent, Seen, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationName, AgentConversationProvider, same_directory_spelling,
@@ -20,6 +23,7 @@ use std::collections::BTreeSet;
 
 mod conversation_ids;
 mod found;
+mod known_sessions;
 mod process_sources;
 mod returning;
 #[cfg(test)]
@@ -27,6 +31,8 @@ mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
 pub(super) use found::FoundConversations;
+use known_sessions::Source;
+pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};
 pub(crate) use orchbee_agent_records::{Found as FoundConversation, RunProbe, comes_back};
 pub(crate) use process_sources::{antigravity_open, qoder_program, read as read_process_sources};
 pub(super) use returning::Returns;
@@ -54,13 +60,13 @@ impl CommandEvidence {
     }
 }
 
-/// The session one published run's own files name, read outside every lock before a capture, and
-/// the run it was read for.
+/// What one published run's own files say of the session it holds, read outside every lock before
+/// a capture, and the run they were read for.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ProcessSourceEntry {
     pub(crate) anchor: RunAnchor,
-    pub(crate) session: RetainedAgentSession,
-    pub(crate) kind: SessionSource,
+    /// The session and where it is named, or none where they name none.
+    pub(crate) session: Option<(SessionSource, RetainedAgentSession)>,
 }
 
 /// A probe of a published run, and where the run is.
@@ -69,6 +75,8 @@ struct Probed {
     worker: String,
     /// Whether that machine is this computer.
     here: bool,
+    /// Whether its Agent is there for certain, so that its files may tell its session.
+    held: bool,
     probe: RunProbe,
 }
 
@@ -102,23 +110,41 @@ fn recorded(provider: AgentResumeProvider) -> Option<AgentConversationProvider> 
     Agent::from_id(provider.provider_id())?.recorded()
 }
 
-/// One Presentation's reference without a carried one, if any. An open command keeps the
+/// The provider whose Agent a generation holds for certain under its latest sample's `identity`: that
+/// of an `Agent`, and of its run `published` as one while only its command line cannot be read, as
+/// once the Agent wrote a title over it.
+fn held_provider(
+    identity: &AgentProcessIdentity,
+    published: Option<AgentReportProvider>,
+) -> Option<AgentReportProvider> {
+    match identity {
+        AgentProcessIdentity::Agent { provider, .. } => Some(*provider),
+        AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::CommandLineUnreadable) => {
+            published
+        }
+        AgentProcessIdentity::None
+        | AgentProcessIdentity::Unknown(_)
+        | AgentProcessIdentity::Unsupported(_) => None,
+    }
+}
+
+/// One Presentation's reference as its Agent tells it now, if any. An open command keeps the
 /// candidates its run token names, else the tokenless ones; a completed command keeps only
-/// tokenless ones; an unmarked shell keeps all. An Agent process identity keeps its own provider,
-/// `None` drops every candidate, and `Unknown` or `Unsupported` refutes nothing. Exactly one
-/// distinct `(provider, native key)` that is also a valid id gives the reference; several give
-/// none. When none remains, the process source decides while the identity is `Agent`: the run
-/// table entry read for the generation's published `run` of that provider gives its session; else
-/// the `command_line` sampled from that same run, the arguments after its program, gives the one
-/// id it binds for that provider; else the session store entry read for that run. The run table
-/// wins because it follows the conversation the process holds now, while the command line names
-/// the one it started in; a session store entry rests only on the directory and the time, so it
-/// comes last. Anything else gives none.
+/// tokenless ones; an unmarked shell keeps all. A [held provider](held_provider) keeps its own,
+/// an identity `None` drops every candidate, and any other refutes nothing. Exactly one distinct
+/// `(provider, native key)` that is also a valid id gives the reference; several give none. When
+/// none remains, the process source decides while there is a held provider: the run table entry
+/// read for the generation's published `run` of that provider gives its session; else the
+/// `command_line` sampled from that same run, the arguments after its program, gives the one id it
+/// binds for that provider; else the session store entry read for that run. The run table wins
+/// because it follows the conversation the process holds now, while the command line names the one
+/// it started in; a session store entry rests only on the directory and the time, so it comes
+/// last. Anything else gives none.
 pub(crate) fn select(
     candidates: &[AgentResumeCandidate],
     evidence: CommandEvidence,
     identity: &AgentProcessIdentity,
-    run: Option<RunAnchor>,
+    run: Option<(RunAnchor, AgentReportProvider)>,
     entries: &[ProcessSourceEntry],
     command_line: Option<(RunAnchor, &[String])>,
 ) -> Option<RetainedAgentSession> {
@@ -139,11 +165,11 @@ pub(crate) fn select(
         CommandEvidence::Closed => tokenless().collect(),
         CommandEvidence::Unmarked => candidates.iter().collect(),
     };
-    let provider = match identity {
-        AgentProcessIdentity::Agent { provider, .. } => Some(provider.native_provider_id()),
-        AgentProcessIdentity::None => return None,
-        AgentProcessIdentity::Unknown(_) | AgentProcessIdentity::Unsupported(_) => None,
-    };
+    if *identity == AgentProcessIdentity::None {
+        return None;
+    }
+    let provider = held_provider(identity, run.map(|(_, published)| published))
+        .map(AgentReportProvider::native_provider_id);
     let mut distinct = kept
         .into_iter()
         .filter(|c| provider.is_none_or(|provider| c.provider.provider_id() == provider))
@@ -155,16 +181,16 @@ pub(crate) fn select(
         (Some(_), Some(_)) => None,
         // No hook session of this run remains: only its own process can name one.
         (None, _) => {
-            let (provider, run) = (provider?, run?);
+            let (provider, (run, _)) = (provider?, run?);
             let entry = |kind| {
                 entries
                     .iter()
-                    .find(|entry| {
-                        entry.anchor == run
-                            && entry.kind == kind
-                            && entry.session.provider().provider_id() == provider
+                    .filter(|entry| entry.anchor == run)
+                    .filter_map(|entry| entry.session.as_ref())
+                    .find(|(named, session)| {
+                        *named == kind && session.provider().provider_id() == provider
                     })
-                    .map(|entry| entry.session.clone())
+                    .map(|(_, session)| session.clone())
             };
             entry(SessionSource::RunTable)
                 .or_else(|| {
@@ -189,215 +215,20 @@ pub(super) fn named_conversation(
         .map(|session| session.session_id().to_owned())
 }
 
-/// A delivered reference carried forward. It stays capturable while, and only while, the process
-/// its delivery started lives in the Terminal generation the delivery reached.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Carried {
-    pub(crate) session: RetainedAgentSession,
-    /// The argument tokens the delivery typed after the program.
-    pub(crate) arguments: Vec<String>,
-    /// The run the delivery started, once a sample commit bound it.
-    pub(crate) anchor: Option<RunAnchor>,
-}
-
-/// The carried generation's published run, as one sample commit or capture reads it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct PublishedRun<'a> {
-    pub(crate) anchor: RunAnchor,
-    pub(crate) identity: AgentProcessIdentity,
-    /// The anchor row's decoded arguments: `None` when unreadable. Capture never reads them.
-    pub(crate) argv: Option<&'a [String]>,
-}
-
-/// One moment that decides a carried reference.
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum CarriedMoment<'a> {
-    /// A committed sample of the carried generation, with its published run, if any.
-    Sample(Option<PublishedRun<'a>>),
-    /// A checkpoint capture of the carried generation: whether a hook candidate or its published
-    /// run's own table names the session it holds now, and that run, if any.
-    Capture {
-        named: bool,
-        run: Option<PublishedRun<'a>>,
-    },
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CarriedOutcome {
-    /// Bind the reference to this run.
-    Bind(RunAnchor),
-    /// Write the reference as the generation's live one, and keep carrying it.
-    Write,
-    /// Keep carrying it without writing it.
-    Keep,
-    /// Drop it for good.
-    Drop,
-}
-
-/// The carry-forward decision. At a sample commit the first published run decides an unbound
-/// reference: the reference binds to that run when it is an `Agent` of the carried provider whose
-/// anchor row's arguments end with the typed tokens, so a manual start of the same provider never
-/// inherits it, and any other run drops it. At a capture a hook candidate or the run's own table
-/// drops it, so the live rule decides: they follow the run to another session, which the reference
-/// it came back by does not. Otherwise a bound reference whose anchor is still the published run,
-/// as an `Agent` of its provider, is written, and any other bound one is dropped. An unbound
-/// reference is never written, so a resume that fails fast never repeats.
-pub(crate) fn carried_outcome(carried: &Carried, moment: CarriedMoment<'_>) -> CarriedOutcome {
-    let own = |run: &PublishedRun<'_>| {
-        matches!(run.identity, AgentProcessIdentity::Agent { provider, .. }
-            if provider.native_provider_id() == carried.session.provider().provider_id())
-    };
-    let typed =
-        |argv: &[String]| !carried.arguments.is_empty() && argv.ends_with(&carried.arguments);
-    match moment {
-        CarriedMoment::Sample(run) => match (carried.anchor, run) {
-            (Some(_), _) | (None, None) => CarriedOutcome::Keep,
-            (None, Some(run)) if own(&run) && run.argv.is_some_and(typed) => {
-                CarriedOutcome::Bind(run.anchor)
-            }
-            (None, Some(_)) => CarriedOutcome::Drop,
-        },
-        CarriedMoment::Capture { named: true, .. } => CarriedOutcome::Drop,
-        CarriedMoment::Capture { run, .. } => match (carried.anchor, run) {
-            (None, _) => CarriedOutcome::Keep,
-            (Some(anchor), Some(run)) if run.anchor == anchor && own(&run) => CarriedOutcome::Write,
-            (Some(_), _) => CarriedOutcome::Drop,
-        },
-    }
-}
-
-/// Carried references keyed like process samples, each with the exact Terminal generation its
-/// delivery reached.
-pub(super) type CarriedSessions =
-    std::collections::BTreeMap<(String, String), (orchbee_server::TerminalAgentBinding, Carried)>;
-
 impl super::SessionCoordinator {
-    /// Records the reference the driver just admitted for delivery into `target`'s exact Terminal
-    /// generation, with the tokens that delivery types. At most one delivery reaches a Presentation
-    /// per Server lifetime, so nothing earlier is carried there.
-    pub(crate) fn carry_agent_session(
-        &mut self,
-        target: &super::ProcessObservationTarget,
-        session: RetainedAgentSession,
-        arguments: Vec<String>,
-    ) {
-        let physical = orchbee_server::TerminalAgentBinding {
-            binding: target.binding.clone(),
-            worker_generation: target.target.worker.generation,
-            identity: target.target.identity,
-        };
-        self.expect_agent_return(target, session.clone());
-        let carried = Carried {
-            session,
-            arguments,
-            anchor: None,
-        };
-        self.carried_agent_sessions
-            .insert(target.key(), (physical, carried));
-    }
-
-    /// Applies one committed sample of `physical` to its carried reference: the first published
-    /// run binds or drops an unbound one. A reference of another generation is dropped.
-    pub(super) fn bind_carried_agent_session(
-        &mut self,
-        physical: &orchbee_server::TerminalAgentBinding,
-        run: Option<super::process_observation::Selected>,
-        identity: AgentProcessIdentity,
-        sample: &orchbee_terminal_protocol::TerminalProcessInfo,
-    ) {
-        let key = super::process_observation::key(&physical.binding);
-        let Some((carried_physical, carried)) = self.carried_agent_sessions.get_mut(&key) else {
-            return;
-        };
-        let outcome = if carried_physical == physical {
-            let argv = run
-                .and_then(|run| {
-                    sample
-                        .processes
-                        .iter()
-                        .find(|p| p.pid == run.pid() && p.creation_time == run.created())
-                })
-                .and_then(orchbee_terminal_protocol::TerminalProcess::arguments);
-            let run = run.map(|run| PublishedRun {
-                anchor: RunAnchor {
-                    pid: run.pid(),
-                    created: run.created(),
-                },
-                identity,
-                argv: argv.as_deref(),
-            });
-            carried_outcome(carried, CarriedMoment::Sample(run))
-        } else {
-            CarriedOutcome::Drop
-        };
-        match outcome {
-            CarriedOutcome::Bind(anchor) => carried.anchor = Some(anchor),
-            CarriedOutcome::Drop => {
-                self.carried_agent_sessions.remove(&key);
-            }
-            CarriedOutcome::Write | CarriedOutcome::Keep => {}
-        }
-    }
-
-    /// Drops every carried reference whose exact Terminal generation is no longer registered: a
-    /// binding or generation change, or a Presentation that went away.
-    pub(super) fn retain_carried_agent_sessions(
-        &mut self,
-        registered: &[orchbee_server::TerminalAgentBinding],
-    ) {
-        self.carried_agent_sessions
-            .retain(|_, (physical, _)| registered.contains(physical));
-    }
-
-    /// Applies one capture to `physical`'s carried reference. `None` when no carried reference
-    /// decides, because there is none or it drops; otherwise what it decides: itself when written,
-    /// nothing while it waits unbound. `named` says that a hook candidate or the published run's
-    /// own table names the session held there now.
-    fn capture_carried_agent_session(
-        &mut self,
-        physical: &orchbee_server::TerminalAgentBinding,
-        named: bool,
-    ) -> Option<Option<RetainedAgentSession>> {
-        let key = super::process_observation::key(&physical.binding);
-        let outcome = match self.carried_agent_sessions.get(&key)? {
-            (carried_physical, _) if carried_physical != physical => CarriedOutcome::Drop,
-            (_, carried) => {
-                let run = self.published_run(physical).map(|run| PublishedRun {
-                    anchor: RunAnchor {
-                        pid: run.pid(),
-                        created: run.created(),
-                    },
-                    identity: self.process_identity(physical),
-                    argv: None,
-                });
-                carried_outcome(carried, CarriedMoment::Capture { named, run })
-            }
-        };
-        match outcome {
-            CarriedOutcome::Write => self
-                .carried_agent_sessions
-                .get(&key)
-                .map(|(_, carried)| Some(carried.session.clone())),
-            CarriedOutcome::Keep => Some(None),
-            CarriedOutcome::Drop | CarriedOutcome::Bind(_) => {
-                self.carried_agent_sessions.remove(&key);
-                None
-            }
-        }
-    }
-
-    /// A probe of every tracked generation's published run on this computer whose identity is
-    /// `Agent` of a provider with a process source, for the read that precedes a capture. Capture
+    /// A probe of every tracked generation's published run on this computer whose files may tell
+    /// its session, with what the Session saw of it, for the read that precedes a capture. Capture
     /// checks each entry against the generation's published run again, so a run that changed after
     /// this read gains nothing.
-    pub(crate) fn process_source_probes(&self) -> Vec<RunProbe> {
-        self.run_probes(|sampled| {
-            matches!(sampled.identity, AgentProcessIdentity::Agent { provider, .. }
-                if provider == sampled.run.provider)
-        })
-        .into_iter()
-        .filter_map(|probed| probed.here.then_some(probed.probe))
-        .collect()
+    pub(crate) fn process_source_probes(&self) -> Vec<(RunProbe, Seen)> {
+        self.run_probes()
+            .into_iter()
+            .filter(|probed| probed.here && probed.held)
+            .map(|probed| {
+                let seen = self.seen(&probed.probe);
+                (probed.probe, seen)
+            })
+            .collect()
     }
 
     /// The Worker ids of the nodes on other machines, by which their terminals are bound.
@@ -412,12 +243,13 @@ impl super::SessionCoordinator {
     }
 
     /// A probe of every tracked generation's published run that is of a provider with a process
-    /// source and that `admits`, each told of the runs beside it on its own machine alone.
-    fn run_probes(&self, admits: impl Fn(&SampledRun<'_>) -> bool) -> Vec<Probed> {
+    /// source, each told of the runs beside it on its own machine alone. A run stands until a
+    /// sample misses its process, so an Agent that samples cannot name for a while, as while it
+    /// runs more processes than one holds, still has its conversation and its neighbours see it.
+    fn run_probes(&self) -> Vec<Probed> {
         let nodes = self.nodes();
         let mut probes: Vec<Probed> = self
             .published_run_processes()
-            .filter(|sampled| admits(sampled))
             .filter_map(|sampled| {
                 let run = sampled.run;
                 let agent = Agent::from_id(run.provider.native_provider_id())?;
@@ -442,6 +274,8 @@ impl super::SessionCoordinator {
                 Some(Probed {
                     here: !nodes.contains(sampled.worker),
                     worker: sampled.worker.to_owned(),
+                    held: held_provider(&sampled.identity, Some(run.provider))
+                        == Some(run.provider),
                     probe,
                 })
             })
@@ -468,13 +302,6 @@ impl super::SessionCoordinator {
             probed.probe.others = others;
         }
         probes
-    }
-
-    /// A probe of every published run. A run stands until a sample misses its process, so an Agent
-    /// that samples cannot name for a while, as while it runs more processes than one holds, still
-    /// has its conversation.
-    fn conversation_run_probes(&self) -> Vec<Probed> {
-        self.run_probes(|_| true)
     }
 
     /// The probe, among `probes`, of the run the Agent in the terminal `physical` names is.
@@ -507,17 +334,12 @@ impl super::SessionCoordinator {
             .ok_or(Absence::NotFound)
     }
 
-    /// The live reference of every checkpoint target that has one, keyed by its binding. Targets
-    /// join their Presentation through current registration at the exact generation they name;
-    /// a stale target, an unreadable registration or an unavailable Agent cell contributes
-    /// nothing, so pending restart references still carry over. A target with any hook candidate,
-    /// or with a run table entry of its published run, drops its carried reference and takes the
-    /// live rule; otherwise its carried reference decides. Without one, the live rule decides, and
-    /// `entries`, the process sources read for published runs before this capture, and each
-    /// published run's sampled command line answer only where no hook candidate remains. A
-    /// reference the live rule gives carries the options of its published run's sampled command
-    /// line when that run is of its provider.
-    /// Capture owns cross-Presentation deduplication in its own order.
+    /// The live reference of every checkpoint target that has one, keyed by its binding, as
+    /// [`Self::capture_agent_session`] gives it from `entries`, the process sources read for
+    /// published runs before this capture. Targets join their Presentation through current
+    /// registration at the exact generation they name; a stale target, an unreadable registration
+    /// or an unavailable Agent cell contributes nothing, so pending restart references still carry
+    /// over. Capture owns cross-Presentation deduplication in its own order.
     pub(crate) fn checkpoint_agent_sessions(
         &mut self,
         targets: &[super::ProcessObservationTarget],
@@ -567,41 +389,70 @@ impl super::SessionCoordinator {
                 .filter(|c| c.presentation == presentation)
                 .cloned()
                 .collect();
-            let run = self.published_run(&terminal).map(|run| RunAnchor {
-                pid: run.pid(),
-                created: run.created(),
-            });
-            let named = !own.is_empty()
-                || entries.iter().any(|entry| {
-                    entry.kind == SessionSource::RunTable && Some(entry.anchor) == run
-                });
-            let session = match self.capture_carried_agent_session(&terminal, named) {
-                Some(decided) => decided,
-                None => {
-                    let evidence = CommandEvidence::of(self.latest_command(&terminal));
-                    let command_line = self.published_command_line(&terminal).map(|(run, args)| {
-                        let anchor = RunAnchor {
-                            pid: run.pid(),
-                            created: run.created(),
-                        };
-                        (anchor, args)
-                    });
-                    select(
-                        &own,
-                        evidence,
-                        &self.process_identity(&terminal),
-                        run,
-                        entries,
-                        command_line,
-                    )
-                    .map(|session| carry_options(session, self.published_command_line(&terminal)))
-                }
-            };
-            if let Some(session) = session {
+            if let Some(session) = self.capture_agent_session(&terminal, &own, entries) {
                 live.push((terminal.binding, session));
             }
         }
+        self.forget_ended_runs();
         live
+    }
+
+    /// The reference the Agent in `terminal` gives a capture, noted as what its run is known in.
+    /// The session a typed line opened stands until a hook candidate or the run's own table names
+    /// one. Otherwise the run tells it by [`select`], with the options of its command line, or those
+    /// it was known with where that cannot be read. A run that tells none although it was asked has
+    /// none; one that could not be asked, as on another machine or while samples cannot name it, or
+    /// before its first sample here settles, keeps the one it was known in.
+    fn capture_agent_session(
+        &mut self,
+        terminal: &orchbee_server::TerminalAgentBinding,
+        candidates: &[AgentResumeCandidate],
+        entries: &[ProcessSourceEntry],
+    ) -> Option<RetainedAgentSession> {
+        let run = self.proven_run(terminal);
+        let known = run
+            .and_then(|run| self.known_session(run.anchor()))
+            .cloned();
+        let entry = run.and_then(|run| entries.iter().find(|entry| entry.anchor == run.anchor()));
+        let (source, filed) = entry
+            .and_then(|entry| entry.session.as_ref())
+            .map(|(source, session)| (*source, session.session_id()))
+            .unzip();
+        let named = !candidates.is_empty() || source == Some(SessionSource::RunTable);
+        if let Some(known) = known.as_ref().filter(|known| known.source == Source::Line)
+            && !named
+        {
+            return Some(known.session.clone());
+        }
+        let command_line = self.published_command_line(terminal);
+        let told = select(
+            candidates,
+            CommandEvidence::of(self.latest_command(terminal)),
+            &self.process_identity(terminal),
+            self.published_run(terminal)
+                .map(|run| (run.anchor(), run.provider)),
+            entries,
+            command_line.map(|(run, arguments)| (run.anchor(), arguments)),
+        )
+        .map(|session| match (&known, command_line) {
+            (Some(known), None) if known.session.provider() == session.provider() => {
+                session.with_arguments(known.session.arguments().to_vec())
+            }
+            _ => carry_options(session, command_line),
+        });
+        let Some(run) = run else {
+            return told;
+        };
+        if told.is_none() && !named && entry.is_none() {
+            return known.map(|known| known.session);
+        }
+        let own = told.as_ref().filter(|session| {
+            session.provider().provider_id() == run.provider.native_provider_id()
+        });
+        let stored = source == Some(SessionSource::SessionStore)
+            && own.map(RetainedAgentSession::session_id) == filed;
+        self.know_session(run.anchor(), own, stored);
+        told
     }
 }
 
@@ -706,7 +557,7 @@ impl super::SessionCoordinator {
         if self
             .carried_agent_sessions
             .get(&key)
-            .is_some_and(|(_, carried)| carried.session == session && carried.anchor.is_none())
+            .is_some_and(|(_, carried)| carried.session == session)
         {
             self.carried_agent_sessions.remove(&key);
         }

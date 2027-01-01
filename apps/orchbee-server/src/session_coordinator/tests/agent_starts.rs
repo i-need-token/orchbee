@@ -1,13 +1,11 @@
 //! Who is given the last answer of an Agent, as process samples of both Agents' terminals decide it.
 
-use super::tab_create::pending_first_tab;
 use super::*;
 use crate::{
     binding_record::{BindingRecord, decode, encode},
     session_coordinator::PROCESS_IDENTITY_SETTLE as SETTLE,
     terminal_coordinator::BindingViewerTarget,
 };
-use orchbee_capability_node_protocol::TerminalLaunchMode;
 use orchbee_files_protocol::{AgentRun, RunProcess};
 use orchbee_terminal_protocol::{
     AttachmentId, TerminalId, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
@@ -30,31 +28,7 @@ type Process = (u32, u64);
 /// A Session with two terminals, in which nothing runs yet.
 fn members() -> (SessionCoordinator, Member, Member) {
     let mut session = session();
-    for (request, reference, host) in [(1, 101, 5), (2, 102, 6)] {
-        let pending = pending_first_tab(&mut session, request, reference);
-        let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = pending.command() else {
-            panic!("launch")
-        };
-        let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
-            panic!("immediate launch")
-        };
-        let identity = HostTerminalIdentity::new(
-            HostCreationId::from_bytes([host; 16]).unwrap(),
-            HostEpoch::from_bytes([4; 16]).unwrap(),
-            HostTerminalId::from_bytes([host; 16]).unwrap(),
-        );
-        let accepted = HostLaunchAccepted::new(identity, HostLaunchState::Started(geometry));
-        let completion = Completion::Launch(
-            TerminalLaunchResult::new(
-                launch.authorization(),
-                TerminalLaunchOutcome::HostAccepted(accepted),
-            )
-            .unwrap(),
-        );
-        session
-            .complete_terminal_tab_create(pending, completion, Some(worker(1)))
-            .unwrap();
-    }
+    start_two_terminals(&mut session);
     let mut members = session
         .agent_registration_snapshot()
         .unwrap()

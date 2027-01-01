@@ -4,25 +4,23 @@
 //! entry is worth.
 
 use super::{ProcessSourceEntry, RunProbe};
-use orchbee_agent_records::{self as files, Found};
+use orchbee_agent_records::{self as files, Found, Seen};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
 
-/// The entry each probe's own files give, if any, whose id is one its Agent takes.
-pub(crate) fn read(probes: &[RunProbe]) -> Vec<ProcessSourceEntry> {
+/// What each probe's own files say, with the session whose id is one its Agent takes.
+pub(crate) fn read(probes: &[(RunProbe, Seen)]) -> Vec<ProcessSourceEntry> {
     let Some(home) = std::env::home_dir() else {
         return Vec::new();
     };
     probes
         .iter()
-        .filter_map(|probe| {
-            let (kind, id) = files::session(&home, probe)?;
-            let provider = AgentResumeProvider::from_provider_id(probe.agent.id())?;
-            Some(ProcessSourceEntry {
-                anchor: probe.anchor,
-                session: RetainedAgentSession::new(provider, &id)?,
-                kind,
-            })
+        .map(|(probe, seen)| ProcessSourceEntry {
+            anchor: probe.anchor,
+            session: files::session(&home, probe, seen).and_then(|(source, id)| {
+                let provider = AgentResumeProvider::from_provider_id(probe.agent.id())?;
+                Some((source, RetainedAgentSession::new(provider, &id)?))
+            }),
         })
         .collect()
 }

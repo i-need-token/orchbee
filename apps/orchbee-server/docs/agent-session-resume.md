@@ -2,10 +2,10 @@
 
 Status: implemented for managed Sessions on Windows, macOS and Linux: the
 `terminal.restore_after_restart` setting, the retained format, capture, delivery after a restart at a prompt the Host confirms, the
-one-shot notice when a resume is given up, carry-forward of a delivered reference, the run's own
-[carried options](#carried-options), and three [process sources](#process-source) that need no
-hook: an Agent's own run table, the conversation id bound on the Agent process's own command line,
-and the one session an Agent's store holds for the run's directory.
+one-shot notice when a resume is given up, [carry-forward](#carry-forward) of what is known of a
+run, the run's own [carried options](#carried-options), and three [process sources](#process-source)
+that need no hook: an Agent's own run table, the conversation id bound on the Agent process's own
+command line, and the one session an Agent's store holds for the run's directory.
 
 Since the user-facing Agent integration was removed, a hook candidate comes only from an
 integration a user enabled in an earlier version, and never on Windows, which withdrew the
@@ -183,12 +183,12 @@ Not in the table:
   `return_pending_agent_session` puts back one a refused send took; none changes the Workbench
   revision. `give_up_agent_resume` consumes an entry and publishes the
   [notice fact](#what-clients-show), one revision.
-- The Session coordinator owns carried references: each delivered reference, with the exact
-  Terminal generation its delivery reached, the tokens it typed and, once bound, its run anchor.
-  They live only in memory, for one Server lifetime.
-- A `ProcessSourceEntry` is the session one exact run, its pid and creation time, holds as its
-  Agent's run table or session store names it, with the source that named it. It is read just
-  before one capture and lives only for that capture.
+- The Session coordinator owns what is [known](#carry-forward) of each run's session, the session a
+  typed line opens until its Agent shows, and when a run of each Agent last left each directory. They
+  live only in memory, for one Server lifetime.
+- A `ProcessSourceEntry` is what the files of one exact run, its pid and creation time, told when they
+  were read: the session its Agent's run table or session store names, with that source, or none. It
+  is read just before one capture and lives only for that capture.
 - Each committed process sample keeps the published run's arguments after its program, read from
   that run's own row, for as long as the run stays published, and the run's own process with its
   descendants, at most 32, and its directory, which the run table and session store reads look up.
@@ -197,9 +197,9 @@ Not in the table:
 
 ## Capture rule
 
-Each checkpoint capture computes at most one live reference per bound Presentation. A carried
-reference decides first ([carry-forward](#carry-forward)); without one, or once it drops, these
-steps decide.
+Each checkpoint capture computes at most one live reference per bound Presentation. The session a
+typed line opened decides first while its run names no other ([carry-forward](#carry-forward));
+otherwise these steps decide.
 
 1. **Candidates.** The Agent cell supplies root hook sessions whose provider has a table row, whose
    canonical session is `Live` with no parent, and which hold a navigable attachment of this
@@ -214,20 +214,21 @@ steps decide.
 
 3. **Process identity** of that generation:
 
-   | Identity                  | Effect                                                           |
-   | ------------------------- | ---------------------------------------------------------------- |
-   | `Agent { provider: p }`   | Keep candidates of provider `p` only.                            |
-   | `None`                    | Drop all: the provider exited without a session-end observation. |
-   | `Unknown` / `Unsupported` | No effect.                                                       |
+   | Identity                                                       | Effect                                                           |
+   | -------------------------------------------------------------- | ---------------------------------------------------------------- |
+   | `Agent { provider: p }`                                        | Keep candidates of provider `p` only.                            |
+   | An unreadable command line, of a run published as provider `p` | The same: the Agent wrote a title over its arguments.            |
+   | `None`                                                         | Drop all: the provider exited without a session-end observation. |
+   | Any other `Unknown`, `Unsupported`                             | No effect.                                                       |
 
 4. **Result.** Exactly one distinct `(provider, native key)` gives a reference, and only if the key
    is a valid id. Two or more give none.
 5. **Process source.** When no candidate remains, whether none was supplied or steps 2 and 3
-   refuted all, the generation's published run decides through its own process while the
-   generation's identity is `Agent` of that run's provider: the run table entry read for that exact
-   run, else the one conversation id bound on that run's own command line, else the sole session
-   its Agent's store holds for the run's directory since the run started, gives the reference
-   ([process source](#process-source)). Otherwise none.
+   refuted all, the generation's published run decides through its own process while step 3 keeps
+   that run's provider: the run table entry read for that exact run, else the one conversation id
+   bound on that run's own command line, else the sole session its Agent's store holds for the run's
+   directory since the run was alone there, gives the reference ([process source](#process-source)).
+   Otherwise none.
 6. **Excluded sources.** Explicit Panel Agent reports, other report sources, process names alone,
    screen and scrollback content, a directory's most recent session among several and any reported
    command text never grant a reference.
@@ -261,9 +262,12 @@ process, in this order:
 The run table wins because it follows the conversation the process holds now, while the command
 line names the one the process started in. The session store matches by directory and time rather
 than by process, so it is the weakest and decides only when neither names a session. Each admits
-only the published run, its pid and creation time, while the generation's identity is `Agent` of
-that run's provider. The order is decided in one place, `select` in the Session coordinator's
-`agent_resume` module.
+only the published run, its pid and creation time, while step 3 of the capture rule keeps that run's
+provider. The order is decided in one place, `select` in the Session coordinator's `agent_resume`
+module.
+
+Pi, Kimi and a Claude Code that Node runs write a title over their command line on macOS and Linux,
+which then reads as one word and names neither a session nor options; on Windows it stays as it was.
 
 #### Coverage
 
@@ -285,14 +289,14 @@ run `CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the 
 `CLAUDE_CONFIG_DIR` names, in `~/.claude` and in each `~/.claude-*` folder, and its transcript in
 the directory that holds the entry. The Server never reads another process's environment. Before
 each capture the Server lists, under the coordinator
-lock, the published runs whose identity is `Agent` of a covered provider, each with its processes
-and directory from the latest sample and whether another published run of that provider shares the
-directory, then reads their files with no lock held. Every read is bounded: at most 4,096 entries
-per listing or open files per process, a whole JSON file within 1 MiB and a header line within
-256 KiB, and anything missing, unreadable, oversized, malformed or ambiguous is no entry, never an
-error. The capture admits an entry only while the generation still publishes that exact run, so a
-run that changed in between gains nothing. Restore never reads these files, and the entries are
-kept only for that capture.
+lock, the published runs of a covered provider that step 3 keeps, each with its processes and
+directory from the latest sample, whether another published run of that provider shares the
+directory and what is known of its session, then reads their files with no lock held. Every read is
+bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB
+and a header line within 256 KiB, and anything missing, unreadable, oversized, malformed or
+ambiguous is no session, never an error. The capture admits an entry only while the generation still
+publishes that exact run, so a run that changed in between gains nothing. Restore never reads these
+files, and the entries are kept only for that capture.
 
 #### Run table
 
@@ -374,9 +378,16 @@ another conversation (`/clear`, `/resume`, `/branch`), and later captures follow
 
 Agents without a run table file each session in a store. The run's session is the one session the
 store holds for the run's directory written since the run started, with one second of slack for
-Agents that write whole seconds. None, or two or more, give nothing, and so does a directory that
-another published run of the same provider shares, since its sessions could be either run's. Only
-folders and files written since the run started are read, so a session reopened inside the Agent
+Agents that write whole seconds. Two or more give none, since the run may have gone on from one to
+another. Where there is none, and where another published run of the same provider shares the
+directory, whose sessions could be either run's, the session the run is [known](#carry-forward) in
+stands. Once such a run left, only what was written at least five seconds later counts, and for a run
+that is older than the Server's watch of its terminals only what was written since, as nobody saw who
+left before. Codex's own server closes a thread up to a minute after its last run left, so there only
+a thread that is open or was written 65 seconds later counts. OpenCode keeps one file for all its
+runs, so once another one left the directory it counts only while no other OpenCode runs anywhere.
+
+Only folders and files written since the run started are read, so a session reopened inside the Agent
 from an older folder is not seen. Codex is the exception: its locks name the threads open now and
 since when, so a thread opened since the run started counts wherever its record lies, found by the
 day its id begins with, and once one of the directory's threads is open, those that are closed do
@@ -444,11 +455,11 @@ another conversation than any bound id.
   `codex resume <id>` gives that id. An Agent start gives Grok, Gemini, Qwen Code, Copilot and Pi a
   fresh `--session-id <uuid>` unless the caller's arguments already choose a conversation
   ([Windows Agent start](../../orchbee/docs/windows-agent-start.md#launch-time-conversation-ids)),
-  so those runs carry an id from their first sample; Orchbee stores it nowhere else. An Agent that
-  starts as a new Tab's or split's first command gets the same id from the Server, which composes
-  the arguments from the shared startable Agent catalog; its process tree and command line are a
-  typed start's, so every source reads it the same way. Claude Code starts without one, because its
-  run table follows the conversation it holds.
+  so those runs carry an id from their first sample; what the Server [knows](#carry-forward) of it
+  ends with the process. An Agent that starts as a new Tab's or split's first command gets the same
+  id from the Server, which composes the arguments from the shared startable Agent catalog; its
+  process tree and command line are a typed start's, so every source reads it the same way. Claude
+  Code starts without one, because its run table follows the conversation it holds.
 - **Optional values.** An option whose value is optional and written with a space, such as
   `grok --resume <id>`, leaves the id where the provider's mode grammar reads a positional
   argument. Grok, Qoder, Kimi, Droid and Copilot classify that as unclassified, so identity stays
@@ -489,8 +500,9 @@ A live reference keeps the published run's own launch options, so a resume reope
 conversation as the person started it: `claude --model sonnet` resumes as
 `claude --resume=<id> --model sonnet`. They come from the arguments the
 [command-line](#command-line) source reads, through the provider's mode grammar, whichever source
-named the session, and only while the run's provider is the reference's. They are typed after the
-resume tokens.
+named the session, and only while the run's provider is the reference's. A run whose command line
+cannot be read keeps those of the line that started it, if the Server typed or composed that line.
+They are typed after the resume tokens.
 
 - **Kept.** The grammar's options with their values, its optional-value options and its flags. An
   alias or function that adds options, such as one expanding `cc` to `claude --model opus`, leaves
@@ -507,44 +519,45 @@ resume tokens.
 
 ## Carry-forward
 
-Several providers stay silent after a resume until a prompt or run starts (the table's
-"Re-reports" column), so the capture rule alone would find no candidate and the next restart would
-lose the session. A delivered reference therefore stays capturable while, and only while, the
-process its delivery started lives in that Terminal generation. It applies to every provider: where
-the provider re-reports or its run table names the session, that takes over, and the anchor binding
-keeps it safe without a per-provider flag.
+Not every run tells its session at every capture: several providers stay silent after a resume until a
+prompt or run starts (the table's "Re-reports" column), some write a title over their command line,
+and a session store tells the sessions of one directory apart only by time. The Session coordinator
+therefore knows each published run's session, by the run's process id and creation time, until that
+process ends. It learns it from:
 
-- **Record.** When the send's admission takes the pending reference under its locks, the Session
-  coordinator records it as carried for that exact Terminal generation, with the tokens the
-  delivery types and no anchor. The pending reference is consumed as before.
-- **Bind.** At each committed process sample of that generation, the first published run decides.
-  The reference binds to that run's anchor, its process id and creation time, when the run's
-  identity is `Agent` of the carried provider and the anchor row's decoded arguments end with the
-  typed tokens. Any other first run drops it, so a manual start of the same provider never
-  inherits a failed resume.
-- **Capture**, per Presentation:
-  1. Any candidate at that generation, or a [run table](#run-table) entry of its published run, drops
-     the carried reference for good, and the capture rule decides. That covers a re-report of the
-     same key, a new key and ambiguity, and a run that went on to another conversation.
-  2. Otherwise, a bound reference whose anchor is still the generation's published run, as `Agent`
-     of its provider, is written as the live reference.
-  3. Otherwise a bound reference is dropped. An unbound reference is kept for its first run but
-     never written, so a resume that fails fast is never typed again.
-- **Other drops.** A binding or generation change, or the Presentation going away, drops it. With
-  the setting off it is not written. The creation time defeats process id reuse, and a run that
-  hands off to a new anchor no longer matches, so its reference drops.
+- **A typed line.** A resume, once the send's admission took the pending reference, and an Agent start
+  whose arguments name a session, once the shell marks its command, open a session in one exact
+  Terminal generation. The first run published there is in it when it is that provider's and its own
+  arguments end with the typed tokens, or the shell's latest command is that very line, still running.
+  Any other run drops it, so a manual start of the same provider never inherits a failed resume. It is
+  not written before that run, so a resume that fails fast is never typed again.
+- **A capture**, which notes what each run told.
+- **The Server it replaced.** The references of the terminals a Server takes over stay pending until
+  its first sample of each. Then one goes to the run its predecessor had recognized there, while that
+  very process still is there, and is dropped with it otherwise.
 
-One pure decision, `carried_outcome`, gives each moment's `Bind`, `Write`, `Keep` or `Drop`.
+A capture uses it in this order:
+
+1. The session a typed line opened stands until a hook candidate or the run's [run table](#run-table)
+   names one. From then on the capture rule decides.
+2. Otherwise the capture rule decides, and what it gives is what is known from then on: nothing, where
+   the run was asked and tells none, as Claude Code after `/clear`.
+3. Where the session store tells none, or the run could not be asked, as on another machine or while
+   samples cannot name it, the known one stands.
+
+A session that only the store told is forgotten once a run of the same Agent turns up that had started
+by then, since it may be that run's. A binding or generation change drops what a typed line opened but
+no run took, and with the setting off nothing is written.
 
 Stale ids stay harmless:
 
-- If the Agent exits and a new session starts without a report, the anchor is gone, so the
-  reference drops.
+- If the Agent exits and a new session starts without a report, the process is gone, and what was
+  known of it with it.
 - If the conversation switches inside the process with no report and no run table entry (Cursor
   `/new` without `sessionStart`, or an untouched switch in OpenCode 1.x), the next restart reopens
   an older conversation that still exists. That is never a prompt.
-- A later report drops the reference at the next capture, at most 30 seconds away. A report that
-  appears and ends between two captures can leave the old id, which is stale but harmless.
+- A later report decides at the next capture, at most 30 seconds away. A report that appears and ends
+  between two captures can leave the old id, which is stale but harmless.
 
 ## Delivery
 
@@ -756,11 +769,11 @@ installs its configuration reads as off. The
   is valid in its provider's grammar.
 - A typed resume binds the id to a value-taking option or a resume subcommand, and its carried
   options hold no positional word or prompt option, so it never sends a prompt.
-- A live reference comes only from the capture rule, or from a delivered reference bound to the
-  live process its delivery started. The capture rule's process source admits only the run table
-  entry of the published run's exact process or one it started, the one conversation id bound on
-  that run's command line, or the sole session its Agent's store holds for the run's directory
-  since the run started.
+- A live reference comes only from the capture rule, or from what is known of the live process that
+  holds it: the line that started it, an earlier capture, or the Server this one replaced. The
+  capture rule's process source admits only the run table entry of the published run's exact process
+  or one it started, the one conversation id bound on that run's command line, or the sole session
+  its Agent's store holds for the run's directory since the run was alone there.
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
   Terminal generation are unchanged, no Client input reached that terminal, no command was
@@ -809,11 +822,12 @@ field, an invalid, option-like, repeated or non-string `sessionId`, trailing tex
 none, and a directory past the folder name bound found by its cut), Antigravity's on Windows (the
 lock its process holds locked, admitted at that process's exact creation time, while another
 creation time and a released lock give none), the carried options (what each
-provider's grammar keeps and drops), the carry-forward decision table (its own run binds; another
-provider, a manual start, unreadable arguments and a run not yet an `Agent` drop; a session named by
-a candidate or by the run's own table, a gone anchor, a reused process id with a new creation time
-and a run that is no longer `Agent` of the provider drop; a living bound run is written; an unbound
-reference is kept but never written) and the delivery readiness table (a running command, another
+provider's grammar keeps and drops), which run a typed line started (by its tokens, or by its open
+command where they cannot be read; another provider, a manual start, a later line and an unmarked
+shell not), which session comes back of Pis that wrote a title over their command line (two in one
+directory each in their own; the next one in a terminal never in that of the last; a replaced
+Server's reference with its Agent, and gone with it; a stored one never the one a neighbour may have
+written) and the delivery readiness table (a running command, another
 program, another launch kind, no launch kind, every undecidable sample, each marked shell at its
 prompt, managed zsh, bash and fish
 included, silence and no frame for each, and each platform's directory equality, with a link, its
@@ -824,8 +838,8 @@ and the Retry handover (a reference handed over while the driver runs is taken b
 it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
 leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
 wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
-Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader, carry-forward's record, bind and prune wiring, the refusal retry
-and the give-up's commit are not claimed by unit tests.
+Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader but Pi's and
+Codex's, the refusal retry and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the
@@ -845,8 +859,8 @@ proves:
   Code's `--resume=<id>` and Codex's carried `--search` included, in the retained directory;
 - exactly one delivery per Panel per Server lifetime, across two restarts;
 - capture after a resume, the Claude Code row's from its run table entry again and the others' from
-  the carried reference bound to its run, which then survives the second restart;
-- an Agent that exits drops its carried reference from the next checkpoint;
+  the line that resumed them, which then survives the second restart;
+- an Agent that exits leaves no reference in the next checkpoint;
 - with the setting off at startup, nothing is typed and the next capture writes no row.
 
 It also keeps the earlier cases: a missing directory restores a plain shell in home, Client input

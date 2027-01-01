@@ -328,7 +328,7 @@ pub(crate) fn host_time_as_creation(unix_nanoseconds: std::num::NonZeroU64) -> O
 /// This Server's clock now in row creation-time units, when it reads after the Unix epoch. A
 /// remote Worker's rows follow that machine's clock, so a comparison is off by the two clocks'
 /// difference.
-fn now_as_creation() -> Option<u64> {
+pub(super) fn now_as_creation() -> Option<u64> {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?;
@@ -391,6 +391,12 @@ impl From<identity::Run> for Selected {
 impl Sample {
     fn published(&self) -> Option<Selected> {
         self.identity.published().map(Selected::from)
+    }
+
+    /// The published run, else the one its proof names, whose process is there.
+    fn proven(&self) -> Option<Selected> {
+        self.published()
+            .or_else(|| self.proof.as_ref().map(|proof| proof.anchor))
     }
 
     /// The published run with the arguments after its program, if read.
@@ -509,6 +515,7 @@ impl SessionCoordinator {
             .observe(started, &rows, verdict, open)
             .filter(|run| run.published)
             .map(Selected::from);
+        let left = departed.and_then(|_| prior?.run_processes.as_ref()?.directory.clone());
         let retained = identity.published().map(Selected::from);
         let proof = match identity.run() {
             Some(run) => Proof::of(sample, Selected::from(run), kept),
@@ -654,8 +661,17 @@ impl SessionCoordinator {
             // The File Bar's terminal scopes stand where their terminals do.
             workbench.event_journal().terminal_directory_moved();
         }
-        self.bind_carried_agent_session(&physical, retained, identity.result(), sample);
-        self.carried_recognitions.remove(&key);
+        if let Some(run) = departed {
+            self.note_agent_departure(&key.0, run, left);
+        }
+        if let Some(run) = first_published {
+            self.doubt_stored_sessions(run);
+        }
+        self.bind_carried_agent_session(&physical, retained, sample);
+        if self.carried_recognitions.remove(&key).is_some() {
+            let run = proof.as_ref().map(|proof| proof.anchor);
+            self.take_up_agent_session(&physical.binding, run);
+        }
         self.process_samples.insert(
             key,
             Sample {
@@ -752,6 +768,25 @@ impl SessionCoordinator {
             .get(&key(&physical.binding))
             .filter(|sample| sample.target == *physical)
             .and_then(Sample::published)
+    }
+
+    /// The run in the exact physical generation: the published one, else, until one settled here,
+    /// the one an earlier generation or the replaced Server proved, while its process is there.
+    pub(super) fn proven_run(&self, physical: &TerminalAgentBinding) -> Option<Selected> {
+        self.process_samples
+            .get(&key(&physical.binding))
+            .filter(|sample| sample.target == *physical)
+            .and_then(Sample::proven)
+    }
+
+    /// The run of every tracked generation as [`Self::proven_run`] has it, and each one whose proof
+    /// waits for its Terminal's next generation.
+    pub(super) fn proven_runs(&self) -> impl Iterator<Item = Selected> {
+        let waiting = self.carried_recognitions.values().map(|proof| proof.anchor);
+        self.process_samples
+            .values()
+            .filter_map(Sample::proven)
+            .chain(waiting)
     }
 
     /// Whether the last sample of the terminal the Presentation `presentation` shows held no Agent.
@@ -893,18 +928,22 @@ impl SessionCoordinator {
     /// proof waits for the next generation of its Terminal while the Session retains that Terminal
     /// in any phase; a Terminal it no longer retains keeps none.
     fn retain_process_samples(&mut self, registered: &[TerminalAgentBinding]) {
-        let carried = &mut self.carried_recognitions;
-        self.process_samples.retain(|key, sample| {
-            if registered.contains(&sample.target) {
-                return true;
+        let dropped: Vec<_> = self
+            .process_samples
+            .extract_if(.., |_, sample| !registered.contains(&sample.target))
+            .collect();
+        for (key, sample) in dropped {
+            if let Some(run) = sample.published() {
+                let directory = sample.run_processes.and_then(|run| run.directory);
+                self.note_agent_departure(&key.0, run, directory);
             }
-            if let Some(proof) = sample.proof.take() {
-                carried.insert(key.clone(), proof);
+            if let Some(proof) = sample.proof {
+                self.carried_recognitions.insert(key, proof);
             }
-            false
-        });
+        }
         let terminals = &self.terminals;
-        carried.retain(|terminal, _| retains(terminals, terminal));
+        self.carried_recognitions
+            .retain(|terminal, _| retains(terminals, terminal));
         self.awaited_folders
             .retain(|terminal, _| retains(terminals, terminal));
     }
@@ -925,10 +964,19 @@ impl SessionCoordinator {
 
     /// Takes up the proofs a binding record kept, which the Server that wrote it made, for the
     /// Terminals this Server adopted from it: each one recognises its anchor for the Terminal's
-    /// first generation here while that anchor reads with the same command line.
+    /// first generation here while that anchor reads with the same command line. A Terminal that is
+    /// yet to launch anew may have the ids of a recorded one and takes none.
     pub(crate) fn carry_agent_recognitions(&mut self, recorded: &[RecordedAgent]) {
-        self.carried_recognitions
-            .extend(recorded.iter().map(Proof::adopted));
+        let adopted: BTreeSet<_> = self
+            .agent_registration_snapshot()
+            .unwrap_or_default()
+            .iter()
+            .map(|fact| key(fact.binding()))
+            .collect();
+        self.carried_recognitions.extend(
+            (recorded.iter().map(Proof::adopted))
+                .filter(|(terminal, _)| adopted.contains(terminal)),
+        );
     }
 
     /// Every proof this Session holds, as the binding record keeps them: each tracked generation's,
@@ -1186,6 +1234,7 @@ impl SessionCoordinator {
             self.carried_recognitions.clear();
             self.terminal_observations.clear();
             self.carried_agent_sessions.clear();
+            self.known_sessions.clear();
             self.agent_messages.clear();
             self.agent_starts.clear();
             return Ok(ProcessObservationScan {

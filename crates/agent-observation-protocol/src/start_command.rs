@@ -120,7 +120,7 @@ impl StartableAgent {
 
     /// The option through which the provider opens a new conversation under an id its starter
     /// chose, for the providers that document one. The Session reads that id back from the
-    /// Agent process's command line, so it is stored nowhere else.
+    /// Agent process's command line.
     #[must_use]
     pub fn session_option(self) -> Option<&'static str> {
         self.session_options().map(|_| "--session-id")

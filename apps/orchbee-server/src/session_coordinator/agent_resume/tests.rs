@@ -1,4 +1,6 @@
-use super::{CommandEvidence, ProcessSourceEntry, RunAnchor, SessionSource};
+use super::{
+    CommandEvidence, ProcessSourceEntry, RunAnchor, SessionSource, known_sessions::Carried,
+};
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::{
     AgentIdentityGrade, AgentIdentityUnknownReason, AgentIdentityUnsupportedReason,
@@ -48,6 +50,8 @@ fn agent(provider: AgentReportProvider) -> AgentProcessIdentity {
 const OPEN: CommandEvidence = CommandEvidence::Open(RUN.to_be_bytes());
 const UNKNOWN: AgentProcessIdentity =
     AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::Settling);
+const RETITLED: AgentProcessIdentity =
+    AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::CommandLineUnreadable);
 
 /// The hook rule alone: a generation with no published run, run table entry or command line.
 fn select(
@@ -171,8 +175,8 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
     };
     let entry = ProcessSourceEntry {
         anchor: run,
-        session: reference(AgentResumeProvider::ClaudeCode, ENTRY_ID).unwrap(),
-        kind: SessionSource::RunTable,
+        session: reference(AgentResumeProvider::ClaudeCode, ENTRY_ID)
+            .map(|session| (SessionSource::RunTable, session)),
     };
     let from_entry = reference(AgentResumeProvider::ClaudeCode, ENTRY_ID);
     let from_hook = reference(AgentResumeProvider::ClaudeCode, CLAUDE);
@@ -199,7 +203,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
             candidates,
             evidence,
             &identity,
-            published,
+            published.map(|run| (run, AgentReportProvider::Claude)),
             std::slice::from_ref(&entry),
             None,
         )
@@ -261,6 +265,16 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
         "an identity still settling"
     );
     assert_eq!(
+        decide(&[], unmarked, RETITLED, sole),
+        from_entry,
+        "a run whose title hides its command line"
+    );
+    assert_eq!(
+        decide(&[codex(None)], unmarked, RETITLED, sole),
+        from_entry,
+        "another provider's candidate beside such a run"
+    );
+    assert_eq!(
         decide(&[], unmarked, agent(AgentReportProvider::Codex), sole),
         None,
         "an identity of another provider"
@@ -277,7 +291,14 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
     );
     // Without an entry, a run with no hook session has no reference.
     assert_eq!(
-        super::select(&[], unmarked, &as_claude, Some(run), &[], None),
+        super::select(
+            &[],
+            unmarked,
+            &as_claude,
+            Some((run, AgentReportProvider::Claude)),
+            &[],
+            None
+        ),
         None
     );
 }
@@ -297,8 +318,8 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
     };
     let table = [ProcessSourceEntry {
         anchor: run,
-        session: reference(AgentResumeProvider::ClaudeCode, TABLE_ID).unwrap(),
-        kind: SessionSource::RunTable,
+        session: reference(AgentResumeProvider::ClaudeCode, TABLE_ID)
+            .map(|session| (SessionSource::RunTable, session)),
     }];
     let args = |line: &str| -> Vec<String> {
         line.split(' ')
@@ -446,7 +467,7 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
             candidates,
             CommandEvidence::Unmarked,
             identity,
-            Some(run),
+            Some((run, AgentReportProvider::Claude)),
             entries,
             sampled
                 .as_ref()
@@ -464,13 +485,13 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
     assert_eq!(starts.len(), 5);
     for start in starts {
         let provider = AgentResumeProvider::from_provider_id(start.id()).unwrap();
-        let identity = agent(AgentReportProvider::from_native_provider_id(start.id()).unwrap());
+        let started = AgentReportProvider::from_native_provider_id(start.id()).unwrap();
         let arguments = start.start_arguments(Some(LINE_ID));
         let got = super::select(
             none,
             OPEN,
-            &identity,
-            Some(run),
+            &agent(started),
+            Some((run, started)),
             &[],
             Some((run, arguments.as_slice())),
         );
@@ -479,173 +500,43 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
 }
 
 #[test]
-fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run_lives() {
-    use super::{Carried, CarriedMoment as M, CarriedOutcome as O, PublishedRun, RunAnchor};
+fn a_typed_line_gives_its_session_only_to_the_run_it_started() {
     let typed = vec![format!("--resume={CLAUDE}")];
-    let unbound = Carried {
-        session: reference(AgentResumeProvider::ClaudeCode, CLAUDE).unwrap(),
-        arguments: typed.clone(),
-        anchor: None,
-    };
-    let anchor = RunAnchor {
-        pid: 40,
-        created: 1_000,
-    };
-    let bound = Carried {
-        anchor: Some(anchor),
-        ..unbound.clone()
-    };
     let resumed: Vec<String> = ["node.exe", r"C:\npm\cli.js"]
         .into_iter()
         .map(str::to_owned)
-        .chain(typed)
+        .chain(typed.clone())
         .collect();
-    let manual = vec!["claude.exe".to_owned()];
-    let claude = agent(AgentReportProvider::Claude);
-    let codex = agent(AgentReportProvider::Codex);
-    let unclassified =
-        AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::UnclassifiedArguments);
-    let ambiguous = AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::AmbiguousCandidates);
-    fn run(
-        anchor: RunAnchor,
-        identity: AgentProcessIdentity,
-        argv: Option<&[String]>,
-    ) -> Option<PublishedRun<'_>> {
-        Some(PublishedRun {
-            anchor,
-            identity,
-            argv,
-        })
-    }
+    let manual = ["claude.exe".to_owned()];
     let (resumed, manual) = (Some(resumed.as_slice()), Some(manual.as_slice()));
-    let reused = RunAnchor {
-        pid: 40,
-        created: 2_000,
+    let carried = Carried {
+        session: reference(AgentResumeProvider::ClaudeCode, CLAUDE).unwrap(),
+        arguments: typed,
+        line: Some(RUN.to_be_bytes()),
     };
-    let rows: [(&str, &Carried, M<'_>, O); 16] = [
-        // A sample commit: the first published run decides an unbound reference.
-        ("no run yet", &unbound, M::Sample(None), O::Keep),
+    let claude = AgentReportProvider::Claude;
+    let other = CommandEvidence::Open(OTHER_RUN.to_be_bytes());
+    let closed = CommandEvidence::Closed;
+    assert!(carried.started(claude, resumed, CommandEvidence::Unmarked));
+    // Its title hides its arguments, or a function of the person's changed them.
+    assert!(carried.started(claude, None, OPEN));
+    assert!(carried.started(claude, manual, OPEN));
+    for (case, provider, argv, command) in [
+        ("another Agent", AgentReportProvider::Codex, resumed, OPEN),
         (
-            "its own run",
-            &unbound,
-            M::Sample(run(anchor, claude, resumed)),
-            O::Bind(anchor),
+            "one started by hand once the line ended",
+            claude,
+            manual,
+            closed,
         ),
+        ("one of a later line", claude, None, other),
         (
-            "another provider",
-            &unbound,
-            M::Sample(run(anchor, codex, resumed)),
-            O::Drop,
+            "a shell that marks none",
+            claude,
+            None,
+            CommandEvidence::Unmarked,
         ),
-        (
-            "a manual start",
-            &unbound,
-            M::Sample(run(anchor, claude, manual)),
-            O::Drop,
-        ),
-        (
-            "unreadable arguments",
-            &unbound,
-            M::Sample(run(anchor, claude, None)),
-            O::Drop,
-        ),
-        (
-            "not yet an Agent",
-            &unbound,
-            M::Sample(run(anchor, unclassified, resumed)),
-            O::Drop,
-        ),
-        (
-            "already bound",
-            &bound,
-            M::Sample(run(reused, claude, manual)),
-            O::Keep,
-        ),
-        // A capture: whatever names the session held now hands over to the live rule; else only a
-        // living bound run is written.
-        (
-            "its run lives",
-            &bound,
-            M::Capture {
-                named: false,
-                run: run(anchor, claude, None),
-            },
-            O::Write,
-        ),
-        (
-            "its session is named",
-            &bound,
-            M::Capture {
-                named: true,
-                run: run(anchor, claude, None),
-            },
-            O::Drop,
-        ),
-        (
-            "named before binding",
-            &unbound,
-            M::Capture {
-                named: true,
-                run: None,
-            },
-            O::Drop,
-        ),
-        (
-            "the anchor is gone",
-            &bound,
-            M::Capture {
-                named: false,
-                run: None,
-            },
-            O::Drop,
-        ),
-        (
-            "a reused pid",
-            &bound,
-            M::Capture {
-                named: false,
-                run: run(reused, claude, None),
-            },
-            O::Drop,
-        ),
-        (
-            "the run is no longer its provider",
-            &bound,
-            M::Capture {
-                named: false,
-                run: run(anchor, codex, None),
-            },
-            O::Drop,
-        ),
-        (
-            "the run is ambiguous",
-            &bound,
-            M::Capture {
-                named: false,
-                run: run(anchor, ambiguous, None),
-            },
-            O::Drop,
-        ),
-        (
-            "still unbound",
-            &unbound,
-            M::Capture {
-                named: false,
-                run: None,
-            },
-            O::Keep,
-        ),
-        (
-            "still unbound beside a run",
-            &unbound,
-            M::Capture {
-                named: false,
-                run: run(anchor, claude, None),
-            },
-            O::Keep,
-        ),
-    ];
-    for (case, carried, moment, expected) in rows {
-        assert_eq!(super::carried_outcome(carried, moment), expected, "{case}");
+    ] {
+        assert!(!carried.started(provider, argv, command), "{case}");
     }
 }

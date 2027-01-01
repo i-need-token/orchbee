@@ -3,8 +3,9 @@ use crate::terminal_coordinator::CreateInputs;
 use crate::test_support::WorkbenchFixture;
 use orchbee_capability_node_protocol::{
     CapabilityNodeMessage, HostCreationId, HostEpoch, HostLaunchAccepted, HostLaunchState,
-    HostTerminalId, HostTerminalIdentity, TerminalLaunchFailure, TerminalLaunchOutcome,
-    TerminalLaunchResult, TerminalOperationAuthorization, WorkerGeneration, WorkerId,
+    HostTerminalId, HostTerminalIdentity, TerminalLaunchFailure, TerminalLaunchMode,
+    TerminalLaunchOutcome, TerminalLaunchResult, TerminalOperationAuthorization, WorkerGeneration,
+    WorkerId,
 };
 use orchbee_client_server_protocol::{
     CreateFailureReason, Geometry, StartMode, TerminalCreateRequest,
@@ -16,6 +17,7 @@ use orchbee_workbench_protocol::{
 use std::num::NonZeroU64;
 
 mod agent_registration;
+mod agent_sessions;
 #[cfg(windows)]
 mod agent_starts;
 mod checkpoint_restore;
@@ -77,6 +79,34 @@ fn identity() -> HostTerminalIdentity {
         HostEpoch::from_bytes([4; 16]).unwrap(),
         HostTerminalId::from_bytes([5; 16]).unwrap(),
     )
+}
+/// Starts two terminals in `session`.
+fn start_two_terminals(session: &mut SessionCoordinator) {
+    for (request, reference, host) in [(1, 101, 5), (2, 102, 6)] {
+        let pending = tab_create::pending_first_tab(session, request, reference);
+        let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = pending.command() else {
+            panic!("launch")
+        };
+        let TerminalLaunchMode::Immediate(geometry) = launch.mode() else {
+            panic!("immediate launch")
+        };
+        let identity = HostTerminalIdentity::new(
+            HostCreationId::from_bytes([host; 16]).unwrap(),
+            HostEpoch::from_bytes([4; 16]).unwrap(),
+            HostTerminalId::from_bytes([host; 16]).unwrap(),
+        );
+        let accepted = HostLaunchAccepted::new(identity, HostLaunchState::Started(geometry));
+        let completion = Completion::Launch(
+            TerminalLaunchResult::new(
+                launch.authorization(),
+                TerminalLaunchOutcome::HostAccepted(accepted),
+            )
+            .unwrap(),
+        );
+        session
+            .complete_terminal_tab_create(pending, completion, Some(worker(1)))
+            .unwrap();
+    }
 }
 fn launch_authorization(command: &CapabilityNodeMessage) -> TerminalOperationAuthorization {
     let CapabilityNodeMessage::AuthorizedTerminalLaunch(request) = command else {

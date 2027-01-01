@@ -1,9 +1,10 @@
 //! The session stores of Agents that keep no run table: a run's session is the one session the store
-//! holds for the run's directory that was written since the run started. Several such sessions, or
-//! none, give nothing; so does a directory another run of the same Agent shares, which the
-//! caller withholds. Only sessions a run adds or rewrites count: a store layout that files new
-//! sessions under per-directory folders is read through the folders written since the run started,
-//! so a session reopened from an older folder inside the Agent is not seen.
+//! holds for the run's directory that was written since the run started, and since any other run of
+//! the Agent left that directory, which may have written the others. The caller withholds a directory
+//! another run of the same Agent shares now, and takes none of several. Only sessions a run adds or
+//! rewrites count: a store layout that files new sessions under per-directory folders is read through
+//! the folders written since the run started, so a session reopened from an older folder inside the
+//! Agent is not seen.
 //!
 //! - Codex: `~/.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`, whose first line is the
 //!   `session_meta` of a user thread with its `id` and `cwd`. A thread Codex holds open since counts
@@ -19,10 +20,10 @@
 //!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId`.
 //! - Antigravity: the conversation `~/.gemini/antigravity-cli/cache/last_conversations.json` names
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
-//! - OpenCode: the one tab `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory,
-//!   when that file was written since the run started.
+//! - OpenCode: the tabs `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory, when
+//!   that file was written since the run started. Every OpenCode writes it.
 
-use super::{named, sole};
+use super::named;
 use crate::{
     Agent, codex,
     files::{
@@ -33,49 +34,71 @@ use crate::{
 };
 use std::path::{Path, PathBuf};
 
-/// The sole session of `agent`'s store in `directory` written since `started`, Unix milliseconds.
-pub(super) fn read(home: &Path, agent: Agent, directory: &str, started: u64) -> Option<String> {
-    let found = match agent {
-        Agent::Codex => codex::stored_sessions(home, directory, started),
-        Agent::Pi => headed(
-            &home.join(".pi").join("agent").join("sessions"),
-            directory,
-            started,
-        ),
-        Agent::Omp => headed(
-            &home.join(".omp").join("agent").join("sessions"),
-            directory,
-            started,
-        ),
-        Agent::Droid => headed(&home.join(".factory").join("sessions"), directory, started),
-        Agent::QoderCli => qoder(home, directory, started),
-        Agent::Kimi => kimi(home, directory, started),
-        Agent::Gemini => gemini(home, directory, started),
-        Agent::Antigravity => return antigravity(home, directory, started),
-        Agent::OpenCode => return opencode(home, directory, started),
-        _ => return None,
-    };
-    sole(found)
+/// How long an Agent may go on writing a session after its run was seen to leave, as one does whose
+/// terminal was closed under it.
+const LEAVING_MILLISECONDS: u64 = 5_000;
+
+/// The directory a run has to itself now, and what tells the run's sessions there from others'.
+pub(super) struct Place<'a> {
+    pub(super) directory: &'a str,
+    /// When the run started, in Unix milliseconds.
+    pub(super) started: u64,
+    /// When another run of the Agent last left the directory, in Unix milliseconds.
+    pub(super) neighbour_left: Option<u64>,
+    /// Whether no other run of the Agent is known in any directory.
+    pub(super) only: bool,
 }
 
-/// The JSON Lines session files under `root`'s per-directory folders written since `started`.
-fn folder_files(root: &Path, started: u64) -> Vec<PathBuf> {
-    directories_since(root, started)
+impl Place<'_> {
+    /// Since when only the run can have written a session there.
+    fn alone(&self) -> u64 {
+        let left = self.neighbour_left.unwrap_or(0);
+        self.started.max(left + LEAVING_MILLISECONDS)
+    }
+}
+
+/// The sessions one Agent's store holds in a home folder for a run at a place.
+type Store = fn(&Path, &Place<'_>) -> Vec<String>;
+
+/// The store of `agent`, if it keeps one that is read here.
+pub(super) fn of(agent: Agent) -> Option<Store> {
+    Some(match agent {
+        Agent::Codex => |home, place| {
+            codex::stored_sessions(home, place.directory, place.started, place.neighbour_left)
+        },
+        Agent::Pi => |home, place| headed(&home.join(".pi").join("agent").join("sessions"), place),
+        Agent::Omp => {
+            |home, place| headed(&home.join(".omp").join("agent").join("sessions"), place)
+        }
+        Agent::Droid => |home, place| headed(&home.join(".factory").join("sessions"), place),
+        Agent::QoderCli => qoder,
+        Agent::Kimi => kimi,
+        Agent::Gemini => gemini,
+        Agent::Antigravity => |home, place| antigravity(home, place).into_iter().collect(),
+        Agent::OpenCode => |home, place| opencode(home, place).unwrap_or_default(),
+        _ => return None,
+    })
+}
+
+/// The JSON Lines session files under `root`'s per-directory folders that only the run at `place`
+/// can have written.
+fn folder_files(root: &Path, place: &Place<'_>) -> Vec<PathBuf> {
+    directories_since(root, place.started)
         .into_iter()
-        .flat_map(|(_, folder)| files_since(&folder, ".jsonl", started))
+        .flat_map(|(_, folder)| files_since(&folder, ".jsonl", place.alone()))
         .collect()
 }
 
 /// Pi, Oh My Pi and Droid: the first of a file's two leading lines that carries both `id` and
 /// `cwd` is its header.
-fn headed(root: &Path, directory: &str, started: u64) -> Vec<String> {
-    folder_files(root, started)
+fn headed(root: &Path, place: &Place<'_>) -> Vec<String> {
+    folder_files(root, place)
         .iter()
         .filter_map(|path| {
             let header = leading_lines(path, 2)
                 .into_iter()
                 .find(|line| text(line, "id").is_some() && text(line, "cwd").is_some())?;
-            same_directory(text(&header, "cwd")?, directory)
+            same_directory(text(&header, "cwd")?, place.directory)
                 .then(|| named(text(&header, "id")?))
                 .flatten()
         })
@@ -100,41 +123,41 @@ pub fn qoder_program(home: &Path, id: &str) -> &'static str {
         .map_or(QODER_EDITIONS[0].1, |(_, program)| program)
 }
 
-fn qoder(home: &Path, directory: &str, started: u64) -> Vec<String> {
+fn qoder(home: &Path, place: &Place<'_>) -> Vec<String> {
     QODER_EDITIONS
         .into_iter()
-        .flat_map(|(folder, _)| folder_files(&home.join(folder).join("projects"), started))
+        .flat_map(|(folder, _)| folder_files(&home.join(folder).join("projects"), place))
         .collect::<Vec<_>>()
         .iter()
         .filter_map(|path| {
             let line = leading_lines(path, 1).into_iter().next()?;
             let own = line.get("directories")?.as_array()?.first()?.as_str()?;
-            same_directory(own, directory)
+            same_directory(own, place.directory)
                 .then(|| named(text(&line, "sessionId")?))
                 .flatten()
         })
         .collect()
 }
 
-fn kimi(home: &Path, directory: &str, started: u64) -> Vec<String> {
-    directories_since(&home.join(".kimi-code").join("sessions"), started)
+fn kimi(home: &Path, place: &Place<'_>) -> Vec<String> {
+    directories_since(&home.join(".kimi-code").join("sessions"), place.started)
         .into_iter()
         .flat_map(|(_, folder)| listed(&folder))
         .filter(|(name, _, metadata)| metadata.is_dir() && name.starts_with("session_"))
         .filter_map(|(name, folder, _)| {
             let path = folder.join("state.json");
-            if !written_since(&path, started) {
+            if !written_since(&path, place.alone()) {
                 return None;
             }
             let state: serde_json::Value = json_file(&path)?;
-            (text(&state, "id")? == name && same_directory(text(&state, "cwd")?, directory))
+            (text(&state, "id")? == name && same_directory(text(&state, "cwd")?, place.directory))
                 .then(|| named(&name))
                 .flatten()
         })
         .collect()
 }
 
-fn gemini(home: &Path, directory: &str, started: u64) -> Vec<String> {
+fn gemini(home: &Path, place: &Place<'_>) -> Vec<String> {
     let root = home.join(".gemini");
     let Some(projects) = json_file::<serde_json::Value>(&root.join("projects.json")) else {
         return Vec::new();
@@ -146,7 +169,7 @@ fn gemini(home: &Path, directory: &str, started: u64) -> Vec<String> {
             sole_text(
                 projects
                     .iter()
-                    .filter(|(path, _)| same_directory(path, directory))
+                    .filter(|(path, _)| same_directory(path, place.directory))
                     .filter_map(|(_, name)| name.as_str()),
             )
         })
@@ -160,7 +183,7 @@ fn gemini(home: &Path, directory: &str, started: u64) -> Vec<String> {
         .filter(|(name, _, metadata)| {
             metadata.is_file()
                 && name.starts_with("session-")
-                && modified(metadata).is_some_and(|written| since(written, started))
+                && modified(metadata).is_some_and(|written| since(written, place.alone()))
         })
         .filter_map(|(_, path, _)| {
             let line = leading_lines(&path, 1).into_iter().next()?;
@@ -170,20 +193,23 @@ fn gemini(home: &Path, directory: &str, started: u64) -> Vec<String> {
         .collect()
 }
 
-fn antigravity(home: &Path, directory: &str, started: u64) -> Option<String> {
+fn antigravity(home: &Path, place: &Place<'_>) -> Option<String> {
     let root = home.join(".gemini").join("antigravity-cli");
     let last: serde_json::Value = json_file(&root.join("cache").join("last_conversations.json"))?;
     let id = sole_text(
         last.as_object()?
             .iter()
-            .filter(|(path, _)| same_directory(path, directory))
+            .filter(|(path, _)| same_directory(path, place.directory))
             .filter_map(|(_, id)| id.as_str()),
     )?;
     let id = named(id)?;
-    written_since(&root.join("presence").join(format!("{id}.lock")), started).then_some(id)
+    let lock = root.join("presence").join(format!("{id}.lock"));
+    written_since(&lock, place.alone()).then_some(id)
 }
 
-fn opencode(home: &Path, directory: &str, started: u64) -> Option<String> {
+/// One that runs elsewhere gives the file its time too, so a tab that one who left may have opened
+/// counts only while there is none.
+fn opencode(home: &Path, place: &Place<'_>) -> Option<Vec<String>> {
     let path = home
         .join(".local")
         .join("state")
@@ -191,7 +217,8 @@ fn opencode(home: &Path, directory: &str, started: u64) -> Option<String> {
         .join("latest")
         .join("tui")
         .join("tabs.json");
-    if !written_since(&path, started) {
+    let alone = place.alone();
+    if !(place.only || alone == place.started) || !written_since(&path, alone) {
         return None;
     }
     let tabs: serde_json::Value = json_file(&path)?;
@@ -199,15 +226,14 @@ fn opencode(home: &Path, directory: &str, started: u64) -> Option<String> {
         .get("cwd")?
         .as_object()?
         .iter()
-        .filter(|(path, _)| same_directory(path, directory))
+        .filter(|(path, _)| same_directory(path, place.directory))
         .collect();
     let [(_, entry)] = entries.as_slice() else {
         return None;
     };
-    let [tab] = entry.get("tabs")?.as_array()?.as_slice() else {
-        return None;
-    };
-    named(text(tab, "sessionID")?)
+    let tabs = entry.get("tabs")?.as_array()?;
+    let sessions = tabs.iter().filter_map(|tab| named(text(tab, "sessionID")?));
+    Some(sessions.collect())
 }
 
 /// The one distinct text of `found`, or none.

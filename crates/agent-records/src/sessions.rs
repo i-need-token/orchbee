@@ -1,10 +1,11 @@
 //! Reads what a run's own files say about the session it holds, for who opens it again later: its
 //! Agent's run table, a record one of the run's processes keeps that names its process id or the
 //! conversation file it holds open, else, for an Agent that keeps neither, its session store, where
-//! only the one session in the run's directory written since the run started counts. Every read is
-//! bounded and every parse strict; anything missing, unreadable, oversized, malformed or ambiguous
-//! is no session, never an error. The caller decides what one is worth, and whether its id is one
-//! its Agent takes.
+//! only the one session in the run's directory written since the run has been alone there counts.
+//! Where there is none, the one the run was last known in stands; of several, the run may have gone
+//! on to another, so none counts. Every read is bounded and every parse strict; anything missing,
+//! unreadable, oversized or malformed is no session, never an error. The caller decides what one is
+//! worth, and whether its id is one its Agent takes.
 
 use crate::{RunAnchor, RunProbe, run::identity, times::unix_milliseconds};
 use serde::{Deserialize, Serialize};
@@ -12,7 +13,10 @@ use std::path::Path;
 
 mod run_tables;
 mod session_stores;
+#[cfg(test)]
+mod tests;
 
+use session_stores::Place;
 pub use session_stores::qoder_program;
 
 /// Where a session is named, which orders it against the run's command line.
@@ -23,21 +27,48 @@ pub enum SessionSource {
     /// id, naming the conversation it holds now.
     RunTable,
     /// The Agent's session store: the one session it holds for the run's directory, written since
-    /// the run started, while no other run of that Agent has that directory.
+    /// the run has been the only one of that Agent there; where there is none, the one the run was
+    /// known in.
     SessionStore,
 }
 
+/// What the caller saw of a run over time, where the Agent's store tells its sessions apart only by
+/// directory and time.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Seen {
+    /// The session the run was in when it was asked last.
+    pub known: Option<String>,
+    /// When another run of the Agent last left the run's directory, in Unix milliseconds.
+    pub neighbour_left: Option<u64>,
+}
+
 /// The session the files of the home folder `home` name as the one `probe`'s run holds: its run
-/// table's, else its session store's sole one while the run's directory is its own.
+/// table's, else its session store's sole one while the run's directory is its own, else, where the
+/// store tells none, the one it was `seen` in.
 #[must_use]
-pub fn session(home: &Path, probe: &RunProbe) -> Option<(SessionSource, String)> {
+pub fn session(home: &Path, probe: &RunProbe, seen: &Seen) -> Option<(SessionSource, String)> {
     if let Some(id) = run_tables::read(home, probe) {
         return Some((SessionSource::RunTable, id));
     }
-    let directory = (probe.directory.as_deref()).filter(|_| !probe.shared_directory)?;
+    let store = session_stores::of(probe.agent)?;
     let started = unix_milliseconds(probe.anchor.created)?;
-    session_stores::read(home, probe.agent, directory, started)
-        .map(|id| (SessionSource::SessionStore, id))
+    let stored = (probe.directory.as_deref())
+        .filter(|_| !probe.shared_directory)
+        .map_or_else(Vec::new, |directory| {
+            let place = Place {
+                directory,
+                started,
+                neighbour_left: seen.neighbour_left,
+                only: probe.others.is_empty(),
+            };
+            store(home, &place)
+        });
+    let id = if stored.is_empty() {
+        seen.known.clone()
+    } else {
+        sole(stored)
+    };
+    Some((SessionSource::SessionStore, id?))
 }
 
 /// `id`, when it may be one.

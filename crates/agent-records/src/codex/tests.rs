@@ -117,7 +117,7 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     let record = home.record("2026-11-30", MINE, &mine, -DAY);
     let mut headers = Headers::default();
     let mut shown = |run: &Run<'_>| current(&home.path, run, &mut headers).map(|(_, path)| path);
-    let resumable = || stored_sessions(&home.path, "/work", home.started);
+    let resumable = || stored_sessions(&home.path, "/work", home.started, None);
 
     let run = home.run(&[]);
     assert_eq!(shown(&run), Err(Unnamed::NotStarted));
@@ -140,6 +140,25 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     let taken_back = home.record("2026-12-18", TAKEN_BACK, &mine, 60);
     assert_eq!(shown(&run), Ok(taken_back));
     assert_eq!(resumable(), [MINE, MINE]);
+}
+
+/// Codex's own server closes a thread, and may write it, up to a minute after the last run left it.
+#[test]
+fn a_thread_that_closes_behind_a_run_that_left_is_not_the_one_of_a_run_beside_it() {
+    let home = Home::new();
+    // Of a run that started an hour ago, before every folder made here.
+    let now = home.started - 3_600_000;
+    let stored = |left: u64| {
+        let left = now - left * 1_000;
+        stored_sessions(&home.path, "/work", now - 3_600_000, Some(left))
+    };
+    home.record("2026-11-30", MINE, &line(MINE, "user", MINE), -3_900);
+    home.record("2026-12-17", NEXT, &line(NEXT, "user", NEXT), -3_660);
+    assert_eq!(stored(330), [NEXT]);
+    // Open all the while, it is another run's as long as one that left may have shown it.
+    let _lock = home.open(MINE, -4_200);
+    assert!(stored(10).is_empty());
+    assert_eq!(stored(120), [MINE]);
 }
 
 #[test]

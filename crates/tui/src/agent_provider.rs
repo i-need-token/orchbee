@@ -32,7 +32,7 @@ pub fn launch_arguments(canonical: &str) -> &'static [&'static str] {
 /// The option through which a provider opens a new conversation under an id its caller chose,
 /// for the providers that document one. An Agent start passes it a fresh id after the fixed
 /// arguments unless the caller's own arguments already choose a conversation; the Session reads
-/// that id back from the Agent process's command line, so it is stored nowhere else.
+/// that id back from the Agent process's command line.
 pub fn launch_session_option(canonical: &str) -> Option<&'static str> {
     StartableAgent::parse(canonical).and_then(StartableAgent::session_option)
 }

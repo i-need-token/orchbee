@@ -21,7 +21,7 @@
 
 use crate::{
     Run, RunAnchor, Unnamed,
-    files::{leading_lines, listed, modified, same_directory, text},
+    files::{leading_lines, listed, modified, same_directory, system_milliseconds, text},
     is_conversation_id, locks,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -29,6 +29,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs::Metadata,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 #[cfg(test)]
@@ -38,6 +39,8 @@ mod tests;
 const MAXIMUM_REMEMBERED: usize = 1_024;
 /// The end of a day folder's day in the last time zone to reach it, after the day began in UTC.
 const DAY_MILLISECONDS: u64 = 36 * 60 * 60 * 1_000;
+/// How long a thread may stay open, and be written, after the last run that showed it left.
+const CLOSING_MILLISECONDS: u64 = 65_000;
 
 /// What a record's leading line says of its thread.
 #[derive(Clone, Debug)]
@@ -185,14 +188,26 @@ pub fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<String> {
     Some(newest.thread.id.clone())
 }
 
-/// The threads of `directory` opened or written since `started`, only those still open if any is.
+/// The threads of `directory` opened or written since `started`, only those still open if any is;
+/// of those, where another run left the directory at `neighbour_left`, the ones that were still open
+/// or written once that run's own had closed.
 #[must_use]
-pub fn stored_sessions(home: &Path, directory: &str, started: u64) -> Vec<String> {
+pub fn stored_sessions(
+    home: &Path,
+    directory: &str,
+    started: u64,
+    neighbour_left: Option<u64>,
+) -> Vec<String> {
     let threads = Threads::read(home, None, started, &mut Headers::default());
+    let open = |record: &&Record| threads.opened(record).is_some();
+    let now = system_milliseconds(Ok(SystemTime::now())).unwrap_or(0);
     let found: Vec<_> = (threads.records.iter())
         .filter(|record| record.thread.user && threads.of_directory(record, directory, started))
+        .filter(|record| {
+            let shown = if open(record) { now } else { record.written };
+            neighbour_left.is_none_or(|left| shown >= left + CLOSING_MILLISECONDS)
+        })
         .collect();
-    let open = |record: &&Record| threads.opened(record).is_some();
     let any_open = found.iter().any(open);
     found
         .into_iter()

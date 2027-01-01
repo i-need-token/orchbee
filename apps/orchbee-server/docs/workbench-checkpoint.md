@@ -224,8 +224,9 @@ before the list existed keeps its layout. A present list is validated strictly.
 Reconstruction keeps the rows as pending restart intent on `WorkbenchAuthority`, keyed by
 Presentation, the same way it keeps restart directories. `take_pending_agent_session` consumes an
 entry without changing the Workbench revision. Capture writes, for each member in capture order, its
-live reference if the runtime supplies one, else its still pending reference, and only when the
-same checkpoint has that Presentation's directory row. The first member keeps a shared
+live reference if the runtime supplies one, else its still pending reference, which a Server that
+took the terminal over consumes with its first sample of it, and only when the same checkpoint has
+that Presentation's directory row. The first member keeps a shared
 `(provider, sessionId)`; later duplicates are dropped. Observed bindings must belong to the local
 Worker and to current members, one per terminal. When recording is off the runtime supplies no
 observation set and capture writes no rows, pending ones included. Removed members disappear.

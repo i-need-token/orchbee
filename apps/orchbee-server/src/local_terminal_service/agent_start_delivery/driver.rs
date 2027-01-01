@@ -404,7 +404,15 @@ impl LocalTerminalService {
                 // a typed start's own.
                 let command = if created {
                     let marked = facts.marks.and_then(|marks| marks.command);
-                    candidate.command = candidate.command.or(marked.map(|marked| marked.id));
+                    if candidate.command.is_none()
+                        && let Some(marked) = marked
+                    {
+                        candidate.command = Some(marked.id);
+                        // Before any input of a Client, the first command is the creation's own.
+                        if signals.input(candidate.target.target).is_none() {
+                            self.carry_start(candidate, marked.id);
+                        }
+                    }
                     start_command(&facts, candidate.command)
                 } else {
                     StartCommand::Untold
@@ -577,7 +585,12 @@ impl LocalTerminalService {
                 });
             }
             Answer::GateUnsupported => return Event::GateUnsupported,
-            Answer::Accepted => Event::Accepted,
+            Answer::Accepted => {
+                if let Some(line) = token.as_deref().and_then(prompt_line::marked_command) {
+                    self.carry_start(candidate, line);
+                }
+                Event::Accepted
+            }
             // Part of the line may have gone in.
             Answer::Failed => Event::Failed,
         };
@@ -585,6 +598,16 @@ impl LocalTerminalService {
             self.note_start_line(&candidate.launch.binding);
         }
         event
+    }
+
+    /// Has the Session know the conversation the start's own arguments open, if any, once its shell
+    /// runs them as the command `line`.
+    fn carry_start(&self, candidate: &Candidate, line: [u8; 16]) {
+        if let Ok(mut coordinator) = self.coordinator.lock() {
+            let provider = candidate.launch.provider.agent().id();
+            let arguments = candidate.launch.command.arguments();
+            coordinator.carry_agent_start(&candidate.target, provider, arguments, line);
+        }
     }
 
     /// Ends the candidate: publishes its fact on the Presentation still bound as the start found

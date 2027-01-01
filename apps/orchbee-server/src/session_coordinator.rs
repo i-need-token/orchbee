@@ -111,8 +111,12 @@ pub(crate) struct SessionCoordinator {
     /// The Session's Agent catalog, whose Recent list accepted starts and first-published runs
     /// feed. Its lock is a leaf, so feeding it under this coordinator's lock is safe.
     agent_catalogs: Option<std::sync::Arc<crate::agent_catalog::AgentCatalogs>>,
-    /// Delivered Agent session references carried forward to later captures.
+    /// The sessions typed lines open, until their Agents show.
     carried_agent_sessions: agent_resume::CarriedSessions,
+    /// The session each Agent run was last known in.
+    known_sessions: agent_resume::KnownSessions,
+    /// When a run of each Agent last left each directory.
+    agent_departures: agent_resume::Departures,
     /// Which Agent started which.
     agent_starts: agent_starts::Starts,
     /// The messages that came to Agents at work.
@@ -149,6 +153,8 @@ impl SessionCoordinator {
             agents: None,
             agent_catalogs: None,
             carried_agent_sessions: agent_resume::CarriedSessions::new(),
+            known_sessions: agent_resume::KnownSessions::new(),
+            agent_departures: agent_resume::Departures::new(),
             agent_starts: agent_starts::Starts::new(),
             agent_messages: agent_messages::Messages::new(),
             agent_returns: agent_resume::Returns::new(),
