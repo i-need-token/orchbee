@@ -233,6 +233,87 @@ fn an_answer_under_way_grows_by_what_its_machine_tells_of_it() {
     assert_eq!(written(), Some((7, "Mars is red and dry".to_owned())));
 }
 
+/// The run that is the process `pid`, and what the Session saw of it, known in `known`.
+fn run(pid: u32, known: Option<&str>) -> (RunProbe, Seen) {
+    let anchor = RunAnchor {
+        pid,
+        created: u64::MAX,
+    };
+    let probe = RunProbe {
+        agent: Agent::Pi,
+        anchor,
+        processes: vec![anchor],
+        parent: None,
+        directory: None,
+        named: None,
+        returns: None,
+        found: None,
+        shared_directory: false,
+        others: Vec::new(),
+    };
+    let known = known.map(|session| orchbee_agent_records::Known {
+        session: session.to_owned(),
+        stored: true,
+    });
+    let seen = Seen {
+        known,
+        ..Seen::default()
+    };
+    (probe, seen)
+}
+
+/// A store tells the sessions of one folder apart only by which runs there are, and the machine is
+/// not asked anew for every save.
+#[test]
+fn what_a_store_told_of_runs_counts_while_they_are_the_same_and_a_message_always() {
+    let machine = Machine::new();
+    let files = AgentFiles::new(None);
+    files.connect(Box::new(Arc::clone(&machine)));
+    let there = elsewhere();
+    let held = |runs: &[(RunProbe, Seen)]| -> Vec<(u32, Option<String>)> {
+        (files.sessions(&there, runs.to_vec()).into_iter())
+            .map(|told| (told.run.pid, told.session.map(|(_, session)| session)))
+            .collect()
+    };
+    let told = |sessions: &[Option<(SessionSource, &str)>]| Answer::Sessions {
+        read: 1,
+        sessions: (sessions.iter())
+            .map(|session| session.map(|(source, id)| (source, id.to_owned())))
+            .collect(),
+    };
+    let (stored, sent) = (SessionSource::SessionStore, SessionSource::Message);
+
+    let first = run(1, None);
+    assert_eq!(held(std::slice::from_ref(&first)), []);
+    machine.says(&told(&[Some((stored, "a"))]));
+    assert_eq!(
+        held(std::slice::from_ref(&first)),
+        [(1, Some("a".to_owned()))]
+    );
+    assert_eq!(files.sessions_told(), 1);
+
+    // Another run may have written that one, and so says nothing of it until the machine is asked
+    // about both.
+    let both = [first, run(2, None)];
+    assert_eq!(held(&both), []);
+    files.hear_sessions(vec![(there.clone(), both.to_vec())], Duration::ZERO);
+    assert_eq!(held(&both), []);
+    thread::scope(|scope| {
+        scope.spawn(|| files.hear_sessions(vec![(there.clone(), both.to_vec())], LATER));
+        while machine.open() == 0 {
+            thread::yield_now();
+        }
+        machine.says(&told(&[Some((sent, "a")), Some((stored, "b"))]));
+    });
+    let both_held = [(1, Some("a".to_owned())), (2, Some("b".to_owned()))];
+    assert_eq!(held(&both), both_held);
+    assert_eq!(files.sessions_told(), 2);
+
+    // The second is known in another one by now, which the store was not told.
+    let [first, _] = both;
+    assert_eq!(held(&[first, run(2, Some("c"))]), both_held[..1]);
+}
+
 #[test]
 fn an_action_waits_for_the_machine_no_longer_than_it_says() {
     let machine = Machine::new();

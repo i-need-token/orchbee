@@ -68,7 +68,7 @@ impl SessionCoordinator {
             return Err(Absence::UnsupportedAgent);
         }
         let machine = &started.binding.worker_id;
-        let here = !self.nodes().contains(machine.as_str());
+        let here = !self.nodes().contains_key(machine.as_str());
         let samples = || self.machine_run_processes(machine.as_str());
         let (processes, directory) = samples()
             .find(|(sampled, ..)| **sampled == terminal)

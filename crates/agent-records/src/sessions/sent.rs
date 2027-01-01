@@ -5,6 +5,7 @@
 //! directory. A message that nothing tells apart leaves every run where it was.
 
 use crate::files::same_directory;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[cfg(test)]
@@ -19,8 +20,9 @@ const STARTING_MILLISECONDS: u64 = 15_000;
 /// How long after its start that message is looked for; by then the run is known in its session.
 const YOUNG_MILLISECONDS: u64 = 600_000;
 
-/// When Enter was pressed in the terminal of a run.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// When Enter was pressed in the terminal of a run, by the clock of its machine.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Entered {
     /// The last presses, in Unix milliseconds and in their order.
     pub times: Vec<u64>,

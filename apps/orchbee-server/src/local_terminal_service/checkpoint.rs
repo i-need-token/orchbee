@@ -1,11 +1,11 @@
-//! Loads admitted checkpoint values into the coordinator, samples current terminal directory
-//! facts, and dispatches prepared restoration launches outside the state lock. A Server that adopts
-//! its predecessor's running Host binds the terminals that Host kept instead of launching them, and
+//! Loads admitted checkpoint values into the coordinator, samples current terminal directory facts,
+//! and dispatches prepared restoration launches outside the state lock. A Server that adopts its
+//! predecessor's running Host binds the terminals that Host kept instead of launching them, and
 //! every Server binds the terminals its predecessor's binding record names on a remote node, for
 //! that node's next Worker to adopt. A remote node's other terminals start again there once a
-//! Worker of the node serves ([`reopen`]). A terminal that had ended before the restart, or that ran
-//! a command, is held ended on whichever machine it ran. It does not define the checkpoint format or
-//! own filesystem storage publication.
+//! Worker of the node serves ([`reopen`]). A terminal that had ended before the restart, or that
+//! ran a command without an Agent that comes back, is held ended on whichever machine it ran. It
+//! does not define the checkpoint format or own filesystem storage publication.
 
 use super::{LocalTerminalService, create_reference, lease_expiry, placement, random_session_id};
 use crate::{
@@ -56,16 +56,18 @@ type OfferedTerminal<'record> = (
     Option<HostTerminalIdentity>,
 );
 
-/// What a checkpoint holds that can change: the Workbench revision, the count of the changes of
-/// the Presentations a machine stopped, the last identity the Session gave out, which a Peek
-/// page advances, and how many Agents and terminals it counts as still there though they just
-/// ended; the last three keep that revision.
+/// What a checkpoint holds that can change: the Workbench revision, the count of the changes of the
+/// Presentations a machine stopped, the last identity the Session gave out, which a Peek page
+/// advances, how many Agents and terminals it counts as still there though they just ended, and how
+/// often another machine told that an Agent there is in another session; the last four keep that
+/// revision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CheckpointMark {
     pub(crate) revision: orchbee_workbench_protocol::WorkbenchRevision,
     pub(crate) machine_stops: u64,
     pub(crate) identities: u128,
     pub(crate) just_ended: usize,
+    pub(crate) sessions_told: u64,
 }
 
 pub(crate) struct CheckpointRestore {
@@ -106,19 +108,24 @@ impl LocalTerminalService {
             machine_stops: coordinator.machine_stop_changes(),
             identities: coordinator.identity_mark(),
             just_ended: coordinator.just_ended(),
+            sessions_told: self.agent_files.sessions_told(),
         })
     }
 
     /// Build a bounded configuration from committed state and cached observations. The caller
     /// performs disk publication only after every Session/Worker gate below has been released. A
     /// restart's exact capture builds it too, while its hold keeps every request from the Worker,
-    /// so the placement it checks is the held Worker's. What just ended counts as still there: a
-    /// computer that goes down may end Orchbee without a word.
+    /// so the placement it checks is the held Worker's. For a background save what just ended
+    /// counts as still there, since a computer that goes down may end Orchbee without a word; a
+    /// Server that hands over names every end.
     pub(crate) fn cached_checkpoint(
         &self,
         worker: &WorkerId,
+        just_ended: JustEnded,
     ) -> io::Result<(CheckpointMark, Vec<u8>)> {
         let riders = Riders::current(self);
+        // Counted before they are read: what is told meanwhile is then saved again.
+        let sessions_told = self.agent_files.sessions_told();
         let entries = riders.entries(self);
         let workers = self
             .workers
@@ -138,23 +145,29 @@ impl LocalTerminalService {
         }
         let directories = coordinator.cached_checkpoint_directories(&targets);
         // Counted first: what stops counting while this save is made is then saved again.
-        let just_ended = coordinator.just_ended();
-        let bytes = riders.checkpoint(
-            self,
-            &mut coordinator,
-            worker,
-            &directories,
-            &targets,
-            &entries,
-            JustEnded::StillThere,
-        )?;
+        let counted = coordinator.just_ended();
+        let observed = riders::Observed {
+            targets: &targets,
+            directories: &directories,
+            entries: &entries,
+            just_ended,
+        };
+        let bytes = riders.checkpoint(self, &mut coordinator, worker, &observed)?;
         let mark = CheckpointMark {
             revision,
             machine_stops: coordinator.machine_stop_changes(),
             identities: coordinator.identity_mark(),
-            just_ended,
+            just_ended: counted,
+            sessions_told,
         };
         Ok((mark, bytes))
+    }
+
+    /// Has other machines tell which sessions the Agents there hold, before what reads their files
+    /// stops for the Session's end, so that its final save names them. Where no Agent runs on
+    /// another machine it waits for nothing.
+    pub(crate) fn hear_agent_sessions(&self) {
+        Riders::current(self).hear_entries(self);
     }
 
     /// What the binding record says that can change, for the saver to compare between looks.
@@ -437,7 +450,7 @@ impl LocalTerminalService {
             )?,
             None => Vec::new(),
         };
-        coordinator.hold_ended_node_terminals(&owner)?;
+        coordinator.hold_ended_node_terminals(&owner, riders.resumes_agents())?;
         // The Agents its writer recognised keep their recognition here while each runs on.
         coordinator.carry_agent_recognitions(recognitions);
         coordinator.carry_agent_starts(starts);
@@ -531,15 +544,13 @@ impl LocalTerminalService {
         if coordinator.checkpoint_observation_targets()? != (revision, targets.clone()) {
             return Err(io::Error::other("checkpoint physical membership changed"));
         }
-        riders.checkpoint(
-            self,
-            &mut coordinator,
-            worker,
-            &directories,
-            &targets,
-            &entries,
-            JustEnded::Ended,
-        )
+        let observed = riders::Observed {
+            targets: &targets,
+            directories: &directories,
+            entries: &entries,
+            just_ended: JustEnded::Ended,
+        };
+        riders.checkpoint(self, &mut coordinator, worker, &observed)
     }
 
     /// The final checkpoint once the Worker has exited. Nothing can sample a directory any more, so
@@ -561,15 +572,13 @@ impl LocalTerminalService {
         let directories = coordinator.cached_checkpoint_directories(&targets);
         // Output kept from earlier saves still names the exited terminals' files. The Worker may
         // have ended with its computer, and what just ended before it too.
-        riders.checkpoint(
-            self,
-            &mut coordinator,
-            worker,
-            &directories,
-            &targets,
-            &entries,
-            JustEnded::StillThere,
-        )
+        let observed = riders::Observed {
+            targets: &targets,
+            directories: &directories,
+            entries: &entries,
+            just_ended: JustEnded::StillThere,
+        };
+        riders.checkpoint(self, &mut coordinator, worker, &observed)
     }
 }
 

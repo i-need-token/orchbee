@@ -514,12 +514,13 @@ pub(super) fn validate(
 }
 
 /// `observed = None` means recording is off and writes no rows, pending ones included. Otherwise
-/// each member takes its live reference, else its pending restart reference, and is written only
-/// when the same checkpoint has its directory row; the first member in capture order keeps a
-/// shared `(provider, sessionId)`.
+/// each member takes its live reference, which only terminals of the Session's own Workers,
+/// `served`, can have, else its pending restart reference, and is written only when the same
+/// checkpoint has its directory row; the first member in capture order keeps a shared
+/// `(provider, sessionId)`.
 pub(super) fn capture(
     authority: &WorkbenchAuthority,
-    worker: &WorkerId,
+    served: impl Fn(&WorkerId) -> bool,
     observed: Option<&[(PresentationBinding, RetainedAgentSession)]>,
     directories: &[StoredDirectory],
 ) -> Result<Vec<StoredAgentSession>, Error> {
@@ -529,9 +530,10 @@ pub(super) fn capture(
     let retained = members(authority.snapshot());
     let mut live = BTreeMap::new();
     for (binding, session) in observed {
-        if &binding.worker_id != worker
+        let terminal = (binding.worker_id.clone(), binding.terminal_id.clone());
+        if !served(&binding.worker_id)
             || !retained.values().any(|b| b.as_ref() == Some(binding))
-            || live.insert(binding.terminal_id.clone(), session).is_some()
+            || live.insert(terminal, session).is_some()
         {
             return Err(Error::InvalidAgentSession);
         }
@@ -544,7 +546,10 @@ pub(super) fn capture(
         .filter_map(|(id, binding)| {
             let session = binding
                 .as_ref()
-                .and_then(|b| live.get(&b.terminal_id).copied())
+                .and_then(|b| {
+                    live.get(&(b.worker_id.clone(), b.terminal_id.clone()))
+                        .copied()
+                })
                 .or_else(|| authority.restart_agent_sessions.get(&id))?;
             sessions.insert(session.key()).then(|| StoredAgentSession {
                 presentation_id: id,

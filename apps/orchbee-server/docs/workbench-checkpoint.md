@@ -195,7 +195,7 @@ During normal operation the existing process sampler caches only its already obs
 [terminal output replay](#terminal-output-replay), when it is on, reads recent output before a
 save.
 
-A terminal on a remote node keeps the last directory the sampler cached, also while its machine cannot be reached, else the one its creation named: no save, the clean stop's included, samples a node afresh. One started elsewhere because its machine could not tell whether it still has the directory keeps that directory until it leaves the one it started in. The path is stored as that machine spells it. The checks below that a directory still exists are this computer's; whether a node's terminal has its directory only its machine can say, when the node [starts it again](../README.md#remote-node-loss).
+A terminal that its Host no longer runs keeps the last directory the sampler cached until another takes its place. A terminal on a remote node keeps it too, also while its machine cannot be reached, else the one its creation named: no save, the clean stop's included, samples a node afresh. One started elsewhere because its machine could not tell whether it still has the directory keeps that directory until it leaves the one it started in. The path is stored as that machine spells it. The checks below that a directory still exists are this computer's; whether a node's terminal has its directory only its machine can say, when the node [starts it again](../README.md#remote-node-loss).
 
 Capture maps admitted observations to current Presentation identities. If observation is unavailable, retained restart intent remains; otherwise ordinary workspace/home defaults apply. Removed members disappear. Fresh launch prefers the retained directory, then workspace default; if that selected path no longer names a directory, restore holds the Presentation instead of launching (see [Held restore](#held-restore)). A terminal that had ended before the save launches nothing at all ([Ended terminals](#ended-terminals)). This restoration policy does not alter explicit user launch validation. The shared PowerShell prompt synchronization also runs in restored encoded-command shells, so directory changes after a provider exits can be observed.
 
@@ -227,8 +227,8 @@ entry without changing the Workbench revision. Capture writes, for each member i
 live reference if the runtime supplies one, else its still pending reference, which a Server that
 took the terminal over consumes with its first sample of it, and only when the same checkpoint has
 that Presentation's directory row. The first member keeps a shared
-`(provider, sessionId)`; later duplicates are dropped. Observed bindings must belong to the local
-Worker and to current members, one per terminal. When recording is off the runtime supplies no
+`(provider, sessionId)`; later duplicates are dropped. Observed bindings must belong to a Worker of
+the Session, this computer's or a remote node's, and to current members, one per terminal. When recording is off the runtime supplies no
 observation set and capture writes no rows, pending ones included. Removed members disappear.
 [Agent session resume](agent-session-resume.md) owns which live reference the runtime supplies.
 
@@ -345,9 +345,11 @@ omitted.
 A computer that goes down ends its programs one after another, and Orchbee's own perhaps last and
 without a word. A terminal whose end was noted no longer than 15 seconds ago, and an Agent that ended
 in its terminal that lately, therefore count as still there in every save that no other may follow: the
-background saver's, an update's, and the one after the Worker ended. Once the 15 seconds are over,
-another save follows that names the end. The final capture of a stop somebody asks for names every
-end at once, since until then the Session watched all of it.
+background saver's and the one after the Worker ended. Once the 15 seconds are over, another save
+follows that names the end. The final capture of a stop somebody asks for and an update's exact
+capture name every end at once, since until then the Session watched all of it. On another machine
+that is out of reach, the 15 seconds count back from when its node was lost, in every save, those two
+included.
 
 A terminal that was still running a command ends with the restart, since no command runs again and no
 other program stands in for one. Unless its Agent resumes there, restore holds it as ended with
@@ -447,7 +449,8 @@ starts beside a running terminal.
 
 The managed Server owns one background saver after terminal restoration has settled. It watches committed Workbench revision; each change restarts a 500ms debounce.
 Every 30 seconds it also captures cached directories. Agent session rows come from the same
-capture. No terminal screen, history, Agent conversation or live controller
+capture, and another one follows once [another machine](agent-session-resume.md#another-machine) told
+another session of a run there. No terminal screen, history, Agent conversation or live controller
 state enters the payload; kept terminal output lives in its own files, which the payload names only
 by number.
 The pending work is one latest snapshot, not an unbounded queue.

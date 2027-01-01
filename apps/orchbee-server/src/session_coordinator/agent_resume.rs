@@ -11,16 +11,17 @@
 //! deduplicate across Presentations or deliver a resume.
 
 use super::process_observation::RunAnchor;
-use crate::agent_service::AgentResumeCandidate;
+use crate::{agent_files::SeenRuns, agent_service::AgentResumeCandidate};
 use orchbee_agent_observation_protocol::{
     AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
 };
-use orchbee_agent_records::{Agent, Entered, Seen, SessionSource};
+use orchbee_agent_records::{Agent, Entered, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
-    AgentConversationName, AgentConversationProvider, same_directory_spelling,
+    AgentConversationName, AgentConversationProvider, WorkbenchMachineId, WorkbenchPlacement,
+    same_directory_spelling,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 mod conversation_ids;
 mod found;
@@ -35,9 +36,7 @@ pub(super) use found::FoundConversations;
 use known_sessions::Source;
 pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};
 pub(crate) use orchbee_agent_records::{Found as FoundConversation, RunProbe, comes_back};
-pub(crate) use process_sources::{
-    antigravity_open, opens, qoder_program, read as read_process_sources,
-};
+pub(crate) use process_sources::{antigravity_open, opens, qoder_program};
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, ConversationHolder};
 
@@ -68,6 +67,8 @@ impl CommandEvidence {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ProcessSourceEntry {
     pub(crate) anchor: RunAnchor,
+    /// When they were read, by the clock of the run's machine in Unix milliseconds.
+    pub(crate) read: u64,
     /// The session and where it is named, or none where they name none.
     pub(crate) session: Option<(SessionSource, RetainedAgentSession)>,
 }
@@ -76,8 +77,7 @@ pub(crate) struct ProcessSourceEntry {
 struct Probed {
     /// The Worker of its terminal, so its machine.
     worker: String,
-    /// Whether that machine is this computer.
-    here: bool,
+    machine: WorkbenchPlacement,
     /// Whether its Agent is there for certain, so that its files may tell its session.
     held: bool,
     /// When Enter was pressed in its terminal.
@@ -90,7 +90,7 @@ struct Probed {
 impl Probed {
     /// Whether two folders of the run's machine are the same as that machine spells them.
     fn same_directory(&self, left: &str, right: &str) -> bool {
-        same_directory(self.here, left, right)
+        same_directory(self.machine == WorkbenchPlacement::Local, left, right)
     }
 }
 
@@ -117,18 +117,20 @@ fn recorded(provider: AgentResumeProvider) -> Option<AgentConversationProvider> 
     Agent::from_id(provider.provider_id())?.recorded()
 }
 
-/// The provider whose Agent a generation holds for certain under its latest sample's `identity`: that
-/// of an `Agent`, and of its run `published` as one while only its command line cannot be read, as
-/// once the Agent wrote a title over it.
+/// The provider whose Agent a generation holds for certain under its latest sample's `identity`:
+/// that of an `Agent`, and of its run `published` as one while only its command line cannot be
+/// read, as once the Agent wrote a title over it, or while samples fail, as once its machine is out
+/// of reach, which says nothing against the run.
 fn held_provider(
     identity: &AgentProcessIdentity,
     published: Option<AgentReportProvider>,
 ) -> Option<AgentReportProvider> {
     match identity {
         AgentProcessIdentity::Agent { provider, .. } => Some(*provider),
-        AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::CommandLineUnreadable) => {
-            published
-        }
+        AgentProcessIdentity::Unknown(
+            AgentIdentityUnknownReason::CommandLineUnreadable
+            | AgentIdentityUnknownReason::SampleFailed,
+        ) => published,
         AgentProcessIdentity::None
         | AgentProcessIdentity::Unknown(_)
         | AgentProcessIdentity::Unsupported(_) => None,
@@ -232,18 +234,19 @@ pub(super) fn named_conversation(
 }
 
 impl super::SessionCoordinator {
-    /// A probe of every tracked generation's published run on this computer whose files may tell
-    /// its session, with what the Session saw of it, for the read that precedes a capture. Capture
-    /// checks each entry against the generation's published run again, so a run that changed after
-    /// this read gains nothing.
-    pub(crate) fn process_source_probes(&self) -> Vec<(RunProbe, Seen)> {
-        self.run_probes()
-            .into_iter()
-            .filter(|probed| probed.here && probed.held)
-            .map(|probed| {
-                let seen = self.seen(&probed.probe, probed.entered, probed.prompted);
-                (probed.probe, seen)
-            })
+    /// A probe of every tracked generation's published run whose files may tell its session, with
+    /// what the Session saw of it, for the read that precedes a capture: those of one Agent on one
+    /// machine together, by which its files tell them apart. Capture checks each entry against the
+    /// generation's published run again, so a run that changed after this read gains nothing.
+    pub(crate) fn process_source_probes(&self) -> Vec<(WorkbenchPlacement, SeenRuns)> {
+        let mut runs: BTreeMap<(WorkbenchPlacement, &str), SeenRuns> = BTreeMap::new();
+        for probed in self.run_probes().into_iter().filter(|probed| probed.held) {
+            let seen = self.seen(&probed);
+            let of = (probed.machine, probed.probe.agent.id());
+            runs.entry(of).or_default().push((probed.probe, seen));
+        }
+        (runs.into_iter())
+            .map(|((machine, _), runs)| (machine, runs))
             .collect()
     }
 
@@ -252,17 +255,16 @@ impl super::SessionCoordinator {
         &self,
         binding: &orchbee_workbench_protocol::PresentationBinding,
     ) -> bool {
-        !self.nodes().contains(binding.worker_id.as_str())
+        !self.nodes().contains_key(binding.worker_id.as_str())
     }
 
-    /// The Worker ids of the nodes on other machines, by which their terminals are bound.
-    pub(super) fn nodes(&self) -> BTreeSet<String> {
+    /// The machine of each node on another one, by the Worker id its terminals are bound with.
+    pub(super) fn nodes(&self) -> BTreeMap<String, WorkbenchMachineId> {
         let machines = (self.workbench.as_ref())
             .map(orchbee_server::WorkbenchAuthority::node_machines)
             .unwrap_or_default();
-        machines
-            .into_keys()
-            .map(|node| node.as_str().to_owned())
+        (machines.into_iter())
+            .map(|(node, machine)| (node.as_str().to_owned(), machine))
             .collect()
     }
 
@@ -297,7 +299,8 @@ impl super::SessionCoordinator {
                     others: Vec::new(),
                 };
                 Some(Probed {
-                    here: !nodes.contains(sampled.worker),
+                    machine: (nodes.get(sampled.worker).cloned())
+                        .map_or(WorkbenchPlacement::Local, WorkbenchPlacement::Machine),
                     worker: sampled.worker.to_owned(),
                     held: held_provider(&sampled.identity, Some(run.provider))
                         == Some(run.provider),
@@ -425,10 +428,12 @@ impl super::SessionCoordinator {
     }
 
     /// The session of the Agent that ended in each of `targets` only just before that terminal was
-    /// last seen, as it was known in it.
+    /// last seen, as it was known in it. Where `just_ended` takes that for an end, it does only for
+    /// a terminal [out of reach](Self::out_of_reach).
     pub(crate) fn just_left_agent_sessions(
         &self,
         targets: &[super::ProcessObservationTarget],
+        just_ended: super::JustEnded,
     ) -> Vec<(
         orchbee_workbench_protocol::PresentationBinding,
         RetainedAgentSession,
@@ -436,6 +441,9 @@ impl super::SessionCoordinator {
         (targets.iter())
             .filter_map(|target| {
                 let physical = target.physical();
+                if just_ended == super::JustEnded::Ended && !self.out_of_reach(&physical) {
+                    return None;
+                }
                 let run = self.just_left_run(&physical)?;
                 let known = self.known_session(run.anchor())?;
                 Some((physical.binding, known.session.clone()))
@@ -445,11 +453,13 @@ impl super::SessionCoordinator {
 
     /// The reference the Agent in `terminal` gives a capture, noted as what its run is known in.
     /// The session a typed line opened stands until a hook candidate, the run's own report or its
-    /// table names one. Otherwise the run tells it by [`select`], with the options of its command
-    /// line, or where that cannot be read those it was known with, else those its report keeps. A run
-    /// that tells none although it was asked has none; one that could not be asked, as on another
-    /// machine or while samples cannot name it, or before its first sample here settles, keeps the
-    /// one it was known in.
+    /// table names one, and so does any it was known in while its files could not be asked, as
+    /// before another machine told of them, while samples cannot name the run or before its first
+    /// sample here settles. Otherwise the run tells it by [`select`], with the options of its
+    /// command line, or where that cannot be read those it was known with, else those its report
+    /// keeps. A run that tells none although it was asked has none, unless it is
+    /// [out of reach](Self::out_of_reach): once its machine started again, the files there name no
+    /// process of before.
     fn capture_agent_session(
         &mut self,
         terminal: &orchbee_server::TerminalAgentBinding,
@@ -460,7 +470,9 @@ impl super::SessionCoordinator {
         let known = run
             .and_then(|run| self.known_session(run.anchor()))
             .cloned();
-        let entry = run.and_then(|run| entries.iter().find(|entry| entry.anchor == run.anchor()));
+        let entry = run
+            .and_then(|run| entries.iter().find(|entry| entry.anchor == run.anchor()))
+            .filter(|entry| entry.session.is_some() || !self.out_of_reach(terminal));
         let (source, filed) = entry
             .and_then(|entry| entry.session.as_ref())
             .map(|(source, session)| (*source, session.session_id()))
@@ -469,8 +481,9 @@ impl super::SessionCoordinator {
         let named = !candidates.is_empty()
             || reported.is_some()
             || source.is_some_and(|source| source != SessionSource::SessionStore);
-        if let Some(known) = known.as_ref().filter(|known| known.source == Source::Line)
+        if let Some(known) = &known
             && !named
+            && (known.source == Source::Line || entry.is_none())
         {
             return Some(known.session.clone());
         }
@@ -497,15 +510,14 @@ impl super::SessionCoordinator {
         let Some(run) = run else {
             return told;
         };
-        if told.is_none() && !named && entry.is_none() {
-            return known.map(|known| known.session);
-        }
         let own = told.as_ref().filter(|session| {
             session.provider().provider_id() == run.provider.native_provider_id()
         });
-        let stored = source == Some(SessionSource::SessionStore)
-            && own.map(RetainedAgentSession::session_id) == filed;
-        self.know_session(run.anchor(), own, stored);
+        let stored = entry.filter(|_| {
+            source == Some(SessionSource::SessionStore)
+                && own.map(RetainedAgentSession::session_id) == filed
+        });
+        self.know_session(run.anchor(), own, stored.map(|entry| entry.read));
         told
     }
 }
@@ -565,8 +577,8 @@ impl super::SessionCoordinator {
             .cloned()
     }
 
-    /// The Agent reference a restart in place carries from the live terminal `binding` names to the
-    /// one that replaces it: the session its Agent holds now, captured as a checkpoint captures it,
+    /// The Agent reference a restart in place carries from the terminal `binding` names to the one
+    /// that replaces it: the session its Agent holds now, captured as a checkpoint captures it,
     /// else the reference still pending for `presentation`, the Presentation that shows it.
     pub(crate) fn replaced_agent_session(
         &mut self,
@@ -574,10 +586,7 @@ impl super::SessionCoordinator {
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
         entries: &[ProcessSourceEntry],
     ) -> Option<RetainedAgentSession> {
-        let target = self
-            .checkpoint_observation_targets()
-            .ok()
-            .and_then(|(_, targets)| targets.into_iter().find(|t| t.binding == *binding));
+        let target = self.agent_target(binding);
         target
             .and_then(|target| {
                 self.checkpoint_agent_sessions(std::slice::from_ref(&target), entries)
@@ -586,6 +595,22 @@ impl super::SessionCoordinator {
             })
             .map(|(_, session)| session)
             .or_else(|| self.pending_agent_session(presentation))
+    }
+
+    /// The Agent reference that the terminal a remote node starts again in the place of `gone`,
+    /// which it no longer runs, carries: the session of the Agent that was there as the node was
+    /// last seen, or that ended only just before.
+    pub(crate) fn gone_agent_session(
+        &mut self,
+        gone: &orchbee_workbench_protocol::PresentationBinding,
+        entries: &[ProcessSourceEntry],
+    ) -> Option<RetainedAgentSession> {
+        let target = self.agent_target(gone)?;
+        let target = std::slice::from_ref(&target);
+        let left = super::JustEnded::Ended;
+        (self.checkpoint_agent_sessions(target, entries).pop())
+            .or_else(|| self.just_left_agent_sessions(target, left).pop())
+            .map(|(_, session)| session)
     }
 
     /// Consumes the pending restart reference, so no later attempt or capture carries it.

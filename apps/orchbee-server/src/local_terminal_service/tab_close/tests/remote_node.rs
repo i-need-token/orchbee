@@ -21,6 +21,7 @@
 //! machine's home when the node lacks the Workspace's folder, and records the machine on the Tab and
 //! its terminal.
 use super::*;
+use crate::session_coordinator::JustEnded;
 use orchbee_capability_node_protocol::{
     MAXIMUM_READ_ROWS_BYTES, OperationId, TerminalCwdValidationOutcome,
     TerminalCwdValidationResult, TerminalTitleChangePage, TerminalTitleChangesOutcome,
@@ -29,6 +30,8 @@ use orchbee_capability_node_protocol::{
     ViewerSampleRows, ViewerSampleStep,
 };
 use std::time::{Duration, Instant};
+
+mod agents;
 
 /// The machine whose node serves the fixture Workspace.
 const MACHINE: &str = "77777777777777777777777777777777";
@@ -729,24 +732,29 @@ fn reopened(
         let service = Arc::clone(service);
         thread::spawn(move || service.reopen_node_terminals(&machine_id(), &handle))
     };
-    let mut asked = Vec::new();
-    for &outcome in outcomes {
-        let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
-            read_message(&mut wire.peer).unwrap()
-        else {
-            panic!("only the machine can say whether it still has the folder")
-        };
-        asked.push(request.cwd.as_str().to_owned());
-        let answer = TerminalCwdValidationResult { request, outcome };
-        write_message(
-            &mut wire.peer,
-            &CapabilityNodeMessage::TerminalCwdValidationResult(answer),
-        )
-        .unwrap();
-    }
+    let asked = (outcomes.iter())
+        .map(|&outcome| answer_folder(wire, outcome))
+        .collect();
     let launch = start_launch(&mut wire.peer, 6);
     assert_eq!(reopening.join().unwrap(), 1);
     (asked, launch)
+}
+
+/// Answers `outcome` for the next folder the node's Worker on `wire` is asked about; that folder.
+fn answer_folder(wire: &mut Wire, outcome: TerminalCwdValidationOutcome) -> String {
+    let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
+        read_message(&mut wire.peer).unwrap()
+    else {
+        panic!("only the machine can say whether it still has the folder")
+    };
+    let folder = request.cwd.as_str().to_owned();
+    let answer = TerminalCwdValidationResult { request, outcome };
+    write_message(
+        &mut wire.peer,
+        &CapabilityNodeMessage::TerminalCwdValidationResult(answer),
+    )
+    .unwrap();
+    folder
 }
 
 /// Commits a sample of the Session's one terminal that finds it in `folder`.
@@ -1525,7 +1533,9 @@ fn kept(
     );
     let record =
         crate::binding_record::decode(&crate::binding_record::encode(&record).unwrap()).unwrap();
-    let (_, checkpoint) = service.cached_checkpoint(&local_worker).unwrap();
+    let (_, checkpoint) = service
+        .cached_checkpoint(&local_worker, JustEnded::StillThere)
+        .unwrap();
     (checkpoint, record)
 }
 

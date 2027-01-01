@@ -7,12 +7,13 @@
 //!
 //! A machine that does not serve is asked nothing, and what was heard of it last stands until it
 //! serves again; one whose process fails is asked again after ever longer pauses. What is heard is
-//! never logged or stored, and goes from memory soon after nobody asks for it any more.
+//! never logged, and goes from memory soon after nobody asks for it any more; of it all only which
+//! sessions an Agent comes back to is stored, by who asks.
 
 use crate::file_bar::{FileBars, Heard, Hears};
 use orchbee_agent_records::{
     Agent, Answer, Ask, Location, OpenConversation, Question, Reader, RunAnchor, RunFiles,
-    RunProbe, SideExchange, Titled, WrittenAnswer,
+    RunProbe, Seen, SessionSource, SideExchange, Titled, WrittenAnswer,
 };
 use orchbee_files_protocol::CallId;
 use orchbee_workbench_protocol::{
@@ -27,6 +28,7 @@ use std::{
         Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak,
         mpsc::{self, RecvTimeoutError},
     },
+    thread,
     time::{Duration, Instant},
 };
 
@@ -38,6 +40,8 @@ const LASTS: Duration = Duration::from_secs(60);
 /// How long a machine may take for the first answer. One that has to start its process for it needs
 /// most of that.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
+/// How long an answer that [takes a later question](Question::goes_on) to change stands for one.
+const STANDS: Duration = Duration::from_secs(5);
 /// How soon a machine that does not serve is asked again.
 const AWAY: Duration = Duration::from_secs(1);
 /// The longest pause before a machine that failed is asked again.
@@ -95,6 +99,61 @@ pub(crate) struct KnownRun {
     pub(crate) files: Option<RunFiles>,
 }
 
+/// The runs of one Agent on one machine, all there are, with what the Session saw of each.
+pub(crate) type SeenRuns = Vec<(RunProbe, Seen)>;
+
+/// Which session the files of a run's Agent name as the one it holds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RunSession {
+    pub(crate) agent: Agent,
+    pub(crate) run: RunAnchor,
+    /// The clock of the run's machine as they were read, in Unix milliseconds.
+    pub(crate) read: u64,
+    /// The session and where it is named, or none where they name none.
+    pub(crate) session: Option<(SessionSource, String)>,
+}
+
+/// The sessions `answer` names for the runs `question` asks about; none of any other question.
+fn run_sessions((question, answer): (Question, Answer)) -> Vec<RunSession> {
+    let (Question::Sessions { runs, .. }, Answer::Sessions { read, sessions }) = (question, answer)
+    else {
+        return Vec::new();
+    };
+    (runs.into_iter().zip(sessions))
+        .map(|((probe, _), session)| RunSession {
+            agent: probe.agent,
+            run: probe.anchor,
+            read,
+            session,
+        })
+        .collect()
+}
+
+/// The sessions `told` names, as far as they still hold for `question`, which asks the same by now.
+/// What only a store tells, or that nothing does, rests on which runs there are and on the session
+/// each was known in, so it holds while those are the same.
+fn still_held(told: (Question, Answer), question: &Question) -> Vec<RunSession> {
+    let known = |question: &Question| match question {
+        Question::Sessions { runs, .. } => (runs.iter())
+            .map(|(probe, seen)| {
+                let run = (probe.anchor.pid, probe.anchor.created);
+                (run, seen.known.clone())
+            })
+            .collect(),
+        _ => BTreeMap::new(),
+    };
+    let (then, now) = (known(&told.0), known(question));
+    let same_runs = now.keys().all(|run| then.contains_key(run));
+    (run_sessions(told).into_iter())
+        .filter(|told| {
+            let run = (told.run.pid, told.run.created);
+            let by_itself = (told.session.as_ref())
+                .is_some_and(|(source, _)| *source != SessionSource::SessionStore);
+            by_itself || (same_runs && then.get(&run) == now.get(&run))
+        })
+        .collect()
+}
+
 /// Something on a machine that is asked about.
 type Key = (WorkbenchPlacement, String);
 
@@ -113,6 +172,8 @@ struct There {
     unread: BTreeMap<WorkbenchPlacement, Instant>,
     /// How many asks were made.
     asks: u64,
+    /// How often a machine told another session of a run than before.
+    sessions: u64,
 }
 
 /// What is known of one subject.
@@ -175,6 +236,19 @@ impl Subject {
         let pause = Duration::from_secs(1 << self.failures.min(5));
         self.failures = self.failures.saturating_add(1);
         self.again = now + pause.min(LONGEST_PAUSE);
+    }
+
+    /// Takes `answer` to `question` for what was heard last; whether it tells another session of a
+    /// run than the one before.
+    fn takes(&mut self, question: Question, answer: Answer) -> bool {
+        self.failures = 0;
+        self.changes += 1;
+        let heard = (question, answer);
+        let before = (self.heard.replace(heard.clone())).map_or_else(Vec::new, run_sessions);
+        run_sessions(heard).iter().any(|now| {
+            let known = before.iter().find(|known| known.run == now.run);
+            known.and_then(|known| known.session.as_ref()) != now.session.as_ref()
+        })
     }
 }
 
@@ -451,6 +525,73 @@ impl AgentFiles {
         }
     }
 
+    /// Which sessions `runs`, all there are of one Agent on `machine`, hold, as far as the files
+    /// there told so far. Of another machine it is what was heard last that
+    /// [still holds](still_held).
+    pub(crate) fn sessions(
+        self: &Arc<Self>,
+        machine: &WorkbenchPlacement,
+        runs: SeenRuns,
+    ) -> Vec<RunSession> {
+        let question = Question::sessions(runs);
+        (self.kept(machine, question.clone(), Instant::now()))
+            .map_or_else(|_| Vec::new(), |told| still_held(told, &question))
+    }
+
+    /// Has each other machine of `asked` tell [the sessions](Self::sessions) of its runs anew, and
+    /// waits for all of them no longer than `within`. Call it with no lock held.
+    pub(crate) fn hear_sessions(
+        &self,
+        asked: Vec<(WorkbenchPlacement, SeenRuns)>,
+        within: Duration,
+    ) {
+        let deadline = Instant::now() + within;
+        thread::scope(|scope| {
+            for (machine, runs) in asked {
+                if machine == WorkbenchPlacement::Local {
+                    continue;
+                }
+                let hears = move || {
+                    let question = Question::sessions(runs);
+                    let within = deadline.saturating_duration_since(Instant::now());
+                    if let Ok(answer) = self.asked(&machine, question.clone(), within) {
+                        self.hear_now(machine, question, answer);
+                    }
+                };
+                // Where no thread can be started, what was heard last stands.
+                let _unheard = thread::Builder::new()
+                    .name("orchbee-server-agent-sessions".into())
+                    .spawn_scoped(scope, hears);
+            }
+        });
+    }
+
+    /// Keeps `answer`, what `machine` says to `question` this moment, in the place of what an open
+    /// ask about the same may still tell.
+    fn hear_now(&self, machine: WorkbenchPlacement, question: Question, answer: Answer) {
+        let now = Instant::now();
+        let over = {
+            let mut there = self.lock();
+            let subject = (there.subjects)
+                .entry((machine.clone(), question.subject()))
+                .or_insert_with(|| Subject::new(&question, now));
+            subject.wanted = now;
+            subject.again = now + STANDS;
+            let over = subject.open.take();
+            let other = subject.takes(question, answer);
+            there.sessions += u64::from(other);
+            over
+        };
+        if let Some(call) = over.and_then(|open| open.call) {
+            self.end(&machine, call);
+        }
+    }
+
+    /// How often another machine told another session of a run than before, by now.
+    pub(crate) fn sessions_told(&self) -> u64 {
+        self.lock().sessions
+    }
+
     /// Ends the asks nobody wants any more at `now` and forgets what was heard of them, and what was
     /// read here for who asks no more.
     pub(crate) fn settle(&self, now: Instant) {
@@ -560,9 +701,10 @@ impl AgentFiles {
 
     /// Puts `question` to the machine of `key` as the ask `id`.
     fn ask(self: &Arc<Self>, key: Key, id: u64, question: Question) {
+        let lasts = LASTS.as_millis() * u128::from(question.goes_on());
         let ask = Ask {
             question,
-            lasts: u32::try_from(LASTS.as_millis()).unwrap_or(u32::MAX),
+            lasts: u32::try_from(lasts).unwrap_or(u32::MAX),
         };
         let json = serde_json::to_vec(&ask).unwrap_or_default();
         let listener = Listener {
@@ -652,9 +794,8 @@ impl Listener {
             .filter(|answer| answer.answers(&self.question));
         if let Some(answer) = answer {
             open.told = true;
-            subject.failures = 0;
-            subject.changes += 1;
-            subject.heard = Some((self.question.clone(), answer));
+            let other = subject.takes(self.question.clone(), answer);
+            there.sessions += u64::from(other);
         }
     }
 }
@@ -669,10 +810,14 @@ impl Drop for Listener {
         let subject = there.subjects.get_mut(&self.key);
         if let Some(subject) = subject
             && let Some(open) = subject.open.take_if(|open| open.id == self.id)
-            && !open.told
-            && !unread
         {
-            subject.fails(Instant::now());
+            if open.told {
+                if !self.question.goes_on() {
+                    subject.again = open.since + STANDS;
+                }
+            } else if !unread {
+                subject.fails(Instant::now());
+            }
         }
     }
 }

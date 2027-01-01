@@ -2,19 +2,20 @@
 //! told, as the JSON that both ends of one build exchange: `orchbee-server` asks for the Agents
 //! whose terminals run on another machine, and the `orchbee-files` process there answers. The
 //! Server puts the same questions to a [`Reader`](crate::Reader) of its own for the Agents of its
-//! computer. A question is about one run, one conversation or one folder, and what is told of a
-//! conversation's content goes only to who asked.
+//! computer. A question is about one run, one conversation or one folder, or about all runs of one
+//! Agent, and what is told of a conversation's content goes only to who asked.
 
 use crate::{
-    Agent, Found, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, SideExchange, Titled,
-    WrittenAnswer, run::identity,
+    Agent, Found, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, Seen, SessionSource,
+    SideExchange, Titled, WrittenAnswer, run::identity, sessions::unix_now,
 };
 use orchbee_workbench_protocol::{
     AgentCommandList, AgentConversation, AgentConversationList, AgentConversationName,
-    AgentConversationPlace, AgentConversationProvider, agent_written_answer,
+    AgentConversationPlace, AgentConversationProvider, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
+    agent_written_answer,
 };
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 #[cfg(test)]
 mod tests;
@@ -91,6 +92,13 @@ pub enum Question {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         settings: Option<String>,
     },
+    /// Which session each of `runs` holds, which are all there are of one Agent on that machine,
+    /// for who opens it again later. [`Question::sessions`] makes it.
+    Sessions {
+        /// The asker's clock, by which it tells what it saw, in Unix milliseconds.
+        asked: u64,
+        runs: Vec<(RunProbe, Seen)>,
+    },
 }
 
 /// What is told.
@@ -154,9 +162,33 @@ pub enum Answer {
         /// of its runs work in.
         lists: bool,
     },
+    Sessions {
+        /// The clock of the Agents' machine once their files were read, in Unix milliseconds.
+        read: u64,
+        /// One for each run asked about, in their order; none where the files tell none.
+        sessions: Vec<Option<(SessionSource, String)>>,
+    },
 }
 
 impl Question {
+    /// Which session each of `runs` holds, which are all there are of one Agent on a machine. What
+    /// they say of each other is left out, as the answering end finds it again.
+    #[must_use]
+    pub fn sessions(mut runs: Vec<(RunProbe, Seen)>) -> Self {
+        let asked_about: HashSet<(u32, u64)> = (runs.iter())
+            .flat_map(|(probe, _)| &probe.processes)
+            .map(|process| (process.pid, process.created))
+            .collect();
+        for (probe, _) in &mut runs {
+            let others = &mut probe.others;
+            others.retain(|other| !asked_about.contains(&(other.pid, other.created)));
+        }
+        Self::Sessions {
+            asked: unix_now(),
+            runs,
+        }
+    }
+
     /// What it is about. Two questions about the same differ only in what their asker knew by then, so
     /// the later one stands for both.
     #[must_use]
@@ -185,7 +217,18 @@ impl Question {
             Self::Model { agent, settings } => {
                 format!("model {} {}", agent.id(), of(settings))
             }
+            Self::Sessions { runs, .. } => {
+                let agent = runs.first().map_or("", |(probe, _)| probe.agent.id());
+                format!("sessions {agent}")
+            }
         }
+    }
+
+    /// Whether its answer can change while the question is the same. Which sessions runs hold is
+    /// told by what their asker saw of them, so a later answer takes a later question.
+    #[must_use]
+    pub const fn goes_on(&self) -> bool {
+        !matches!(self, Self::Sessions { .. })
     }
 
     /// How long to wait before the files are looked at again for who goes on asking.
@@ -198,7 +241,8 @@ impl Question {
             | Self::Open { .. }
             | Self::Earlier { .. }
             | Self::Commands { .. }
-            | Self::Model { .. } => 1000,
+            | Self::Model { .. }
+            | Self::Sessions { .. } => 1000,
             Self::Run { .. } | Self::Side { .. } => 250,
             Self::Written { .. } => 100,
         })
@@ -212,6 +256,8 @@ impl Question {
             Self::Written { .. } | Self::Side { .. } => Duration::from_secs(1),
             // Who names terminals asks for one run after another, some of which take a while to read.
             Self::Title { .. } | Self::KnownTitle { .. } => Duration::from_secs(20),
+            // Who saves them asks every half a minute at the latest.
+            Self::Sessions { .. } => Duration::from_secs(90),
             _ => Duration::from_secs(5),
         }
     }
@@ -277,6 +323,12 @@ impl Answer {
                     && (open.iter()).all(|id| list.conversations.iter().any(|row| row.id == *id))
             }
             (Question::Commands { .. }, Self::Commands { commands }) => commands.valid(),
+            // Whether an id is one its Agent takes, who opens the session again knows.
+            (Question::Sessions { runs, .. }, Self::Sessions { sessions, .. }) => {
+                let bounded = 1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES;
+                sessions.len() == runs.len()
+                    && (sessions.iter().flatten()).all(|(_, id)| bounded.contains(&id.len()))
+            }
             (Question::Run { .. }, Self::Run { .. })
             | (Question::Side { .. }, Self::Side { .. })
             | (Question::Model { .. }, Self::Model { .. }) => true,

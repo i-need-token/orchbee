@@ -9,7 +9,11 @@
 //! if the machine finds that one, else in the home, since a Host that starts a program in a folder
 //! that does not answer waits for it and serves no terminal meanwhile; saves go on naming the
 //! folder the terminal was last in until it is taken elsewhere. It replays the output kept for it.
-//! One whose terminal had ended or ran a command starts nothing: it is held ended for the person to
+//! The Agent that was in it comes back in its own conversation instead, as on this computer, which
+//! that machine's files tell once more before any of its terminals is replaced. It opens in the
+//! folder it was in alone: where the machine does not find that one, as before a disk is mounted,
+//! or cannot tell, the terminal awaits the folder, and the Agent with it. One whose terminal had
+//! ended or ran a command without such an Agent starts nothing: it is held ended for the person to
 //! reopen, with that output. Launches go one at a time, outside every gate, so a Worker whose
 //! channel ends leaves the rest for the node's next Worker. A launch that fails stays failed on its
 //! Presentation, and it never decides when a node serves.
@@ -27,10 +31,19 @@ use crate::{
     worker_obcn_carrier::WorkerRequestHandle,
 };
 use orchbee_client_server_protocol::WorkingDirectory;
-use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchMachineId};
+use std::{sync::Arc, time::Instant};
 
 impl LocalTerminalService {
+    /// Notes that the channel of `lost`, the Worker that served a remote node, ended just now: what
+    /// ended there only just before went with that machine.
+    pub(crate) fn note_node_loss(&self, lost: WorkerPlacement) {
+        if let Ok(mut coordinator) = self.coordinator.lock() {
+            coordinator.note_node_loss(lost, Instant::now());
+        }
+    }
+
     /// Whether `machine`, whose node's Worker connects as `worker`, keeps Presentations of the
     /// Session to start terminals for there.
     pub(crate) fn reopens_on(
@@ -48,13 +61,18 @@ impl LocalTerminalService {
     /// Starts again through `handle`, the carrier of the Worker that serves `machine`'s node now,
     /// each terminal the Session no longer runs on that machine; how many started.
     pub(crate) fn reopen_node_terminals(
-        &self,
+        self: &Arc<Self>,
         machine: &WorkbenchMachineId,
         handle: &WorkerRequestHandle,
     ) -> usize {
         let Some(worker) = placement(Some(handle)) else {
             return 0;
         };
+        if !self.reopens_on(machine, worker.worker_id) {
+            return 0;
+        }
+        let riders = Riders::current(self);
+        let entries = riders.entries_back(self, machine);
         let Ok(targets) = self
             .coordinator
             .lock()
@@ -67,7 +85,6 @@ impl LocalTerminalService {
         else {
             return 0;
         };
-        let riders = Riders::current(self);
         let capture = self.launch_capture().placed_on(Some(machine));
         let mut folders = Folders {
             handle,
@@ -80,17 +97,26 @@ impl LocalTerminalService {
             if !handle.is_active() {
                 break;
             }
-            if let Some(end) = target.held_end() {
+            let agent = riders.reopened_agent(self, &target, &entries);
+            if let Some(end) = target.held_end().filter(|_| agent.is_none()) {
                 riders.hold_node_terminal(self, &target, end);
                 continue;
             }
-            // No Agent resumes in a reopened terminal, so the output kept for it replays.
+            let mut start = folders.reopened(&target);
+            if agent.is_some() && start.folder.is_none() {
+                start.awaited = target.working_directory();
+            }
+            let resumes_in =
+                (start.folder.cloned()).filter(|_| agent.is_some() && start.awaited.is_none());
             let seed = riders.reopened_seed(self, &target);
-            let start = folders.reopened(&target);
-            let Some(mut pending) = self.prepare_reopen(handle, &target, start, &capture) else {
+            let Some(mut pending) = self.prepare_reopen(handle, &target, start, agent, &capture)
+            else {
                 continue;
             };
-            riders::attach_read_seed(pending.terminal_mut(), seed);
+            // A terminal whose Agent resumes shows its conversation, not the earlier output.
+            if resumes_in.is_none() {
+                riders::attach_read_seed(pending.terminal_mut(), seed);
+            }
             let completion = self.submit(handle, pending.command());
             let Ok(workers) = self.workers.lock() else {
                 break;
@@ -99,24 +125,26 @@ impl LocalTerminalService {
             let Ok(mut coordinator) = self.coordinator.lock() else {
                 break;
             };
-            if coordinator
-                .complete_node_reopen(pending, completion, current)
-                .unwrap_or(false)
+            if let Ok(Some(presentation)) =
+                coordinator.complete_node_reopen(pending, completion, current)
             {
                 started += 1;
+                let resumes = resumes_in.map(|directory| (presentation, directory));
+                riders.resume_held_agent(self, &coordinator, current, resumes);
             }
         }
         started
     }
 
     /// Reserves `target`'s terminal, started as `start` says, on the Worker `handle` serves the node
-    /// with and binds its Presentation to it, while that Worker still serves and the Presentation is
-    /// still unbound.
+    /// with and binds its Presentation to it, which keeps the reference `agent`, while that Worker
+    /// still serves and the Presentation is still unbound.
     fn prepare_reopen(
         &self,
         handle: &WorkerRequestHandle,
         target: &WorkbenchRestoreTarget,
         start: ReopenedIn<'_>,
+        agent: Option<RetainedAgentSession>,
         capture: &LaunchCapture,
     ) -> Option<PendingNodeReopen> {
         let cwd = start
@@ -136,7 +164,7 @@ impl LocalTerminalService {
         );
         let mut coordinator = self.coordinator.lock().ok()?;
         coordinator
-            .prepare_node_reopen(target, inputs, cwd, start.awaited)
+            .prepare_node_reopen(target, inputs, cwd, start.awaited, agent)
             .ok()
     }
 }
@@ -146,7 +174,7 @@ impl LocalTerminalService {
 struct ReopenedIn<'target> {
     /// The folder it starts in; none for that machine's home.
     folder: Option<&'target WorkbenchDirectoryPath>,
-    /// The folder it was last in, where another one stands in for it.
+    /// The folder it was last in, where another one stands in for it for now.
     awaited: Option<&'target WorkbenchDirectoryPath>,
 }
 

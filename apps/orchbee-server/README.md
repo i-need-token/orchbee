@@ -470,7 +470,9 @@ binding the lost Worker settled names by its epoch, or, with no epoch recorded, 
 failed before its Host served leaves it, one while another slot recorded the epoch of every settled
 binding; on Windows a Keeper may keep its background programs, so there the adopting Worker, which
 reads the Keeper, tells such a Host empty. A Host gone with terminals while no Keeper runs takes
-them with it: their bindings read unavailable, and the Session goes on with its other Hosts. Only
+them with it: their bindings read unavailable, and the Session goes on with its other Hosts. Its next
+start opens them again in the folders they were last in, with the
+[Agents](docs/agent-session-resume.md) that were in them. Only
 with no Host left to adopt or recover, and none of the Session's terminals on another machine, does
 the Server stop itself. An attempt after a failed one decides again, so it adopts the recovery Host a
 failed recovery left. A lone Host whose Worker recorded no epoch is named with the epoch its bindings
@@ -589,12 +591,13 @@ one at a time, before the node takes anything else its start was for, each in th
 terminal was last in, else its Workspace's folder when its Workspace is on that machine, and in the
 machine's home where neither is known or the node's Worker finds the folder gone or cannot open it
 ([where it cannot tell](docs/workspace-terminal-directory.md#remote-nodes)),
-with [the program a restore launches](docs/workbench-checkpoint.md#terminal-programs)
-and no Agent resumed, showing first the
-[output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the terminal it replaces; a
-launch that fails stays failed on its Presentation. One that had ended or ran a command starts
-nothing: it is held [ended](docs/workbench-checkpoint.md#ended-terminals), and reopening it starts
-the machine's default shell there.
+with [the program a restore launches](docs/workbench-checkpoint.md#terminal-programs). The Agent that
+was in it [resumes](docs/agent-session-resume.md#another-machine) in that folder; a terminal without
+one shows first the [output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the
+terminal it replaces. A launch that fails stays failed on its Presentation. One that had ended, unless
+only [just before](docs/workbench-checkpoint.md#ended-terminals) the node was lost, or ran a command
+in which no Agent resumes starts nothing: it is held ended, and reopening it starts the machine's
+default shell there.
 Nothing starts again while a stop recorded for the node still waits, since that terminal may still
 run and no Presentation names it; the last such stop to end starts them. Nor does anything while the
 Host the Worker adopted keeps a terminal no binding names, which a binding record written before

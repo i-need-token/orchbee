@@ -30,10 +30,21 @@ type BoundDirectory = (
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum JustEnded {
     /// It ended: the save belongs to the Session's own stop, until which all of it was watched.
+    /// Only what ended as shortly before the Session lost sight of its terminal counts as still
+    /// there.
     Ended,
     /// It counts as still there, since it may have ended because its computer goes down. No other
     /// save may follow.
     StillThere,
+}
+
+/// Where a checkpoint terminal stands.
+#[derive(Clone, Copy)]
+struct Standing {
+    /// It is one of a remote node.
+    on_node: bool,
+    /// Its Host no longer runs it, and nothing took its place yet.
+    gone: bool,
 }
 
 impl SessionCoordinator {
@@ -60,13 +71,34 @@ impl SessionCoordinator {
         orchbee_workbench_protocol::WorkbenchRevision,
         Vec<super::ProcessObservationTarget>,
     )> {
-        self.observation_targets(false)
+        self.observation_targets(|at| !at.on_node && !at.gone)
     }
 
     /// The live terminals of the Session's remote nodes and their exact targets, whose kept output
     /// a background save captures through each node's Worker; nothing else of them is observed.
     pub(crate) fn node_output_targets(&self) -> io::Result<Vec<super::ProcessObservationTarget>> {
-        self.observation_targets(true).map(|(_, targets)| targets)
+        self.observation_targets(|at| at.on_node && !at.gone)
+            .map(|(_, targets)| targets)
+    }
+
+    /// The terminals a save records the Agents of besides this computer's live ones, and their
+    /// exact targets: those of the Session's remote nodes, also while a node cannot be reached, and
+    /// on every machine those their Host no longer runs.
+    pub(crate) fn other_agent_targets(&self) -> io::Result<Vec<super::ProcessObservationTarget>> {
+        self.observation_targets(|at| at.on_node || at.gone)
+            .map(|(_, targets)| targets)
+    }
+
+    /// The exact target of the checkpoint terminal `binding` names, on whichever machine and also
+    /// where its Host no longer runs it.
+    pub(super) fn agent_target(
+        &self,
+        binding: &PresentationBinding,
+    ) -> Option<super::ProcessObservationTarget> {
+        let (_, targets) = self.observation_targets(|_| true).ok()?;
+        targets
+            .into_iter()
+            .find(|target| target.binding == *binding)
     }
 
     /// Every terminal a Presentation of a remote node's Workspace shows, running or not, whose kept
@@ -83,11 +115,11 @@ impl SessionCoordinator {
             .collect()
     }
 
-    /// The live checkpoint terminals of this computer's Worker, or of the Session's remote nodes
-    /// with `on_nodes`, and their exact targets.
+    /// The checkpoint terminals, live or gone, whose standing `admits` takes, and their exact
+    /// targets. One that a Close removes is neither.
     fn observation_targets(
         &self,
-        on_nodes: bool,
+        admits: impl Fn(Standing) -> bool,
     ) -> io::Result<(
         orchbee_workbench_protocol::WorkbenchRevision,
         Vec<super::ProcessObservationTarget>,
@@ -104,9 +136,6 @@ impl SessionCoordinator {
         let nodes = workbench.node_workers();
         let mut targets = Vec::new();
         for fact in facts {
-            if nodes.contains(&fact.binding().worker_id) != on_nodes {
-                continue;
-            }
             let terminal_id = u128::from_str_radix(fact.binding().terminal_id.as_str(), 16)
                 .ok()
                 .and_then(|id| {
@@ -121,7 +150,16 @@ impl SessionCoordinator {
                     generation: fact.worker_generation(),
                 },
             };
-            if self.target_lifecycle(target) == super::TargetLifecycle::Unfenced {
+            let standing = Standing {
+                on_node: nodes.contains(&fact.binding().worker_id),
+                gone: (self.terminals).terminal_gone(terminal_id, fact.worker_id()),
+            };
+            let there = if standing.gone {
+                !self.binding_has_close(fact.binding())
+            } else {
+                self.target_lifecycle(target) == super::TargetLifecycle::Unfenced
+            };
+            if there && admits(standing) {
                 targets.push(super::ProcessObservationTarget {
                     session_id: workbench.session_id().clone(),
                     binding: fact.binding().clone(),
@@ -158,14 +196,8 @@ impl SessionCoordinator {
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
         let mut terminals = self.terminal_facts(&workbench.terminal_restart_bindings());
-        let directories = self.with_ended_directories(worker, directories, &terminals);
-        if just_ended == JustEnded::StillThere {
-            let still: Vec<_> = self
-                .just_ended_terminals(Instant::now())
-                .filter_map(presentation_binding)
-                .collect();
-            terminals.ends.retain(|(ended, _)| !still.contains(ended));
-        }
+        let directories = self.with_known_directories(worker, directories, &terminals);
+        self.take_for_still_there(&mut terminals, just_ended);
         workbench
             .checkpoint_with_terminal_facts(
                 worker,
@@ -191,25 +223,40 @@ impl SessionCoordinator {
         }
     }
 
-    /// The terminals that ended no longer than [`GOING_DOWN`] before `now`.
+    /// The terminals that ended no longer than [`GOING_DOWN`] before their remote node was lost, or
+    /// where `just_ended` takes that for still there, before this moment.
     fn just_ended_terminals(
         &self,
-        now: Instant,
+        just_ended: JustEnded,
     ) -> impl Iterator<Item = orchbee_capability_node_protocol::TerminalOperationAuthorization>
     {
+        let now = (just_ended == JustEnded::StillThere).then(Instant::now);
         (self.terminals.binding_facts())
             .filter(move |facts| {
-                facts
-                    .end
-                    .is_some_and(|(_, at)| now.saturating_duration_since(at) < GOING_DOWN)
+                let seen_until = self.node_lost(facts.authorization).or(now);
+                (facts.end.zip(seen_until))
+                    .is_some_and(|((_, at), seen)| seen.saturating_duration_since(at) < GOING_DOWN)
             })
             .map(|facts| facts.authorization)
+    }
+
+    /// Takes the ends that count for nothing by `just_ended` out of `terminals`.
+    pub(super) fn take_for_still_there(
+        &self,
+        terminals: &mut TerminalFacts,
+        just_ended: JustEnded,
+    ) {
+        let still: Vec<_> = self
+            .just_ended_terminals(just_ended)
+            .filter_map(presentation_binding)
+            .collect();
+        terminals.ends.retain(|(ended, _)| !still.contains(ended));
     }
 
     /// How many Agents and terminals a save counts as [still there](JustEnded::StillThere) now. Once
     /// that changes, a save says something else.
     pub(crate) fn just_ended(&self) -> usize {
-        self.just_left_runs() + self.just_ended_terminals(Instant::now()).count()
+        self.just_left_runs() + self.just_ended_terminals(JustEnded::StillThere).count()
     }
 
     /// What the Session knows of each of `bindings`, on whichever machine it runs: how its terminal
@@ -268,16 +315,23 @@ impl SessionCoordinator {
             .collect()
     }
 
-    /// `observed` with the directory its creation started each terminal of `worker` in that ended,
-    /// as `terminals` says, where no observation names one: an ended terminal reports no directory
-    /// of its own.
-    fn with_ended_directories(
+    /// `observed` with a directory of each terminal of `worker` no observation names one for: the
+    /// one its Host no longer runs was last seen in, and the one its creation started one in that
+    /// ended, as `terminals` says, since an ended terminal reports none of its own.
+    fn with_known_directories(
         &self,
         worker: &orchbee_workbench_protocol::WorkerId,
         observed: &[BoundDirectory],
         terminals: &TerminalFacts,
     ) -> Vec<BoundDirectory> {
         let mut directories = observed.to_vec();
+        let gone = self.observation_targets(|at| at.gone && !at.on_node);
+        let gone = gone.map(|(_, gone)| gone).unwrap_or_default();
+        for (binding, path) in self.cached_checkpoint_directories(&gone) {
+            if !directories.iter().any(|(named, _)| *named == binding) {
+                directories.push((binding, path));
+            }
+        }
         for facts in self.terminals.binding_facts() {
             let Some(path) = facts.end.and(facts.launch_directory).and_then(|directory| {
                 orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(directory.as_str()).ok()

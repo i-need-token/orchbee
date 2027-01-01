@@ -492,10 +492,12 @@ impl SessionCoordinator {
         else {
             return false;
         };
-        if self.watch_started.is_none() {
-            self.watch_started = now_as_creation();
+        if !self.watch_started.contains_key(&worker)
+            && let Some(now) = now_as_creation()
+        {
+            self.watch_started.insert(worker.clone(), now);
         }
-        let watch_started = self.watch_started;
+        let watch_started = self.watch_started.get(&worker).copied();
         // Discard tracking only, never emit an exit from missing coordinator facts.
         self.retain_process_samples(&facts);
         self.retain_carried_agent_sessions(&facts);
@@ -679,7 +681,7 @@ impl SessionCoordinator {
         }
         if let Some(directory) = &directory {
             self.follow_first_terminal_directory(&physical.binding, directory);
-            self.follow_awaited_folder(&key, directory);
+            self.follow_awaited_folder(&physical.binding, directory);
         }
         if moved && let Some(workbench) = self.workbench.as_ref() {
             // The File Bar's terminal scopes stand where their terminals do.
@@ -689,7 +691,7 @@ impl SessionCoordinator {
             self.note_agent_departure(&key.0, run, left);
         }
         if let Some(run) = first_published {
-            self.doubt_stored_sessions(run);
+            self.doubt_stored_sessions(&key.0, run);
         }
         self.bind_carried_agent_session(&physical, retained, sample);
         if self.carried_recognitions.remove(&key).is_some() {
@@ -853,12 +855,17 @@ impl SessionCoordinator {
     }
 
     /// The run of every tracked generation as [`Self::proven_run`] or [`Self::just_left_run`] has it,
-    /// and each one whose proof waits for its Terminal's next generation.
-    pub(super) fn proven_runs(&self) -> impl Iterator<Item = Selected> {
-        let waiting = self.carried_recognitions.values().map(|proof| proof.anchor);
+    /// and each one whose proof waits for its Terminal's next generation, with the Worker of its
+    /// terminal.
+    pub(super) fn proven_runs(&self) -> impl Iterator<Item = (&str, Selected)> {
+        let waiting = (self.carried_recognitions.iter())
+            .map(|((worker, _), proof)| (worker.as_str(), proof.anchor));
         self.process_samples
-            .values()
-            .filter_map(|sample| sample.proven().or(sample.left.map(|(run, _)| run)))
+            .iter()
+            .filter_map(|((worker, _), sample)| {
+                let run = sample.proven().or(sample.left.map(|(run, _)| run))?;
+                Some((worker.as_str(), run))
+            })
             .chain(waiting)
     }
 
@@ -1137,7 +1144,8 @@ impl SessionCoordinator {
         // The next successful sample's screen then publishes whatever it shows, even its old state.
         sample.screen = Stability::new(Detection::fallback(true));
         let physical = sample.target.clone();
-        let watched = self.watch_started.is_some_and(|since| run.created >= since);
+        let watched = (self.watched_since(physical.binding.worker_id.as_str()))
+            .is_some_and(|since| run.created >= since);
         let Ok(facts) = self.terminal_agent_bindings() else {
             return;
         };
@@ -1160,11 +1168,16 @@ impl SessionCoordinator {
             );
         }
     }
+    /// Since when this Server watches the processes of the terminals of the Worker `worker`, in
+    /// sample row creation-time units, if it does.
+    pub(super) fn watched_since(&self, worker: &str) -> Option<u64> {
+        self.watch_started.get(worker).copied()
+    }
     /// Whether the Agent that reports from `binding`'s terminal began in this Server's sight: its
     /// published run's process started after the Server began to watch, or the terminal has been
     /// sampled and shows no run yet, so the Agent that reports there is new.
     pub(super) fn agent_watched_from_start(&self, binding: &PresentationBinding) -> bool {
-        let Some(since) = self.watch_started else {
+        let Some(since) = self.watched_since(binding.worker_id.as_str()) else {
             return false;
         };
         self.process_samples

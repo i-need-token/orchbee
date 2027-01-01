@@ -4,6 +4,7 @@
 //! shell started there. The Session's settings turn it on.
 
 use crate::{
+    agent_files::SeenRuns,
     local_terminal_service::{LocalTerminalService, agent_resume::AgentResumeCandidates},
     session_coordinator::{
         JustEnded, ProcessObservationTarget, ProcessSourceEntry, SessionCoordinator,
@@ -12,9 +13,9 @@ use crate::{
 };
 use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
-    PresentationBinding, TerminalPresentationId, WorkbenchDirectoryPath,
+    PresentationBinding, TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchPlacement,
 };
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 /// Agent references a restore resumes once the Session runs.
 pub(in crate::local_terminal_service::checkpoint) type Resumes = AgentResumeCandidates;
@@ -31,24 +32,58 @@ pub(in crate::local_terminal_service::checkpoint) type Entries = Vec<ProcessSour
 #[derive(Clone, Copy)]
 pub(super) struct Resume(bool);
 
+/// What the files of `runs` name, on another machine as it told last.
+fn told(service: &LocalTerminalService, runs: Vec<(WorkbenchPlacement, SeenRuns)>) -> Entries {
+    (runs.into_iter())
+        .flat_map(|(machine, runs)| service.agent_files.sessions(&machine, runs))
+        .map(ProcessSourceEntry::from)
+        .collect()
+}
+
 impl Resume {
     /// Agent resume, on or off.
     pub(super) const fn new(on: bool) -> Self {
         Self(on)
     }
 
-    /// What each published Agent run's own files name, read while no lock is held. Capture admits
+    /// What each published Agent run's own files name: on this computer as they are read now, while
+    /// no lock is held, and on another one as it told last, without waiting for it. Capture admits
     /// an entry only for a run still published as that exact process, so any change in between
     /// gains nothing. Resuming off, or an unreadable coordinator, reads nothing.
     pub(super) fn entries(self, service: &LocalTerminalService) -> Entries {
-        if !self.0 {
-            return Vec::new();
-        }
-        let probes = match service.coordinator.lock() {
-            Ok(coordinator) => coordinator.process_source_probes(),
-            Err(_) => return Vec::new(),
+        told(service, self.runs(service))
+    }
+
+    /// As [`Self::entries`] of the runs on `machine` alone. Another computer is asked for how it is
+    /// this moment, and waited for no longer than `within`.
+    pub(super) fn entries_on(
+        self,
+        service: &LocalTerminalService,
+        machine: &WorkbenchPlacement,
+        within: Duration,
+    ) -> Entries {
+        let runs = || {
+            let mut runs = self.runs(service);
+            runs.retain(|(of, _)| of == machine);
+            runs
         };
-        crate::session_coordinator::read_process_sources(&probes)
+        service.agent_files.hear_sessions(runs(), within);
+        told(service, runs())
+    }
+
+    /// Has every other machine tell what the files of the Agents there name this moment, for the
+    /// next [`Self::entries`], and waits for that no longer than `within`; not at all where no
+    /// Agent runs on one. Call it with no lock held.
+    pub(super) fn hear_entries(self, service: &LocalTerminalService, within: Duration) {
+        (service.agent_files).hear_sessions(self.runs(service), within);
+    }
+
+    /// The published Agent runs whose files may tell their sessions, by their machine.
+    fn runs(self, service: &LocalTerminalService) -> Vec<(WorkbenchPlacement, SeenRuns)> {
+        match service.coordinator.lock() {
+            Ok(coordinator) if self.0 => coordinator.process_source_probes(),
+            _ => Vec::new(),
+        }
     }
 
     /// Each terminal's Agent session for the checkpoint, or none while resuming is off; `just_ended`
@@ -64,11 +99,9 @@ impl Resume {
             return None;
         }
         let mut sessions = coordinator.checkpoint_agent_sessions(targets, entries);
-        if just_ended == JustEnded::StillThere {
-            let mut left = coordinator.just_left_agent_sessions(targets);
-            left.retain(|(binding, _)| sessions.iter().all(|(live, _)| live != binding));
-            sessions.append(&mut left);
-        }
+        let mut left = coordinator.just_left_agent_sessions(targets, just_ended);
+        left.retain(|(binding, _)| sessions.iter().all(|(live, _)| live != binding));
+        sessions.append(&mut left);
         Some(sessions)
     }
 
@@ -112,6 +145,23 @@ impl Resume {
                 false
             }
         }
+    }
+
+    /// The Agent reference the terminal a remote node starts again for `target` carries: that of
+    /// the one it replaces, as `entries` and the Session tell it, else the one still pending for
+    /// its Presentation. None where that terminal had ended.
+    pub(super) fn reopened_agent(
+        self,
+        coordinator: &mut SessionCoordinator,
+        target: &WorkbenchRestoreTarget,
+        entries: &[ProcessSourceEntry],
+    ) -> Option<RetainedAgentSession> {
+        if !self.0 || target.restored_end().is_some() {
+            return None;
+        }
+        (target.replaces())
+            .and_then(|gone| coordinator.gone_agent_session(gone, entries))
+            .or_else(|| coordinator.pending_agent_session(target.presentation_id()))
     }
 
     /// Hands a held Presentation's retained Agent reference to the resume driver once its shell

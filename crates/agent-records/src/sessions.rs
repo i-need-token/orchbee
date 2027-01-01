@@ -14,7 +14,7 @@
 use crate::{
     Agent, RunAnchor, RunProbe,
     codex::{self, Shown},
-    files::system_milliseconds,
+    files::{same_directory, system_milliseconds},
     run::identity,
     times::unix_milliseconds,
 };
@@ -49,12 +49,17 @@ pub enum SessionSource {
 }
 
 /// What the caller saw of a run over time, where the Agent's store names no run in its sessions.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Seen {
     /// The session the run was in when it was asked last.
     pub known: Option<Known>,
-    /// When another run of the Agent last left the run's directory, in Unix milliseconds.
+    /// When another run of the Agent last left the run's directory, in Unix milliseconds by the
+    /// caller's clock.
     pub neighbour_left: Option<u64>,
+    /// Since when the caller watches the terminals of the run's machine, by the same clock. Who
+    /// left the directory of a run that was there before is not known.
+    pub watched: Option<u64>,
     /// When Enter was pressed in the run's terminal.
     pub entered: Entered,
     /// Whether the run's command line may have given it a first message.
@@ -62,11 +67,55 @@ pub struct Seen {
 }
 
 /// A session a run was found in.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Known {
     pub session: String,
     /// Whether only its Agent's session store told it, by directory and time.
     pub stored: bool,
+}
+
+/// As [`sessions`], for a caller whose clock showed `asked` as it asked: what `runs` tell by it is
+/// taken to the clock of this computer.
+pub(crate) fn sessions_as_of(
+    home: &Path,
+    asked: u64,
+    runs: &[(RunProbe, Seen)],
+) -> Vec<Option<(SessionSource, String)>> {
+    let now = unix_now();
+    let here = |then: u64| then.saturating_add(now).saturating_sub(asked);
+    let mut runs = runs.to_vec();
+    for (_, seen) in &mut runs {
+        seen.neighbour_left = seen.neighbour_left.map(here);
+        seen.watched = seen.watched.map(here);
+    }
+    sessions(home, &beside_each_other(&runs))
+}
+
+/// `runs` with each told of the others of its Agent, which their caller may have left out.
+fn beside_each_other(runs: &[(RunProbe, Seen)]) -> Vec<(RunProbe, Seen)> {
+    let told = |(own, seen): &(RunProbe, Seen)| {
+        let mut probe = own.clone();
+        let others = (runs.iter().map(|(other, _)| other))
+            .filter(|other| other.agent == own.agent && other.anchor != own.anchor);
+        for other in others {
+            let directories = own.directory.as_deref().zip(other.directory.as_deref());
+            probe.shared_directory |=
+                directories.is_some_and(|(own, its)| same_directory(own, its));
+            for process in &other.processes {
+                if !probe.others.contains(process) {
+                    probe.others.push(*process);
+                }
+            }
+        }
+        (probe, seen.clone())
+    };
+    runs.iter().map(told).collect()
+}
+
+/// This computer's clock, in Unix milliseconds.
+pub(crate) fn unix_now() -> u64 {
+    system_milliseconds(Ok(SystemTime::now())).unwrap_or(0)
 }
 
 /// The session the files of the home folder `home` name as the one each of `runs` holds: its run
@@ -74,8 +123,7 @@ pub struct Known {
 /// while the run's directory is its own, else, where the store tells none, the one it was seen in.
 /// `runs` are all there are on this computer, so that runs of one Agent in one directory can be told
 /// apart.
-#[must_use]
-pub fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource, String)>> {
+fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource, String)>> {
     let held: Vec<Shown> = runs
         .iter()
         .map(|(probe, seen)| match probe.agent {
@@ -102,7 +150,7 @@ pub fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSo
 /// runs of one Agent are told apart together. `held` is what their own files name.
 fn told(home: &Path, runs: &[(RunProbe, Seen)], held: &[Shown]) -> Vec<Option<String>> {
     let mut told = vec![None; runs.len()];
-    let now = system_milliseconds(Ok(SystemTime::now())).unwrap_or(0);
+    let now = unix_now();
     for agent in Agent::ALL {
         let Some(messages) = session_stores::messages_of(agent) else {
             continue;
@@ -156,11 +204,12 @@ fn stored(home: &Path, probe: &RunProbe, seen: &Seen) -> Option<(SessionSource, 
         return stands(known);
     }
     let directory = (probe.directory.as_deref()).filter(|_| !probe.shared_directory);
+    let unwatched = seen.watched.filter(|since| started < *since);
     let stored = directory.map_or_else(Vec::new, |directory| {
         let place = Place {
             directory,
             started,
-            neighbour_left: seen.neighbour_left,
+            neighbour_left: seen.neighbour_left.max(unwatched),
             processes: &probe.processes,
             others: &probe.others,
         };

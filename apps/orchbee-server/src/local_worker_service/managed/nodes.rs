@@ -1284,6 +1284,9 @@ impl Nodes {
         if nodes.ending() || nodes.served(&machine) != Some(lost) {
             return;
         }
+        if let Some(terminals) = nodes.terminals.upgrade() {
+            terminals.note_node_loss(lost);
+        }
         log_event(LogLevel::Info, "remote-node-lost", &[]);
         nodes.reach_again_later(machine, lost);
     }

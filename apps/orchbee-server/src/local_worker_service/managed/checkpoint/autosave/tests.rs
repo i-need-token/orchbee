@@ -7,6 +7,7 @@ fn mark(revision: u64) -> CheckpointMark {
         machine_stops: 0,
         identities: 0,
         just_ended: 0,
+        sessions_told: 0,
     }
 }
 

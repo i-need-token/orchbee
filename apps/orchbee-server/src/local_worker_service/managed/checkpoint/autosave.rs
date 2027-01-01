@@ -1,8 +1,12 @@
-//! One managed writer. Disk I/O never runs on a Client request or under the Session gate. A change of
-//! the Workbench revision, of the Presentations a machine stopped, of the identities the Session
-//! gave out or of what counts as still there though it just ended is saved once it waited
-//! [`DEBOUNCE`], and each save reports the stops it holds.
-use crate::local_terminal_service::{CheckpointMark, LocalTerminalService};
+//! One managed writer. Disk I/O never runs on a Client request or under the Session gate. A change
+//! of the Workbench revision, of the Presentations a machine stopped, of the identities the Session
+//! gave out, of what counts as still there though it just ended or of what another machine told of
+//! its Agents' sessions is saved once it waited [`DEBOUNCE`], and each save reports the stops it
+//! holds.
+use crate::{
+    local_terminal_service::{CheckpointMark, LocalTerminalService},
+    session_coordinator::JustEnded,
+};
 use orchbee_local_runtime::SessionStore;
 use orchbee_server::WorkbenchCheckpoint;
 use orchbee_workbench_protocol::WorkerId;
@@ -83,7 +87,7 @@ impl Saver {
         icons: Arc<Mutex<super::navigation_icons::Writer>>,
     ) -> io::Result<Self> {
         let mut suppressed_payload = if suppress_initial_empty {
-            let (_, bytes) = terminals.cached_checkpoint(&worker)?;
+            let (_, bytes) = terminals.cached_checkpoint(&worker, JustEnded::StillThere)?;
             Some(bytes)
         } else {
             None
@@ -105,7 +109,8 @@ impl Saver {
                         return Ok(false);
                     }
                     terminals.capture_kept_output_within(OUTPUT_CAPTURE);
-                    let (revision, bytes) = terminals.cached_checkpoint(&worker)?;
+                    let (revision, bytes) =
+                        terminals.cached_checkpoint(&worker, JustEnded::StillThere)?;
                     schedule.captured(revision, now);
                     if !publish_for_kind(
                         &store,

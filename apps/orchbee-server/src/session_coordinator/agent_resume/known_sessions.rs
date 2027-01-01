@@ -2,16 +2,16 @@
 //! at a capture: the one a line typed here opened, or the one the run was last found in. Some Agents
 //! write a title over their command line on macOS and Linux, and an Agent's session store tells the
 //! sessions of one directory apart only by time, so neither tells a run's for as long as it runs. It
-//! also keeps when a run of each Agent last left each directory, since a session written there
-//! before may be that run's.
+//! also keeps when a run of each Agent last left each directory of its machine, since a session
+//! written there before may be that run's.
 
-use super::{CommandEvidence, RunAnchor, RunProbe, conversation_ids};
+use super::{CommandEvidence, Probed, RunAnchor, conversation_ids};
 use crate::session_coordinator::{
-    ProcessObservationTarget, SessionCoordinator,
-    process_observation::{Selected, key, now_as_creation},
+    ProcessObservationTarget, SessionCoordinator, agent_start,
+    process_observation::{Selected, key},
 };
 use orchbee_agent_observation_protocol::AgentReportProvider;
-use orchbee_agent_records::{Entered, Known, Seen, same_directory, unix_milliseconds};
+use orchbee_agent_records::{Known, Seen, unix_milliseconds};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession, TerminalAgentBinding};
 use orchbee_terminal_protocol::{TerminalObservedCommand, TerminalProcess, TerminalProcessInfo};
 use orchbee_workbench_protocol::PresentationBinding;
@@ -71,7 +71,8 @@ pub(in crate::session_coordinator) enum Source {
     Line,
     /// The run told it, or the reference the replaced Server left did.
     Told,
-    /// Only its Agent's session store told it, first at this time in sample row units.
+    /// Only its Agent's session store told it, first at this time by the clock of the run's
+    /// machine, in Unix milliseconds.
     Store(u64),
 }
 
@@ -84,8 +85,9 @@ pub(in crate::session_coordinator) struct KnownSession {
 /// Each run's known session, by the run's process id and creation time.
 pub(in crate::session_coordinator) type KnownSessions = BTreeMap<(u32, u64), KnownSession>;
 
-/// When a run of an Agent last left a directory of this computer, by both, in sample row units.
-pub(in crate::session_coordinator) type Departures = BTreeMap<(&'static str, String), u64>;
+/// When a run of an Agent last left a directory, by the Worker of its terminal and both, in Unix
+/// milliseconds by this computer's clock.
+pub(in crate::session_coordinator) type Departures = BTreeMap<(String, &'static str, String), u64>;
 
 impl SessionCoordinator {
     /// Records that a line typed into `target`'s exact Terminal generation opens `session` there:
@@ -202,47 +204,62 @@ impl SessionCoordinator {
         self.known_sessions.get(&(run.pid, run.created))
     }
 
-    /// Notes that a capture found `run` in `session`, or in none; `stored` says that only its
-    /// Agent's session store may have told it.
+    /// Notes that a capture found `run` in `session`, or in none. Where only its Agent's session
+    /// store may have told it, `stored` is when that was read, by the clock of the run's machine in
+    /// Unix milliseconds.
     pub(super) fn know_session(
         &mut self,
         run: RunAnchor,
         session: Option<&RetainedAgentSession>,
-        stored: bool,
+        stored: Option<u64>,
     ) {
         let Some(session) = session else {
             self.known_sessions.remove(&(run.pid, run.created));
             return;
         };
-        let source = match self.known_session(run) {
+        let source = match (stored, self.known_session(run)) {
+            (None, _) => Source::Told,
             // The store gives the known one back where it tells none.
-            Some(known) if stored && known.session.session_id() == session.session_id() => {
+            (Some(_), Some(known)) if known.session.session_id() == session.session_id() => {
                 known.source
             }
-            _ if stored => Source::Store(now_as_creation().unwrap_or(u64::MAX)),
-            _ => Source::Told,
+            (Some(read), _) => Source::Store(read),
         };
         let session = session.clone();
         self.known_sessions
             .insert((run.pid, run.created), KnownSession { session, source });
     }
 
-    /// Forgets what only a session store told of the runs of `run`'s Agent since the process of
-    /// `run` started, which is published only now: the session it told may be that of `run`.
-    pub(in crate::session_coordinator) fn doubt_stored_sessions(&mut self, run: Selected) {
-        self.known_sessions.retain(|_, known| {
+    /// Forgets what only a session store told of the runs of `run`'s Agent on the same machine,
+    /// that of the Worker `worker`, since the process of `run` started, which is published only
+    /// now: the session it told may be that of `run`.
+    pub(in crate::session_coordinator) fn doubt_stored_sessions(
+        &mut self,
+        worker: &str,
+        run: Selected,
+    ) {
+        let started = unix_milliseconds(run.created()).unwrap_or(0);
+        let elsewhere = self.known_runs(|machine| machine != worker);
+        self.known_sessions.retain(|known_run, known| {
             known.session.provider().provider_id() != run.provider.native_provider_id()
-                || !matches!(known.source, Source::Store(since) if since >= run.created())
+                || !matches!(known.source, Source::Store(since) if since >= started)
+                || elsewhere.contains(known_run)
         });
     }
 
     /// Forgets the sessions of the runs that ended.
     pub(super) fn forget_ended_runs(&mut self) {
-        let runs: BTreeSet<(u32, u64)> = self
-            .proven_runs()
-            .map(|run| (run.pid(), run.created()))
-            .collect();
+        let runs = self.known_runs(|_| true);
         self.known_sessions.retain(|run, _| runs.contains(run));
+    }
+
+    /// The process id and creation time of each run whose session may be known, in the terminals of
+    /// the Workers that `of` names.
+    fn known_runs(&self, of: impl Fn(&str) -> bool) -> BTreeSet<(u32, u64)> {
+        (self.proven_runs())
+            .filter(|(worker, _)| of(worker))
+            .map(|(_, run)| (run.pid(), run.created()))
+            .collect()
     }
 
     /// Notes that `run`, in a terminal of the Worker `worker`, left `directory` or can no longer be
@@ -254,38 +271,38 @@ impl SessionCoordinator {
         directory: Option<String>,
     ) {
         if let Some(directory) = directory
-            && let Some(now) = now_as_creation()
-            && !self.nodes().contains(worker)
+            && let Some(now) = agent_start::unix_milliseconds()
         {
+            let agent = run.provider.native_provider_id();
             self.agent_departures
-                .insert((run.provider.native_provider_id(), directory), now);
+                .insert((worker.to_owned(), agent, directory), now);
         }
     }
 
-    /// What the Session saw of `probe`'s run on this computer, in whose terminal Enter was pressed
-    /// as `entered` has it and whose command line may have held a message when `prompted`, for the
-    /// read of its files.
-    pub(super) fn seen(&self, probe: &RunProbe, entered: Entered, prompted: bool) -> Seen {
+    /// What the Session saw of the run `probed` is of, for the read of its files.
+    pub(super) fn seen(&self, probed: &Probed) -> Seen {
+        let probe = &probed.probe;
         let known = self.known_session(probe.anchor).map(|known| Known {
             session: known.session.session_id().to_owned(),
             stored: matches!(known.source, Source::Store(_)),
         });
-        let left = probe.directory.as_deref().and_then(|directory| {
+        let neighbour_left = probe.directory.as_deref().and_then(|directory| {
             self.agent_departures
                 .iter()
-                .filter(|((agent, left), _)| {
-                    *agent == probe.agent.id() && same_directory(left, directory)
+                .filter(|((worker, agent, left), _)| {
+                    *worker == probed.worker
+                        && *agent == probe.agent.id()
+                        && probed.same_directory(left, directory)
                 })
                 .map(|(_, at)| *at)
                 .max()
         });
-        // Who left before this Server watched its terminals is not known.
-        let unwatched = (self.watch_started).filter(|since| probe.anchor.created < *since);
         Seen {
             known,
-            neighbour_left: left.max(unwatched).and_then(unix_milliseconds),
-            entered,
-            prompted,
+            neighbour_left,
+            watched: (self.watched_since(&probed.worker)).and_then(unix_milliseconds),
+            entered: probed.entered.clone(),
+            prompted: probed.prompted,
         }
     }
 }

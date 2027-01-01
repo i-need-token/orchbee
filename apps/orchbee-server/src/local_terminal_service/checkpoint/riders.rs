@@ -18,7 +18,7 @@ use crate::{
 use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
     PresentationBinding, PresentationTerminalEnd, TerminalPresentationId, UserSettingsValues,
-    WorkbenchDirectoryPath, WorkerId,
+    WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement, WorkerId,
 };
 use std::{
     io,
@@ -27,7 +27,15 @@ use std::{
 };
 
 mod resume;
-pub(super) use resume::{Resumes, resumes};
+pub(super) use resume::{Entries, Resumes, resumes};
+
+/// How long a final save and a restart in place wait for another machine to tell which sessions the
+/// Agents there hold. What it told before, half a minute ago at most, stands in where that takes
+/// longer.
+const TELLS_WITHIN: Duration = Duration::from_secs(1);
+/// How long a machine that is back is waited for before its terminals start again, whose process
+/// has to start first for that.
+const BACK_TELLS_WITHIN: Duration = Duration::from_secs(3);
 
 /// The kept output one restored Presentation replays before its program starts, if any.
 pub(super) type Output = Option<RestoredOutput>;
@@ -43,7 +51,7 @@ pub(in crate::local_terminal_service) type Seed = Option<Vec<u8>>;
 /// What a restart in place carries from the terminal it replaces, read outside every gate while
 /// that terminal still runs.
 pub(in crate::local_terminal_service) struct RestartReads {
-    entries: resume::Entries,
+    entries: Entries,
     seed: Seed,
 }
 
@@ -52,6 +60,15 @@ impl RestartReads {
     pub(in crate::local_terminal_service) fn into_seed(self) -> Seed {
         self.seed
     }
+}
+
+/// What one save records, as it was observed and read before the save took its locks.
+pub(super) struct Observed<'a> {
+    /// This computer's live terminals, and the folder each is in where one was seen.
+    pub(super) targets: &'a [ProcessObservationTarget],
+    pub(super) directories: &'a [(PresentationBinding, WorkbenchDirectoryPath)],
+    pub(super) entries: &'a Entries,
+    pub(super) just_ended: JustEnded,
 }
 
 /// Whether Agent resume and output replay are on for one save or restore.
@@ -81,8 +98,25 @@ impl Riders {
     }
 
     /// What Agent resume reads for a save while no lock is held.
-    pub(super) fn entries(self, service: &LocalTerminalService) -> resume::Entries {
+    pub(super) fn entries(self, service: &LocalTerminalService) -> Entries {
         self.resume().entries(service)
+    }
+
+    /// Has other machines tell Agent resume for the final save what nothing can ask them any more
+    /// once the Session's processes there stop.
+    pub(super) fn hear_entries(self, service: &LocalTerminalService) {
+        self.resume().hear_entries(service, TELLS_WITHIN);
+    }
+
+    /// What Agent resume reads of `machine`, which is back, before the terminals it no longer runs
+    /// start there again.
+    pub(super) fn entries_back(
+        self,
+        service: &LocalTerminalService,
+        machine: &WorkbenchMachineId,
+    ) -> Entries {
+        let machine = WorkbenchPlacement::Machine(machine.clone());
+        (self.resume()).entries_on(service, &machine, BACK_TELLS_WITHIN)
     }
 
     /// Every bound checkpoint member and the Presentation it shows, which a final save captures
@@ -116,26 +150,28 @@ impl Riders {
         }
     }
 
-    /// The checkpoint of `coordinator`'s Workbench with these directories, recording each
-    /// terminal's Agent session and kept output where those are on. A remote node's terminals
-    /// keep their output whether or not they still run, for the node to replay where it starts them
-    /// again.
+    /// The checkpoint of `coordinator`'s Workbench with what was `observed`, recording the Agent
+    /// session and kept output of each terminal that runs here, where those are on. A remote node's
+    /// terminals keep theirs too, whether or not they still run, for the node to start them again
+    /// with, and one here that its Host no longer runs keeps its Agent session.
     pub(super) fn checkpoint(
         self,
         service: &LocalTerminalService,
         coordinator: &mut SessionCoordinator,
         worker: &WorkerId,
-        directories: &[(PresentationBinding, WorkbenchDirectoryPath)],
-        targets: &[ProcessObservationTarget],
-        entries: &resume::Entries,
-        just_ended: JustEnded,
+        observed: &Observed<'_>,
     ) -> io::Result<Vec<u8>> {
-        let agents = (self.resume()).agent_sessions(coordinator, targets, entries, just_ended);
+        let (targets, just_ended) = (observed.targets, observed.just_ended);
+        let agents = {
+            let mut everywhere = targets.to_vec();
+            everywhere.extend(coordinator.other_agent_targets()?);
+            (self.resume()).agent_sessions(coordinator, &everywhere, observed.entries, just_ended)
+        };
         let outputs =
             service.checkpoint_outputs(self.restore, targets, &coordinator.node_bindings());
         coordinator.checkpoint_with_observations(
             worker,
-            directories,
+            observed.directories,
             agents.as_deref(),
             outputs.as_deref(),
             just_ended,
@@ -183,6 +219,24 @@ impl Riders {
                 presentation_id: target.presentation_id().clone(),
                 token,
             })
+    }
+
+    /// The Agent reference the terminal a remote node starts again for `target` carries, while
+    /// Agent resume is on: that of the terminal it replaces, as `entries` tell it, else the one it
+    /// was restored with.
+    pub(super) fn reopened_agent(
+        self,
+        service: &LocalTerminalService,
+        target: &WorkbenchRestoreTarget,
+        entries: &Entries,
+    ) -> Option<RetainedAgentSession> {
+        let mut coordinator = service.coordinator.lock().ok()?;
+        (self.resume()).reopened_agent(&mut coordinator, target, entries)
+    }
+
+    /// Whether a terminal a remote node starts again after a restart comes back with its Agent.
+    pub(super) const fn resumes_agents(self) -> bool {
+        self.restore
     }
 
     /// The kept output a Presentation a remote node starts again replays, while replay is on: the
@@ -252,8 +306,12 @@ impl Riders {
             return None;
         }
         service.capture_output_before_restart(binding, presentation);
+        let machine = (service.coordinator.lock().ok())
+            .and_then(|coordinator| coordinator.presentation_machine(presentation.as_str()));
         Some(RestartReads {
-            entries: self.entries(service),
+            entries: machine.map_or_else(Entries::new, |machine| {
+                (self.resume()).entries_on(service, &machine, TELLS_WITHIN)
+            }),
             seed: service.kept_output_seed(binding, presentation),
         })
     }

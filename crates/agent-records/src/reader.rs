@@ -14,6 +14,7 @@ use crate::{
     conversations::{SideReader, earlier},
     locate, locate_known,
     records::RecordMemory,
+    sessions::{sessions_as_of, unix_now},
     titles::TitleMemory,
 };
 use orchbee_workbench_protocol::{
@@ -231,6 +232,13 @@ fn answer(home: &Path, question: &Question, memory: &mut Memory) -> Answer {
                 lists: false,
             },
         },
+        Question::Sessions { asked, runs } => {
+            let sessions = sessions_as_of(home, *asked, runs);
+            Answer::Sessions {
+                read: unix_now(),
+                sessions,
+            }
+        }
     }
 }
 
@@ -281,6 +289,10 @@ fn nothing(question: &Question) -> Answer {
         Question::Model { .. } => Answer::Model {
             model: None,
             lists: false,
+        },
+        Question::Sessions { runs, .. } => Answer::Sessions {
+            read: unix_now(),
+            sessions: vec![None; runs.len()],
         },
     }
 }

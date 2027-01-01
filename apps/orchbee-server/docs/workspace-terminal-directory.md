@@ -103,7 +103,9 @@ within two seconds, as while a network disk is not ready, forgets nothing: the t
 Workspace's folder when its Workspace is on that machine and the Worker, asked about that one too,
 finds it, else in that machine's home, and each save goes on naming the folder it was last in until
 a sample finds that the terminal left the one it started in, or until the Session restarts while
-that terminal runs on. No terminal starts in a folder the Worker cannot tell about: the Terminal
+that terminal runs on. Nor is a folder forgotten that the Worker does not find while an
+[Agent](agent-session-resume.md#another-machine) was in it, since a disk may come back later: saves go
+on naming both the same way. No terminal starts in a folder the Worker cannot tell about: the Terminal
 Host would wait there for the disk and serve none of the machine's terminals. While the terminals of
 one machine start again, a folder the Worker could not tell about is not asked about again, and
 neither is one below it, so the Workspace's folder is asked about before one in it. After eight

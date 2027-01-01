@@ -265,8 +265,8 @@ impl TerminalFacts {
 }
 
 impl WorkbenchAuthority {
-    /// The Worker ids of the Session's remote nodes, as [`Self::node_machines`] names them. A
-    /// checkpoint neither observes nor keeps their terminals; the binding record keeps those.
+    /// The Worker ids of the Session's remote nodes, as [`Self::node_machines`] names them. The
+    /// binding record keeps their terminals, and a checkpoint what starts them again.
     pub fn node_workers(&self) -> BTreeSet<WorkerId> {
         node_machines(self.snapshot()).into_keys().collect()
     }
@@ -343,29 +343,21 @@ impl WorkbenchAuthority {
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.
         let projection = validate_projection(self.snapshot().clone())?;
-        // Of a remote node's terminals only their kept output and the folder `terminals` names are
-        // kept: nothing observed of their Agents, and the binding record keeps the terminals
-        // themselves.
+        // Of a remote node's terminals only what starts them again there is kept: their kept
+        // output, the folder `terminals` names and the sessions of their Agents. The binding record
+        // keeps the terminals themselves.
         let nodes = node_machines(self.snapshot());
-        let local = |binding: &PresentationBinding| !nodes.contains_key(&binding.worker_id);
         let directories: Vec<_> = directories
             .iter()
-            .filter(|(binding, _)| local(binding))
+            .filter(|(binding, _)| !nodes.contains_key(&binding.worker_id))
             .cloned()
             .collect();
-        let agent_sessions: Option<Vec<_>> = agent_sessions.map(|sessions| {
-            sessions
-                .iter()
-                .filter(|(binding, _)| local(binding))
-                .cloned()
-                .collect()
-        });
         let mut terminal_directories =
             directories::capture(self, local_worker, &directories, outputs, terminals)?;
         let agent_sessions = agent_sessions::capture(
             self,
-            local_worker,
-            agent_sessions.as_deref(),
+            |worker| worker == local_worker || nodes.contains_key(worker),
+            agent_sessions,
             &terminal_directories,
         )?;
         let ended_terminals = ended::capture(self, terminals, outputs, &mut terminal_directories);

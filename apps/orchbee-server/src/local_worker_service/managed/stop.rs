@@ -818,6 +818,9 @@ fn stop_background_jobs(owners: &mut Owners, deadline: Instant) -> io::Result<()
     if let Some(updates) = owners.automatic_updates.take() {
         updates.stop();
     }
+    if owners.checkpoint.is_some() {
+        owners.terminals.hear_agent_sessions();
+    }
     // The File Bar starts its process through the Worker; a drained process ends with its link.
     owners.terminals.stop_file_bar_before(deadline);
     #[cfg(windows)]

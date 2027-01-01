@@ -18,8 +18,9 @@ names, and any Agent started with its conversation id on its command line, such 
 ## Outcome and scope
 
 A user runs supported Agents in Panels, and the managed Server restarts from its checkpoint. Each
-Panel's supported Agent Session should reopen in that Panel once. Every managed Session keeps a
-checkpoint and shares this format and these rules; the macOS and Linux line is typed into managed
+Panel's supported Agent Session should reopen in that Panel once, and so should that of a terminal on
+[another machine](#another-machine), also when only that machine started again. Every managed Session
+keeps a checkpoint and shares this format and these rules; the macOS and Linux line is typed into managed
 zsh, bash or fish.
 
 Non-goals: replaying a command, relaunching an arbitrary program, restoring managed Agent names,
@@ -319,13 +320,32 @@ each capture the Server lists, under the coordinator
 lock, the published runs of a covered provider that step 3 keeps, each with its processes and
 directory from the latest sample, whether another published run of that provider shares the
 directory, what is known of its session and when Enter was pressed in its terminal, then reads their
-files with no lock held, those of all runs of one Agent together. Every read is
+files with no lock held, those of all runs of one Agent on one machine together. Every read is
 bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB,
 a header line within 256 KiB, and 64 MiB of a database, its log included, or 192 MiB where it is itself
 a log, and anything missing,
 unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
 entry only while the generation still publishes that exact run, so a run that changed in between
 gains nothing. Restore never reads these files, and the entries are kept only for that capture.
+
+#### Another machine
+
+The files of an Agent in a terminal on another machine are read there: the Server asks that machine's
+`orchbee-files` process about all runs of one Agent together, and the same reader answers. The times
+at which Enter was pressed are taken to that machine's clock first.
+
+- **A save waits for no machine.** It takes what was told last and has the machine asked again, every
+  5 seconds at most. A session that a run table or a message named counts whatever changed since. What
+  only a store told, or that the files name none, counts only while the same runs are there, each
+  known in the same session. Another save follows once a machine told another session than before.
+- **Three times the Server asks for this moment and waits:** before a clean stop ends the processes
+  there and at a restart in place, each time a second at most, and once a machine is back, before its
+  terminals [start there again](../README.md#remote-node-loss), three seconds at most.
+- **A machine that started again names no process of before.** So from the moment its node was lost
+  until a Worker of the node serves the same terminals again, files that name no session for a run
+  take back nothing that was known of it, and neither do failed samples. The same holds on every
+  machine, this computer included, for a terminal its Host no longer runs: until another takes its
+  place, each save keeps the folder and the Agent it was last seen with.
 
 #### The Agent's own report
 
@@ -730,8 +750,8 @@ A capture uses it in this order:
    From then on the capture rule decides.
 2. Otherwise the capture rule decides, and what it gives is what is known from then on: nothing, where
    the run was asked and tells none, as Claude Code after `/clear`.
-3. Where no message and no session store tells one, or the run could not be asked, as on another machine
-   or while samples cannot name it, the known one stands.
+3. Where no message and no session store tells one, or the run could not be asked, as while
+   [another machine](#another-machine) has yet to tell or samples cannot name it, the known one stands.
 
 A session that only the store told is forgotten once a run of the same Agent turns up that had started
 by then, since it may be that run's. A binding or generation change drops what a typed line opened but
@@ -801,6 +821,9 @@ never left unattempted while the Server runs. Its attempt waits one second from 
 Client can size the new terminal, then follows the same gate, spacing, readiness, guards and
 consumption as a startup candidate. Start in home folder consumes the reference instead. A
 stopping Server refuses the handover, and the final capture carries the reference.
+
+A terminal that [starts again on another machine](../README.md#remote-node-loss) in the folder it was
+last in hands its reference over in the same way.
 
 ### Gate, order and spacing
 
@@ -897,17 +920,18 @@ capture carries every reference not yet attempted.
 
 ### Failures
 
-| Case                                                           | Behavior                                                                          |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Retained directory missing at restore                          | Held with its reference; Retry resumes it, Start in home folder consumes it.      |
-| Directory differs when ready                                   | Skipped and consumed.                                                             |
-| Provider not on `PATH`                                         | The shell prints its own error and stays; no run binds, so no capture writes it.  |
-| Session gone, such as a deleted transcript                     | The provider errors and exits, or opens an empty or new session; the shell stays. |
-| MiMo Code's session gone, or a thread an older Mastracode left | Consumed; nothing typed.                                                          |
-| Busy, unknown or touched terminal                              | Skipped and consumed.                                                             |
-| Prompt never confirmed within the deadline                     | Given up with a notice; nothing typed.                                            |
-| Terminal started by an older Orchbee                           | Given up with a notice; nothing typed.                                            |
-| No Client before stop                                          | Nothing typed; the references carry over.                                         |
+| Case                                                                 | Behavior                                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Retained directory missing at restore                                | Held with its reference; Retry resumes it, Start in home folder consumes it.          |
+| Another machine does not find the retained directory, or cannot tell | Pending while the terminal [awaits it](workspace-terminal-directory.md#remote-nodes). |
+| Directory differs when ready                                         | Skipped and consumed.                                                                 |
+| Provider not on `PATH`                                               | The shell prints its own error and stays; no run binds, so no capture writes it.      |
+| Session gone, such as a deleted transcript                           | The provider errors and exits, or opens an empty or new session; the shell stays.     |
+| MiMo Code's session gone, or a thread an older Mastracode left       | Consumed; nothing typed.                                                              |
+| Busy, unknown or touched terminal                                    | Skipped and consumed.                                                                 |
+| Prompt never confirmed within the deadline                           | Given up with a notice; nothing typed.                                                |
+| Terminal started by an older Orchbee                                 | Given up with a notice; nothing typed.                                                |
+| No Client before stop                                                | Nothing typed; the references carry over.                                             |
 
 ### What Clients show
 

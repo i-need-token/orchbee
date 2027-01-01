@@ -8,13 +8,13 @@ use crate::{
     session_coordinator::process_observation::now_as_creation,
 };
 use orchbee_agent_observation_protocol::StartableAgent;
-use orchbee_agent_records::{RunProbe, Seen, SessionSource};
-use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_agent_records::{RunProbe, Seen, SessionSource, unix_milliseconds};
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession, WorkbenchCheckpoint};
 use orchbee_terminal_protocol::{
     AttachmentId, TerminalId, TerminalObservedCommand, TerminalProcess, TerminalProcessConsole,
     TerminalProcessInfo, TerminalResumeCommand, TerminalResumeEvidence, TerminalResumeReport,
 };
-use orchbee_workbench_protocol::TerminalPresentationId;
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchDirectoryPath};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -22,6 +22,7 @@ use std::{
 
 const FIRST: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const SECOND: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const FOLDER: &str = "/home/u/project";
 
 /// A process by its pid and creation time.
 type Process = (u32, u64);
@@ -150,7 +151,7 @@ impl Fixture {
             console: TerminalProcessConsole::Attached,
             image: Some(image.into()),
             command_line: Some(line.into()),
-            current_directory: Some("/home/u/project".into()),
+            current_directory: Some(FOLDER.into()),
         };
         let launched = self
             .launcher
@@ -175,9 +176,10 @@ impl Fixture {
             processes,
             launch_kind: None,
         };
+        let folder = WorkbenchDirectoryPath::parse(FOLDER).ok();
         assert!(
             (self.session)
-                .observe_host_screen_with_directory(target, &sample, None, None, now, now)
+                .observe_host_screen_with_directory(target, &sample, None, folder, now, now)
         );
     }
 
@@ -195,7 +197,8 @@ impl Fixture {
 
     /// The probe of the run whose process has the id `pid`, with what the Session saw of it.
     fn probe(&self, pid: u32) -> (RunProbe, Seen) {
-        let mut probes = self.session.process_source_probes().into_iter();
+        let probes = self.session.process_source_probes().into_iter();
+        let mut probes = probes.flat_map(|(_, runs)| runs);
         probes.find(|(probe, _)| probe.anchor.pid == pid).unwrap()
     }
 
@@ -206,6 +209,7 @@ impl Fixture {
             .session
             .process_source_probes()
             .into_iter()
+            .flat_map(|(_, runs)| runs)
             .map(|(probe, seen)| {
                 let stored = told.filter(|(pid, _)| *pid == probe.anchor.pid);
                 let id = stored
@@ -213,6 +217,7 @@ impl Fixture {
                     .or(seen.known.map(|known| known.session));
                 ProcessSourceEntry {
                     anchor: probe.anchor,
+                    read: now_as_creation().and_then(unix_milliseconds).unwrap(),
                     session: id.map(|id| (SessionSource::SessionStore, pi(&id))),
                 }
             })
@@ -226,7 +231,9 @@ impl Fixture {
     /// The session of the Agent that ended in terminal `at` only just before it was last seen.
     fn just_left(&self, at: usize) -> Option<String> {
         let target = std::slice::from_ref(&self.terminals[at]);
-        let left = self.session.just_left_agent_sessions(target).pop();
+        let left = (self.session)
+            .just_left_agent_sessions(target, JustEnded::StillThere)
+            .pop();
         left.map(|(_, session)| session.session_id().to_owned())
     }
 }
@@ -387,4 +394,46 @@ fn a_stored_session_stays_with_its_run_beside_a_later_one_but_not_what_that_one_
     );
     fixture.sample(1, Some((30, 300)), LINE);
     assert_eq!(fixture.comes_back(0, None), None);
+}
+
+/// A Host that goes takes its terminals along while the Session goes on with another, and no file
+/// names their processes any more. The next start still brings back the Agent that was in one,
+/// there.
+#[test]
+fn a_terminal_its_host_no_longer_runs_comes_back_with_its_agent() {
+    let mut fixture = Fixture::new();
+    fixture.sample(0, Some((20, 200)), LINE);
+    assert_eq!(
+        fixture.comes_back(0, Some((20, FIRST))).as_deref(),
+        Some(FIRST)
+    );
+    let unnamed = [ProcessSourceEntry {
+        anchor: fixture.probe(20).0.anchor,
+        read: now_as_creation().and_then(unix_milliseconds).unwrap(),
+        session: None,
+    }];
+    let gone = [fixture.terminals[0].target.terminal_id];
+    let session = &mut fixture.session;
+    session.import_adopted(worker(1), worker(2), &gone, &gone);
+
+    let targets = session.other_agent_targets().unwrap();
+    let agents = session.checkpoint_agent_sessions(&targets, &unnamed);
+    let owner = fixture.terminals[0].binding.worker_id.clone();
+    let saved = session
+        .checkpoint_with_observations(&owner, &[], Some(&agents), None, JustEnded::Ended)
+        .unwrap();
+    let restored = WorkbenchCheckpoint::parse(&saved)
+        .unwrap()
+        .reconstruct(SessionId::parse(&format!("{:032x}", 2000)).unwrap(), &owner)
+        .unwrap();
+    let comes_back: Vec<_> = (restored.restoration_targets(&owner).unwrap().iter())
+        .filter_map(|target| {
+            let agent = restored.pending_agent_session(target.presentation_id())?;
+            let folder = target
+                .restored_directory()
+                .map(|path| path.as_str().to_owned());
+            Some((agent.session_id().to_owned(), folder))
+        })
+        .collect();
+    assert_eq!(comes_back, [(FIRST.to_owned(), Some(FOLDER.to_owned()))]);
 }

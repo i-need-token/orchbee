@@ -179,6 +179,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
     };
     let entry = ProcessSourceEntry {
         anchor: run,
+        read: 0,
         session: reference(AgentResumeProvider::ClaudeCode, ENTRY_ID)
             .map(|session| (SessionSource::RunTable, session)),
     };
@@ -324,6 +325,7 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
     };
     let table = [ProcessSourceEntry {
         anchor: run,
+        read: 0,
         session: reference(AgentResumeProvider::ClaudeCode, TABLE_ID)
             .map(|session| (SessionSource::RunTable, session)),
     }];
@@ -520,6 +522,7 @@ fn what_an_agent_told_its_terminal_decides_over_its_files_and_its_command_line()
     let pi = |id| reference(AgentResumeProvider::Pi, id);
     let filed = |kind, id| ProcessSourceEntry {
         anchor: run,
+        read: 0,
         session: pi(id).map(|session| (kind, session)),
     };
     let table = [

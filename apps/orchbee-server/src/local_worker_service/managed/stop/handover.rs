@@ -10,6 +10,7 @@ use super::own_stop_id;
 use super::{Owners, Watch, checkpoint_worker, end_worker};
 use crate::{
     local_client_service::ManagedClients,
+    session_coordinator::JustEnded,
     session_shutdown::{HoldRefusal, SessionShutdown},
     terminal_runtime::TerminalRuntimeState,
 };
@@ -562,7 +563,7 @@ fn capture(
     // in the Host, so nothing is sampled again or relaunched, and the record matches exactly.
     let (_, bytes) = owners
         .terminals
-        .cached_checkpoint(worker)
+        .cached_checkpoint(worker, JustEnded::Ended)
         .map_err(|_| Refused::by(HandoverRefusal::Busy, "checkpoint"))?;
     kept.publish_exact(&owners.terminals, worker, &bytes)
         .map_err(|_| Refused::by(HandoverRefusal::Busy, "publish"))?;

@@ -67,7 +67,7 @@ mod agent_resume;
 mod conversation_titles;
 pub(crate) use agent_resume::{
     ConversationAgent, ConversationHolder, FoundConversation, ProcessSourceEntry, antigravity_open,
-    comes_back, conversation_name, opens, qoder_program, read_process_sources, resume_arguments,
+    comes_back, conversation_name, opens, qoder_program, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
@@ -97,15 +97,18 @@ pub(crate) struct SessionCoordinator {
     terminals: TerminalCoordinator,
     workbench: Option<WorkbenchAuthority>,
     process_samples: process_observation::Samples,
-    /// When this Server began to watch its terminals' processes, in sample row creation-time
-    /// units. An Agent whose process started later has shown every state in the Server's sight.
-    watch_started: Option<u64>,
+    /// When this Server began to watch the processes of each Worker's terminals, in sample row
+    /// creation-time units. An Agent whose process started later has shown every state in the
+    /// Server's sight.
+    watch_started: std::collections::BTreeMap<String, u64>,
     /// Agent recognitions that wait for their Terminal's next generation, or that a binding record
     /// carried from the Server this one replaced.
     carried_recognitions: process_observation::CarriedRecognitions,
     followed_directories: directory_label::FollowedDirectories,
     /// The folders terminals reopened on a remote node are still to be in.
     awaited_folders: node_reopen::AwaitedFolders,
+    /// When each remote node was last lost.
+    node_losses: node_reopen::NodeLosses,
     terminal_observations: semantic_events::Observations,
     /// The one Agent cell, shared by managed names and resume capture.
     agents: Option<std::sync::Weak<crate::agent_service::AgentService>>,
@@ -116,7 +119,7 @@ pub(crate) struct SessionCoordinator {
     carried_agent_sessions: agent_resume::CarriedSessions,
     /// The session each Agent run was last known in.
     known_sessions: agent_resume::KnownSessions,
-    /// When a run of each Agent last left each directory.
+    /// When a run of each Agent last left each directory of each machine.
     agent_departures: agent_resume::Departures,
     /// Which Agent started which.
     agent_starts: agent_starts::Starts,
@@ -146,10 +149,11 @@ impl SessionCoordinator {
             terminals: TerminalCoordinator::new(),
             workbench,
             process_samples: process_observation::Samples::new(),
-            watch_started: None,
+            watch_started: std::collections::BTreeMap::new(),
             carried_recognitions: process_observation::CarriedRecognitions::new(),
             followed_directories: directory_label::FollowedDirectories::new(),
             awaited_folders: node_reopen::AwaitedFolders::new(),
+            node_losses: node_reopen::NodeLosses::new(),
             terminal_observations: semantic_events::Observations::new(),
             agents: None,
             agent_catalogs: None,

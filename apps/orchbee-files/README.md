@@ -139,13 +139,15 @@ is, the Server decides before it asks.
 
 For an Agent in a terminal here, the Server on another computer needs again and again what that
 Agent's own files say, such as the conversation it has open, the record it writes, the answer it is
-writing now, what its log tells of the run and the title of its conversation, and before a start there
+writing now, what its log tells of the run and the title of its conversation, for a save the session
+each run of one Agent holds, and before a start there
 the earlier conversations of a folder, the person's own commands and the model the settings name. Its ask holds one
 [question](../../crates/agent-records/README.md) and never the path of a record. This process answers it at
 once and then looks at the files by itself, telling the Server only when the answer changed, so that
 nothing is asked over the network again and again. An ask lasts a minute at most and the Server
 renews it while a Client still wants the answer, or while the Agent runs where the answer is the title,
-which names its terminal everywhere. So a Server that went away costs one minute of looks, and without
+which names its terminal everywhere. The sessions of runs are told once for each ask, since they
+rest on what the Server saw of the runs by then. So a Server that went away costs one minute of looks, and without
 an ask nothing here looks at an Agent's file. What was told last is kept only to
 tell the next change from it, and never logged.
 
