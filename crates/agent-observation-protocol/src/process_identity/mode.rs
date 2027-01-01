@@ -628,8 +628,9 @@ pub(super) mod grammar {
         ..DEFAULT
     };
 
-    // Flag and command lists are taken from `agy --help`. Every entry appears there except `-v`
-    // and `-V`, which the help text does not list, so those two stay unverified.
+    // Flag and command lists are taken from `agy --help` and its changelog. Every entry appears
+    // there except `-v` and `-V`, which neither lists, so those two stay unverified. `--hub` serves
+    // a page for the browser instead of the terminal interface.
     pub const ANTIGRAVITY: AgentModeGrammar = AgentModeGrammar {
         noninteractive_options: &[
             "-v",
@@ -638,6 +639,7 @@ pub(super) mod grammar {
             "--print",
             "--prompt",
             "--disable-slash-commands",
+            "--hub",
             "--input-format",
             "--json-schema",
             "--output-format",
@@ -648,15 +650,20 @@ pub(super) mod grammar {
             "agent",
             "agents",
             "changelog",
+            "conversations",
             "help",
             "install",
+            "login",
+            "logout",
             "mcp",
             "mic-serve",
             "models",
             "plugin",
             "plugins",
             "remote-control",
+            "server",
             "update",
+            "usage",
         ],
         interactive_flags: &[
             "-c",

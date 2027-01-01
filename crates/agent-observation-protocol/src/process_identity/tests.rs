@@ -1021,6 +1021,25 @@ fn recognition_matrix_rows_and_counterexamples() {
             noninteractive(P::Antigravity, S::NativeImage),
         ),
         (
+            "noninteractive",
+            "agy.exe",
+            Some(vec!["agy", "login", "--no-browser"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        // Orchbee's own program stands in for `agy` in the shells of Windows and starts it.
+        (
+            "page for the browser",
+            r"C:\Programs\Orchbee\orchbee-agy.exe",
+            Some(vec!["orchbee-agy.exe", "--hub", "--hub-port", "4400"]),
+            NOT,
+        ),
+        (
+            "page for the browser",
+            "agy.exe",
+            Some(vec!["agy", "--hub", "--hub-port", "4400"]),
+            noninteractive(P::Antigravity, S::NativeImage),
+        ),
+        (
             "unclassified",
             "agy.exe",
             Some(vec!["agy", "--unlisted-flag"]),
