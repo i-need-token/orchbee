@@ -1201,12 +1201,25 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     assert!(ui.worktrees.close());
 }
 
+/// The worktree rows of every Workspace's menu, W and O all start from this origin. They were gray
+/// and refused for as long as the Panel in front showed an ended terminal, a file or a page.
+#[test]
+fn a_focused_panel_without_a_live_terminal_is_no_reason_to_refuse_a_worktree() {
+    use crate::workbench_state::ClientPhaseKind;
+    let (ui, _mailbox) = super::close_impact::stopped_focus_ui();
+    let state = ui.state.as_ref().unwrap();
+    assert_eq!(
+        state.phase_kind(),
+        ClientPhaseKind::SelectedWithoutAttachment
+    );
+    assert!(state.worktree_origin().is_some());
+}
+
 #[test]
 fn worktree_keys_in_a_workspace_without_a_ready_view_say_why_and_start_nothing() {
     use crate::workbench_client::mailbox::EventDeadline;
     use crate::workbench_state::ClientPhaseKind;
-    // Bootstrapped but never attached, like a Workspace whose terminals ended
-    // while its close waits on a failed removal.
+    // Bootstrapped but not attached yet.
     let clock = crate::time::TestClock::new(Arc::new(std::sync::atomic::AtomicU64::new(0)));
     let mailbox = Arc::new(CommandMailbox::new(
         10,

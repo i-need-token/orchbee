@@ -87,12 +87,17 @@ impl Preparation {
     }
 }
 impl WorkbenchClientState {
-    /// Why W and O cannot start from this Client state, such as a Workspace whose
-    /// terminal is unavailable while its close waits on a failed removal.
+    /// Why no worktree can start from this Client state: its view of the Workspace has not settled,
+    /// or a local operation holds the structure. What the focused Panel shows is no reason. An ended
+    /// terminal, a file and a page hold no viewer, and the Workspace is the source beside them as
+    /// well.
     pub(crate) fn worktree_refusal(&self) -> Option<WorkbenchClientNotice> {
         if !matches!(
             self.phase_kind(),
-            ClientPhaseKind::Ready | ClientPhaseKind::Empty
+            ClientPhaseKind::Ready
+                | ClientPhaseKind::Empty
+                | ClientPhaseKind::SelectedWithoutAttachment
+                | ClientPhaseKind::RetryableAttachUnavailable
         ) {
             return Some(WorkbenchClientNotice::WorkspaceNotReady);
         }

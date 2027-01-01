@@ -9,10 +9,11 @@ Create or Enter; Esc or Cancel creates nothing. No Project chooser blocks this i
 form follows the configured destination. For a one-time destination use CLI `--path` or expand
 Base and location in the GUI's New Worktree form. `Ctrl+b Shift+O` opens an exact checkout
 selected from the repository listing. The action menu and `[keys].new_worktree` / `open_worktree` use the
-existing binding registry. Both start only from a settled Workspace view. Without one, such as
-in a Workspace whose terminals ended while its close waits on a failed removal, they start
-nothing and the status line says the Workspace is not ready; while another local operation
-owns the structure, it says the Client is busy. A retained result still reopens first.
+existing binding registry. Both start from a settled Workspace view, whatever its focused Panel
+shows: beside an ended terminal, a file or a page, the Workspace is still the source. Without a
+settled view, such as while the Client starts, they start nothing and the status line says the
+Workspace is not ready; while another local operation owns the structure, it says the Client is
+busy. A retained result still reopens first.
 
 A create submitted with Branch blank gives the Workspace a short localized name (Worktree 1,
 Worktree 2, and so on), choosing the first unused name across the current snapshot; the generated
