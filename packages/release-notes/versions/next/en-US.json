@@ -93,7 +93,7 @@
 	},
 	"notification-names": {
 		"title": "Notifications say which Agent they mean",
-		"text": "After the Workspace comes the name you gave the Tab, Panel or child terminal, or else the branch, instead of a place such as Panel 1."
+		"text": "After the Workspace comes the name you gave the Tab, Panel or child terminal, or else the branch or the Tab's number, instead of a place such as Panel 1."
 	},
 	"busy-agents": {
 		"title": "Agents at work cost the window less",
@@ -124,7 +124,7 @@
 		"text": "The charts omp draws show as pictures instead of rows of boxes."
 	},
 	"omp-titles": {
-		"text": "A terminal that runs omp or Pi goes by its session's name alone, without the program's mark and spinner."
+		"text": "A terminal that runs omp or Pi goes by its session's name, without the program's mark and spinner."
 	},
 	"diff-colors": {
 		"text": "Added and removed lines in a diff are easy to tell apart, in every theme."
