@@ -1,3 +1,5 @@
+import { shownCellText } from '../kitty-image-placeholders';
+
 export interface AccessibleCellInput {
 	readonly text: string;
 	readonly width: number;
@@ -73,6 +75,11 @@ export function detectAccessibilityDeletion(
 	return segment ? previousRow.text.slice(segment.start, segment.end) : null;
 }
 
+/** What a screen reader hears of a cell: a space for one that shows no text. */
+function accessibleCellText({ text }: AccessibleCellInput): string {
+	return (shownCellText(text) || ' ').replaceAll('\u0000', ' ');
+}
+
 /** Preserve UTF-16 and terminal-cell boundaries while producing screen-reader text. */
 export function buildAccessibleRow(
 	cells: readonly AccessibleCellInput[],
@@ -86,7 +93,7 @@ export function buildAccessibleRow(
 	for (let column = 0; column < columnCount; column++) {
 		const cell = cells[column];
 		if (!cell || cell.width <= 0) continue;
-		const value = (cell.text || ' ').replaceAll('\u0000', ' ');
+		const value = accessibleCellText(cell);
 		if (value.trimEnd()) contentLimit = Math.min(columnCount, column + cell.width);
 	}
 
@@ -103,7 +110,7 @@ export function buildAccessibleRow(
 	for (let column = 0; column < contentLimit; column++) {
 		const cell = cells[column];
 		if (!cell || cell.width <= 0) continue;
-		const value = (cell.text || ' ').replaceAll('\u0000', ' ');
+		const value = accessibleCellText(cell);
 		const start = text.length;
 		text += value;
 		const end = text.length;
