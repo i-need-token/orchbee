@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "Cada agente regressa à sua própria conversa",
-		"text": "Após um reinício, cada agente que o Orchbee conhece reabre a conversa em que estava, mesmo com vários agentes iguais numa pasta ou com o terminal noutra máquina. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode e outros regressam pela primeira vez."
+		"text": "Após um reinício, cada agente que o Orchbee conhece reabre a conversa em que estava, mesmo com vários agentes iguais numa pasta ou com o terminal noutra máquina. O Claude Code e o Codex continuam na conta com que os iniciou. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode e outros regressam pela primeira vez."
 	},
 	"views-stay": {
 		"title": "Ficheiros, alterações e gráfico do Git ficam como os deixou",

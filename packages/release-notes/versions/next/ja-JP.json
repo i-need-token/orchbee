@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "どのエージェントも自分の会話に復帰",
-		"text": "再起動後、Orchbeeが対応するすべてのエージェントが、元の会話を開き直します。1つのフォルダーで同じエージェントを複数動かしていても、ターミナルがほかのマシンにあっても同じです。Amp、Kiro、Command Code、CodeBuddy Code、Mastracodeなどは、今回初めて復帰できるようになりました。"
+		"text": "再起動後、Orchbeeが対応するすべてのエージェントが、元の会話を開き直します。1つのフォルダーで同じエージェントを複数動かしていても、ターミナルがほかのマシンにあっても同じです。Claude CodeとCodexは、起動したときのアカウントのまま復帰します。Amp、Kiro、Command Code、CodeBuddy Code、Mastracodeなどは、今回初めて復帰できるようになりました。"
 	},
 	"views-stay": {
 		"title": "ファイル、変更、Gitグラフは離れたときのまま",

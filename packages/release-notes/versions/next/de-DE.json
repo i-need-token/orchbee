@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "Jeder Agent kehrt in seine eigene Unterhaltung zurück",
-		"text": "Nach einem Neustart öffnet jeder Agent, den Orchbee kennt, wieder die Unterhaltung, in der er war, auch wenn mehrere gleiche Agenten in einem Ordner laufen oder das Terminal auf einer anderen Maschine ist. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode und weitere kehren zum ersten Mal zurück."
+		"text": "Nach einem Neustart öffnet jeder Agent, den Orchbee kennt, wieder die Unterhaltung, in der er war, auch wenn mehrere gleiche Agenten in einem Ordner laufen oder das Terminal auf einer anderen Maschine ist. Claude Code und Codex bleiben in dem Konto, mit dem Sie sie gestartet haben. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode und weitere kehren zum ersten Mal zurück."
 	},
 	"views-stay": {
 		"title": "Dateien, Änderungen und Git-Diagramm bleiben, wie Sie sie verlassen haben",

@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "모든 에이전트가 각자의 대화로 복원",
-		"text": "다시 시작한 후 Orchbee가 지원하는 모든 에이전트가 원래 대화를 다시 엽니다. 한 폴더에서 같은 에이전트를 여러 개 실행하거나 터미널이 다른 머신에 있어도 마찬가지입니다. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode 등은 이번에 처음으로 돌아옵니다."
+		"text": "다시 시작한 후 Orchbee가 지원하는 모든 에이전트가 원래 대화를 다시 엽니다. 한 폴더에서 같은 에이전트를 여러 개 실행하거나 터미널이 다른 머신에 있어도 마찬가지입니다. Claude Code와 Codex는 시작할 때의 계정 그대로 돌아옵니다. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode 등은 이번에 처음으로 돌아옵니다."
 	},
 	"views-stay": {
 		"title": "보던 그대로 남는 파일, 변경 내용, Git 그래프",

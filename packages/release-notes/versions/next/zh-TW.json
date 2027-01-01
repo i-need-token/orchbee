@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "每個代理程式重新啟動後都回到自己的對話",
-		"text": "重新啟動後，Orchbee 支援的每個代理程式都會重新開啟原本的對話，同一資料夾裡有好幾個相同的代理程式，或終端機在其他機器上時也一樣。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回來。"
+		"text": "重新啟動後，Orchbee 支援的每個代理程式都會重新開啟原本的對話，同一資料夾裡有好幾個相同的代理程式，或終端機在其他機器上時也一樣。Claude Code 和 Codex 用哪個帳號開的，回來還是哪個帳號。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回來。"
 	},
 	"views-stay": {
 		"title": "檔案、變更和 Git 圖形維持你離開時的樣子",

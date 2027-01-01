@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "Every Agent comes back in its own conversation",
-		"text": "After a restart, every Agent that Orchbee knows reopens the conversation it was in, also when several of the same Agent run in one folder or the terminal is on another machine. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode and others come back for the first time."
+		"text": "After a restart, every Agent that Orchbee knows reopens the conversation it was in, also when several of the same Agent run in one folder or the terminal is on another machine. Claude Code and Codex stay in the account you started them with. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode and others come back for the first time."
 	},
 	"views-stay": {
 		"title": "Files, changes and the Git graph stay as you left them",

@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "每个 Agent 重启后都回到自己的对话",
-		"text": "重启后，Orchbee 支持的每个 Agent 都会重新打开原来的对话，同一文件夹里开了几个相同的 Agent、或者终端在其他机器上时也一样。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回来。"
+		"text": "重启后，Orchbee 支持的每个 Agent 都会重新打开原来的对话，同一文件夹里开了几个相同的 Agent、或者终端在其他机器上时也一样。Claude Code 和 Codex 用哪个账号开的，回来还是哪个账号。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回来。"
 	},
 	"views-stay": {
 		"title": "文件、改动和 Git 图保持你离开时的样子",

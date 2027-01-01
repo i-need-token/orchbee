@@ -25,7 +25,7 @@
 	},
 	"agents-come-back": {
 		"title": "Chaque agent reprend sa propre conversation",
-		"text": "Après un redémarrage, chaque agent qu’Orchbee connaît rouvre la conversation où il était, même si plusieurs agents identiques tournent dans un dossier ou si le terminal est sur une autre machine. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode et d’autres reviennent pour la première fois."
+		"text": "Après un redémarrage, chaque agent qu’Orchbee connaît rouvre la conversation où il était, même si plusieurs agents identiques tournent dans un dossier ou si le terminal est sur une autre machine. Claude Code et Codex restent dans le compte avec lequel vous les avez lancés. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode et d’autres reviennent pour la première fois."
 	},
 	"views-stay": {
 		"title": "Fichiers, modifications et graphe Git restent comme vous les avez laissés",
