@@ -103,7 +103,8 @@ fn panel_intent(command: &QueuedCommand) -> Option<PanelIntent> {
 
 /// A focused terminal its machine stopped for good has no controller, so its Client is not
 /// ReadOnly: the Panel key and the Tab key ask the Server first, which closes a close that ends
-/// nothing unasked. A ReadOnly Client still presents the confirmation and sends nothing.
+/// nothing unasked. A ReadOnly Client still presents the confirmation and sends nothing, unless the
+/// person wants no question, when the Server asks nobody.
 #[test]
 fn a_client_whose_terminal_its_machine_stopped_asks_the_server_and_a_read_only_one_does_not() {
     use super::close_impact::stopped_focus_ui;
@@ -138,11 +139,17 @@ fn a_client_whose_terminal_its_machine_stopped_asks_the_server_and_a_read_only_o
         .unwrap_or(false)
     );
 
-    let (mut ui, mailbox, _, _) = ready_ui_over(&split_snapshot(1), ControllerMode::ReadOnly);
-    ui.idle_close = true;
-    ui.apply_client_action(ClientAction::ClosePanel);
-    assert!(ui.view().panel_close_confirmation().is_some());
-    assert_eq!(first_queued(&mailbox, panel_intent), None);
+    for asks in [true, false] {
+        let (mut ui, mailbox, _, _) = ready_ui_over(&split_snapshot(1), ControllerMode::ReadOnly);
+        ui.idle_close = true;
+        ui.preferences.confirm_close = asks;
+        ui.apply_client_action(ClientAction::ClosePanel);
+        assert_eq!(ui.view().panel_close_confirmation().is_some(), asks);
+        assert_eq!(
+            first_queued(&mailbox, panel_intent),
+            (!asks).then_some(PanelIntent::CloseIfIdle)
+        );
+    }
 }
 
 /// A set of several Tabs asks with one conditional Start of the whole set: its confirmation stays

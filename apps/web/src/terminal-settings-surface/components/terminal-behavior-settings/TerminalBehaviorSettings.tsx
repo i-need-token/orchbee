@@ -39,7 +39,7 @@ interface TerminalBehaviorSettingsProps {
 	readonly webPagesOffered: boolean;
 }
 
-/** Terminal preferences: selection and keys, output, restarts, and launch profiles. */
+/** Terminal preferences: selection and keys, output, closing, restarts, and launch profiles. */
 export function TerminalBehaviorSettings({
 	defaultSettingsControl,
 	interactionController,
@@ -119,6 +119,7 @@ export function TerminalBehaviorSettings({
 					/>
 				</SettingsGroup>
 			)}
+			<ConfirmCloseGroup query={query} userSettings={userSettings} />
 			<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupAfterRestart)}>
 				<RestoreTerminalsRow query={query} userSettings={userSettings} />
 			</SettingsGroup>
@@ -132,6 +133,32 @@ export function TerminalBehaviorSettings({
 interface SettingRowProps {
 	readonly query: string;
 	readonly userSettings: UserSettingsControl;
+}
+
+/** Whether closing a Tab or Panel asks first. An older Session, which always does, shows no row. */
+function ConfirmCloseGroup({ query, userSettings }: SettingRowProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const setting = useSetting(userSettings, 'terminal.confirm_close');
+	if (!setting.supported) return null;
+	return (
+		<SettingsGroup label={intl.formatMessage(terminalSettingsMessages.pageGroupTabsAndPanels)}>
+			<SettingsRow
+				description={intl.formatMessage(terminalSettingsMessages.pageConfirmCloseDescription)}
+				modified={setting.modified}
+				query={query}
+				setting={TERMINAL_SETTING_ENTRIES.confirmClose}
+				status={<SettingFailure message={setting.failureMessage} />}
+				onRestore={setting.readOnly ? undefined : setting.restore}
+			>
+				<Switch
+					aria-label={intl.formatMessage(TERMINAL_SETTING_ENTRIES.confirmClose.label)}
+					checked={setting.value}
+					disabled={setting.readOnly}
+					onCheckedChange={setting.set}
+				/>
+			</SettingsRow>
+		</SettingsGroup>
+	);
 }
 
 /** Whether a restart resumes supported Agents and shows other terminals' recent output again. */

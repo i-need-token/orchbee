@@ -32,6 +32,14 @@ impl LocalTerminalService {
             .unwrap_or(false)
     }
 
+    /// Whether closing Tabs, a Panel or a child terminal asks before it ends what runs there
+    /// (`terminal.confirm_close`). Read before the caller takes any lock.
+    pub(super) fn asks_before_closing(&self) -> bool {
+        self.configuration
+            .with_preferences(|values| values.confirm_close)
+            .unwrap_or(true)
+    }
+
     /// Whether this Session downloads updates by itself (`update.automatic`), read before each
     /// scheduled run, which only checks while it is off, so a change applies to the next one. Before
     /// startup installs configuration it reads as off.

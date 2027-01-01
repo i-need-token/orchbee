@@ -32,16 +32,22 @@ pub(super) type CloseFactsRead<'a> =
     dyn Fn(Vec<ProcessObservationTarget>, Instant) -> Vec<CloseFacts> + 'a;
 
 impl LocalTerminalService {
-    /// Answers a set request. With `leave`, a Start first meets the leave gate of its members'
-    /// pages, under the same Session gate as its admission.
+    /// Answers a set request; an if-idle Start is a confirmed one while the person wants no
+    /// question. With `leave`, a Start first meets the leave gate of its members' pages, under the
+    /// same Session gate as its admission.
     pub(crate) fn execute_tab_set_close(
         self: &Arc<Self>,
-        request: WorkbenchTabSetCloseRequest,
+        mut request: WorkbenchTabSetCloseRequest,
         leave: Option<&mut LeaveGate>,
     ) -> WorkbenchTabSetCloseResult {
         let start = matches!(request.action, Action::Start { .. });
         if start && self.tab_set_maintenance.ensure(self).is_err() {
             return unavailable(&request);
+        }
+        if let Action::Start { condition, .. } = &mut request.action
+            && !self.asks_before_closing()
+        {
+            *condition = TabSetCloseCondition::Confirmed;
         }
         let result = self.start_tab_set_close(
             request,

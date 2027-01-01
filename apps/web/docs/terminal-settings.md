@@ -103,6 +103,13 @@ decided. The group's closing line asks for more Agents in a GitHub issue and ope
 issue page where the host wires an external browser; elsewhere it is text. The
 [Server contract](../../orchbee-server/docs/agent-confirmation.md) owns what is answered.
 
+### Ask before closing preference
+
+The Terminal category's Tabs and Panels group exposes “Ask before closing”, the
+`terminal.confirm_close` key, on by default, only while the Server publishes it. The window asks the
+Server before every close either way, and the
+[Server decides](../../orchbee-server/docs/terminal-tab-close.md#tab-and-panel) whether it asks.
+
 ### Restore after restart preference
 
 The Terminal category's After a restart group exposes “Restore terminals after restart”, the

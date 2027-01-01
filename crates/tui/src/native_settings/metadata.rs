@@ -39,6 +39,8 @@ pub(crate) enum SettingEffect {
     CurrentApplication,
     CurrentTerminalPresentation,
     SubsequentSelection,
+    /// Applies to closes asked for from now on; a question already open still waits for its answer.
+    SubsequentClose,
     FutureNotification,
     NewTerminal,
     NewDefaultLaunch,

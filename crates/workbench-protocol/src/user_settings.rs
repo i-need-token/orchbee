@@ -138,6 +138,9 @@ pub struct UserSettingsValues {
     #[serde(deserialize_with = "color_value")]
     pub custom_background: String,
     pub copy_on_select: bool,
+    /// Whether closing Tabs, a Panel or a child terminal asks before it ends what runs there.
+    #[serde(default = "default_confirm_close")]
+    pub confirm_close: bool,
     /// Whether a restart brings terminals back as they were: the Server records supported Agent
     /// sessions in its checkpoint and resumes them in their Panels, and keeps every other
     /// terminal's recent output beside the checkpoint and shows it again.
@@ -187,6 +190,7 @@ impl Default for UserSettingsValues {
             custom_foreground: "#141414".into(),
             custom_background: "#fcfcfc".into(),
             copy_on_select: false,
+            confirm_close: true,
             restore_terminals: true,
             agent_notification_mode: AgentReminderMode::Never,
             completion_reminder_mode: CompletionReminderMode::Never,
@@ -247,6 +251,9 @@ fn default_light_theme() -> String {
 }
 fn default_dark_theme() -> String {
     "orchbee-dark".into()
+}
+fn default_confirm_close() -> bool {
+    true
 }
 fn default_restore_terminals() -> bool {
     true

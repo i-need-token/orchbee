@@ -211,6 +211,58 @@ fn a_tab_or_panel_closes_unasked_only_on_the_servers_own_evidence() {
     }
 }
 
+/// Nothing here can read the running terminal, so a conditional close of it asks.
+#[test]
+fn with_the_question_off_a_tab_closes_unread_and_a_whole_workspace_still_asks() {
+    let Fixture {
+        service,
+        mut peer,
+        worker_thread,
+        close,
+    } = fixture();
+    let mut settings = orchbee_local_runtime::UserSettingsLoad::default();
+    settings.settings.values.confirm_close = false;
+    service.install_configuration(&settings).unwrap();
+    service.start_close_maintenance().unwrap();
+    let workspace = WorkbenchCommand {
+        request_id: id(3400),
+        action: WorkbenchAction::WorkspaceCloseIfIdle {
+            workspace_id: read_snapshot(&service).navigation.workspaces[0]
+                .workspace_id
+                .clone(),
+            leave_confirmed: false,
+        },
+        ..close.clone()
+    };
+    let peer_thread = thread::spawn(move || {
+        inventory(&mut peer, RUNNING);
+        // The Tab's accepted close goes on as an ordinary one; its first step is parked here.
+        let request = lifecycle(&mut peer);
+        reply(
+            &mut peer,
+            request,
+            TerminalLifecycleOutcome::HostFailure(LifecycleHostFailure::HostRefused),
+        );
+        peer
+    });
+    assert!(rejected(
+        &service.execute_workspace_close(workspace, None).unwrap(),
+        WorkbenchRejectionReason::ConfirmationRequired
+    ));
+    let tab = conditional(&service, &close, 3401, false);
+    assert!(matches!(
+        service
+            .execute_terminal_tab_close(tab, None)
+            .unwrap()
+            .outcome,
+        WorkbenchCommandOutcome::TabCloseAccepted { .. }
+    ));
+    let peer = peer_thread.join().unwrap();
+    service.stop_close_maintenance();
+    drop(peer);
+    let _exit = worker_thread.join().unwrap();
+}
+
 #[test]
 fn a_conditional_close_walks_every_inventory_page_before_it_decides() {
     // One summary per page puts the ended target far beyond any fixed page allowance.

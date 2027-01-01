@@ -78,6 +78,12 @@ export const TERMINAL_SETTING_ENTRIES = {
 		id: 'settings.config-file',
 		label: messages.pageConfigFileLabel,
 	},
+	confirmClose: {
+		aliases: messages.pageConfirmCloseAliases,
+		category: 'terminal',
+		id: 'terminal.confirm-close',
+		label: messages.pageConfirmCloseLabel,
+	},
 	copyOnSelect: {
 		aliases: messages.pageCopyOnSelectAliases,
 		category: 'terminal',

@@ -254,6 +254,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': '终端文字',
 	'terminal.settings.page.groups.selectionAndKeys': '选择与按键',
 	'terminal.settings.page.groups.output': '输出',
+	'terminal.settings.page.groups.tabsAndPanels': '标签页与面板',
 	'terminal.settings.page.groups.launchProfiles': '启动配置',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'新终端运行哪个 Shell，以及你自己的启动配置。',
@@ -279,6 +280,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.language.aliases': '英文, 中文, 界面语言',
 	'terminal.settings.page.language.description':
 		'菜单和提示使用的语言，对这台电脑上的所有会话生效。',
+	'terminal.settings.page.confirmClose.label': '关闭前先询问',
+	'terminal.settings.page.confirmClose.aliases': '确认, 关闭标签页, 关闭面板',
+	'terminal.settings.page.confirmClose.description':
+		'关闭标签页或面板时，如果里面还有程序在运行，先询问你。关掉这项后，只有未保存的更改和整个工作区仍会询问。',
 	'terminal.settings.page.restoreTerminals.label': '重启后恢复终端',
 	'terminal.settings.page.restoreTerminals.description':
 		'恢复支持的 Agent 会话，其他终端再次显示最近的输出。保存在本机，可能包含密钥等敏感信息。',

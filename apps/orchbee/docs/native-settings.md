@@ -20,9 +20,10 @@ unusable, and framed groups under their headings. Every row shows its name, a on
 that is always visible, and its control at the row's end. Themes shows the light list and the dark
 list; the list the current appearance paints is tagged in use, and System follows the canvas. A row
 that only applies in some state, such as custom colors outside Custom or the reminder threshold while
-reminders are off, is hidden until it applies. Terminal's After a restart group holds one switch,
-`terminal.restore_after_restart`, which resumes supported Agents and replays every other terminal's
-kept output. About's unnamed group holds Download updates automatically (`update.automatic`) under the
+reminders are off, is hidden until it applies. Terminal's Tabs and Panels group holds one switch,
+`terminal.confirm_close`, only while the Server publishes its key, and its After a restart group
+another, `terminal.restore_after_restart`, which resumes supported Agents and replays every other
+terminal's kept output. About's unnamed group holds Download updates automatically (`update.automatic`) under the
 Updates row; it shows only while the settings registry marks that key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
 its slice 1 switch, and a search lists it alone. Agents holds the Allow routine confirmations group: a

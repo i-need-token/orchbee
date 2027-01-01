@@ -1671,7 +1671,7 @@ font, padding, opacity, Option, selection-copy, link-opening and blank-row keys,
 `notifications.*`, `keys.*`, and the File Bar's `explorer.*` and `git.*`) and are read from the file
 on that Client's machine.
 `Server` keys describe what the Server does (`appearance.file_bar.position`, the File Bar's side in
-a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `restore_after_restart`, the
+a Workspace it creates, `terminal.new_cwd`, `scrollback_bytes`, `confirm_close`, `restore_after_restart`, the
 launch profiles and default profile, `worktrees.path`, `worktrees.directory`, `worktrees.base`, `worktrees.repositories`, `agents.auto_allow.claude`,
 `agents.auto_allow.codex`, `agents.auto_allow.gemini`, `agents.auto_allow.opencode`,
 `agents.auto_allow.offer`, `agents.plan_limits`, `agents.plan_limits_auto_refresh`,
@@ -1690,6 +1690,7 @@ file on it.
 | -------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Display language, `general.language`                     | Computer   | `config.toml`                                                                                                               |
 | Update channel and automatic updates, `update.*`         | Computer   | `config.toml`                                                                                                               |
+| The question before closing, `terminal.confirm_close`    | Computer   | `config.toml`                                                                                                               |
 | Window placement                                         | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                                 | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | The Session the window last showed                       | Computer   | `internal/state/desktop-session.json`                                                                                       |
@@ -1790,6 +1791,7 @@ every key's purpose, allowed values and default.
 | `terminal.open_links`                                                                       | `"orchbee"`                      | Terminal / Input (web pages)         |
 | `terminal.macos_option_as_alt`                                                              | `"off"`                          | Terminal / Input (Desktop)           |
 | `terminal.scrollback_bytes`                                                                 | `10000000`                       | Terminal / Output                    |
+| `terminal.confirm_close`                                                                    | `true`                           | Terminal / Panels                    |
 | `terminal.restore_after_restart`                                                            | `true`                           | Terminal / Restore                   |
 | `terminal.font_family`, `font_size`                                                         | built-in stack, `13`             | Appearance / Terminal text (Desktop) |
 | `terminal.font_weight`, `font_weight_bold`, `font_ligatures`, `padding`                     | `400`, `700`, `true`, `0`        | file only (Desktop)                  |

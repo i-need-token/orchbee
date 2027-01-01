@@ -253,6 +253,18 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'terminal.confirm_close',
+			type: 'boolean',
+			default: true,
+			scope: 'server',
+			owner: 'device',
+			clients: 'both',
+			effect: 'immediate',
+			category: 'terminal',
+			group: 'panels',
+			page: true,
+		},
+		{
 			path: 'terminal.restore_after_restart',
 			type: 'boolean',
 			default: true,

@@ -596,6 +596,16 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     .page()
     .effect(SettingEffect::NewTerminals),
     key(
+        "terminal.confirm_close",
+        V::Boolean,
+        D::Boolean(true),
+        (C::Terminal, G::Panels),
+        SERVER,
+        "Ask first when closing a Tab or Panel ends something running. Unsaved changes and whole Workspaces ask either way.",
+    )
+    .page()
+    .device(),
+    key(
         "terminal.restore_after_restart",
         V::Boolean,
         D::Boolean(true),

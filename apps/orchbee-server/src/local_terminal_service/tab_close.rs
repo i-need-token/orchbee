@@ -6,10 +6,10 @@ use std::time::{Duration, Instant};
 
 use orchbee_server::CloseContinuationNext;
 use orchbee_workbench_protocol::{
-    WorkbenchCommand, WorkbenchCommandResult, WorkbenchRequestId, WorkbenchTabCloseRead,
-    WorkbenchTabCloseReadResult, WorkbenchTabCloseResume, WorkbenchTabCloseResumeResult,
-    WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadResult, WorkbenchWorkspaceCloseResume,
-    WorkbenchWorkspaceCloseResumeResult,
+    WorkbenchAction, WorkbenchCommand, WorkbenchCommandResult, WorkbenchRequestId,
+    WorkbenchTabCloseRead, WorkbenchTabCloseReadResult, WorkbenchTabCloseResume,
+    WorkbenchTabCloseResumeResult, WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadResult,
+    WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceCloseResumeResult,
 };
 
 use self::held_steps::HeldSteps;
@@ -54,20 +54,19 @@ impl LocalTerminalService {
             .execute_project_dissolve_if_idle(command, &serving)
     }
 
-    /// Runs a Tab, Panel or content Close. With `leave`, it first meets the leave gate of the
-    /// pages it unloads, under the same Session gate as its admission.
+    /// Runs a Tab, Panel or content Close; a conditional one is the ordinary one while the person
+    /// wants no question. With `leave`, it first meets the leave gate of the pages it unloads,
+    /// under the same Session gate as its admission.
     pub(crate) fn execute_terminal_tab_close(
         &self,
         mut command: WorkbenchCommand,
         leave: Option<&mut LeaveGate>,
     ) -> Option<WorkbenchCommandResult> {
-        if matches!(
-            command.action,
-            orchbee_workbench_protocol::WorkbenchAction::TabCloseIfIdle { .. }
-                | orchbee_workbench_protocol::WorkbenchAction::PanelCloseIfIdle { .. }
-                | orchbee_workbench_protocol::WorkbenchAction::ContentCloseIfIdle { .. }
-        ) {
-            return self.execute_close_if_idle(command, leave);
+        if let Some(ordinary) = ordinary_close(&command.action) {
+            if self.asks_before_closing() {
+                return self.execute_close_if_idle(command, leave);
+            }
+            command.action = ordinary;
         }
         let result = {
             let workers = self.workers.lock().ok();
@@ -139,10 +138,7 @@ impl LocalTerminalService {
         mut command: WorkbenchCommand,
         leave: Option<&mut LeaveGate>,
     ) -> Option<WorkbenchCommandResult> {
-        if matches!(
-            command.action,
-            orchbee_workbench_protocol::WorkbenchAction::WorkspaceCloseIfIdle { .. }
-        ) {
+        if matches!(command.action, WorkbenchAction::WorkspaceCloseIfIdle { .. }) {
             return self.execute_close_if_idle(command, leave);
         }
         let result = {
@@ -398,6 +394,48 @@ impl LocalTerminalService {
             token,
         )?;
         Ok(Some(Instant::now()))
+    }
+}
+
+/// The Close a conditional Tab, Panel or content Close is without its condition; `None` for every
+/// other action.
+fn ordinary_close(action: &WorkbenchAction) -> Option<WorkbenchAction> {
+    match action.clone() {
+        WorkbenchAction::TabCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+            leave_confirmed,
+        } => Some(WorkbenchAction::TabClose {
+            terminal_context_id,
+            tab_id,
+            leave_confirmed,
+        }),
+        WorkbenchAction::PanelCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            presentation_id,
+            leave_confirmed,
+        } => Some(WorkbenchAction::PanelClose {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            presentation_id,
+            leave_confirmed,
+        }),
+        WorkbenchAction::ContentCloseIfIdle {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            content_id,
+        } => Some(WorkbenchAction::ContentClose {
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            content_id,
+            leave_confirmed: false,
+        }),
+        _ => None,
     }
 }
 

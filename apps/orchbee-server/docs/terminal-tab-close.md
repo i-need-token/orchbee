@@ -284,7 +284,10 @@ whose Close is already open joins it whichever form opened it; any other
 A conditional request for a Close the Server has given up on, parked resumable, is answered
 `confirmation-required` instead, so only the person's confirmed ordinary Close renews it.
 
-The Server, not a Client, decides whether such a Close asks first. Under the registry → Session
+The Server, not a Client, decides whether such a Close asks first. While `terminal.confirm_close` is
+off it runs a conditional Tab, Panel or content Close as the ordinary one and an `if-idle`
+[Tab set](#tab-set-close) Start as a confirmed one, without reading a terminal; a conditional
+Workspace Close still asks, and unsaved contents still refuse. Otherwise, under the registry → Session
 gates the service captures the exact member runtimes and reserves nothing; a runtime it cannot
 resolve asks. It drops both gates, then one one-second budget covers each runtime's read-only
 lifecycle inspection and the read of every live runtime through the process observer. One

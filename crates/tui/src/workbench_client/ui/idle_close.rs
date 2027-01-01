@@ -8,8 +8,9 @@
 //! of the whole set. The rules are the Server's; see `docs/native-tab-close-sets.md`. A Controlling
 //! Client asks, and so does one whose selected leaf has no terminal it could attach, as when its
 //! machine stopped it or it failed or is held, since no Client controls that leaf. A ReadOnly Client
-//! always presents the confirmation and sends nothing, and so does one whose lost viewer may attach
-//! again, which cannot tell who controls that terminal.
+//! presents the confirmation and sends nothing, and so does one whose lost viewer may attach again,
+//! which cannot tell who controls that terminal. While `terminal.confirm_close` is off the Server
+//! asks nobody, so every Client sends its close there.
 
 use super::{ActionBuildError, WorkbenchClientUi};
 use crate::workbench_client::mailbox::{CloseAdmissionError, MutationAdmissionError};
@@ -29,13 +30,14 @@ impl WorkbenchClientUi {
     /// Asks the Server whether the just-opened confirmation of `target` may close unasked, keeping
     /// it hidden until the answer. A close the Client cannot send presents the confirmation.
     pub(super) fn begin_idle_close(&mut self, target: Target) {
-        let asks = self.state.as_ref().is_some_and(|state| {
-            matches!(
-                state.controller_mode(),
-                Some(ControllerMode::Controlling(_))
-            ) || state.phase_kind() == ClientPhaseKind::SelectedWithoutAttachment
-        });
-        if !self.idle_close || !asks {
+        let server_decides = !self.preferences.confirm_close
+            || self.state.as_ref().is_some_and(|state| {
+                matches!(
+                    state.controller_mode(),
+                    Some(ControllerMode::Controlling(_))
+                ) || state.phase_kind() == ClientPhaseKind::SelectedWithoutAttachment
+            });
+        if !self.idle_close || !server_decides {
             return;
         }
         let Some(deadline) = self.clock.now().checked_add(OPERATION_TOTAL) else {
