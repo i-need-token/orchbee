@@ -42,6 +42,11 @@ fn clocked_fixture() -> (WorkbenchClientUi, PaneRef, Arc<CommandMailbox>, TestCl
 }
 
 fn install_tail(ui: &mut WorkbenchClientUi, key: &PaneRef, mailbox: &Arc<CommandMailbox>) {
+    enter_tail(ui, key, mailbox);
+    serve_tail_window(ui, key, mailbox);
+}
+
+fn enter_tail(ui: &mut WorkbenchClientUi, key: &PaneRef, mailbox: &Arc<CommandMailbox>) {
     assert!(ui.drive_terminal_tails(mailbox));
     let lease = mailbox.try_recv().unwrap().expect("tail entry");
     assert!(matches!(
@@ -60,7 +65,6 @@ fn install_tail(ui: &mut WorkbenchClientUi, key: &PaneRef, mailbox: &Arc<Command
         anchor_status: HistoryAnchorStatus::Valid,
         total_rows: frame.scrollback_rows + u64::from(frame.geometry.rows),
     });
-    serve_tail_window(ui, key, mailbox);
 }
 
 fn serve_tail_window(ui: &mut WorkbenchClientUi, key: &PaneRef, mailbox: &Arc<CommandMailbox>) {
@@ -74,6 +78,16 @@ fn serve_window_for(
     key: &PaneRef,
     mailbox: &Arc<CommandMailbox>,
     frame: &TerminalTextFrame,
+) {
+    serve_window_with(ui, key, mailbox, frame, false);
+}
+
+fn serve_window_with(
+    ui: &mut WorkbenchClientUi,
+    key: &PaneRef,
+    mailbox: &Arc<CommandMailbox>,
+    frame: &TerminalTextFrame,
+    graphics_present: bool,
 ) {
     let target = ui.projections[0].tail.unwrap();
     let core = ui.projections[0].viewport.as_mut().unwrap();
@@ -124,7 +138,7 @@ fn serve_window_for(
         },
         foreground: frame.foreground,
         background: frame.background,
-        graphics_present: false,
+        graphics_present,
         graphics: None,
         rows,
     };
@@ -436,4 +450,37 @@ fn text_moves_down_only_once_the_rows_below_it_stay_blank() {
     clock.advance(Duration::from_millis(100));
     ui.drive_terminal_tails(&mailbox);
     assert_eq!(steps(), [ViewportStep::EnterTail]);
+}
+
+#[test]
+fn an_image_above_the_screen_is_read_once_and_leaves_the_live_grid() {
+    let (mut ui, key, mailbox, clock) = clocked_fixture();
+    // The next frame, and how many steps the pane asks of the terminal once it stands quiet.
+    let draw = |ui: &mut WorkbenchClientUi, pushed: u64| {
+        let mut frame = ui.projections[0].value.frame().unwrap().clone();
+        frame.route.revision += 1;
+        frame.route.sequence = NonZeroU64::new(frame.route.revision).unwrap();
+        frame.scrollback_rows += pushed;
+        ui.projections[0].value.install_frame_for_test(frame);
+        ui.drive_terminal_tails(&mailbox);
+        clock.advance(Duration::from_secs(1));
+        ui.drive_terminal_tails(&mailbox);
+        std::iter::from_fn(|| mailbox.try_recv().unwrap())
+            .map(|lease| mailbox.finish_lease(lease).unwrap())
+            .count()
+    };
+    enter_tail(&mut ui, &key, &mailbox);
+    let frame = ui.projections[0].value.frame().unwrap().clone();
+    serve_window_with(&mut ui, &key, &mailbox, &frame, true);
+    ui.drive_terminal_tails(&mailbox);
+    ui.tick_viewports(&mailbox);
+    ui.apply_viewport_outcome(&mailbox, key.clone(), ViewportOutcome::Recovered);
+    while let Some(lease) = mailbox.try_recv().unwrap() {
+        mailbox.finish_lease(lease).unwrap();
+    }
+    assert!(ui.projections[0].viewport.is_none());
+
+    assert!((0..9).all(|_| draw(&mut ui, 0) == 0));
+    // Other rows stand above the screen now, so they are read.
+    assert_eq!(draw(&mut ui, 1), 1);
 }

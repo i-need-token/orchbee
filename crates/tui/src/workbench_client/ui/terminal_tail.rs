@@ -64,6 +64,18 @@ impl KeyedProjection {
         else {
             return;
         };
+        if window.graphics_present {
+            // Its images are not painted, and the next frame's window would bring them all again.
+            if self.value.frame().is_some_and(|live| {
+                window.route.total_rows
+                    == live
+                        .scrollback_rows
+                        .saturating_add(u64::from(live.geometry.rows))
+            }) {
+                self.tail_trim.hold();
+            }
+            return;
+        }
         if self
             .tail_retained
             .as_ref()

@@ -27,6 +27,8 @@ pub(super) struct Trim {
     rows: u32,
     followed: Option<Followed>,
     waiting: Option<Waiting>,
+    /// Whether the rows above the screen stay out of sight.
+    held: bool,
 }
 
 /// The last live frame followed.
@@ -51,7 +53,12 @@ struct Waiting {
 impl Trim {
     /// The rows trimmed: never one that the last frame followed shows something in.
     pub(super) const fn rows(&self) -> u32 {
-        self.rows
+        if self.held { 0 } else { self.rows }
+    }
+
+    /// Trims nothing until other rows stand above the screen.
+    pub(super) const fn hold(&mut self) {
+        self.held = true;
     }
 
     /// Follows the live `frame` as it stands at `now`, whether or not it changed since.
@@ -92,9 +99,11 @@ impl Trim {
         let Some(previous) = previous.filter(|previous| previous.size == size) else {
             self.rows = blank_rows;
             self.waiting = None;
+            self.held = false;
             return;
         };
         let pushed = previous.scrollback_rows != frame.scrollback_rows;
+        self.held &= !pushed;
         self.rows = if pushed { 0 } else { self.rows.min(blank_rows) };
         self.wait(blank_rows, now, pushed);
     }

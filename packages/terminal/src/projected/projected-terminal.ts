@@ -159,6 +159,7 @@ import {
 	PackedTerminalStore,
 	PackedTerminalTailComposition,
 	PackedTerminalViewport,
+	composeTailGraphics,
 	projectedCellDisplayWidth,
 	type ProjectedTerminalMetadata,
 	type ProjectedTerminalPresentationSnapshot,
@@ -1202,11 +1203,17 @@ export class ProjectedTerminal {
 	#tailPresentationHistoryDemand = false;
 	#tailPresentationRowsBefore = 0;
 	#tailPresentationStartRow = 0n;
-	/** The last exact Host tail window; it owns the retained rows a composition repaints over. */
+	/** The last Host tail window; it owns the retained rows a composition repaints over. */
 	#tailPresentationWindow: PackedTerminalViewport | undefined;
+	#tailPresentationWindowRevision = 0n;
 	#tailPresentationWindowRowsBefore = 0;
-	/** The visible tail: the exact window, or its retained rows above the current live rows. */
-	#tailPresentationStore: PackedTerminalViewport | PackedTerminalTailComposition | undefined;
+	/** The visible tail: the window's rows above the seam, and the current live rows below them. */
+	#tailPresentationStore: PackedTerminalTailComposition | undefined;
+	/**
+	 * The revision of the last live frame that redrew the whole screen. History may hold other rows
+	 * since then, even as many as before: a program can clear it and write everything again.
+	 */
+	#screenRedrawnRevision = 0n;
 	#inputEnabled: boolean;
 	#optionAsAltMode: TerminalOptionAsAltMode;
 	#inputHelper: HTMLDivElement | undefined;
@@ -2251,13 +2258,15 @@ export class ProjectedTerminal {
 			window.detail === 'render' &&
 			liveMetadata !== null &&
 			liveMetadata.generation === window.generation &&
-			(liveMetadata.revision !== window.revision ||
+			(window.revision > liveMetadata.revision ||
+				window.revision < this.#screenRedrawnRevision ||
+				(window.revision < liveMetadata.revision && window.totalRows !== this.#historyTotalRows) ||
 				this.#trailingBlankRowsTrim.rows !== flight.rowsBefore)
 		) {
-			// The Host answers with its current view, so the answer can belong to another frame, or to
-			// another number of trimmed rows. Once it is acknowledged the Host accepts another read: an
-			// answer older than the live frame requests the live revision, and a newer one waits for its
-			// frame, whose commit requests it.
+			// The Host answers with its current view, so the answer can belong to a frame with other rows
+			// in history, or to another number of trimmed rows. Once it is acknowledged the Host accepts
+			// another read: an answer older than the live frame requests the live revision, and a newer
+			// one waits for its frame, whose commit requests it.
 			if (window.revision <= liveMetadata.revision) this.#reconcileTailPresentation();
 			return 'ignored';
 		}
@@ -2296,18 +2305,17 @@ export class ProjectedTerminal {
 			return 'rejected';
 		}
 
-		const visibleMetadata = tailPresentationMetadata(
-			liveMetadata,
-			window.startRow,
-			flight.visibleRowCount,
-		);
-		const viewport = new PackedTerminalViewport(staged, 0, flight.visibleRowCount, visibleMetadata);
 		this.#tailPresentationWindow?.dispose();
-		this.#tailPresentationWindow = viewport;
+		this.#tailPresentationWindow = new PackedTerminalViewport(
+			staged,
+			0,
+			flight.visibleRowCount,
+			tailPresentationMetadata(liveMetadata, window.startRow, flight.visibleRowCount),
+		);
+		this.#tailPresentationWindowRevision = window.revision;
 		this.#tailPresentationWindowRowsBefore = flight.rowsBefore;
-		this.#tailPresentationStore = viewport;
-		this.#tailPresentationStartRow = window.startRow;
-		this.#tailPresentationRowsBefore = flight.rowsBefore;
+		this.#composeTailPresentation(liveMetadata);
+		const visibleMetadata = this.#tailPresentationStore?.metadata ?? liveMetadata;
 		this.#cancelHintSession('stale');
 		this.#reconcileLinksWithContent();
 		this.#syncPreeditPresentation();
@@ -4016,6 +4024,7 @@ export class ProjectedTerminal {
 			this.#historyGeneration = metadata.generation;
 			this.#historyRevision = metadata.revision;
 			this.#historyTotalRows = metadata.scrollbackRows + BigInt(metadata.rows);
+			if (this.#store.lastFrameRedrewScreen) this.#screenRedrawnRevision = metadata.revision;
 			this.#followTrailingBlankRows();
 			if (this.#historyPhase === ProjectedHistoryPhase.followingBottom) {
 				this.#composeTailPresentation(metadata);
@@ -4073,10 +4082,10 @@ export class ProjectedTerminal {
 	}
 
 	/**
-	 * Repaint a live frame inside the committed tail window at once while its retained rows still
-	 * describe the same history: same generation, geometry, theme and scrollback count, and no
-	 * graphics placement crossing the seam. A frame that trims fewer rows takes the last of them, and
-	 * one that trims more waits for its own window. The exact read that follows still replaces it.
+	 * Paint a live frame below the committed tail window's retained rows at once while those still
+	 * describe the same history: same generation, geometry, theme, scrollback count and output epoch.
+	 * A frame that trims fewer rows takes the last of them, and one that trims more waits for its own
+	 * window.
 	 */
 	#composeTailPresentation(live: ProjectedTerminalMetadata): void {
 		const window = this.#tailPresentationWindow;
@@ -4091,11 +4100,21 @@ export class ProjectedTerminal {
 			windowMetadata.rows !== live.rows ||
 			windowMetadata.columns !== live.columns ||
 			windowMetadata.themeRevision !== live.themeRevision ||
+			windowMetadata.outputEpoch !== live.outputEpoch ||
 			windowMetadata.scrollbackRows + BigInt(windowRowsBefore) !== live.scrollbackRows ||
-			rowsBefore === 0 ||
-			window.graphics.placements.some((placement) => placement.row < windowRowsBefore) ||
-			this.#store.graphics.placements.some((placement) => placement.row < 0)
+			rowsBefore === 0
 		) {
+			this.#clearTailPresentation(false, false, true);
+			return;
+		}
+		const graphics = composeTailGraphics(
+			window,
+			windowRowsBefore - rowsBefore,
+			rowsBefore,
+			this.#store,
+			live.cellPixelHeight,
+		);
+		if (graphics === null) {
 			this.#clearTailPresentation(false, false, true);
 			return;
 		}
@@ -4109,7 +4128,8 @@ export class ProjectedTerminal {
 			rowsBefore,
 			this.#store,
 			tailPresentationMetadata(live, this.#tailPresentationStartRow, live.rows),
-			moved || !(previous instanceof PackedTerminalTailComposition) || previous.needsFullRedraw,
+			graphics,
+			moved || (previous?.needsFullRedraw ?? true),
 		);
 	}
 
@@ -4137,11 +4157,14 @@ export class ProjectedTerminal {
 			return;
 		}
 
-		const committedMetadata = this.#tailPresentationWindow?.metadata;
+		// Most live frames change a few rows of the screen, such as an Agent's spinner. The window's
+		// rows of history stand unchanged above them, and another window would bring the same ones. The
+		// Host resolves selection points from the start row of the last window applied, so a frame that
+		// trims another number of rows needs its own.
 		if (
-			committedMetadata?.generation === metadata.generation &&
-			committedMetadata.revision === metadata.revision &&
-			this.#tailPresentationWindowRowsBefore === rowsBefore
+			this.#tailPresentationStore !== undefined &&
+			this.#tailPresentationWindowRowsBefore === rowsBefore &&
+			this.#tailPresentationWindowRevision >= this.#screenRedrawnRevision
 		) {
 			return;
 		}
@@ -4211,6 +4234,7 @@ export class ProjectedTerminal {
 		if (changed) this.#scheduledRenderForceAll = true;
 		this.#tailPresentationWindow?.dispose();
 		this.#tailPresentationWindow = undefined;
+		this.#tailPresentationWindowRevision = 0n;
 		this.#tailPresentationWindowRowsBefore = 0;
 		this.#tailPresentationStore = undefined;
 		this.#tailPresentationRowsBefore = 0;

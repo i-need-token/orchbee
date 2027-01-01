@@ -353,6 +353,7 @@ interface LastCommit {
 	readonly generation: bigint;
 	readonly kind: string;
 	readonly revision: bigint;
+	readonly rowCount: number;
 	readonly sequence: bigint;
 	readonly themeRevision: bigint;
 }
@@ -1004,6 +1005,11 @@ export class PackedTerminalStore {
 		return this.#lastCommit?.kind ?? null;
 	}
 
+	/** Whether the last frame brought every row of the screen, as a snapshot does. */
+	get lastFrameRedrewScreen(): boolean {
+		return this.#lastCommit !== null && this.#lastCommit.rowCount === this.#metadata?.rows;
+	}
+
 	capturePresentationSnapshot(): ProjectedTerminalPresentationSnapshot | null {
 		const metadata = this.#metadata;
 		const grid = this.#grid;
@@ -1250,6 +1256,7 @@ export class PackedTerminalStore {
 			generation: frame.generation,
 			kind: frame.kind,
 			revision: frame.revision,
+			rowCount: frame.rowData.indices.length,
 			sequence: frame.sequence,
 			themeRevision: frame.themeRevision,
 		};
@@ -1321,6 +1328,7 @@ export class PackedTerminalStore {
 			generation: frame.generation,
 			kind: frame.kind,
 			revision: frame.revision,
+			rowCount: frame.rowData.indices.length,
 			sequence: frame.sequence,
 			themeRevision: frame.themeRevision,
 		};
@@ -1437,9 +1445,47 @@ export class PackedTerminalViewport {
 }
 
 /**
- * Agent tail presentation repainted from a live frame without a Host round trip: rows above the
- * seam are the retained rows of the last exact tail window, rows below it are the current live
- * rows. It owns neither source; the exact window and the live store outlive it.
+ * The images of a tail composition, on its rows. Those that end above the seam are the retained
+ * window's; all others are the live frame's, which holds them whole and also places an image that
+ * crosses the seam. `null` where both hold one image id with different pixels.
+ */
+export function composeTailGraphics(
+	retained: PackedTerminalViewport,
+	retainedStart: number,
+	retainedRows: number,
+	live: PackedTerminalStore,
+	cellPixelHeight: number,
+): ProjectedTerminalGraphics | null {
+	const seam = (retainedStart + retainedRows) * cellPixelHeight;
+	const above = retained.graphics.placements.filter(
+		({ destinationHeight, offsetY, row }) =>
+			row * cellPixelHeight + offsetY + destinationHeight <= seam,
+	);
+	if (above.length === 0 && live.graphics.placements.length === 0) return live.graphics;
+	const images = new Map(live.graphics.images);
+	for (const { imageId } of above) {
+		const image = retained.graphics.images.get(imageId);
+		if (image === undefined) return null;
+		if ((images.get(imageId) ?? image).generation !== image.generation) return null;
+		images.set(imageId, image);
+	}
+	return {
+		...live.graphics,
+		images,
+		placements: [
+			...above.map((placement) => ({ ...placement, row: placement.row - retainedStart })),
+			...live.graphics.placements.map((placement) => ({
+				...placement,
+				row: placement.row + retainedRows,
+			})),
+		],
+	};
+}
+
+/**
+ * Agent tail presentation painted from a live frame: rows above the seam are the retained rows of
+ * the last exact tail window, rows below it are the current live rows. It owns neither source; the
+ * exact window and the live store outlive it.
  */
 export class PackedTerminalTailComposition {
 	readonly #graphics: ProjectedTerminalGraphics;
@@ -1456,6 +1502,7 @@ export class PackedTerminalTailComposition {
 		retainedRows: number,
 		live: PackedTerminalStore,
 		metadata: ProjectedTerminalMetadata,
+		graphics: ProjectedTerminalGraphics,
 		fullRedraw: boolean,
 	) {
 		const liveRows = metadata.rows - retainedRows;
@@ -1478,13 +1525,7 @@ export class PackedTerminalTailComposition {
 			...retained.rows.slice(retainedStart, retainedStart + retainedRows),
 			...live.rows.slice(0, liveRows),
 		];
-		this.#graphics = {
-			...live.graphics,
-			placements: live.graphics.placements.map((placement) => ({
-				...placement,
-				row: placement.row + retainedRows,
-			})),
-		};
+		this.#graphics = graphics;
 	}
 
 	get metadata(): ProjectedTerminalMetadata {

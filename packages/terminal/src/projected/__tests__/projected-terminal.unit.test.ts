@@ -11,6 +11,7 @@ import {
 	CursorShape,
 	encodeTerminalRowWindow,
 	encodeTerminalFrame,
+	encodeTerminalGraphics,
 	KeyAction,
 	MouseAction,
 	MouseButton,
@@ -25,6 +26,9 @@ import {
 	type TerminalFrame,
 	type TerminalExited,
 	type TerminalFailed,
+	type TerminalGraphics,
+	type TerminalGraphicsImage,
+	type TerminalGraphicsPlacement,
 } from '@orchbee/terminal-protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +46,9 @@ import {
 	type ProjectedTerminalFrameTelemetry,
 	type ProjectedTerminalLinkAction,
 } from '../projected-terminal';
+
+/** The kind of a terminal frame's extension that holds its images. */
+const kittyGraphicsExtension = 2;
 
 const emptyGraphics = {
 	animationTick: 0n,
@@ -432,6 +439,7 @@ function renderRowWindow(
 	text: readonly string[],
 	options: {
 		readonly generation?: bigint;
+		readonly graphics?: TerminalGraphics;
 		readonly hyperlink?: string;
 		readonly hyperlinkRowIndex?: number;
 		readonly wrapContinuations?: readonly boolean[];
@@ -514,7 +522,7 @@ function renderRowWindow(
 		columns: 2,
 		detail: TerminalRowWindowDetail.render,
 		frame: decodedFrame,
-		graphics: emptyGraphics,
+		graphics: options.graphics ?? emptyGraphics,
 		generation: options.generation ?? 1n,
 		hostEpoch,
 		revision,
@@ -659,6 +667,8 @@ function createContext(): CanvasRenderingContext2D {
 		beginPath: () => {},
 		clearRect: () => {},
 		clip: () => {},
+		createImageData: (width: number, height: number) =>
+			({ data: new Uint8ClampedArray(width * height * 4) }) as ImageData,
 		drawImage: () => {},
 		fillRect: () => {},
 		fillText: () => {},
@@ -677,6 +687,7 @@ function createContext(): CanvasRenderingContext2D {
 				width: 8,
 			}) as TextMetrics,
 		moveTo: () => {},
+		putImageData: () => {},
 		rect: () => {},
 		restore: () => {},
 		save: () => {},
@@ -5153,6 +5164,142 @@ describe('ProjectedTerminal', () => {
 		expect(terminal.metadata?.cursor).toEqual(expect.objectContaining({ row: 1, visible: true }));
 		expect(accessibilityRoot?.attributes.get('data-terminal-visible-row-start')).toBe('5');
 		expect(presentedRows()).toEqual(['w', 'p', '', '']);
+		terminal.dispose();
+	});
+
+	it("keeps an Agent's images whole while blank rows are trimmed, and reads history once until it may be another", async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const reads: Extract<ProjectedTerminalCommand, { readonly kind: 'read-rows' }>[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					if (command.kind === 'read-rows') reads.push(command);
+				},
+			},
+			terminalId,
+			trimTrailingBlankRows: true,
+		});
+		await terminal.open(browser.root);
+		const image = (id: number, generation: bigint, width: number): TerminalGraphicsImage => ({
+			data: new Uint8Array(width),
+			format: 'gray',
+			generation,
+			height: 1,
+			id,
+			width,
+		});
+		const placement = (
+			imageId: number,
+			row: number,
+			rows: number,
+			sourceWidth: number,
+		): TerminalGraphicsPlacement => ({
+			column: 0,
+			destinationHeight: rows * 18,
+			destinationWidth: 9,
+			imageId,
+			internalId: false,
+			offsetX: 0,
+			offsetY: 0,
+			placementId: 1,
+			row,
+			sourceHeight: 1,
+			sourceWidth,
+			sourceX: 0,
+			sourceY: 0,
+			z: 0,
+		});
+		/** The screen shows image 2, and the end of image 1, which starts in history. */
+		const draw = (revision: bigint, text: string, rows = [0]) => {
+			const graphics = encodeTerminalGraphics({
+				animationTick: 0n,
+				images: [image(1, 1n, 8), image(2, 1n, 8)],
+				kind: TerminalGraphicsUpdateKind.snapshot,
+				placements: [placement(1, -1, 2, 8), placement(2, 0, 1, 8)],
+				resourceRevision: 1n,
+			});
+			if (!graphics.ok) throw new Error(graphics.detail);
+			terminal.applyFrame(
+				terminalFrame(
+					revision === 1n ? 'snapshot' : 'delta',
+					revision,
+					revision,
+					[text, '>', '', ''],
+					revision === 1n ? null : revision - 1n,
+					rows,
+					4n,
+					interaction,
+					{ column: 0, row: 1 },
+					1n,
+					2,
+					ActiveScreen.primary,
+					0n,
+					{ rows: 4 },
+					revision === 1n
+						? [
+								{
+									data: new Uint8Array(graphics.value),
+									kind: kittyGraphicsExtension,
+									required: false,
+								},
+							]
+						: [],
+				),
+			);
+		};
+		const shown = () => {
+			browser.flushFrames();
+			const snapshot = terminal.capturePresentationSnapshot();
+			return {
+				images: snapshot?.graphics.placements.map(({ imageId, row }) => ({
+					imageId,
+					row,
+					width: snapshot.graphics.images.get(imageId)?.width,
+				})),
+				text: snapshot?.rows.map((row) => row.grapheme(0)),
+			};
+		};
+		// The window's images are smaller copies; image 3 is in history alone.
+		const images = [
+			{ imageId: 3, row: 0, width: 4 },
+			{ imageId: 1, row: 1, width: 8 },
+			{ imageId: 2, row: 2, width: 8 },
+		];
+
+		draw(1n, 'x', [0, 1, 2, 3]);
+		const read = reads.at(-1);
+		if (read === undefined) throw new Error('No tail was requested');
+		draw(2n, 'y');
+		expect(
+			terminal.applyRows(
+				renderRowWindow(BigInt(read.payload.requestSequence), 1n, 2n, 8n, ['c', 'd', 'x', '>'], {
+					graphics: {
+						animationTick: 0n,
+						images: [image(1, 9n, 4), image(2, 9n, 4), image(3, 9n, 4)],
+						kind: TerminalGraphicsUpdateKind.snapshot,
+						placements: [placement(3, 0, 1, 4), placement(1, 1, 2, 4), placement(2, 2, 1, 4)],
+						resourceRevision: 1n,
+					},
+				}),
+			),
+		).toBe('committed');
+		expect(shown()).toEqual({ images, text: ['c', 'd', 'y', '>'] });
+
+		draw(3n, 'z');
+		expect(shown()).toEqual({ images, text: ['c', 'd', 'z', '>'] });
+		expect(reads).toHaveLength(1);
+
+		// A program that redraws everything may have written history again, in as many rows.
+		draw(4n, 'w', [0, 1, 2, 3]);
+		expect(shown()).toEqual({ images, text: ['c', 'd', 'w', '>'] });
+		expect(reads).toHaveLength(2);
 		terminal.dispose();
 	});
 

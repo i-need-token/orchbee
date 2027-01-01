@@ -62,26 +62,26 @@ does not create a new shared viewport or claim that clipped alternate-screen his
 
 ## Automatic Agent tail presentation
 
-The common trim preference may borrow this same core for a live-input tail window.
-Eligibility requires an exact current Agent observation, a primary screen without application mouse
-tracking, an unclipped local live grid, available retained rows, and a proved empty suffix. Prompt markers, cursor rows,
-styled backgrounds/underlines and graphics prevent trimming. How much of the suffix is trimmed
-follows [the GUI's rule](../../../packages/terminal/README.md#agent-tail-row-presentation), so an
-input area that an Agent draws again and again at other heights does not move the text above it
-each time. A returned window must match the live
-attachment, epoch, generation, revision, geometry and expected row start before it is the exact
-tail window. Its rows above the seam are retained once acknowledged: a newer live frame with the
-same attachment, epoch, generation, geometry, default colors and retained-row count paints at once
-as the last of those retained rows, as many as are trimmed now, above the new live rows, while the
-exact read for its revision proceeds and replaces them when acknowledged. Any other change, such as
-rows pushed into retained history, paints the exact live grid until a window for the rows trimmed by
-then is acknowledged. Pending or failed
-reads with no admissible retained rows keep the exact live grid; unchanged failed targets do not
-retry. Automatic entry keeps projection demand `Active`: in-place text, selection, color and
-animation changes must continue delivering live frames while the retained-row lease exists. Copy,
-link and selection admission still require the exact acknowledged window, so they wait for it
-after a frame change; the painted rows, cursor, find matches and scrollbar use the composition's
-unchanged start row.
+The common trim preference may borrow this same core for a live-input tail window. Eligibility
+requires an exact current Agent observation, a primary screen without application mouse tracking, an
+unclipped local live grid, available retained rows, and a proved empty suffix. Prompt markers,
+cursor rows, styled backgrounds/underlines and graphics prevent trimming. How much of the suffix is
+trimmed follows [the GUI's rule](../../../packages/terminal/README.md#agent-tail-row-presentation),
+so an input area that an Agent draws again and again at other heights does not move the text above
+it each time. A returned window must match the live attachment, epoch, generation, revision,
+geometry and expected row start before it is the exact tail window. Its rows above the seam are
+retained once acknowledged: a newer live frame with the same attachment, epoch, generation,
+geometry, default colors and retained-row count paints at once as the last of those retained rows,
+as many as are trimmed now, above the new live rows, while the exact read for its revision proceeds
+and replaces them when acknowledged. Any other change, such as rows pushed into retained history,
+paints the exact live grid until a window for the rows trimmed by then is acknowledged. A window
+with an image is not presented, and nothing is trimmed until other rows stand above the screen, so
+that no frame reads the image again. Pending or failed reads with no admissible retained rows keep
+the exact live grid; unchanged failed targets do not retry. Automatic entry keeps projection demand
+`Active`: in-place text, selection, color and animation changes must continue delivering live frames
+while the retained-row lease exists. Copy, link and selection admission still require the exact
+acknowledged window, so they wait for it after a frame change; the painted rows, cursor, find
+matches and scrollbar use the composition's unchanged start row.
 
 Automatic tail owns a retained-row lease but does not consume ordinary terminal keys or display
 manual-history chrome. Explicit scrolling, copy mode or admitted selection transfers the core to
