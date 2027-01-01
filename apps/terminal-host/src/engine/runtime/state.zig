@@ -13,6 +13,7 @@ const terminal_projection = @import("../projection/root.zig");
 const terminal_runtime_containment = @import("../runtime_containment.zig");
 const terminal_runtime_startup = @import("../runtime_startup.zig");
 const terminal_stream = @import("../terminal_stream.zig");
+const EnterTimes = @import("../enter_times.zig").EnterTimes;
 const program_resume = @import("../program_resume.zig");
 const program_sequences = @import("../program_sequences.zig");
 const contracts = @import("contracts.zig");
@@ -202,6 +203,8 @@ pub const State = struct {
     // input_mutex protects this count of published client inputs other than
     // focus reports; the prompt gate compares it with its anchor.
     typed_input_sequence: u64 = 0,
+    /// When Enter was pressed; `input_mutex` guards it.
+    enter_times: EnterTimes = .{},
     // input_mutex protects this record of where a person last acted and where
     // the last screen-gated key was typed; the screen gate reads it.
     screen_gate_input: @import("screen_gate.zig").InputRecord = .{},

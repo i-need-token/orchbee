@@ -31,9 +31,8 @@ writes into no Agent's configuration.
 keep its entries, but nothing its adapter sends reaches Orchbee:
 
 - [Agent session resume](../../apps/orchbee-server/docs/agent-session-resume.md#process-source)
-  keeps only its process sources, Claude Code's own run table and a conversation id on the Agent's
-  own command line, so an Agent whose session only its hook named comes back as a plain shell after
-  a restart.
+  keeps only its process sources: what the Agent tells its terminal, leaves in its own files and has
+  on its command line.
 - Agent rows, needs-attention and turn results come from screen detection alone, as they do for
   everyone who never enabled an integration.
 

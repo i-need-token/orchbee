@@ -4,8 +4,14 @@
 //! its columns after its first row, as MiniMax Code's did. Its rows are of 2030, later than any file
 //! written here, but for that of `/work/past`. `tests/opencode.db` is one with the columns read here
 //! of the table OpenCode 1.19 and Kilo 7.11 keep, and rows of the same time.
-use super::{Place, of};
-use crate::{Agent, RunAnchor, sessions::tests::Home};
+//! `tests/messages.db` and `tests/minimax-turns.sqlite` are ones with such columns of the tables
+//! OpenCode 1.19 and 2.2, Devin CLI 3000.11 and MiniMax Code 0.9 keep messages and turns in, Mastracode
+//! its threads and Cline's hub its events.
+use super::{Place, marks::data, messages_of, minimax_turn, of, opens};
+use crate::{
+    Agent, RunAnchor,
+    sessions::{sent::Message, tests::Home},
+};
 use std::{
     fs::{self, File},
     path::Path,
@@ -108,6 +114,127 @@ fn an_opencode_or_kilo_run_holds_only_a_session_of_the_interface() {
         assert_eq!(held("/work/one"), ["ses_held"]);
         assert_eq!(held("/work/two"), ["ses_continued"]);
     }
+}
+
+/// Beside those a person sent in the interface stand the answers, the ones copied into a session made
+/// from another, a subagent's, a helper's and one of `opencode run`.
+#[test]
+fn the_messages_of_an_opencode_are_those_a_person_sent_by_the_time_of_enter() {
+    let home = Home::new();
+    let folder = home.path.join(".local").join("share").join("opencode");
+    fs::create_dir_all(&folder).unwrap();
+    let database = include_bytes!("tests/messages.db");
+    fs::write(folder.join("opencode.db"), database).unwrap();
+    let sent = |since: u64| {
+        let mut messages = messages_of(Agent::OpenCode).unwrap()(&home.path, STARTED + since);
+        messages.sort_unstable();
+        let told = messages.into_iter().map(|message| {
+            let directory = message.directory.unwrap();
+            (message.at - STARTED, message.session, directory)
+        });
+        told.collect::<Vec<_>>()
+    };
+    let expected = [
+        (1_000, "ses_one", "/work"),
+        (6_000, "ses_fork", "/work"),
+        (7_000, "ses_two", "/other"),
+        (9_000, "ses_two", "/other"),
+    ]
+    .map(|(at, session, directory)| (at, session.to_owned(), directory.to_owned()));
+    assert_eq!(sent(0), expected);
+    assert!(sent(6_500).ends_with(&expected[2..]));
+}
+
+/// Beside them stand the answers, what the program itself wrote and a helper's session.
+#[test]
+fn the_messages_of_a_devin_are_those_marked_as_typed() {
+    let home = Home::new();
+    let folder = data(&home.path, "devin", ".local/share/devin").join("cli");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("sessions.db"),
+        include_bytes!("tests/messages.db"),
+    )
+    .unwrap();
+    let mut messages = messages_of(Agent::Devin).unwrap()(&home.path, STARTED);
+    messages.sort_unstable();
+    let told = |message: &Message| (message.at - STARTED, message.session.clone());
+    let typed = [1_016, 3_016].map(|at| (at, "calm-river".to_owned()));
+    assert_eq!(messages.iter().map(told).collect::<Vec<_>>(), typed);
+}
+
+/// What tools gave is sent the same way.
+#[test]
+fn the_messages_of_a_letta_are_the_requests_that_hold_one() {
+    let home = Home::new();
+    let logs = home.path.join(".letta").join("logs").join("debug");
+    let folder = logs.join("agent-1");
+    fs::create_dir_all(&folder).unwrap();
+    let request = |second: u64, conversation: &str, holds: &str| {
+        format!(
+            "2030-03-17T17:46:{}.050Z [send-message-stream] request_start conversation_id={conversation} \
+             agent_id=agent-1 messages={holds} otid=1f2d stream_tokens=true\n",
+            40 + second
+        )
+    };
+    let noted = [
+        "2030-03-17T17:46:40.000Z [conversations] retrieve(conv-2) [syncConversationModel]\n"
+            .into(),
+        request(1, "default", "message:parts:2"),
+        request(2, "default", "approval:1"),
+        request(3, "conv-2", "message:str:9"),
+    ];
+    fs::write(folder.join("1900000000000-a1.log"), noted.concat()).unwrap();
+    let messages = messages_of(Agent::Letta).unwrap()(&home.path, LONG_AGO);
+    let told = |message: &Message| (message.at - STARTED, message.session.clone());
+    let typed = [(1_050, "default:agent-1"), (3_050, "conv-2")];
+    assert_eq!(
+        messages.iter().map(told).collect::<Vec<_>>(),
+        typed.map(|(at, session)| (at, session.to_owned()))
+    );
+}
+
+#[test]
+fn a_mimo_code_is_not_started_with_a_session_its_database_was_read_without() {
+    let home = Home::new();
+    let opens = |session| opens(&home.path, Agent::Mimo, session);
+    assert!(opens("ses_gone"), "no database could be read");
+    let folder = home.path.join(".local").join("share").join("mimocode");
+    fs::create_dir_all(&folder).unwrap();
+    let database = include_bytes!("tests/messages.db");
+    fs::write(folder.join("mimocode.db"), database).unwrap();
+    assert!(!opens("ses_gone") && opens("ses_one"));
+}
+
+/// The release that wrote the other thread would take the words of a resume for a prompt and run every
+/// tool for it unasked.
+#[test]
+fn a_mastracode_is_started_only_with_a_thread_that_its_command_opens() {
+    let home = Home::new();
+    let opens = |thread| opens(&home.path, Agent::Mastracode, thread);
+    let elsewhere = match std::env::consts::OS {
+        "macos" => "Library/Application Support/mastracode",
+        _ => ".local/share/mastracode",
+    };
+    let folder = data(&home.path, "mastracode", elsewhere);
+    fs::create_dir_all(&folder).unwrap();
+    assert!(!opens("thread-new"), "no database could be read");
+    let database = include_bytes!("tests/messages.db");
+    fs::write(folder.join("mastra.db"), database).unwrap();
+    assert!(opens("thread-new") && !opens("thread-old") && !opens("thread-gone"));
+}
+
+#[test]
+fn a_minimax_code_process_holds_the_session_of_its_last_turn() {
+    let home = Home::new();
+    let folder = home.path.join(".minimax").join("v2").join("sqlite");
+    fs::create_dir_all(&folder).unwrap();
+    let database = include_bytes!("tests/minimax-turns.sqlite");
+    fs::write(folder.join("runtime-state.sqlite"), database).unwrap();
+    let held = |pid, started| minimax_turn(&home.path, &[process(pid, started)]);
+    assert_eq!(held(41, STARTED).as_deref(), Some("mvs_second"));
+    assert_eq!(held(42, STARTED).as_deref(), Some("mvs_other"));
+    assert_eq!(held(41, STARTED + MINUTE), None, "one before had its id");
 }
 
 /// A Gemini that starts adds a summary to the directory's session before, whose file is then as new.

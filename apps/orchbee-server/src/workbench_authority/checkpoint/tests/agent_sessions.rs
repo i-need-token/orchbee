@@ -82,8 +82,8 @@ fn checkpoint_requires_strict_agent_session_rows() {
 }
 
 /// Each provider admits only its own id grammar, and every admitted id is inert in cmd and
-/// PowerShell: ASCII letters, digits, `_` and `-` (plus Letta's stored `default:`), never a leading
-/// `-`.
+/// PowerShell: ASCII letters, digits, `_` and `-` (plus the `:` of Letta's stored default and of
+/// OpenClaw's, and the `.` of Reasonix's), never a leading `-`.
 #[test]
 fn each_provider_admits_only_its_own_inert_id_grammar() {
     use AgentResumeProvider as P;
@@ -109,12 +109,17 @@ fn each_provider_admits_only_its_own_inert_id_grammar() {
         P::Gemini,
         P::GitHubCopilot,
         P::QwenCode,
+        P::Mastracode,
+        P::Muse,
+        P::CodeBuddy,
+        P::CommandCode,
+        P::PrimeAgent,
     ]
     .into_iter()
     .map(|provider| (provider, uuid_rows.to_vec(), uuid_faults.clone()))
     .collect();
     let opencode = "ses_0123456789abCdEfGhIjKlMnOp";
-    for provider in [P::OpenCode, P::Kilo, P::Mimo] {
+    for provider in [P::OpenCode, P::Kilo, P::Mimo, P::DevEco] {
         table.push((
             provider,
             vec![opencode.to_owned()],
@@ -144,11 +149,15 @@ fn each_provider_admits_only_its_own_inert_id_grammar() {
         vec![
             format!("conv-{CLAUDE}"),
             format!("local-conv-{CLAUDE}"),
+            "local-conv-3".to_owned(),
             format!("default:agent-{CLAUDE}"),
             format!("default:agent-local-{CLAUDE}"),
         ],
         vec![
             CLAUDE.to_owned(),
+            "conv-3".to_owned(),
+            "local-conv-".to_owned(),
+            "local-conv-1234567890".to_owned(),
             format!("Conv-{CLAUDE}"),
             format!("conversation-{CLAUDE}"),
             format!("agent-{CLAUDE}"),
@@ -231,6 +240,84 @@ fn each_provider_admits_only_its_own_inert_id_grammar() {
             CLAUDE.to_owned(),
         ],
     ));
+    let texts = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    for provider in [P::AtomCode, P::Snow] {
+        table.push((provider, uuid_rows[..2].to_vec(), vec![OTHER.to_owned()]));
+    }
+    table.push((
+        P::Amp,
+        vec![format!("T-{CLAUDE}")],
+        vec![
+            CLAUDE.to_owned(),
+            format!("t-{CLAUDE}"),
+            format!("T-T-{CLAUDE}"),
+        ],
+    ));
+    table.push((
+        P::Kiro,
+        vec![CLAUDE.to_owned(), format!("sess_{CLAUDE}")],
+        vec![format!("ses_{CLAUDE}"), format!("sess_sess_{CLAUDE}")],
+    ));
+    table.push((
+        P::Maki,
+        texts(&["1EGKhFdhdaHqzkS3rwq7hv", "1EGKhFdhdaHqzkS3rwq7h"]),
+        texts(&[
+            "1EGKhFdhdaHqzkS3rwq7",
+            "1EGKhFdhdaHqzkS3rwq7hvx",
+            "0EGKhFdhdaHqzkS3rwq7hv",
+            "1EGKhFdhdaHqzkS3rwq7h_",
+        ]),
+    ));
+    table.push((
+        P::Mothx,
+        texts(&["336e451f0af513a1"]),
+        texts(&["336e451f0af513a", "336E451F0AF513A1", "336e451f0af513a1a"]),
+    ));
+    table.push((
+        P::Reasonix,
+        texts(&[
+            "20270101-133512.384895200-test-model",
+            "20270101-133512.384895200-a.b_c",
+        ]),
+        texts(&[
+            "20270101-133512.384895200",
+            "20270101-133512.384895200-",
+            "20270101_133512.384895200-a",
+            "20270101-133512.38489520-a",
+            "20270101-133512.384895200-a/b",
+        ]),
+    ));
+    table.push((
+        P::Jcode,
+        texts(&["session_brave-otter_1798811900000_0a1b2c"]),
+        texts(&[
+            "session_1798811900000_0a1b2c",
+            "session_brave_otter_1798811900000_0a1b2c",
+            "session_brave-otter_17988119_0a1b2c",
+            "session_brave-otter_1798811900000_0A1B2C",
+        ]),
+    ));
+    table.push((
+        P::OpenClaw,
+        texts(&["agent:main:main", "agent:main:tui-0a1b:sub_1"]),
+        texts(&[
+            "main",
+            "agent:main",
+            "agent::main",
+            "agent:main:a b",
+            "Agent:main:main",
+        ]),
+    ));
+    table.push((
+        P::Doubao,
+        texts(&["38435614832645122"]),
+        texts(&[
+            "038435614832645122",
+            "+38435614832645122",
+            "99999999999999999999",
+            "3843561g",
+        ]),
+    ));
     assert_eq!(table.len(), P::ALL.len());
     for (provider, accepted, rejected) in table {
         for id in &accepted {
@@ -238,12 +325,14 @@ fn each_provider_admits_only_its_own_inert_id_grammar() {
                 RetainedAgentSession::new(provider, id).is_some(),
                 "{provider:?} rejects {id}"
             );
+            let marks: &[u8] = match provider {
+                P::Letta | P::OpenClaw => b"_-:",
+                P::Reasonix => b"_-.",
+                _ => b"_-",
+            };
             assert!(
                 !id.starts_with('-')
-                    && id
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-                    || provider == P::Letta && id.starts_with("default:agent-"),
+                    && (id.bytes()).all(|b| b.is_ascii_alphanumeric() || marks.contains(&b)),
                 "{provider:?} admits a token that is not inert: {id}"
             );
             let middle = id.len() / 2;

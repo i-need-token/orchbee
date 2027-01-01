@@ -1,71 +1,182 @@
 //! Reads what a run's own files say about the session it holds, for who opens it again later: its
 //! Agent's run table, a record one of the run's processes keeps that names its process id or the
-//! conversation file it holds open, else, for an Agent that keeps neither, its session store, where
-//! only the one session in the run's directory written since the run has been alone there counts.
-//! Where there is none, the one the run was last known in stands; of several, the run may have gone
-//! on to another, so none counts. Every read is bounded and every parse strict; anything missing,
-//! unreadable, oversized or malformed is no session, never an error. The caller decides what one is
-//! worth, and whether its id is one its Agent takes.
+//! conversation file it holds open, or what it notes of itself in its Agent's log. Where an Agent
+//! keeps none of these but dates the messages of its sessions, the session is the one that holds
+//! what was [sent](sent) from the run's terminal last, and where nothing was sent since, the one it
+//! was told in. What is left is its session store, where only the one session in the run's directory
+//! written since the run has been alone there counts; where there is none, the one the run was last
+//! known in stands, and of several, the run may have gone on to another, so none counts.
+//!
+//! Every read is bounded and every parse strict; anything missing, unreadable, oversized or malformed
+//! is no session, never an error. The caller decides what one is worth, and whether its id is one its
+//! Agent takes.
 
-use crate::{RunAnchor, RunProbe, run::identity, times::unix_milliseconds};
+use crate::{
+    Agent, RunAnchor, RunProbe,
+    codex::{self, Shown},
+    files::system_milliseconds,
+    run::identity,
+    times::unix_milliseconds,
+};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::{path::Path, time::SystemTime};
 
 mod run_tables;
+mod sent;
 mod session_stores;
 #[cfg(test)]
 mod tests;
 
+pub use sent::Entered;
+use sent::Runner;
 use session_stores::Place;
-pub use session_stores::qoder_program;
+pub use session_stores::{opens, qoder_program};
 
 /// Where a session is named, which orders it against the run's command line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SessionSource {
     /// The Agent's run table: a record one of the run's own processes keeps under its exact process
-    /// id, naming the conversation it holds now.
+    /// id, telling the conversation it holds now.
     RunTable,
+    /// What the run was sent: the session that holds the last message Enter sent from its terminal;
+    /// where nothing was sent since, the one it was told in.
+    Message,
     /// The Agent's session store: the one session it holds for the run's directory, written since
     /// the run has been the only one of that Agent there; where there is none, the one the run was
     /// known in.
     SessionStore,
 }
 
-/// What the caller saw of a run over time, where the Agent's store tells its sessions apart only by
-/// directory and time.
+/// What the caller saw of a run over time, where the Agent's store names no run in its sessions.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Seen {
     /// The session the run was in when it was asked last.
-    pub known: Option<String>,
+    pub known: Option<Known>,
     /// When another run of the Agent last left the run's directory, in Unix milliseconds.
     pub neighbour_left: Option<u64>,
+    /// When Enter was pressed in the run's terminal.
+    pub entered: Entered,
+    /// Whether the run's command line may have given it a first message.
+    pub prompted: bool,
 }
 
-/// The session the files of the home folder `home` name as the one `probe`'s run holds: its run
-/// table's, else its session store's sole one while the run's directory is its own, else, where the
-/// store tells none, the one it was `seen` in.
+/// A session a run was found in.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Known {
+    pub session: String,
+    /// Whether only its Agent's session store told it, by directory and time.
+    pub stored: bool,
+}
+
+/// The session the files of the home folder `home` name as the one each of `runs` holds: its run
+/// table's, else the one the last message it was sent stands in, else its session store's sole one
+/// while the run's directory is its own, else, where the store tells none, the one it was seen in.
+/// `runs` are all there are on this computer, so that runs of one Agent in one directory can be told
+/// apart.
 #[must_use]
-pub fn session(home: &Path, probe: &RunProbe, seen: &Seen) -> Option<(SessionSource, String)> {
-    if let Some(id) = run_tables::read(home, probe) {
-        return Some((SessionSource::RunTable, id));
+pub fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource, String)>> {
+    let held: Vec<Shown> = runs
+        .iter()
+        .map(|(probe, seen)| match probe.agent {
+            Agent::Codex => {
+                let known = seen.known.as_ref().map(|known| known.session.as_str());
+                codex::shown(home, probe, known)
+            }
+            _ => run_tables::read(home, probe).map_or(Shown::Unknown, Shown::Thread),
+        })
+        .collect();
+    let told = told(home, runs, &held);
+    (runs.iter().zip(held).zip(told))
+        .map(|(((probe, seen), held), told)| match held {
+            Shown::Thread(id) => Some((SessionSource::RunTable, id)),
+            Shown::Empty => None,
+            Shown::Unknown => told
+                .map(|id| (SessionSource::Message, id))
+                .or_else(|| stored(home, probe, seen)),
+        })
+        .collect()
+}
+
+/// The session each of `runs` was last sent a message in, where its Agent's store dates those: all
+/// runs of one Agent are told apart together. `held` is what their own files name.
+fn told(home: &Path, runs: &[(RunProbe, Seen)], held: &[Shown]) -> Vec<Option<String>> {
+    let mut told = vec![None; runs.len()];
+    let now = system_milliseconds(Ok(SystemTime::now())).unwrap_or(0);
+    for agent in Agent::ALL {
+        let Some(messages) = session_stores::messages_of(agent) else {
+            continue;
+        };
+        let own =
+            (runs.iter().zip(held).enumerate()).filter(|(_, ((probe, _), _))| probe.agent == agent);
+        if (own.clone()).all(|(_, (_, held))| !matches!(held, Shown::Unknown)) {
+            continue;
+        }
+        let (places, members): (Vec<usize>, Vec<Runner<'_>>) = own
+            .filter_map(|(index, ((probe, seen), held))| {
+                let known = match held {
+                    Shown::Thread(id) => Some(id.as_str()),
+                    _ => seen.known.as_ref().map(|known| known.session.as_str()),
+                };
+                let runner = Runner {
+                    started: unix_milliseconds(probe.anchor.created)?,
+                    directory: probe.directory.as_deref(),
+                    known,
+                    prompted: seen.prompted,
+                    entered: &seen.entered,
+                };
+                Some((index, runner))
+            })
+            .unzip();
+        let Some(since) = members.iter().filter_map(|run| run.since(now)).min() else {
+            continue;
+        };
+        let sent = sent::told(&members, messages(home, since));
+        for (index, session) in places.into_iter().zip(sent) {
+            told[index] = session;
+        }
     }
-    let store = session_stores::of(probe.agent)?;
+    told
+}
+
+/// What is known of a run that no message tells of.
+fn stored(home: &Path, probe: &RunProbe, seen: &Seen) -> Option<(SessionSource, String)> {
+    let messages = session_stores::messages_of(probe.agent);
+    let store = session_stores::of(probe.agent);
+    if store.is_none() && messages.is_none() {
+        return None;
+    }
     let started = unix_milliseconds(probe.anchor.created)?;
-    let stored = (probe.directory.as_deref())
-        .filter(|_| !probe.shared_directory)
-        .map_or_else(Vec::new, |directory| {
-            let place = Place {
-                directory,
-                started,
-                neighbour_left: seen.neighbour_left,
-                processes: &probe.processes,
-                others: &probe.others,
-            };
-            store(home, &place)
-        });
+    let known = seen.known.as_ref();
+    // What was told by more than the directory and the time stands until as much tells another.
+    let told = known.filter(|known| !known.stored);
+    let stands = |known: &Known| Some((SessionSource::Message, known.session.clone()));
+    let entered = || seen.entered.times.iter().any(|time| *time >= started);
+    if let Some(known) = told.filter(|_| messages.is_some() && entered()) {
+        return stands(known);
+    }
+    let directory = (probe.directory.as_deref()).filter(|_| !probe.shared_directory);
+    let stored = directory.map_or_else(Vec::new, |directory| {
+        let place = Place {
+            directory,
+            started,
+            neighbour_left: seen.neighbour_left,
+            processes: &probe.processes,
+            others: &probe.others,
+        };
+        match (store, messages) {
+            (Some(store), _) => store(home, &place),
+            (None, Some(messages)) => session_stores::written(messages(home, started), &place),
+            (None, None) => Vec::new(),
+        }
+    });
+    if let Some(known) = told
+        && (stored.is_empty() || stored.contains(&known.session))
+    {
+        return stands(known);
+    }
     let id = if stored.is_empty() {
-        seen.known.clone()
+        known.map(|known| known.session.clone())
     } else {
         sole(stored)
     };

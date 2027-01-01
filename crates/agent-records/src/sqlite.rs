@@ -54,6 +54,14 @@ pub struct Table {
     columns: Vec<String>,
 }
 
+/// Which rows of a table are given, whether the last one first, and up to how many bytes one is whole.
+struct Walk<'a> {
+    table: &'a Table,
+    from: i64,
+    back: bool,
+    whole: usize,
+}
+
 /// One row: its number, which stays with it, and its columns.
 pub struct Row<'a> {
     pub number: i64,
@@ -65,6 +73,7 @@ pub struct Row<'a> {
 enum Value<'a> {
     Integer(i64),
     Text(&'a [u8]),
+    Blob(&'a [u8]),
     Other,
 }
 
@@ -72,6 +81,14 @@ impl Row<'_> {
     pub fn text(&self, column: &str) -> Option<&str> {
         match self.value(column)? {
             Value::Text(bytes) => std::str::from_utf8(bytes).ok(),
+            _ => None,
+        }
+    }
+
+    /// The bytes of a text or a blob.
+    pub fn bytes(&self, column: &str) -> Option<&[u8]> {
+        match self.value(column)? {
+            Value::Text(bytes) | Value::Blob(bytes) => Some(bytes),
             _ => None,
         }
     }
@@ -195,14 +212,41 @@ impl Database {
         from: i64,
         mut each: impl FnMut(&Row<'_>) -> bool,
     ) -> io::Result<()> {
-        self.walk(table, table.root, from, 0, &mut each).map(drop)
+        let walk = Walk {
+            table,
+            from,
+            back: false,
+            whole: usize::MAX,
+        };
+        self.walk(&walk, table.root, 0, &mut each).map(drop)
+    }
+
+    /// Gives the rows of `table` to `each`, the last one first, until it answers that it wants no more.
+    /// Of a row longer than `whole` bytes that goes on in pages of its own it has only what stands
+    /// before those: a longer text is cut, and the columns after it are missing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::rows`].
+    pub fn rows_back(
+        &self,
+        table: &Table,
+        whole: usize,
+        mut each: impl FnMut(&Row<'_>) -> bool,
+    ) -> io::Result<()> {
+        let walk = Walk {
+            table,
+            from: i64::MIN,
+            back: true,
+            whole,
+        };
+        self.walk(&walk, table.root, 0, &mut each).map(drop)
     }
 
     fn walk(
         &self,
-        table: &Table,
+        walk: &Walk<'_>,
         number: u32,
-        from: i64,
         depth: usize,
         each: &mut impl FnMut(&Row<'_>) -> bool,
     ) -> io::Result<bool> {
@@ -214,40 +258,48 @@ impl Database {
         if !matches!(kind, TABLE_INTERIOR | TABLE_LEAF) || depth > MAXIMUM_DEPTH {
             return Err(damaged());
         }
-        for index in 0..usize::from(short(&page, start + 3)?) {
+        // The rows after those of every cell of an inner page stand below it on one more.
+        let last = |each: &mut _| self.walk(walk, long(&page, start + 8)?, depth + 1, each);
+        if walk.back && kind == TABLE_INTERIOR && !last(each)? {
+            return Ok(false);
+        }
+        let cells = usize::from(short(&page, start + 3)?);
+        for step in 0..cells {
+            let index = if walk.back { cells - 1 - step } else { step };
             let cell = usize::from(short(&page, start + head + index * 2)?);
             let mut cell = page.get(cell..self.usable).ok_or_else(damaged)?;
             if kind == TABLE_INTERIOR {
                 let below = long(cell, 0)?;
                 cell = &cell[4..];
-                if varint(&mut cell)? >= from && !self.walk(table, below, from, depth + 1, each)? {
+                if varint(&mut cell)? >= walk.from && !self.walk(walk, below, depth + 1, each)? {
                     return Ok(false);
                 }
                 continue;
             }
             let length = usize::try_from(varint(&mut cell)?).map_err(|_| damaged())?;
             let number = varint(&mut cell)?;
-            if number < from {
+            if number < walk.from {
                 continue;
             }
-            let content = self.content(cell, length)?;
+            let content = self.content(cell, length, length <= walk.whole)?;
             let row = Row {
                 number,
-                columns: &table.columns,
+                columns: &walk.table.columns,
                 values: values(&content)?,
             };
             if !each(&row) {
                 return Ok(false);
             }
         }
-        if kind == TABLE_INTERIOR {
-            return self.walk(table, long(&page, start + 8)?, from, depth + 1, each);
+        if !walk.back && kind == TABLE_INTERIOR {
+            return last(each);
         }
         Ok(true)
     }
 
-    /// The `length` bytes of a row that begin in `cell` and go on in pages of their own.
-    fn content(&self, cell: &[u8], length: usize) -> io::Result<Vec<u8>> {
+    /// The `length` bytes of a row that begin in `cell` and go on in pages of their own, or without
+    /// those pages when not the `whole` is wanted.
+    fn content(&self, cell: &[u8], length: usize, whole: bool) -> io::Result<Vec<u8>> {
         if length > MAXIMUM_ROW_BYTES {
             return Err(damaged());
         }
@@ -260,7 +312,7 @@ impl Database {
             if fitting <= most { fitting } else { least }
         };
         let mut content = cell.get(..here).ok_or_else(damaged)?.to_vec();
-        if here < length {
+        if whole && here < length {
             let mut next = long(cell, here)?;
             while content.len() < length {
                 let page = self.page(next)?;
@@ -403,7 +455,7 @@ fn varint(bytes: &mut &[u8]) -> io::Result<i64> {
     Ok(value.cast_signed())
 }
 
-/// The columns of the row `content` holds.
+/// The columns of the row `content` holds, up to where it ends.
 fn values(content: &[u8]) -> io::Result<Vec<Value<'_>>> {
     let mut head = content;
     let length = usize::try_from(varint(&mut head)?).map_err(|_| damaged())?;
@@ -423,7 +475,13 @@ fn values(content: &[u8]) -> io::Result<Vec<Value<'_>>> {
             10 | 11 => return Err(damaged()),
             _ => (kind - 12) / 2,
         };
-        let (own, rest) = body.split_at_checked(bytes).ok_or_else(damaged)?;
+        let Some((own, rest)) = body.split_at_checked(bytes) else {
+            if kind >= 13 && kind % 2 == 1 {
+                let whole = body.utf8_chunks().next().map_or("", |chunk| chunk.valid());
+                values.push(Value::Text(whole.as_bytes()));
+            }
+            break;
+        };
         body = rest;
         values.push(match kind {
             8 => Value::Integer(0),
@@ -437,6 +495,7 @@ fn values(content: &[u8]) -> io::Result<Vec<Value<'_>>> {
                 Value::Integer(value)
             }
             13.. if kind % 2 == 1 => Value::Text(own),
+            12.. => Value::Blob(own),
             _ => Value::Other,
         });
     }

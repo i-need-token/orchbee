@@ -1,5 +1,5 @@
-//! What a terminal's process reported about coming back, as the engine keeps it and a process
-//! sample carries it.
+//! What a terminal knows that helps to open again what its programs show, as the engine keeps it and
+//! a process sample carries it.
 const std = @import("std");
 
 /// The command that opens what a program shows again.
@@ -37,5 +37,18 @@ pub const Report = struct {
     pub fn freeAll(reports: []const Report, allocator: std.mem.Allocator) void {
         for (reports) |report| report.deinit(allocator);
         allocator.free(reports);
+    }
+};
+
+/// What the Server tells from which conversation an Agent of the terminal is in.
+pub const Evidence = struct {
+    /// What its live processes reported about coming back.
+    reports: []const Report,
+    /// When Enter was pressed in it last, in Unix milliseconds and in that order.
+    enter_times: []const u64,
+
+    pub fn deinit(self: Evidence, allocator: std.mem.Allocator) void {
+        Report.freeAll(self.reports, allocator);
+        allocator.free(self.enter_times);
     }
 };

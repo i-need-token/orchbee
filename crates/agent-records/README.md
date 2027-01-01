@@ -4,7 +4,8 @@
 hold: which conversation a running Claude Code, Codex or Antigravity CLI has open, the record it
 writes, its title, the last answer in it and the one being written now, the earlier conversations of
 a folder, what an Antigravity run's log and key bindings say of the run, the person's own commands
-for Antigravity CLI and the model its settings name, the session any resumable Agent's run holds, and
+for Antigravity CLI and the model its settings name, the session any resumable Agent's run holds
+([which files tell it](../../apps/orchbee-server/docs/agent-session-resume.md#process-source)), and
 what every answer used. `orchbee-server` calls it for the Agents on its own
 computer, and `orchbee-files` for those on the machine it runs on. Both have to find the same record,
 which is why the readers are one crate.
@@ -17,16 +18,16 @@ to its question, or that names what only the asker can know. To have the Server 
 from an Agent's files, add a question here; both ends are always of one build.
 
 Every reader is a function of a home folder and a run, or of a conversation's name, and asks the
-system only about the processes of that run. A run is given as the samples of its terminal describe
-it: its process ids with their creation times, its folder and its command line. Times are compared
-with each other only as this machine's clock gives them.
+system only about the processes of that run. Only the sessions of runs are asked for together, since
+runs of one Agent are told apart by what each was sent. A run is given as the samples of its terminal
+describe it: its process ids with their creation times, its folder, its command line and when Enter was
+pressed there. Times are compared with each other only as this machine's clock gives them.
 
 These files belong to the Agents, which change their form without notice, and hold a person's work.
 So nothing here writes anything of them, a `Reader` keeps words of a conversation only while somebody
 goes on asking for them, every read is bounded, and what is missing, larger than expected, malformed
 or ambiguous names nothing. A caller that gets nothing goes on without it.
-Where two runs of one Agent share a folder and nothing tells them apart, no conversation is named
-rather than one guessed.
+Where nothing tells two runs of one Agent apart, no conversation is named rather than one guessed.
 
 ## The last answer
 

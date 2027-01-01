@@ -40,7 +40,7 @@ pub fn handleReadProcessInfo(
         observed.sample,
         .{
             .launch_kind = if (decoded.value.include_launch_kind) launch_kind.wireName() else null,
-            .resume_reports = if (decoded.value.include_resume_reports) observed.resume_reports else null,
+            .resume_evidence = if (decoded.value.include_resume_evidence) observed.resume_evidence else null,
         },
     ) catch |err| switch (err) {
         error.ProcessInfoTooLarge => {

@@ -23,7 +23,7 @@ fn identified(members: Vec<TerminalProcess>) -> Option<(u32, AgentReportProvider
         attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
         terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
         root_pid: 10,
         processes: std::iter::once(shell).chain(members).collect(),
     };
@@ -146,7 +146,7 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
         attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
         terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
         root_pid: 10,
         processes: vec![
             process(10, 1, "/bin/zsh", Some("-zsh")),
@@ -204,7 +204,7 @@ fn an_unanswered_real_path_lookup_leaves_the_row_unchanged_within_the_wait() {
         attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
         terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
         root_pid: 10,
         processes: vec![
             process(10, 1, "/bin/zsh", Some("-zsh")),

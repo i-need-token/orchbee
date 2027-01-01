@@ -3,18 +3,19 @@
 //! Terminal generation, refuted by that generation's command and process evidence, and admitted
 //! only when exactly one remains; else, when none remains, the session the published run's own
 //! processes name: the one they told their terminal they come back to, else the one they registered
-//! in their Agent's run table, else the one the run's command line binds, else the sole one their
-//! Agent's session store holds for the run's directory since the run was alone there. The one a run
-//! was last known in stands while nothing can be read of it. A reference carries the options the run
-//! was started with. Panel reports, process names and screen detection never grant a reference. It
-//! does not persist, deduplicate across Presentations or deliver a resume.
+//! in their Agent's run table, else the one that holds what was last sent from the run's terminal,
+//! else the one the run's command line binds, else the sole one their Agent's session store holds for
+//! the run's directory since the run was alone there. The one a run was last known in stands while
+//! nothing can be read of it. A reference carries the options the run was started with. Panel
+//! reports, process names and screen detection never grant a reference. It does not persist,
+//! deduplicate across Presentations or deliver a resume.
 
 use super::process_observation::RunAnchor;
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::{
     AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
 };
-use orchbee_agent_records::{Agent, Seen, SessionSource};
+use orchbee_agent_records::{Agent, Entered, Seen, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationName, AgentConversationProvider, same_directory_spelling,
@@ -34,7 +35,9 @@ pub(super) use found::FoundConversations;
 use known_sessions::Source;
 pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};
 pub(crate) use orchbee_agent_records::{Found as FoundConversation, RunProbe, comes_back};
-pub(crate) use process_sources::{antigravity_open, qoder_program, read as read_process_sources};
+pub(crate) use process_sources::{
+    antigravity_open, opens, qoder_program, read as read_process_sources,
+};
 pub(super) use returning::Returns;
 pub(crate) use returning::{ConversationAgent, ConversationHolder};
 
@@ -77,6 +80,10 @@ struct Probed {
     here: bool,
     /// Whether its Agent is there for certain, so that its files may tell its session.
     held: bool,
+    /// When Enter was pressed in its terminal.
+    entered: Entered,
+    /// Whether its command line may have given it a first message.
+    prompted: bool,
     probe: RunProbe,
 }
 
@@ -200,6 +207,7 @@ pub(crate) fn select(
                 }
                 Some(Reported::Nothing) => entry(SessionSource::RunTable),
                 None => entry(SessionSource::RunTable)
+                    .or_else(|| entry(SessionSource::Message))
                     .or_else(|| {
                         let (_, arguments) = command_line.filter(|(sampled, _)| *sampled == run)?;
                         conversation_ids::command_line_session(
@@ -233,10 +241,18 @@ impl super::SessionCoordinator {
             .into_iter()
             .filter(|probed| probed.here && probed.held)
             .map(|probed| {
-                let seen = self.seen(&probed.probe);
+                let seen = self.seen(&probed.probe, probed.entered, probed.prompted);
                 (probed.probe, seen)
             })
             .collect()
+    }
+
+    /// Whether the terminal `binding` names runs on this computer.
+    pub(crate) fn runs_here(
+        &self,
+        binding: &orchbee_workbench_protocol::PresentationBinding,
+    ) -> bool {
+        !self.nodes().contains(binding.worker_id.as_str())
     }
 
     /// The Worker ids of the nodes on other machines, by which their terminals are bound.
@@ -270,6 +286,7 @@ impl super::SessionCoordinator {
                     agent,
                     anchor,
                     processes: processes.map_or_else(|| vec![anchor], |p| p.processes.clone()),
+                    parent: processes.and_then(|p| p.parent),
                     directory: processes.and_then(|p| p.directory.clone()),
                     named: AgentResumeProvider::from_provider_id(agent.id())
                         .zip(sampled.arguments)
@@ -284,6 +301,8 @@ impl super::SessionCoordinator {
                     worker: sampled.worker.to_owned(),
                     held: held_provider(&sampled.identity, Some(run.provider))
                         == Some(run.provider),
+                    entered: sampled.entered.clone(),
+                    prompted: sampled.arguments.is_none_or(|own| !own.is_empty()),
                     probe,
                 })
             })
@@ -428,8 +447,9 @@ impl super::SessionCoordinator {
             .map(|(source, session)| (*source, session.session_id()))
             .unzip();
         let reported = self.published_report(terminal);
-        let named =
-            !candidates.is_empty() || reported.is_some() || source == Some(SessionSource::RunTable);
+        let named = !candidates.is_empty()
+            || reported.is_some()
+            || source.is_some_and(|source| source != SessionSource::SessionStore);
         if let Some(known) = known.as_ref().filter(|known| known.source == Source::Line)
             && !named
         {

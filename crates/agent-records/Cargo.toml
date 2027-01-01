@@ -13,6 +13,8 @@ orchbee-workbench-protocol = { path = "../workbench-protocol" }
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
+# Amp names the files that tell a terminal's thread by SHA-256 digests.
+sha2.workspace = true
 
 [dev-dependencies]
 getrandom.workspace = true

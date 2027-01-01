@@ -17,7 +17,7 @@ use super::{
     prompt_readiness::MarkedShell,
 };
 use crate::{
-    session_coordinator::{ProcessObservationTarget, ResumeTarget, SessionCoordinator},
+    session_coordinator::{ProcessObservationTarget, ResumeTarget, SessionCoordinator, opens},
     terminal_coordinator::{BindingViewerTarget, WorkerPlacement},
 };
 use orchbee_client_server_protocol::{SendPromptState, ServerMessage};
@@ -70,6 +70,8 @@ pub(super) enum Reason {
     /// The terminal's Host predates the prompt gate.
     TerminalTooOld,
     TokenUnavailable,
+    /// The Agent's own files hold the session no longer, and it would hang on it.
+    SessionLost,
     Gone,
     SendFailed,
 }
@@ -78,7 +80,7 @@ impl Reason {
     /// The fact a give-up publishes: only where the prompt could not be confirmed, so the person
     /// expected the conversation back and nothing came. Client input, an observed command, a
     /// changed or gone Presentation and a moved directory say the person or the layout already
-    /// moved on, and an unavailable token or a failed send stays a diagnostic.
+    /// moved on, and an unavailable token, a lost session or a failed send stays a diagnostic.
     const fn notice(self) -> Option<AgentNotResumedReason> {
         match self {
             Self::NotIdle | Self::UnsupportedShell | Self::NotReady | Self::PromptUnconfirmed => {
@@ -90,6 +92,7 @@ impl Reason {
             | Self::BindingChanged
             | Self::DirectoryMismatch
             | Self::TokenUnavailable
+            | Self::SessionLost
             | Self::Gone
             | Self::SendFailed => None,
         }
@@ -125,6 +128,7 @@ impl Outcome {
             Self::Skipped(Reason::PromptUnconfirmed) => "skipped:prompt-unconfirmed",
             Self::Skipped(Reason::TerminalTooOld) => "skipped:terminal-too-old",
             Self::Skipped(Reason::TokenUnavailable) => "skipped:token-unavailable",
+            Self::Skipped(Reason::SessionLost) => "skipped:session-lost",
             Self::Skipped(Reason::Gone) => "skipped:gone",
             Self::Skipped(Reason::SendFailed) => "skipped:send-failed",
             Self::Kept(Kept::Unavailable) => "kept:unavailable",
@@ -515,14 +519,16 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         shell: MarkedShell,
     ) -> Delivery {
-        let Some(session) = self
-            .coordinator
-            .lock()
-            .ok()
-            .and_then(|coordinator| coordinator.pending_agent_session(&candidate.presentation))
-        else {
+        let pending = self.coordinator.lock().ok().and_then(|coordinator| {
+            let session = coordinator.pending_agent_session(&candidate.presentation)?;
+            Some((session, coordinator.runs_here(&target.binding)))
+        });
+        let Some((session, here)) = pending else {
             return Delivery::Done(Outcome::Skipped(Reason::Gone));
         };
+        if here && !opens(&session) {
+            return Delivery::Done(self.consume(candidate, Reason::SessionLost));
+        }
         let powershell = shell == MarkedShell::ManagedPowerShell;
         let token = if agent_line::takes_run_prefix(shell) {
             match prompt_line::run_token() {

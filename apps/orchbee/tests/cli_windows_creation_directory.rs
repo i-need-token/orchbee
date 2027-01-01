@@ -167,7 +167,7 @@ fn observe(stream: &mut LocalStream, cut: Cut) -> bool {
                 ),
             ],
             launch_kind: None,
-            resume_reports: Vec::new(),
+            resume_evidence: Default::default(),
         };
         sampled = Some(process.processes.clone());
         let payload =

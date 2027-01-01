@@ -1,10 +1,11 @@
 //! Whose a session is where an Agent's files leave room for doubt: in a store that tells its sessions
-//! apart only by directory and time, and with a process that holds those of several runs.
-use super::{Seen, SessionSource, session};
+//! apart only by directory and time, or by when its messages were sent, and with a process that holds
+//! those of several runs.
+use super::{Entered, Known, Seen, SessionSource, sessions};
 use crate::{Agent, RunAnchor, RunProbe};
 use std::{
     fs::{self, File},
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -32,45 +33,65 @@ impl Home {
         }
     }
 
-    /// Has a Pi in `/work` write its session `id`, the last time `ago` milliseconds before now.
-    fn write(&self, id: &str, ago: u64) {
+    /// Has a Pi in `/work` write its session `id`, the last time `ago` milliseconds before now, with
+    /// the messages it dated `sent` milliseconds before now.
+    fn write(&self, id: &str, ago: u64, sent: &[u64]) {
         let sessions = self.path.join(".pi").join("agent").join("sessions");
         fs::create_dir_all(sessions.join("work")).unwrap();
         let file = sessions.join("work").join(format!("{id}.jsonl"));
-        let header = serde_json::json!({ "type": "session", "id": id, "cwd": "/work" });
-        fs::write(&file, format!("{header}\n")).unwrap();
+        let mut lines = vec![serde_json::json!({ "type": "session", "id": id, "cwd": "/work" })];
+        lines.extend(sent.iter().map(|sent| {
+            let message = serde_json::json!({ "role": "user", "timestamp": self.now - sent });
+            serde_json::json!({ "type": "message", "message": message })
+        }));
+        let lines: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        fs::write(&file, lines).unwrap();
         let written = UNIX_EPOCH + Duration::from_millis(self.now - ago);
         let file = File::options().write(true).open(file).unwrap();
         file.set_modified(written).unwrap();
     }
 
-    /// The session of a Pi that started an hour ago in `/work`, known to be in `known`, where
-    /// another one left `left` milliseconds ago.
-    fn session(&self, known: Option<&str>, left: Option<u64>) -> Option<String> {
+    /// The Pi with the process `pid` that started an hour ago in `/work`.
+    fn pi(&self, pid: u32, shared_directory: bool) -> RunProbe {
         let started = self.now - 60 * MINUTE;
         let run = RunAnchor {
-            pid: 1,
+            pid,
             created: (started + 11_644_473_600_000) * 10_000,
         };
-        let probe = RunProbe {
+        RunProbe {
             agent: Agent::Pi,
             anchor: run,
             processes: vec![run],
+            parent: None,
             directory: Some("/work".into()),
             named: None,
             returns: None,
             found: None,
-            shared_directory: false,
+            shared_directory,
             others: Vec::new(),
-        };
+        }
+    }
+
+    /// The session of a Pi alone in `/work`, which its store told it was in `known`, where another one
+    /// left `left` milliseconds ago.
+    fn session(&self, known: Option<&str>, left: Option<u64>) -> Option<String> {
         let seen = Seen {
-            known: known.map(str::to_owned),
+            known: known.map(|session| Known {
+                session: session.to_owned(),
+                stored: true,
+            }),
             neighbour_left: left.map(|ago| self.now - ago),
+            ..Seen::default()
         };
-        let (source, id) = session(&self.path, &probe, &seen)?;
+        let (source, id) = only(&self.path, self.pi(1, false), seen)?;
         assert_eq!(source, SessionSource::SessionStore);
         Some(id)
     }
+}
+
+/// The session of the one run there is.
+fn only(home: &Path, probe: RunProbe, seen: Seen) -> Option<(SessionSource, String)> {
+    sessions(home, &[(probe, seen)]).remove(0)
 }
 
 impl Drop for Home {
@@ -79,22 +100,148 @@ impl Drop for Home {
     }
 }
 
+/// The service that all interfaces share is started by the first one, and works in conversations of its
+/// own; a process id may have been an earlier interface's.
+#[test]
+fn each_doubao_is_in_the_conversation_its_own_process_noted_last() {
+    let home = Home::new();
+    let data = match std::env::consts::OS {
+        "windows" => "AppData/Local",
+        "macos" => "Library/Application Support",
+        _ => ".local/share",
+    };
+    let folder = home.path.join(data).join("doubao_cli/logs/native");
+    fs::create_dir_all(&folder).unwrap();
+    let starts = |pid: u32, role: &str| {
+        format!(
+            "[{pid}:7:0101/074632.472:INFO:main.cc:293] [CLI startup] entering command dispatch, role={role}\n"
+        )
+    };
+    let works = |pid: u32, conversation: &str| {
+        format!(
+            "[{pid}:7:0101/074635.623:INFO:delegate.cc:83] [JS worker=c880] [info] [cli-chat] {{\"eventName\":\"SSE_FULL_MSG_NOTIFY\",\"meta\":{{\"scope\":\"agent\",\"root_conversation_id\":\"{conversation}\"}}}}\n"
+        )
+    };
+    let noted = |day: &str, lines: &[String]| {
+        let log = folder.join(format!("doubao-{day}.log"));
+        let mut log = File::options().append(true).create(true).open(log).unwrap();
+        std::io::Write::write_all(&mut log, lines.concat().as_bytes()).unwrap();
+    };
+    let shown = |pid: u32, child: u32| {
+        let mut run = home.pi(pid, true);
+        run.agent = Agent::Doubao;
+        let service = RunAnchor {
+            pid: child,
+            ..run.anchor
+        };
+        run.processes.push(service);
+        only(&home.path, run, Seen::default()).map(|(source, id)| {
+            assert_eq!(source, SessionSource::RunTable);
+            id
+        })
+    };
+    noted(
+        "20261231",
+        &[
+            starts(2, "frontend"),
+            works(2, "9"),
+            starts(1, "frontend"),
+            works(1, "11"),
+        ],
+    );
+    noted(
+        "20270101",
+        &[starts(3, "backend"), works(3, "33"), starts(2, "frontend")],
+    );
+    assert_eq!([shown(1, 3), shown(2, 4)], [Some("11".into()), None]);
+    noted(
+        "20270101",
+        &[works(2, "22"), works(3, "33"), works(1, "12")],
+    );
+    assert_eq!(
+        [shown(1, 3), shown(2, 4)],
+        ["12", "22"].map(|id| Some(id.into()))
+    );
+}
+
+/// The first Cline leaves one process behind that holds the sessions of all later ones. Theirs went on to
+/// another session and back, and a window of Cline's looks on in one.
+#[test]
+fn each_cline_is_in_the_session_its_own_process_opened_last() {
+    let home = Home::new();
+    let data = home.path.join(".cline").join("data");
+    fs::create_dir_all(data.join("db")).unwrap();
+    let events = include_bytes!("session_stores/tests/messages.db");
+    fs::write(data.join("db/hub-events-hub-production.db"), events).unwrap();
+    let sessions = [
+        "1900000001000_first",
+        "1900000002000_other",
+        "1900000003000_clear",
+    ];
+    for session in sessions {
+        let folder = data.join("sessions").join(session);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(format!("{session}.json")), "{}").unwrap();
+    }
+    let held = |pid: u32, later: u64| {
+        let mut run = home.pi(pid, true);
+        run.agent = Agent::Cline;
+        run.anchor.created += later;
+        run.processes = vec![run.anchor];
+        only(&home.path, run, Seen::default())
+    };
+    let opened = |index: usize| Some((SessionSource::RunTable, sessions[index].to_owned()));
+    assert_eq!([held(41, 0), held(42, 0)], [opened(0), opened(1)]);
+    let decade = 10 * 365 * 24 * 60 * MINUTE * 10_000;
+    assert_eq!(held(42, decade), None, "one before had its id");
+}
+
 /// A Pi that was asked nothing yet, or not since, must not come back in what another one wrote
 /// beside it.
 #[test]
 fn what_another_run_left_in_the_directory_is_never_the_runs() {
     let home = Home::new();
     let left = Some(10 * MINUTE);
-    home.write(THEIRS, 11 * MINUTE);
+    home.write(THEIRS, 11 * MINUTE, &[]);
     assert_eq!(home.session(None, None).as_deref(), Some(THEIRS));
     assert_eq!(home.session(None, left), None);
     assert_eq!(home.session(Some(MINE), left).as_deref(), Some(MINE));
     // What is written there after the other one left is the run's.
-    home.write(MINE, 5 * MINUTE);
+    home.write(MINE, 5 * MINUTE, &[]);
     assert_eq!(home.session(None, left).as_deref(), Some(MINE));
     // Of two, it may have gone on to the other.
-    home.write(THEIRS, 2 * MINUTE);
+    home.write(THEIRS, 2 * MINUTE, &[]);
     assert_eq!(home.session(Some(MINE), left), None);
+}
+
+/// Pi names no process in its sessions. Several typed in one directory are told apart by when each was
+/// sent a message, and stay where they were while nothing tells otherwise.
+#[test]
+fn each_of_several_pis_in_one_directory_is_in_its_own_session() {
+    let home = Home::new();
+    let sent = |ago: &[u64]| Seen {
+        entered: Entered {
+            times: ago.iter().map(|ago| home.now - ago).collect(),
+            since: 0,
+        },
+        ..Seen::default()
+    };
+    home.write(MINE, 3 * MINUTE, &[9 * MINUTE - 12, 4 * MINUTE - 15]);
+    home.write(THEIRS, 7 * MINUTE, &[8 * MINUTE - 20]);
+    let mut runs = [
+        (home.pi(1, true), sent(&[9 * MINUTE, 4 * MINUTE])),
+        (home.pi(2, true), sent(&[8 * MINUTE])),
+    ];
+    let of = |session: &str| Some((SessionSource::Message, session.to_owned()));
+    assert_eq!(sessions(&home.path, &runs), [of(MINE), of(THEIRS)]);
+
+    // Its store no longer holds the message the second one was known by.
+    home.write(THEIRS, MINUTE, &[]);
+    runs[1].1.known = Some(Known {
+        session: THEIRS.to_owned(),
+        stored: false,
+    });
+    assert_eq!(sessions(&home.path, &runs), [of(MINE), of(THEIRS)]);
 }
 
 /// The first Cline starts a process in the background, which on Windows stays one of its run's and
@@ -125,6 +272,7 @@ fn a_cline_run_does_not_hold_what_its_background_process_has_of_others() {
         agent: Agent::Cline,
         anchor: run,
         processes: vec![run, RunAnchor { pid, created }],
+        parent: None,
         directory: Some("/work".into()),
         named: None,
         returns: None,
@@ -132,8 +280,8 @@ fn a_cline_run_does_not_hold_what_its_background_process_has_of_others() {
         shared_directory: false,
         others: Vec::new(),
     };
-    assert_eq!(session(&home.path, &probe, &Seen::default()), None);
+    assert_eq!(only(&home.path, probe.clone(), Seen::default()), None);
     drop(lock);
     let held = Some((SessionSource::RunTable, id.to_owned()));
-    assert_eq!(session(&home.path, &probe, &Seen::default()), held);
+    assert_eq!(only(&home.path, probe, Seen::default()), held);
 }

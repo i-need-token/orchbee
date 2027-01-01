@@ -15,7 +15,7 @@ fn an_absent_root_cwd_can_fall_back_but_a_missing_root_or_bad_path_cannot() {
         root_pid: 10,
         processes: vec![],
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     };
     assert_eq!(
         root_directory(&sample).unwrap_err().kind,

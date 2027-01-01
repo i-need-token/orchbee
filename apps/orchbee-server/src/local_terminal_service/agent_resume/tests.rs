@@ -46,7 +46,7 @@ fn launched(
         root_pid: 1,
         processes: std::iter::once(root).chain(others).collect(),
         launch_kind,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     }
 }
 
@@ -300,13 +300,20 @@ fn evidence_that_cannot_decide_waits() {
 fn sessions() -> Vec<RetainedAgentSession> {
     use AgentResumeProvider as P;
     let id = |provider| match provider {
-        P::OpenCode | P::Kilo | P::Mimo => "ses_0123456789abCdEfGhIjKlMnOp",
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => "ses_0123456789abCdEfGhIjKlMnOp",
         P::Kimi => "session_0f8fad5b-d9cb-469f-a165-70867728950e",
         P::Letta => "conv-0f8fad5b-d9cb-469f-a165-70867728950e",
         P::Devin => "a1b2c3d4-e5f6",
         P::Hermes => "20261111_120000_a1b2c3",
         P::Cline => "1730000000000_a1b2c",
         P::MinimaxCode => "mvs_0123456789abcdef0123456789abcdef",
+        P::Amp => "T-0f8fad5b-d9cb-469f-a165-70867728950e",
+        P::Maki => "1EGKhFdhdaHqzkS3rwq7hv",
+        P::Mothx => "336e451f0af513a1",
+        P::Reasonix => "20270101-133512.384895200-a.b",
+        P::Jcode => "session_otter_1798811900000_0a1b2c",
+        P::OpenClaw => "agent:main:main",
+        P::Doubao => "38435614832645122",
         _ => "0f8fad5b-d9cb-469f-a165-70867728950e",
     };
     AgentResumeProvider::ALL

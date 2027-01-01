@@ -6,5 +6,5 @@ pub const interaction = @import("interaction.zig");
 pub const launch = @import("launch.zig");
 pub const lifecycle = @import("lifecycle/root.zig");
 pub const profile = @import("profile.zig");
-pub const resume_report = @import("resume_report.zig");
+pub const resume_evidence = @import("resume_evidence.zig");
 pub const theme = @import("theme.zig");

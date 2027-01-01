@@ -20,7 +20,7 @@ fn sample(processes: Vec<TerminalProcess>) -> TerminalProcessInfo {
         root_pid: 10,
         processes,
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     }
 }
 

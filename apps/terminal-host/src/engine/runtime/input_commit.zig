@@ -1,6 +1,7 @@
 const std = @import("std");
 const clock = @import("clock.zig");
 const contracts = @import("contracts.zig");
+const enter_times = @import("../enter_times.zig");
 const row_encoding = @import("../row_encoding.zig");
 const screen_gate = @import("screen_gate.zig");
 const state = @import("state.zig");
@@ -122,6 +123,9 @@ pub fn publishPreparedInput(
         self.input_condition.broadcast();
         return err;
     };
+    if (source == .client and enter_times.pressesEnter(bytes)) {
+        if (clock.realTimeNanoseconds(self)) |now| self.enter_times.note(now / std.time.ns_per_ms);
+    }
     std.debug.assert(self.input_queue.publish(reservation, bytes));
     if (source == .client and !expectations.focus_report) {
         self.typed_input_sequence +%= 1;

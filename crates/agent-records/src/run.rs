@@ -17,6 +17,7 @@ pub enum Agent {
     #[serde(rename = "opencode")]
     OpenCode,
     Kilo,
+    Mimo,
     #[serde(rename = "qodercli")]
     QoderCli,
     Droid,
@@ -29,16 +30,42 @@ pub enum Agent {
     QwenCode,
     Cline,
     MinimaxCode,
+    Amp,
+    #[serde(rename = "atomcode")]
+    AtomCode,
+    #[serde(rename = "codebuddy")]
+    CodeBuddy,
+    CommandCode,
+    Cursor,
+    #[serde(rename = "deveco")]
+    DevEco,
+    Devin,
+    Doubao,
+    #[serde(rename = "jcode")]
+    JCode,
+    Kiro,
+    Letta,
+    Maki,
+    Mastracode,
+    #[serde(rename = "mothx")]
+    MothX,
+    Muse,
+    #[serde(rename = "openclaw")]
+    OpenClaw,
+    PrimeAgent,
+    Reasonix,
+    Snow,
 }
 
 impl Agent {
-    const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 36] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Antigravity,
         Self::Grok,
         Self::OpenCode,
         Self::Kilo,
+        Self::Mimo,
         Self::QoderCli,
         Self::Droid,
         Self::Kimi,
@@ -49,6 +76,25 @@ impl Agent {
         Self::QwenCode,
         Self::Cline,
         Self::MinimaxCode,
+        Self::Amp,
+        Self::AtomCode,
+        Self::CodeBuddy,
+        Self::CommandCode,
+        Self::Cursor,
+        Self::DevEco,
+        Self::Devin,
+        Self::Doubao,
+        Self::JCode,
+        Self::Kiro,
+        Self::Letta,
+        Self::Maki,
+        Self::Mastracode,
+        Self::MothX,
+        Self::Muse,
+        Self::OpenClaw,
+        Self::PrimeAgent,
+        Self::Reasonix,
+        Self::Snow,
     ];
 
     /// The canonical Agent provider id.
@@ -61,6 +107,7 @@ impl Agent {
             Self::Grok => "grok",
             Self::OpenCode => "opencode",
             Self::Kilo => "kilo",
+            Self::Mimo => "mimo",
             Self::QoderCli => "qodercli",
             Self::Droid => "droid",
             Self::Kimi => "kimi",
@@ -71,6 +118,25 @@ impl Agent {
             Self::QwenCode => "qwen-code",
             Self::Cline => "cline",
             Self::MinimaxCode => "minimax-code",
+            Self::Amp => "amp",
+            Self::AtomCode => "atomcode",
+            Self::CodeBuddy => "codebuddy",
+            Self::CommandCode => "command-code",
+            Self::Cursor => "cursor",
+            Self::DevEco => "deveco",
+            Self::Devin => "devin",
+            Self::Doubao => "doubao",
+            Self::JCode => "jcode",
+            Self::Kiro => "kiro",
+            Self::Letta => "letta",
+            Self::Maki => "maki",
+            Self::Mastracode => "mastracode",
+            Self::MothX => "mothx",
+            Self::Muse => "muse",
+            Self::OpenClaw => "openclaw",
+            Self::PrimeAgent => "prime-agent",
+            Self::Reasonix => "reasonix",
+            Self::Snow => "snow",
         }
     }
 
@@ -157,6 +223,8 @@ pub struct RunProbe {
     pub anchor: RunAnchor,
     /// The run and the processes descending from it in its latest sample, the run first.
     pub processes: Vec<RunAnchor>,
+    /// The process that started the run, as that sample names it.
+    pub parent: Option<u32>,
     /// The run's own current directory in its latest sample, if read.
     pub directory: Option<String>,
     /// The conversation its own command line names, if any.

@@ -85,9 +85,9 @@ const regionGatedKeyInputPath = path.join(fixturesDirectory, `region-gated-key-i
 const selectionExportChunkPath = path.join(fixturesDirectory, `selection-export-chunk.bin`);
 const terminalFailedPath = path.join(fixturesDirectory, `terminal-failed.json`);
 const controlConformancePath = path.join(fixturesDirectory, `control-conformance.json`);
-const resumeReportsConformancePath = path.join(
+const resumeEvidenceConformancePath = path.join(
 	fixturesDirectory,
-	`resume-reports-conformance.json`,
+	`resume-evidence-conformance.json`,
 );
 const utf8BomConformancePath = path.join(fixturesDirectory, `utf8-bom-conformance.json`);
 const malformedPath = path.join(fixturesDirectory, `malformed-frame.json`);
@@ -247,14 +247,14 @@ function controlRequestTexts(kind, values, name) {
 	return values.map((value, index) => controlRequestText(kind, value, `${name}[${index}]`));
 }
 
-/** ReadProcessInfo with the capability `resume-reports`, which the frozen control corpus predates. */
-function createResumeReportsConformanceFixture() {
+/** ReadProcessInfo with the capability `resume-evidence`, which the frozen control corpus predates. */
+function createResumeEvidenceConformanceFixture() {
 	const attachmentId = '22222222222222222222222222222222';
 	return {
 		request: controlRequestText(
 			MessageKind.readProcessInfo,
-			{ attachmentId, includeResumeReports: true },
-			'ReadProcessInfo with resume reports',
+			{ attachmentId, includeResumeEvidence: true },
+			'ReadProcessInfo with resume evidence',
 		),
 		response: controlText(
 			TerminalProcessInfoSchema,
@@ -272,8 +272,9 @@ function createResumeReportsConformanceFixture() {
 					{ pid: 43, arguments: ['pi', '--session', '中文 "😀"', ''], directory: '/src' },
 					{ pid: 47 },
 				],
+				enterTimes: [1798811334123, 1798811339004],
 			},
-			'ReadProcessInfo response with resume reports',
+			'ReadProcessInfo response with resume evidence',
 		),
 	};
 }
@@ -2576,8 +2577,8 @@ const terminalFailedBytes = new TextEncoder().encode(
 const controlConformanceBytes = new TextEncoder().encode(
 	`${JSON.stringify(createControlConformanceFixture(), null, '\t')}\n`,
 );
-const resumeReportsConformanceBytes = new TextEncoder().encode(
-	`${JSON.stringify(createResumeReportsConformanceFixture(), null, '\t')}\n`,
+const resumeEvidenceConformanceBytes = new TextEncoder().encode(
+	`${JSON.stringify(createResumeEvidenceConformanceFixture(), null, '\t')}\n`,
 );
 const utf8BomConformanceBytes = new TextEncoder().encode(
 	`${JSON.stringify(createUtf8BomConformanceFixture(), null, '\t')}\n`,
@@ -2630,7 +2631,7 @@ if (checkOnly) {
 	await compareFile(selectionExportChunkPath, selectionExportChunkBytes);
 	await compareFile(terminalFailedPath, terminalFailedBytes);
 	await compareFile(controlConformancePath, controlConformanceBytes);
-	await compareFile(resumeReportsConformancePath, resumeReportsConformanceBytes);
+	await compareFile(resumeEvidenceConformancePath, resumeEvidenceConformanceBytes);
 	await compareFile(utf8BomConformancePath, utf8BomConformanceBytes);
 	await compareFile(malformedPath, malformedBytes);
 	await compareFile(rowWindowPath, rowWindowBytes);
@@ -2655,7 +2656,7 @@ if (checkOnly) {
 	await writeFile(selectionExportChunkPath, selectionExportChunkBytes);
 	await writeFile(terminalFailedPath, terminalFailedBytes);
 	await writeFile(controlConformancePath, controlConformanceBytes);
-	await writeFile(resumeReportsConformancePath, resumeReportsConformanceBytes);
+	await writeFile(resumeEvidenceConformancePath, resumeEvidenceConformanceBytes);
 	await writeFile(utf8BomConformancePath, utf8BomConformanceBytes);
 	await writeFile(malformedPath, malformedBytes);
 	await writeFile(rowWindowPath, rowWindowBytes);

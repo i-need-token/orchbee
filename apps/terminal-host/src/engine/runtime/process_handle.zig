@@ -1,7 +1,7 @@
 const std = @import("std");
 const platform = @import("terminal-host-platform");
 const pty_process = platform.process;
-const ResumeReport = @import("terminal-host-model").resume_report.Report;
+const ResumeEvidence = @import("terminal-host-model").resume_evidence.Evidence;
 const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const completion_ops = @import("completion.zig");
@@ -14,17 +14,25 @@ pub fn Type(comptime Runtime: type) type {
             return pty_process.sampleProcesses(&stateFrom(self).process, allocator);
         }
 
-        /// What the processes of `sample` last reported about coming back; the caller frees it with
-        /// `ResumeReport.freeAll`.
-        pub fn resumeReports(
+        /// What tells how the processes of `sample` come back to what they show; the caller owns it.
+        pub fn resumeEvidence(
             self: *Runtime,
             allocator: std.mem.Allocator,
             sample: pty_process.ProcessSample,
-        ) error{OutOfMemory}![]ResumeReport {
+        ) error{OutOfMemory}!ResumeEvidence {
             const runtime = stateFrom(self);
+            const enter_times = times: {
+                runtime.input_mutex.lock();
+                defer runtime.input_mutex.unlock();
+                break :times try runtime.enter_times.copy(allocator);
+            };
+            errdefer allocator.free(enter_times);
             runtime.terminal_mutex.lock();
             defer runtime.terminal_mutex.unlock();
-            return runtime.program_resume.ofProcesses(allocator, sample.processes);
+            return .{
+                .reports = try runtime.program_resume.ofProcesses(allocator, sample.processes),
+                .enter_times = enter_times,
+            };
         }
 
         /// The processor time and memory of the processes the terminal contains.

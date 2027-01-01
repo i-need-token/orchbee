@@ -103,7 +103,7 @@ On macOS and Linux, the members are the processes in the session the root leads,
 
 The POSIX sampler uses no entitlement, private API, or subprocess. FreeBSD returns unsupported.
 
-A request that sets `includeLaunchKind` also receives the launch kind the Host recorded when it started the root (see [prompt-gated input](#prompt-gated-input)); the kind comes from the launch record, never from the sampled command line. One that sets `includeResumeReports` receives the [resume reports](#program-resume) of the sampled processes.
+A request that sets `includeLaunchKind` also receives the launch kind the Host recorded when it started the root (see [prompt-gated input](#prompt-gated-input)); the kind comes from the launch record, never from the sampled command line. One that sets `includeResumeEvidence` receives the [resume reports](#program-resume) of the sampled processes and the terminal's [times of Enter](#times-of-enter).
 
 On Windows, handles belong to the query, pin each process until the sample is published, and are closed on every path. The retained root process handle supplies the launch PID even after root exit. No persistent process cache is introduced.
 
@@ -2193,6 +2193,15 @@ the reports of several processes at once.
 - **Use.** The Host never runs the words and decides nothing by them. The Server takes an Agent's
   conversation from them
   ([Agent session resume](../../orchbee-server/docs/agent-session-resume.md#the-agents-own-report)).
+
+### Times of Enter
+
+An Agent writes into a store of its own when it was sent a message, and Agents that share a folder
+share that store. So that the Server can tell which of them was sent which message, the Host notes
+when Enter was pressed in a terminal: the last 32 times, taken when a client's input is published to
+the program. Enter is a carriage return outside a bracketed paste, or the key as the Kitty keyboard
+protocol and modifyOtherKeys write it. Nothing else of the input is kept. The times reach no log,
+projection or file, and a [move](#moves-between-hosts) leaves them behind.
 
 ## Command and outcome contract
 

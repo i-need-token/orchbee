@@ -149,12 +149,13 @@ pub use message::{
     message_contract,
 };
 pub use process_info::{
-    EncodedProcessInfoControl, MAXIMUM_PROCESS_SAMPLE_ROWS, MAXIMUM_PROCESS_TEXT_UTF16_UNITS,
-    MAXIMUM_RESUME_COMMAND_WORDS, MAXIMUM_RESUME_REPORTS, ProcessInfoControl,
-    READ_PROCESS_INFO_KIND, ReadProcessInfo, TerminalHostSystem, TerminalLaunchKind,
-    TerminalProcess, TerminalProcessConsole, TerminalProcessInfo, TerminalResumeCommand,
-    TerminalResumeReport, decode_process_info_control, encode_process_info_control,
-    process_arguments, split_posix_command_line,
+    EncodedProcessInfoControl, MAXIMUM_ENTER_TIMES, MAXIMUM_PROCESS_SAMPLE_ROWS,
+    MAXIMUM_PROCESS_TEXT_UTF16_UNITS, MAXIMUM_RESUME_COMMAND_WORDS, MAXIMUM_RESUME_REPORTS,
+    ProcessInfoControl, READ_PROCESS_INFO_KIND, ReadProcessInfo, TerminalHostSystem,
+    TerminalLaunchKind, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
+    TerminalResumeCommand, TerminalResumeEvidence, TerminalResumeReport,
+    decode_process_info_control, encode_process_info_control, process_arguments,
+    split_posix_command_line,
 };
 pub use process_table::{
     END_PROCESSES_KIND, EndProcesses, InheritedTerminal, MAXIMUM_ENDED_PROCESSES, ProcessEnd,

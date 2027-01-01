@@ -6,7 +6,7 @@ const ScriptedOutput = @import("scripted_output.zig").ScriptedOutput;
 const std = harness.std;
 const builtin = harness.target_builtin;
 const program_resume = harness.engine_boundary.testing.program_resume;
-const resume_report = harness.model_boundary.resume_report;
+const resume_evidence = harness.model_boundary.resume_evidence;
 const TerminalRuntime = harness.TerminalRuntime;
 const allocator = std.testing.allocator;
 
@@ -50,7 +50,7 @@ test "OSC 7577 proof accepts the specification's examples and nothing altered" {
 }
 
 test "OSC 7577 report replaces, clears, withdraws, or leaves what its process said before" {
-    const Outcome = union(enum) { command: resume_report.Command, nothing, unknown, unchanged };
+    const Outcome = union(enum) { command: resume_evidence.Command, nothing, unknown, unchanged };
     const windows = builtin.os.tag == .windows;
     const nvim: Outcome = .{ .command = .{ .words = "nvim", .directory = null } };
     const cases = [_]struct { pairs: []const u8, outcome: Outcome }{
@@ -103,7 +103,7 @@ test "OSC 7577 report replaces, clears, withdraws, or leaves what its process sa
         const held = records.slice()[0].held;
         switch (case.outcome) {
             .command => |command| try std.testing.expectEqualDeep(command, held.command),
-            .unchanged => try std.testing.expectEqualDeep(resume_report.Command{ .words = "fish", .directory = null }, held.command),
+            .unchanged => try std.testing.expectEqualDeep(resume_evidence.Command{ .words = "fish", .directory = null }, held.command),
             .nothing => try std.testing.expect(held == .nothing),
             .unknown => try std.testing.expect(held == .unknown),
         }
@@ -142,12 +142,12 @@ fn send(output: *ScriptedOutput, token: []const u8, comptime pairs: []const u8, 
     output.commit(try std.fmt.bufPrint(&sequence, "\x1b]7577;{s}\x1b\\", .{proven}));
 }
 
-fn expectReport(runtime: *TerminalRuntime, sample: harness.pty_process.ProcessSample, command: ?resume_report.Command) !void {
-    const reports = try runtime.resumeReports(allocator, sample);
-    defer resume_report.Report.freeAll(reports, allocator);
-    try std.testing.expectEqual(@as(usize, 1), reports.len);
-    try std.testing.expectEqual(sample.root_pid, reports[0].pid);
-    try std.testing.expectEqualDeep(command, reports[0].command);
+fn expectReport(runtime: *TerminalRuntime, sample: harness.pty_process.ProcessSample, command: ?resume_evidence.Command) !void {
+    const evidence = try runtime.resumeEvidence(allocator, sample);
+    defer evidence.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 1), evidence.reports.len);
+    try std.testing.expectEqual(sample.root_pid, evidence.reports[0].pid);
+    try std.testing.expectEqualDeep(command, evidence.reports[0].command);
 }
 
 test "a live process's report stands beside its sample through a reset, a lost Host, and a move" {
@@ -162,7 +162,7 @@ test "a live process's report stands beside its sample through a reset, a lost H
     var sample = try source.sampleProcesses(allocator);
     defer sample.deinit();
 
-    const command: resume_report.Command = .{ .words = "pi\x00--session\x00x", .directory = null };
+    const command: resume_evidence.Command = .{ .words = "pi\x00--session\x00x", .directory = null };
     try send(&output, &token, "pid={d}:argv=cGk=,LS1zZXNzaW9u,eA==", .{sample.root_pid});
     // The record of a process the terminal does not hold is no answer about it, and a process that
     // started after a report only took over the identifier.
@@ -176,9 +176,9 @@ test "a live process's report stands beside its sample through a reset, a lost H
     } else return error.RootNotSampled;
     const started = root.creation_time;
     root.creation_time = std.math.maxInt(u64);
-    const none = try source.resumeReports(allocator, sample);
-    defer resume_report.Report.freeAll(none, allocator);
-    try std.testing.expectEqual(@as(usize, 0), none.len);
+    const none = try source.resumeEvidence(allocator, sample);
+    defer none.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 0), none.reports.len);
     root.creation_time = started;
 
     const record = try fixture.exportParked(source);

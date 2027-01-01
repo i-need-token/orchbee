@@ -765,7 +765,7 @@ fn found_in(service: &LocalTerminalService, folder: &str) {
                 )
                 .unwrap(),
                 launch_kind: None,
-                resume_reports: Vec::new(),
+                resume_evidence: Default::default(),
                 root_pid: 1,
                 processes: Vec::new(),
             },
@@ -1389,7 +1389,7 @@ fn sampled_agent(sample: TerminalViewerRequest) -> TerminalViewerOutcome {
                 root_pid: 4,
                 processes: vec![agy],
                 launch_kind: None,
-                resume_reports: Vec::new(),
+                resume_evidence: Default::default(),
             }))
             .unwrap();
         let encoding = PayloadEncoding::ControlJson;

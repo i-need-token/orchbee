@@ -25,7 +25,7 @@ const region_gated_key_input_fixture = options.region_gated_key_input_fixture;
 const row_window_fixture = options.row_window_fixture;
 const terminal_failed_fixture = options.terminal_failed_fixture;
 const control_fixture = options.control_fixture;
-const resume_reports_fixture = options.resume_reports_fixture;
+const resume_evidence_fixture = options.resume_evidence_fixture;
 const utf8_bom_fixture = options.utf8_bom_fixture;
 const other_generation_fixture = options.other_generation_fixture;
 
@@ -1383,7 +1383,7 @@ test "every TypeScript control command fixture crosses the native typed decoder"
     {
         var decoded = try control_decode.decodeReadProcessInfo(allocator, commands.read_process_info);
         defer decoded.deinit();
-        try std.testing.expect(!decoded.value.include_launch_kind and !decoded.value.include_resume_reports);
+        try std.testing.expect(!decoded.value.include_launch_kind and !decoded.value.include_resume_evidence);
     }
     {
         var decoded = try control_decode.decodeReadProcessInfo(
@@ -1607,18 +1607,18 @@ test "TypeScript raw control cases cross strict native admission" {
     }
 }
 
-test "a process sample with resume reports conforms to the TypeScript schema" {
+test "a process sample with resume evidence conforms to the TypeScript schema" {
     const allocator = std.testing.allocator;
     const fixture = try std.json.parseFromSlice(
         struct { request: []const u8, response: []const u8 },
         allocator,
-        resume_reports_fixture,
+        resume_evidence_fixture,
         .{},
     );
     defer fixture.deinit();
     var request = try control_decode.decodeReadProcessInfo(allocator, fixture.value.request);
     defer request.deinit();
-    try std.testing.expect(request.value.include_resume_reports and !request.value.include_launch_kind);
+    try std.testing.expect(request.value.include_resume_evidence and !request.value.include_launch_kind);
 
     const Row = struct {
         pid: u32,
@@ -1638,9 +1638,12 @@ test "a process sample with resume reports conforms to the TypeScript schema" {
             .{ .pid = 43, .parent_pid = 41, .image = "/opt/node", .command_line = "pi", .current_directory = "/src" },
             .{ .pid = 47, .parent_pid = 41, .image = "/opt/omp", .command_line = "omp", .current_directory = "/src" },
         } },
-        .{ .resume_reports = &.{
-            .{ .pid = 43, .command = .{ .words = "pi\x00--session\x00中文 \"😀\"\x00", .directory = "/src" } },
-            .{ .pid = 47, .command = null },
+        .{ .resume_evidence = .{
+            .reports = &.{
+                .{ .pid = 43, .command = .{ .words = "pi\x00--session\x00中文 \"😀\"\x00", .directory = "/src" } },
+                .{ .pid = 47, .command = null },
+            },
+            .enter_times = &.{ 1_798_811_334_123, 1_798_811_339_004 },
         } },
     ));
 }

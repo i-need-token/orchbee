@@ -91,7 +91,7 @@ fn sampled_below(
         root_pid: SHELL.0,
         processes,
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     };
     for at in [at, at + SETTLE] {
         assert!(session.observe_host_process(member.target, &sample, at, at));

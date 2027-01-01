@@ -30,7 +30,7 @@ fn answer(request: WorkerRequest, reply: Reply) -> WorkerOutcome {
         root_pid: 41,
         processes: vec![],
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     };
     match reply {
         Reply::WrongEpoch => epoch = HostEpoch::from_bytes([90; 16]).unwrap(),
@@ -39,10 +39,11 @@ fn answer(request: WorkerRequest, reply: Reply) -> WorkerOutcome {
         Reply::WrongTerminal => info.terminal_id = TerminalId::from_bytes([90; 16]).unwrap(),
         Reply::ManagedFish => {
             info.launch_kind = Some(TerminalLaunchKind::ManagedFish);
-            info.resume_reports = vec![TerminalResumeReport {
+            info.resume_evidence.reports = vec![TerminalResumeReport {
                 pid: info.root_pid,
                 command: None,
             }];
+            info.resume_evidence.enter_times = vec![1_900_000_000_000];
         }
         _ => {}
     }
@@ -204,7 +205,7 @@ fn a_client_reads_only_what_its_release_knows_of_a_sample() {
         assert!(matches!(
             decode_process_info_control(envelope.kind, envelope.role, envelope.payload),
             Ok(ProcessInfoControl::ProcessInfo(info))
-                if info.launch_kind == Some(kind) && info.resume_reports.is_empty()
+                if info.launch_kind == Some(kind) && info.resume_evidence == Default::default()
         ));
         drop(connection);
         let _ = stop.shutdown(std::net::Shutdown::Both);

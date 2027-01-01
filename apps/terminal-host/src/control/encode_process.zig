@@ -1,6 +1,6 @@
 const std = @import("std");
 const common = @import("encode_common.zig");
-const ResumeReport = @import("terminal-host-model").resume_report.Report;
+const resume_evidence = @import("terminal-host-model").resume_evidence;
 const protocol = @import("terminal-protocol");
 
 pub fn processInfo(allocator: std.mem.Allocator, attachment_id: anytype, terminal_id: anytype, sample: anytype) ![]u8 {
@@ -13,15 +13,15 @@ pub const Extras = struct {
     /// The launch kind's wire name, such as `managed-zsh`, written after `kind`; a reader asks for
     /// it with `includeLaunchKind`.
     launch_kind: ?[]const u8 = null,
-    /// What the processes reported about coming back, written last; a reader asks for it with
-    /// `includeResumeReports`.
-    resume_reports: ?[]const ResumeReport = null,
+    /// What tells how the processes come back to what they show, written last; a reader asks for it
+    /// with `includeResumeEvidence`.
+    resume_evidence: ?resume_evidence.Evidence = null,
 };
 
 /// A sample over the control payload bound keeps every member: rows give up their command line
 /// and current directory, the rows farthest from the root first, until it fits. Both fields are
 /// already absent for a member whose text is unreadable, so readers need no new shape. A sample
-/// that does not fit even without them leaves the resume reports out, and one that still does not
+/// that does not fit even without them leaves the resume evidence out, and one that still does not
 /// fit fails.
 pub fn processInfoWith(
     allocator: std.mem.Allocator,
@@ -58,7 +58,7 @@ pub fn processInfoWith(
         }
     }
     var written = extras;
-    if (size > limit) written.resume_reports = null;
+    if (size > limit) written.resume_evidence = null;
     writer = std.Io.Writer.fixed(buffer);
     writeProcessInfo(&writer, attachment_id, terminal_id, sample, written, kept) catch return error.ProcessInfoTooLarge;
     return allocator.dupe(u8, writer.buffered());
@@ -155,13 +155,22 @@ fn writeProcessInfo(
         try writer.writeAll("]");
     }
     try writer.writeAll("]");
-    if (extras.resume_reports) |reports| try writeResumeReports(writer, reports);
+    if (extras.resume_evidence) |evidence| try writeResumeEvidence(writer, evidence);
     try writer.writeAll("}");
+}
+
+/// A member with nothing in it is left out.
+fn writeResumeEvidence(writer: *std.Io.Writer, evidence: resume_evidence.Evidence) !void {
+    if (evidence.reports.len > 0) try writeResumeReports(writer, evidence.reports);
+    if (evidence.enter_times.len > 0) {
+        try writer.writeAll(",\"enterTimes\":");
+        try std.json.Stringify.value(evidence.enter_times, .{}, writer);
+    }
 }
 
 /// Each report is `{"pid":…}`, with `arguments` unless the process shows nothing to come back to,
 /// and with `directory` when its command has to start in one.
-fn writeResumeReports(writer: *std.Io.Writer, reports: []const ResumeReport) !void {
+fn writeResumeReports(writer: *std.Io.Writer, reports: []const resume_evidence.Report) !void {
     try writer.writeAll(",\"resumeReports\":[");
     for (reports, 0..) |report, index| {
         if (index > 0) try writer.writeAll(",");

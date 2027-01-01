@@ -10,7 +10,7 @@ const model = @import("terminal-host-model");
 const identifiers = model.identifiers;
 const terminal_configuration = model.configuration;
 const terminal_geometry = model.geometry;
-const ResumeReport = model.resume_report.Report;
+const ResumeEvidence = model.resume_evidence.Evidence;
 const terminal_input = @import("terminal-input");
 const terminal_launch = terminal_engine.launch;
 const terminal_runtime = terminal_engine.runtime;
@@ -26,11 +26,10 @@ pub const TerminalProcessSample = struct {
     launch_kind: terminal_runtime.LaunchKind,
     terminal_id: core_module.TerminalId,
     sample: terminal_runtime.ProcessSample,
-    /// What the sampled processes reported about coming back.
-    resume_reports: []const ResumeReport,
+    resume_evidence: ResumeEvidence,
 
     pub fn deinit(self: *TerminalProcessSample) void {
-        ResumeReport.freeAll(self.resume_reports, self.sample.allocator);
+        self.resume_evidence.deinit(self.sample.allocator);
         self.sample.deinit();
     }
 };

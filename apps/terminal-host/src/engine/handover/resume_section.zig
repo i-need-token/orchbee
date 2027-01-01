@@ -2,7 +2,7 @@
 //! reports with, and what each process last reported. A terminal that loses it only loses its
 //! programs' reports, so no import refuses a record over it.
 const std = @import("std");
-const Command = @import("terminal-host-model").resume_report.Command;
+const Command = @import("terminal-host-model").resume_evidence.Command;
 const program_resume = @import("../program_resume.zig");
 const wire = @import("wire.zig");
 

@@ -347,7 +347,7 @@ pub fn decodeDetachTerminal(
 pub const ReadProcessInfo = struct {
     attachment_id: identifiers.AttachmentId,
     include_launch_kind: bool,
-    include_resume_reports: bool,
+    include_resume_evidence: bool,
 };
 
 pub fn decodeReadProcessInfo(
@@ -364,7 +364,7 @@ pub fn decodeReadProcessInfo(
                 parsed.value.attachmentId,
             ),
             .include_launch_kind = parsed.value.includeLaunchKind,
-            .include_resume_reports = parsed.value.includeResumeReports,
+            .include_resume_evidence = parsed.value.includeResumeEvidence,
         },
     };
 }

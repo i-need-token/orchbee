@@ -1355,7 +1355,7 @@ pub(super) fn try_process_sample_for(
                     root_pid: 10,
                     processes,
                     launch_kind: Some(launch_kind),
-                    resume_reports: Vec::new(),
+                    resume_evidence: Default::default(),
                 },
             ))
             .unwrap();

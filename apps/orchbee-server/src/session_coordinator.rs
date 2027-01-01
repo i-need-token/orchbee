@@ -66,7 +66,7 @@ mod agent_resume;
 mod conversation_titles;
 pub(crate) use agent_resume::{
     ConversationAgent, ConversationHolder, FoundConversation, ProcessSourceEntry, antigravity_open,
-    comes_back, conversation_name, qoder_program, read_process_sources, resume_arguments,
+    comes_back, conversation_name, opens, qoder_program, read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;

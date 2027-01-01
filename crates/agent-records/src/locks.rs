@@ -1,5 +1,5 @@
-//! The lock files Agents hold on the conversations they have open, `<id>.lock` each in one folder
-//! of the Agent's, and which of them a run's own processes hold.
+//! The files Agents hold open for the conversations they are in, mostly a lock `<id>.lock` each in one
+//! folder of the Agent's, and which of them a run's own processes hold.
 //!
 //! macOS and Linux name the files a process holds open. Windows names the processes that hold a
 //! file, one file at a time, so there only the locks another handle holds locked now are asked
@@ -11,6 +11,7 @@ use crate::{
     RunAnchor,
     files::{listed, modified},
     is_conversation_id,
+    run::identity,
 };
 use std::{
     cmp::Reverse,
@@ -27,10 +28,10 @@ use std::{
 #[cfg(all(test, windows))]
 mod tests;
 
-/// The locks of one folder, those made last, that are looked at: a person returns to one of the
+/// The locks of one Agent, those made last, that are looked at: a person returns to one of the
 /// latest conversations.
 const MAXIMUM_LOCKS: usize = 256;
-/// The most locks of one folder held at once whose holders Windows is asked for.
+/// The most files of one Agent held at once whose holders Windows is asked for.
 #[cfg(windows)]
 const MAXIMUM_HELD: usize = 32;
 /// How long one read goes on asking Windows; the next one asks for the rest.
@@ -42,19 +43,24 @@ const ASKING_BUDGET: Duration = Duration::from_secs(2);
 /// from one a crash left behind without taking it, which the Agent could meet, so there every lock
 /// counts.
 pub(crate) fn open(folder: &Path) -> HashMap<String, u64> {
-    locks(folder)
+    locks([folder], ".lock")
         .into_iter()
+        .filter(|(_, id, _)| is_conversation_id(id))
         .map(|(made, id, _)| (id, made))
         .collect()
 }
 
-/// The locks [`open`] counts, each with when it was made and its file.
-fn locks(folder: &Path) -> Vec<(u64, String, PathBuf)> {
-    let mut locks: Vec<_> = listed(folder)
-        .into_iter()
+/// The locks `<id>` and `ending` in `folders` that a process holds now, as [`open`] tells them, each
+/// with when it was made and its file.
+pub(crate) fn locks<'a>(
+    folders: impl IntoIterator<Item = &'a Path>,
+    ending: &str,
+) -> Vec<(u64, String, PathBuf)> {
+    let mut locks: Vec<_> = (folders.into_iter())
+        .flat_map(listed)
         .filter_map(|(name, file, metadata)| {
-            let id = name.strip_suffix(".lock")?;
-            let lock = metadata.is_file() && is_conversation_id(id);
+            let id = name.strip_suffix(ending)?;
+            let lock = metadata.is_file() && identity(id);
             lock.then_some((modified(&metadata)?, id.to_owned(), file))
         })
         .collect();
@@ -91,19 +97,53 @@ pub(crate) fn held(
 }
 
 /// The conversations `wanted` admits whose lock in `folder` one of `processes`
-/// holds open: none when Windows cannot name the holders within [`ASKING_BUDGET`], or while more
-/// than [`MAXIMUM_HELD`] such locks are held.
+/// holds open, as [`holding`] tells them.
 #[cfg(windows)]
 pub(crate) fn held(
     folder: &Path,
     processes: &[RunAnchor],
     wanted: impl Fn(&str) -> bool,
 ) -> Option<Vec<String>> {
-    let (ids, files): (Vec<_>, Vec<_>) = locks(folder)
-        .into_iter()
-        .filter(|(_, id, _)| wanted(id))
-        .map(|(_, id, file)| (id, file))
-        .unzip();
+    let files = (locks([folder], ".lock").into_iter())
+        .filter(|(_, id, _)| is_conversation_id(id) && wanted(id))
+        .map(|(_, _, file)| file)
+        .collect();
+    let held = holding(folder, files, processes)?;
+    let ids = held.iter().filter_map(|file| file.file_stem()?.to_str());
+    Some(ids.map(str::to_owned).collect())
+}
+
+/// Which of `files`, which lie beneath `root`, one of `processes` holds open: none when no process's
+/// open files could be read.
+#[cfg(unix)]
+pub(crate) fn holding(
+    root: &Path,
+    mut files: Vec<PathBuf>,
+    processes: &[RunAnchor],
+) -> Option<Vec<PathBuf>> {
+    let mut open = processes
+        .iter()
+        .filter_map(|process| {
+            orchbee_local_runtime::open_files_beneath((process.pid, process.created), root)
+        })
+        .peekable();
+    open.peek()?;
+    let open: Vec<PathBuf> = open.flatten().collect();
+    files.retain(|file| {
+        let relative = file.strip_prefix(root);
+        relative.is_ok_and(|relative| open.iter().any(|held| held == relative))
+    });
+    Some(files)
+}
+
+/// Which of `files`, which lie beneath `root` and are held open now, one of `processes` holds: none
+/// when Windows cannot name the holders within [`ASKING_BUDGET`], or of more than [`MAXIMUM_HELD`].
+#[cfg(windows)]
+pub(crate) fn holding(
+    root: &Path,
+    mut files: Vec<PathBuf>,
+    processes: &[RunAnchor],
+) -> Option<Vec<PathBuf>> {
     if files.len() > MAXIMUM_HELD {
         return None;
     }
@@ -111,7 +151,7 @@ pub(crate) fn held(
     // The answers hold no invariant a panicking holder could break, so a poisoned lock is reused.
     let mut holders = HOLDERS.lock().unwrap_or_else(PoisonError::into_inner);
     holders.learn(
-        folder,
+        root,
         &files,
         |process| orchbee_local_runtime::live_process(process.0) == Some(process),
         |file| {
@@ -120,17 +160,10 @@ pub(crate) fn held(
                 .flatten()
         },
     )?;
-    Some(
-        ids.into_iter()
-            .zip(files)
-            .filter(|(_, file)| {
-                processes
-                    .iter()
-                    .any(|process| holders.holds((process.pid, process.created), file))
-            })
-            .map(|(id, _)| id)
-            .collect(),
-    )
+    files.retain(|file| {
+        (processes.iter()).any(|process| holders.holds((process.pid, process.created), file))
+    });
+    Some(files)
 }
 
 /// Whether a process holds `file` locked now: macOS and Linux tell it only of the processes `among`.
@@ -161,17 +194,17 @@ static HOLDERS: Mutex<Holders> = Mutex::new(Holders(BTreeMap::new()));
 
 #[cfg(windows)]
 impl Holders {
-    /// Learns the holders of `files`, the locks of `folder` held now, from `holders_of` where no
+    /// Learns the holders of `files`, those beneath `root` held now, from `holders_of` where no
     /// answer stands. Once it names none, what was learned until then is kept for the next read.
     fn learn(
         &mut self,
-        folder: &Path,
+        root: &Path,
         files: &[PathBuf],
         alive: impl Fn(Process) -> bool,
         holders_of: impl Fn(&Path) -> Option<Vec<Process>>,
     ) -> Option<()> {
         self.0.retain(|file, holders| {
-            file.parent() != Some(folder)
+            !file.starts_with(root)
                 || (files.contains(file)
                     && !holders.is_empty()
                     && holders.iter().all(|holder| alive(*holder)))

@@ -163,7 +163,7 @@
 				{ "name": "recovery", "addedIn": "0.1.0-beta.23" },
 				{ "name": "region-gated-input", "addedIn": "0.1.0-beta.35" },
 				{ "name": "region-gated-send", "addedIn": "0.1.0-beta.37" },
-				{ "name": "resume-reports", "addedIn": "next" },
+				{ "name": "resume-evidence", "addedIn": "next" },
 				{ "name": "screen-gated-input", "addedIn": "0.1.0-beta.22" },
 				{ "name": "screen-gated-prompt", "addedIn": "0.1.0-beta.23" },
 				{ "name": "screen-gated-send", "addedIn": "0.1.0-beta.23" },
@@ -455,7 +455,7 @@
 			"sha256": "ee2b5fe3141617fcdcd89e9f9108f563a67f49ccfe3a5bdf4a366ca912b1c197"
 		},
 		{
-			"path": "schemas/terminal/v1/fixtures/resume-reports-conformance.json"
+			"path": "schemas/terminal/v1/fixtures/resume-evidence-conformance.json"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/selection-export-chunk.bin",

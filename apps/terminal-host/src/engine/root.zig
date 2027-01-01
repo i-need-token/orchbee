@@ -13,6 +13,7 @@ pub const testing = if (builtin.is_test) struct {
     pub const input_ownership = @import("input_ownership.zig");
     pub const input_queue = @import("input_queue.zig");
     pub const png_decoder = @import("png_decoder.zig");
+    pub const enter_times = @import("enter_times.zig");
     pub const program_resume = @import("program_resume.zig");
     pub const program_sequences = @import("program_sequences.zig");
     pub const program_status = @import("program_status.zig");

@@ -327,7 +327,7 @@ mod process_samples {
                 },
             ],
             launch_kind: None,
-            resume_reports: Vec::new(),
+            resume_evidence: Default::default(),
         };
         (session, target, sample)
     }
@@ -1161,7 +1161,7 @@ mod process_samples {
                 root_pid: 10,
                 processes: vec![],
                 launch_kind: None,
-                resume_reports: Vec::new(),
+                resume_evidence: Default::default(),
             };
             let directory = WorkbenchDirectoryPath::parse(path).unwrap();
             assert!(session.observe_host_screen_with_directory(

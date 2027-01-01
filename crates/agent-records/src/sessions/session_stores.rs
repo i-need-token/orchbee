@@ -23,11 +23,20 @@
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
 //! - OpenCode: the tabs `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory, when
 //!   that file was written since the run started. Every OpenCode writes it. OpenCode 1.x keeps none,
-//!   but a table of its [database](tables), as Kilo and MiniMax Code do.
+//!   but a table of its [database](tables), as Kilo, MiMo Code and MiniMax Code do.
 //! - Cline: `~/.cline/data/sessions/<session>/<session>.json`, of an interactive session of the
 //!   terminal interface, with its `cwd`.
+//! - Maki: `~/.local/state/maki/sessions/<id>.jsonl`, on Windows in the person's application data, and
+//!   Prime Agent: `~/.prime/agent/sessions/<id>.jsonl`, whose first line carries `id` and `cwd`.
+//! - Amp: the note of the thread shown last in the directory or the repository it lies in.
+//! - An Agent of whose store only the [messages](messages) are read: the sessions with one in the
+//!   directory.
 
-use super::{named, run_tables::cline_begun_since};
+use super::{
+    named,
+    run_tables::{cline_begun_since, marks},
+    sent::Message,
+};
 use crate::{
     Agent, RunAnchor, codex,
     files::{
@@ -38,9 +47,14 @@ use crate::{
 };
 use std::path::{Path, PathBuf};
 
+mod messages;
 mod tables;
 #[cfg(test)]
 mod tests;
+
+#[cfg(windows)]
+pub(super) use tables::mastracode_opens;
+pub(super) use tables::{minimax_turn, mothx_turn, openclaw_conversation};
 
 /// How long an Agent may go on writing a session after its run was seen to leave, as one does whose
 /// terminal was closed under it.
@@ -88,13 +102,64 @@ pub(super) fn of(agent: Agent) -> Option<Store> {
         Agent::Antigravity => |home, place| antigravity(home, place).into_iter().collect(),
         Agent::OpenCode => |home, place| {
             (opencode(home, place).filter(|tabs| !tabs.is_empty()))
-                .unwrap_or_else(|| tables::opencode(home, place))
+                .unwrap_or_else(|| tables::opencode(home, "opencode", place))
         },
-        Agent::Kilo => tables::kilo,
+        Agent::Kilo => |home, place| tables::opencode(home, "kilo", place),
+        Agent::Mimo => |home, place| tables::opencode(home, "mimocode", place),
+        Agent::DevEco => |home, place| tables::opencode(home, "deveco", place),
         Agent::Cline => cline,
         Agent::MinimaxCode => tables::minimax,
+        Agent::Maki => |home, place| {
+            let maki = marks::data(home, "maki", ".local/state/maki");
+            filed(&maki.join("sessions"), place)
+        },
+        Agent::PrimeAgent => {
+            |home, place| filed(&home.join(".prime").join("agent").join("sessions"), place)
+        }
+        Agent::Amp => amp,
         _ => return None,
     })
+}
+
+/// The messages of the person in an Agent's sessions in a home folder, at least those dated since an
+/// instant in Unix milliseconds.
+pub(super) type Messages = fn(&Path, u64) -> Vec<Message>;
+
+/// The messages in the store of `agent`, if it dates them and they are read here.
+pub(super) fn messages_of(agent: Agent) -> Option<Messages> {
+    Some(match agent {
+        Agent::Pi => messages::pi,
+        Agent::Omp => messages::omp,
+        Agent::PrimeAgent => messages::prime_agent,
+        Agent::Cursor => messages::cursor,
+        Agent::Droid => messages::droid,
+        Agent::Gemini => messages::gemini,
+        Agent::QoderCli => messages::qoder,
+        Agent::OpenCode => |home, instant| tables::opencode_messages(home, "opencode", instant),
+        Agent::Kilo => |home, instant| tables::opencode_messages(home, "kilo", instant),
+        Agent::Mimo => |home, instant| tables::opencode_messages(home, "mimocode", instant),
+        Agent::DevEco => |home, instant| tables::opencode_messages(home, "deveco", instant),
+        Agent::Devin => tables::devin,
+        Agent::Letta => messages::letta,
+        Agent::CodeBuddy => messages::codebuddy,
+        Agent::CommandCode => messages::command_code,
+        Agent::Mastracode => tables::mastracode,
+        Agent::Muse => messages::muse,
+        Agent::Snow => messages::snow,
+        _ => return None,
+    })
+}
+
+/// The sessions of `messages` that only the run at `place` can have written one in.
+pub(super) fn written(messages: Vec<Message>, place: &Place<'_>) -> Vec<String> {
+    let own = |message: &Message| {
+        let directory = message.directory.as_deref();
+        message.at >= place.alone()
+            && directory.is_some_and(|directory| same_directory(directory, place.directory))
+    };
+    (messages.into_iter().filter(own))
+        .map(|message| message.session)
+        .collect()
 }
 
 /// The JSON Lines session files under `root`'s per-directory folders that only the run at `place`
@@ -106,20 +171,49 @@ fn folder_files(root: &Path, place: &Place<'_>) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Pi, Oh My Pi and Droid: the first of a file's two leading lines that carries both `id` and
-/// `cwd` is its header.
+/// Pi, Oh My Pi and Droid keep a folder for each directory.
 fn headed(root: &Path, place: &Place<'_>) -> Vec<String> {
-    folder_files(root, place)
-        .iter()
+    headers(&folder_files(root, place), place)
+}
+
+/// Maki and Prime Agent keep the sessions of all directories in the folder `root`.
+fn filed(root: &Path, place: &Place<'_>) -> Vec<String> {
+    headers(&files_since(root, ".jsonl", place.alone()), place)
+}
+
+/// The sessions in `files` of the directory of `place`, as their headers say.
+fn headers(files: &[PathBuf], place: &Place<'_>) -> Vec<String> {
+    (files.iter())
         .filter_map(|path| {
-            let header = leading_lines(path, 2)
-                .into_iter()
-                .find(|line| text(line, "id").is_some() && text(line, "cwd").is_some())?;
-            same_directory(text(&header, "cwd")?, place.directory)
-                .then(|| named(text(&header, "id")?))
-                .flatten()
+            let (session, directory) = header(path)?;
+            same_directory(&directory, place.directory).then_some(session)
         })
         .collect()
+}
+
+/// The session in the file at `path` and its directory: the first of its two leading lines that
+/// carries both `id` and `cwd` is its header. That of Prime Agent's subagents tells their depth.
+fn header(path: &Path) -> Option<(String, String)> {
+    let person = |line: &&serde_json::Value| {
+        let depth = line.get("rlmDepth").and_then(serde_json::Value::as_u64);
+        depth.is_none_or(|depth| depth == 0)
+    };
+    let lines = leading_lines(path, 2);
+    (lines.iter().filter(person))
+        .find_map(|line| Some((named(text(line, "id")?)?, text(line, "cwd")?.to_owned())))
+}
+
+/// Amp names the note of a directory's last thread for the repository the directory lies in, else for
+/// the directory.
+fn amp(home: &Path, place: &Place<'_>) -> Vec<String> {
+    let names: Vec<String> = (Path::new(place.directory).ancestors())
+        .filter_map(Path::to_str)
+        .map(|folder| format!("{}-interactive-session.json", marks::amp_digest(folder)))
+        .collect();
+    let noted = marks::amp_noted(home, place.alone(), |name| {
+        names.iter().any(|own| own == name)
+    });
+    noted.into_iter().collect()
 }
 
 /// The folder and the program of each edition of Qoder CLI. A person may have both.
@@ -138,6 +232,18 @@ pub fn qoder_program(home: &Path, id: &str) -> &'static str {
                 .any(|(_, project, _)| project.join(&file).is_file())
         })
         .map_or(QODER_EDITIONS[0].1, |(_, program)| program)
+}
+
+/// Whether `agent` may be started with `session`, by its store in the home folder `home`. MiMo Code
+/// shows an empty screen that takes no key for one it no longer holds, and the release of Mastracode
+/// that wrote an old one takes the words for a prompt. The others say what is wrong or begin a new one.
+#[must_use]
+pub fn opens(home: &Path, agent: Agent, session: &str) -> bool {
+    match agent {
+        Agent::Mimo => !tables::opencode_lacks(home, "mimocode", session),
+        Agent::Mastracode => tables::mastracode_opens(home, session),
+        _ => true,
+    }
 }
 
 fn qoder(home: &Path, place: &Place<'_>) -> Vec<String> {

@@ -32,7 +32,7 @@ pub(super) fn read(
             // Client's Agent start reads that record instead of the root's command line. A Host
             // without the gate never sees the field.
             include_launch_kind: host.prompt_gated_input(),
-            include_resume_reports: host.resume_reports(),
+            include_resume_evidence: host.resume_evidence(),
         }))?;
     let record = encode_transport_envelope(&Envelope {
         correlation_id: Some(correlation),

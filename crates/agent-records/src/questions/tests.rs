@@ -42,6 +42,7 @@ fn record(subagent: Option<&str>) -> Question {
             agent: Agent::Antigravity,
             anchor,
             processes: vec![anchor],
+            parent: None,
             directory: Some("/home/someone/project".to_owned()),
             named: None,
             returns: Some(name(MINE)),

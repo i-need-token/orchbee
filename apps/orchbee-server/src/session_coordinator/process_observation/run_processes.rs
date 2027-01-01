@@ -12,6 +12,7 @@ const MAXIMUM_RUN_PROCESSES: usize = 32;
 pub(crate) struct RunProcesses {
     pub(crate) run: RunAnchor,
     pub(crate) processes: Vec<RunAnchor>,
+    pub(crate) parent: Option<u32>,
     pub(crate) directory: Option<String>,
 }
 
@@ -37,6 +38,7 @@ impl RunProcesses {
         Some(Self {
             run,
             processes,
+            parent: row.parent_pid,
             directory: row.current_directory.clone(),
         })
     }

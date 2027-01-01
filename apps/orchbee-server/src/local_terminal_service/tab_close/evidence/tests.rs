@@ -195,7 +195,7 @@ fn a_sample_counts_only_what_holds_the_console() {
         root_pid: 1,
         processes: std::iter::once(shell.clone()).chain(rows).collect(),
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     };
     let with = |image: Option<&str>, console| sample(vec![row(2, image, "helper", console)]);
 
@@ -270,7 +270,7 @@ fn a_posix_sample_counts_only_an_interactive_shell_alone() {
             .chain(rows)
             .collect(),
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     };
     for root in ["-zsh", "/bin/zsh -l", "zsh -i"] {
         assert_eq!(

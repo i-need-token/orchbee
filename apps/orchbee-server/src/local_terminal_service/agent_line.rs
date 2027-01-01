@@ -33,6 +33,22 @@ fn agent_program(provider: AgentResumeProvider, conversation: Option<&str>) -> &
         P::QwenCode => "qwen",
         P::Cline => "cline",
         P::MinimaxCode => "mcode",
+        P::Mastracode => "mastracode",
+        P::Kiro => "kiro-cli",
+        P::Amp => "amp",
+        P::Maki => "maki",
+        P::Muse => "muse",
+        P::AtomCode => "atomcode",
+        P::CodeBuddy => "codebuddy",
+        P::CommandCode => "command-code",
+        P::DevEco => "deveco",
+        P::Reasonix => "reasonix",
+        P::Snow => "snow",
+        P::Mothx => "mothx",
+        P::Jcode => "jcode",
+        P::OpenClaw => "openclaw",
+        P::PrimeAgent => "prime-agent",
+        P::Doubao => "doubao",
     }
 }
 

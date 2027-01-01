@@ -82,23 +82,29 @@ pub(crate) fn files_since(directory: &Path, suffix: &str, instant: u64) -> Vec<P
         .collect()
 }
 
-/// A whole small file, when it is a regular file within [`MAXIMUM_FILE_BYTES`].
-fn small_file(path: &Path) -> Option<Vec<u8>> {
+/// A whole file, when it is a regular file of at most `most` bytes.
+fn small_file(path: &Path, most: u64) -> Option<Vec<u8>> {
     let file = File::open(path).ok()?;
     let metadata = file.metadata().ok()?;
-    if !metadata.is_file() || metadata.len() > MAXIMUM_FILE_BYTES {
+    if !metadata.is_file() || metadata.len() > most {
         return None;
     }
     let mut bytes = Vec::new();
-    file.take(MAXIMUM_FILE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    (u64::try_from(bytes.len()).ok()? <= MAXIMUM_FILE_BYTES).then_some(bytes)
+    file.take(most + 1).read_to_end(&mut bytes).ok()?;
+    (u64::try_from(bytes.len()).ok()? <= most).then_some(bytes)
 }
 
 /// A small file parsed as one JSON value of type `T`.
 pub(crate) fn json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&small_file(path)?).ok()
+    json_file_within(path, MAXIMUM_FILE_BYTES)
+}
+
+/// A file of at most `most` bytes parsed as one JSON value of type `T`.
+pub(crate) fn json_file_within<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    most: u64,
+) -> Option<T> {
+    serde_json::from_slice(&small_file(path, most)?).ok()
 }
 
 /// Whether `process` holds `file` open, as far as the system tells.

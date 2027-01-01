@@ -3,10 +3,10 @@
 Status: implemented for managed Sessions on Windows, macOS and Linux: the
 `terminal.restore_after_restart` setting, the retained format, capture, delivery after a restart at a prompt the Host confirms, the
 one-shot notice when a resume is given up, [carry-forward](#carry-forward) of what is known of a
-run, the run's own [carried options](#carried-options), and four [process sources](#process-source)
-that need no hook: what the Agent itself told its terminal, its own run table, the conversation id
-bound on the Agent process's own command line, and the one session its store holds for the run's
-directory.
+run, the run's own [carried options](#carried-options), and five [process sources](#process-source)
+that need no hook: what the Agent itself told its terminal, its own run table, the session that holds
+what was last sent from the terminal, the conversation id bound on the Agent process's own command
+line, and the one session its store holds for the run's directory.
 
 Since the user-facing Agent integration was removed, a hook candidate comes only from an
 integration a user enabled in an earlier version, and never on Windows, which withdrew the
@@ -51,40 +51,59 @@ Same-id evidence from source is preferred. Documentation or Herdr precedent is e
 2–4, because a wrong id then costs one failed resume and never sends a prompt. Each provider id is
 its native process provider id and, for every provider with a hook adapter, its hook-contract
 provider id; a test asserts both, since a mismatch would silently drop all of that provider's
-candidates. MiMo Code and MiniMax Code alone have no hook adapter, and the same test asserts that,
-so only their own [processes](#process-source) name their sessions.
+candidates. Of a provider without an adapter only its own [processes](#process-source) name the
+sessions.
+
+What an Agent does by itself in a conversation it opens again is its own: J-Code goes on with a turn
+that was interrupted, and AtomCode from 5.3.2 on sends a prompt again that had no answer yet.
 
 ### Rows
 
 U is a hyphenated UUID: 8-4-4-4-12 hex digits in either case, 36 characters. Evidence: S is source,
-D is documentation, H is Herdr precedent. "Directory" says whether resuming outside the session's
-own directory changes the outcome; the retained-directory gate applies to every row regardless.
+D is documentation, H is Herdr precedent, R is a run of the real Agent. "Directory" says whether
+resuming outside the session's own directory changes the outcome; the retained-directory gate applies to every row regardless.
 "Re-reports" says when a resumed run reports its session again; until then
 [carry-forward](#carry-forward) keeps the delivered reference.
 
-| Provider id      | Program        | Typed arguments (cmd)                                                       | Valid id, max length                                             | Directory          | Wrong or stale id                           | Re-reports                   | Evidence   |
-| ---------------- | -------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------ | ------------------------------------------- | ---------------------------- | ---------- |
-| `claude-code`    | `claude`       | `--resume=<id>`                                                             | U, 36                                                            | yes                | error, exits                                | yes                          | S, witness |
-| `codex`          | `codex`        | `resume <id>`                                                               | U, 36                                                            | gate               | error, exits                                | yes                          | S, witness |
-| `grok`           | `grok`         | `--resume=<id>`                                                             | U, 36                                                            | no                 | error; UUIDs never match titles             | yes                          | S          |
-| `opencode`       | `opencode`     | `--session=<id>`                                                            | `^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$`, 30                          | 1.1.25 yes; 2.x no | 1.x exits 1; 2.x empty session with that id | 1.x on first prompt; 2.x yes | S          |
-| `kilo`           | `kilo`         | `--session=<id>`                                                            | as OpenCode, 30                                                  | no                 | error, exits                                | on first prompt              | S          |
-| `mimo`           | `mimo`         | `--session=<id>`                                                            | as OpenCode, 30                                                  | as OpenCode 1.x    | as OpenCode 1.x                             | never: no hook               | D (help)   |
-| `cursor`         | `cursor-agent` | `--resume=<id>`                                                             | U, 36                                                            | probably           | error or new chat                           | probably no                  | D, H       |
-| `qodercli`       | `qodercli`     | `--resume=<id>`                                                             | U, 36                                                            | yes                | error or new session                        | yes                          | D, bundle  |
-| `antigravity`    | `agy`          | `--conversation <id>`                                                       | U, 36                                                            | undocumented       | error or new conversation                   | on first prompt              | D          |
-| `droid`          | `droid`        | `--resume=<id>`                                                             | U, 36                                                            | probably           | error or new session                        | yes                          | D, H       |
-| `kimi`           | `kimi`         | `--session=<id>`                                                            | `session_` and a version 4 U, 44                                 | strict spelling    | error, exits                                | yes                          | S          |
-| `letta`          | `letta`        | `--conversation <id>`; `default:<a>` → `--conversation default --agent <a>` | `^(?:local-)?conv-U$`, `^default:agent-(?:local-)?U$`, 56        | no                 | error or new conversation                   | yes                          | S          |
-| `devin`          | `devin`        | `--resume <id>`                                                             | `^[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,7}$`, 64 (provisional)         | yes (else prompts) | error or new session                        | unknown                      | D, H       |
-| `hermes`         | `hermes`       | `--resume <id>`                                                             | `^[0-9]{8}_[0-9]{6}_[0-9a-f]{6,12}$`, `^local-[0-9a-f]{64}$`, 70 | no                 | error, exits                                | yes                          | S          |
-| `pi`             | `pi`           | `--session <id>`                                                            | U, 36                                                            | yes (else forks)   | error, exits                                | yes                          | S          |
-| `omp`            | `omp`          | `--resume <id>`                                                             | U, 36                                                            | no                 | error, exits                                | yes                          | S          |
-| `gemini`         | `gemini`       | `--resume=<id>`                                                             | U, 36                                                            | yes                | error, exits                                | yes                          | S          |
-| `github-copilot` | `copilot`      | `--resume=<id>`                                                             | U, 36                                                            | no                 | new empty session with that id              | unknown                      | D          |
-| `qwen-code`      | `qwen`         | `--resume=<id>`                                                             | U, 36 (arena `-agent-…` ids fail closed)                         | yes                | "No saved session found", exits 1           | yes                          | S          |
-| `cline`          | `cline`        | `--id <id>`                                                                 | `^[0-9]{13}_[0-9a-z]{5}$`, 19                                    | no                 | empty session with that id, or error        | on first run                 | S          |
-| `minimax-code`   | `mcode`        | `--session=<id>`                                                            | `^mvs_[0-9a-f]{32}$`, 36                                         | unknown            | its interface says so and opens none        | never: no hook               | S          |
+| Provider id      | Program        | Typed arguments (cmd)                                                       | Valid id, max length                                                                 | Directory            | Wrong or stale id                           | Re-reports                   | Evidence   |
+| ---------------- | -------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------- | ------------------------------------------- | ---------------------------- | ---------- |
+| `claude-code`    | `claude`       | `--resume=<id>`                                                             | U, 36                                                                                | yes                  | error, exits                                | yes                          | S, witness |
+| `codex`          | `codex`        | `resume <id>`                                                               | U, 36                                                                                | gate                 | error, exits                                | yes                          | S, witness |
+| `grok`           | `grok`         | `--resume=<id>`                                                             | U, 36                                                                                | no                   | error; UUIDs never match titles             | yes                          | S          |
+| `opencode`       | `opencode`     | `--session=<id>`                                                            | `^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$`, 30                                              | 1.1.25 yes; 2.x no   | 1.x exits 1; 2.x empty session with that id | 1.x on first prompt; 2.x yes | S          |
+| `kilo`           | `kilo`         | `--session=<id>`                                                            | as OpenCode, 30                                                                      | no                   | error, exits                                | on first prompt              | S          |
+| `mimo`           | `mimo`         | `--session=<id>`                                                            | as OpenCode, 30                                                                      | as OpenCode 1.x      | an empty screen that takes no key           | never: no hook               | D, R       |
+| `cursor`         | `cursor-agent` | `--resume=<id>`                                                             | U, 36                                                                                | probably             | error or new chat                           | probably no                  | D, H       |
+| `qodercli`       | `qodercli`     | `--resume=<id>`                                                             | U, 36                                                                                | yes                  | error or new session                        | yes                          | D, bundle  |
+| `antigravity`    | `agy`          | `--conversation <id>`                                                       | U, 36                                                                                | undocumented         | error or new conversation                   | on first prompt              | D          |
+| `droid`          | `droid`        | `--resume=<id>`                                                             | U, 36                                                                                | probably             | error or new session                        | yes                          | D, H       |
+| `kimi`           | `kimi`         | `--session=<id>`                                                            | `session_` and a version 4 U, 44                                                     | strict spelling      | error, exits                                | yes                          | S          |
+| `letta`          | `letta`        | `--conversation <id>`; `default:<a>` → `--conversation default --agent <a>` | `^(?:local-)?conv-U$`, `^local-conv-[0-9]{1,9}$`, `^default:agent-(?:local-)?U$`, 56 | no                   | error or new conversation                   | yes                          | S          |
+| `devin`          | `devin`        | `--resume <id>`                                                             | `^[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,7}$`, 64 (provisional)                             | yes (else prompts)   | error or new session                        | unknown                      | D, H       |
+| `hermes`         | `hermes`       | `--resume <id>`                                                             | `^[0-9]{8}_[0-9]{6}_[0-9a-f]{6,12}$`, `^local-[0-9a-f]{64}$`, 70                     | no                   | error, exits                                | yes                          | S          |
+| `pi`             | `pi`           | `--session <id>`                                                            | U, 36                                                                                | yes (else forks)     | error, exits                                | yes                          | S          |
+| `omp`            | `omp`          | `--resume <id>`                                                             | U, 36                                                                                | no                   | error, exits                                | yes                          | S          |
+| `gemini`         | `gemini`       | `--resume=<id>`                                                             | U, 36                                                                                | yes                  | error, exits                                | yes                          | S          |
+| `github-copilot` | `copilot`      | `--resume=<id>`                                                             | U, 36                                                                                | no                   | new empty session with that id              | unknown                      | D          |
+| `qwen-code`      | `qwen`         | `--resume=<id>`                                                             | U, 36 (arena `-agent-…` ids fail closed)                                             | yes                  | "No saved session found", exits 1           | yes                          | S          |
+| `cline`          | `cline`        | `--id <id>`                                                                 | `^[0-9]{13}_[0-9a-z]{5}$`, 19                                                        | no                   | empty session with that id, or error        | on first run                 | S          |
+| `minimax-code`   | `mcode`        | `--session=<id>`                                                            | `^mvs_[0-9a-f]{32}$`, 36                                                             | unknown              | its interface says so and opens none        | never: no hook               | S          |
+| `mastracode`     | `mastracode`   | `resume <id>`                                                               | U, 36                                                                                | no                   | new empty session that says so              | unknown                      | S, R       |
+| `kiro`           | `kiro-cli`     | `chat --resume-id <id>`                                                     | U or `sess_` and U, 41                                                               | yes                  | error                                       | never: no hook               | D, S       |
+| `amp`            | `amp`          | `threads continue <id>`                                                     | `T-` and U, 38                                                                       | no                   | error, exits 1                              | never: no hook               | D, S       |
+| `maki`           | `maki`         | `-r <id>`                                                                   | `^[1-9A-HJ-NP-Za-km-z]{21,22}$`, 22                                                  | yes (moves it there) | error                                       | never: no hook               | D, S       |
+| `muse`           | `muse`         | `resume <id>`                                                               | U, 36                                                                                | yes                  | undocumented                                | never: no hook               | D          |
+| `atomcode`       | `atomcode`     | `--resume <id>`                                                             | version 4 U, 36                                                                      | no                   | error, exits                                | never: no hook               | S          |
+| `codebuddy`      | `codebuddy`    | `--resume <id>`                                                             | U, 36                                                                                | yes                  | error, exits                                | never: no hook               | D, R       |
+| `command-code`   | `command-code` | `--resume <id>`                                                             | U, 36                                                                                | yes                  | error, exits 1                              | never: no hook               | D, S       |
+| `deveco`         | `deveco`       | `--session=<id>`                                                            | as OpenCode, 30                                                                      | as OpenCode 1.x      | error, exits                                | never: no hook               | R          |
+| `reasonix`       | `reasonix`     | `--resume <id>`                                                             | `^[0-9]{8}-[0-9]{6}\.[0-9]{9}-[A-Za-z0-9._-]+$`, 128                                 | yes                  | error, exits                                | never: no hook               | D, R       |
+| `snow`           | `snow`         | `-c <id>`                                                                   | version 4 U, 36                                                                      | no                   | new empty session                           | never: no hook               | R          |
+| `mothx`          | `mothx`        | `--resume <id>`                                                             | `^[0-9a-f]{16}$`, 16                                                                 | yes                  | error, exits                                | never: no hook               | R          |
+| `jcode`          | `jcode`        | `--resume <id>`                                                             | `^session_[A-Za-z0-9-]+_[0-9]{10,}_[0-9a-f]+$`, 128                                  | no                   | error, exits 1                              | never: no hook               | D, S       |
+| `openclaw`       | `openclaw`     | `tui --session <key>`                                                       | `^agent(?::[A-Za-z0-9._-]+){2,}$`, 128                                               | no                   | empty session of that key                   | never: no hook               | R          |
+| `prime-agent`    | `prime-agent`  | `--resume <id>`                                                             | U, 36                                                                                | no                   | its list of sessions                        | never: no hook               | D, S       |
+| `doubao`         | `doubao`       | `--resume <id>`                                                             | `^[1-9][0-9]*$` within 64 bits, 20                                                   | no                   | error, exits                                | never: no hook               | D, R       |
 
 Where a wrong id creates a new or empty session under that same id (Copilot, OpenCode 2.x, Cline),
 that session reports the id again, so the reference stays stable and harmless. Cline's adapter keys
@@ -111,25 +130,18 @@ A 2.x Panel therefore holds the exact id of the root it shows, or no reference a
 `--session=<id>`: `--continue` opens the most recently updated root session of the directory
 across every client of the shared session store, which may be another Panel's.
 
-MiMo Code is a shell around OpenCode 1.x and follows its row: its 0.1.16 help documents
-`-s`/`--session <id>` to continue a session, `-c`/`--continue` and `--fork`, and its ids take
-OpenCode's `ses_` form. Its process grammar is OpenCode's plus MiMo's own options
-([unlisted options](#command-line)). It has no hook adapter, and none of OpenCode's plugin reporting extends to
-it, since its plugin directory is unverified. Only a run whose command line binds an id, such as a
-hand-typed `mimo --session <id>` or a delivered resume, is ever captured; a bare `mimo`, which
-documents no launch-time id, names no session and is not resumed. Its directory and wrong-id
-behavior are assumed to be OpenCode 1.x's, unverified by a real run.
+MiMo Code is a shell around OpenCode 1.x and follows its row, with MiMo's own options in its grammar
+([unlisted options](#command-line)). None of OpenCode's plugin reporting extends to it, since its
+plugin directory is unverified.
 
-Not in the table:
+Two Agents meet an id they do not know with worse than an error, so on this computer the session is
+looked up in the Agent's own store before the line is typed, and a reference to one that is not there is
+[consumed](#consumption):
 
-- **Mastracode.** Below 0.45.0, `mastracode resume <id>` runs a headless model turn whose prompt is
-  `resume`, with every tool auto-approved; from 0.45.0 the same words open its interface. Neither
-  its hook payload nor its hook environment proves which version runs, a package-version check
-  races upgrades and `PATH` order, and no argument form resumes on 0.45.0 or later while failing
-  harmlessly earlier. A typed resume could therefore send a prompt, which rule 2 forbids.
-- **Amp, Kiro, Maki, Muse, AtomCode, CodeBuddy Code, Command Code, DevEco Code, Doubao CLI,
-  Reasonix, Snow CLI, MothX, J-Code, OpenClaw and Prime Agent** have no hook adapter and no admitted
-  resume form, so no session of theirs is ever captured.
+- MiMo Code shows an empty screen that takes no key, Ctrl+C included.
+- Mastracode below 0.45.0 takes `resume <id>` for a prompt and runs it with every tool auto-approved.
+  Every thread that 0.45.0 or later wrote in has `modelPersistenceVersion` in its metadata, and only such
+  a one is ever captured or opened.
 
 ### Tokens and quoting
 
@@ -142,8 +154,9 @@ Not in the table:
   A required-value option or a subcommand takes a separate token. Claude Code's value is optional,
   so it takes `--resume=<id>`. OMP keeps `--resume <id>`, whose next-token consumption is
   source-verified while its `=` support is not.
-- Resume tokens use only `[A-Za-z0-9_=-]`: never `'`, `:` or `.`. Letta's stored `default:<agent>`
-  key is split into `--conversation default --agent <agent>` before it is typed.
+- Resume tokens use only `[A-Za-z0-9_=-]`, the `.` of Reasonix's ids and the `:` of OpenClaw's keys,
+  never `'`. Letta's stored `default:<agent>` key is split into `--conversation default --agent <agent>`
+  before it is typed.
   [Carried options](#carried-options) follow them and may add `:`, `/`, `\`, `.`, `+` and `,`; no token
   ever holds a space, a quote or a character that cmd, PowerShell, zsh, bash or fish
   expands.
@@ -178,7 +191,8 @@ Not in the table:
 - `AgentResumeProvider` is the closed provider table. `RetainedAgentSession` pairs a provider with
   its native session id, which must be valid in that provider's own grammar (the
   [table](#rows)) and is kept verbatim, never case-folded. Every grammar admits only ASCII letters,
-  digits, `_` and `-`, plus the `:` of Letta's stored key, which is never typed, and no id begins
+  digits, `_` and `-`, plus the `.` of Reasonix's ids and the `:` of OpenClaw's keys and of Letta's
+  stored key, which is never typed, and no id begins
   with `-`, so an id carries no option or command injection. The id is checked at capture and
   again at parse. It also keeps the run's [carried options](#carried-options), checked the same way.
 - The checkpoint `agentSessions` list holds one `presentationId`, `provider` and `sessionId` row per
@@ -193,12 +207,13 @@ Not in the table:
   typed line opens until its Agent shows, and when a run of each Agent last left each directory. They
   live only in memory, for one Server lifetime.
 - A `ProcessSourceEntry` is what the files of one exact run, its pid and creation time, told when they
-  were read: the session its Agent's run table or session store names, with that source, or none. It
-  is read just before one capture and lives only for that capture.
+  were read: the session its Agent's run table, the last message sent or its session store names, with
+  that source, or none. It is read just before one capture and lives only for that capture.
 - Each committed process sample keeps the published run's arguments after its program, read from
   that run's own row, for as long as the run stays published, and the run's own process with its
   descendants, at most 32, and its directory, which the run table and session store reads look up,
-  and the session it [told its terminal](#the-agents-own-report), or that it has none.
+  the session it [told its terminal](#the-agents-own-report), or that it has none, and the times at
+  which [Enter was pressed](#last-message) in its terminal.
   They live only in memory and are never written; a conversation id bound in the arguments is the
   [command-line](#command-line) source.
 
@@ -233,7 +248,8 @@ otherwise these steps decide.
 5. **Process source.** When no candidate remains, whether none was supplied or steps 2 and 3
    refuted all, the generation's published run decides through its own process while step 3 keeps
    that run's provider: the session it told its terminal, else the run table entry read for that exact
-   run, else the one conversation id bound on that run's own command line, else the sole session its
+   run, else the session that holds the last message sent from its terminal, else the one conversation
+   id bound on that run's own command line, else the sole session its
    Agent's store holds for the run's directory since the run was alone there, gives the reference
    ([process source](#process-source)). Otherwise none.
 6. **Excluded sources.** Explicit Panel Agent reports, other report sources, process names alone,
@@ -263,12 +279,13 @@ process, in this order:
 
 1. what its Agent [told the terminal](#the-agents-own-report);
 2. its Agent's [run table](#run-table) entry;
-3. the conversation id bound on its own [command line](#command-line), for every provider in the
+3. the session that holds the [last message](#last-message) sent from the terminal;
+4. the conversation id bound on its own [command line](#command-line), for every provider in the
    table;
-4. the sole session its Agent's [session store](#session-store) holds for the run's directory.
+5. the sole session its Agent's [session store](#session-store) holds for the run's directory.
 
-The report and the run table follow the conversation the process holds now, while the command line
-names the one the process started in. The session store matches by directory and time rather than by
+The first three follow the conversation the process holds now, while the command line names the one
+the process started in. The session store matches by directory and time rather than by
 process, so it is the weakest and decides only when none of the others names a session. Each admits
 only the published run, its pid and creation time, while step 3 of the capture rule keeps that run's
 provider. The order is decided in one place, `select` in the Session coordinator's `agent_resume`
@@ -280,19 +297,18 @@ stays as it was.
 
 #### Coverage
 
-| Source        | Provider ids                                                                                                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Own report    | `pi` from 1.7.0 and `omp` from 19.4.0 on, `kimi`; on macOS and Linux `codex` without full access                                                      |
-| Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `cline`, `minimax-code`                               |
-| Command line  | every provider in the [table](#rows)                                                                                                                  |
+| Source        | Provider ids                                                                                                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                         |
+| Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
+| Last message  | `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                                            |
+| Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                              |
+| Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, and the sessions whose [messages](#last-message) name their directory                    |
 
-MiMo Code keeps a session's directory only in a database the Server does not read.
-Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
-conversation under another id in SQLite, so its run entry would resume nothing. Letta, Devin and
-Cursor have no file source here. These resume only through the command line or a hook session.
+Hermes before 0.23.5 records a CLI run under an id that its own session list never holds and keeps the
+conversation under another id in SQLite, so its run entry would resume nothing.
 
-The run table and session store paths are the ones the Server's home gives: process samples carry
+The paths of the Agents' files are the ones the Server's home gives: process samples carry
 no environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code
 is the exception: a person often keeps another account's directory beside `~/.claude` and gives a
 run `CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the Server's own
@@ -301,9 +317,11 @@ the directory that holds the entry. The Server never reads another process's env
 each capture the Server lists, under the coordinator
 lock, the published runs of a covered provider that step 3 keeps, each with its processes and
 directory from the latest sample, whether another published run of that provider shares the
-directory and what is known of its session, then reads their files with no lock held. Every read is
+directory, what is known of its session and when Enter was pressed in its terminal, then reads their
+files with no lock held, those of all runs of one Agent together. Every read is
 bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB,
-a header line within 256 KiB and 64 MiB of a database, its log included, and anything missing,
+a header line within 256 KiB, and 64 MiB of a database, its log included, or 192 MiB where it is itself
+a log, and anything missing,
 unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
 entry only while the generation still publishes that exact run, so a run that changed in between
 gains nothing. Restore never reads these files, and the entries are kept only for that capture.
@@ -321,8 +339,8 @@ also tells apart several runs of one Agent in one folder, and on another machine
   npm's Codex starts the native one.
 - **What counts.** The id that the provider's [command-line](#command-line) row binds in the reported
   arguments, and the options its grammar knows, which are [carried](#carried-options) where the run's
-  own cannot be read. Oh My Pi names the file instead, with `--restore`: the id is the end of its name,
-  as `--resume <id>` finds it. The reported program and directory are not used: the line is typed with
+  own cannot be read. Oh My Pi names the file instead, with `--restore`, and Prime Agent with
+  `--resume`: the id is the end of its name, as `--resume <id>` finds it. The reported program and directory are not used: the line is typed with
   the provider's own program into the retained directory.
 - **Nothing to come back to.** A report that withdraws the last one, one that holds the program
   alone, as Qoder CLI's does, and Oh My Pi's without `--restore` say that the conversation shown is
@@ -332,24 +350,35 @@ also tells apart several runs of one Agent in one folder, and on another machine
   opened by its path, or words that bind none.
 
 Pi reports nothing at a fresh start, only from its first message on. Codex reports only when it
-draws in the terminal itself, and stays silent on Windows and with full access.
+draws in the terminal itself, and stays silent on Windows and with full access. A terminal gets the
+token with which its programs report when it is created, so those in one that an earlier release created
+stay silent too.
 
 #### Run table
 
-Some Agents keep a record per running process naming the conversation it holds. A record counts
-only for the published run's own process or one it started, since some Agents record a child, at
+Most Agents leave a mark of the conversation a running process holds: a record named for the process,
+a lock or a file it holds open, or a line in a log of their own. A mark counts
+only for the published run's own process or one it started, since some Agents mark a child, at
 most 32 from the latest sample: its process id is one of theirs, and the start it records, or the
-time it was written, is that process's creation time or later, so a record a dead process left
+time it was written, is that process's creation time or later, so a mark a dead process left
 behind never names a later process that reuses its id.
 
-Antigravity, Codex and Oh My Pi keep no such record. Each `agy` holds its conversation's empty lock
+Antigravity, AtomCode, Cursor, Maki and Oh My Pi tell by what they hold open. Each `agy` holds its
+conversation's empty lock
 file open for as long as it runs that conversation, but for one that opened what another `agy` had
 open: it gets no lock and so no entry, also once the other has left, and a restart resumes the
 conversation only in the terminal that had it first. Oh My Pi 19.6.1 holds the transcript of the
 session it writes open from that session's first write until it leaves the session, its subagents'
-transcripts a level deeper. Codex 0.178.0 holds a lock file of its own for each thread it has open,
+transcripts a level deeper.
+
+Codex 0.178.0 holds a lock file of its own for each thread it has open,
 but usually in the one server it keeps in the background for every run of the account: only a run
-without that server, such as one started with `--no-daemon`, holds its threads' locks itself.
+without that server, such as one started with `--no-daemon`, holds its threads' locks itself. Of the
+others the Server reads the log that every Codex of the account shares. Each interface notes there,
+under its own process id, that it connected to the tool server of a thread it opened, moments after
+that thread's lock was made, and each answer it showed whole, within milliseconds of when the thread's
+record has it, which tells apart two interfaces that opened their threads at the same moment. Codex
+writes that log in batches, so for some ten seconds it may not tell yet.
 
 On macOS and Linux the Server reads the open files of those same processes through `open_files_in`
 and `open_files_beneath` in `orchbee-local-runtime`, each only while its process id still names the
@@ -359,19 +388,37 @@ open, so there the Server asks who holds each lock through `file_holders`, among
 handle holds locked now, of the 256 made last and at most 32, each holder compared by process id and
 creation time. An answer costs Windows tens of milliseconds of processor time, so it stands until
 the lock is released or its holder ends or takes another lock. Oh My Pi writes no lock, so on
-Windows it keeps only its [session store](#session-store) entries.
+Windows its run table tells nothing.
 
-| Provider id      | Record                                           | Admitted                                                                                                      |
-| ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `claude-code`    | `<directory>/sessions/<pid>.json`                | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript |
-| `grok`           | `~/.grok/active_sessions.json`                   | the process's newest entry, opened at or after its creation                                                   |
-| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only                     |
-| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
-| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest the process started, named for a time since the run started; none of Cline's background process    |
-| `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`  | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation   |
-| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open                                                              |
-| `codex`          | `~/.codex/thread-writer-locks/<id>.lock`         | of the user threads whose lock the process holds open and that have a record, the one opened or written last  |
-| `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`    | the one transcript the process holds open, named by its `session` line, on macOS and Linux                    |
+The logs of Codex, Doubao and Cline's background process grow with everything their programs do. Each
+is read once from its start, and from then on only what was added since.
+
+`<data>` is the Agent's folder in the person's application data on Windows, and the one the Agent uses in
+the home folder elsewhere.
+
+| Provider id      | Record                                                                                            | Admitted                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code`    | `<directory>/sessions/<pid>.json`                                                                 | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript                                                        |
+| `grok`           | `~/.grok/active_sessions.json`                                                                    | the process's newest entry, opened at or after its creation                                                                                                          |
+| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                                                                     | an interactive (`tui`) entry started at or after the process's creation; one session only                                                                            |
+| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock`                                                  | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                                                                             |
+| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`, `~/.cline/data/db/hub-events-hub-production.db`          | the newest the process started, named for a time since the run started, or the one it joined last in [Cline's background process](#clines-background-process)        |
+| `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`                                                   | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation                                                          |
+| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`                                                    | the one conversation lock the process holds open                                                                                                                     |
+| `codex`          | `~/.codex/thread-writer-locks/<id>.lock`, `~/.codex/logs_<n>.sqlite`                              | of the user threads whose lock the process holds open and that have a record, the one opened or written last; where it holds none, the one its notes in the log tell |
+| `minimax-code`   | `~/.minimax/v2/sqlite/runtime-state.sqlite`                                                       | the conversation of the last turn a person began in the process, which each turn names                                                                               |
+| `mothx`          | `<data>/sessions/sessions.db`                                                                     | the same, of its interface's turns                                                                                                                                   |
+| `amp`            | `last-threads/*-interactive-session.json` in `~/.local/share/amp` and each account's folder there | the newest note since the run started that is named for the run's terminal: its device on Linux, the process that started the run elsewhere                          |
+| `atomcode`       | `~/.atomcode/sessions/<folder>/<id>.lease`                                                        | the one lease the process holds, beside a conversation with a message                                                                                                |
+| `cursor`         | `~/.cursor/chats/<folder>/<id>/store.db`                                                          | the one chat whose database the process holds open, no subagent's                                                                                                    |
+| `doubao`         | `<data>/logs/native/doubao-<date>.log`                                                            | the conversation that an interface process named last, by its lines in the log that all share                                                                        |
+| `jcode`          | `~/.jcode/client_sessions/<pid>`                                                                  | the id it holds, written at or after the process's creation, once that session has a record                                                                          |
+| `kiro`           | `~/.kiro/sessions/<folder>/<id>/.lock`, `~/.kiro/sessions/cli/<id>.lock`                          | the one lock holding the pid, written at or after the process's creation                                                                                             |
+| `maki`           | `<data>/sessions/locks/<id>`                                                                      | the one lock the process holds open, once the session has a record                                                                                                   |
+| `mastracode`     | `<data>/locks/<id>.lock`                                                                          | on Windows, the one lock holding the pid, written at or after the process's creation                                                                                 |
+| `openclaw`       | `~/.openclaw/state/openclaw.sqlite`                                                               | the conversation written last in the agent's database that the process has the lease of; one interface at a time can have it                                         |
+| `reasonix`       | `<data>/peers/live/<name>.json`                                                                   | the newest record of the pid: the name of its conversation's file                                                                                                    |
+| `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`                                                     | the one transcript the process holds open, named by its `session` line, on macOS and Linux                                                                           |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
 without one, so their records count only once it exists: Claude Code's
@@ -410,9 +457,63 @@ A capture that meets an entry while Claude Code rewrites it may read nothing for
 at that capture. Claude Code 2.1.357 on Windows rewrites `sessionId` at once when the process goes to
 another conversation (`/clear`, `/resume`, `/branch`), and later captures follow it.
 
+##### Cline's background process
+
+The first Cline that starts keeps its sessions itself and leaves a background process, which holds those
+of every later one: their records name that process and not the run's. It notes what it does in the table
+`hub_events`, with the pid of each interface that joins it and with each session that one opens, joins and
+leaves, so the last one joined and not left is the run's.
+
+#### Last message
+
+Many Agents leave no mark of their process but date each message of the person in their store, and the
+Host notes [when Enter was pressed](../../terminal-host/docs/runtime-model.md#times-of-enter) in each
+terminal. A message dated just after a press in one terminal alone was sent to the run there, which is then
+in the session that holds it. Runs that share a directory are told apart by this, and a session begun or
+opened again inside the Agent is followed from its first message on.
+
+`told` in `orchbee-agent-records` matches all runs of one Agent on this computer together:
+
+- **One press, one message.** A message is dated after its press: within 250 ms by most Agents, and within
+  2.5 s by one that has only just started or on a busy computer. Sessions of the run's own directory are
+  looked at before those of others. A message that may have come from more than one terminal waits until
+  the others have theirs.
+- **Without a press.** A message that the command line gave goes to the only run in its directory that
+  started at most 15 seconds before, while that run is in no session.
+- **Another run's session.** Some Agents date a message that was typed while they worked only when they
+  send it on, which may be just after a press elsewhere. A session that another run is in is therefore
+  taken over only with the second such message in a row.
+- **Copies.** Messages of the same time in several sessions, as a fork leaves them, only confirm the one
+  the run is known in.
+- **Otherwise** every run stays where it is known. A session told this way stands until as much tells
+  another: a neighbour that comes or goes does not change it.
+
+Of the messages only the time, the session, its directory and, for Gemini and Qoder CLI, a hash of the
+words leave the reader. At most the 32 sessions written last are read, each from its last 4 MiB and only when it
+has changed.
+
+| Provider id                          | Messages                                                               | Time                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pi`, `prime-agent`                  | the files of the [session store](#session-store)                       | a user message's `timestamp`                                                                                |
+| `omp`                                | the same                                                               | the same, and the line it writes when a session is begun or opened again                                    |
+| `droid`                              | the same                                                               | that of a user message typed in its interface                                                               |
+| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                | that of the line with the same words in `logs.json`, which both write at Enter                              |
+| `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                    | when the file was written, which is at Enter                                                                |
+| `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                    | in the message's id                                                                                         |
+| `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                    | that of the line on a request with a message                                                                |
+| `devin`                              | `<data>/cli/sessions.db`                                               | that of a message marked as typed by the person                                                             |
+| `codebuddy`                          | `~/.codebuddy/projects/<folder>/*.jsonl`                               | in the message's id, a UUID of version 7; the line its `/resume` and `/clear` write names the other session |
+| `command-code`                       | `~/.commandcode/projects/<folder>/*.jsonl`                             | its `createdAt`                                                                                             |
+| `mastracode`                         | `<data>/mastra.db`                                                     | its `acceptedAt`, in a thread that can be [opened again](#rows)                                             |
+| `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl` | when its turn starts, or when it was queued                                                                 |
+| `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                              | its `timestamp`                                                                                             |
+
+What this cannot tell: a session opened again inside the Agent until the first message in it, except where
+the Agent writes that down, and a message sent with another key than Enter.
+
 #### Session store
 
-Agents without a run table file each session in a store. The run's session is the one session the
+What is left is the store in which an Agent files its sessions. The run's session is the one session the
 store holds for the run's directory written since the run started, with one second of slack for
 Agents that write whole seconds. Two or more give none, since the run may have gone on from one to
 another. Where there is none, and where another published run of the same provider shares the
@@ -420,7 +521,7 @@ directory, whose sessions could be either run's, the session the run is [known](
 stands. Once such a run left, only what was written at least five seconds later counts, and for a run
 that is older than the Server's watch of its terminals only what was written since, as nobody saw who
 left before. Codex's own server closes a thread up to a minute after its last run left, so there only
-a thread that is open or was written 65 seconds later counts. OpenCode keeps one file for all its
+a thread that is open or was written 65 seconds later counts. OpenCode 2.x keeps one file for all its
 runs, so once another one left the directory it counts only while no other OpenCode runs anywhere.
 
 Only folders and files written since the run started are read, so a session reopened inside the Agent
@@ -430,36 +531,40 @@ day its id begins with, and once one of the directory's threads is open, those t
 not count. Directories compare without a trailing separator and, on Windows, without regard to case
 or separator.
 
-| Provider id    | Store                                                            | Session                                                                         |
-| -------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `codex`        | `~/.codex/sessions/<year>/<month>/<day>/*.jsonl`                 | a user thread's leading `session_meta`: `payload.id` in `payload.cwd`           |
-| `pi`           | `~/.pi/agent/sessions/<folder>/*.jsonl`                          | the leading line that carries `id` and `cwd`                                    |
-| `omp`          | `~/.omp/agent/sessions/<folder>/*.jsonl`                         | as Pi                                                                           |
-| `droid`        | `~/.factory/sessions/<folder>/*.jsonl`                           | as Pi                                                                           |
-| `qodercli`     | `~/.qoder/projects/<folder>/*.jsonl`, `~/.qoder-cn/projects/…`   | the first line's `sessionId`, in the first of its `directories`                 |
-| `kimi`         | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
-| `gemini`       | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
-| `antigravity`  | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |
-| `opencode` 2.x | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
-| `opencode` 1.x | `~/.local/share/opencode/opencode.db`                            | the `id` of a `session` row, in its `directory`                                 |
-| `kilo`         | `~/.local/share/kilo/kilo.db`                                    | as OpenCode 1.x                                                                 |
-| `cline`        | `~/.cline/data/sessions/<id>/<id>.json`                          | the `session_id` of an interactive `cli` session, in its `cwd`                  |
-| `minimax-code` | `~/.minimax/v2/sqlite/runtime-state.sqlite`                      | the `session_id` of a `local_runtime_sessions` row, in its `workspace_dir`      |
+| Provider id                                                          | Store                                                                | Session                                                                         |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `codex`                                                              | `~/.codex/sessions/<year>/<month>/<day>/*.jsonl`                     | a user thread's leading `session_meta`: `payload.id` in `payload.cwd`           |
+| `pi`                                                                 | `~/.pi/agent/sessions/<folder>/*.jsonl`                              | the leading line that carries `id` and `cwd`                                    |
+| `omp`                                                                | `~/.omp/agent/sessions/<folder>/*.jsonl`                             | as Pi                                                                           |
+| `prime-agent`                                                        | `~/.prime/agent/sessions/*.jsonl`                                    | as Pi, no subagent's                                                            |
+| `maki`                                                               | `<data>/sessions/*.jsonl`                                            | as Pi                                                                           |
+| `droid`                                                              | `~/.factory/sessions/<folder>/*.jsonl`                               | as Pi                                                                           |
+| `qodercli`                                                           | `~/.qoder/projects/<folder>/*.jsonl`, `~/.qoder-cn/projects/…`       | the first line's `sessionId`, in the first of its `directories`                 |
+| `kimi`                                                               | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`             | its `id`, equal to the folder name, in its `cwd`                                |
+| `gemini`                                                             | `~/.gemini/tmp/<project>/chats/session-*`                            | a `main` session's `sessionId`, the project being the one `projects.json` names |
+| `antigravity`                                                        | `~/.gemini/antigravity-cli/cache/last_conversations.json`            | the directory's conversation, while its `presence/<id>.lock` is that recent     |
+| `opencode` 2.x                                                       | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent     | the `sessionID` of the directory's only tab                                     |
+| `opencode` 1.x                                                       | `~/.local/share/opencode/opencode.db`                                | the `id` of a `session` row, in its `directory`                                 |
+| `kilo`, `mimo`, `deveco`                                             | `~/.local/share/<name>/<name>.db`, the name `mimocode` for MiMo Code | as OpenCode 1.x                                                                 |
+| `cline`                                                              | `~/.cline/data/sessions/<id>/<id>.json`                              | the `session_id` of an interactive `cli` session, in its `cwd`                  |
+| `minimax-code`                                                       | `~/.minimax/v2/sqlite/runtime-state.sqlite`                          | the `session_id` of a `local_runtime_sessions` row, in its `workspace_dir`      |
+| `amp`                                                                | the notes of its [run table](#run-table)                             | the thread shown last in the directory, or in the repository it lies in         |
+| Every other one with [messages](#last-message) that name a directory | as there                                                             | a session with a message in the directory                                       |
 
 A Gemini that starts adds a summary to the session its directory had before. A Gemini session
 therefore counts by the last `lastUpdated` in the last 64 KiB of its file, never by the file's own
 time.
 
-The first Cline starts a background process, and each later one has that hold its session, whose
-record then names that process and not the run's. The store gives such a session when it began, as
-its name tells, since the run had the directory to itself; one of Cline's editor extension has
+A session that Cline's [background process](#clines-background-process) holds counts from when it began,
+as its name tells, since the run had the directory to itself; one of Cline's editor extension has
 another `source`. On Windows that process is one of the first run's own too, so the
 [run table](#run-table) leaves out what it holds: it is the one that keeps
 `~/.cline/data/locks/hub/production.json.instance.lock` open.
 
-OpenCode 1.x and Kilo keep the sessions of all their programs in one table. A row counts while it is
+OpenCode 1.x and the Agents that stem from it keep the sessions of all their programs in one table. A row counts while it is
 not archived and has no parent, as a subagent's has, no permissions of its own, as one of
-`opencode run` has, and no metadata, as one of Kilo's editor extension has. An interface that starts
+`opencode run` has, and no metadata, as one of Kilo's editor extension has. DevEco Code's helpers work in
+copies that only their titles tell. An interface that starts
 where a repository was made since takes the directory's earlier sessions into the new project and
 gives each a new time, so one made before the run started counts only when it was written ten
 seconds after that start. A session that OpenCode's desktop or web application, or another program
@@ -491,25 +596,32 @@ ever read. A capture admits a conversation id from them only when all of these h
 - exactly one id is bound;
 - the id is valid in the provider's grammar.
 
-| Provider id                | Binds the id                                     | Binds nothing                                                         |
-| -------------------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
-| `claude-code`              | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`, `--fork-session`                                  |
-| `codex`                    | the positional after a first positional `resume` | `--last`, `--all`, `--include-non-interactive`, `--worktree`, `--env` |
-| `grok`                     | `--resume`, `-r`, `--session-id`, `-s`           | `-c`, `--continue`, `--fork-session`                                  |
-| `opencode`, `kilo`, `mimo` | `--session`, `-s`                                | `-c`, `--continue`                                                    |
-| `cursor`, `droid`          | `--resume`                                       |                                                                       |
-| `qodercli`                 | `--resume`, `-r`                                 | `-c`, `--continue`                                                    |
-| `antigravity`              | `--conversation`                                 | `-c`, `--continue`                                                    |
-| `kimi`                     | `--session`, `-S`                                |                                                                       |
-| `letta`                    | `--conversation`, `--conv`, `-C`                 |                                                                       |
-| `devin`, `hermes`          | `--resume`, `-r`                                 |                                                                       |
-| `pi`                       | `--session`, `--session-id`                      | `-c`, `--continue`, `-r`, `--resume`                                  |
-| `omp`                      | `--resume`                                       | `-c`, `--continue`                                                    |
-| `gemini`                   | `--resume`, `-r`, `--session-id`                 |                                                                       |
-| `github-copilot`           | `--resume`, `-r`, `--session-id`                 | `--continue`                                                          |
-| `qwen-code`                | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`                                                    |
-| `cline`                    | `--id`                                           |                                                                       |
-| `minimax-code`             | `--session`                                      | `-c`, `--continue`                                                    |
+| Provider id                             | Binds the id                                                    | Binds nothing                                                         |
+| --------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `claude-code`, `grok`                   | `--resume`, `-r`, `--session-id`; Grok also `-s`                | `-c`, `--continue`, `--fork-session`                                  |
+| `codebuddy`, `maki`                     | `--resume`, `-r`, `--session-id`                                | `-c`, `--continue`, `--fork-session`                                  |
+| `command-code`                          | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`, `--fork-session`                                  |
+| `codex`                                 | the positional after a first positional `resume`                | `--last`, `--all`, `--include-non-interactive`, `--worktree`, `--env` |
+| `mastracode`, `muse`                    | the positional after a first positional `resume`                |                                                                       |
+| `atomcode`, `doubao`                    | `--resume`, or the positional after a first positional `resume` | `-c`, `--continue`                                                    |
+| `amp`                                   | the positional after `threads continue`                         |                                                                       |
+| `opencode`, `kilo`, `mimo`, `deveco`    | `--session`, `-s`                                               | `-c`, `--continue`, `--fork`                                          |
+| `cursor`, `droid`, `jcode`              | `--resume`                                                      |                                                                       |
+| `qodercli`, `devin`, `reasonix`         | `--resume`, `-r`                                                | `-c`, `--continue`                                                    |
+| `hermes`                                | `--resume`, `-r`                                                |                                                                       |
+| `prime-agent`                           | `--resume`, `-r`                                                | `-c`, `--continue`, `--fork`                                          |
+| `mothx`                                 | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`                                                    |
+| `antigravity`                           | `--conversation`                                                | `-c`, `--continue`, `--new-project`                                   |
+| `kimi`                                  | `--session`, `-S`                                               |                                                                       |
+| `letta`                                 | `--conversation`, `--conv`, `-C`                                | `-r`, `--resume`, `--new`, `--new-agent`                              |
+| `pi`                                    | `--session`, `--session-id`                                     | `-c`, `--continue`, `-r`, `--resume`                                  |
+| `omp`                                   | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`, `--from-claude`, `--from-codex`                   |
+| `gemini`, `github-copilot`, `qwen-code` | `--resume`, `-r`, `--session-id`                                | `--continue`; Qwen Code also `-c`                                     |
+| `cline`                                 | `--id`                                                          |                                                                       |
+| `minimax-code`                          | `--session`                                                     | `-c`, `--continue`                                                    |
+| `kiro`                                  | `--resume-id`                                                   | `-r`, `--resume`, `--resume-picker`                                   |
+| `snow`                                  | `-c`                                                            | `--c-yolo`                                                            |
+| `openclaw`                              | `--session`                                                     |                                                                       |
 
 "Binds nothing" lists options that continue the latest conversation, fork a new one, open a picker
 or start a conversation in a place of its own; any of them gives none, since the process may hold
@@ -534,19 +646,18 @@ another conversation than any bound id.
   Code starts without one, because its run table follows the conversation it holds.
 - **Optional values.** An option whose value is optional and written with a space, such as
   `grok --resume <id>`, leaves the id where the provider's mode grammar reads a positional
-  argument. Grok, Qoder, Kimi, Droid, Copilot and MiniMax Code classify that as unclassified, so
+  argument. Most grammars with such an option, as of Grok, Qoder, Kimi, Droid and Copilot, classify that as unclassified, so
   identity stays `Unknown` and nothing is read. The `=` form, which delivery types, is read.
 - **Unlisted options.** An option outside the provider's mode grammar leaves the run unclassified,
-  so nothing is read. OpenCode's grammar, which Kilo shares and MiMo Code extends, lists no
-  `--fork`, so `--session <id> --fork`, which opens a new fork, gives none. MiMo's grammar adds its
+  so nothing is read. MiMo Code's grammar adds to OpenCode's its
   own flags (`--yolo`, `--dangerously-skip-permissions`, `--never-ask`, `--trust`, `--pure`,
   `--mdns`, `--no-auth`) and value-taking options (`--port`, `--hostname`, `--mdns-domain`), so
-  `mimo --yolo -s <id>` is read; its array option `--cors`, which consumes every following word,
+  `mimo --yolo -s <id>` is read; its array option `--cors`, as DevEco Code's, which consumes every following word,
   stays unlisted, so a run carrying it gives none.
 - **Stale ids.** The command line names the conversation the process started in. When the person
-  switches conversation inside the Agent (`/resume`, `/new`, `/clear` and the like) and no hook
-  session reports the switch, the next restart reopens the conversation the process started in,
-  which still exists: stale, never a prompt. Orchbee does not detect the switch.
+  switches conversation inside the Agent (`/resume`, `/new`, `/clear` and the like) and none of the
+  sources above it tells of the switch, the next restart reopens the conversation the process started in,
+  which still exists: stale, never a prompt.
 - **Platform.** The Hosts report command lines as their system keeps them, and identity splits each
   by the rules of the Host that wrote it, whichever computer reads it.
 
@@ -581,8 +692,9 @@ else those its own [report](#the-agents-own-report) keeps. They are typed after 
   them on the Agent's own command line, so they are kept too. An option repeated with the same value
   is kept once, in its last place, since such an alias adds its own again with every resume.
 - **Dropped.** Positional words and everything after `--`; every option that binds or voids a
-  conversation, as the command-line table lists, and Letta's `--agent`; the prompt options `-i`,
-  `--prompt-interactive` and `--image`; the settings that Orchbee names to
+  conversation, as the command-line table lists, and Letta's `--agent`; every option that gives the
+  Agent a first message or something with it: `-i`, `--interactive`, `--prompt`, `--prompt-interactive`,
+  `--goal`, `--image`, `--tui-initial-prompt` and `--tui-prompt`; the settings that Orchbee names to
   [every run of Antigravity](../../orchbee-worker/README.md#antigravitys-limits); an option missing
   its value; and any option whose tokens break the [token rule](#tokens-and-quoting). A list longer
   than 32 tokens or 1024 bytes in all is dropped whole.
@@ -593,7 +705,7 @@ else those its own [report](#the-agents-own-report) keeps. They are typed after 
 
 Not every run tells its session at every capture: several providers stay silent after a resume until a
 prompt or run starts (the table's "Re-reports" column), some write a title over their command line,
-and a session store tells the sessions of one directory apart only by time. The Session coordinator
+and the last message and the session store tell only of what was sent or written. The Session coordinator
 therefore knows each published run's session, by the run's process id and creation time, until that
 process ends. It learns it from:
 
@@ -613,12 +725,12 @@ process ends. It learns it from:
 A capture uses it in this order:
 
 1. The session a typed line opened stands until a hook candidate, the run's own
-   [report](#the-agents-own-report) or its [run table](#run-table) tells one. From then on the capture
-   rule decides.
+   [report](#the-agents-own-report), its [run table](#run-table) or a [message](#last-message) tells one.
+   From then on the capture rule decides.
 2. Otherwise the capture rule decides, and what it gives is what is known from then on: nothing, where
    the run was asked and tells none, as Claude Code after `/clear`.
-3. Where the session store tells none, or the run could not be asked, as on another machine or while
-   samples cannot name it, the known one stands.
+3. Where no message and no session store tells one, or the run could not be asked, as on another machine
+   or while samples cannot name it, the known one stands.
 
 A session that only the store told is forgotten once a run of the same Agent turns up that had started
 by then, since it may be that run's. A binding or generation change drops what a typed line opened but
@@ -628,9 +740,9 @@ Stale ids stay harmless:
 
 - If the Agent exits and a new session starts without a report, the process is gone, and what was
   known of it with it.
-- If the conversation switches inside the process with no report and no run table entry (Cursor
-  `/new` without `sessionStart`, or an untouched switch in OpenCode 1.x), the next restart reopens
-  an older conversation that still exists. That is never a prompt.
+- If the conversation switches inside the process and nothing tells of it yet, as of one opened again in
+  OpenCode without a message since, the next restart reopens an older conversation that still exists.
+  That is never a prompt.
 - A later report decides at the next capture, at most 30 seconds away. A report that appears and ends
   between two captures can leave the old id, which is stale but harmless.
 
@@ -774,7 +886,8 @@ gives up as `prompt-unconfirmed`; one that no read decided gives up as not ready
 
 A reference is consumed, without retry in this Server lifetime, by Client input, an observed
 command, a changed binding or generation, a Presentation that is gone, a directory mismatch, a
-busy terminal, an unsupported or too-old shell, a deadline, unavailable entropy, and every
+busy terminal, an unsupported or too-old shell, a deadline, unavailable entropy, a session its Agent
+[could not open](#rows), and every
 attempted send except a gate refusal that typed nothing, which puts it back for the next read
 within the deadline. It stays pending, for the next checkpoint to carry, when its terminal has no
 started physical target or the Server stops first. The driver
@@ -783,16 +896,17 @@ capture carries every reference not yet attempted.
 
 ### Failures
 
-| Case                                       | Behavior                                                                          |
-| ------------------------------------------ | --------------------------------------------------------------------------------- |
-| Retained directory missing at restore      | Held with its reference; Retry resumes it, Start in home folder consumes it.      |
-| Directory differs when ready               | Skipped and consumed.                                                             |
-| Provider not on `PATH`                     | The shell prints its own error and stays; no run binds, so no capture writes it.  |
-| Session gone, such as a deleted transcript | The provider errors and exits, or opens an empty or new session; the shell stays. |
-| Busy, unknown or touched terminal          | Skipped and consumed.                                                             |
-| Prompt never confirmed within the deadline | Given up with a notice; nothing typed.                                            |
-| Terminal started by an older Orchbee       | Given up with a notice; nothing typed.                                            |
-| No Client before stop                      | Nothing typed; the references carry over.                                         |
+| Case                                                           | Behavior                                                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Retained directory missing at restore                          | Held with its reference; Retry resumes it, Start in home folder consumes it.      |
+| Directory differs when ready                                   | Skipped and consumed.                                                             |
+| Provider not on `PATH`                                         | The shell prints its own error and stays; no run binds, so no capture writes it.  |
+| Session gone, such as a deleted transcript                     | The provider errors and exits, or opens an empty or new session; the shell stays. |
+| MiMo Code's session gone, or a thread an older Mastracode left | Consumed; nothing typed.                                                          |
+| Busy, unknown or touched terminal                              | Skipped and consumed.                                                             |
+| Prompt never confirmed within the deadline                     | Given up with a notice; nothing typed.                                            |
+| Terminal started by an older Orchbee                           | Given up with a notice; nothing typed.                                            |
+| No Client before stop                                          | Nothing typed; the references carry over.                                         |
 
 ### What Clients show
 
@@ -817,8 +931,8 @@ and the GUI's notice with the same words, an identical notice already showing ke
 | `prompt-unconfirmed` | A gate refusal at the deadline, a busy terminal, another shell, no decision | "{Agent} conversation not resumed: the shell was not at its prompt, so nothing was typed."               |
 | `terminal-too-old`   | No launch kind, or a Host without the gate                                  | "{Agent} conversation not resumed: this terminal was started by an older Orchbee, so nothing was typed." |
 
-Client input, an observed command, a changed binding, a gone Presentation, a directory mismatch,
-unavailable entropy and a failed send stay quiet: the person caused or sees them, or no notice can
+Client input, an observed command, a changed binding, a gone Presentation, a directory mismatch, a
+session its Agent could not open, unavailable entropy and a failed send stay quiet: the person caused or sees them, or no notice can
 help. The fact is runtime-only, never checkpointed, and leaves only with its binding: a rebind,
 the Presentation's removal or a Server restart. No timer clears it, so each published fact advances
 the revision exactly once and a refusal or a returned reference never does. A Client shows each fact
@@ -847,8 +961,10 @@ installs its configuration reads as off. The
 - A live reference comes only from the capture rule, or from what is known of the live process that
   holds it: the line that started it, an earlier capture, or the Server this one replaced. The
   capture rule's process source admits only the report or the run table entry of the published run's
-  exact process or one it started, the one conversation id bound on that run's command line, or the
+  exact process or one it started, the session of a message that a press of Enter in its terminal alone
+  explains, the one conversation id bound on that run's command line, or the
   sole session its Agent's store holds for the run's directory since the run was alone there.
+- When Enter was pressed stays in the Host and the Server's memory: it reaches no Client, log or file.
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
   Terminal generation are unchanged, no Client input reached that terminal, no command was
@@ -869,8 +985,8 @@ Deterministic tests cover the checkpoint rows (every fault, the omitted list, ca
 override, the directory-row requirement, first-Presentation dedupe and recording off), each
 provider's id grammar (its accepted forms and alternates, a leading `-`, whitespace, a wrong prefix,
 wrong case where it matters, overlong ids and an embedded `'`), that every provider id is a native
-and, MiMo Code's and MiniMax Code's excepted, a hook-contract provider id, the process identity
-matrix for every typed form, and the capture decision table (run token match, mismatch and
+and, of an Agent with a hook adapter, a hook-contract provider id, that every typed form is an interactive
+start of its provider, and the capture decision table (run token match, mismatch and
 tokenless; open, completed and unmarked command evidence; same provider, other provider, `None`,
 `Unknown` and `Unsupported` identities; ambiguity and invalid ids), the process source decision
 table (the published run's own entry
@@ -904,7 +1020,12 @@ shell not), which session comes back of Pis that wrote a title over their comman
 directory each in their own; the next one in a terminal never in that of the last; a replaced
 Server's reference with its Agent, and gone with it; a stored one never the one a neighbour may have
 written; what each told its terminal last, through a launcher of its name too, and nothing where it
-told that), which session each Agent's own report names in its own form, and the delivery readiness table (a running command, another
+told that), which session each Agent's own report names in its own form, which run a message was sent
+to (by the nearest press alone, by what is left once others have theirs, by a start with a prompt, a
+copy, a session taken over, and nothing where two fit), the messages and sessions in the databases of
+OpenCode's relatives, Mastracode, MiniMax Code, MothX and Devin, which Cline is in which session of its
+background process, which Doubao is in which conversation of their log, which interface of Codex shows
+which thread, and the delivery readiness table (a running command, another
 program, another launch kind, no launch kind, every undecidable sample, each marked shell at its
 prompt, managed zsh, bash and fish
 included, silence and no frame for each, and each platform's directory equality, with a link, its

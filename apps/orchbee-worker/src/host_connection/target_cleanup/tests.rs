@@ -24,7 +24,7 @@ fn host() -> TestResult<(HostBrokerConnection, UnixStream)> {
             prompt_gated_input: true,
             terminal_lifecycle_read: false,
             terminal_processes: false,
-            resume_reports: false,
+            resume_evidence: false,
             screen_gated_send: true,
             screen_gated_prompt: false,
             region_gated_send: false,

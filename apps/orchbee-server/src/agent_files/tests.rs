@@ -247,6 +247,7 @@ fn an_action_waits_for_the_machine_no_longer_than_it_says() {
         agent: Agent::Antigravity,
         anchor,
         processes: vec![anchor],
+        parent: None,
         directory: None,
         named: None,
         returns: None,

@@ -12,7 +12,7 @@ use orchbee_agent_records::{RunProbe, Seen, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_terminal_protocol::{
     AttachmentId, TerminalId, TerminalObservedCommand, TerminalProcess, TerminalProcessConsole,
-    TerminalProcessInfo, TerminalResumeCommand, TerminalResumeReport,
+    TerminalProcessInfo, TerminalResumeCommand, TerminalResumeEvidence, TerminalResumeReport,
 };
 use orchbee_workbench_protocol::TerminalPresentationId;
 use std::{
@@ -168,7 +168,10 @@ impl Fixture {
             attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
             terminal_id: TerminalId::from_bytes(target.identity.terminal_id().as_bytes()).unwrap(),
             root_pid: SHELL.0,
-            resume_reports: self.reports.iter().filter(sampled).cloned().collect(),
+            resume_evidence: TerminalResumeEvidence {
+                reports: self.reports.iter().filter(sampled).cloned().collect(),
+                enter_times: Vec::new(),
+            },
             processes,
             launch_kind: None,
         };
@@ -205,7 +208,9 @@ impl Fixture {
             .into_iter()
             .map(|(probe, seen)| {
                 let stored = told.filter(|(pid, _)| *pid == probe.anchor.pid);
-                let id = stored.map(|(_, id)| id.to_owned()).or(seen.known);
+                let id = stored
+                    .map(|(_, id)| id.to_owned())
+                    .or(seen.known.map(|known| known.session));
                 ProcessSourceEntry {
                     anchor: probe.anchor,
                     session: id.map(|id| (SessionSource::SessionStore, pi(&id))),
@@ -338,7 +343,7 @@ fn a_stored_session_stays_with_its_run_beside_a_later_one_but_not_what_that_one_
     fixture.sample(1, None, LINE);
     let (probe, seen) = fixture.probe(20);
     assert!(!probe.shared_directory && seen.neighbour_left.is_some());
-    assert_eq!(seen.known.as_deref(), Some(FIRST));
+    assert!(seen.known.is_some_and(|known| known.session == FIRST));
 
     // The other one ran already, and was yet to be seen, as the store told of the session.
     let mut fixture = Fixture::new();

@@ -8,6 +8,7 @@ const MAXIMUM_PROCESS_SAMPLE_ROWS = 256;
 const MAXIMUM_PROCESS_TEXT_UTF16_UNITS = 4096;
 const MAXIMUM_RESUME_REPORTS = 8;
 const MAXIMUM_RESUME_COMMAND_WORDS = 256;
+const MAXIMUM_ENTER_TIMES = 32;
 
 const pid = z.number().int().min(1).max(0xffff_ffff);
 const text = z
@@ -56,12 +57,13 @@ const TerminalResumeReportSchema = z
 
 /**
  * Only `includeLaunchKind: true` adds `launchKind` to the response, and only
- * `includeResumeReports: true`, which takes a Host with `resume-reports`, adds `resumeReports`.
+ * `includeResumeEvidence: true`, which takes a Host with `resume-evidence`, adds `resumeReports` and
+ * `enterTimes`, each where it has any.
  */
 export const ReadProcessInfoSchema = z.strictObject({
 	attachmentId: AttachmentIdSchema,
 	includeLaunchKind: z.boolean().optional(),
-	includeResumeReports: z.boolean().optional(),
+	includeResumeEvidence: z.boolean().optional(),
 });
 export const TerminalProcessInfoSchema = z.strictObject({
 	attachmentId: AttachmentIdSchema,
@@ -92,10 +94,13 @@ export const TerminalProcessInfoSchema = z.strictObject({
 		),
 	resumeReports: z
 		.array(TerminalResumeReportSchema)
+		.min(1)
 		.max(MAXIMUM_RESUME_REPORTS)
 		.refine(
 			(reports) => new Set(reports.map((report) => report.pid)).size === reports.length,
 			'A process reports once',
 		)
 		.optional(),
+	/** When Enter was pressed in the Terminal last, in Unix milliseconds and in that order. */
+	enterTimes: z.array(z.number().int().positive()).min(1).max(MAXIMUM_ENTER_TIMES).optional(),
 });

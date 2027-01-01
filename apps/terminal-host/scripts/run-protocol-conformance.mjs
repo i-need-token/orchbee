@@ -58,8 +58,11 @@ const terminalFailedFixture = fileURLToPath(
 const controlFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/control-conformance.json', import.meta.url),
 );
-const resumeReportsFixture = fileURLToPath(
-	new URL('../../../schemas/terminal/v1/fixtures/resume-reports-conformance.json', import.meta.url),
+const resumeEvidenceFixture = fileURLToPath(
+	new URL(
+		'../../../schemas/terminal/v1/fixtures/resume-evidence-conformance.json',
+		import.meta.url,
+	),
 );
 const utf8BomFixture = fileURLToPath(
 	new URL('../../../schemas/terminal/v1/fixtures/utf8-bom-conformance.json', import.meta.url),
@@ -97,7 +100,7 @@ const child = spawn(
 		`-Dregion-gated-key-input-fixture=${regionGatedKeyInputFixture}`,
 		`-Dterminal-failed-fixture=${terminalFailedFixture}`,
 		`-Dcontrol-fixture=${controlFixture}`,
-		`-Dresume-reports-fixture=${resumeReportsFixture}`,
+		`-Dresume-evidence-fixture=${resumeEvidenceFixture}`,
 		`-Dutf8-bom-fixture=${utf8BomFixture}`,
 		`-Drow-window-fixture=${rowWindowFixture}`,
 		`-Dother-generation-fixture=${otherGenerationFixture}`,

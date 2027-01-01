@@ -11,7 +11,7 @@ use crate::session_coordinator::{
     process_observation::{Selected, key, now_as_creation},
 };
 use orchbee_agent_observation_protocol::AgentReportProvider;
-use orchbee_agent_records::{Seen, same_directory, unix_milliseconds};
+use orchbee_agent_records::{Entered, Known, Seen, same_directory, unix_milliseconds};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession, TerminalAgentBinding};
 use orchbee_terminal_protocol::{TerminalObservedCommand, TerminalProcess, TerminalProcessInfo};
 use orchbee_workbench_protocol::PresentationBinding;
@@ -266,11 +266,14 @@ impl SessionCoordinator {
         }
     }
 
-    /// What the Session saw of `probe`'s run on this computer, for the read of its files.
-    pub(super) fn seen(&self, probe: &RunProbe) -> Seen {
-        let known = self
-            .known_session(probe.anchor)
-            .map(|known| known.session.session_id().to_owned());
+    /// What the Session saw of `probe`'s run on this computer, in whose terminal Enter was pressed
+    /// as `entered` has it and whose command line may have held a message when `prompted`, for the
+    /// read of its files.
+    pub(super) fn seen(&self, probe: &RunProbe, entered: Entered, prompted: bool) -> Seen {
+        let known = self.known_session(probe.anchor).map(|known| Known {
+            session: known.session.session_id().to_owned(),
+            stored: matches!(known.source, Source::Store(_)),
+        });
         let left = probe.directory.as_deref().and_then(|directory| {
             self.agent_departures
                 .iter()
@@ -285,6 +288,8 @@ impl SessionCoordinator {
         Seen {
             known,
             neighbour_left: left.max(unwatched).and_then(unix_milliseconds),
+            entered,
+            prompted,
         }
     }
 }

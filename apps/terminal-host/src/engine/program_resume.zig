@@ -10,10 +10,10 @@ const std = @import("std");
 const builtin = @import("builtin");
 const platform = @import("terminal-host-platform");
 const program_sequences = @import("program_sequences.zig");
-const resume_report = @import("terminal-host-model").resume_report;
+const resume_evidence = @import("terminal-host-model").resume_evidence;
 
-const Command = resume_report.Command;
-const Report = resume_report.Report;
+const Command = resume_evidence.Command;
+const Report = resume_evidence.Report;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const Process = platform.process.SampledProcess;
 const windows = builtin.os.tag == .windows;

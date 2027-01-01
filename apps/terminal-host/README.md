@@ -30,7 +30,7 @@ Terminal Host owns:
 - broker-scoped attachments, demand, delivery flights, bell cursors, history anchors, selections, and exports;
 - bounded OSC 52 plain-text write intent, bounded private-APC application-signal transport, current
   terminal progress, the current OSC 7501 program status root record, the OSC 7577 resume reports of
-  its processes, and latest semantic command completion facts derived from terminal output;
+  its processes, the times of Enter, and latest semantic command completion facts derived from terminal output;
 - a private local IPC endpoint protected by operating-system user identity; and
 - typed native adaptation of the shared terminal protocol.
 

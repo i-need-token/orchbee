@@ -37,7 +37,7 @@ pub const HandoverImport = HandoverHandle.Imported;
 
 pub const TerminalRuntime = opaque {
     pub const sampleProcesses = ProcessHandle.sampleProcesses;
-    pub const resumeReports = ProcessHandle.resumeReports;
+    pub const resumeEvidence = ProcessHandle.resumeEvidence;
     pub const sampleUsage = ProcessHandle.sampleUsage;
     pub const enroll = ProcessHandle.enroll;
     pub const endProcess = ProcessHandle.endProcess;

@@ -746,7 +746,7 @@ pub(super) fn valid_process_record(
     );
     if !managed_fish && sample.launch_kind == Some(TerminalLaunchKind::ManagedFish) {
         sample.launch_kind = Some(TerminalLaunchKind::Other);
-        sample.resume_reports.clear();
+        sample.resume_evidence = Default::default();
         let Some(named) = decode_transport_envelope(record)
             .ok()
             .and_then(|envelope| carried_record(&envelope, &sample))
@@ -771,7 +771,7 @@ pub(super) fn process_record(
 struct ProcessEvidence {
     sample: TerminalProcessInfo,
     /// The record a Client reads for `sample`, present only where it is not the Host's own: a row
-    /// resolved, or the Host told what the processes said about coming back.
+    /// resolved, or the Host told how the processes come back.
     record: Option<Vec<u8>>,
 }
 
@@ -805,18 +805,18 @@ fn process_evidence(
         {
             return Err(());
         }
-        // What the processes said about coming back stays here: a Client asks for none of it, and
-        // one of an earlier release refuses a sample that carries any.
-        let reports = std::mem::take(&mut info.resume_reports);
+        // How the processes come back stays here: a Client asks for none of it, and one of an earlier
+        // release refuses a sample that carries any.
+        let evidence = std::mem::take(&mut info.resume_evidence);
         let resolved = resolve_unverified_rows(&info)
             .and_then(|sample| Some((carried_record(&envelope, &sample)?, sample)));
-        let mut evidence = match resolved {
+        let mut read = match resolved {
             Some((carried, sample)) => ProcessEvidence {
                 sample,
                 record: Some(carried),
             },
             None => ProcessEvidence {
-                record: if reports.is_empty() {
+                record: if evidence == Default::default() {
                     None
                 } else {
                     Some(carried_record(&envelope, &info).ok_or(())?)
@@ -824,8 +824,8 @@ fn process_evidence(
                 sample: info,
             },
         };
-        evidence.sample.resume_reports = reports;
-        return Ok(Some(evidence));
+        read.sample.resume_evidence = evidence;
+        return Ok(Some(read));
     }
     if matches!(
         decode_connection_control(envelope.kind, envelope.role, envelope.payload),

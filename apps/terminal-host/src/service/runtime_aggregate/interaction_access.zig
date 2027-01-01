@@ -56,7 +56,7 @@ pub fn sampleTerminalProcesses(
         .launch_kind = binding.runtime.launchKind(),
         .terminal_id = binding.terminal_id,
         .sample = sample,
-        .resume_reports = try binding.runtime.resumeReports(allocator, sample),
+        .resume_evidence = try binding.runtime.resumeEvidence(allocator, sample),
     };
 }
 

@@ -46,7 +46,7 @@ fn a_released_pi_is_proven_by_the_package_beside_it() {
             attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
             terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
             launch_kind: None,
-            resume_reports: Vec::new(),
+            resume_evidence: Default::default(),
             root_pid: 10,
             processes: vec![
                 process(10, None, "/bin/zsh", "-zsh"),

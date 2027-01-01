@@ -1,9 +1,10 @@
 //! A Codex run's thread is the one it opened or wrote last, wherever its record lies, and a
 //! subagent's record goes only with the conversation its own line names.
-#[cfg(windows)]
-use super::held_session;
-use super::{Headers, current, stored_sessions, subagent};
-use crate::{Run, RunAnchor, Unnamed};
+//!
+//! `tests/logs.sqlite` is a log in the form Codex 0.180 gives it, made by SQLite with pages of 512
+//! bytes. Four interfaces noted in it what [`NOTED`] says.
+use super::{Headers, Shown, current, shown, stored_sessions, subagent};
+use crate::{Agent, Run, RunAnchor, RunProbe, Unnamed};
 use std::{
     fs::{self, File},
     path::PathBuf,
@@ -19,6 +20,10 @@ const SUBAGENT: &str = "1f8fad5b-d9cb-469f-a165-70867728950e";
 /// A subagent that `SUBAGENT` started itself.
 const NESTED: &str = "3f8fad5b-d9cb-469f-a165-70867728950e";
 const DAY: i64 = 24 * 60 * 60;
+/// 2026-12-01T12:00:00Z in Unix milliseconds, from which the log's times are given. Interface 101
+/// opened a thread after 2 seconds, 102 after 22 and 40, and 103 and 104 in the same moment after
+/// 60. All but 104 showed an answer since, 103 after 70.
+const NOTED: u64 = 1_796_126_400_000;
 
 /// A home folder under the system temporary directory, removed on drop. The run whose files it
 /// holds starts an hour from now, so every folder made here was last changed before the run.
@@ -190,8 +195,95 @@ fn a_thread_is_the_runs_by_its_command_line_or_its_own_lock_where_the_directory_
         let own = [RunAnchor { pid, created }];
         run.processes = &own;
         assert_eq!(shown(&run), Ok(record));
-        assert_eq!(held_session(&home.path, &own).as_deref(), Some(MINE));
+        let held = super::shown(&home.path, &probe(own[0], None), None);
+        assert_eq!(held, Shown::Thread(MINE.to_owned()));
     }
+}
+
+/// The run of `process` in a folder that others share, started with `named` on its command line.
+fn probe(process: RunAnchor, named: Option<&str>) -> RunProbe {
+    RunProbe {
+        agent: Agent::Codex,
+        anchor: process,
+        processes: vec![process],
+        parent: None,
+        directory: Some("/work".into()),
+        named: named.map(str::to_owned),
+        returns: None,
+        found: None,
+        shared_directory: true,
+        others: Vec::new(),
+    }
+}
+
+/// Codex's background server holds the locks of every interface's threads, so only what each
+/// interface notes tells apart those of one folder.
+#[test]
+fn each_interface_in_one_folder_is_in_the_thread_it_noted_opening() {
+    let mut home = Home::new();
+    home.started = NOTED;
+    let folder = home.path.join(".codex");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("logs_2.sqlite"),
+        include_bytes!("tests/logs.sqlite"),
+    )
+    .unwrap();
+    // A thread's ID begins with when it was started.
+    let started = |after: u64, last: char| {
+        let at = format!("{:012x}", NOTED + after * 1_000);
+        format!("{}-{}-7abc-9abc-01234567890{last}", &at[..8], &at[8..])
+    };
+    let [first, second, renewed, left, right] = [
+        started(2, 'a'),
+        started(22, 'b'),
+        started(40, 'c'),
+        started(60, 'd'),
+        started(60, 'e'),
+    ];
+    let write = |id: &str, after: i64, more: &str| {
+        home.record("2026-12-01", id, &(line(id, "user", id) + more), after)
+    };
+    let interface = |pid: u32, after: u64, named: Option<&str>| {
+        let created = (NOTED + after * 1_000 + 11_644_473_600_000) * 10_000;
+        shown(&home.path, &probe(RunAnchor { pid, created }, named), None)
+    };
+    let thread = |id: &str| Shown::Thread(id.to_owned());
+
+    let _first = home.open(&first, 2);
+    let held = home.open(&second, 22);
+    assert_eq!(interface(101, 0, None), Shown::Empty);
+    write(&first, 12, "");
+    write(&second, 30, "");
+    assert_eq!(interface(101, 0, None), thread(&first));
+    assert_eq!(interface(102, 20, None), thread(&second));
+    // It goes on in a new thread, which has no record before its first message.
+    let _renewed = home.open(&renewed, 40);
+    home.close(&second, held);
+    assert_eq!(interface(102, 20, None), thread(&second));
+    write(&renewed, 50, "");
+    assert_eq!(interface(102, 20, None), thread(&renewed));
+
+    // Two that opened theirs at once are told apart by their command lines or by an answer.
+    let _left = home.open(&left, 60);
+    let _right = home.open(&right, 60);
+    write(&left, 65, "");
+    write(&right, 65, "");
+    assert_eq!(interface(103, 58, None), Shown::Unknown);
+    assert_eq!(interface(103, 58, Some(&left)), thread(&left));
+    write(
+        &left,
+        70,
+        concat!(
+            r#"{"timestamp":"2026-12-01T12:01:10.000Z","type":"response_item","#,
+            r#""payload":{"type":"message","role":"assistant"}}"#,
+            "\n"
+        ),
+    );
+    assert_eq!(interface(103, 58, None), thread(&left));
+    assert_eq!(interface(104, 58, None), thread(&right));
+    // A process that got the ID of one that ended noted none of it.
+    assert_eq!(interface(101, 300, None), Shown::Unknown);
 }
 
 #[test]

@@ -17,8 +17,9 @@ mod tests;
 /// The argument tokens that resume `session`, the only builder of them. The id is bound to a
 /// value-taking option or a resume subcommand, so no grammar reads it as a prompt. An option whose
 /// value is optional takes `--name=<id>`; a required-value option or a subcommand takes a separate
-/// token. Every token uses only `[A-Za-z0-9_=-]`; Letta's stored `default:<agent>` key is split
-/// into its own options first. The session's carried options follow, each an inert token.
+/// token, as does an option known to take one. Every token uses only `[A-Za-z0-9_=.:-]`; Letta's
+/// stored `default:<agent>` key is split into its own options first. The session's carried options
+/// follow, each an inert token.
 pub(crate) fn resume_arguments(session: &RetainedAgentSession) -> Vec<String> {
     let mut tokens = id_arguments(session);
     tokens.extend_from_slice(session.arguments());
@@ -28,9 +29,10 @@ pub(crate) fn resume_arguments(session: &RetainedAgentSession) -> Vec<String> {
 fn id_arguments(session: &RetainedAgentSession) -> Vec<String> {
     use AgentResumeProvider as P;
     let id = session.session_id();
-    let separate = |option: &str| vec![option.to_owned(), id.to_owned()];
+    let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
+    let separate = |option: &str| words(&[option, id]);
     match session.provider() {
-        P::Codex => separate("resume"),
+        P::Codex | P::Mastracode | P::Muse => separate("resume"),
         P::ClaudeCode
         | P::Grok
         | P::Cursor
@@ -41,19 +43,32 @@ fn id_arguments(session: &RetainedAgentSession) -> Vec<String> {
         | P::QwenCode => {
             vec![format!("--resume={id}")]
         }
-        P::OpenCode | P::Kilo | P::Mimo | P::Kimi | P::MinimaxCode => {
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco | P::Kimi | P::MinimaxCode => {
             vec![format!("--session={id}")]
         }
         P::Antigravity => separate("--conversation"),
         P::Letta => match id.strip_prefix("default:") {
-            Some(agent) => ["--conversation", "default", "--agent", agent]
-                .map(str::to_owned)
-                .to_vec(),
+            Some(agent) => words(&["--conversation", "default", "--agent", agent]),
             None => separate("--conversation"),
         },
-        P::Devin | P::Hermes | P::Omp => separate("--resume"),
+        P::Devin
+        | P::Hermes
+        | P::Omp
+        | P::AtomCode
+        | P::CodeBuddy
+        | P::CommandCode
+        | P::Doubao
+        | P::Jcode
+        | P::Mothx
+        | P::PrimeAgent
+        | P::Reasonix => separate("--resume"),
         P::Pi => separate("--session"),
         P::Cline => separate("--id"),
+        P::Maki => separate("-r"),
+        P::Snow => separate("-c"),
+        P::Amp => words(&["threads", "continue", id]),
+        P::Kiro => words(&["chat", "--resume-id", id]),
+        P::OpenClaw => words(&["tui", "--session", id]),
     }
 }
 
@@ -62,8 +77,9 @@ struct Binding {
     /// Options whose value is the id: a long one as `--name <id>` or `--name=<id>`, a short one as
     /// `-n <id>` only.
     options: &'static [&'static str],
-    /// A first positional word after which the next positional is the id.
-    subcommand: Option<&'static str>,
+    /// The first positional words, after which the next positional is the id; none where no word
+    /// binds it.
+    command: &'static [&'static str],
     /// Options that leave the process in another conversation than any bound id: continuing the
     /// latest one, opening a list of them, forking one or starting one in a place of its own.
     voiding: &'static [&'static str],
@@ -72,8 +88,16 @@ struct Binding {
 const fn options(options: &'static [&'static str], voiding: &'static [&'static str]) -> Binding {
     Binding {
         options,
-        subcommand: None,
+        command: &[],
         voiding,
+    }
+}
+
+const fn command(command: &'static [&'static str]) -> Binding {
+    Binding {
+        options: &[],
+        command,
+        voiding: &[],
     }
 }
 
@@ -88,7 +112,7 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
         ),
         P::Codex => Binding {
             options: &[],
-            subcommand: Some("resume"),
+            command: &["resume"],
             voiding: &[
                 "--last",
                 "--all",
@@ -101,23 +125,54 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
             &["--resume", "-r", "--session-id", "-s"],
             &["-c", "--continue", "--fork-session"],
         ),
-        P::OpenCode | P::Kilo | P::Mimo => options(&["--session", "-s"], &["-c", "--continue"]),
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => {
+            options(&["--session", "-s"], &["-c", "--continue", "--fork"])
+        }
         P::Cursor | P::Droid => options(&["--resume"], &[]),
         P::QoderCli => options(&["--resume", "-r"], &["-c", "--continue"]),
-        P::Antigravity => options(&["--conversation"], &[]),
+        P::Antigravity => options(&["--conversation"], &["-c", "--continue", "--new-project"]),
         P::Kimi => options(&["--session", "-S"], &[]),
-        P::Letta => options(&["--conversation", "--conv", "-C"], &[]),
-        P::Devin | P::Hermes => options(&["--resume", "-r"], &[]),
+        P::Letta => options(
+            &["--conversation", "--conv", "-C"],
+            &["-r", "--resume", "--new", "--new-agent"],
+        ),
+        P::Devin => options(&["--resume", "-r"], &["-c", "--continue"]),
+        P::Hermes => options(&["--resume", "-r"], &[]),
         P::Pi => options(
             &["--session", "--session-id"],
             &["-c", "--continue", "-r", "--resume"],
         ),
-        P::Omp => options(&["--resume"], &["-c", "--continue"]),
+        P::Omp => options(
+            &["--resume", "-r", "--session"],
+            &["-c", "--continue", "--from-claude", "--from-codex"],
+        ),
         P::Gemini => options(&["--resume", "-r", "--session-id"], &[]),
         P::GitHubCopilot => options(&["--resume", "-r", "--session-id"], &["--continue"]),
         P::QwenCode => options(&["--resume", "-r", "--session-id"], &["-c", "--continue"]),
         P::Cline => options(&["--id"], &[]),
         P::MinimaxCode => options(&["--session"], &["-c", "--continue"]),
+        P::Amp => command(&["threads", "continue"]),
+        P::Mastracode | P::Muse => command(&["resume"]),
+        P::AtomCode | P::Doubao => Binding {
+            options: &["--resume"],
+            command: &["resume"],
+            voiding: &["-c", "--continue"],
+        },
+        P::CodeBuddy | P::Maki => options(
+            &["--resume", "-r", "--session-id"],
+            &["-c", "--continue", "--fork-session"],
+        ),
+        P::CommandCode => options(
+            &["--resume", "-r", "--session"],
+            &["-c", "--continue", "--fork-session"],
+        ),
+        P::PrimeAgent => options(&["--resume", "-r"], &["-c", "--continue", "--fork"]),
+        P::Mothx => options(&["--resume", "-r", "--session"], &["-c", "--continue"]),
+        P::Reasonix => options(&["--resume", "-r"], &["-c", "--continue"]),
+        P::Kiro => options(&["--resume-id"], &["-r", "--resume", "--resume-picker"]),
+        P::Jcode => options(&["--resume"], &[]),
+        P::Snow => options(&["-c"], &["--c-yolo"]),
+        P::OpenClaw => options(&["--session"], &[]),
     }
 }
 
@@ -132,6 +187,15 @@ pub(crate) enum Reported {
 
 /// Oh My Pi's own option for coming back, whose value is the conversation's file.
 const OMP_RESTORE: &str = "--restore";
+
+/// The option by which `provider` names the file of its conversation where it reports a command.
+const fn filed_by(provider: AgentResumeProvider) -> Option<&'static str> {
+    match provider {
+        AgentResumeProvider::Omp => Some(OMP_RESTORE),
+        AgentResumeProvider::PrimeAgent => Some("--resume"),
+        _ => None,
+    }
+}
 
 /// What `command`, which a process of `provider` reported for coming back, says of its conversation,
 /// and none where it names one in a way this table does not know. The program alone names none. Only
@@ -148,8 +212,8 @@ pub(crate) fn reported_session(
     if arguments.is_empty() {
         return Some(Reported::Nothing);
     }
-    let session = if provider == AgentResumeProvider::Omp {
-        let mut words = arguments.iter().skip_while(|word| *word != OMP_RESTORE);
+    let session = if let Some(option) = filed_by(provider) {
+        let mut words = arguments.iter().skip_while(|word| *word != option);
         if words.next().is_none() {
             return Some(Reported::Nothing);
         }
@@ -161,11 +225,11 @@ pub(crate) fn reported_session(
     Some(Reported::Conversation(session.with_arguments(options)))
 }
 
-/// The id in the name `<time>_<id>.jsonl` that Oh My Pi gives a conversation's file, on either
-/// system.
+/// The id in the name of a conversation's file, on either system: `<id>.jsonl`, or
+/// `<time>_<id>.jsonl` as Oh My Pi has it.
 fn filed_id(path: &str) -> Option<&str> {
     let name = path.rsplit(['/', '\\']).next()?;
-    Some(name.strip_suffix(".jsonl")?.rsplit_once('_')?.1)
+    name.strip_suffix(".jsonl")?.rsplit('_').next()
 }
 
 /// Letta's agent option, which completes a bound `default` conversation into its stored
@@ -173,7 +237,19 @@ fn filed_id(path: &str) -> Option<&str> {
 const LETTA_AGENT: [&str; 2] = ["--agent", "-a"];
 
 /// Options whose value is an initial prompt or an attachment for it, which a resume never repeats.
-const PROMPT_OPTIONS: [&str; 3] = ["-i", "--prompt-interactive", "--image"];
+const PROMPT_OPTIONS: [&str; 8] = [
+    "-i",
+    "--interactive",
+    "--prompt",
+    "--prompt-interactive",
+    "--goal",
+    "--image",
+    "--tui-initial-prompt",
+    "--tui-prompt",
+];
+
+/// The commands of OpenClaw that stand for `tui` with this option, without its Gateway.
+const OPENCLAW_LOCAL: (&str, [&str; 2]) = ("--local", ["chat", "terminal"]);
 
 /// The options a resume of `provider` carries from `arguments`, the arguments after the program of
 /// the interactive run that held the session: every option its mode grammar classifies as
@@ -192,6 +268,12 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
     };
     let binding = binding(provider);
     let mut carried: Vec<Vec<String>> = Vec::new();
+    let (local, commands) = OPENCLAW_LOCAL;
+    if provider == AgentResumeProvider::OpenClaw
+        && (arguments.first()).is_some_and(|first| commands.contains(&first.as_str()))
+    {
+        carried.push(vec![local.to_owned()]);
+    }
     let mut index = 0;
     while let Some(argument) = arguments.get(index) {
         index += 1;
@@ -255,7 +337,7 @@ pub(crate) fn command_line_session(
     let mut bound = Vec::new();
     let mut agents = Vec::new();
     let mut positionals = 0_usize;
-    let mut subcommand = false;
+    let mut commanded = !binding.command.is_empty();
     let mut index = 0;
     while let Some(argument) = arguments.get(index) {
         index += 1;
@@ -293,12 +375,14 @@ pub(crate) fn command_line_session(
             }
             continue;
         }
-        positionals += 1;
-        match binding.subcommand {
-            Some(word) if positionals == 1 => subcommand = argument == word,
-            Some(_) if subcommand && positionals == 2 => bound.push(argument.clone()),
-            _ => {}
+        match binding.command.get(positionals) {
+            Some(word) => commanded &= argument == word,
+            None if commanded && positionals == binding.command.len() => {
+                bound.push(argument.clone());
+            }
+            None => {}
         }
+        positionals += 1;
     }
     let [id] = bound.as_slice() else {
         return None;

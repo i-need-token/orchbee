@@ -14,13 +14,16 @@
 //!   background for every run of the account, so a lock says that some run shows the thread and
 //!   since when, not which run. A run without that server, as `--no-daemon` starts one, holds the
 //!   locks of its own threads. An older Codex makes none.
+//! - **The log** all of them share, in which each interface notes the threads it opens
+//!   ([`interfaces`]).
 //!
-//! So a run's thread is the one its own processes hold. Without one it is the thread its command
-//! line names or one of its directory, whichever was opened or written last since the run started,
-//! and a thread still open goes before one that no run shows any more.
+//! So a run's thread is the one its own processes hold, else, for who opens it again later, the one
+//! its interface noted. Without one it is the thread its command line names or one of its directory,
+//! whichever was opened or written last since the run started, and a thread still open goes before
+//! one that no run shows any more.
 
 use crate::{
-    Run, RunAnchor, Unnamed,
+    Run, RunAnchor, RunProbe, Unnamed,
     files::{leading_lines, listed, modified, same_directory, system_milliseconds, text},
     is_conversation_id, locks,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
@@ -32,8 +35,11 @@ use std::{
     time::SystemTime,
 };
 
+mod interfaces;
 #[cfg(test)]
 mod tests;
+
+pub use interfaces::Shown;
 
 /// Records whose leading line one conversation stream remembers before it forgets them all.
 const MAXIMUM_REMEMBERED: usize = 1_024;
@@ -178,14 +184,21 @@ pub fn current(
     }
 }
 
-/// The thread the run's own `processes` hold open: the last opened or written of several.
+/// The thread the run of `probe` shows: of those its own processes hold open, the one opened or
+/// written last, else the one its interface noted. `known` is the one it was last found in.
 #[must_use]
-pub fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let started = unix_milliseconds(processes.first()?.created)?;
+pub fn shown(home: &Path, probe: &RunProbe, known: Option<&str>) -> Shown {
+    let processes = probe.processes.as_slice();
+    let Some(started) = (processes.first()).and_then(|run| unix_milliseconds(run.created)) else {
+        return Shown::Unknown;
+    };
     let threads = Threads::read(home, None, started, &mut Headers::default());
     let held = threads.held(home, processes);
-    let newest = threads.newest(|record| held.contains(&record.thread.id))?;
-    Some(newest.thread.id.clone())
+    if let Some(newest) = threads.newest(|record| held.contains(&record.thread.id)) {
+        return Shown::Thread(newest.thread.id.clone());
+    }
+    let (views, named) = (interfaces::views(home), probe.named.as_deref());
+    interfaces::shown(&views, processes, &threads, named, known)
 }
 
 /// The threads of `directory` opened or written since `started`, only those still open if any is;

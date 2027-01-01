@@ -146,6 +146,7 @@ fn an_antigravity_run_is_where_its_lock_says_else_where_it_was_found() {
             agent: Agent::Antigravity,
             anchor: run,
             processes: vec![run],
+            parent: None,
             directory: None,
             named: named.map(str::to_owned),
             returns: None,

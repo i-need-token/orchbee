@@ -106,7 +106,7 @@ pub(crate) struct HostBrokerConnection {
     terminal_lifecycle_read: bool,
     /// The Host's answer listed `terminal-processes`.
     terminal_processes: bool,
-    resume_reports: bool,
+    resume_evidence: bool,
     /// The Host's answer listed `screen-gated-send`.
     screen_gated_send: bool,
     /// The Host's answer listed `screen-gated-prompt`.
@@ -260,7 +260,7 @@ impl HostBrokerConnection {
             prompt_gated_input: answer.prompt_gated_input,
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
             terminal_processes: answer.terminal_processes,
-            resume_reports: answer.resume_reports,
+            resume_evidence: answer.resume_evidence,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
             region_gated_send: answer.region_gated_send,
@@ -321,7 +321,7 @@ impl HostBrokerConnection {
             prompt_gated_input: answer.prompt_gated_input,
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
             terminal_processes: answer.terminal_processes,
-            resume_reports: answer.resume_reports,
+            resume_evidence: answer.resume_evidence,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
             region_gated_send: answer.region_gated_send,
@@ -402,9 +402,9 @@ impl HostBrokerConnection {
         self.terminal_processes
     }
 
-    /// Whether this Host tells what the processes of a terminal said about coming back.
-    pub(crate) const fn resume_reports(&self) -> bool {
-        self.resume_reports
+    /// Whether this Host tells how the processes of a terminal come back to what they show.
+    pub(crate) const fn resume_evidence(&self) -> bool {
+        self.resume_evidence
     }
 
     /// Whether this Host types a screen-gated key only while the screen is still the frame its

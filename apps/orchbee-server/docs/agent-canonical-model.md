@@ -345,10 +345,9 @@ fences remain held through the Names fold. Managed names are transient and follo
 canonical launch and physical ownership; checkpoint restoration does not recreate them. Rename
 preserves live management, while name clear, provider change, confirmed exit and physical retirement
 invalidate it. Panel Agent reports and other report sources never grant a provider resume reference;
-only a managed hook session's native session key can, or, with no hook session, the published
-run's own run table entry, else the conversation id bound on its own command line, else the sole
-session its Agent's store holds for the run's directory, under
-[Agent session resume](agent-session-resume.md).
+only a managed hook session's native session key can, or, with no hook session, what the published
+run's own process tells of its conversation, under
+[Agent session resume](agent-session-resume.md#process-source).
 
 ## Managed launch reservations
 

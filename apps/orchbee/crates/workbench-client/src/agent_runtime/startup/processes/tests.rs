@@ -21,7 +21,7 @@ fn info() -> TerminalProcessInfo {
             current_directory: None,
         }],
         launch_kind: None,
-        resume_reports: Vec::new(),
+        resume_evidence: Default::default(),
     }
 }
 

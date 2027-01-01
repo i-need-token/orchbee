@@ -17,8 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// only when its resume form is source-verified or documented, the id is bound to a value-taking
 /// option or a resume subcommand, a strict validator below admits only inert ids, and a wrong or
 /// stale id can only fail or open an empty or new session. Each spelling is the provider's native
-/// process id and, for every provider but hookless MiMo Code and MiniMax Code, its hook-contract
-/// provider id.
+/// process id and, for every provider with a hook adapter, its hook-contract provider id.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum AgentResumeProvider {
     #[serde(rename = "claude-code")]
@@ -63,11 +62,43 @@ pub enum AgentResumeProvider {
     Cline,
     #[serde(rename = "minimax-code")]
     MinimaxCode,
+    #[serde(rename = "mastracode")]
+    Mastracode,
+    #[serde(rename = "kiro")]
+    Kiro,
+    #[serde(rename = "amp")]
+    Amp,
+    #[serde(rename = "maki")]
+    Maki,
+    #[serde(rename = "muse")]
+    Muse,
+    #[serde(rename = "atomcode")]
+    AtomCode,
+    #[serde(rename = "codebuddy")]
+    CodeBuddy,
+    #[serde(rename = "command-code")]
+    CommandCode,
+    #[serde(rename = "deveco")]
+    DevEco,
+    #[serde(rename = "reasonix")]
+    Reasonix,
+    #[serde(rename = "snow")]
+    Snow,
+    #[serde(rename = "mothx")]
+    Mothx,
+    #[serde(rename = "jcode")]
+    Jcode,
+    #[serde(rename = "openclaw")]
+    OpenClaw,
+    #[serde(rename = "prime-agent")]
+    PrimeAgent,
+    #[serde(rename = "doubao")]
+    Doubao,
 }
 
 impl AgentResumeProvider {
     /// Every resumable provider.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 37] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Grok,
@@ -89,6 +120,22 @@ impl AgentResumeProvider {
         Self::QwenCode,
         Self::Cline,
         Self::MinimaxCode,
+        Self::Mastracode,
+        Self::Kiro,
+        Self::Amp,
+        Self::Maki,
+        Self::Muse,
+        Self::AtomCode,
+        Self::CodeBuddy,
+        Self::CommandCode,
+        Self::DevEco,
+        Self::Reasonix,
+        Self::Snow,
+        Self::Mothx,
+        Self::Jcode,
+        Self::OpenClaw,
+        Self::PrimeAgent,
+        Self::Doubao,
     ];
 
     /// Maps a canonical Agent provider id onto the table; any other provider has no row.
@@ -124,6 +171,22 @@ impl AgentResumeProvider {
             Self::QwenCode => "qwen-code",
             Self::Cline => "cline",
             Self::MinimaxCode => "minimax-code",
+            Self::Mastracode => "mastracode",
+            Self::Kiro => "kiro",
+            Self::Amp => "amp",
+            Self::Maki => "maki",
+            Self::Muse => "muse",
+            Self::AtomCode => "atomcode",
+            Self::CodeBuddy => "codebuddy",
+            Self::CommandCode => "command-code",
+            Self::DevEco => "deveco",
+            Self::Reasonix => "reasonix",
+            Self::Snow => "snow",
+            Self::Mothx => "mothx",
+            Self::Jcode => "jcode",
+            Self::OpenClaw => "openclaw",
+            Self::PrimeAgent => "prime-agent",
+            Self::Doubao => "doubao",
         }
     }
 }
@@ -209,8 +272,9 @@ impl RetainedAgentSession {
 }
 
 /// Whether `id` is a native session id in `provider`'s own grammar. Every grammar admits only ASCII
-/// letters, digits, `_` and `-`, plus the `:` of Letta's stored default-conversation key, which is
-/// split before it is typed; none admits a leading `-`. Case is kept verbatim, never folded.
+/// letters, digits, `_` and `-`, plus the `.` of Reasonix's, and the `:` of OpenClaw's and of Letta's
+/// stored default-conversation key, which is split before it is typed; none admits a leading `-`.
+/// Case is kept verbatim, never folded.
 fn valid_id(provider: AgentResumeProvider, id: &str) -> bool {
     use AgentResumeProvider as P;
     match provider {
@@ -225,14 +289,28 @@ fn valid_id(provider: AgentResumeProvider, id: &str) -> bool {
         | P::Omp
         | P::Gemini
         | P::GitHubCopilot
-        | P::QwenCode => hyphenated_uuid(id),
-        P::OpenCode | P::Kilo | P::Mimo => opencode_session(id),
+        | P::QwenCode
+        | P::Mastracode
+        | P::Muse
+        | P::CodeBuddy
+        | P::CommandCode
+        | P::PrimeAgent => hyphenated_uuid(id),
+        P::AtomCode | P::Snow => uuid_v4(id),
+        P::Amp => id.strip_prefix("T-").is_some_and(hyphenated_uuid),
+        P::Kiro => hyphenated_uuid(id.strip_prefix("sess_").unwrap_or(id)),
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => opencode_session(id),
         P::Kimi => id.strip_prefix("session_").is_some_and(uuid_v4),
         P::Letta => letta_conversation(id),
         P::Devin => devin_session(id),
         P::Hermes => hermes_session(id),
         P::Cline => cline_session(id),
         P::MinimaxCode => minimax_session(id),
+        P::Maki => maki_session(id),
+        P::Mothx => id.len() == 16 && lower_hex(id),
+        P::Reasonix => reasonix_session(id),
+        P::Jcode => jcode_session(id),
+        P::OpenClaw => openclaw_session(id),
+        P::Doubao => doubao_conversation(id),
     }
 }
 
@@ -271,9 +349,14 @@ fn opencode_session(value: &str) -> bool {
     })
 }
 
-/// A conversation, `conv-U` or `local-conv-U`, or an agent's default conversation,
-/// `default:agent-U` or `default:agent-local-U`.
+/// A conversation, `conv-U`, `local-conv-U` or `local-conv-` and a number, or an agent's default
+/// conversation, `default:agent-U` or `default:agent-local-U`.
 fn letta_conversation(value: &str) -> bool {
+    if let Some(number) = value.strip_prefix("local-conv-")
+        && (1..=9).contains(&number.len())
+    {
+        return number.bytes().all(|byte| byte.is_ascii_digit());
+    }
     let conversation = value
         .strip_prefix("local-")
         .unwrap_or(value)
@@ -316,6 +399,68 @@ fn cline_session(value: &str) -> bool {
             13 => byte == b'_',
             _ => byte.is_ascii_digit() || byte.is_ascii_lowercase(),
         })
+}
+
+/// A number that fits 64 bits.
+fn doubao_conversation(value: &str) -> bool {
+    !value.starts_with(['0', '+']) && value.parse::<u64>().is_ok()
+}
+
+/// A UUID in base58, which has no `0`, `I`, `O` and `l`.
+fn maki_session(value: &str) -> bool {
+    (21..=22).contains(&value.len())
+        && (value.bytes())
+            .all(|byte| byte.is_ascii_alphanumeric() && !matches!(byte, b'0' | b'I' | b'O' | b'l'))
+}
+
+/// `YYYYMMDD-HHMMSS.` and 9 digits, `-`, then the model's name of letters, digits, `.`, `_` and `-`.
+fn reasonix_session(value: &str) -> bool {
+    let form = b"dddddddd-dddddd.ddddddddd-";
+    value.len() <= 128
+        && value.len() > form.len()
+        && value
+            .bytes()
+            .enumerate()
+            .all(|(index, byte)| match form.get(index) {
+                Some(b'd') => byte.is_ascii_digit(),
+                Some(fixed) => byte == *fixed,
+                None => byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'),
+            })
+}
+
+/// `session_`, a name of letters, digits and `-`, `_` and its milliseconds, `_` and hex digits.
+fn jcode_session(value: &str) -> bool {
+    let named = |name: &str| {
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    };
+    let mut parts = value.split('_');
+    matches!(
+        (parts.next(), parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some("session"), Some(name), Some(time), Some(suffix), None)
+            if value.len() <= 128
+                && named(name)
+                && time.len() >= 10
+                && time.bytes().all(|byte| byte.is_ascii_digit())
+                && !suffix.is_empty()
+                && lower_hex(suffix)
+    )
+}
+
+/// `agent:`, the agent's name, `:`, then the session's own name, which may have several parts.
+fn openclaw_session(value: &str) -> bool {
+    let part = |part: &str| {
+        !part.is_empty()
+            && (part.bytes())
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+    };
+    let mut parts = value.split(':');
+    value.len() <= 128
+        && parts.next() == Some("agent")
+        && value.split(':').count() >= 3
+        && parts.all(part)
 }
 
 /// `mvs_`, then 32 lowercase hex digits.

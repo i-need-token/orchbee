@@ -1,6 +1,6 @@
 //! Encodes and validates bounded attachment-scoped process samples as compact positional rows,
 //! preserving opaque rows, console attachment, unavailable process facts, UTF-16 text limits, and
-//! when asked the Host's own launch kind and what the processes said about coming back, and reads
+//! when asked the Host's own launch kind and its evidence for opening the programs again, and reads
 //! each row's command line back into its arguments in the form of the Host that wrote it. It does
 //! not query the operating system or turn sampled process identity into control authority.
 
@@ -24,6 +24,8 @@ pub const MAXIMUM_PROCESS_TEXT_UTF16_UNITS: usize = 4096;
 pub const MAXIMUM_RESUME_REPORTS: usize = 8;
 /// The most words the command of one report holds.
 pub const MAXIMUM_RESUME_COMMAND_WORDS: usize = 256;
+/// A Host keeps the times of at most this many presses of Enter in one Terminal.
+pub const MAXIMUM_ENTER_TIMES: usize = 32;
 
 /// Whether a member shares the Terminal root's console, as the Host observed it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -141,6 +143,15 @@ pub struct TerminalResumeCommand {
     pub directory: Option<String>,
 }
 
+/// What tells how the programs of a Terminal come back to what they show.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TerminalResumeEvidence {
+    /// What its live processes said about coming back.
+    pub reports: Vec<TerminalResumeReport>,
+    /// When Enter was pressed in it last, in Unix milliseconds and in that order.
+    pub enter_times: Vec<u64>,
+}
+
 /// A sequential observation of a retained Windows Job, not foreground authority.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerminalProcessInfo {
@@ -150,18 +161,18 @@ pub struct TerminalProcessInfo {
     pub launch_kind: Option<TerminalLaunchKind>,
     pub root_pid: u32,
     pub processes: Vec<TerminalProcess>,
-    /// Empty unless the request asked for them with `include_resume_reports`.
-    pub resume_reports: Vec<TerminalResumeReport>,
+    /// Empty unless the request asked for it with `include_resume_evidence`.
+    pub resume_evidence: TerminalResumeEvidence,
 }
 
-/// A process sample request. Without `include_launch_kind` and `include_resume_reports` the
+/// A process sample request. Without `include_launch_kind` and `include_resume_evidence` the
 /// response keeps the shape that predates each.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReadProcessInfo {
     pub target: AttachmentTarget,
     pub include_launch_kind: bool,
-    /// Only for a Host that negotiated `resume-reports`.
-    pub include_resume_reports: bool,
+    /// Only for a Host that negotiated `resume-evidence`.
+    pub include_resume_evidence: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -195,7 +206,7 @@ pub fn decode_process_info_control(
                         .map_err(|_| invalid("process attachment identity is invalid"))?,
                 },
                 include_launch_kind: wire.include_launch_kind.unwrap_or(false),
-                include_resume_reports: wire.include_resume_reports.unwrap_or(false),
+                include_resume_evidence: wire.include_resume_evidence.unwrap_or(false),
             }))
         }
         MessageRole::Response => {
@@ -215,12 +226,16 @@ pub fn decode_process_info_control(
                     .into_iter()
                     .map(from_wire)
                     .collect::<Result<_, _>>()?,
-                resume_reports: wire
-                    .resume_reports
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(report_from_wire)
-                    .collect::<Result<_, _>>()?,
+                resume_evidence: TerminalResumeEvidence {
+                    reports: filled(wire.resume_reports)?
+                        .into_iter()
+                        .map(report_from_wire)
+                        .collect::<Result<_, _>>()?,
+                    enter_times: filled(wire.enter_times)?
+                        .into_iter()
+                        .map(SafeInteger::get)
+                        .collect(),
+                },
             };
             validate(&value)?;
             Ok(ProcessInfoControl::ProcessInfo(value))
@@ -238,7 +253,7 @@ pub fn encode_process_info_control(
             serialize_wire(&ReadWire {
                 attachment_id: read.target.attachment_id.to_text(),
                 include_launch_kind: read.include_launch_kind.then_some(true),
-                include_resume_reports: read.include_resume_reports.then_some(true),
+                include_resume_evidence: read.include_resume_evidence.then_some(true),
             })?,
         ),
         ProcessInfoControl::ProcessInfo(info) => {
@@ -250,8 +265,16 @@ pub fn encode_process_info_control(
                 launch_kind: info.launch_kind,
                 root_pid: SafeInteger::new(u64::from(info.root_pid)),
                 processes: info.processes.iter().map(to_wire).collect(),
-                resume_reports: (!info.resume_reports.is_empty())
-                    .then(|| info.resume_reports.iter().map(report_to_wire).collect()),
+                resume_reports: (!info.resume_evidence.reports.is_empty()).then(|| {
+                    (info.resume_evidence.reports.iter())
+                        .map(report_to_wire)
+                        .collect()
+                }),
+                enter_times: (!info.resume_evidence.enter_times.is_empty()).then(|| {
+                    (info.resume_evidence.enter_times.iter())
+                        .map(|time| SafeInteger::new(*time))
+                        .collect()
+                }),
             };
             (MessageRole::Response, serialize_wire(&wire)?)
         }
@@ -263,7 +286,7 @@ pub fn encode_process_info_control(
     })
 }
 
-/// `includeLaunchKind` and `includeResumeReports` are written only when true, so a request that does
+/// `includeLaunchKind` and `includeResumeEvidence` are written only when true, so a request that does
 /// not ask keeps its earlier bytes; a reader accepts an explicit `false`.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -280,7 +303,7 @@ struct ReadWire {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "present"
     )]
-    include_resume_reports: Option<bool>,
+    include_resume_evidence: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -303,6 +326,20 @@ struct InfoWire {
         deserialize_with = "present"
     )]
     resume_reports: Option<Vec<ResumeWire>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    enter_times: Option<Vec<SafeInteger>>,
+}
+
+/// The members of a list that is left out when it has none.
+fn filled<T>(list: Option<Vec<T>>) -> Result<Vec<T>, ProtocolError> {
+    match list {
+        Some(list) if list.is_empty() => Err(invalid("an empty list is left out")),
+        list => Ok(list.unwrap_or_default()),
+    }
 }
 
 /// Without `arguments` the process shows nothing to come back to.
@@ -420,7 +457,11 @@ fn validate(value: &TerminalProcessInfo) -> Result<(), ProtocolError> {
             }
         }
     }
-    validate_reports(&value.resume_reports)
+    let evidence = &value.resume_evidence;
+    if evidence.enter_times.len() > MAXIMUM_ENTER_TIMES || evidence.enter_times.contains(&0) {
+        return Err(invalid("the times of Enter are positive and bounded"));
+    }
+    validate_reports(&evidence.reports)
 }
 
 fn validate_reports(reports: &[TerminalResumeReport]) -> Result<(), ProtocolError> {

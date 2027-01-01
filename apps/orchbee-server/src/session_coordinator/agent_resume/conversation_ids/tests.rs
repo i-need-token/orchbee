@@ -1,18 +1,22 @@
 use super::{
     Reported, binding, carried_options, command_line_session, reported_session, resume_arguments,
 };
+use orchbee_agent_observation_protocol::{AgentInvocationMode, AgentReportProvider};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_terminal_protocol::TerminalResumeCommand;
 
 const UUID: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const OTHER_UUID: &str = "c56a4180-65aa-42ec-a945-5fd21dec0538";
 const OPENCODE_ID: &str = "ses_0123456789abCdEfGhIjKlMnOp";
+const AMP_ID: &str = "T-0f8fad5b-d9cb-469f-a165-70867728950e";
 
 /// One valid id of `provider`, and a second one, distinct from it.
 fn ids(provider: AgentResumeProvider) -> [&'static str; 2] {
     use AgentResumeProvider as P;
     match provider {
-        P::OpenCode | P::Kilo | P::Mimo => [OPENCODE_ID, "ses_abcdef012345ZyXwVuTsRqPoNm"],
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => {
+            [OPENCODE_ID, "ses_abcdef012345ZyXwVuTsRqPoNm"]
+        }
         P::Kimi => [
             "session_0f8fad5b-d9cb-469f-a165-70867728950e",
             "session_c56a4180-65aa-42ec-a945-5fd21dec0538",
@@ -28,6 +32,19 @@ fn ids(provider: AgentResumeProvider) -> [&'static str; 2] {
             "mvs_0123456789abcdef0123456789abcdef",
             "mvs_123456789abcdef0123456789abcdef0",
         ],
+        P::Amp => [
+            "T-0f8fad5b-d9cb-469f-a165-70867728950e",
+            "T-c56a4180-65aa-42ec-a945-5fd21dec0538",
+        ],
+        P::Maki => ["1EGKhFdhdaHqzkS3rwq7hv", "1EGKhFdhdaHqzkS3rwq7hw"],
+        P::Mothx => ["336e451f0af513a1", "336e451f0af513a2"],
+        P::Reasonix => ["20270101-133512.384895200-a", "20270101-133513.384895200-a"],
+        P::Jcode => [
+            "session_otter_1798811900000_0a1b2c",
+            "session_heron_1798811900001_0a1b2d",
+        ],
+        P::OpenClaw => ["agent:main:main", "agent:main:second"],
+        P::Doubao => ["38435614832645122", "38435614832645123"],
         _ => [UUID, OTHER_UUID],
     }
 }
@@ -55,7 +72,8 @@ fn read(provider: AgentResumeProvider, line: &str) -> Option<String> {
     command_line_session(provider, &arguments).map(|session| session.session_id().to_owned())
 }
 
-/// The in-step rule: the tokens a resume types read back as exactly the id they resume.
+/// The in-step rule: the tokens a resume types start the Agent's interface, as its process is told by
+/// them, and read back as exactly the id they resume.
 #[test]
 fn every_typed_resume_reads_back_its_own_id() {
     let letta_default = "default:agent-0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -73,10 +91,17 @@ fn every_typed_resume_reads_back_its_own_id() {
             Some(session.clone()),
             "{typed:?}"
         );
+        let agent = AgentReportProvider::from_native_provider_id(session.provider().provider_id());
+        assert_eq!(
+            agent.unwrap().classify_invocation(&typed),
+            AgentInvocationMode::Interactive,
+            "{typed:?}"
+        );
     }
 }
 
-/// The commands as Pi 1.12.0, Oh My Pi 19.6.1 and Codex 0.179.0 report them.
+/// The commands as Pi 1.12.0, Oh My Pi 19.6.1, Codex 0.179.0, Qoder CLI 1.2.9, Droid 1.23.0 and
+/// Prime Agent 0.10.9 report them.
 #[test]
 fn a_reported_command_names_a_conversation_only_in_its_program_s_own_form() {
     use AgentResumeProvider as P;
@@ -137,6 +162,23 @@ fn a_reported_command_names_a_conversation_only_in_its_program_s_own_form() {
             &["--no-daemon"],
         ),
         (P::QoderCli, &["qodercli", "--resume", "{id}"], &[]),
+        (
+            P::Droid,
+            &[
+                r"C:\droid.exe",
+                "--resume",
+                "{id}",
+                "--settings",
+                "a.json",
+                "--disable-builtin-skills",
+            ],
+            &["--settings", "a.json", "--disable-builtin-skills"],
+        ),
+        (
+            P::PrimeAgent,
+            &["prime-agent", "--resume", "/srv/prime/sessions/{id}.jsonl"],
+            &[],
+        ),
     ] {
         assert_eq!(
             reported(provider, words),
@@ -237,6 +279,12 @@ fn provider_specific_forms() {
             "-a agent-0f8fad5b-d9cb-469f-a165-70867728950e -C default",
             Some(letta_default),
         ),
+        // The words before an id bind it only all together.
+        (P::Amp, "--mode smart threads continue {id}", Some(AMP_ID)),
+        (P::Amp, "threads share {id}", None),
+        (P::Amp, "threads {id}", None),
+        (P::AtomCode, "resume {id}", Some(UUID)),
+        (P::Kiro, "chat --resume", None),
         (P::Letta, "--conversation default", None),
         (
             P::Letta,
@@ -320,7 +368,28 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         )
         .is_empty()
     );
-    assert!(carried(P::Gemini, &["-i", "write a poem"]).is_empty());
+    // An option that gives a first message or chooses a conversation is of that start alone.
+    for (provider, once) in [
+        (P::Gemini, &["-i", "hello"][..]),
+        (P::GitHubCopilot, &["--interactive", "hello"]),
+        (P::OpenCode, &["--prompt", "hello"]),
+        (P::Omp, &["--goal", "green", "-r"]),
+        (P::Omp, &["--from-codex"]),
+        (P::Antigravity, &["-c", "--new-project"]),
+    ] {
+        let arguments = [once, &["--model", "flash"]].concat();
+        assert_eq!(carried(provider, &arguments), ["--model", "flash"]);
+    }
+    // A resume runs `tui`, and `chat` is the one without its Gateway.
+    let chat = ["chat", "--session", "agent:main:main", "--thinking", "high"];
+    assert_eq!(
+        carried(P::OpenClaw, &chat),
+        ["--local", "--thinking", "high"]
+    );
+    assert!(carried(P::OpenClaw, &["tui", "--session", "agent:main:main"]).is_empty());
+    // A conversation of Letta's own store is found only with this option.
+    let local = ["--backend", "local", "--new"];
+    assert_eq!(carried(P::Letta, &local), ["--backend", "local"]);
     // The Worker names the settings by which a run hands over its limits at every start.
     for own in [
         r"C:\Users\one\.orchbee\internal\limits\antigravity\settings.json",
