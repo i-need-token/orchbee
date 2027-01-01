@@ -14,6 +14,7 @@ import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorit
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
+import type { WorkbenchLimits } from '../types/workbench-limits';
 import type {
 	WorkbenchMachineMark,
 	WorkbenchOtherMachines,
@@ -34,8 +35,8 @@ interface UseWorkbenchUsagePagesOptions {
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** Where the device keeps how the charts look. */
 	readonly layoutStorage: WorkbenchLayoutStorage | undefined;
-	/** Whether the person has Orchbee show what their accounts may still use. */
-	readonly limitsShown: boolean;
+	/** What the accounts may still use; absent where the person does not have Orchbee show it. */
+	readonly limits: WorkbenchLimits | undefined;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
@@ -64,7 +65,7 @@ export function useWorkbenchUsagePages({
 	beginTerminalHandover,
 	floatingWindows,
 	layoutStorage,
-	limitsShown,
+	limits,
 	otherMachines,
 	projectWorkspaceRuntime,
 	reportActionOutcome,
@@ -120,7 +121,7 @@ export function useWorkbenchUsagePages({
 				? {
 						bindFocus,
 						chart,
-						limitsShown,
+						limits,
 						onChart,
 						otherMachines,
 						sourceOf: (contentId) =>
@@ -131,7 +132,7 @@ export function useWorkbenchUsagePages({
 			ask,
 			bindFocus,
 			chart,
-			limitsShown,
+			limits,
 			machineMark,
 			machineName,
 			machineOrder,

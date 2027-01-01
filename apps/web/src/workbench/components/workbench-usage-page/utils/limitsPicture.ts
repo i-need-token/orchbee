@@ -3,6 +3,7 @@ import { type IntlShape, usagePageMessages, workbenchMessages } from '@orchbee/i
 import { formatWorkbenchAgentProvider } from '../../../utils/workbench-agent-names';
 import { limitFill } from '../../limit-meter/utils/limitFill';
 import { timeGone } from '../../limit-meter/utils/timeGone';
+import { planName } from '../../limit-refresh/utils/limit-words';
 import type { LimitsPicture } from '../components/share-view/utils/drawLimits';
 import { pressingParts } from '../model/account-parts';
 import type { UsageAccount, UsageWindow } from '../model/usageAccounts';
@@ -44,7 +45,7 @@ export function limitsPicture(
 		.map(({ agent, long, models, plan, short }) => ({
 			agent,
 			name: formatWorkbenchAgentProvider(intl, agent),
-			plan: [models, plan === null ? null : plan.charAt(0).toUpperCase() + plan.slice(1)]
+			plan: [models, plan === null ? null : planName(plan)]
 				.filter((word) => word !== null)
 				.join(' · '),
 			windows: [...windowsOf(short), ...windowsOf(long)],

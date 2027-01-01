@@ -49,6 +49,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	/** The Agents of each Project, and under null of the Workspaces in none. */
 	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	readonly renameProject: (projectId: string, name: string) => void;
+	/** The key that moves a ring of the limits with the arrows, as it moves a row of the Sidebar. */
+	readonly reorderModifier: 'ctrl' | 'meta';
 	readonly searchLabel: string;
 	readonly searchShortcutId: string;
 	readonly searchShortcutLabel: string | undefined;
@@ -123,6 +125,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	projectWorkspaceState,
 	removeProject,
 	renameProject,
+	reorderModifier,
 	searchLabel,
 	searchShortcutId,
 	searchShortcutLabel,
@@ -264,7 +267,13 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 							</RailScopeButton>
 						) : null}
 					</div>
-					{limits === undefined ? null : <RailLimits machineMarks={machineMarks} view={limits} />}
+					{limits === undefined ? null : (
+						<RailLimits
+							machineMarks={machineMarks}
+							reorderModifier={reorderModifier}
+							view={limits}
+						/>
+					)}
 					<div className={styles['foot']}>
 						{update?.shows === 'sign' && listOpen === false ? (
 							<RailUpdateSign source={update.source} onUpdate={update.onUpdate} />

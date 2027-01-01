@@ -1,0 +1,31 @@
+.root {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+.mark {
+	display: flex;
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-0-5);
+}
+
+.mark > svg {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+
+/* The one medium word, so that the accounts of a list stand out from their numbers. */
+.title {
+	display: flex;
+	min-width: 0;
+	font: var(--ob-sys-typography-label-md);
+}
+
+.tools {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: auto;
+}

@@ -50,8 +50,8 @@ export interface WorkbenchLimits {
 	readonly subscribe: (listener: () => void) => () => void;
 	/** Reads what the machines know by now, for a person who looks at all of it. */
 	readonly look: () => void;
-	/** Has the Agent's own command say it once, for a press of the person's. */
-	readonly ask: (machine: WorkbenchPlacement, account: LimitsAccount) => void;
+	/** Has the Agent's own command say it once, for a press of the person's; whether it said something. */
+	readonly ask: (machine: WorkbenchPlacement, account: LimitsAccount) => Promise<boolean>;
 }
 
 /** The limits as the rail shows them, where the Session's machines are asked for them. */

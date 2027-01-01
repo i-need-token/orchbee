@@ -22,7 +22,7 @@ interface WorkbenchPanelUsageProps {
 export function WorkbenchPanelUsage({
 	autoFocus,
 	content: { contentId },
-	host: { bindFocus, chart, limitsShown, onChart, otherMachines, sourceOf },
+	host: { bindFocus, chart, limits, onChart, otherMachines, sourceOf },
 	shown,
 }: WorkbenchPanelUsageProps): React.ReactNode {
 	const rootReference = React.useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function WorkbenchPanelUsage({
 					key={contentId}
 					chart={chart}
 					inSight={inSight}
-					limitsShown={limitsShown}
+					limits={limits}
 					source={sourceOf(contentId)}
 					onChart={onChart}
 				/>

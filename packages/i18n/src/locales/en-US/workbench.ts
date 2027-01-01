@@ -833,6 +833,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.limits.timeGone': '{share} of the time gone',
 	'workbench.limits.tooSoon': 'Refreshed a moment ago. You can again at {time}.',
 	'workbench.limits.untold': 'Not known yet. Refresh to see it.',
+	'workbench.limits.untoldAll': 'Limits not known yet',
+	'workbench.limits.untoldHint': 'Refresh to see them. It uses no tokens.',
 	'workbench.limits.justUpdated': 'updated just now',
 	'workbench.limits.updated': 'updated {when}',
 	'workbench.limits.used': '{window}: {share} used',

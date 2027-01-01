@@ -2,7 +2,9 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { usagePageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import type { WorkbenchLimits, WorkbenchLimitsSnapshot } from '../../types/workbench-limits';
 import type { UsageChartLook, UsagePageSource } from '../../types/workbench-usage-page';
+import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { PageMessage } from '../page-message/PageMessage';
 import { AccountLimitsTable } from './components/account-limits-table/AccountLimitsTable';
 import { MachineSwitch } from './components/machine-switch/MachineSwitch';
@@ -13,8 +15,10 @@ import { UsageBreakdown } from './components/usage-breakdown/UsageBreakdown';
 import { UsageFigure } from './components/usage-figure/UsageFigure';
 import { useNow } from './hooks/useNow';
 import { useShownUsage } from './hooks/useShownUsage';
-import { estimatedAccounts } from './model/estimatedAccounts';
+import { toldLines, untoldLines } from './model/account-lines';
+import { pressingParts } from './model/account-parts';
 import { accountsOn } from './model/accountsOn';
+import { estimatedAccounts } from './model/estimatedAccounts';
 import { usageAccounts } from './model/usageAccounts';
 import { MINUTES_A_DAY, minuteOnClock } from './model/usage-clock';
 import type { UsageMoment } from './model/usage-range';
@@ -36,8 +40,8 @@ import styles from './WorkbenchUsagePage.module.css';
 export interface WorkbenchUsagePageProps extends UsageChartLook {
 	/** Whether the person can see the page: its Panel shows it, in a window that is not out of sight. */
 	readonly inSight: boolean;
-	/** Whether the person has Orchbee show what their accounts may still use. */
-	readonly limitsShown: boolean;
+	/** What the accounts may still use; absent where the person does not have Orchbee show it. */
+	readonly limits: WorkbenchLimits | undefined;
 	readonly source: UsagePageSource;
 }
 
@@ -57,6 +61,7 @@ const SPLITS: readonly UsageSplit[] = [
 /** From this share of one Agent on, a division by Agent says nothing. */
 const NEARLY_ALL = 0.9;
 const NO_MACHINES: ReadonlySet<string> = new Set();
+const NOTHING_ASKED: WorkbenchLimitsSnapshot['asked'] = new Map();
 
 /**
  * The page of what the Agents used and what their providers still allow them: five numbers, how the
@@ -65,7 +70,7 @@ const NO_MACHINES: ReadonlySet<string> = new Set();
 export function WorkbenchUsagePage({
 	chart,
 	inSight,
-	limitsShown,
+	limits,
 	onChart,
 	source,
 }: WorkbenchUsagePageProps): React.ReactNode {
@@ -75,6 +80,11 @@ export function WorkbenchUsagePage({
 	const choice = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
 	const readings = React.useSyncExternalStore(reports.subscribe, reports.getSnapshot);
 	const named = React.useSyncExternalStore(titles.subscribe, titles.getSnapshot);
+	const allowed = React.useSyncExternalStore(
+		limits?.subscribe ?? subscribeToNothing,
+		() => limits?.getSnapshot() ?? null,
+	);
+	const limited = allowed?.machines;
 	const now = useNow(inSight);
 	const [sharing, setSharing] = React.useState(false);
 	const list = React.useRef<HTMLDivElement>(null);
@@ -96,10 +106,11 @@ export function WorkbenchUsagePage({
 	const moment = React.useMemo<UsageMoment>(() => {
 		const minute = minuteOnClock(now);
 		const times = { fineFrom: table.fineFrom, first: table.minute[0] ?? minute, now: minute };
-		const accounts = limitsShown ? usageAccounts(sources, now) : [];
+		// The answer to a press on refresh is there before the next report.
+		const accounts = limited === undefined ? [] : usageAccounts([...sources, ...limited], now);
 		// What is not read yet is not what an account used.
 		return { ...times, accounts: complete ? estimatedAccounts(accounts, table, times) : accounts };
-	}, [complete, limitsShown, now, sources, table]);
+	}, [complete, limited, now, sources, table]);
 	const { accounts, now: minute } = moment;
 	const { metric } = choice;
 	const telling = React.useMemo(() => {
@@ -136,7 +147,7 @@ export function WorkbenchUsagePage({
 	React.useEffect(() => titles.retry(), [sources, titles]);
 	const { account, chosen, filters, span, time } = shown;
 	const reached = (account?.long ?? account?.short)?.reached;
-	const limits = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
+	const ends = React.useMemo(() => reached?.map(({ to }) => to) ?? [], [reached]);
 	if (empty) {
 		const waiting = !complete || readings.length === 0;
 		return (
@@ -180,6 +191,15 @@ export function WorkbenchUsagePage({
 	// A cycle counts all machines of its account, and the list it was chosen in stays as it was.
 	const counted = chosen.machine ?? choice.before?.filters.machine;
 	const only = counted?.size === 1 ? [...counted][0] : undefined;
+	const told = new Set(accounts.flatMap(({ members }) => [...members]));
+	const listed = counted === undefined ? accounts : accountsOn(accounts, counted, cycle?.account);
+	const lines = [
+		...toldLines(pressingParts(listed), limited ?? []),
+		...untoldLines(
+			(limited ?? []).filter(({ machine }) => counted?.has(machine) ?? true),
+			told,
+		),
+	];
 	const priced = sources[0]?.report.priced ?? '';
 	return (
 		<div className={styles['root']} data-slot='workbench-usage-page'>
@@ -222,7 +242,7 @@ export function WorkbenchUsagePage({
 				<div className={styles['page']}>
 					<UsageFigure
 						form={chart.form}
-						limits={limits}
+						limits={ends}
 						metric={metric}
 						moment={moment}
 						notes={notes}
@@ -261,13 +281,14 @@ export function WorkbenchUsagePage({
 						/>
 					</div>
 					<AccountLimitsTable
-						accounts={
-							counted === undefined ? accounts : accountsOn(accounts, counted, cycle?.account)
-						}
+						asked={allowed?.asked ?? NOTHING_ASKED}
+						inSight={inSight}
+						lines={lines}
 						// The machine that is counted alone needs no name beside each of its accounts.
 						machineMark={(machine) => (machine === only ? null : source.machineMark(machine))}
 						now={minute}
 						shown={cycle}
+						onAsk={({ account: asked, machine }) => void limits?.ask(machine, asked)}
 						onShow={({ account: key, window }) => {
 							// What was pressed stays under the pointer, however short the list above it gets.
 							setHeld(list.current?.offsetHeight ?? 0);

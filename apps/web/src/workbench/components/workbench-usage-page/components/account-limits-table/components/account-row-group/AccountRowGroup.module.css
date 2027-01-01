@@ -1,0 +1,255 @@
+/* Its rows are in the columns of the table. On a narrow page the name has a line of its own, with one for
+   each limit below it. */
+.root,
+.row,
+.cell,
+.allowance {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.root {
+	row-gap: var(--ob-ref-space-1);
+}
+
+.row {
+	align-items: center;
+	row-gap: var(--ob-ref-space-1);
+}
+
+.account {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	grid-column: 1 / -1;
+}
+
+/* The names stand in line with those of the list above, whatever stands for each. */
+.name {
+	display: flex;
+	min-width: 0;
+	min-height: var(--ob-ref-size-icon-sm);
+	align-items: center;
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+	white-space: nowrap;
+}
+
+.name > svg:first-child {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	flex: none;
+	margin-inline-start: calc(-1 * (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)));
+	margin-inline-end: var(--ob-ref-space-1-5);
+}
+
+/* The machine the account is on stands a space behind its name. */
+.name > [data-slot='workbench-machine-mark'] {
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
+/* What is said of the account, and at the end of the line the refresh. */
+.about {
+	display: contents;
+	color: var(--ob-sys-color-text-muted);
+	white-space: nowrap;
+}
+
+.about > :first-child {
+	margin-inline-start: var(--ob-ref-space-2-5);
+}
+
+.about > button {
+	margin-inline-start: auto;
+}
+
+.words {
+	overflow: hidden;
+	max-width: 50%;
+	flex: none;
+	text-overflow: ellipsis;
+}
+
+/* How old the numbers are takes only what the plan leaves, and shows whole or not at all: without room
+   it falls to a second line, which is cut off. */
+.since {
+	display: flex;
+	overflow: hidden;
+	min-width: 0;
+	max-width: max-content;
+	height: var(--ob-ref-size-control-2xs);
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	margin-inline: var(--ob-ref-space-1);
+}
+
+/* Holds the first line. */
+.since::before {
+	height: 100%;
+	content: '';
+}
+
+/* What nobody was told of is said below the name, where the limits of others stand. */
+.row[data-untold] .account {
+	flex-wrap: wrap;
+	row-gap: var(--ob-ref-space-1);
+}
+
+.row[data-untold] .name {
+	flex: 1 1 0;
+}
+
+.row[data-untold] .words {
+	max-width: none;
+	flex: 1 0 100%;
+	box-sizing: border-box;
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+	margin-inline-start: 0;
+	order: 1;
+	white-space: normal;
+}
+
+.models {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+}
+
+/* Numbers of this hour need no word until the account is pointed at. */
+@media (pointer: fine) {
+	.root:not(:hover, :has(:focus-visible)) .age[data-quiet] {
+		opacity: 0;
+	}
+}
+
+.cell,
+.refusal {
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+}
+
+.refusal {
+	color: var(--ob-sys-color-text-secondary);
+	grid-column: 1 / -1;
+	text-wrap: pretty;
+}
+
+.allowance {
+	align-items: center;
+	padding: 0;
+	border: none;
+	background: none;
+	color: inherit;
+	column-gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	white-space: nowrap;
+}
+
+button.allowance:focus-visible {
+	border-radius: var(--ob-ref-radius-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-space-0-5);
+}
+
+.length {
+	display: flex;
+	min-width: 0;
+	color: var(--ob-sys-color-text-muted);
+	white-space: pre;
+}
+
+.length > :last-child {
+	flex: none;
+}
+
+.meter {
+	display: grid;
+	min-width: 0;
+}
+
+/* It stands right behind the share, with a little room around it for the ground of a choice. */
+.reset {
+	padding: 0 var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	margin-inline: calc(-1 * var(--ob-ref-space-1));
+	color: var(--ob-sys-color-text-muted);
+	justify-self: start;
+}
+
+button.allowance:hover .reset {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* A press shows this very time, so that its words wear the choice. */
+button.allowance[aria-pressed='true'] .reset {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* With more room the name stands beside the first of its limits, and every limit's length right before
+   its bar. */
+@container (min-inline-size: 48rem) {
+	.root {
+		row-gap: 0;
+	}
+
+	.row {
+		height: var(--ob-ref-size-control-xs);
+	}
+
+	.account {
+		display: contents;
+	}
+
+	.about {
+		display: flex;
+		min-width: 0;
+		align-items: center;
+		padding-inline-start: var(--ob-ref-space-3);
+		grid-column: 2;
+	}
+
+	.about > :first-child,
+	.about > button {
+		margin-inline-start: 0;
+	}
+
+	.words {
+		max-width: none;
+		flex: 0 1 auto;
+	}
+
+	/* What nobody was told of leaves its room to the words that say so. */
+	.row[data-untold] .about {
+		grid-column: 2 / -1;
+	}
+
+	.row[data-untold] .words {
+		flex: 0 1 auto;
+		padding-inline-start: 0;
+		margin-inline-end: var(--ob-ref-space-1);
+		order: 0;
+		white-space: nowrap;
+	}
+
+	.cell {
+		grid-column: 3 / -1;
+		padding-inline-start: var(--ob-ref-space-6);
+	}
+
+	.length {
+		justify-content: end;
+	}
+}
+
+/* Touch sizes. */
+:global([data-workbench-touch]) .allowance {
+	min-height: var(--ob-ref-size-control-md);
+}
+
+:global([data-workbench-touch]) .row {
+	height: auto;
+	row-gap: 0;
+}

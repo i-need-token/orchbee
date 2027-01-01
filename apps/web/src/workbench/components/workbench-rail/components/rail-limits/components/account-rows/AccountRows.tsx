@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { formatWorkbenchAgentProvider } from '../../../../../../utils/workbench-agent-names';
 import { LimitMeter } from '../../../../../limit-meter/LimitMeter';
 import { isLimitScarce } from '../../../../../limit-meter/utils/isLimitScarce';
+import { limitsAge, limitsRefusal, planName } from '../../../../../limit-refresh/utils/limit-words';
 import {
 	formatAllowance,
 	formatReset,
@@ -11,13 +12,10 @@ import {
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import { ringHalf } from '../../model/limit-accounts';
 import type { AccountView } from '../../types/account-view';
-import { accountAge, accountNote, planName } from '../../utils/limit-words';
 import { AccountHead } from '../account-head/AccountHead';
 import styles from './AccountRows.module.css';
 
 interface AccountRowsProps {
-	/** Whether its Agent has no other account on its machine, and so is name enough for it. */
-	readonly alone: boolean;
 	/** The minute it is on the person's clock. */
 	readonly now: number;
 	readonly view: AccountView;
@@ -28,22 +26,21 @@ interface AccountRowsProps {
  * all accounts of the list share. How old its numbers are is said by itself once they are, and else as
  * the person points at the account.
  */
-export function AccountRows({ alone, now, view }: AccountRowsProps): React.ReactNode {
+export function AccountRows({ now, view }: AccountRowsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const { account, asking, shown } = view;
-	const { agent, name, parts } = account;
+	const { account, alone, asking, shown } = view;
+	const { agent, name, parts, plan, told } = account;
 	const product = formatWorkbenchAgentProvider(intl, agent);
-	const plan = planName(account);
-	const age = accountAge(intl, account, now);
+	const age = limitsAge(intl, told, now);
 	const quiet = age?.isFresh === true ? '' : undefined;
-	const note = accountNote(intl, account, asking);
+	const refusal = limitsRefusal(intl, account, asking);
 	return (
-		<section aria-label={`${product} ${name}`} className={styles['root']}>
+		<section aria-label={`${product} ${name}`} className={styles['root']} data-limits-of=''>
 			<AccountHead title={alone ? product : name} view={view}>
 				{plan === null ? null : (
 					<span className={styles['plan']}>
 						<span>
-							{plan}
+							{planName(plan)}
 							{age === null ? null : (
 								<span className={styles['age']} data-quiet={quiet}>
 									·
@@ -82,9 +79,9 @@ export function AccountRows({ alone, now, view }: AccountRowsProps): React.React
 					})}
 				</div>
 			))}
-			{note === null ? null : (
-				<p className={styles['note']} role='status'>
-					{note}
+			{refusal === null ? null : (
+				<p className={styles['refusal']} role='status'>
+					{refusal}
 				</p>
 			)}
 		</section>

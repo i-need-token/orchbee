@@ -1,4 +1,5 @@
 import type { WorkbenchUsageChart } from '../../workbench-layout-storage';
+import type { WorkbenchLimits } from './workbench-limits';
 import type { WorkbenchMachineMark, WorkbenchOtherMachines } from './workbench-other-machines';
 import type { UsageOutcome, UsageQuestion, WorkbenchPlacement } from './workbench-usage';
 
@@ -31,8 +32,8 @@ export interface UsageChartLook {
 export interface WorkbenchUsagePageHost extends UsageChartLook {
 	/** Takes how the page with this content takes the keyboard, while it is in the window. */
 	readonly bindFocus: (contentId: string, focus: () => void) => () => void;
-	/** Whether the person has Orchbee show what their accounts may still use. */
-	readonly limitsShown: boolean;
+	/** What the accounts may still use; absent where the person does not have Orchbee show it. */
+	readonly limits: WorkbenchLimits | undefined;
 	/** The saved machines, whose names a page draws. */
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly sourceOf: (contentId: string) => UsagePageSource;

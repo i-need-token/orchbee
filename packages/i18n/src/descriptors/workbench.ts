@@ -3372,6 +3372,18 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Stands in place of an account's limits while nobody was told of any yet, beside the refresh button.",
 	},
+	limitsUntoldAll: {
+		id: 'workbench.limits.untoldAll',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.untoldAll'],
+		description:
+			"Title above the accounts whose limits nobody was told of, in the card of the one blank ring that stands for all of them in the narrow bar and at the end of the list of all accounts. Also a part of what a screen reader says of that ring, before the Agents' names, and of the ring of one such account, after its name.",
+	},
+	limitsUntoldHint: {
+		id: 'workbench.limits.untoldHint',
+		defaultMessage: enUSWorkbenchMessages['workbench.limits.untoldHint'],
+		description:
+			"Line under “Limits not known yet”, above the accounts, each with a refresh button that has its Agent's own command ask once.",
+	},
 	limitsJustUpdated: {
 		id: 'workbench.limits.justUpdated',
 		defaultMessage: enUSWorkbenchMessages['workbench.limits.justUpdated'],

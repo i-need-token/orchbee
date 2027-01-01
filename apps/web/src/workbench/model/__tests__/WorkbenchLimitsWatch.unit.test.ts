@@ -265,7 +265,7 @@ describe('An account that is asked without a press', () => {
 			expect(asked).toHaveLength(2);
 
 			refuse(null);
-			limits.ask('local', { agent: 'codex', name: 'home' });
+			void limits.ask('local', { agent: 'codex', name: 'home' });
 			await passes(5.1);
 			expect(asked).toHaveLength(4);
 		},
@@ -282,7 +282,7 @@ describe('An account that is asked without a press', () => {
 		await passes(0.05);
 		expect(asked).toHaveLength(1);
 		// The press meets the clock's question, whose refusal is no answer to it.
-		limits.ask('local', { agent: 'codex', name: 'home' });
+		void limits.ask('local', { agent: 'codex', name: 'home' });
 		await passes(1);
 		expect(asked).toHaveLength(2);
 		expect(limits.getSnapshot().asked.size).toBe(0);

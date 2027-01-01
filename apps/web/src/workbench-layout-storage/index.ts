@@ -18,6 +18,7 @@ export type { WorkbenchAgentRecentCommands } from './workbench-agent-recent-comm
 export {
 	followWorkbenchShownLimits,
 	readWorkbenchShownLimits,
+	UNTOLD_LIMITS_KEY,
 	writeWorkbenchShownLimits,
 } from './workbench-shown-limits-storage';
 export type { WorkbenchShownLimits } from './workbench-shown-limits-storage';

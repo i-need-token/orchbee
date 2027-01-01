@@ -1759,6 +1759,8 @@
 		var(--ob-ref-color-data-blue)
 	);
 	--ob-comp-limit-share: 0;
+	/* How far a ring in the rail stands from its place while a drag puts the rings in order. */
+	--ob-comp-limit-ring-offset: 0px;
 	--ob-comp-limit-opacity-rest: var(--ob-ref-opacity-35);
 	--ob-comp-limit-mark-opacity-rest: var(--ob-ref-opacity-50);
 	--ob-comp-limit-ahead: var(--ob-ref-color-amber-500);

@@ -112,6 +112,7 @@ export const designTokenNames = [
 	'--ob-comp-limit-mark-opacity-rest',
 	'--ob-comp-limit-opacity-rest',
 	'--ob-comp-limit-rest',
+	'--ob-comp-limit-ring-offset',
 	'--ob-comp-limit-scarce',
 	'--ob-comp-limit-share',
 	'--ob-comp-limit-time',

@@ -8,125 +8,17 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
-/* On a narrow page the name has a line of its own, with one for each allowance below it. */
+/* The columns that the rows of all accounts share. On a narrow page they are those of a limit alone: how
+   long it runs, its bar, and the numbers. The bars take what is left, so that no row falls apart in
+   two. */
 .table {
 	display: grid;
-	max-width: var(--ob-ref-container-sm);
 	margin-block-start: var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 	font-variant-numeric: tabular-nums;
-	grid-template-columns: auto minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, auto) minmax(var(--ob-ref-space-12), 1fr) auto auto;
 	row-gap: var(--ob-ref-space-3);
-}
-
-.row,
-.cell,
-.allowance {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
-}
-
-.row {
-	align-items: center;
-	row-gap: var(--ob-ref-space-1);
-}
-
-.account {
-	display: flex;
-	min-width: 0;
-	align-items: center;
-	gap: var(--ob-ref-space-2-5);
-	grid-column: 1 / -1;
-}
-
-/* The names stand in line with those of the list above, whatever stands for each. */
-.name {
-	display: flex;
-	min-width: 0;
-	min-height: var(--ob-ref-size-icon-sm);
-	align-items: center;
-	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
-	white-space: nowrap;
-}
-
-.name > svg:first-child {
-	width: var(--ob-ref-size-icon-sm);
-	height: var(--ob-ref-size-icon-sm);
-	flex: none;
-	margin-inline-start: calc(-1 * (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)));
-	margin-inline-end: var(--ob-ref-space-1-5);
-}
-
-.name:empty {
-	padding-inline-start: var(--ob-ref-space-2-5);
-}
-
-/* The machine the account is on stands a space behind its name. */
-.name > [data-slot='workbench-machine-mark'] {
-	margin-inline-start: var(--ob-ref-space-1);
-}
-
-.about {
-	overflow: hidden;
-	min-width: 0;
-	flex-shrink: 1000;
-	color: var(--ob-sys-color-text-muted);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.cell {
-	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
-}
-
-.allowance {
-	align-items: center;
-	padding: 0;
-	border: none;
-	background: none;
-	color: inherit;
-	column-gap: var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-body-sm);
-	font-variant-numeric: tabular-nums;
-	text-align: end;
-	white-space: nowrap;
-}
-
-button.allowance:focus-visible {
-	border-radius: var(--ob-ref-radius-sm);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: var(--ob-ref-space-0-5);
-}
-
-.length {
-	color: var(--ob-sys-color-text-muted);
-	text-align: start;
-}
-
-.meter {
-	display: grid;
-	min-width: 0;
-}
-
-/* It stands right behind the share, with a little room around it for the ground of a choice. */
-.reset {
-	padding: 0 var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-sm);
-	margin-inline: calc(-1 * var(--ob-ref-space-1));
-	color: var(--ob-sys-color-text-muted);
-	justify-self: start;
-}
-
-button.allowance:hover .reset {
-	color: var(--ob-sys-color-text-primary);
-}
-
-/* A press shows this very time, so that its words wear the choice. */
-button.allowance[aria-pressed='true'] .reset {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
 }
 
 .fold {
@@ -147,69 +39,18 @@ button.allowance[aria-pressed='true'] .reset {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
-/*
- * With more room all of an account stands on one line. Its last allowance ends the line, so that an
- * account with a single one leaves no hole where others have a shorter one too.
- */
+/* With more room the name of the account and what there is to say of it come before them. */
 @container (min-inline-size: 48rem) {
 	.table {
-		max-width: none;
-		margin-block-start: var(--ob-ref-space-1);
+		margin-block-start: var(--ob-ref-space-1-5);
 		grid-template-columns:
-			fit-content(calc(var(--ob-ref-container-3xs) * 0.7))
-			minmax(0, 1fr) repeat(8, auto);
-		row-gap: 0;
-	}
-
-	.row {
-		height: var(--ob-ref-size-control-sm);
-	}
-
-	.account {
-		display: contents;
-	}
-
-	.cell {
-		grid-column: span 4;
-		padding-inline-start: var(--ob-ref-space-6);
-	}
-
-	.cell:last-child {
-		grid-column: -5 / -1;
-	}
-
-	.about {
-		padding-inline-start: var(--ob-ref-space-3);
-	}
-
-	.meter {
-		width: var(--ob-ref-space-20);
-	}
-}
-
-@container (min-inline-size: 64rem) {
-	.table {
-		grid-template-columns:
-			fit-content(var(--ob-ref-container-3xs))
-			minmax(0, 1fr) repeat(8, auto);
-	}
-
-	.cell {
-		padding-inline-start: var(--ob-ref-space-8);
-	}
-
-	.meter {
-		width: calc(var(--ob-ref-space-20) * 1.5);
+			fit-content(var(--ob-ref-container-3xs)) minmax(0, auto)
+			minmax(0, auto) minmax(var(--ob-ref-space-20), 1fr) auto auto;
+		row-gap: var(--ob-ref-space-1);
 	}
 }
 
 /* Touch sizes. */
-:global([data-workbench-touch]) .allowance,
 :global([data-workbench-touch]) .fold {
 	min-height: var(--ob-ref-size-control-md);
-}
-
-:global([data-workbench-touch]) .row {
-	height: auto;
-	row-gap: 0;
 }

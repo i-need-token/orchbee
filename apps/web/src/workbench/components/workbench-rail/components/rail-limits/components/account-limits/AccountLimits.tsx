@@ -6,6 +6,7 @@ import { formatWorkbenchAgentProvider } from '../../../../../../utils/workbench-
 import { LimitMeter } from '../../../../../limit-meter/LimitMeter';
 import { isLimitScarce } from '../../../../../limit-meter/utils/isLimitScarce';
 import { usedUpAt } from '../../../../../limit-meter/utils/usedUpAt';
+import { limitsAge, limitsRefusal, planName } from '../../../../../limit-refresh/utils/limit-words';
 import {
 	formatAllowance,
 	formatReset,
@@ -14,7 +15,6 @@ import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-
 import { formatShare } from '../../../../../workbench-usage-page/utils/usage-format';
 import { ringHalf } from '../../model/limit-accounts';
 import type { AccountView } from '../../types/account-view';
-import { accountAge, accountNote, planName } from '../../utils/limit-words';
 import { AccountHead } from '../account-head/AccountHead';
 import styles from './AccountLimits.module.css';
 
@@ -33,13 +33,16 @@ interface AccountLimitsProps {
 export function AccountLimits({ machineMark, now, view }: AccountLimitsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { account, asking, shown } = view;
-	const { agent, name, parts } = account;
+	const { agent, name, parts, plan, told } = account;
 	const product = formatWorkbenchAgentProvider(intl, agent);
-	const plan = planName(account);
-	const age = accountAge(intl, account, now);
-	const note = accountNote(intl, account, asking);
+	const age = limitsAge(intl, told, now);
+	const untold =
+		asking?.kind === 'asking'
+			? intl.formatMessage(workbenchMessages.limitsAsking, { agent: product })
+			: intl.formatMessage(workbenchMessages.limitsUntold);
+	const note = limitsRefusal(intl, account, asking) ?? (parts.length === 0 ? untold : null);
 	return (
-		<section aria-label={`${product} ${name}`} className={styles['root']}>
+		<section aria-label={`${product} ${name}`} className={styles['root']} data-limits-of=''>
 			<AccountHead title={product} view={view}>
 				{machineMark === undefined ? null : (
 					<span className={styles['machine']}>
@@ -48,7 +51,7 @@ export function AccountLimits({ machineMark, now, view }: AccountLimitsProps): R
 				)}
 			</AccountHead>
 			<p className={styles['facts']}>
-				{plan === null ? name : `${name} · ${plan}`}
+				{plan === null ? name : `${name} · ${planName(plan)}`}
 				{age === null ? null : (
 					<>
 						{' · '}

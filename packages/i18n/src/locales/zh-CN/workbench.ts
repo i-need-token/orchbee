@@ -778,6 +778,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.limits.timeGone': '时间过了 {share}',
 	'workbench.limits.tooSoon': '刚刷新过，{time} 之后可以再刷新。',
 	'workbench.limits.untold': '还不知道，点刷新读取。',
+	'workbench.limits.untoldAll': '还不知道额度',
+	'workbench.limits.untoldHint': '点刷新就能看到，不消耗 token。',
 	'workbench.limits.justUpdated': '刚刚更新',
 	'workbench.limits.updated': '{when}更新',
 	'workbench.limits.used': '{window}已用 {share}',

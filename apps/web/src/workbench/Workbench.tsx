@@ -1156,12 +1156,20 @@ export function Workbench({
 		webPages: webPageHost?.pages ?? null,
 	});
 	const planLimitsAllowed = usePlanLimitsAllowed(userSettings);
+	const limits = useWorkbenchLimits({
+		agents: agentObservationSource,
+		machineOf: terminalMachine,
+		onOpenUsage: () => openUsagePageFromMenu('button'),
+		settings: userSettings,
+		storage: layoutStorage,
+		usage: planLimitsAllowed ? authority.usage : undefined,
+	});
 	const usagePages = useWorkbenchUsagePages({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
 		floatingWindows,
 		layoutStorage,
-		limitsShown: planLimitsAllowed,
+		limits: limits?.limits,
 		otherMachines,
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
@@ -1503,14 +1511,6 @@ export function Workbench({
 		view.closeSurfacesOverContent();
 		openShownUsagePage?.(source);
 	});
-	const limits = useWorkbenchLimits({
-		agents: agentObservationSource,
-		machineOf: terminalMachine,
-		onOpenUsage: () => openUsagePageFromMenu('button'),
-		settings: userSettings,
-		storage: layoutStorage,
-		usage: planLimitsAllowed ? authority.usage : undefined,
-	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,
 		createWorkspace: view.createWorkspace,
@@ -1544,6 +1544,7 @@ export function Workbench({
 		update: view.update,
 		usagePageShortcutLabel: shortcutLabelForAction(WORKBENCH_ACTION_IDS.openUsagePage),
 	});
+	const reorderModifier = shortcutPlatform === 'apple' ? 'meta' : 'ctrl';
 	const rail = (
 		<WorkbenchRail
 			activateWorkspace={view.activateWorkspace}
@@ -1566,6 +1567,7 @@ export function Workbench({
 			projectWorkspaceState={view.projectWorkspaceState}
 			removeProject={view.removeProject}
 			renameProject={view.renameProject}
+			reorderModifier={reorderModifier}
 			searchLabel={view.searchLabel}
 			searchShortcutId={view.searchShortcutId}
 			searchShortcutLabel={view.searchShortcutLabel}
@@ -1633,7 +1635,7 @@ export function Workbench({
 					machineMarks={machineMarks}
 					machineMenu={machineMenu}
 					navigationIcons={view.authority.navigationIcons}
-					reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
+					reorderModifier={reorderModifier}
 					returnToTerminal={view.returnToTerminal}
 					projectLabel={view.projectLabel}
 					projectNavigationMessages={view.projectNavigationMessages}

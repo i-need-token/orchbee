@@ -1,0 +1,42 @@
+/* A ring for each account, one slot each like the doors below; many of them scroll by themselves. */
+.root {
+	position: relative;
+	min-height: 0;
+	flex: 0 1 auto;
+	margin-block-start: auto;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+/* More than three give their room to the Projects above, down to that of three. */
+.root[data-many] {
+	min-height: calc(3 * var(--ob-ref-size-control-lg));
+	flex-shrink: 10000;
+}
+
+/* Apart from what scrolls them, so that a drag can tell how far they went. */
+.rings {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
+/* While a drag puts the rings in order, each stands its offset away from its place: the others slide out
+   of the held one's way, and it follows the pointer, then lands. */
+.rings > [data-reorder] {
+	transform: translateY(var(--ob-comp-limit-ring-offset));
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+/* The held one passes above the others, over the rail's own ground. */
+.rings > [data-reorder]:not([data-reorder='shifted']) {
+	z-index: var(--ob-ref-layer-raised);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-hovered), var(--ob-sys-color-surface-hovered)),
+		var(--ob-sys-color-surface-rail);
+}
+
+.rings > [data-reorder='held'] {
+	transition: none;
+}

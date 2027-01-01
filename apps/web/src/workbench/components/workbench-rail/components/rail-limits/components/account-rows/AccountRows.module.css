@@ -14,7 +14,7 @@
 
 .root > :first-child,
 .models,
-.note {
+.refusal {
 	grid-column: 1 / -1;
 }
 
@@ -60,7 +60,7 @@
 .age,
 .models,
 .limit,
-.note {
+.refusal {
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
@@ -86,7 +86,7 @@
 	color: var(--ob-sys-color-status-danger-text);
 }
 
-.note {
+.refusal {
 	margin: 0;
 	text-wrap: pretty;
 }

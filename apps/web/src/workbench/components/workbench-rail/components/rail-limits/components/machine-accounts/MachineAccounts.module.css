@@ -1,0 +1,49 @@
+/* Everything any account may use in the same four columns: what it is, its meter, how much of it is used
+   and when it starts again. They are as wide with a scrollbar as without one, which stands in the
+   padding beside them. */
+.root {
+	display: grid;
+	width: min(calc(var(--ob-ref-size-menu-wide) - 2 * var(--ob-ref-space-3)), 100%);
+	column-gap: var(--ob-ref-space-2);
+	grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.machine {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.machine > section + section {
+	margin-block-start: var(--ob-ref-space-1);
+}
+
+/* A line parts each account from the one before it, and each machine from the one before. */
+.root[data-lined] > .machine:not(:first-child),
+.root[data-lined] > .machine > section + section {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	margin-block-start: var(--ob-ref-space-2);
+}
+
+.root[data-lined] > .machine > section + section {
+	padding-block-start: var(--ob-ref-space-2);
+}
+
+/* The name of a machine stays in sight while its accounts pass below it. */
+.name {
+	position: sticky;
+	z-index: var(--ob-ref-layer-raised);
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-overlay);
+	color: var(--ob-comp-machine-color);
+	font: var(--ob-sys-typography-label-sm);
+	grid-column: 1 / -1;
+	inset-block-start: 0;
+	padding-block: var(--ob-ref-space-2) var(--ob-ref-space-1);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.machine:first-child > .name {
+	margin-block-start: calc(-1 * var(--ob-ref-space-2));
+}

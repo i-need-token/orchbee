@@ -1,33 +1,36 @@
-import type { WorkbenchShownLimits } from '../../../../../../workbench-layout-storage';
-import type { LimitsAccount, MachineLimits } from '../../../../../types/workbench-limits';
-import type { WorkbenchPlacement } from '../../../../../types/workbench-usage';
+import {
+	UNTOLD_LIMITS_KEY,
+	type WorkbenchShownLimits,
+} from '../../../../../../workbench-layout-storage';
+import type { MachineLimits } from '../../../../../types/workbench-limits';
+import {
+	toldLines,
+	untoldLines,
+	type AccountLine,
+} from '../../../../workbench-usage-page/model/account-lines';
 import { accountParts } from '../../../../workbench-usage-page/model/account-parts';
+import { inOrder } from '../../../../workbench-usage-page/model/inOrder';
 import type { UsageSpan } from '../../../../workbench-usage-page/model/usage-clock';
-import { accountKey, knownAccounts } from '../../../../workbench-usage-page/model/usage-table';
+import { accountKey } from '../../../../workbench-usage-page/model/usage-table';
 import {
 	usageAccounts,
 	type UsageAccount,
 } from '../../../../workbench-usage-page/model/usageAccounts';
 
-/** An account of a person's, with everything it may still use. */
-export interface LimitAccount {
-	/** The keys that name it: one for each folder it has on a machine. */
-	readonly keys: readonly string[];
-	readonly agent: string;
-	/** Its folder. */
-	readonly name: string;
-	/** The machine it is used on: this computer if it is one of several. */
-	readonly machine: WorkbenchPlacement;
-	readonly plan: string | null;
-	/** When its Agent was last told, in Unix milliseconds; null if it never was. */
-	readonly told: number | null;
+/** An account of a person's, with everything somebody was told that it may still use. */
+export interface LimitAccount extends Omit<AccountLine, 'parts'> {
 	/**
 	 * What it may use: first what is for all models, or for the Agent's own, and then what is for some.
 	 * Empty where nobody was told.
 	 */
 	readonly parts: readonly LimitPart[];
-	/** Where its Agent's own command can say it; null where none can. */
-	readonly asks: { readonly account: LimitsAccount; readonly machine: WorkbenchPlacement } | null;
+}
+
+/** What has a ring in the rail. */
+export interface RailLimit {
+	/** The account; null for the one ring of all those nobody was told of. */
+	readonly account: LimitAccount | null;
+	readonly keys: readonly string[];
 }
 
 /** What an account may use of some models, or of all of them. */
@@ -50,6 +53,12 @@ interface LimitWindow {
 /** The accounts the rail shows by itself, until a person chooses. */
 const FIRST_SHOWN = 3;
 const DAY_MILLISECONDS = 24 * 60 * 60_000;
+const UNTOLD_RING: RailLimit = { account: null, keys: [UNTOLD_LIMITS_KEY] };
+
+/** Whether nobody was told what the account may use now: it was never asked, or too long ago. */
+export function isUntold({ parts }: LimitAccount): boolean {
+	return parts.length === 0;
+}
 
 function named(account: LimitAccount, keys: readonly string[]): boolean {
 	return account.keys.some((key) => keys.includes(key));
@@ -64,56 +73,41 @@ function knownWindows({ long, short }: UsageAccount): readonly LimitWindow[] {
 	);
 }
 
+/** Where in `order` those go that it says nothing of: after the last account it has a place for. */
+function placeOfOthers(order: readonly string[]): number {
+	const last = order.filter((key) => key !== UNTOLD_LIMITS_KEY).at(-1);
+	return last === undefined ? 0 : order.indexOf(last) + 0.5;
+}
+
 /**
- * The accounts that the machines know, one machine after the other as `order` has them, and those with
- * nothing told last on each. So none changes its place when there is news of another.
+ * The accounts that the machines know, one machine after the other as `machineOrder` has them, and
+ * those of one machine in the person's `order`, else in its own. So none changes its place when there
+ * is news of it or of another.
  */
 export function limitAccounts(
 	machines: readonly MachineLimits[],
+	machineOrder: readonly string[],
 	order: readonly string[],
 	now: number,
 ): readonly LimitAccount[] {
-	const asksOf = (keys: readonly string[]): LimitAccount['asks'] => {
-		for (const { machine, report } of machines) {
-			const account = report.accounts.find((each) => keys.includes(accountKey(machine, each)));
-			if (account !== undefined && report.asks.includes(account.agent)) return { account, machine };
-		}
-		return null;
-	};
 	const spoken = usageAccounts(machines, now).filter((part) => knownWindows(part).length > 0);
-	const told = accountParts(spoken).flatMap((parts): readonly LimitAccount[] => {
-		const [main] = parts;
-		if (main === undefined) return [];
-		const keys = [...new Set(parts.flatMap(({ members }) => [...members]))];
-		return [
-			{
-				agent: main.agent,
-				asks: asksOf(keys),
-				keys,
-				machine: main.machine,
-				name: main.name,
-				parts: parts.map((part) => ({ models: part.models, windows: knownWindows(part) })),
-				plan: parts.find(({ plan }) => plan !== null)?.plan ?? null,
-				told: Math.max(...parts.map((part) => part.told ?? 0)) || null,
-			},
-		];
-	});
-	const untold = [...knownAccounts(machines)].flatMap(([key, known]): readonly LimitAccount[] => {
-		if (told.some(({ keys }) => keys.includes(key))) return [];
-		const asks = asksOf([key]);
-		const [machine] = known.machines;
-		// Nothing can be said of an account whose Agent cannot be asked, and nothing done.
-		if (asks === null || machine === undefined) return [];
-		const { agent } = asks.account;
-		return [
-			{ agent, asks, keys: [key], machine, name: known.name, parts: [], plan: null, told: null },
-		];
-	});
-	const placeOf = ({ machine }: LimitAccount): number => {
-		const place = order.indexOf(machine);
-		return place < 0 ? order.length : place;
+	const told = toldLines(accountParts(spoken), machines);
+	const lines = [...told, ...untoldLines(machines, new Set(told.flatMap(({ keys }) => keys)))];
+	const placeOf = ({ keys, machine }: AccountLine): number => {
+		const own = machines.find((each) => each.machine === machine)?.report.accounts ?? [];
+		return own.findIndex((account) => keys.includes(accountKey(machine, account)));
 	};
-	return [...told, ...untold].sort((left, right) => placeOf(left) - placeOf(right));
+	const machineOf = ({ machine }: AccountLine): number => {
+		const place = machineOrder.indexOf(machine);
+		return place < 0 ? machineOrder.length : place;
+	};
+	const known = lines.sort((left, right) => placeOf(left) - placeOf(right));
+	return [...inOrder(known, order, placeOfOthers(order))]
+		.sort((left, right) => machineOf(left) - machineOf(right))
+		.map(({ parts, ...line }) => ({
+			...line,
+			parts: parts.map((part) => ({ models: part.models, windows: knownWindows(part) })),
+		}));
 }
 
 /**
@@ -130,9 +124,9 @@ export function ringHalf(
 }
 
 /**
- * The accounts that the rail shows: those a person chose, and beside them the ones used last that
- * they said nothing about, until there are enough. Which were used last counts in whole days, so that
- * accounts in use at the same time do not take turns in the rail.
+ * The accounts that have a ring of their own in the rail: those a person chose, and beside them the
+ * ones used last that they said nothing about, until there are enough. Which were used last counts in
+ * whole days, so that accounts in use at the same time do not take turns in the rail.
  */
 export function shownLimitAccounts(
 	accounts: readonly LimitAccount[],
@@ -142,18 +136,31 @@ export function shownLimitAccounts(
 	// The clock of another machine may be ahead.
 	const daysSince = (account: LimitAccount): number =>
 		Math.max(0, Math.floor((now - (account.told ?? 0)) / DAY_MILLISECONDS));
-	const told = accounts.filter(({ parts }) => parts.length > 0);
-	const chosen = told.filter((account) => named(account, shown) && !named(account, hidden));
-	const open = told
-		.filter((account) => !named(account, shown) && !named(account, hidden))
+	const allowed = accounts.filter((account) => !named(account, hidden));
+	const chosen = allowed.filter((account) => named(account, shown));
+	const open = allowed
+		.filter((account) => !isUntold(account) && !named(account, shown))
 		.sort((left, right) => daysSince(left) - daysSince(right))
 		.slice(0, Math.max(0, FIRST_SHOWN - chosen.length));
-	return told.filter((account) => chosen.includes(account) || open.includes(account));
+	return accounts.filter((account) => chosen.includes(account) || open.includes(account));
+}
+
+/**
+ * The rail's rings from top to bottom, in the person's `order`: one for each account of `shown`, and if
+ * it `gathers` them the one of those nobody was told of, which is the last until a person moves it.
+ */
+export function railLimits(
+	shown: readonly LimitAccount[],
+	gathers: boolean,
+	order: readonly string[],
+): readonly RailLimit[] {
+	const rings = shown.map((account): RailLimit => ({ account, keys: account.keys }));
+	return inOrder(gathers ? [...rings, UNTOLD_RING] : rings, order, placeOfOthers(order));
 }
 
 /**
  * What a person chooses by turning one account on or off: all others stay as they are now, also those
- * that the rail decided on by itself.
+ * that the rail decided on by itself. It still decides on those that nobody was told of.
  */
 export function chooseLimitAccount(
 	accounts: readonly LimitAccount[],
@@ -170,10 +177,66 @@ export function chooseLimitAccount(
 	const here = keysOf(accounts);
 	const away = (keys: readonly string[]): readonly string[] =>
 		keys.filter((key) => !here.includes(key));
-	const told = accounts.filter(({ parts }) => parts.length > 0);
+	const out = accounts.filter(
+		(each) =>
+			!next.includes(each) && (each === account || !isUntold(each) || named(each, choice.hidden)),
+	);
 	return {
 		...choice,
-		hidden: [...away(choice.hidden), ...keysOf(told.filter((each) => !next.includes(each)))],
+		hidden: [...away(choice.hidden), ...keysOf(out)],
 		shown: [...away(choice.shown), ...keysOf(next)],
+	};
+}
+
+/**
+ * What a person chooses by having `asked` an account nobody was told of, as it was before its answer:
+ * that it has a ring of its own from then on, beside those there were, unless they hid it before.
+ */
+export function answeredLimitAccount(
+	accounts: readonly LimitAccount[],
+	choice: WorkbenchShownLimits,
+	asked: LimitAccount,
+	now: number,
+): WorkbenchShownLimits {
+	const before = accounts.map((each) => (named(each, asked.keys) ? asked : each));
+	const stays =
+		!before.includes(asked) ||
+		named(asked, choice.hidden) ||
+		shownLimitAccounts(before, choice, now).includes(asked);
+	return stays ? choice : chooseLimitAccount(before, choice, asked, now);
+}
+
+/** What a person chooses by turning the one ring of the accounts nobody was told of on or off. */
+export function chooseUntoldRing(choice: WorkbenchShownLimits): WorkbenchShownLimits {
+	const others = choice.hidden.filter((key) => key !== UNTOLD_LIMITS_KEY);
+	return {
+		...choice,
+		hidden: others.length < choice.hidden.length ? others : [...others, UNTOLD_LIMITS_KEY],
+	};
+}
+
+/**
+ * What a person chooses by moving the ring that goes by `moved` before the one that goes by `before`, or
+ * to the end for null. All others keep their order, also those the rail does not show now.
+ */
+export function moveRailLimit(
+	accounts: readonly LimitAccount[],
+	choice: WorkbenchShownLimits,
+	moved: string,
+	before: string | null,
+): WorkbenchShownLimits {
+	const known: readonly Pick<RailLimit, 'keys'>[] = [...accounts, UNTOLD_RING];
+	const here = new Set(known.flatMap(({ keys }) => keys));
+	// A machine that is away may come back with its accounts.
+	const away = choice.order.filter((key) => !here.has(key)).map((key) => ({ keys: [key] }));
+	const all = inOrder([...known, ...away], choice.order, placeOfOthers(choice.order));
+	const own = all.find(({ keys }) => keys.includes(moved));
+	if (own === undefined) return choice;
+	const others = all.filter((each) => each !== own);
+	const next = others.findIndex(({ keys }) => before !== null && keys.includes(before));
+	const place = next < 0 ? others.length : next;
+	return {
+		...choice,
+		order: [...others.slice(0, place), own, ...others.slice(place)].flatMap(({ keys }) => keys),
 	};
 }

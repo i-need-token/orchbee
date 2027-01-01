@@ -189,14 +189,14 @@ export class WorkbenchLimitsWatch implements WorkbenchLimits {
 
 	readonly look = (): void => this.#plan(0);
 
-	readonly ask = (machine: WorkbenchPlacement, account: LimitsAccount): void => {
+	readonly ask = async (machine: WorkbenchPlacement, account: LimitsAccount): Promise<boolean> => {
 		const key = accountKey(machine, account);
-		if (this.#snapshot.asked.get(key)?.kind === 'asking') return;
+		if (this.#snapshot.asked.get(key)?.kind === 'asking') return false;
 		this.#say(key, { kind: 'asking' });
-		void this.#run(key, machine, account, 'person').then((refused) => {
-			this.#say(key, refused);
-			this.#askNext(machine);
-		});
+		const refused = await this.#run(key, machine, account, 'person');
+		this.#say(key, refused);
+		this.#askNext(machine);
+		return refused === null;
 	};
 
 	/** Looks in `delay` milliseconds, or as soon after that as the last look allows. */

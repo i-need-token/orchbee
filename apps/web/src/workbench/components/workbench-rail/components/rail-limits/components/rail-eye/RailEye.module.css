@@ -1,0 +1,3 @@
+.root {
+	composes: tool from '../../../../../limit-refresh/LimitRefresh.module.css';
+}
