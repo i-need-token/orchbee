@@ -2,7 +2,8 @@
 //! of the Workbench revision, of the Presentations a machine stopped, of the identities the Session
 //! gave out, of what counts as still there though it just ended or of what another machine told of
 //! its Agents' sessions is saved once it waited [`DEBOUNCE`], and each save reports the stops it
-//! holds.
+//! holds. What an Agent does may begin or open a conversation: it is saved once the Agent's files
+//! had [`STORED`] to name it.
 use crate::{
     local_terminal_service::{CheckpointMark, LocalTerminalService},
     session_coordinator::JustEnded,
@@ -19,6 +20,10 @@ use std::{
 
 const DEBOUNCE: Duration = Duration::from_millis(500);
 const PERIOD: Duration = Duration::from_secs(30);
+/// How long after an Agent did something its files surely name the conversation it is in.
+const STORED: Duration = Duration::from_secs(1);
+/// The longest that what Agents do waits while they go on, and the least between two saves of it.
+const AGENTS: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_millis(50);
 const RETRY: Duration = Duration::from_secs(1);
 /// The most one background save spends capturing terminal output before it saves anyway.
@@ -34,35 +39,69 @@ fn should_publish(kind: SaveKind, matches_suppressed_initial: bool) -> bool {
     kind == SaveKind::Final || !matches_suppressed_initial
 }
 
+/// The save that is due.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Due {
+    /// One with what terminals show.
+    Whole,
+    /// One for what Agents did, which leaves that as it was kept last.
+    Agents,
+}
+
 struct Schedule {
-    revision: Option<CheckpointMark>,
+    mark: Option<CheckpointMark>,
     dirty: Option<Instant>,
+    /// When Agents first and last did what a save may not hold yet.
+    agents: Option<(Instant, Instant)>,
+    saved: Instant,
     periodic: Instant,
     retry: Option<Instant>,
 }
 impl Schedule {
     fn new(now: Instant) -> Self {
         Self {
-            revision: None,
+            mark: None,
             dirty: Some(now + DEBOUNCE),
+            agents: None,
+            saved: now,
             periodic: now + PERIOD,
             retry: None,
         }
     }
-    fn observe(&mut self, revision: CheckpointMark, now: Instant) {
-        if self.revision != Some(revision) {
-            self.revision = Some(revision);
+    fn observe(&mut self, mark: CheckpointMark, now: Instant) {
+        let Some(known) = self.mark.replace(mark) else {
+            return;
+        };
+        let agents = mark.agents;
+        if known.agents != agents {
+            self.agents = Some((self.agents.map_or(now, |(first, _)| first), now));
+        }
+        if (CheckpointMark { agents, ..known }) != mark {
             self.dirty = Some(now + DEBOUNCE);
         }
     }
-    fn ready(&self, now: Instant) -> bool {
-        self.retry.is_none_or(|retry| now >= retry)
-            && (self.dirty.is_some_and(|due| now >= due) || now >= self.periodic)
+    fn due(&self, now: Instant) -> Option<Due> {
+        if self.retry.is_some_and(|retry| now < retry) {
+            return None;
+        }
+        if self.dirty.is_some_and(|due| now >= due) || now >= self.periodic {
+            return Some(Due::Whole);
+        }
+        let (first, last) = self.agents?;
+        let due = (last + STORED).min(first + AGENTS).max(self.saved + AGENTS);
+        (now >= due).then_some(Due::Agents)
     }
-    fn captured(&mut self, revision: CheckpointMark, now: Instant) {
-        self.revision = Some(revision);
-        self.dirty = None;
-        self.periodic = now + PERIOD;
+    fn captured(&mut self, due: Due, mark: CheckpointMark, now: Instant) {
+        self.observe(mark, now);
+        if due == Due::Whole {
+            self.dirty = None;
+            self.periodic = now + PERIOD;
+        }
+        // The Agent's files may not have named the newest yet.
+        self.agents = (self.agents)
+            .filter(|(_, last)| now.saturating_duration_since(*last) < STORED)
+            .map(|(_, last)| (last, last));
+        self.saved = now;
         self.retry = None;
     }
     fn failed(&mut self, now: Instant) {
@@ -105,13 +144,15 @@ impl Saver {
                 let now = Instant::now();
                 let result = (|| -> io::Result<bool> {
                     schedule.observe(terminals.checkpoint_mark()?, now);
-                    if !schedule.ready(now) {
+                    let Some(due) = schedule.due(now) else {
                         return Ok(false);
+                    };
+                    if due == Due::Whole {
+                        terminals.capture_kept_output_within(OUTPUT_CAPTURE);
                     }
-                    terminals.capture_kept_output_within(OUTPUT_CAPTURE);
-                    let (revision, bytes) =
+                    let (mark, bytes) =
                         terminals.cached_checkpoint(&worker, JustEnded::StillThere)?;
-                    schedule.captured(revision, now);
+                    schedule.captured(due, mark, now);
                     if !publish_for_kind(
                         &store,
                         &bytes,
@@ -122,7 +163,7 @@ impl Saver {
                     }
                     suppressed_payload = None;
                     terminals.after_checkpoint_save(&bytes);
-                    terminals.machine_stops_saved(revision.machine_stops);
+                    terminals.machine_stops_saved(mark.machine_stops);
                     Ok(true)
                 })();
                 match result {

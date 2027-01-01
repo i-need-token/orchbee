@@ -351,8 +351,8 @@ answer and the stop goes unseen and ends with the Worker. The countdown rule nam
 
 ## Managed Windows Session shutdown
 
-The managed Server automatically saves committed Workbench changes after a 500ms debounce and
-refreshes cached directories every 30 seconds. It retains three
+The managed Server automatically saves committed Workbench changes after a 500ms debounce, what
+Agents do within seconds, and cached directories every 30 seconds. It retains three
 valid snapshots and excludes terminal screens. Startup restores the newest valid snapshot;
 unreadable copies are retained and reported to the Client, including an explicit empty-workspace
 notice if every copy is invalid. The [checkpoint contract](docs/workbench-checkpoint.md) owns

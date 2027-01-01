@@ -567,6 +567,11 @@ impl SessionCoordinator {
         let command_line = published_command_line(sample, retained, same)
             .or_else(|| tracked.and_then(|p| p.command_line.clone()));
         let reported = retained.and_then(|run| reported(sample, run));
+        let entered = entered(&sample.resume_evidence.enter_times);
+        if retained.is_some() && same.is_none_or(|p| p.entered != entered || p.reported != reported)
+        {
+            self.agent_entries += 1;
+        }
         let just_left = departed
             .map(|run| (run, started))
             .or_else(|| tracked.and_then(|p| p.left))
@@ -711,7 +716,7 @@ impl SessionCoordinator {
                 command_line,
                 run_processes,
                 reported,
-                entered: entered(&sample.resume_evidence.enter_times),
+                entered,
                 proof,
                 left: just_left,
             },
@@ -830,6 +835,14 @@ impl SessionCoordinator {
                 || identity::IdentityState::default().result(),
                 |sample| sample.identity.result(),
             )
+    }
+
+    /// How often Agents here did what may begin or open a conversation: one started or went into
+    /// another state, someone pressed Enter at it, or it told its terminal how it comes back.
+    pub(crate) fn agent_changes(&self) -> u64 {
+        let states =
+            (self.workbench.as_ref()).map_or(0, orchbee_server::WorkbenchAuthority::agent_changes);
+        self.agent_entries + states
     }
 
     /// The run Panel reports attribute to the exact physical generation, if any.

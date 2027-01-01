@@ -269,10 +269,11 @@ references still carry over. Capture then writes, per member Presentation in cap
 live reference, else its pending one, beside a directory row; the first Presentation keeps a shared
 `(provider, sessionId)`.
 
-Capture uses the existing triggers: the background saver after a layout change or every 30 seconds,
-and the fresh final capture at clean stop. An Agent started less than 30 seconds before a crash may
-be missed. One that ended a moment before its computer went down is captured in the session it was
-known in, as [ended terminals](workbench-checkpoint.md#ended-terminals) says.
+Capture uses the triggers of the [running save model](workbench-checkpoint.md#running-save-model),
+which follows what Agents do within seconds, and the fresh final capture at clean stop. What began
+in the last seconds before a crash may be missed. An Agent that ended a moment before its computer
+went down is captured in the session it was known in, as
+[ended terminals](workbench-checkpoint.md#ended-terminals) says.
 
 ### Process source
 
@@ -738,7 +739,7 @@ Stale ids stay harmless:
 - If the conversation switches inside the process and nothing tells of it yet, as of one opened again in
   OpenCode without a message since, the next restart reopens an older conversation that still exists.
   That is never a prompt.
-- A later report decides at the next capture, at most 30 seconds away. A report that appears and ends
+- A later report decides at the next capture, a few seconds away. A report that appears and ends
   between two captures can leave the old id, which is stale but harmless.
 
 ## Delivery

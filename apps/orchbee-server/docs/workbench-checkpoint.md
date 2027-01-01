@@ -483,7 +483,12 @@ starts beside a running terminal.
 The managed Server owns one background saver after terminal restoration has settled. It watches committed Workbench revision; each change restarts a 500ms debounce.
 Every 30 seconds it also captures cached directories. Agent session rows come from the same
 capture, and another one follows once [another machine](agent-session-resume.md#another-machine) told
-another session of a run there. No terminal screen, history, Agent conversation or live controller
+another session of a run there. What an Agent does moves no revision but may begin or open a
+conversation: it starts or changes its state, someone presses Enter at it, or it
+[tells its terminal](agent-session-resume.md#the-agents-own-report) how it comes back. That is saved
+one second later, when the Agent's own files name the conversation, or five seconds after the first
+of several that follow each other closely, and never within five seconds of another save. Such a
+save captures no terminal output. No terminal screen, history, Agent conversation or live controller
 state enters the payload; kept terminal output lives in its own files, which the payload names only
 by number.
 The pending work is one latest snapshot, not an unbounded queue.

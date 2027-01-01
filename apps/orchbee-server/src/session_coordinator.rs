@@ -97,6 +97,8 @@ pub(crate) struct SessionCoordinator {
     terminals: TerminalCoordinator,
     workbench: Option<WorkbenchAuthority>,
     process_samples: process_observation::Samples,
+    /// How often someone pressed Enter at an Agent or one told its terminal how it comes back.
+    agent_entries: u64,
     /// When this Server began to watch the processes of each Worker's terminals, in sample row
     /// creation-time units. An Agent whose process started later has shown every state in the
     /// Server's sight.
@@ -149,6 +151,7 @@ impl SessionCoordinator {
             terminals: TerminalCoordinator::new(),
             workbench,
             process_samples: process_observation::Samples::new(),
+            agent_entries: 0,
             watch_started: std::collections::BTreeMap::new(),
             carried_recognitions: process_observation::CarriedRecognitions::new(),
             followed_directories: directory_label::FollowedDirectories::new(),

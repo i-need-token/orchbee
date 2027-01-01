@@ -58,9 +58,9 @@ type OfferedTerminal<'record> = (
 
 /// What a checkpoint holds that can change: the Workbench revision, the count of the changes of the
 /// Presentations a machine stopped, the last identity the Session gave out, which a Peek page
-/// advances, how many Agents and terminals it counts as still there though they just ended, and how
-/// often another machine told that an Agent there is in another session; the last four keep that
-/// revision.
+/// advances, how many Agents and terminals it counts as still there though they just ended, how
+/// often another machine told that an Agent there is in another session, and how often Agents did
+/// what may begin or open a conversation; the last five keep that revision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct CheckpointMark {
     pub(crate) revision: orchbee_workbench_protocol::WorkbenchRevision,
@@ -68,6 +68,7 @@ pub(crate) struct CheckpointMark {
     pub(crate) identities: u128,
     pub(crate) just_ended: usize,
     pub(crate) sessions_told: u64,
+    pub(crate) agents: u64,
 }
 
 pub(crate) struct CheckpointRestore {
@@ -109,6 +110,7 @@ impl LocalTerminalService {
             identities: coordinator.identity_mark(),
             just_ended: coordinator.just_ended(),
             sessions_told: self.agent_files.sessions_told(),
+            agents: coordinator.agent_changes(),
         })
     }
 
@@ -124,8 +126,9 @@ impl LocalTerminalService {
         just_ended: JustEnded,
     ) -> io::Result<(CheckpointMark, Vec<u8>)> {
         let riders = Riders::current(self);
-        // Counted before they are read: what is told meanwhile is then saved again.
-        let sessions_told = self.agent_files.sessions_told();
+        // Counted before the sessions are read: what Agents do and machines tell meanwhile is then
+        // saved again.
+        let before = self.checkpoint_mark()?;
         let entries = riders.entries(self);
         let workers = self
             .workers
@@ -158,7 +161,7 @@ impl LocalTerminalService {
             machine_stops: coordinator.machine_stop_changes(),
             identities: coordinator.identity_mark(),
             just_ended: counted,
-            sessions_told,
+            ..before
         };
         Ok((mark, bytes))
     }

@@ -58,6 +58,8 @@ pub(super) struct PanelAgents {
     /// although the terminals stay members until the Close's publication lands.
     removing: BTreeSet<BindingKey>,
     revision: u64,
+    /// How often a terminal's Agent became another one or went into another state.
+    changes: u64,
     bytes: usize,
     origin: Option<Instant>,
 }
@@ -213,14 +215,23 @@ impl WorkbenchAuthority {
         Ok(true)
     }
 
+    /// How often an Agent here became another one or went into another state.
+    #[must_use]
+    pub const fn agent_changes(&self) -> u64 {
+        self.panel_agent.changes
+    }
+
     fn publish_agent_change(
-        &self,
+        &mut self,
         binding: &PresentationBinding,
         before: &orchbee_workbench_protocol::PanelAgentView,
         after: &orchbee_workbench_protocol::PanelAgentView,
     ) {
         if before == after {
             return;
+        }
+        if before.agent != after.agent || before.state != after.state {
+            self.panel_agent.changes += 1;
         }
         // A completion that begins to await input is one finished turn, recorded once for each
         // Workspace that shows the terminal.
