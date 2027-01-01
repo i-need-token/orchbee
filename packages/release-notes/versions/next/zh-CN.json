@@ -97,7 +97,7 @@
 	},
 	"busy-agents": {
 		"title": "Agent 工作时，窗口占用更少",
-		"text": "显示一个不停输出的 Agent，现在占用的处理器时间更少。"
+		"text": "显示一个不停输出的 Agent，现在占用的处理器时间更少。没有显卡加速的电脑上不到原来的一半，滚动也更省。"
 	},
 	"agents-come-back": {
 		"title": "更多 Agent 重启后回到原来的对话",
@@ -182,6 +182,9 @@
 	},
 	"shell-named-agent": {
 		"text": "在 Git Bash 或 Linux 的 Bash 里启动的 Agent，在边栏里不再把文件夹路径显示成名字。"
+	},
+	"titled-agent": {
+		"text": "在 macOS 和 Linux 上，`orchbee agent send`、`agent prompt` 和 `agent start --task` 现在能给 Pi 发消息了，以前每次都会拒绝。"
 	},
 	"ended-agent": {
 		"text": "Agent 在对话里自己结束后，按 Ctrl+C 就能回到它的终端。"

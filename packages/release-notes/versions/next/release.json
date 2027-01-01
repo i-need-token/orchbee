@@ -209,6 +209,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "titled-agent",
+			"kind": "fixed"
+		},
+		{
 			"id": "ended-agent",
 			"kind": "fixed"
 		},

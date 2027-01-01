@@ -97,7 +97,7 @@
 	},
 	"busy-agents": {
 		"title": "Los agentes en marcha le cuestan menos a la ventana",
-		"text": "Mostrar un agente que no para de escribir consume menos tiempo de procesador."
+		"text": "Mostrar un agente que no para de escribir consume menos tiempo de procesador. Sin aceleración gráfica es menos de la mitad, y desplazarse también cuesta menos."
 	},
 	"agents-come-back": {
 		"title": "Más agentes vuelven a sus conversaciones",
@@ -182,6 +182,9 @@
 	},
 	"shell-named-agent": {
 		"text": "Un agente iniciado en Git Bash o en el Bash de un sistema Linux ya no muestra la ruta de una carpeta como su nombre en la barra lateral."
+	},
+	"titled-agent": {
+		"text": "En macOS y Linux, `orchbee agent send`, `agent prompt` y `agent start --task` ya pueden escribir a Pi. Antes lo rechazaban siempre."
 	},
 	"ended-agent": {
 		"text": "Si un agente termina por sí solo mientras estás en su conversación, Ctrl+C te devuelve a su terminal."

@@ -97,7 +97,7 @@
 	},
 	"busy-agents": {
 		"title": "代理程式工作時，視窗負擔更小",
-		"text": "顯示不斷輸出的代理程式時，現在佔用的處理器時間更少。"
+		"text": "顯示不斷輸出的代理程式時，現在佔用的處理器時間更少。沒有圖形加速的電腦上不到原來的一半，捲動也更省。"
 	},
 	"agents-come-back": {
 		"title": "更多代理程式能回到原本的對話",
@@ -182,6 +182,9 @@
 	},
 	"shell-named-agent": {
 		"text": "在 Git Bash 或 Linux 系統的 Bash 中啟動的代理程式，在側邊欄不再把資料夾路徑當成名稱顯示。"
+	},
+	"titled-agent": {
+		"text": "在 macOS 和 Linux 上，`orchbee agent send`、`agent prompt` 和 `agent start --task` 現在能傳訊息給 Pi，以前每次都會拒絕。"
 	},
 	"ended-agent": {
 		"text": "代理程式在對話中自行結束後，按 Ctrl+C 就能回到它的終端機。"

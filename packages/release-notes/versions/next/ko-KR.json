@@ -97,7 +97,7 @@
 	},
 	"busy-agents": {
 		"title": "에이전트가 작업할 때 더 가벼워진 창",
-		"text": "계속 출력하는 에이전트를 표시할 때 프로세서 시간이 덜 듭니다."
+		"text": "계속 출력하는 에이전트를 표시할 때 프로세서 시간이 덜 듭니다. 그래픽 가속이 없는 컴퓨터에서는 절반도 들지 않으며, 스크롤할 때의 부담도 줄었습니다."
 	},
 	"agents-come-back": {
 		"title": "더 많은 에이전트가 원래 대화로 복원",
@@ -182,6 +182,9 @@
 	},
 	"shell-named-agent": {
 		"text": "Git Bash나 Linux 시스템의 Bash에서 시작한 에이전트가 더 이상 사이드바에 폴더 경로를 이름으로 표시하지 않습니다."
+	},
+	"titled-agent": {
+		"text": "macOS와 Linux에서 `orchbee agent send`, `agent prompt`, `agent start --task`로 이제 Pi에 메시지를 보낼 수 있습니다. 전에는 매번 거부되었습니다."
 	},
 	"ended-agent": {
 		"text": "대화를 보고 있을 때 에이전트가 스스로 종료되면, Ctrl+C로 그 터미널로 돌아갈 수 있습니다."
