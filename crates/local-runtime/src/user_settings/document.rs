@@ -231,8 +231,9 @@ pub(super) fn bring(
         value.decor_mut().clear();
     }
     unplace(&mut item);
+    let below = target.as_table().is_some_and(|table| !table.is_empty());
     set_in(target, segments, item, "", leading)?;
-    annotate(target, source, segments);
+    annotate(target, source, segments, below);
     Ok(())
 }
 
@@ -251,8 +252,8 @@ fn unplace(item: &mut Item) {
 }
 
 /// Copies the comments `source` has on the way to the key at `segments` and beside it. Inside an
-/// inline table none fits.
-fn annotate(target: &mut Item, source: &Item, segments: &[&str]) {
+/// inline table none fits. `below` says whether a table added for the key stands below others.
+fn annotate(target: &mut Item, source: &Item, segments: &[&str], below: bool) {
     let Some((first, rest)) = segments.split_first() else {
         return;
     };
@@ -274,11 +275,18 @@ fn annotate(target: &mut Item, source: &Item, segments: &[&str]) {
             *value.decor_mut() = from.decor().clone();
         }
         (Item::Table(from), Item::Table(table)) if noted(from.decor()) && !noted(table.decor()) => {
+            let apart = stands_apart(table.decor()).unwrap_or(below);
             *table.decor_mut() = from.decor().clone();
+            // The comments a file begins with have no blank line above them, which they need here.
+            if apart && stands_apart(from.decor()) == Some(false) {
+                let comments = from.decor().prefix().and_then(RawString::as_str);
+                let comments = comments.unwrap_or_default();
+                table.decor_mut().set_prefix(format!("\n{comments}"));
+            }
         }
         _ => {}
     }
-    annotate(item, from, rest);
+    annotate(item, from, rest, below);
 }
 
 /// The place of the key at `segments` in each table on the way, which orders keys as the file has
@@ -301,6 +309,12 @@ fn commented(item: &Item) -> bool {
         Item::Value(value) => noted(value.decor()),
         Item::ArrayOfTables(_) | Item::None => true,
     }
+}
+
+/// Whether `decor` starts a new line above what it holds; none while it has no text of its own there.
+fn stands_apart(decor: &Decor) -> Option<bool> {
+    let prefix = decor.prefix()?.as_str()?;
+    Some(prefix.starts_with(['\n', '\r']))
 }
 
 /// Whether the text around a key, a value or a table header holds a comment.

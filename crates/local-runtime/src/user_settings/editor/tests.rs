@@ -678,7 +678,7 @@ fn resume() -> SettingChange {
 #[test]
 fn the_computer_takes_over_what_default_had_and_never_a_stale_copy() {
     let config = "# this computer\n[general]\nlanguage = \"zh-CN\"\n\n[appearance]\ndark_theme = \"stale\"\n\n[terminal]\ncopy_on_select = true\n\n[agents.quota_resume]\nenabled = true\n";
-    let default = "[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[terminal]\nnew_cwd = \"home\"\n";
+    let default = "# mine\n\n[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[terminal]\nnew_cwd = \"home\"\n";
     let work =
         "[appearance]\ndark_theme = \"works-own\"\n\n[agents.quota_resume]\nenabled = true\n";
     let sessions = Sessions::new(config);
@@ -695,7 +695,7 @@ fn the_computer_takes_over_what_default_had_and_never_a_stale_copy() {
     }
     assert_eq!(
         sessions.0.text(),
-        "# this computer\n[general]\nlanguage = \"zh-CN\"\n\n[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[agents.quota_resume]\nenabled = true\n"
+        "# this computer\n[general]\nlanguage = \"zh-CN\"\n\n# mine\n\n[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[agents.quota_resume]\nenabled = true\n"
     );
     // The way back: an earlier release finds its files, and a person their own lines.
     assert_eq!(sessions.own("default"), default);
