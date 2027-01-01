@@ -34,8 +34,8 @@ use orchbee_terminal_protocol::MouseTracking;
 
 use crate::client_view::{ClientAction, ClientView, Modifiers};
 use crate::terminal_events::{
-    MouseAction, MouseButton, MouseEvent, PaneEncode, PaneMouseEvent, PanePointerRoute,
-    encode_cursor_arrows, encode_pane_report, route_pane_pointer,
+    DOUBLE_CLICK_INTERVAL, MouseAction, MouseButton, MouseEvent, PaneEncode, PaneMouseEvent,
+    PanePointerRoute, encode_cursor_arrows, encode_pane_report, route_pane_pointer,
 };
 use crate::workbench_client::input::{
     BoardAction, CloseDecision, CopyAction, FindAction, LayoutAction, MenuAction, PaneAdmission,
@@ -85,10 +85,6 @@ const PENDING_FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
 /// arrived while the target pane's switch installed. Overflow cancels the
 /// gesture before accepting more input, with a user-facing notice.
 const PENDING_FOCUS_LIMIT: usize = 16;
-
-/// Maximum interval between two presses on the exact same pane cell that
-/// promotes the second press from cell selection to word selection.
-pub(crate) const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(350);
 
 /// Cursor-key presses emitted per wheel notch under the alternate-screen
 /// fallback — the pager-friendly amount the mouse standard fixes.
@@ -2355,6 +2351,8 @@ impl PointerState {
                 | HitTarget::UpdateButton
                 | HitTarget::HintPageButton(_)
                 | HitTarget::HintCloseButton
+                | HitTarget::QuotaResumeButton(_)
+                | HitTarget::QuotaResumeCloseButton
                 | HitTarget::SessionsButton
                 | HitTarget::SessionStartButton
                 | HitTarget::TabListButton

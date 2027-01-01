@@ -5,9 +5,9 @@
 //! The composer and its footer are known by how Codex draws them, not by their words: the catalog
 //! names models and efforts, a person orders the status items and remaps the keys, and Codex
 //! rewords its hints.
-use std::borrow::Cow;
+use std::{borrow::Cow, ops::Range};
 
-use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
+use orchbee_local_runtime::{LocalClock, LocalTime};
 use orchbee_terminal_protocol::{
     COLOR_DEFAULT, TerminalTextCell, TerminalTextFrame, TerminalTextRow, terminal_palette_index,
 };
@@ -23,6 +23,10 @@ const OTHER_CONVERSATIONS: [&str; 2] = [
 const MAX_NOTICE_ROWS: usize = 12;
 /// The most rows of status and hints Codex draws under its composer.
 const MAX_FOOTER_ROWS: usize = 4;
+/// Over a scrolled transcript Codex leaves the label of its Vim keys out where the hint row has no
+/// room for it and the label of the conversation's mode beside it. This many blank cells in a row
+/// are room for the longest pair, `INSERT | Goal hit usage limits (/goal resume)`.
+const VIM_LABEL_ROOM: usize = 48;
 const MINUTE_MS: u64 = 60_000;
 const MAX_WAIT_MS: u64 = 8 * 24 * 60 * MINUTE_MS;
 
@@ -31,6 +35,24 @@ pub(super) struct RetryTime {
     date: Option<(u16, u16, u16)>,
     hour: u16,
     minute: u16,
+}
+
+/// When a notice whose origin was not seen says its time is over.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Reset {
+    At(u64),
+    Passed,
+    /// Later than a resume waits for.
+    TooFar,
+    /// The clock of its machine skips that minute, or shows it twice.
+    ClockChange,
+}
+
+/// Rows of a frame, down to the one before `end`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Rows {
+    first: usize,
+    end: usize,
 }
 
 /// What the composer held when the reset came due.
@@ -55,44 +77,100 @@ pub(super) enum Unread {
 
 pub(super) enum Composer {
     Clear,
-    Quota { retry: RetryTime, input: Input },
+    Quota {
+        retry: RetryTime,
+        input: Input,
+        /// The rows from the notice down to the cursor's.
+        rows: Rows,
+    },
+    /// The transcript is scrolled away from its end, over a live composer. Esc takes it back while
+    /// these rows stand, from Codex's offer of that down to the cursor's; none where Esc would do
+    /// more than that, or may.
+    Away(Option<Rows>),
     Unread(Unread),
 }
 
 /// What ends the visible transcript.
 enum Latest {
-    /// A usage-limit notice, its rows joined into one line, and whether a list opened over the
-    /// composer takes Enter for its marked row.
-    Limit { message: String, listed: bool },
+    /// A usage-limit notice from this row, its rows joined into one line, and whether a list opened
+    /// over the composer takes Enter for its marked row.
+    Limit {
+        first: usize,
+        message: String,
+        listed: bool,
+    },
+    /// Codex's offer, in this row, to go back to the end of the transcript with Esc.
+    Away(usize),
     /// A message, or the welcome card.
     Other,
 }
 
+impl From<Rows> for Range<usize> {
+    fn from(rows: Rows) -> Self {
+        rows.first..rows.end
+    }
+}
+
 impl RetryTime {
-    /// Codex prints the host-local time to the minute. Wait through that minute so
-    /// the time it rounded down has passed. A time without a date means today.
-    pub(super) fn deadline(self, now: u64, observed_before: u64) -> Option<u64> {
+    /// The deadline of a notice that came up after `observed_before`. A time without a date means
+    /// today on the clock `there`, so that evidence has to come from the same day there.
+    pub(super) fn deadline(self, there: LocalTime, now: u64, observed_before: u64) -> Option<u64> {
+        if self.date.is_none() {
+            let elapsed = now.saturating_sub(observed_before);
+            if date(there, there.now.checked_sub(elapsed)?)? != date(there, there.now)? {
+                return None;
+            }
+        }
+        match self.reset(there, now) {
+            Reset::At(deadline) => Some(deadline),
+            Reset::Passed | Reset::TooFar | Reset::ClockChange => None,
+        }
+    }
+
+    /// When the time this notice names is over, whenever it came up.
+    pub(super) fn reset(self, there: LocalTime, now: u64) -> Reset {
+        if let Some(at) = self.over(there) {
+            return if at <= now {
+                Reset::Passed
+            } else if at - now <= MAX_WAIT_MS {
+                Reset::At(at)
+            } else {
+                Reset::TooFar
+            };
+        }
+        // The zone is known for some days around the present alone.
+        let day = |unix_milliseconds| self.date.zip(date(there, unix_milliseconds));
+        if day(there.now).is_some_and(|(at, today)| at < today) {
+            Reset::Passed
+        } else if day(there.now.saturating_add(MAX_WAIT_MS)).is_some_and(|(at, last)| at > last) {
+            Reset::TooFar
+        } else {
+            Reset::ClockChange
+        }
+    }
+
+    /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
+    /// Wait through that minute so the time it rounded down has passed.
+    fn over(self, there: LocalTime) -> Option<u64> {
         let (year, month, day) = match self.date {
             Some(date) => date,
-            None => {
-                let today = local_clock(now)?;
-                let since = local_clock(observed_before)?;
-                if (since.year, since.month, since.day) != (today.year, today.month, today.day) {
-                    return None;
-                }
-                (today.year, today.month, today.day)
-            }
+            None => date(there, there.now)?,
         };
-        let minute = unix_milliseconds_at_local(LocalClock {
+        let minute = there.unix_milliseconds_at(LocalClock {
             year,
             month,
             day,
             hour: self.hour,
             minute: self.minute,
         })?;
-        let deadline = minute.checked_add(MINUTE_MS)?;
-        (deadline > now && deadline - now <= MAX_WAIT_MS).then_some(deadline)
+        minute.checked_add(MINUTE_MS)
     }
+}
+
+/// The day the clock `there` shows at `unix_milliseconds`.
+fn date(there: LocalTime, unix_milliseconds: u64) -> Option<(u16, u16, u16)> {
+    let clock = there.clock_at(unix_milliseconds)?;
+    Some((clock.year, clock.month, clock.day))
 }
 
 pub(super) fn composer(frame: &TerminalTextFrame) -> Option<Composer> {
@@ -175,27 +253,49 @@ fn composer_at(rows: &[TerminalTextRow], cursor: usize) -> Option<Composer> {
     let through = &rows[..=cursor];
     let start = prompt_start(through);
     let latest = latest(&rows[..start.unwrap_or(cursor)])?;
+    let from = |first| Rows {
+        first,
+        end: cursor + 1,
+    };
     let input = start.and_then(|start| input_state(&through[start..]));
     let footer = footer(below);
     match latest {
-        Latest::Limit { message, listed } => {
+        Latest::Limit {
+            first,
+            message,
+            listed,
+        } => {
             let input = input
                 .filter(|input| !listed && (*input == Input::Draft || !vim_normal_mode(below)));
             Some(match (input, footer, retry_time(&message)) {
                 (None, _, _) => Composer::Unread(Unread::Composer),
                 (_, false, _) => Composer::Unread(Unread::Footer),
                 (_, _, None) => Composer::Unread(Unread::Time),
-                (Some(input), true, Some(retry)) => Composer::Quota { retry, input },
+                (Some(input), true, Some(retry)) => Composer::Quota {
+                    retry,
+                    input,
+                    rows: from(first),
+                },
             })
         }
+        Latest::Away(first) => input
+            .filter(|_| footer)
+            .map(|input| Composer::Away(esc_only_goes_back(below, input).then(|| from(first)))),
         // Only an empty composer ends an observed turn. A draft at a later entry is not recognized.
         Latest::Other => (footer && input == Some(Input::Empty)).then_some(Composer::Clear),
     }
 }
 
 fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
-    if matches!(latest_entry(above)?.1, [row] if way_back(row)) {
-        return None;
+    let (earlier, entry) = latest_entry(above)?;
+    // The row above the offer is whatever the transcript was scrolled to, a blank one or not.
+    if let Some((row, scrolled)) = entry.split_last()
+        && way_back(row)
+    {
+        return row_text(row)
+            .split_ascii_whitespace()
+            .any(|word| word == "esc")
+            .then_some(Latest::Away(earlier.len() + scrolled.len()));
     }
     let mut unmarked_rows = 0;
     let mut over_hint = false;
@@ -218,7 +318,11 @@ fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
             return message
                 .to_ascii_lowercase()
                 .contains("usage limit")
-                .then_some(Latest::Limit { message, listed });
+                .then_some(Latest::Limit {
+                    first: earlier.len(),
+                    message,
+                    listed,
+                });
         }
         if let Some(option) = entry.iter().find_map(marked_option) {
             // Codex lists what a person can do about a limit by number, over a faint line of keys,
@@ -247,12 +351,13 @@ fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
     }
 }
 
-/// Codex's centered offer to go back to the end of a transcript that is scrolled away from it.
+/// Codex's centered offer to go back to the end of a transcript that is scrolled away from it. It
+/// names the key for that, which a person can remap.
 fn way_back(row: &TerminalTextRow) -> bool {
-    row.cells
-        .iter()
-        .position(|cell| !blank_cell(cell))
-        .is_some_and(|column| column > 2)
+    let left = row.cells.iter().take_while(|cell| blank_cell(cell)).count();
+    let right = row.cells.iter().rev().take_while(|cell| blank_cell(cell));
+    left > 2
+        && left.abs_diff(right.count()) <= 1
         && row.cells.iter().any(|cell| cell.text.as_ref() == "↓")
 }
 
@@ -399,14 +504,40 @@ fn side_conversation(row: &TerminalTextRow) -> bool {
         && row_text(row).trim_start().starts_with("Side ")
 }
 
-/// Codex labels its hint row with the mode of its Vim keys. In normal mode the characters of the
-/// prompt can run as commands.
+/// In the normal mode of Codex's Vim keys the characters of the prompt can run as commands.
 fn vim_normal_mode(below: &[TerminalTextRow]) -> bool {
+    vim_label(below, "NORMAL")
+}
+
+/// Whether Codex labels its hint row with this mode of its Vim keys.
+fn vim_label(below: &[TerminalTextRow], mode: &str) -> bool {
     below.iter().any(|row| {
         row_text(row)
             .split_ascii_whitespace()
-            .any(|word| word == "NORMAL")
+            .any(|word| word == mode)
     })
+}
+
+/// Whether Esc does nothing here but take a scrolled transcript back to its end. The first Esc in
+/// the insert or replace mode of Codex's Vim keys goes to normal mode instead and leaves the
+/// transcript where it is. In normal mode it also puts a hint in the label's place, which is what
+/// keeps the prompt out of an empty composer. Without a label the keys are off only where the
+/// label had room.
+fn esc_only_goes_back(below: &[TerminalTextRow], input: Input) -> bool {
+    if vim_label(below, "INSERT") || vim_label(below, "REPLACE") {
+        return false;
+    }
+    if vim_normal_mode(below) {
+        return input == Input::Draft;
+    }
+    below
+        .iter()
+        .rfind(|row| !separates(row))
+        .is_some_and(|row| {
+            row.cells
+                .split(|cell| !blank_cell(cell))
+                .any(|blank| blank.len() >= VIM_LABEL_ROOM)
+        })
 }
 
 fn retry_time(message: &str) -> Option<RetryTime> {

@@ -1,0 +1,1891 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "quota-resumes-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"33333333333333333333333333333333",
+						"77777777777777777777777777777777"
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-request-empty",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": []
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-request-maximum-ids",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"00000000000000000000000000000001",
+						"00000000000000000000000000000002",
+						"00000000000000000000000000000003",
+						"00000000000000000000000000000004",
+						"00000000000000000000000000000005",
+						"00000000000000000000000000000006",
+						"00000000000000000000000000000007",
+						"00000000000000000000000000000008",
+						"00000000000000000000000000000009",
+						"0000000000000000000000000000000a",
+						"0000000000000000000000000000000b",
+						"0000000000000000000000000000000c",
+						"0000000000000000000000000000000d",
+						"0000000000000000000000000000000e",
+						"0000000000000000000000000000000f",
+						"00000000000000000000000000000010",
+						"00000000000000000000000000000011",
+						"00000000000000000000000000000012",
+						"00000000000000000000000000000013",
+						"00000000000000000000000000000014",
+						"00000000000000000000000000000015",
+						"00000000000000000000000000000016",
+						"00000000000000000000000000000017",
+						"00000000000000000000000000000018",
+						"00000000000000000000000000000019",
+						"0000000000000000000000000000001a",
+						"0000000000000000000000000000001b",
+						"0000000000000000000000000000001c",
+						"0000000000000000000000000000001d",
+						"0000000000000000000000000000001e",
+						"0000000000000000000000000000001f",
+						"00000000000000000000000000000020",
+						"00000000000000000000000000000021",
+						"00000000000000000000000000000022",
+						"00000000000000000000000000000023",
+						"00000000000000000000000000000024",
+						"00000000000000000000000000000025",
+						"00000000000000000000000000000026",
+						"00000000000000000000000000000027",
+						"00000000000000000000000000000028",
+						"00000000000000000000000000000029",
+						"0000000000000000000000000000002a",
+						"0000000000000000000000000000002b",
+						"0000000000000000000000000000002c",
+						"0000000000000000000000000000002d",
+						"0000000000000000000000000000002e",
+						"0000000000000000000000000000002f",
+						"00000000000000000000000000000030",
+						"00000000000000000000000000000031",
+						"00000000000000000000000000000032",
+						"00000000000000000000000000000033",
+						"00000000000000000000000000000034",
+						"00000000000000000000000000000035",
+						"00000000000000000000000000000036",
+						"00000000000000000000000000000037",
+						"00000000000000000000000000000038",
+						"00000000000000000000000000000039",
+						"0000000000000000000000000000003a",
+						"0000000000000000000000000000003b",
+						"0000000000000000000000000000003c",
+						"0000000000000000000000000000003d",
+						"0000000000000000000000000000003e",
+						"0000000000000000000000000000003f",
+						"00000000000000000000000000000040"
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-resume-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"notice": 1790000000123,
+					"resume": true
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-call-off-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"notice": 9007199254740991,
+					"resume": false
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-empty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": []
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-rows-without-resume",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"binding": null,
+							"resume": null
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-waiting",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-offered",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "offered",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-offered-may-be-old",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "offered",
+								"stop": "may-be-old",
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-held-with-draft",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "held",
+								"stop": null,
+								"at": 1790006960000,
+								"due": true,
+								"draft": true,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-called-off",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "called-off",
+								"stop": null,
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-may-be-old",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "may-be-old",
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-prompt-removed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "prompt-removed",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-person-input",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "person-input",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-person-busy",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "person-busy",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-scrolled-away",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "scrolled-away",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-not-sent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "not-sent",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-unconfirmed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "unconfirmed",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-not-ready",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "not-ready",
+								"at": 1790006960000,
+								"due": true,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-no-time",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "no-time",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-too-far",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "too-far",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-clock-change",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "clock-change",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-no-time-zone",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "no-time-zone",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-host-too-old",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "host-too-old",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-unknown-phase",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "a-later-phase",
+								"stop": "a-later-reason",
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-unknown-stop",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": "a-later-reason",
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-prompt-256-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp…"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resume-chosen",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resume-chosen",
+					"presentation": {
+						"presentationId": "33333333333333333333333333333333",
+						"binding": {
+							"workerId": "44444444444444444444444444444444",
+							"terminalId": "66666666666666666666666666666666"
+						},
+						"resume": {
+							"notice": 1790000000123,
+							"phase": "called-off",
+							"stop": null,
+							"at": 1790006960000,
+							"due": false,
+							"draft": false,
+							"prompt": "continue"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "quota-resume-chosen-notice-gone",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resume-chosen",
+					"presentation": {
+						"presentationId": "33333333333333333333333333333333",
+						"binding": {
+							"workerId": "44444444444444444444444444444444",
+							"terminalId": "66666666666666666666666666666666"
+						},
+						"resume": null
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "quota-resumes-request-repeated-id",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"33333333333333333333333333333333",
+						"33333333333333333333333333333333"
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-request-65-ids",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"00000000000000000000000000000001",
+						"00000000000000000000000000000002",
+						"00000000000000000000000000000003",
+						"00000000000000000000000000000004",
+						"00000000000000000000000000000005",
+						"00000000000000000000000000000006",
+						"00000000000000000000000000000007",
+						"00000000000000000000000000000008",
+						"00000000000000000000000000000009",
+						"0000000000000000000000000000000a",
+						"0000000000000000000000000000000b",
+						"0000000000000000000000000000000c",
+						"0000000000000000000000000000000d",
+						"0000000000000000000000000000000e",
+						"0000000000000000000000000000000f",
+						"00000000000000000000000000000010",
+						"00000000000000000000000000000011",
+						"00000000000000000000000000000012",
+						"00000000000000000000000000000013",
+						"00000000000000000000000000000014",
+						"00000000000000000000000000000015",
+						"00000000000000000000000000000016",
+						"00000000000000000000000000000017",
+						"00000000000000000000000000000018",
+						"00000000000000000000000000000019",
+						"0000000000000000000000000000001a",
+						"0000000000000000000000000000001b",
+						"0000000000000000000000000000001c",
+						"0000000000000000000000000000001d",
+						"0000000000000000000000000000001e",
+						"0000000000000000000000000000001f",
+						"00000000000000000000000000000020",
+						"00000000000000000000000000000021",
+						"00000000000000000000000000000022",
+						"00000000000000000000000000000023",
+						"00000000000000000000000000000024",
+						"00000000000000000000000000000025",
+						"00000000000000000000000000000026",
+						"00000000000000000000000000000027",
+						"00000000000000000000000000000028",
+						"00000000000000000000000000000029",
+						"0000000000000000000000000000002a",
+						"0000000000000000000000000000002b",
+						"0000000000000000000000000000002c",
+						"0000000000000000000000000000002d",
+						"0000000000000000000000000000002e",
+						"0000000000000000000000000000002f",
+						"00000000000000000000000000000030",
+						"00000000000000000000000000000031",
+						"00000000000000000000000000000032",
+						"00000000000000000000000000000033",
+						"00000000000000000000000000000034",
+						"00000000000000000000000000000035",
+						"00000000000000000000000000000036",
+						"00000000000000000000000000000037",
+						"00000000000000000000000000000038",
+						"00000000000000000000000000000039",
+						"0000000000000000000000000000003a",
+						"0000000000000000000000000000003b",
+						"0000000000000000000000000000003c",
+						"0000000000000000000000000000003d",
+						"0000000000000000000000000000003e",
+						"0000000000000000000000000000003f",
+						"00000000000000000000000000000040",
+						"00000000000000000000000000000041"
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-notice-zero",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"notice": 0,
+					"resume": true
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-notice-unsafe",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"notice": 9007199254740992,
+					"resume": true
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-without-notice",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resume": true
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-stopped-without-reason",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "stopped",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-waiting-with-reason",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": "not-ready",
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-waiting-without-time",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": null,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-resume-without-binding",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": null,
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-empty-prompt",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": ""
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-prompt-control-character",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "go\non"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-prompt-over-byte-bound",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "……………………………………………………………………………………………………………………………………………………………………………………………………………………………………"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-unknown-member",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue",
+								"terminal": "x"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-repeated-presentation-id",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"notice": 1790000000123,
+								"phase": "waiting",
+								"stop": null,
+								"at": 1790006960000,
+								"due": false,
+								"draft": false,
+								"prompt": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result-65-rows",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "00000000000000000000000000000001",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000002",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000003",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000004",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000005",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000006",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000007",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000008",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000009",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000a",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000b",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000c",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000d",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000e",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000000f",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000010",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000011",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000012",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000013",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000014",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000015",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000016",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000017",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000018",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000019",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001a",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001b",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001c",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001d",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001e",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000001f",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000020",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000021",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000022",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000023",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000024",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000025",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000026",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000027",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000028",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000029",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002a",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002b",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002c",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002d",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002e",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000002f",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000030",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000031",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000032",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000033",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000034",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000035",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000036",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000037",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000038",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000039",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003a",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003b",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003c",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003d",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003e",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "0000000000000000000000000000003f",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000040",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "00000000000000000000000000000041",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						}
+					]
+				}
+			}
+		}
+	]
+}

@@ -34,6 +34,7 @@ import type {
 	ProjectedTerminalLaunchFailureView,
 	ProjectedTerminalSurfaceView,
 } from '../types/projected-terminal-surface-view';
+import { useProjectedTerminalQuotaResume } from './useProjectedTerminalQuotaResume';
 
 interface PendingPasteDecision {
 	readonly abort: () => void;
@@ -598,6 +599,16 @@ export function useProjectedTerminalSurface(
 			? presentationControl
 			: null;
 	const controlPresentation = currentControl?.presentation ?? 'none';
+	const quotaResume = useProjectedTerminalQuotaResume({
+		actionRuntime,
+		actionScope,
+		controls: connectionStatus === null && controlPresentation === 'none',
+		presentationId: presentation.presentationId,
+		source: capability?.quotaResumes,
+	});
+	const takeFocusBack = useMemoizedFn((): void => {
+		recoveryController.current?.controller.focusTerminal();
+	});
 	return {
 		approvePaste: () => settlePasteReview(true),
 		cancelPaste: () => settlePasteReview(false),
@@ -616,9 +627,12 @@ export function useProjectedTerminalSurface(
 		mobileInputState,
 		pasteReview,
 		projectionState,
+		// A terminal without a live attachment shows why it has none.
+		quotaResume: connectionStatus === null && !ended ? quotaResume : null,
 		root,
 		sendMobileKey,
 		takeControl,
+		takeFocusBack,
 		terminalOutcome: ended ? (currentControl?.outcome ?? null) : null,
 		toggleMobileKeyboard,
 		toggleMobileModifier,

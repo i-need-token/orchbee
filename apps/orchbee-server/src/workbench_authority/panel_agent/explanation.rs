@@ -43,6 +43,8 @@ impl WorkbenchAuthority {
             | Outcome::PresentationTitles { .. }
             | Outcome::Confirmations { .. }
             | Outcome::ConfirmationChosen { .. }
+            | Outcome::QuotaResumes { .. }
+            | Outcome::QuotaResumeChosen { .. }
             | Outcome::CompletionAcknowledged { .. }
             | Outcome::Conversation { .. }
             | Outcome::InterfaceActed { .. }

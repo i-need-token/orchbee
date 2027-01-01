@@ -391,7 +391,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.agentConfirmations.request': 'Request more Agents in a GitHub issue.',
 	'terminal.settings.page.quotaResume.group': 'Resume after quota reset',
 	'terminal.settings.page.quotaResume.description':
-		'Sends a prompt to a live Codex session at its reported retry time.',
+		'Sends a prompt to a live Codex session at its reported retry time. The terminal shows the time; call it off there.',
 	'terminal.settings.page.quotaResume.enabled': 'Resume automatically',
 	'terminal.settings.page.quotaResume.prompt': 'Resume prompt',
 	'terminal.settings.page.quotaResume.promptDescription':

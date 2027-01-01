@@ -63,6 +63,8 @@ fn state_context(
         | PanelAgentOutcome::PresentationTitles { .. }
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
+        | PanelAgentOutcome::QuotaResumes { .. }
+        | PanelAgentOutcome::QuotaResumeChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::Interface { .. }

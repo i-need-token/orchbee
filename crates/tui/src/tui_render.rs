@@ -111,6 +111,7 @@ mod modal;
 pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};
 use terminal_cells::Caret;
+mod closable_line;
 mod link_box;
 mod navigator;
 mod one_time_hint;
@@ -120,6 +121,7 @@ mod panel_close;
 mod panel_reports;
 mod presentation_selector;
 mod processes_page;
+mod quota_resume;
 mod recovery;
 mod selection;
 mod sessions;
@@ -1145,6 +1147,26 @@ pub fn render_terminal_shell_with_resize<'a>(
         || floating_marked > 0
         || tier == ViewportTier::TooSmall;
     let chip_area = status_chip_area(&areas);
+    // The line about the focused terminal's usage limit gives way to every notice, input mode and
+    // state that needs the person, and stands before the marks that only say where they are.
+    let caret_cell = pane_cursor.map(|caret| caret.position);
+    let image_drawn = workbench_client
+        .as_ref()
+        .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)));
+    let quota_surface = workbench_client
+        .as_ref()
+        .and_then(|native| native.quota_resume())
+        .filter(|_| {
+            tier != ViewportTier::TooSmall
+                && notice.is_none()
+                && !image_drawn
+                && !view.sessions.stopped()
+                && *resize == crate::tui_layout::ResizeProjection::Canonical
+                && !status_overlay_visible(view, workbench_client.as_ref(), capture_owner)
+        })
+        .and_then(|line| {
+            quota_resume::render(frame, chip_area, caret_cell, line, locale, theme, hits)
+        });
     let copy_status = capture_owner == Some(CaptureOwner::Copy)
         && workbench_client
             .as_ref()
@@ -1159,8 +1181,11 @@ pub fn render_terminal_shell_with_resize<'a>(
             .is_some_and(|native| native.settings().is_some());
     // One owner paints the status cells in a frame: a local owner's feedback replaces the
     // ordinary status instead of stacking a second chip beside it.
-    let status_replaced =
-        native_recovery.is_some() || copy_status || menu_status || settings_status;
+    let status_replaced = native_recovery.is_some()
+        || copy_status
+        || menu_status
+        || settings_status
+        || quota_surface.is_some();
     let painted = if status_visible && !status_replaced {
         render_status(
             frame,
@@ -1198,6 +1223,10 @@ pub fn render_terminal_shell_with_resize<'a>(
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);
     }
+    if let Some(surface) = quota_surface {
+        hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
+        status_surfaces.push(surface);
+    }
     let visible = painted.primary;
     if let Some(recovery) = native_recovery {
         let surface = match recovery {
@@ -1227,14 +1256,11 @@ pub fn render_terminal_shell_with_resize<'a>(
         && capture_owner.is_none()
         && view.overlay().is_none()
         && *resize == crate::tui_layout::ResizeProjection::Canonical
-        && !workbench_client
-            .as_ref()
-            .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)))
+        && !image_drawn
         && view.notifications.empty()
         && !view.sessions.stopped()
         && !view.agent_waits())
     .then_some(chip_area);
-    let caret_cell = pane_cursor.map(|caret| caret.position);
     let hint_room = hint_row
         .is_some_and(|row| one_time_hint::fits(frame.area(), row, caret_cell, locale, theme));
     if let Some(row) = hint_row

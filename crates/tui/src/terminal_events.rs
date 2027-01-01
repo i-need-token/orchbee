@@ -20,6 +20,9 @@ pub use mouse::{
 };
 pub use mouse::{PanePointerRoute, route_pane_pointer};
 
+/// The longest time between two presses on one cell that makes the second a double click's.
+pub(crate) const DOUBLE_CLICK_INTERVAL: std::time::Duration = std::time::Duration::from_millis(350);
+
 /// The five values defined by DECRPM for one DEC private mode, shared by every DECRQM probe.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ModeReportState {

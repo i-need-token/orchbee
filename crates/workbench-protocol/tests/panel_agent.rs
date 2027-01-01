@@ -70,6 +70,9 @@ fn panel_agent_shared_corpus_and_carrier_bounds() {
             "../../../schemas/workbench/v1/workbench-panel-agent-confirmation-conformance-v1.json"
         ),
         include_str!(
+            "../../../schemas/workbench/v1/workbench-panel-agent-quota-resume-conformance-v1.json"
+        ),
+        include_str!(
             "../../../schemas/workbench/v1/workbench-panel-agent-completion-conformance-v1.json"
         ),
         include_str!(

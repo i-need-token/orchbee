@@ -1,5 +1,5 @@
 //! Commit, output, published-title, Agent catalog, terminal-runtime, process-reading, Agent
-//! confirmation, terminal-directory, page-registry and icon-choice invalidation fanout. A listener
+//! confirmation, quota-resume, terminal-directory, page-registry and icon-choice invalidation fanout. A listener
 //! owns its wait; publishers never wait for delivery.
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::Duration;
@@ -36,6 +36,9 @@ impl SessionChangeSource {
     pub fn notify_agent_confirmations(&self) {
         self.each(|listener| listener.notify_agent_confirmations());
     }
+    pub fn notify_quota_resumes(&self) {
+        self.each(|listener| listener.notify_quota_resumes());
+    }
     pub fn notify_terminal_directories(&self) {
         self.each(|listener| listener.notify_terminal_directories());
     }
@@ -70,6 +73,7 @@ struct SignalState {
     terminal_runtime: u64,
     processes: u64,
     agent_confirmations: u64,
+    quota_resumes: u64,
     directories: u64,
     pages: u64,
     navigation_icons: u64,
@@ -149,6 +153,17 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.agent_confirmations = state.agent_confirmations.wrapping_add(1);
+        state.wake = state.wake.wrapping_add(1);
+        self.changed.notify_all();
+    }
+    /// What the Server shows about an Agent that goes on after its usage limit changed. It is neither
+    /// commit nor output, so only the streams that follow it reevaluate.
+    pub fn notify_quota_resumes(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.quota_resumes = state.quota_resumes.wrapping_add(1);
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
@@ -235,6 +250,12 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .agent_confirmations
+    }
+    pub fn quota_resumes_revision(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .quota_resumes
     }
     pub fn terminal_directories_revision(&self) -> u64 {
         self.state

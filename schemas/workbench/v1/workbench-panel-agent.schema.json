@@ -602,6 +602,48 @@
 						}
 					},
 					"required": ["kind", "presentationId", "expectedBinding", "providerId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resumes"
+						},
+						"presentationIds": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/identity"
+							},
+							"maxItems": 64,
+							"uniqueItems": true
+						}
+					},
+					"required": ["kind", "presentationIds"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resume-choose"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"expectedBinding": {
+							"$ref": "#/$defs/binding"
+						},
+						"notice": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						},
+						"resume": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "presentationId", "expectedBinding", "notice", "resume"]
 				}
 			]
 		},
@@ -1219,6 +1261,36 @@
 						}
 					},
 					"required": ["kind", "presentationId", "binding"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resumes"
+						},
+						"presentations": {
+							"type": "array",
+							"maxItems": 64,
+							"items": {
+								"$ref": "#/$defs/presentationQuotaResumeRow"
+							}
+						}
+					},
+					"required": ["kind", "presentations"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resume-chosen"
+						},
+						"presentation": {
+							"$ref": "#/$defs/presentationQuotaResumeRow"
+						}
+					},
+					"required": ["kind", "presentation"]
 				}
 			]
 		},
@@ -2151,6 +2223,194 @@
 					}
 				},
 				"required": ["confirmation"]
+			},
+			"then": {
+				"properties": {
+					"binding": {
+						"$ref": "#/$defs/binding"
+					}
+				}
+			}
+		},
+		"quotaResumeName": {
+			"$comment": "The names this version gives are listed; a Client reads any other as unknown.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 64,
+			"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+		},
+		"quotaResumePhase": {
+			"anyOf": [
+				{
+					"enum": ["offered", "waiting", "held", "called-off", "stopped"]
+				},
+				{
+					"$ref": "#/$defs/quotaResumeName"
+				}
+			]
+		},
+		"quotaResumeStop": {
+			"anyOf": [
+				{
+					"enum": [
+						"may-be-old",
+						"no-time",
+						"too-far",
+						"clock-change",
+						"no-time-zone",
+						"prompt-removed",
+						"person-input",
+						"person-busy",
+						"scrolled-away",
+						"not-sent",
+						"unconfirmed",
+						"host-too-old",
+						"not-ready"
+					]
+				},
+				{
+					"$ref": "#/$defs/quotaResumeName"
+				}
+			]
+		},
+		"quotaResumeView": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"notice": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
+				},
+				"phase": {
+					"$ref": "#/$defs/quotaResumePhase"
+				},
+				"stop": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/quotaResumeStop"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"at": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 9007199254740991
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"due": {
+					"type": "boolean"
+				},
+				"draft": {
+					"type": "boolean"
+				},
+				"prompt": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 256,
+					"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+				}
+			},
+			"required": ["notice", "phase", "stop", "at", "due", "draft", "prompt"],
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"phase": {
+								"const": "stopped"
+							}
+						},
+						"required": ["phase"]
+					},
+					"then": {
+						"properties": {
+							"stop": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"phase": {
+								"enum": ["waiting", "held", "called-off"]
+							}
+						},
+						"required": ["phase"]
+					},
+					"then": {
+						"properties": {
+							"stop": {
+								"type": "null"
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"phase": {
+								"enum": ["offered", "waiting", "held", "called-off"]
+							}
+						},
+						"required": ["phase"]
+					},
+					"then": {
+						"properties": {
+							"at": {
+								"type": "integer"
+							}
+						}
+					}
+				}
+			]
+		},
+		"presentationQuotaResumeRow": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"presentationId": {
+					"$ref": "#/$defs/identity"
+				},
+				"binding": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/binding"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"resume": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/quotaResumeView"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["presentationId", "binding", "resume"],
+			"if": {
+				"properties": {
+					"resume": {
+						"type": "object"
+					}
+				},
+				"required": ["resume"]
 			},
 			"then": {
 				"properties": {

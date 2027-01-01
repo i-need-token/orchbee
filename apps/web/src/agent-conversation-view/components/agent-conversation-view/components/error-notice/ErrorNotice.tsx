@@ -51,7 +51,7 @@ function nextSteps(
 			if (reset) return [intl.formatMessage(messages.errorResetSince)];
 			const steps: string[] = [];
 			if (resetsAt !== null) {
-				const time = resetTime(intl, resetsAt, today);
+				const { time } = resetTime(intl, resetsAt, today);
 				steps.push(intl.formatMessage(messages.errorResetsAt, { time }));
 			}
 			if (limitPerModel) steps.push(intl.formatMessage(messages.errorSwitchModel));

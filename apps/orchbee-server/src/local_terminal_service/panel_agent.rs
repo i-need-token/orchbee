@@ -38,6 +38,13 @@ impl LocalTerminalService {
         }
         if matches!(
             request.action,
+            orchbee_workbench_protocol::PanelAgentAction::QuotaResumes { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::QuotaResumeChoose { .. }
+        ) {
+            return self.execute_quota_resume(&request);
+        }
+        if matches!(
+            request.action,
             orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
         ) {
             return self.execute_agent_interface(&request);
@@ -143,6 +150,8 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::QuotaResumes { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::QuotaResumeChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }

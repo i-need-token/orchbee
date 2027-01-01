@@ -62,6 +62,7 @@ impl WorkbenchClientUi {
         self.link_boxes.set_origin(lanes.clone());
         self.processes.set_origin(lanes.clone());
         self.agent_confirmations.set_origin(lanes.clone());
+        self.quota_resumes.set_origin(lanes.clone());
         self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(lanes.clone());
         self.start_jobs.set_origin(lanes.clone());

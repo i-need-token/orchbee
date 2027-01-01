@@ -155,6 +155,64 @@ interface ProjectedTerminalRuntimeSource {
 	subscribe(listener: () => void): () => void;
 }
 
+/** Why an Agent will not go on by itself after its usage limit, or could not. */
+export type ProjectedTerminalQuotaStop =
+	| 'clock-change'
+	| 'host-too-old'
+	| 'may-be-old'
+	| 'no-time'
+	| 'no-time-zone'
+	| 'not-ready'
+	| 'not-sent'
+	| 'person-busy'
+	| 'person-input'
+	| 'prompt-removed'
+	| 'scrolled-away'
+	| 'too-far'
+	| 'unconfirmed'
+	| 'unknown';
+
+/**
+ * The usage-limit notice a terminal's Agent stopped at, and whether the Agent goes on by itself:
+ * `offered` when it does not and a person can ask for it, `waiting`, `held` while a person at the
+ * terminal comes first, `called-off` by a person, or `stopped` for the reason in `stop`, which an
+ * `offered` names too where a person should know it before they ask.
+ */
+export interface ProjectedTerminalQuotaResume {
+	/** When it goes on, in Unix milliseconds; null where it cannot, whatever a person asks. */
+	readonly at: number | null;
+	/** The input box holds text, which is sent as it stands in place of the prompt. */
+	readonly draft: boolean;
+	/** That time has come. */
+	readonly due: boolean;
+	/** A person closed the line about this notice in this window. */
+	readonly hidden: boolean;
+	/** Names the notice, so that a choice about it never meets a later one. */
+	readonly notice: number;
+	readonly phase: 'called-off' | 'held' | 'offered' | 'stopped' | 'waiting';
+	readonly prompt: string;
+	readonly stop: ProjectedTerminalQuotaStop | null;
+	/** Names the terminal the notice stands in, which a later one can take the place of. */
+	readonly terminal: string;
+}
+
+/** One notice as a person saw it: a choice about it meets no later one, and no other terminal. */
+export type SeenQuotaNotice = Pick<ProjectedTerminalQuotaResume, 'notice' | 'terminal'>;
+
+export interface ProjectedTerminalQuotaResumeSource {
+	/** The same object answers until what it says changes; null while the terminal shows none. */
+	getSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalQuotaResume | null;
+	subscribe(listener: () => void): () => void;
+	/** Asks for the resume after one notice, or calls it off. Resolves false when not applied. */
+	choose(
+		presentationId: TerminalPresentationId,
+		seen: SeenQuotaNotice,
+		resume: boolean,
+	): Promise<boolean>;
+	/** Closes the line about one notice in this window; whether the Agent goes on stays as it is. */
+	hide(presentationId: TerminalPresentationId, notice: number): void;
+}
+
 export interface ProjectedTerminalSurfaceCapability {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	readonly applicationLocaleSource?: ApplicationLocaleSource | undefined;
@@ -211,6 +269,8 @@ export interface ProjectedTerminalSurfaceCapability {
 	 * true shows it; false leaves it out where no one types into the terminals.
 	 */
 	readonly mobileInputBar?: boolean | undefined;
+	/** When Agents go on after their usage limit; absent where the Session's Server tells nothing. */
+	readonly quotaResumes?: ProjectedTerminalQuotaResumeSource | undefined;
 	/** Opens the Quit All confirmation; absent where this Client offers no Quit All. */
 	readonly quitAll?: (() => void) | undefined;
 	/**

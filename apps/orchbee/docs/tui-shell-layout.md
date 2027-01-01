@@ -1106,7 +1106,8 @@ cursor it covers. The rest of the row stays terminal content. Opening, changing 
 never resize a PTY, and closing repaints the covered cells. At TooSmall the whole last row carries
 the exit hint.
 
-Nothing floats at rest. Prefix hints appear only after the effective prefix is pressed and leave when
+Nothing floats at rest but the [quota resume line](workbench-client-runtime.md#quota-resume-line) and
+a one-time hint. Prefix hints appear only after the effective prefix is pressed and leave when
 the prefix ends. The chip otherwise appears for other input modes, sidebar navigation, meaningful
 notices, connection or recovery,
 released pointer capture and persistent states. Directory missing, Disconnected and Terminal

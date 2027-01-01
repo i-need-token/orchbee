@@ -2351,6 +2351,13 @@ impl InputDispatcher {
                                                 view.one_time_hints.close();
                                                 None
                                             }
+                                            crate::tui_hit_map::GlobalChromeAction::QuotaResume(
+                                                seen,
+                                                ask,
+                                            ) => Some(ClientAction::QuotaResume(seen, ask)),
+                                            crate::tui_hit_map::GlobalChromeAction::CloseQuotaResume(
+                                                seen,
+                                            ) => Some(ClientAction::CloseQuotaResume(seen)),
                                             crate::tui_hit_map::GlobalChromeAction::Sessions => {
                                                 Some(ClientAction::OpenSessions)
                                             }
@@ -3044,7 +3051,8 @@ impl InputDispatcher {
         }
         let double = previous.is_some_and(|(previous, at)| {
             &previous == target
-                && now.saturating_duration_since(at) <= crate::tui_pointer::DOUBLE_CLICK_INTERVAL
+                && now.saturating_duration_since(at)
+                    <= crate::terminal_events::DOUBLE_CLICK_INTERVAL
         });
         if !double {
             self.last_agent_click = Some((target.clone(), now));

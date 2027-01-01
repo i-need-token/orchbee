@@ -76,21 +76,27 @@ moves to, `attempts`, the attempts so far that ended without the move, and for a
 `reason`; it is `warning` for `not-started` and for an end other than `restarted`.
 
 [Quota resume](docs/agent-screen-model.md#quota-resume) writes `agent-quota-resume` when it first
-reads a Codex usage-limit notice, when that notice's delivery ends, and once when a notice on the
-screen could not be used for a minute. A notice records `outcome`
+reads a Codex usage-limit notice, when that notice's delivery ends, when a person decides about it,
+and once when a notice on the screen could not be used for a minute. A notice records `outcome`
 `armed`, with `waitSeconds` until its deadline, or `unarmed`, with `reason` `no-origin` when no
 observed turn, clear composer or launch came before it, as for a notice already shown when the
-Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
-`attempts` and `outcome`: `queued` when the Host took the prompt or the draft; `refused`, with
-`reason` `screen-person-input` for a person's input since the turn's last working screen, the
-notice, or the frame that showed a draft, `screen-already-typed`, `unsupported` or `rejected`;
-`unknown` when the prompt or draft may have been typed;
-or `expired` when the retry window closed, with the last retryable `reason`: `screen-person-recent`,
-`screen-changed`, `screen-input-pending`, `screen-agent-gone`, `unavailable` or `off`. A notice that
+Session started, `no-deadline` when its time names no instant ahead within reach, `no-time-zone`
+when the time zone of the terminal's machine could not be read, or `called-off` when a person
+called off the resume after that reset before. A notice without a time zone records a second
+`outcome` when a later sample reads it. An end records
+`attempts`, every input that was tried, and `outcome`: `queued` when the Host took the prompt or the
+draft; `refused`, with `reason` `prompt-removed` when a person took the typed prompt out of the
+composer, `screen-person-input` for a person's input at a notice that may be an old one or at a Host
+that cannot date it, `screen-already-typed`, `unsupported` or `rejected`; `unknown` when the prompt
+or draft may have been submitted; `expired` when the retry window closed, with the last retryable
+`reason`: `screen-person-recent`, `screen-changed`, `screen-input-pending`, `screen-agent-gone`,
+`screen-already-typed`, `scrolled-away`, `unavailable` or `off`; or `unsubmitted`, with the same
+reasons, when the prompt went into the composer and its Enter did not follow. A notice that
 could not be used records `outcome` `unread`, with `reason` `composer` when no composer would send
 the conversation's next message, `footer` when something else is drawn under the composer, or `time`
-when the notice names no readable time. `armed`, `unarmed` and `queued` are `info`, the rest
-`warning`. A record names no terminal or Agent.
+when the notice names no readable time. What a person asks of one notice records `outcome` `asked` or
+`called-off`. `armed`, `unarmed`, `queued`, `asked` and `called-off` are `info`, the rest `warning`. A
+record names no terminal or Agent.
 
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
 `client-stream-failed` and `panicked` are written at most once a minute per site, and `suppressed`

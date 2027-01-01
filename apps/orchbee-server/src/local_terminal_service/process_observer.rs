@@ -3,7 +3,6 @@
 //! one sample at a time, and its answer, whenever it comes, brings the question for the next.
 use super::{
     LocalTerminalService,
-    agent_quota_resume::QuotaResumes,
     viewer_connection::{NodeSample, PendingCleanup, SampledScreen, ScreenNeeds},
 };
 use crate::agent_screen::{ScreenDetector, updating};
@@ -34,7 +33,6 @@ type Cursor = (String, String);
 pub(super) struct Schedule {
     agents: Option<Cursor>,
     discovery: Option<Cursor>,
-    quota_resumes: QuotaResumes,
     /// The Agents whose last captured screen held a dialog told apart by style.
     styled: std::collections::BTreeSet<Cursor>,
     /// When each terminal was last sampled, from which one that is not due in every turn waits.
@@ -464,13 +462,7 @@ fn take_node_samples(
         }
     }
     for (key, sample, answer) in answered {
-        let (needs, pending) = service.take_node_sample(
-            sample,
-            answer,
-            &wake.stop,
-            detector,
-            &mut schedule.quota_resumes,
-        );
+        let (needs, pending) = service.take_node_sample(sample, answer, &wake.stop, detector);
         schedule.found(key, needs, Instant::now());
         wake.pending().extend(pending);
     }
@@ -530,7 +522,7 @@ fn turn(
         let Ok(scan) = coordinator.process_observation_scan() else {
             return DISCOVERY_INTERVAL;
         };
-        schedule.quota_resumes.retain(&scan.retained);
+        service.quota_resumes.retain(&scan.retained);
         let now = clock();
         let begins = (scan.targets.iter())
             .filter(|target| coordinator.agent_turn_may_begin(target, now))
@@ -654,13 +646,7 @@ fn turn(
         let key = target.key();
         schedule.sampled.insert(key.clone(), clock());
         let mut needs = schedule.needs(&key, is_agent);
-        let pending = service.sample_process_target(
-            target,
-            &wake.stop,
-            detector,
-            Some(&mut schedule.quota_resumes),
-            &mut needs,
-        );
+        let pending = service.sample_process_target(target, &wake.stop, detector, &mut needs);
         schedule.found(key, needs, clock());
         if let Some(pending) = pending {
             wake.pending().push(pending);

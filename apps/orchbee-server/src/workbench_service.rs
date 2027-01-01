@@ -209,7 +209,8 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::Explain { .. } | orchbee_workbench_protocol::PanelAgentAction::Identify { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::States { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::Observe { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. } => self.policy.read,
+                | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::QuotaResumes { .. } => self.policy.read,
                 // Following the record it names needs terminal creation on the File Bar.
                 orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => self.policy.read && self.policy.create_terminal,
                 orchbee_workbench_protocol::PanelAgentAction::Interface { .. } | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } | orchbee_workbench_protocol::PanelAgentAction::Directories { .. } => self.policy.read,
@@ -219,6 +220,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::QuotaResumeChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. } => self.policy.manage_navigation,
@@ -1682,6 +1684,7 @@ impl WorkbenchClientConnection<'_> {
         self.service.terminals.watch_terminal_runtime(signal);
         self.service.terminals.watch_processes(signal);
         self.service.terminals.watch_agent_confirmations(signal);
+        self.service.terminals.watch_quota_resumes(signal);
         self.service.terminals.watch_navigation_icons(signal);
     }
     /// Metadata expiry and the page registry's are owner deadlines; the carrier waits without

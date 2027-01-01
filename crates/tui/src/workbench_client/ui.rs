@@ -90,6 +90,7 @@ mod panel;
 mod panel_close;
 mod presentation_titles;
 mod presentations;
+mod quota_resumes;
 mod rejoin_focus;
 mod retained_frames;
 /// Volatile Client view data carried across a targeted context surface replacement.
@@ -367,6 +368,7 @@ pub struct WorkbenchClientView<'a> {
     held_restore: Option<&'a held_restore::HeldRestore>,
     /// The report label of the Agent whose open offer the status line states.
     confirmation_offer: Option<&'a str>,
+    quota_resume: Option<quota_resumes::ShownLine<'a>>,
     completion_reminder: Option<&'a super::completion_reminders::Reminder>,
     menu: Option<&'a action_menus::MenuEpisode>,
     state: Option<ClientStateView<'a>>,
@@ -683,6 +685,10 @@ impl<'a> WorkbenchClientView<'a> {
     /// its report label.
     pub(crate) fn confirmation_offer(&self) -> Option<&'a str> {
         self.confirmation_offer
+    }
+    /// The line about the focused terminal's usage-limit notice.
+    pub(crate) const fn quota_resume(&self) -> Option<quota_resumes::ShownLine<'a>> {
+        self.quota_resume
     }
     /// A shell-local projection never changes the cache or canonical layout inspection.
     pub fn set_resize_projection(&mut self, resize: &'a crate::tui_layout::ResizeProjection) {
@@ -1737,6 +1743,7 @@ impl<'a> WorkbenchClientView<'a> {
             duplication: None,
             held_restore: None,
             confirmation_offer: None,
+            quota_resume: None,
             completion_reminder: None,
             state: None,
             resize: None,
@@ -1796,6 +1803,7 @@ impl<'a> WorkbenchClientView<'a> {
             duplication: None,
             held_restore: None,
             confirmation_offer: None,
+            quota_resume: None,
             completion_reminder: None,
             state: Some(state.view()),
             resize: None,
@@ -1943,6 +1951,7 @@ pub struct WorkbenchClientUi {
     /// The focus the Client this one replaces showed, which this one's start could not name.
     rejoin_focus: Option<rejoin_focus::RejoinFocus>,
     agent_confirmations: agent_confirmations::AgentConfirmations,
+    quota_resumes: quota_resumes::QuotaResumes,
     completion_acknowledgements: agent_completion::CompletionAcknowledgements,
     machine_release: machine_release::MachineRelease,
     /// The Server's resume facts this Client already decided to show or not.
@@ -2141,6 +2150,7 @@ impl WorkbenchClientUi {
             .chain(self.link_boxes.wake())
             .chain(self.processes.wake())
             .chain(self.agent_confirmations.wake())
+            .chain(self.quota_resumes.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
@@ -2232,6 +2242,7 @@ impl WorkbenchClientUi {
             held_restore: held_restore::HeldRestore::default(),
             rejoin_focus: None,
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),
+            quota_resumes: quota_resumes::QuotaResumes::default(),
             completion_acknowledgements: agent_completion::CompletionAcknowledgements::default(),
             machine_release: machine_release::MachineRelease::default(),
             agent_not_resumed: agent_not_resumed::AgentNotResumedNotices::default(),
@@ -2404,6 +2415,7 @@ impl WorkbenchClientUi {
             duplication: self.duplication.progress(),
             held_restore: Some(&self.held_restore),
             confirmation_offer: self.confirmation_offer(),
+            quota_resume: self.quota_resume_line(),
             completion_reminder: self
                 .retirement
                 .is_none()
@@ -2884,6 +2896,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_link_box();
             changed |= self.drive_processes_pages();
             changed |= self.drive_agent_confirmations();
+            changed |= self.drive_quota_resumes();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();
             changed |= self.drive_completion_reminders();
@@ -4017,6 +4030,14 @@ impl WorkbenchClientUi {
             }
             ClientAction::OpenSettings => self.request_settings(),
             ClientAction::OpenHintPage(hint) => self.open_hint_page(hint),
+            ClientAction::QuotaResume(seen, ask) => {
+                self.choose_quota_resume(&seen, ask);
+                ClientActionDisposition::KeepNavigator
+            }
+            ClientAction::CloseQuotaResume(seen) => {
+                self.close_quota_resume(&seen);
+                ClientActionDisposition::KeepNavigator
+            }
             ClientAction::OpenMachines => self.request_machine_settings(),
             // The input dispatcher opens the machine picker, which it owns.
             ClientAction::BrowseMachines

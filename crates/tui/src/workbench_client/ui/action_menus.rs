@@ -1407,6 +1407,23 @@ impl WorkbenchClientUi {
             // The row exists only for an Agent the Server can answer for.
             actions.retain(|action| *action != MenuAction::AgentConfirmations);
         }
+        // Each row exists only while it would change what follows the focused Agent's limit, or
+        // close the line about it, and keeps the notice it was opened over.
+        let resume = self.quota_resume_choice();
+        let line = self.quota_resume_line().map(|(seen, _)| seen.clone());
+        actions.retain_mut(|action| match action {
+            MenuAction::QuotaResume { ask, seen } => {
+                *seen = resume
+                    .filter(|(_, choice)| choice == ask)
+                    .map(|(notice, _)| notice.clone());
+                seen.is_some()
+            }
+            MenuAction::CloseQuotaResume(seen) => {
+                seen.clone_from(&line);
+                seen.is_some()
+            }
+            _ => true,
+        });
         let project_choices = if matches!(entry, MenuTarget::WorkspaceProjects(_)) {
             let Some(choices) = state.and_then(|state| sidebar::project_choices(state, &target))
             else {

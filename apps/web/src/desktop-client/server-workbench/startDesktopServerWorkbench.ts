@@ -573,6 +573,7 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-confirmations',
 		),
+		quotaResumes: serverSessionServes(bootstrap.negotiatedCapabilities, 'follow-quota-resumes'),
 		// Main's Server runs on this computer.
 		agentConversations:
 			followAgentRecord === undefined

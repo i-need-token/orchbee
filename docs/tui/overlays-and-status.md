@@ -366,8 +366,8 @@ Every dialog uses the same rows from top to bottom. An omitted row closes up wit
 
 The status line is a floating one-row chip on the host's last row, end-aligned one cell in from
 the right edge of the content beside any docked side panel. It is shown for an input owner,
-meaningful notice, recovery, persistent state, explicit mode such as released pointer capture, or a
-one-time hint. Content reaches the last row: the status reserves no row, opening and closing it
+meaningful notice, recovery, persistent state, explicit mode such as released pointer capture, a
+terminal line, or a one-time hint. Content reaches the last row: the status reserves no row, opening and closing it
 never changes terminal geometry, and closing restores the covered cells. The chip occludes only its
 own painted cells, including pointer input and the terminal cursor beneath them; the rest of the row
 remains live content. While visible it stays above other overlays. Its segments, from start to end:
@@ -381,7 +381,7 @@ remains live content. While visible it stays above other overlays. Its segments,
 
 - The input indicator is mandatory whenever any owner other than passthrough holds the keyboard.
   It is the last segment to be dropped.
-- Ordinary passthrough floats nothing at rest but a one-time hint. Prefix hints appear only once the
+- Ordinary passthrough floats nothing at rest but a terminal line or a one-time hint. Prefix hints appear only once the
   person presses the prefix and leave when the prefix ends.
 - In prefix mode, the current effective cancel binding comes first, followed by effective hints for
   help, side-panel focus when a side panel exists, the action menu when available, tab creation,
@@ -404,6 +404,7 @@ remains live content. While visible it stays above other overlays. Its segments,
 | ------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Transient     | A documented duration, then removed by a scheduled redraw                       | `text-secondary`                                          |
 | Persistent    | Until the next key event that changes state or an explicit dismissal            | `status-*` role matching its meaning                      |
+| Terminal line | While what it says of the focused terminal stands, or until it is closed        | `text-primary` with one action and `[x]` after its marker |
 | One-time hint | The day it first shows, or until it is followed or closed; never again after it | `text-primary` with one action and `[x]` after its marker |
 
 - At most one notice is visible. A newer notice replaces an older one; a persistent error is not
@@ -415,6 +416,11 @@ remains live content. While visible it stays above other overlays. Its segments,
   locale. A notice whose complete text can exceed it owns a shorter form, written in parallel in
   every locale, that keeps the outcome and drops the advice.
 - Notices never block input and never move layout.
+- A terminal line tells what Orchbee will do by itself in the focused terminal, and its action changes
+  that. It yields to every other notice, input mode and persistent state, stands in place of context
+  detail, and keeps clear of the input caret. Where its shortest form does not fit beside its action,
+  it stands without it, and the action menu holds the action. `[x]` closes it and changes nothing
+  else, as an action menu row does for the keyboard.
 - A one-time hint tells of something useful that the person may not know and that stays reachable
   elsewhere. It yields to everything: it shows only while the status line is otherwise empty, no
   overlay or image is up and no Agent waits for an answer, keeps clear of the input caret, and comes

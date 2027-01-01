@@ -313,6 +313,7 @@ impl<'service> LocalTerminalConnection<'service> {
                 | WorkerOutcome::Record(..)
                 | WorkerOutcome::FeedbackAccepted
                 | WorkerOutcome::LifecycleObserved { .. }
+                | WorkerOutcome::LocalTime(..)
                 | WorkerOutcome::Detached
                 | WorkerOutcome::RowsRejected(..)
                 | WorkerOutcome::Sampled(..)

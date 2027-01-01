@@ -12,6 +12,7 @@ const caseSchema = z.strictObject({
 const corpusFiles = [
 	'workbench-panel-agent-conformance-v1.json',
 	'workbench-panel-agent-confirmation-conformance-v1.json',
+	'workbench-panel-agent-quota-resume-conformance-v1.json',
 	'workbench-panel-agent-completion-conformance-v1.json',
 	'workbench-panel-agent-conversation-conformance-v1.json',
 	'workbench-panel-agent-exit-hint-conformance-v1.json',

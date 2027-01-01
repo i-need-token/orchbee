@@ -13,6 +13,7 @@ mod explanation;
 mod interface;
 mod last_answer;
 pub(super) mod manifest;
+mod quota_resume;
 mod screen_rows;
 mod start;
 mod surface;
@@ -39,6 +40,10 @@ pub use interface::{
 pub use last_answer::{AgentLastAnswer, AgentLastAnswerAbsence, MAXIMUM_AGENT_ANSWER_BYTES};
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
+};
+pub use quota_resume::{
+    MAXIMUM_QUOTA_RESUME_ROWS, MAXIMUM_QUOTA_RESUME_SHOWN_PROMPT_BYTES, PresentationQuotaResumeRow,
+    QuotaResumePhase, QuotaResumeStop, QuotaResumeView,
 };
 pub use screen_rows::{
     AgentScreenColor, AgentScreenRow, AgentScreenStretch, MAXIMUM_AGENT_SCREEN_ROWS,
@@ -312,6 +317,23 @@ pub enum PanelAgentAction {
         expected_binding: PresentationBinding,
         provider_id: crate::AgentStartSelector,
     },
+    /// When each Presentation's Agent goes on after the usage limit it stopped at, from what the
+    /// Server already holds: a pure read that never waits on a Worker. A State stream of it changes
+    /// only when a row changes. Sent only to a Server whose handshake answer lists
+    /// `agent-quota-resume`.
+    QuotaResumes {
+        presentation_ids: Vec<TerminalPresentationId>,
+    },
+    /// Has the Agent in the Presentation's terminal go on by itself after the limit that `notice`
+    /// names, at once where its time has come, or calls that off. It holds for that one notice,
+    /// whatever the setting says, and changes no setting. A notice that is gone is `not-found`.
+    /// Sent only to a Server whose handshake answer lists `agent-quota-resume`.
+    QuotaResumeChoose {
+        presentation_id: TerminalPresentationId,
+        expected_binding: PresentationBinding,
+        notice: u64,
+        resume: bool,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -383,6 +405,20 @@ impl PanelAgentRequest {
             | PanelAgentAction::ReportPresentation { report, .. } => report.validate(),
             PanelAgentAction::Confirmations { presentation_ids } => {
                 if confirmation::valid_presentation_ids(presentation_ids) {
+                    Ok(())
+                } else {
+                    Err(ContractError::InvalidDocument)
+                }
+            }
+            PanelAgentAction::QuotaResumes { presentation_ids } => {
+                if quota_resume::valid_presentation_ids(presentation_ids) {
+                    Ok(())
+                } else {
+                    Err(ContractError::InvalidDocument)
+                }
+            }
+            PanelAgentAction::QuotaResumeChoose { notice, .. } => {
+                if quota_resume::valid_choice(*notice) {
                     Ok(())
                 } else {
                     Err(ContractError::InvalidDocument)
@@ -670,6 +706,15 @@ pub enum PanelAgentOutcome {
         presentation_id: TerminalPresentationId,
         binding: PresentationBinding,
     },
+    /// One row per requested Presentation, in request order. It carries no Workbench revision, so
+    /// a commit that changes no row leaves a State stream's value unchanged.
+    QuotaResumes {
+        presentations: Vec<PresentationQuotaResumeRow>,
+    },
+    /// The Presentation's row after a choice about its notice took effect.
+    QuotaResumeChosen {
+        presentation: Box<PresentationQuotaResumeRow>,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -769,6 +814,17 @@ impl PanelAgentResult {
                     && presentations.iter().all(PresentationConfirmationRow::valid)
             }
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
+            PanelAgentOutcome::QuotaResumes { presentations } => {
+                presentations.len() <= MAXIMUM_QUOTA_RESUME_ROWS
+                    && presentations
+                        .iter()
+                        .map(|r| &r.presentation_id)
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        == presentations.len()
+                    && presentations.iter().all(PresentationQuotaResumeRow::valid)
+            }
+            PanelAgentOutcome::QuotaResumeChosen { presentation } => presentation.valid(),
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
             PanelAgentOutcome::InterfaceActed {
                 result,
@@ -908,6 +964,18 @@ impl PanelAgentResult {
                     expected_binding,
                 } => {
                     matches!(&self.outcome, PanelAgentOutcome::ConfirmationChosen { presentation } if &presentation.presentation_id == presentation_id && presentation.binding.as_ref() == Some(expected_binding))
+                        || shared_failure
+                }
+                PanelAgentAction::QuotaResumes { presentation_ids } => {
+                    matches!(&self.outcome, PanelAgentOutcome::QuotaResumes { presentations } if presentation_ids.iter().eq(presentations.iter().map(|r| &r.presentation_id)))
+                        || shared_failure
+                }
+                PanelAgentAction::QuotaResumeChoose {
+                    presentation_id,
+                    expected_binding,
+                    ..
+                } => {
+                    matches!(&self.outcome, PanelAgentOutcome::QuotaResumeChosen { presentation } if &presentation.presentation_id == presentation_id && presentation.binding.as_ref() == Some(expected_binding))
                         || shared_failure
                 }
                 PanelAgentAction::CompletionAcknowledge {

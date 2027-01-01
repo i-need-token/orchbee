@@ -133,15 +133,31 @@ physical-screen fallback and never creates or changes a canonical Agent Session.
 
 The Session owns quota resume for live Codex CLI processes. GUI and TUI expose the same
 machine-scoped policy under Agents, using the [settings registry](../../../crates/local-runtime/README.md#published-key-file).
-The switch opts into a prompt on the running Agent after its reported retry time. The prompt is
+The switch opts into a prompt on the running Agent after its reported retry time, and a person can
+decide otherwise for [one notice](#one-notice). The prompt is
 editable before enabling the switch and can be restored independently. A wait reads the current
 prompt at send admission. Disabling the switch pauses delivery while the Session continues to
 observe the same notice. Re-enabling can send within that notice's delivery window. Clients show
 the controls when the Server publishes both keys. Diagnostic settings exports redact the custom
 prompt.
 
-Codex prints the host-local time, abbreviating a retry on the current day to a clock time and
-truncating seconds. The sampler waits through the displayed minute. A notice must follow an
+Codex prints the local time of the machine it runs on, abbreviating a retry on that machine's
+current day to a clock time and truncating seconds. The sampler reads it on
+[that machine's clock and time zone](../../../crates/local-runtime/README.md#local-clock): this
+computer's for a terminal here, and for one on a remote node those its Worker sends with the
+[sample](../../../crates/capability-node-protocol/README.md#sampled-observation) that shows the
+notice. A clock there that is some hours wrong changes neither the deadline nor the day a time
+without a date means. A Linux or macOS machine without `/etc/localtime`, such as a minimal container,
+is on UTC. Where the time zone cannot be read, no other zone stands in: the notice has no deadline,
+and later samples try again while it stands.
+
+Codex can print another zone's time than its machine's, and is then resumed at the wrong time or
+never. It follows a `TZ` variable, which is not seen on any machine, whether it was set for Codex
+alone or is exported in the account's profile; what counts is the environment that Codex's
+background server was started in. Without `/etc/localtime` it takes an installed zone that
+`/etc/timezone` names, which is not read here either.
+
+The sampler waits through the displayed minute. A notice must follow an
 observed clear composer, a visible active turn, or a process birth while the observer was running.
 A time-only notice needs that evidence on the same local day. An already running Agent's first
 notice after a Session restart stays unarmed. A local time with no unique instant supplies no deadline.
@@ -159,25 +175,101 @@ hints. Only what is drawn like the main composer but would send nothing there is
 a side conversation, a sub-agent's view and Vim's normal mode. A document or another conversation
 beside the main one is left out by the line between them.
 Every turn starts with a marked message entry, so an unmarked cell that Codex prints after the
-notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
-Worker reconnect on the same Host terminal preserves the original input floor. A newly observed
-turn may produce a separate notice with the same retry time. A new Host epoch requires new evidence
-because it owns a different input record.
+notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden
+notice preserves the original deadline, and no delivery starts while it stays so. A resize or
+Worker reconnect on the same Host terminal preserves the original input floor. A turn that works ends
+the notice, as do a limit with another time in its place and another Codex in the terminal. An empty
+composer under something else does not: `/new`, `/resume` and `/model` show one, and so does a Codex
+without the alternate screen for a moment after a resize, and the notice can stand there again after
+each. Until then it is hidden, and its deadline and what a person decided about it still count. A
+newly observed turn may produce a separate notice with the same retry time. A new Host epoch requires
+new evidence because it owns a different input record.
 
-The [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input) checks human
-input since the last visible working frame before the notice, or since the first trusted notice
-when a clear composer came before it. A draft is gated at the frame that shows it instead, so the
-input that wrote it is part of what is sent, and input after that frame still refuses the key.
-Codex takes text typed during a turn as a follow-up, so input
-that a later working frame followed belongs to the turn and does not take over its notice. For an
-initial prompt launched with Codex, the gate uses revision zero and requires a terminal with no
-human input.
+Codex scrolls its own transcript under the wheel and then names Esc as the way back to the end. A
+due notice that a person scrolled away is not on the screen to be read, so one Esc goes in, and the
+end of the transcript decides. A scrolled transcript counts as the notice's only where the notice was
+on the last screen before it, so another conversation that a person reads there is left alone. Esc is
+sent only where it does nothing else, which Codex's hint row tells:
+
+| Hint row                                              | Esc                                                                                                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No mode of the Vim keys, and 48 blank cells in a line | Sent                                                                                                                                                                     |
+| `INSERT` or `REPLACE`                                 | Not sent. It would change the mode to normal and leave the transcript scrolled, and the person would come back to a composer that takes letters for commands             |
+| `NORMAL`                                              | Sent over a draft, which Enter then submits. Not sent over an empty composer, where the prompt could run as commands and Esc puts another hint in the place of the label |
+| No mode, and less room than that                      | Not sent. Codex leaves the label out where it does not fit, so the mode cannot be told                                                                                   |
+
+Without that Esc the notice waits for the person to go back to the end, and ends as `scrolled-away`
+if they do not within its five minutes. A transcript that was scrolled away before the notice came hides it from the start:
+the notice is not armed until a screen shows it, and nothing is recorded.
+
+The person has gone on when Codex works again or something else follows the notice. A click, a turn
+of the wheel, an arrow, Esc, or text typed and deleted again leaves both the notice and an empty
+composer standing, and is no answer to the notice: people look at what stopped, and go.
+
+While nobody has acted, the [Host screen gate](../../terminal-host/docs/runtime-model.md#screen-gated-input)
+takes the prompt and its Enter as one input. It checks human input since the last visible working
+frame before the notice, or since the first trusted notice when a clear composer came before it.
+Codex takes text typed during a turn as a follow-up, so input that a later working frame followed
+belongs to the turn. Once somebody has acted since that floor, the gate would refuse for good: it
+dates input by the revision it landed on, and a screen that stands still keeps its revision. So the
+next inputs name the rows from the notice to the composer instead, as the Host's `region-gated-send`
+takes them, which dates input by time. That gate takes one key or one paste, so the prompt goes in
+alone and its Enter follows on a frame that shows it. A blank follows the prompt either way: at a
+last word that starts with `@` or `$` Codex opens a list, and Enter picks from the list instead of
+sending. Codex drops the blank from what it sends.
+
+| Case                                   | Rule                                                                                                                                                                                                                                      |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Somebody is at the terminal            | The prompt waits for 3 seconds without input. A draft that a person wrote, or a transcript they scrolled, waits for 30, since a pause to think is not the end of either.                                                                  |
+| The prompt was typed, or may have been | It is never typed again. Its Enter waits for as long without input as any draft, counted from the prompt.                                                                                                                                 |
+| Somebody takes the typed prompt out    | They have decided, and the notice is spent.                                                                                                                                                                                               |
+| The notice ended no turn that was seen | It may be an old one that `codex resume` shows, whose time of day reads as today's, so input since the floor spends it and only the screen gate is used. After nothing but the process's birth the floor is zero: any human input at all. |
+| A Host or Worker without the row gate  | Input since the floor spends the notice, as the screen gate says.                                                                                                                                                                         |
+
 Transient refusals that prove zero queued input can retry from a fresh frame every three seconds
-for up to five minutes from the first sample after the deadline, so a machine that slept through
-the deadline still resumes when it wakes. A human takeover or an outcome that may have queued
-input consumes the notice. On Windows, Right ends the Codex paste burst before Enter submits the
-composer. Each notice's arming, the end of its delivery and a screen that keeps it from being used
-are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
+for up to five minutes from the first screen after the deadline that shows the notice or a scrolled
+transcript. The five minutes run on whatever the terminal shows meanwhile, such as Codex's
+transcript view. Only a gap of five minutes without any sample, as on a machine that slept, starts
+them again. A final refusal or an outcome that may have submitted the composer consumes the notice.
+On Windows, Right ends the Codex paste burst before an Enter in the same input submits the composer;
+an Enter that goes in alone comes at least half a second after the Host took the prompt instead.
+Each notice's arming, the end of its delivery and a screen that keeps it from being used are
+recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
+
+### One notice
+
+The Session publishes what it will do about the notice a terminal shows, one row for each
+Presentation, and takes a person's word about that notice alone. The
+[wire contract](../../../schemas/workbench/README.md) lists the phases and reasons, and both Clients
+show one line about them on that terminal.
+
+| Case                                               | What the row says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The switch is on and the notice is armed           | The time it comes due, and the prompt, or that the composer holds a draft, which goes in its place                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| A person is at the terminal once it is due         | That it waits for them, for as long as the sampler does                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The switch is off, or was turned off meanwhile     | The time, as an offer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| A person called it off, or it ended without a send | That, or the reason, with the time while a person can still ask for it: until the notice leaves the screen, so after the deadline an ask acts at once                                                                                                                                                                                                                                                                                                                                                                        |
+| They called it off while keys were on their way    | Where the Host's answer is not known, that it may have been sent                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| No origin came before it, as after a restart       | That it may be an old one, as the reason, or beside the offer with the switch off; asking for it vouches for it. After its time an ask acts at once                                                                                                                                                                                                                                                                                                                                                                          |
+| Its time is none that can be waited for            | With the switch on, that it will not resume and why: no time can be read, once the notice has stood for 3 seconds; it is more than 8 days ahead; its machine's clock skips it or shows it twice; or that machine's time zone is not known. There is nothing to ask for                                                                                                                                                                                                                                                       |
+| It cannot be answered where it is                  | Nothing, once that has lasted 3 seconds, as while a picker is open, Codex is suspended, another conversation is shown, or its Vim keys are in normal mode over an empty composer. When it can be answered again the row is back under the same name, with what became of the resume meanwhile. After a turn elsewhere that outlasted the reset there is none, and after a limit with another time the notice counts as an old one, which waits for a person's word. A transcript scrolled away from the notice keeps the row |
+| A resumed conversation ends with it, long over     | Nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+
+A person's word stands above the switch for its notice and never changes the switch. Their no counts
+for every limit in that terminal that ends at the same reset, until they ask again: also after
+another turn, in another conversation and in a Codex started anew, since a resumed conversation shows
+its old notice again. Two conversations that stand at one limit look alike, so they share one notice:
+what was decided in one holds in the other, and what is due goes into the one on the screen, whose
+line says so. Asking starts
+the wait anew from the screen they see, with the input before it forgiven, since they vouch for the
+notice. Calling off withdraws the wait, and an attempt that has not reached the Host is refused at
+admission. The word is held in memory with the wait: a Session restart forgets both, and the notice
+then has no origin. Whoever may change the Session's layout may decide, as with every other request
+that types into an Agent for a person; a window that only views the terminal shows the line without
+its control.
+
+With the switch off the sampler reads the frames it takes for the Agent's state anyway, asks for no
+other, and types nothing.
 
 ## Program status precedence
 

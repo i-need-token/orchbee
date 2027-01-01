@@ -155,6 +155,10 @@ impl InteractionTarget {
                 super::GlobalChromeAction::Update => HitTarget::UpdateButton,
                 super::GlobalChromeAction::OpenHintPage(hint) => HitTarget::HintPageButton(*hint),
                 super::GlobalChromeAction::CloseHint => HitTarget::HintCloseButton,
+                super::GlobalChromeAction::QuotaResume(_, ask) => {
+                    HitTarget::QuotaResumeButton(*ask)
+                }
+                super::GlobalChromeAction::CloseQuotaResume(_) => HitTarget::QuotaResumeCloseButton,
                 super::GlobalChromeAction::Sessions => HitTarget::SessionsButton,
                 super::GlobalChromeAction::StartSession => HitTarget::SessionStartButton,
                 super::GlobalChromeAction::OpenTabList => HitTarget::TabListButton,

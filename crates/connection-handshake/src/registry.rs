@@ -326,6 +326,11 @@ pub const MACHINE_RELEASE: &str = "machine-release";
 /// `confirmation-decline` Panel Agent actions. A Client without it shows nothing about them.
 pub const AGENT_CONFIRMATION: &str = "agent-confirmation";
 
+/// The `client-server` capability before a Client may read when an Agent goes on by itself after its
+/// usage limit, and call that off or ask for it, with the `quota-resumes` and `quota-resume-choose`
+/// Panel Agent actions. A Client without it shows nothing about them.
+pub const AGENT_QUOTA_RESUME: &str = "agent-quota-resume";
+
 /// The `client-server` capability before a Client may follow, while it shows an Agent's
 /// conversation, the record that Agent keeps of it: the `conversation` Panel Agent read names the
 /// record a Presentation's Agent writes now and the folder its parts sit in, and the File Bar's
@@ -580,6 +585,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_QUOTA_RESUME,
                 AGENT_SCREEN_ROWS,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
@@ -682,6 +688,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_QUOTA_RESUME,
                 AGENT_SCREEN_ROWS,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,

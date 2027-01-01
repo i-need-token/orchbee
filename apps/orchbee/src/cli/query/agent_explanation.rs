@@ -240,6 +240,8 @@ fn terminal_explanation(
         | PanelAgentOutcome::PresentationTitles { .. }
         | PanelAgentOutcome::Confirmations { .. }
         | PanelAgentOutcome::ConfirmationChosen { .. }
+        | PanelAgentOutcome::QuotaResumes { .. }
+        | PanelAgentOutcome::QuotaResumeChosen { .. }
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::Interface { .. }

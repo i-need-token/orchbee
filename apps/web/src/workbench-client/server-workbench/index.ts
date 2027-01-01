@@ -28,6 +28,7 @@ export { actOnServerAgentInterface } from './actOnServerAgentInterface';
 export { askServerAgentLookup } from './askServerAgentLookup';
 export { startServerAgentInTerminal } from './startServerAgentInTerminal';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
+export { ServerQuotaResumes } from './ServerQuotaResumes';
 export { ServerAgentConversations } from './ServerAgentConversations';
 export type { FollowServerAgentRecord } from './ServerAgentConversations';
 export { ServerAgentInterfaces } from './ServerAgentInterfaces';
