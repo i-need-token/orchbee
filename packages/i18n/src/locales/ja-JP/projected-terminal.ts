@@ -23,6 +23,8 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': '一番上までスクロール',
 	'terminal.projected.action.selectAll': 'すべて選択',
 	'terminal.projected.action.takeControl': 'ここに入力',
+	'terminal.projected.action.quotaResumeDecline': 'クォータのリセット後に再開しない',
+	'terminal.projected.action.quotaResumeRequest': 'クォータのリセット後に再開',
 	'terminal.projected.unavailable.disconnected': 'ターミナルは切断されています',
 	'terminal.projected.unavailable.noSelection': '先にテキストを選択してください',
 	'terminal.projected.accessibility.deleted': '削除: {text}',
@@ -86,6 +88,20 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'このターミナルに入力を送信します。それまではカーソル周辺の部分のみ表示されます。残りを読むには上にスクロールしてください。',
 	'terminal.projected.control.viewOnlyReason': 'このターミナルに入力を送信します。',
+	'terminal.projected.quotaResume.accept': '再開する',
+	'terminal.projected.quotaResume.decline': '再開しない',
+	'terminal.projected.quotaResume.dismiss': '閉じる',
+	'terminal.projected.quotaResume.due':
+		'まもなく再開 · {sends, select, prompt {送信内容: {prompt}} other {下書きを送信}}',
+	'terminal.projected.quotaResume.failed': '再開できませんでした',
+	'terminal.projected.quotaResume.held':
+		'入力が終わると再開 · {sends, select, prompt {送信内容: {prompt}} other {下書きを送信}}',
+	'terminal.projected.quotaResume.inUse': '再開しませんでした: ターミナルは使用中でした',
+	'terminal.projected.quotaResume.notChanged': '変更を適用できませんでした。',
+	'terminal.projected.quotaResume.now': '今すぐ再開',
+	'terminal.projected.quotaResume.offered': '{time}に再開しますか?',
+	'terminal.projected.quotaResume.waiting':
+		'{time}に再開 · {sends, select, prompt {送信内容: {prompt}} other {下書きを送信}}',
 	'terminal.projected.failure.control':
 		'完了したかどうかわかりません。確認してから、もう一度お試しください。',
 	'terminal.projected.failure.input': '入力を送信できませんでした。',

@@ -9,6 +9,7 @@ import { zhTWAgentConversationPageMessages } from './agent-conversation-page';
 import { zhTWAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { zhTWNavigationIconMessages } from './navigation-icon';
 import { zhTWReleaseNotesMessages } from './release-notes';
+import { zhTWUsagePageMessages } from './usage-page';
 import { zhTWAgentObservationMessages } from './agent-observation';
 import { zhTWAgentStartMessages } from './agent-start';
 import { zhTWApplicationRoutingMessages } from './application-routing';
@@ -40,6 +41,7 @@ import { zhTWWebPagesMessages } from './web-pages';
 import { zhTWWorkbenchMessages } from './workbench';
 
 export const zhTWMessages = {
+	...zhTWUsagePageMessages,
 	...zhTWReleaseNotesMessages,
 	...zhTWNavigationIconMessages,
 	...zhTWAgentConversationRequestsMessages,

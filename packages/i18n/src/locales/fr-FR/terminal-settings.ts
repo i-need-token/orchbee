@@ -157,6 +157,9 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': 'Ignorer',
 	'terminal.settings.page.back': 'Retour',
 	'terminal.settings.page.configFile.label': 'Plus d’options dans config.toml',
+	'terminal.settings.page.configFile.description':
+		'Exécutez orchbee config default pour voir toutes les options et leurs valeurs par défaut.',
+	'terminal.settings.page.configFile.open': 'Ouvrir',
 	'terminal.settings.page.configFile.copy': 'Copier le chemin',
 	'terminal.settings.page.configFile.copied': 'Copié',
 	'terminal.settings.page.categories.general': 'Général',
@@ -168,6 +171,8 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Notifications',
 	'terminal.settings.page.categories.keyboard': 'Clavier',
 	'terminal.settings.page.categories.agents': 'Agents',
+	'terminal.settings.page.categories.agents.scope':
+		'Ces paramètres ne concernent que cette session, sauf les limites des forfaits.',
 	'terminal.settings.page.categories.machines': 'Machines',
 	'terminal.settings.page.categories.about': 'À propos',
 	'terminal.settings.page.machines.description':
@@ -261,6 +266,33 @@ export const frFRTerminalSettingsMessages = {
 		'Point de départ d’un nouvel arbre de travail lorsque Base est vide, par exemple main ou origin/main. Les dépôts qui ne l’ont pas utilisent HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Utilisez une branche, une étiquette ou un commit valide de 1 024 octets au maximum.',
+	'terminal.settings.page.groups.worktreeRepositories': 'Dépôts',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, arbre de travail, git, repository, dépôt, project, projet, folder, dossier, base, location, emplacement, setup, initialisation, command, commande',
+	'terminal.settings.page.worktrees.repositories.description':
+		'Donnez à un dépôt son propre emplacement, sa base et ses commandes d’initialisation. Ajoutez le dossier de son extraction principale.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'La liste du fichier de paramètres contient une erreur : rien n’en est appliqué. Corrigez-la dans config.toml pour la modifier ici.',
+	'terminal.settings.page.worktrees.repositories.add': 'Ajouter un dépôt',
+	'terminal.settings.page.worktrees.repositories.summary.location': 'Emplacement : {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'Base : {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, one {# commande d’initialisation} other {# commandes d’initialisation}}',
+	'terminal.settings.page.worktrees.repositories.summary.none':
+		'Utilise les valeurs par défaut ci-dessus.',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'Dossier du dépôt',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'Utilisez le chemin complet du dossier, ou commencez par ~.',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'Point de départ d’un nouvel arbre de travail lorsque Base est vide. La création échoue tant que le dépôt ne le contient pas.',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'Commandes d’initialisation',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'Une par ligne, exécutées dans l’ordre, dans un onglet à part, dans chaque nouvel arbre de travail. Uniquement pour du code de confiance, y compris les branches que vous extrayez.',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'Utilisez au maximum 64 commandes et 4 096 octets au total.',
+	'terminal.settings.page.worktrees.repositories.remove.label': 'Retirer de la liste',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'Ne retire que ces paramètres. Le dépôt, ses arbres de travail et leurs fichiers sont conservés.',
 	'terminal.settings.page.updating': 'Mise à jour des paramètres…',
 	'terminal.settings.page.groups.afterRestart': 'Après un redémarrage',
 	'terminal.settings.page.groups.appAppearance': 'Apparence de l’application',
@@ -270,6 +302,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'Texte du terminal',
 	'terminal.settings.page.groups.selectionAndKeys': 'Sélection et touches',
 	'terminal.settings.page.groups.output': 'Sortie',
+	'terminal.settings.page.groups.tabsAndPanels': 'Onglets et panneaux',
 	'terminal.settings.page.groups.launchProfiles': 'Profils de lancement',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'Le shell qu’exécute un nouveau terminal, ainsi que vos propres profils.',
@@ -280,6 +313,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'Aucun élément ne correspond au filtre.',
 	'terminal.settings.page.filter.profiles': 'Filtrer les profils',
 	'terminal.settings.page.filter.agents': 'Filtrer les agents',
+	'terminal.settings.page.filter.worktreeRepositories': 'Filtrer les dépôts',
 	'terminal.settings.page.filter.lightThemes': 'Filtrer les thèmes clairs',
 	'terminal.settings.page.filter.darkThemes': 'Filtrer les thèmes sombres',
 	'terminal.settings.page.themes.neutral': 'Neutres',
@@ -296,6 +330,12 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Langue',
 	'terminal.settings.page.language.aliases':
 		'anglais, chinois, français, langue, paramètres régionaux, locale, English, Chinese, language',
+	'terminal.settings.page.language.description': 'Langue des menus et des messages.',
+	'terminal.settings.page.confirmClose.label': 'Demander avant de fermer',
+	'terminal.settings.page.confirmClose.aliases':
+		'confirmer, confirmation, fermer un onglet, fermer un panneau, confirm, close tab, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'Demande confirmation quand la fermeture d’un onglet ou d’un panneau met fin à quelque chose en cours. Si l’option est désactivée, seuls les modifications non enregistrées et les espaces de travail entiers la demandent encore.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurer les terminaux après un redémarrage',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reprend les conversations des agents pris en charge ; les autres terminaux affichent de nouveau leur sortie récente. Conservé sur cet ordinateur ; peut contenir des secrets.',
@@ -413,6 +453,15 @@ export const frFRTerminalSettingsMessages = {
 		'Saisissez une ligne de texte, sans / ni ! au début. Appuyez sur Enter pour enregistrer.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Saisissez une invite non vide de 1 024 octets UTF-8 au maximum, sans / ni ! au début.',
+	'terminal.settings.page.groups.planLimits': 'Limites des forfaits',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'limites, quota, utilisation, forfait, abonnement, limits, usage, plan, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'Lire ce qu’il reste de vos forfaits',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Pour Claude Code, Codex et Antigravity CLI. Si l’option est désactivée, leurs limites ne sont ni lues, ni demandées, ni affichées.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': 'Vérifier automatiquement',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'Tant qu’un agent est ouvert, ses limites sont revérifiées quand les chiffres datent de 5 minutes et quand une limite est réinitialisée. Cela ne consomme aucun token.',
 	'terminal.settings.page.groups.webPages': 'Pages web',
 	'terminal.settings.page.agentWebPages.label': 'Autoriser les agents à utiliser les pages web',
 	'terminal.settings.page.agentWebPages.description':

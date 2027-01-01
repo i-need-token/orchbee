@@ -63,6 +63,7 @@ export const zhTWKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': '向下分割',
 	'keyboard.shortcuts.actions.splitRight': '向右分割',
 	'keyboard.shortcuts.actions.swapPanelVisible': '以視覺方式交換面板',
+	'keyboard.shortcuts.actions.toggleChildTerminal': '展開或收合子終端機',
 	'keyboard.shortcuts.actions.toggleSidebar': '切換側邊欄',
 	'keyboard.shortcuts.availability.activePanel': '有作用中的終端機面板時',
 	'keyboard.shortcuts.availability.agentPanel':

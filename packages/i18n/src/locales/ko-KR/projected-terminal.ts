@@ -23,6 +23,8 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': '맨 위로 스크롤',
 	'terminal.projected.action.selectAll': '모두 선택',
 	'terminal.projected.action.takeControl': '여기에 입력',
+	'terminal.projected.action.quotaResumeDecline': '할당량 재설정 후 재개 안 함',
+	'terminal.projected.action.quotaResumeRequest': '할당량 재설정 후 재개',
 	'terminal.projected.unavailable.disconnected': '터미널 연결 끊김',
 	'terminal.projected.unavailable.noSelection': '먼저 텍스트를 선택하세요',
 	'terminal.projected.accessibility.deleted': '삭제됨: {text}',
@@ -85,6 +87,20 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'키보드 입력을 이 터미널로 보냅니다. 그전까지는 커서 주변 부분만 표시되며, 나머지를 보려면 위로 스크롤하세요.',
 	'terminal.projected.control.viewOnlyReason': '키보드 입력을 이 터미널로 보냅니다.',
+	'terminal.projected.quotaResume.accept': '재개',
+	'terminal.projected.quotaResume.decline': '재개 안 함',
+	'terminal.projected.quotaResume.dismiss': '닫기',
+	'terminal.projected.quotaResume.due':
+		'지금 재개 중 · {sends, select, prompt {전송: {prompt}} other {초안 전송}}',
+	'terminal.projected.quotaResume.failed': '재개할 수 없습니다',
+	'terminal.projected.quotaResume.held':
+		'입력을 마치면 재개 · {sends, select, prompt {전송: {prompt}} other {초안 전송}}',
+	'terminal.projected.quotaResume.inUse': '재개 안 함: 터미널을 사용 중이었음',
+	'terminal.projected.quotaResume.notChanged': '변경 내용을 적용할 수 없습니다.',
+	'terminal.projected.quotaResume.now': '지금 재개',
+	'terminal.projected.quotaResume.offered': '{time}에 재개할까요?',
+	'terminal.projected.quotaResume.waiting':
+		'{time}에 재개 · {sends, select, prompt {전송: {prompt}} other {초안 전송}}',
 	'terminal.projected.failure.control':
 		'완료되었는지 확실하지 않습니다. 확인한 후 다시 시도하세요.',
 	'terminal.projected.failure.input': '입력을 보낼 수 없습니다.',

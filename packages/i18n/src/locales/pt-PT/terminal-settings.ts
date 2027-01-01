@@ -156,6 +156,9 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': 'Dispensar',
 	'terminal.settings.page.back': 'Voltar',
 	'terminal.settings.page.configFile.label': 'Mais opções em config.toml',
+	'terminal.settings.page.configFile.description':
+		'Execute orchbee config default para ver todas as opções e o valor predefinido de cada uma.',
+	'terminal.settings.page.configFile.open': 'Abrir',
 	'terminal.settings.page.configFile.copy': 'Copiar caminho',
 	'terminal.settings.page.configFile.copied': 'Copiado',
 	'terminal.settings.page.categories.general': 'Geral',
@@ -167,6 +170,8 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Notificações',
 	'terminal.settings.page.categories.keyboard': 'Teclado',
 	'terminal.settings.page.categories.agents': 'Agentes',
+	'terminal.settings.page.categories.agents.scope':
+		'Estas definições aplicam-se apenas a esta sessão, exceto os limites do plano.',
 	'terminal.settings.page.categories.machines': 'Máquinas',
 	'terminal.settings.page.categories.about': 'Acerca de',
 	'terminal.settings.page.machines.description':
@@ -261,6 +266,32 @@ export const ptPTTerminalSettingsMessages = {
 		'Onde começa uma nova árvore de trabalho quando a Base está em branco, como main ou origin/main. Os repositórios sem esta definição usam HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Utilize um ramo, uma etiqueta ou um commit válido com até 1024 bytes.',
+	'terminal.settings.page.groups.worktreeRepositories': 'Repositórios',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, árvore de trabalho, git, repositório, projeto, pasta, base, localização, preparação, configuração, comando, repository, project, folder, location, setup, command',
+	'terminal.settings.page.worktrees.repositories.description':
+		'Dê a um repositório a sua própria localização, base e comandos de preparação. Adicione a pasta do respetivo checkout principal.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'A lista no ficheiro de definições tem um erro, por isso nada dela se aplica. Corrija-a em config.toml para a editar aqui.',
+	'terminal.settings.page.worktrees.repositories.add': 'Adicionar repositório',
+	'terminal.settings.page.worktrees.repositories.summary.location': 'Localização {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'Base {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, one {# comando de preparação} other {# comandos de preparação}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': 'Usa as predefinições acima.',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'Pasta do repositório',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'Utilize o caminho completo da pasta ou comece por ~.',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'Onde começa uma nova árvore de trabalho quando a Base está em branco. A criação falha enquanto o repositório não a tiver.',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'Comandos de preparação',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'Um por linha, executados por ordem num separador próprio em cada nova árvore de trabalho. Apenas para código em que confia, incluindo os ramos de que faz checkout.',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'Utilize no máximo 64 comandos e 4096 bytes no total.',
+	'terminal.settings.page.worktrees.repositories.remove.label': 'Remover da lista',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'Remove apenas estas definições. O repositório, as árvores de trabalho e os respetivos ficheiros mantêm-se.',
 	'terminal.settings.page.updating': 'A atualizar as definições…',
 	'terminal.settings.page.groups.afterRestart': 'Após reiniciar',
 	'terminal.settings.page.groups.appAppearance': 'Aspeto da aplicação',
@@ -270,6 +301,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'Texto do terminal',
 	'terminal.settings.page.groups.selectionAndKeys': 'Seleção e teclas',
 	'terminal.settings.page.groups.output': 'Saída',
+	'terminal.settings.page.groups.tabsAndPanels': 'Separadores e painéis',
 	'terminal.settings.page.groups.launchProfiles': 'Perfis de início',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'A shell que um novo terminal executa, além dos seus próprios perfis.',
@@ -280,6 +312,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'Nada corresponde ao filtro.',
 	'terminal.settings.page.filter.profiles': 'Filtrar perfis',
 	'terminal.settings.page.filter.agents': 'Filtrar agentes',
+	'terminal.settings.page.filter.worktreeRepositories': 'Filtrar repositórios',
 	'terminal.settings.page.filter.lightThemes': 'Filtrar temas claros',
 	'terminal.settings.page.filter.darkThemes': 'Filtrar temas escuros',
 	'terminal.settings.page.themes.neutral': 'Neutros',
@@ -294,6 +327,12 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Idioma',
 	'terminal.settings.page.language.aliases':
 		'English, Chinese, locale, inglês, chinês, português, idioma, língua, região',
+	'terminal.settings.page.language.description': 'Idioma dos menus e das mensagens.',
+	'terminal.settings.page.confirmClose.label': 'Perguntar antes de fechar',
+	'terminal.settings.page.confirmClose.aliases':
+		'confirmar, confirmação, fechar separador, fechar painel, confirm, close tab, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'Pergunta primeiro quando fechar um separador ou painel termina algo em execução. Com a opção desativada, só as alterações não guardadas e os espaços de trabalho inteiros ainda pedem confirmação.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminais após reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Retoma as conversas dos agentes suportados; os outros terminais voltam a mostrar a saída recente. Guardado neste computador; pode incluir segredos.',
@@ -412,6 +451,15 @@ export const ptPTTerminalSettingsMessages = {
 		'Introduza uma linha de texto, sem / ou ! no início. Prima Enter para guardar.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Introduza um prompt não vazio com até 1024 bytes UTF-8, sem / ou ! no início.',
+	'terminal.settings.page.groups.planLimits': 'Limites do plano',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'limites, quota, utilização, consumo, plano, subscrição, limits, usage, plan, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'Ler quanto resta dos seus planos',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Para o Claude Code, o Codex e o Antigravity CLI. Com a opção desativada, os respetivos limites não são lidos, pedidos nem mostrados.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': 'Verificar automaticamente',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'Enquanto um agente está aberto, os limites dele são verificados novamente quando os números têm 5 minutos e quando um limite recomeça. Não gasta tokens.',
 	'terminal.settings.page.groups.webPages': 'Páginas Web',
 	'terminal.settings.page.agentWebPages.label': 'Permitir que os agentes usem páginas Web',
 	'terminal.settings.page.agentWebPages.description':

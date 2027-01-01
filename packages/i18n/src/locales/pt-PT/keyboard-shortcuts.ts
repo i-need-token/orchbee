@@ -65,6 +65,7 @@ export const ptPTKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': 'Dividir para baixo',
 	'keyboard.shortcuts.actions.splitRight': 'Dividir para a direita',
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Trocar painel visualmente',
+	'keyboard.shortcuts.actions.toggleChildTerminal': 'Alternar terminal filho',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Alternar barra lateral',
 	'keyboard.shortcuts.availability.activePanel': 'Quando existe um painel de terminal ativo',
 	'keyboard.shortcuts.availability.agentPanel':

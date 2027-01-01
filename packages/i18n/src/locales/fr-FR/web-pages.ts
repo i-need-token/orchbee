@@ -72,6 +72,7 @@ export const frFRWebPagesMessages = {
 	'webPages.new.failed': 'Impossible d’ouvrir la page web',
 	'webPages.new.title': 'Nouvelle page web',
 	'webPages.openImageInNewTab': 'Ouvrir l’image dans un nouvel onglet',
+	'webPages.openInBrowser': 'Ouvrir dans le navigateur',
 	'webPages.openInSystemBrowser': 'Ouvrir dans le navigateur système',
 	'webPages.openInSystemBrowser.onlyOn': 'Accessible uniquement sur {machine}',
 	'webPages.openLinkInNewTab': 'Ouvrir le lien dans un nouvel onglet',
@@ -124,6 +125,8 @@ export const frFRWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Copier la référence',
 	'webPages.reference.copyFailed': 'Impossible de copier la référence',
 	'webPages.reference.copyOnly': 'Copier la référence uniquement',
+	'webPages.reference.element':
+		'{role}{named, select, true { « {name} »} other {}} sur {page} ({path})',
 	'webPages.reference.notTaken':
 		'{agent} ne peut pas recevoir de texte pour le moment, la référence n’a donc pas été envoyée.',
 	'webPages.reference.send': 'Envoyer la référence',

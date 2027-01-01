@@ -14,6 +14,8 @@ export const jaJPSessionSwitcherMessages = {
 	'session.switcher.delete.running': '{session}を削除できませんでした。先に停止してください。',
 	'session.switcher.delete.submit': '削除',
 	'session.switcher.delete.title': 'セッションを削除しますか？',
+	'session.switcher.delete.what':
+		'このセッションのエージェント設定、保存したマシン、ワークスペースが削除されます。',
 	'session.switcher.deleteRunning': '削除するには先に停止してください',
 	'session.switcher.label.tooLong': '64文字以内で入力してください。',
 	'session.switcher.machine': '{terminals, plural, other {{machine}: #個のターミナル}}',
@@ -21,12 +23,17 @@ export const jaJPSessionSwitcherMessages = {
 		'{terminals, plural, other {{machine}: #個のターミナル、接続できません}}',
 	'session.switcher.moreActions': 'その他の操作',
 	'session.switcher.new': '新しいセッション…',
+	'session.switcher.new.addLabel': '表示名を追加',
+	'session.switcher.new.copyHelp':
+		'エージェント設定と保存したマシンをコピーします。プロジェクト、ワークスペース、ターミナルはコピーしません。',
 	'session.switcher.new.copyOf': '「{session}」のコピー',
 	'session.switcher.new.defaults': '既定の設定',
 	'session.switcher.new.from': '作成元',
 	'session.switcher.new.label': '表示名（省略可能）',
 	'session.switcher.new.labelHelp': 'スイッチャーに表示されます。どの言語でもかまいません。',
 	'session.switcher.new.name': '名前',
+	'session.switcher.new.name.characters':
+		'使用できるのは英字、数字、.、_、-のみです。表示名にはどんな文字も使えます。',
 	'session.switcher.new.name.dot': '先頭と末尾にはドット（.）を使用できません。',
 	'session.switcher.new.name.required': '名前を入力してください。',
 	'session.switcher.new.name.reserved':

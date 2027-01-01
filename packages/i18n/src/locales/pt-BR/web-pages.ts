@@ -71,6 +71,7 @@ export const ptBRWebPagesMessages = {
 	'webPages.new.failed': 'Não foi possível abrir a página web',
 	'webPages.new.title': 'Nova página web',
 	'webPages.openImageInNewTab': 'Abrir imagem em nova aba',
+	'webPages.openInBrowser': 'Abrir no navegador',
 	'webPages.openInSystemBrowser': 'Abrir no navegador do sistema',
 	'webPages.openInSystemBrowser.onlyOn': 'Acessível somente em {machine}',
 	'webPages.openLinkInNewTab': 'Abrir link em nova aba',
@@ -123,6 +124,8 @@ export const ptBRWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Copiar referência',
 	'webPages.reference.copyFailed': 'Não foi possível copiar a referência',
 	'webPages.reference.copyOnly': 'Copiar somente a referência',
+	'webPages.reference.element':
+		'{role}{named, select, true { “{name}”} other {}} em {page} ({path})',
 	'webPages.reference.notTaken':
 		'{agent} não pode receber texto agora, por isso a referência não foi enviada.',
 	'webPages.reference.send': 'Enviar referência',

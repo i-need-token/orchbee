@@ -63,6 +63,7 @@ export const koKRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': '아래로 분할',
 	'keyboard.shortcuts.actions.splitRight': '오른쪽으로 분할',
 	'keyboard.shortcuts.actions.swapPanelVisible': '패널을 시각적으로 선택해 바꾸기',
+	'keyboard.shortcuts.actions.toggleChildTerminal': '하위 터미널 열기/접기',
 	'keyboard.shortcuts.actions.toggleSidebar': '사이드바 전환',
 	'keyboard.shortcuts.availability.activePanel': '활성 터미널 패널이 있을 때',
 	'keyboard.shortcuts.availability.agentPanel':

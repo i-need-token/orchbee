@@ -63,6 +63,7 @@ export const jaJPKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': '下に分割',
 	'keyboard.shortcuts.actions.splitRight': '右に分割',
 	'keyboard.shortcuts.actions.swapPanelVisible': 'パネルを視覚的に選んで入れ替え',
+	'keyboard.shortcuts.actions.toggleChildTerminal': '子ターミナルの開閉',
 	'keyboard.shortcuts.actions.toggleSidebar': 'サイドバーの切り替え',
 	'keyboard.shortcuts.availability.activePanel': 'アクティブなターミナル パネルがあるとき',
 	'keyboard.shortcuts.availability.agentPanel':

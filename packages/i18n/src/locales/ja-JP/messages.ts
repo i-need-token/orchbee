@@ -9,6 +9,7 @@ import { jaJPAgentConversationPageMessages } from './agent-conversation-page';
 import { jaJPAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { jaJPNavigationIconMessages } from './navigation-icon';
 import { jaJPReleaseNotesMessages } from './release-notes';
+import { jaJPUsagePageMessages } from './usage-page';
 import { jaJPAgentObservationMessages } from './agent-observation';
 import { jaJPAgentStartMessages } from './agent-start';
 import { jaJPApplicationRoutingMessages } from './application-routing';
@@ -40,6 +41,7 @@ import { jaJPWebPagesMessages } from './web-pages';
 import { jaJPWorkbenchMessages } from './workbench';
 
 export const jaJPMessages = {
+	...jaJPUsagePageMessages,
 	...jaJPReleaseNotesMessages,
 	...jaJPNavigationIconMessages,
 	...jaJPAgentConversationRequestsMessages,

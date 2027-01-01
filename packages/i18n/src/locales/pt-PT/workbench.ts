@@ -17,6 +17,29 @@ export const ptPTWorkbenchMessages = {
 	'workbench.machines.disconnectedNamed':
 		'A máquina {machine} está desligada. Para a ligar, selecione Ligar na respetiva página em Definições › Máquinas ou execute «orchbee machine connect».',
 	'workbench.machines.changeFailed': 'Não foi possível mudar de máquina.',
+	'workbench.machines.moveAlong':
+		'Mover também {terminals, plural, =0 {} one {# terminal inativo} other {# terminais inativos}}{both, select, true { e } other {}}{pages, plural, =0 {} one {# página Web} other {# páginas Web}}',
+	'workbench.machines.moveAlongUntold':
+		'Mover também os terminais inativos{pages, plural, =0 {} one { e # página Web} other { e # páginas Web}}',
+	'workbench.machines.moveConfirm': 'Mover',
+	'workbench.machines.moveLeft':
+		'{failed, plural, =0 {} other {Não foi possível mover {failedNames}{reason, select, disconnected {; a máquina {machine} está desligada} limit {; esta sessão atingiu o limite de terminais} other {}}.}}{running, plural, =0 {} one {{failed, plural, =0 {} other { }}{runningNames} está agora a executar algo, por isso fica onde está.} other {{failed, plural, =0 {} other { }}{runningNames} estão agora a executar algo, por isso ficam onde estão.}}',
+	'workbench.machines.moveName': '«{name}»{count, plural, =1 {} other { (#)}}',
+	'workbench.machines.moveNamesMore': '{count, plural, one {mais #} other {mais #}}',
+	'workbench.machines.moveNewTerminals': 'Os novos terminais vão abrir lá.',
+	'workbench.machines.movePages':
+		'{count, plural, one {{names} volta a carregar lá.} other {{names} voltam a carregar lá.}}',
+	'workbench.machines.moveReading': 'A verificar que terminais estão inativos…',
+	'workbench.machines.moveRunning':
+		'{count, plural, one {{names} está a executar algo e fica onde está.} other {{names} estão a executar algo e ficam onde estão.}}',
+	'workbench.machines.moveTerminals':
+		'{count, plural, one {{names} volta a iniciar lá, sem a saída até agora.} other {{names} voltam a iniciar lá, sem a saída até agora.}}',
+	'workbench.machines.moveTitle': 'Mover «{workspace}» para {machine}?',
+	'workbench.machines.moveTitleHere': 'Mover «{workspace}» para este computador?',
+	'workbench.machines.moveUnknown':
+		'{count, plural, one {Não foi possível saber se {names} está inativo, por isso fica onde está.} other {Não foi possível saber se {names} estão inativos, por isso ficam onde estão.}}',
+	'workbench.machines.moveUntold':
+		'Os terminais que estejam a executar algo ficam onde estão; os restantes voltam a iniciar lá, sem a saída até agora.',
 	'workbench.machines.restart': 'Reiniciar',
 	'workbench.machines.restartStops':
 		'O programa {program} será terminado. Os ficheiros não são movidos.',
@@ -88,6 +111,11 @@ export const ptPTWorkbenchMessages = {
 	'workbench.rail.allWorkspaces': 'Todos os espaços de trabalho',
 	'workbench.rail.recents': 'Espaços de trabalho fora de projetos',
 	'workbench.rail.scopeState': '{scope}, {state}',
+	'workbench.rail.more': 'Definições e mais',
+	'workbench.rail.more.inBrowser': '{name}, abre no browser do sistema',
+	'workbench.rail.more.shortcuts': 'Atalhos de teclado',
+	'workbench.rail.more.whatsNew': 'Novidades',
+	'workbench.rail.more.x': 'X (Twitter)',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Navegação do Workbench',
 	'workbench.sidebar.actions.hide': 'Ocultar a barra lateral',
@@ -97,6 +125,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.sidebar.items.search': 'Pesquisar',
 	'workbench.sidebar.items.settings': 'Definições',
 	'workbench.settings.actions.openSetting': 'Abrir definição',
+	'workbench.settings.actions.openFile': 'Abrir ficheiro de definições',
 	'workbench.sidebar.items.shortcuts': 'Atalhos',
 	'workbench.sidebar.items.update': 'Atualizar',
 	'workbench.sidebar.items.updateTooltip':
@@ -108,8 +137,11 @@ export const ptPTWorkbenchMessages = {
 	'workbench.update.downloading': 'A transferir o Orchbee {version}…',
 	'workbench.update.downloadingProgress':
 		'A transferir o Orchbee {version}… {progress, number, percent}',
+	'workbench.update.keepsRunning': 'Os terminais e os agentes continuam em execução.',
 	'workbench.update.name': 'Atualizar para o Orchbee {version}',
 	'workbench.update.newVersionAt': '{place}, nova versão disponível',
+	'workbench.update.notice.session': 'A sessão precisa de ser atualizada',
+	'workbench.update.notice.title': 'Nova versão disponível',
 	'workbench.update.stopped.backgroundPrograms':
 		'A aguardar que termine um comando configurado ou uma tarefa de plug-in.',
 	'workbench.update.stopped.busy': 'A aguardar que termine outra atualização da sessão.',
@@ -396,6 +428,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.panels.actions.showMainTerminal': 'Mostrar o terminal principal',
 	'workbench.panels.actions.selectNextChildTerminal': 'Selecionar o terminal filho seguinte',
 	'workbench.panels.actions.selectPreviousChildTerminal': 'Selecionar o terminal filho anterior',
+	'workbench.panels.actions.toggleChildTerminal': 'Alternar terminal filho',
 	'workbench.panels.actions.focus': 'Focar painel',
 	'workbench.panels.actions.focusDown': 'Focar o painel abaixo',
 	'workbench.panels.actions.focusLeft': 'Focar o painel à esquerda',
@@ -631,6 +664,8 @@ export const ptPTWorkbenchMessages = {
 		'Não é certo que tenha terminado. Verifique e tente novamente.',
 	'workbench.worktrees.createFailed': 'Não foi possível criar a árvore de trabalho.',
 	'workbench.worktrees.openFailed': 'Não foi possível abrir a árvore de trabalho.',
+	'workbench.worktrees.createRefused': 'Não foi possível criar a árvore de trabalho. Git: {reason}',
+	'workbench.worktrees.openRefused': 'Não foi possível abrir a árvore de trabalho. Git: {reason}',
 	'workbench.worktrees.failure.checkoutInUse':
 		'Outro espaço de trabalho usa este checkout. Feche primeiro esse espaço de trabalho.',
 	'workbench.worktrees.failure.checkoutNotFound':
@@ -792,6 +827,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.floating.moveOut': 'Tirar da janela flutuante',
 	'workbench.floating.dock.back': 'Ancorar de volta no lugar',
 	'workbench.floating.dock.right': 'Ancorar à direita',
+	'workbench.floating.dock.tabStrip': 'Ancorar na barra de separadores',
 	'workbench.floating.dock.layout': 'Ancorar janela flutuante',
 	'workbench.floating.newTerminal': 'Novo terminal na janela flutuante',
 	'workbench.workspaces.agents.actions.foldSubAgents':
@@ -807,9 +843,44 @@ export const ptPTWorkbenchMessages = {
 	'workbench.sidebar.card.branch': 'Ramo',
 	'workbench.sidebar.card.folder': 'Pasta',
 	'workbench.sidebar.card.machine': 'Máquina',
+	'workbench.sidebar.card.services': 'Serviços',
 	'workbench.sidebar.card.subAgents': 'Subagentes',
 	'workbench.sidebar.card.workspaces': 'Espaços de trabalho',
+	'workbench.limits.all': '{count, plural, one {Limites de # conta} other {Limites de # contas}}',
+	'workbench.limits.asking': 'A perguntar ao {agent}…',
+	'workbench.limits.asOf': 'dados de {when}',
+	'workbench.limits.failed': 'O {agent} não respondeu. Tente novamente mais tarde.',
+	'workbench.limits.hide': 'Ocultar na barra estreita',
+	'workbench.limits.seeAll': 'Todas as {count, number} contas',
+	'workbench.limits.noPlan': 'Esta conta não tem um plano com limites.',
+	'workbench.limits.openUsage': 'Utilização',
+	'workbench.limits.outdated':
+		'Este {agent} é demasiado antigo para indicar os limites. Atualize-o primeiro.',
+	'workbench.limits.pace': 'A este ritmo, esgota-se {when}',
+	'workbench.limits.pastTime': 'Além da linha, pode esgotar cedo',
+	'workbench.limits.refresh': 'Atualizar (o {agent} pergunta uma vez, sem gastar tokens)',
+	'workbench.limits.resets': 'reposição {when}',
+	'workbench.limits.ringHalf':
+		'{half, select, left {Metade esquerda do anel} other {Metade direita do anel}}',
+	'workbench.limits.scarce': 'Quase esgotado',
+	'workbench.limits.share': '{share} usado',
+	'workbench.limits.shareAhead': '{share} usado, pode esgotar cedo',
+	'workbench.limits.shareEstimated':
+		'Cerca de {share} usado, estimado pela última vez que se esgotou',
+	'workbench.limits.shareScarce': '{share} usado, quase esgotado',
+	'workbench.limits.show': 'Mostrar na barra estreita',
+	'workbench.limits.signedOut': 'O {agent} não tem agora a sessão iniciada nesta conta.',
+	'workbench.limits.time': 'Tempo decorrido',
+	'workbench.limits.timeGone': '{share} do tempo decorrido',
+	'workbench.limits.tooSoon': 'Atualizado há instantes. Pode voltar a atualizar às {time}.',
+	'workbench.limits.untold': 'Ainda desconhecidos. Atualize para os ver.',
+	'workbench.limits.untoldAll': 'Limites ainda desconhecidos',
+	'workbench.limits.untoldHint': 'Atualize para os ver. Não gasta tokens.',
+	'workbench.limits.justUpdated': 'atualizado agora mesmo',
+	'workbench.limits.updated': 'atualizado {when}',
+	'workbench.limits.used': '{window}: {share} usado',
 	'workbench.sidebar.rowEnd.agent': 'Tipo de agente',
+	'workbench.sidebar.rowEnd.agentMachine': 'Máquina do agente',
 	'workbench.sidebar.rowEnd.hideAgent': 'Ocultar o tipo de agente na lista',
 	'workbench.sidebar.rowEnd.hideMachine': 'Ocultar a máquina na lista',
 	'workbench.sidebar.rowEnd.hideTime': 'Ocultar o tempo na lista',
@@ -818,6 +889,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.sidebar.rowEnd.showMachine': 'Mostrar a máquina na lista',
 	'workbench.sidebar.rowEnd.showTime': 'Mostrar o tempo na lista',
 	'workbench.sidebar.rowEnd.time': 'Tempo',
+	'workbench.sidebar.rowEnd.workspaceMachine': 'Máquina do espaço de trabalho',
 	'workbench.panels.agentView.label': 'Mostrar conversa ou terminal',
 	'workbench.panels.agentView.conversation': 'Conversa',
 	'workbench.panels.agentView.terminal': 'Terminal',

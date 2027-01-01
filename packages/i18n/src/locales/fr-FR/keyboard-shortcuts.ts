@@ -67,6 +67,7 @@ export const frFRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': 'Diviser vers le bas',
 	'keyboard.shortcuts.actions.splitRight': 'Diviser vers la droite',
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Échanger visuellement le panneau',
+	'keyboard.shortcuts.actions.toggleChildTerminal': 'Afficher/masquer le terminal enfant',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Afficher/masquer la barre latérale',
 	'keyboard.shortcuts.availability.activePanel':
 		'Lorsqu’un panneau de terminal actif est disponible',

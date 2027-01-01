@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const deDEReleaseNotesMessages = {
+	'releaseNotes.about.description': 'Was diese Version Neues bringt, verbessert und behebt.',
 	'releaseNotes.about.open': 'Ansehen',
 	'releaseNotes.close': 'Schließen',
 	'releaseNotes.kind.fixed': 'Behoben',

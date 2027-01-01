@@ -154,6 +154,9 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': '해제',
 	'terminal.settings.page.back': '뒤로',
 	'terminal.settings.page.configFile.label': 'config.toml의 추가 옵션',
+	'terminal.settings.page.configFile.description':
+		'orchbee config default를 실행하면 모든 옵션과 기본값을 볼 수 있습니다.',
+	'terminal.settings.page.configFile.open': '열기',
 	'terminal.settings.page.configFile.copy': '경로 복사',
 	'terminal.settings.page.configFile.copied': '복사됨',
 	'terminal.settings.page.categories.general': '일반',
@@ -165,6 +168,8 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': '알림',
 	'terminal.settings.page.categories.keyboard': '키보드',
 	'terminal.settings.page.categories.agents': '에이전트',
+	'terminal.settings.page.categories.agents.scope':
+		'요금제 한도를 제외한 설정은 이 세션에만 적용됩니다.',
 	'terminal.settings.page.categories.machines': '머신',
 	'terminal.settings.page.categories.about': '정보',
 	'terminal.settings.page.machines.description': '작업 영역을 실행하는 다른 컴퓨터입니다.',
@@ -255,6 +260,32 @@ export const koKRTerminalSettingsMessages = {
 		'기준을 비워 둘 때 새 작업 트리가 시작되는 지점입니다(예: main 또는 origin/main). 이 지점이 없는 리포지토리는 HEAD를 사용합니다.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'최대 1024바이트의 유효한 분기, 태그 또는 커밋을 사용하세요.',
+	'terminal.settings.page.groups.worktreeRepositories': '리포지토리',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, 작업 트리, 리포지토리, 저장소, 프로젝트, 폴더, 기준, 위치, 초기 설정, 명령',
+	'terminal.settings.page.worktrees.repositories.description':
+		'리포지토리마다 위치, 기준, 초기 설정 명령을 따로 지정합니다. 리포지토리의 기본 체크아웃 폴더를 추가하세요.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'설정 파일의 목록에 오류가 있어 전혀 적용되지 않습니다. 여기에서 편집하려면 config.toml에서 수정하세요.',
+	'terminal.settings.page.worktrees.repositories.add': '리포지토리 추가',
+	'terminal.settings.page.worktrees.repositories.summary.location': '위치 {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': '기준 {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, other {초기 설정 명령 #개}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': '위의 기본값을 사용합니다.',
+	'terminal.settings.page.worktrees.repositories.folder.label': '리포지토리 폴더',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'폴더의 전체 경로를 입력하거나 ~로 시작하세요.',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'기준을 비워 둘 때 새 작업 트리가 시작되는 지점입니다. 리포지토리에 이 지점이 없으면 만들 수 없습니다.',
+	'terminal.settings.page.worktrees.repositories.commands.label': '초기 설정 명령',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'한 줄에 하나씩 입력하며, 새 작업 트리마다 전용 탭에서 순서대로 실행됩니다. 체크아웃하는 분기를 포함해 신뢰하는 코드에만 사용하세요.',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'명령은 최대 64개, 모두 합해 4096바이트까지 사용하세요.',
+	'terminal.settings.page.worktrees.repositories.remove.label': '목록에서 제거',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'이 설정만 제거합니다. 리포지토리, 작업 트리, 그 안의 파일은 그대로 남습니다.',
 	'terminal.settings.page.updating': '설정을 업데이트하는 중…',
 	'terminal.settings.page.groups.afterRestart': '다시 시작한 후',
 	'terminal.settings.page.groups.appAppearance': '앱 모양',
@@ -264,6 +295,7 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': '터미널 텍스트',
 	'terminal.settings.page.groups.selectionAndKeys': '선택 및 키',
 	'terminal.settings.page.groups.output': '출력',
+	'terminal.settings.page.groups.tabsAndPanels': '탭 및 패널',
 	'terminal.settings.page.groups.launchProfiles': '시작 프로필',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'새 터미널에서 실행할 셸과 사용자 프로필입니다.',
@@ -274,6 +306,7 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': '필터와 일치하는 항목이 없습니다.',
 	'terminal.settings.page.filter.profiles': '프로필 필터링',
 	'terminal.settings.page.filter.agents': '에이전트 필터링',
+	'terminal.settings.page.filter.worktreeRepositories': '리포지토리 필터링',
 	'terminal.settings.page.filter.lightThemes': '밝은 테마 필터링',
 	'terminal.settings.page.filter.darkThemes': '어두운 테마 필터링',
 	'terminal.settings.page.themes.neutral': '무채색',
@@ -288,6 +321,12 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': '언어',
 	'terminal.settings.page.language.aliases':
 		'English, Chinese, 영어, 중국어, 한국어, 표시 언어, 로캘',
+	'terminal.settings.page.language.description': '메뉴와 메시지에 사용하는 언어입니다.',
+	'terminal.settings.page.confirmClose.label': '닫기 전에 확인',
+	'terminal.settings.page.confirmClose.aliases':
+		'confirm, confirmation, close tab, close panel, 확인, 닫기, 탭 닫기, 패널 닫기',
+	'terminal.settings.page.confirmClose.description':
+		'탭이나 패널을 닫으면 실행 중인 작업이 종료되는 경우 먼저 확인합니다. 끄면 저장하지 않은 변경 내용과 작업 영역 전체를 닫을 때만 확인합니다.',
 	'terminal.settings.page.restoreTerminals.label': '다시 시작 후 터미널 복원',
 	'terminal.settings.page.restoreTerminals.description':
 		'지원되는 에이전트 대화를 이어서 진행하고, 다른 터미널은 최근 출력을 다시 표시합니다. 이 컴퓨터에 보관되며 비밀 정보가 포함될 수 있습니다.',
@@ -397,6 +436,15 @@ export const koKRTerminalSettingsMessages = {
 		'/ 또는 !로 시작하지 않는 텍스트를 한 줄 입력하세요. Enter 키를 누르면 저장됩니다.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'/ 또는 !로 시작하지 않는, 비어 있지 않은 최대 1,024 UTF-8바이트의 프롬프트를 입력하세요.',
+	'terminal.settings.page.groups.planLimits': '요금제 한도',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'limits, quota, usage, plan, subscription, token, 한도, 할당량, 사용량, 요금제, 구독',
+	'terminal.settings.page.agentPlanLimits.label': '요금제의 남은 한도 읽기',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Claude Code, Codex, Antigravity CLI에 적용됩니다. 끄면 해당 한도를 읽거나 조회하거나 표시하지 않습니다.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': '자동으로 확인',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'에이전트가 열려 있는 동안 수치가 5분 이상 지났거나 한도가 초기화되면 다시 확인합니다. 토큰은 사용하지 않습니다.',
 	'terminal.settings.page.groups.webPages': '웹 페이지',
 	'terminal.settings.page.agentWebPages.label': '에이전트의 웹 페이지 사용 허용',
 	'terminal.settings.page.agentWebPages.description':

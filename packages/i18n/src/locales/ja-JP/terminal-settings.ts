@@ -157,6 +157,9 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': '閉じる',
 	'terminal.settings.page.back': '戻る',
 	'terminal.settings.page.configFile.label': 'その他のオプションはconfig.tomlにあります',
+	'terminal.settings.page.configFile.description':
+		'orchbee config defaultを実行すると、すべてのオプションと既定値を確認できます。',
+	'terminal.settings.page.configFile.open': '開く',
 	'terminal.settings.page.configFile.copy': 'パスのコピー',
 	'terminal.settings.page.configFile.copied': 'コピーしました',
 	'terminal.settings.page.categories.general': '全般',
@@ -168,6 +171,8 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': 'キーボード',
 	'terminal.settings.page.categories.agents': 'エージェント',
+	'terminal.settings.page.categories.agents.scope':
+		'これらの設定は、プランの利用上限を除き、このセッションにのみ適用されます。',
 	'terminal.settings.page.categories.machines': 'マシン',
 	'terminal.settings.page.categories.about': 'バージョン情報',
 	'terminal.settings.page.machines.description': 'ワークスペースを実行するほかのコンピューター。',
@@ -259,6 +264,32 @@ export const jaJPTerminalSettingsMessages = {
 		'「ベース」が空欄のときに新しいワークツリーを開始する位置です（mainやorigin/mainなど）。これがないリポジトリではHEADを使用します。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'1024バイト以内の有効なブランチ、タグ、またはコミットを使用してください。',
+	'terminal.settings.page.groups.worktreeRepositories': 'リポジトリ',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, repository, ワークツリー, リポジトリ, プロジェクト, フォルダー, ベース, 開始点, 場所, セットアップ, 初期化, コマンド',
+	'terminal.settings.page.worktrees.repositories.description':
+		'リポジトリごとに場所、ベース、セットアップ コマンドを指定できます。そのメイン チェックアウトのフォルダーを追加してください。',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'設定ファイルの一覧に誤りがあるため、どれも適用されていません。ここで編集するには、config.tomlで修正してください。',
+	'terminal.settings.page.worktrees.repositories.add': 'リポジトリを追加',
+	'terminal.settings.page.worktrees.repositories.summary.location': '場所: {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'ベース: {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, other {セットアップ コマンド#件}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': '上の既定値を使用します。',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'リポジトリのフォルダー',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'フォルダーの完全なパスを入力するか、~で始めてください。',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'「ベース」が空欄のときに新しいワークツリーを開始する位置です。リポジトリにこれがないと、作成は失敗します。',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'セットアップ コマンド',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'1行に1つ入力します。新しいワークツリーごとに、専用のタブで順に実行されます。チェックアウトするブランチも含め、信頼できるコードにのみ使用してください。',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'コマンドは64個まで、合計4096バイト以内にしてください。',
+	'terminal.settings.page.worktrees.repositories.remove.label': '一覧から除外',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'この設定だけを除外します。リポジトリ、ワークツリー、その中のファイルは残ります。',
 	'terminal.settings.page.updating': '設定を更新しています…',
 	'terminal.settings.page.groups.afterRestart': '再起動後',
 	'terminal.settings.page.groups.appAppearance': 'アプリの外観',
@@ -268,6 +299,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'ターミナルのテキスト',
 	'terminal.settings.page.groups.selectionAndKeys': '選択とキー',
 	'terminal.settings.page.groups.output': '出力',
+	'terminal.settings.page.groups.tabsAndPanels': 'タブとパネル',
 	'terminal.settings.page.groups.launchProfiles': '起動プロファイル',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'新しいターミナルで実行するシェルと、独自のプロファイル。',
@@ -278,6 +310,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'フィルターに一致する項目はありません。',
 	'terminal.settings.page.filter.profiles': 'プロファイルのフィルター',
 	'terminal.settings.page.filter.agents': 'エージェントのフィルター',
+	'terminal.settings.page.filter.worktreeRepositories': 'リポジトリのフィルター',
 	'terminal.settings.page.filter.lightThemes': 'ライト テーマのフィルター',
 	'terminal.settings.page.filter.darkThemes': 'ダーク テーマのフィルター',
 	'terminal.settings.page.themes.neutral': 'ニュートラル',
@@ -292,6 +325,12 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': '言語',
 	'terminal.settings.page.language.aliases':
 		'英語, 中国語, 日本語, 表示言語, English, language, locale',
+	'terminal.settings.page.language.description': 'メニューとメッセージに使用する言語です。',
+	'terminal.settings.page.confirmClose.label': '閉じる前に確認',
+	'terminal.settings.page.confirmClose.aliases':
+		'確認, タブを閉じる, パネルを閉じる, confirm, confirmation, close tab, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'タブやパネルを閉じると実行中のものが終了する場合に、先に確認します。オフにすると、未保存の変更がある場合とワークスペース全体を閉じる場合にのみ確認します。',
 	'terminal.settings.page.restoreTerminals.label': '再起動後にターミナルを復元',
 	'terminal.settings.page.restoreTerminals.description':
 		'サポートされているエージェントの会話を再開し、ほかのターミナルには最近の出力を再表示します。このコンピューターに保存され、シークレットが含まれる場合があります。',
@@ -407,6 +446,15 @@ export const jaJPTerminalSettingsMessages = {
 		'先頭が / または ! でない1行のテキストを入力してください。Enterキーを押すと保存されます。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'先頭が / または ! でない、1,024 UTF-8バイト以内の空でないプロンプトを入力してください。',
+	'terminal.settings.page.groups.planLimits': 'プランの利用上限',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'利用上限, 上限, クォータ, 使用量, プラン, サブスクリプション, limits, quota, usage, plan, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'プランの残り利用枠を読み取る',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Claude Code、Codex、Antigravity CLIが対象です。オフにすると、利用上限の読み取り、問い合わせ、表示を行いません。',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': '自動的に確認',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'エージェントを開いている間、数値が5分以上古くなったときと、利用上限がリセットされるときに、もう一度確認します。トークンは消費しません。',
 	'terminal.settings.page.groups.webPages': 'Webページ',
 	'terminal.settings.page.agentWebPages.label': 'エージェントによるWebページの使用を許可する',
 	'terminal.settings.page.agentWebPages.description':

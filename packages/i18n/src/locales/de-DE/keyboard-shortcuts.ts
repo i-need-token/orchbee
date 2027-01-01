@@ -64,6 +64,7 @@ export const deDEKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': 'Nach unten teilen',
 	'keyboard.shortcuts.actions.splitRight': 'Nach rechts teilen',
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Panel visuell tauschen',
+	'keyboard.shortcuts.actions.toggleChildTerminal': 'Unterterminal ein-/ausblenden',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Seitenleiste umschalten',
 	'keyboard.shortcuts.availability.activePanel': 'Wenn ein aktives Terminal-Panel verfügbar ist',
 	'keyboard.shortcuts.availability.agentPanel':

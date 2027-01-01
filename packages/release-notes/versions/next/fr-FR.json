@@ -1,4 +1,108 @@
 {
+	"usage-page": {
+		"title": "Utilisation : les tokens de tous vos agents sur une page",
+		"text": "Voyez combien de tokens vos agents ont utilisés, en traits fins, en barres ou en courbe, par agent, modèle ou machine, sur toute période d’une heure à un an, sur toutes vos machines ou sur une seule. **Partager** en fait une image qui ne nomme aucun dossier ni aucun compte."
+	},
+	"plan-limits": {
+		"title": "Les limites de vos forfaits d’un coup d’œil",
+		"text": "Chaque compte a un anneau dans la barre étroite : à gauche sa limite de 5 heures, à droite l’hebdomadaire. Il passe à l’orange si elle risque de s’épuiser avant la réinitialisation, au rouge quand il reste peu. Survolez-le pour en savoir plus, appuyez pour voir tous les comptes de vos machines, faites-le glisser pour changer l’ordre. Les comptes aux limites inconnues partagent un anneau vide : **Actualiser**, là ou sur la page Utilisation, va les chercher. Les chiffres viennent de Claude Code, Codex et Antigravity CLI ; un agent ouvert les revérifie après 5 minutes, sans consommer de tokens."
+	},
+	"machine-conversations": {
+		"title": "Les conversations sur vos autres machines",
+		"text": "Antigravity CLI s’ouvre désormais aussi sous forme de conversation sur une autre machine, avec les modèles, les commandes et les conversations précédentes de cette machine."
+	},
+	"workspace-moves": {
+		"title": "Emmenez un espace de travail sur une autre machine",
+		"text": "Quand vous choisissez une autre machine pour un espace de travail, ses terminaux inactifs et ses pages web peuvent suivre. Ce qui est encore en cours d’exécution reste sur place."
+	},
+	"html-pages": {
+		"title": "Ouvrez un fichier HTML comme une page",
+		"text": "**Ouvrir dans le navigateur** affiche un fichier HTML de cet ordinateur dans le navigateur d’Orchbee, scripts et cadres compris. La barre d’adresse accepte `file:///` et le chemin d’un fichier."
+	},
+	"child-terminal-key": {
+		"title": "Une touche pour les terminaux enfants",
+		"text": "`Ctrl+Backquote`, la touche à gauche du 1, ouvre et réduit les terminaux enfants d’un panneau."
+	},
+	"views-stay": {
+		"title": "Fichiers, modifications et graphe Git restent comme vous les avez laissés",
+		"text": "Changer d’espace de travail ne les vide plus : les éléments repliés, la sélection et le défilement sont là aussitôt."
+	},
+	"clearer-updates": {
+		"title": "Des mises à jour plus faciles à remarquer",
+		"text": "Une nouvelle version s’annonce en toutes lettres en bas de la barre latérale. Survolez l’annonce pour lire tout ce qu’elle change ; les Paramètres listent les changements de la version que vous utilisez."
+	},
+	"gear-menu": {
+		"title": "La roue dentée ouvre un menu",
+		"text": "La roue dentée en bas de la barre étroite ouvre désormais un menu : Utilisation, Ports et processus, Orchbee sur GitHub et X, Quoi de neuf, Raccourcis clavier et Paramètres. La barre est ainsi réservée à vos projets. Le raccourci des Paramètres les ouvre toujours directement."
+	},
+	"workspace-services": {
+		"title": "Ouvrez les services d’un espace de travail depuis sa carte",
+		"text": "Laissez le pointeur sur un espace de travail dans la barre latérale : sa carte liste désormais aussi les services qui s’y exécutent, comme localhost:5173. Un appui mène à cet espace de travail et ouvre la page."
+	},
+	"settings-file-editor": {
+		"title": "Le fichier de paramètres s’ouvre dans Orchbee",
+		"text": "`config.toml` s’ouvre dans l’éditeur d’Orchbee, à la ligne de l’erreur s’il y en a une."
+	},
+	"one-settings": {
+		"title": "Les mêmes paramètres pour toutes les sessions",
+		"text": "Le thème, la police, les raccourcis et la langue sont désormais les mêmes dans toutes les sessions d’un ordinateur, tels que votre session `default` les avait. Seuls les paramètres des agents et le dossier où s’ouvrent les nouveaux terminaux restent propres à chaque session."
+	},
+	"ask-before-closing": {
+		"title": "Fermez onglets et panneaux sans confirmation",
+		"text": "Désactivez **Demander avant de fermer** dans Paramètres › Terminal, et ils se ferment aussitôt, quoi qu’ils exécutent. La confirmation reste demandée pour les fichiers et les pages web aux modifications non enregistrées."
+	},
+	"repository-worktrees": {
+		"title": "Des paramètres d’arbres de travail propres à un dépôt",
+		"text": "Paramètres › Arbres de travail permet de donner à un dépôt son propre emplacement, sa base et ses commandes d’initialisation."
+	},
+	"session-name": {
+		"title": "Un seul nom pour une nouvelle session",
+		"text": "Le formulaire ne demande un nom d’affichage que si vous en voulez un."
+	},
+	"workspace-machine": {
+		"title": "Voyez sur quelle machine est un espace de travail",
+		"text": "Un espace de travail sur une autre machine l’indique désormais sur sa ligne. L’œil de sa carte de survol permet de masquer cette mention."
+	},
+	"terminal-agent-card": {
+		"title": "Des titres d’agents plus longs dans l’interface en terminal",
+		"text": "Dans la barre latérale, la ligne d’un agent est désormais tout entière consacrée au titre. Laissez le pointeur dessus pour voir une carte avec le titre complet, l’état et le produit. Les icônes d’œil de cette carte ajoutent à chaque ligne la durée, ou un nom court comme `claude` ou `agy`."
+	},
+	"new-tab-agents": {
+		"title": "Les agents directement dans le menu Nouvel onglet",
+		"text": "Jusqu’à cinq agents installés, le menu les affiche tous directement : vous en lancez un sans ouvrir de sous-menu."
+	},
+	"codex-resume-line": {
+		"title": "Voyez quand un Codex arrêté reprend",
+		"text": "À sa limite d’utilisation, une ligne sur son terminal indique quand Codex reprend de lui-même et ce qui est alors envoyé, avec un bouton pour l’en empêcher. Si **Reprendre après la réinitialisation du quota** est désactivé, la ligne propose la reprise pour cette seule limite."
+	},
+	"picked-element": {
+		"title": "Un élément choisi dans une page web se lit en clair",
+		"text": "Choisissez un élément d’une page pour votre agent : le message le désigne par son texte et sa page, comme `button “Pay €338” on localhost:5173/checkout`. La marque couvre désormais l’élément entier."
+	},
+	"line-counts": {
+		"title": "Les lignes ajoutées et retirées par chaque modification",
+		"text": "Le contrôle de code source les affiche à côté de chaque fichier modifié, comme `+12 −3`."
+	},
+	"file-titles": {
+		"title": "La barre de titre d’un fichier indique où il se trouve",
+		"text": "Elle affiche le dossier avant le nom, et ses menus copient le chemin complet ou relatif."
+	},
+	"floating-dock": {
+		"title": "De la fenêtre flottante à la barre d’onglets",
+		"text": "Un bouton dans sa barre de titre y ancre tous ses onglets d’un coup."
+	},
+	"notification-names": {
+		"title": "Les notifications disent de quel agent il s’agit",
+		"text": "Après l’espace de travail vient le nom que vous avez donné à l’onglet, au panneau ou au terminal enfant, ou à défaut la branche ou le numéro de l’onglet, au lieu d’un repère comme Panneau 1."
+	},
+	"busy-agents": {
+		"title": "Les agents au travail pèsent moins sur la fenêtre",
+		"text": "Afficher un agent qui écrit sans arrêt prend moins de temps processeur."
+	},
+	"agents-come-back": {
+		"title": "Plus d’agents reprennent leurs conversations",
+		"text": "Après un redémarrage, OpenCode 1.x, Kilo, MiniMax Code et GitHub Copilot installé depuis npm le font aussi, et Pi et Kimi désormais également sur macOS et Linux."
+	},
 	"dated-versions": {
 		"title": "Version 1, numérotée par date",
 		"text": "Après le 1, le numéro indique quand la version a été créée : année, mois et jour, puis l’heure en UTC. La version précédente est la 0.1.0-beta.38."
@@ -6,6 +110,78 @@
 	"fresh-windows": {
 		"title": "Démarre sur un Windows tout neuf",
 		"text": "Orchbee n’a plus besoin de l’environnement d’exécution Visual C++ de Microsoft. Quand il manquait, le programme d’installation restait bloqué ou `orchbee` s’arrêtait aussitôt avec une erreur."
+	},
+	"new-project-menu": {
+		"text": "**Nouveau projet** fonctionne de nouveau dans le menu de la barre latérale, où il n’affichait qu’une erreur."
+	},
+	"terminal-place": {
+		"text": "Un terminal dans lequel vous êtes remonté garde votre position quand vous passez à un autre onglet puis revenez."
+	},
+	"large-pictures": {
+		"text": "Remonter au-delà de grandes images dans un terminal ne renvoie plus à la fin."
+	},
+	"omp-pictures": {
+		"text": "Les graphiques que dessine omp s’affichent en images, et non plus en rangées de carrés."
+	},
+	"omp-titles": {
+		"text": "Un terminal qui exécute omp ou Pi porte le nom de sa session, sans le symbole ni l’indicateur animé du programme."
+	},
+	"diff-colors": {
+		"text": "Dans les différences, les lignes ajoutées et supprimées se distinguent nettement, quel que soit le thème."
+	},
+	"folder-images": {
+		"text": "Les touches fléchées gauche et droite parcourent toutes les images d’un dossier au lieu de s’arrêter après une seule."
+	},
+	"markdown-beside": {
+		"text": "Ouvrir l’aperçu sur le côté place l’aperçu Markdown à côté de son texte, et non plus dans un autre onglet."
+	},
+	"covered-file": {
+		"text": "Un fichier que vous ouvrez s’affiche même si un autre panneau agrandi le recouvrait."
+	},
+	"sankey-names": {
+		"text": "Les diagrammes de Sankey aux noms chinois, japonais, coréens ou accentués s’affichent désormais."
+	},
+	"installed-agents": {
+		"text": "Un agent installé pendant qu’Orchbee est ouvert apparaît dans tous les menus qui lancent des agents."
+	},
+	"worktree-reasons": {
+		"text": "Quand Git refuse de créer un arbre de travail, Orchbee dit pourquoi. L’interface en terminal peut désormais en créer un même à côté d’un terminal arrêté, d’un fichier ou d’une page web."
+	},
+	"agy-error": {
+		"text": "Quand Antigravity CLI échoue avant d’interroger son modèle, sa conversation affiche l’erreur et permet de renvoyer le message. Auparavant, il semblait réfléchir sans fin."
+	},
+	"own-conversation": {
+		"text": "Après un redémarrage, un agent ne reprend plus la conversation qu’un autre a laissée dans le même dossier."
+	},
+	"pi-archive": {
+		"text": "Un Pi extrait de son archive de publication, comme le fait mise, et un GitHub Copilot ou un Grok installé avec npm sont reconnus."
+	},
+	"agy-commands": {
+		"text": "`agy --hub`, `agy login` et les autres commandes sans interface d’Antigravity CLI ne comptent plus comme une conversation ouverte."
+	},
+	"codex-resume-clock": {
+		"text": "Codex reprend après sa limite même si vous avez entre-temps cliqué, fait défiler ou écrit dans son terminal, et à la bonne heure sur une machine d’un autre fuseau horaire."
+	},
+	"page-keys": {
+		"text": "Sur macOS, Command+C, Command+V et Command+A fonctionnent dans les pages web et les fichiers HTML que vous ouvrez dans Orchbee."
+	},
+	"claude-marks": {
+		"text": "Sur macOS et Linux, quand Claude Code avait lancé Orchbee, un `claude` dans un nouveau terminal se considérait comme faisant partie de cette exécution et consommait plus vite les limites de votre forfait. Il s’exécute désormais de manière indépendante."
+	},
+	"machine-folder": {
+		"text": "Après un redémarrage, un terminal sur une autre machine revient dans le dossier où il était."
+	},
+	"slow-first-terminal": {
+		"text": "Sur un Mac ou un ordinateur Linux très chargé, le premier terminal d’une session s’ouvre au lieu d’afficher « Terminal indisponible »."
+	},
+	"classic-console": {
+		"text": "Dans la console Windows classique, les marques d’état d’un agent ne sont plus des carrés vides."
+	},
+	"strict-powershell": {
+		"text": "Un profil PowerShell avec `Set-StrictMode` ne provoque plus d’erreur à chaque nouveau terminal."
+	},
+	"shell-named-agent": {
+		"text": "Un agent lancé dans Git Bash ou dans le Bash d’un système Linux n’affiche plus le chemin d’un dossier comme nom dans la barre latérale."
 	},
 	"ended-agent": {
 		"text": "Si un agent s’arrête de lui-même pendant que vous êtes dans sa conversation, Ctrl+C vous ramène à son terminal."

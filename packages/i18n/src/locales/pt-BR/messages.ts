@@ -9,6 +9,7 @@ import { ptBRAgentConversationPageMessages } from './agent-conversation-page';
 import { ptBRAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { ptBRNavigationIconMessages } from './navigation-icon';
 import { ptBRReleaseNotesMessages } from './release-notes';
+import { ptBRUsagePageMessages } from './usage-page';
 import { ptBRAgentObservationMessages } from './agent-observation';
 import { ptBRAgentStartMessages } from './agent-start';
 import { ptBRApplicationRoutingMessages } from './application-routing';
@@ -40,6 +41,7 @@ import { ptBRWebPagesMessages } from './web-pages';
 import { ptBRWorkbenchMessages } from './workbench';
 
 export const ptBRMessages = {
+	...ptBRUsagePageMessages,
 	...ptBRReleaseNotesMessages,
 	...ptBRNavigationIconMessages,
 	...ptBRAgentConversationRequestsMessages,

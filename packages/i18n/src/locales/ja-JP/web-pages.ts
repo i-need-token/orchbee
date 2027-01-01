@@ -72,6 +72,7 @@ export const jaJPWebPagesMessages = {
 	'webPages.new.failed': 'Webページを開けませんでした',
 	'webPages.new.title': '新しいWebページ',
 	'webPages.openImageInNewTab': '画像を新しいタブで開く',
+	'webPages.openInBrowser': 'ブラウザーで開く',
 	'webPages.openInSystemBrowser': 'システム ブラウザーで開く',
 	'webPages.openInSystemBrowser.onlyOn': '{machine}上でのみアクセス可能',
 	'webPages.openLinkInNewTab': 'リンクを新しいタブで開く',
@@ -124,6 +125,8 @@ export const jaJPWebPagesMessages = {
 	'webPages.reference.copyAnswer': '参照をコピー',
 	'webPages.reference.copyFailed': '参照をコピーできませんでした',
 	'webPages.reference.copyOnly': '参照のみコピー',
+	'webPages.reference.element':
+		'{page}の{role}{named, select, true {「{name}」} other {}}（{path}）',
 	'webPages.reference.notTaken':
 		'{agent}は現在テキストを受け取れないため、参照は送信されませんでした。',
 	'webPages.reference.send': '参照を送信',

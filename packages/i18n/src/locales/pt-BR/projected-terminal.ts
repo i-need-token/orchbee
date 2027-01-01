@@ -23,6 +23,8 @@ export const ptBRProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Rolar até o início',
 	'terminal.projected.action.selectAll': 'Selecionar tudo',
 	'terminal.projected.action.takeControl': 'Digitar aqui',
+	'terminal.projected.action.quotaResumeDecline': 'Não retomar após a renovação da cota',
+	'terminal.projected.action.quotaResumeRequest': 'Retomar após a renovação da cota',
 	'terminal.projected.unavailable.disconnected': 'Terminal desconectado',
 	'terminal.projected.unavailable.noSelection': 'Selecione o texto primeiro',
 	'terminal.projected.accessibility.deleted': 'Excluído: {text}',
@@ -42,18 +44,18 @@ export const ptBRProjectedTerminalMessages = {
 		'O Orchbee parou de tentar se reconectar à máquina deste terminal e não consegue alcançar os terminais dela. Um novo terminal na máquina tentará de novo.',
 	'terminal.projected.machine.heldBySession': 'Aguardando outra sessão',
 	'terminal.projected.machine.heldBySessionDescription':
-		'A sessão “{session}” ainda executa o Orchbee {version} e mantém as conexões com as máquinas. Os os programas continuam em execução lá; o que você digitar não será enviado. Quando essa sessão for atualizada, as máquinas se conectarão aqui sozinhas. Alternar para ela a atualiza.',
+		'A sessão “{session}” ainda executa o Orchbee {version} e mantém as conexões com as máquinas. Os programas continuam em execução lá; o que você digitar não será enviado. Quando essa sessão for atualizada, as máquinas se conectarão aqui sozinhas. Alternar para ela a atualiza.',
 	'terminal.projected.machine.heldBySessionUnnamedDescription':
-		'Outra sessão ainda executa o Orchbee {version} e mantém as conexões com as máquinas. Os os programas continuam em execução lá; o que você digitar não será enviado. Quando essa sessão for atualizada, as máquinas se conectarão aqui sozinhas. Alternar para uma sessão mais antiga a atualiza.',
+		'Outra sessão ainda executa o Orchbee {version} e mantém as conexões com as máquinas. Os programas continuam em execução lá; o que você digitar não será enviado. Quando essa sessão for atualizada, as máquinas se conectarão aqui sozinhas. Alternar para uma sessão mais antiga a atualiza.',
 	'terminal.projected.machine.hubElevated': 'Bloqueado pelo Orchbee de administrador',
 	'terminal.projected.machine.hubElevatedDescription':
-		'Um Orchbee executado como administrador neste computador, como um aberto por SSH ou em um terminal de administrador, mantém as conexões com as máquinas, por isso a máquina deste terminal não consegue se reconectar. Feche esse Orchbee e a máquina se reconectará sozinha. Os os programas continuam em execução lá; o que você digitar não será enviado.',
+		'Um Orchbee executado como administrador neste computador, como um aberto por SSH ou em um terminal de administrador, mantém as conexões com as máquinas, por isso a máquina deste terminal não consegue se reconectar. Feche esse Orchbee e a máquina se reconectará sozinha. Os programas continuam em execução lá; o que você digitar não será enviado.',
 	'terminal.projected.machine.localNeedsUpdate': 'Este computador precisa de atualização',
 	'terminal.projected.machine.localNeedsUpdateDescription':
-		'O Orchbee na máquina deste terminal é mais recente que o deste computador. Os os programas continuam em execução lá; o que você digitar não será enviado. Para atualizar este computador, abra Configurações › Sobre › Atualizações.',
+		'O Orchbee na máquina deste terminal é mais recente que o deste computador. Os programas continuam em execução lá; o que você digitar não será enviado. Para atualizar este computador, abra Configurações › Sobre › Atualizações.',
 	'terminal.projected.machine.needsUpdate': 'A máquina precisa de atualização',
 	'terminal.projected.machine.needsUpdateDescription':
-		"O Orchbee na máquina deste terminal é mais antigo que o deste computador. Os os programas continuam em execução lá; o que você digitar não será enviado. Para atualizá-lo, selecione Atualizar na página da máquina em Configurações › Máquinas ou execute 'orchbee machine connect --install'.",
+		"O Orchbee na máquina deste terminal é mais antigo que o deste computador. Os programas continuam em execução lá; o que você digitar não será enviado. Para atualizá-lo, selecione Atualizar na página da máquina em Configurações › Máquinas ou execute 'orchbee machine connect --install'.",
 	'terminal.projected.machine.reconnectingDescription':
 		'O Orchbee perdeu o contato com a máquina deste terminal e está se reconectando. Os programas continuam em execução lá; o que você digitar até lá não será enviado.',
 	'terminal.projected.machine.removed': 'Máquina removida',
@@ -86,6 +88,20 @@ export const ptBRProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Envie o que você digita para este terminal. Até lá, só é exibida a parte em volta do cursor; role para cima para ler o restante.',
 	'terminal.projected.control.viewOnlyReason': 'Envie o que você digita para este terminal.',
+	'terminal.projected.quotaResume.accept': 'Retomar',
+	'terminal.projected.quotaResume.decline': 'Não retomar',
+	'terminal.projected.quotaResume.dismiss': 'Ignorar',
+	'terminal.projected.quotaResume.due':
+		'Retomando agora · {sends, select, prompt {envia: {prompt}} other {envia seu rascunho}}',
+	'terminal.projected.quotaResume.failed': 'Não foi possível retomar',
+	'terminal.projected.quotaResume.held':
+		'Retoma quando você terminar · {sends, select, prompt {envia: {prompt}} other {envia seu rascunho}}',
+	'terminal.projected.quotaResume.inUse': 'Não retomado: o terminal estava em uso',
+	'terminal.projected.quotaResume.notChanged': 'Não foi possível aplicar a alteração.',
+	'terminal.projected.quotaResume.now': 'Retomar agora',
+	'terminal.projected.quotaResume.offered': 'Retomar na renovação ({time})?',
+	'terminal.projected.quotaResume.waiting':
+		'Retomada: {time} · {sends, select, prompt {envia: {prompt}} other {envia seu rascunho}}',
 	'terminal.projected.failure.control':
 		'Não foi possível confirmar se terminou. Verifique e tente novamente.',
 	'terminal.projected.failure.input': 'Não foi possível enviar a entrada.',

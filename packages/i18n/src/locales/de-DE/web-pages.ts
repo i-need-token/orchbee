@@ -71,6 +71,7 @@ export const deDEWebPagesMessages = {
 	'webPages.new.failed': 'Die Webseite konnte nicht geöffnet werden',
 	'webPages.new.title': 'Neue Webseite',
 	'webPages.openImageInNewTab': 'Bild in neuem Tab öffnen',
+	'webPages.openInBrowser': 'Im Browser öffnen',
 	'webPages.openInSystemBrowser': 'Im Systembrowser öffnen',
 	'webPages.openInSystemBrowser.onlyOn': 'Nur auf {machine} erreichbar',
 	'webPages.openLinkInNewTab': 'Link in neuem Tab öffnen',
@@ -123,6 +124,8 @@ export const deDEWebPagesMessages = {
 	'webPages.reference.copyAnswer': 'Verweis kopieren',
 	'webPages.reference.copyFailed': 'Der Verweis konnte nicht kopiert werden',
 	'webPages.reference.copyOnly': 'Nur Verweis kopieren',
+	'webPages.reference.element':
+		'{role}{named, select, true { „{name}“} other {}} auf {page} ({path})',
 	'webPages.reference.notTaken':
 		'{agent} kann gerade keinen Text annehmen, daher wurde der Verweis nicht gesendet.',
 	'webPages.reference.send': 'Verweis senden',

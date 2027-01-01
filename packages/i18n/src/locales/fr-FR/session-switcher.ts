@@ -14,6 +14,8 @@ export const frFRSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'Impossible de supprimer {session}. Arrêtez-la d’abord.',
 	'session.switcher.delete.submit': 'Supprimer',
 	'session.switcher.delete.title': 'Supprimer la session ?',
+	'session.switcher.delete.what':
+		'Ses paramètres d’agents, ses machines enregistrées et ses espaces de travail seront supprimés.',
 	'session.switcher.deleteRunning': 'Arrêtez-la d’abord pour la supprimer',
 	'session.switcher.label.tooLong': 'Utilisez 64 caractères au maximum.',
 	'session.switcher.machine':
@@ -22,12 +24,17 @@ export const frFRSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine} : # terminal, machine injoignable} other {{machine} : # terminaux, machine injoignable}}',
 	'session.switcher.moreActions': 'Autres actions',
 	'session.switcher.new': 'Nouvelle session…',
+	'session.switcher.new.addLabel': 'Ajouter un nom d’affichage',
+	'session.switcher.new.copyHelp':
+		'Copie ses paramètres d’agents et ses machines enregistrées, mais pas ses projets, espaces de travail ni terminaux.',
 	'session.switcher.new.copyOf': 'Copie de « {session} »',
 	'session.switcher.new.defaults': 'Paramètres par défaut',
 	'session.switcher.new.from': 'Point de départ',
 	'session.switcher.new.label': 'Nom d’affichage (facultatif)',
 	'session.switcher.new.labelHelp': 'Affiché dans le sélecteur, dans n’importe quelle langue.',
 	'session.switcher.new.name': 'Nom',
+	'session.switcher.new.name.characters':
+		'Utilisez uniquement des lettres, des chiffres, ., _ et -. Un nom d’affichage peut contenir n’importe quel texte.',
 	'session.switcher.new.name.dot': 'Il ne peut ni commencer ni se terminer par un point.',
 	'session.switcher.new.name.required': 'Saisissez un nom.',
 	'session.switcher.new.name.reserved': '{name} est réservé sous Windows ; choisissez-en un autre.',

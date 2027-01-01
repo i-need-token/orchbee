@@ -15,6 +15,8 @@ export const deDESessionSwitcherMessages = {
 		'{session} konnte nicht gelöscht werden. Stoppen Sie die Sitzung zuerst.',
 	'session.switcher.delete.submit': 'Löschen',
 	'session.switcher.delete.title': 'Sitzung löschen?',
+	'session.switcher.delete.what':
+		'Die Agent-Einstellungen, gespeicherten Maschinen und Arbeitsbereiche der Sitzung werden gelöscht.',
 	'session.switcher.deleteRunning': 'Zum Löschen zuerst stoppen',
 	'session.switcher.label.tooLong': 'Verwenden Sie höchstens 64 Zeichen.',
 	'session.switcher.machine':
@@ -23,12 +25,17 @@ export const deDESessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # Terminal, nicht erreichbar} other {{machine}: # Terminals, nicht erreichbar}}',
 	'session.switcher.moreActions': 'Weitere Aktionen',
 	'session.switcher.new': 'Neue Sitzung…',
+	'session.switcher.new.addLabel': 'Anzeigenamen hinzufügen',
+	'session.switcher.new.copyHelp':
+		'Kopiert die Agent-Einstellungen und gespeicherten Maschinen, nicht aber Projekte, Arbeitsbereiche oder Terminals.',
 	'session.switcher.new.copyOf': 'Kopie von „{session}“',
 	'session.switcher.new.defaults': 'Standardeinstellungen',
 	'session.switcher.new.from': 'Ausgangspunkt',
 	'session.switcher.new.label': 'Anzeigename (optional)',
 	'session.switcher.new.labelHelp': 'Wird im Umschalter angezeigt, in jeder Sprache möglich.',
 	'session.switcher.new.name': 'Name',
+	'session.switcher.new.name.characters':
+		'Verwenden Sie nur Buchstaben, Ziffern, ., _ und -. Ein Anzeigename kann beliebigen Text enthalten.',
 	'session.switcher.new.name.dot': 'Der Name darf nicht mit einem Punkt beginnen oder enden.',
 	'session.switcher.new.name.required': 'Geben Sie einen Namen ein.',
 	'session.switcher.new.name.reserved':

@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const ptPTReleaseNotesMessages = {
+	'releaseNotes.about.description': 'O que esta versão adicionou, melhorou e corrigiu.',
 	'releaseNotes.about.open': 'Ver',
 	'releaseNotes.close': 'Fechar',
 	'releaseNotes.kind.fixed': 'Corrigido',

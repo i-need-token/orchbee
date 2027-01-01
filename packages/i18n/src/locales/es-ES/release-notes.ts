@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const esESReleaseNotesMessages = {
+	'releaseNotes.about.description': 'Lo que esta versión ha añadido, mejorado y corregido.',
 	'releaseNotes.about.open': 'Ver',
 	'releaseNotes.close': 'Cerrar',
 	'releaseNotes.kind.fixed': 'Corregido',

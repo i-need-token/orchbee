@@ -70,6 +70,7 @@ export const zhTWWebPagesMessages = {
 	'webPages.new.failed': '無法開啟網頁',
 	'webPages.new.title': '新網頁',
 	'webPages.openImageInNewTab': '在新分頁中開啟影像',
+	'webPages.openInBrowser': '在瀏覽器中開啟',
 	'webPages.openInSystemBrowser': '在系統瀏覽器中開啟',
 	'webPages.openInSystemBrowser.onlyOn': '只能在 {machine} 上存取',
 	'webPages.openLinkInNewTab': '在新分頁中開啟連結',
@@ -122,6 +123,8 @@ export const zhTWWebPagesMessages = {
 	'webPages.reference.copyAnswer': '複製參照',
 	'webPages.reference.copyFailed': '無法複製參照',
 	'webPages.reference.copyOnly': '僅複製參照',
+	'webPages.reference.element':
+		'{role}{named, select, true {「{name}」} other {}}，位於 {page} ({path})',
 	'webPages.reference.notTaken': '{agent} 目前無法接收文字，因此參照沒有送出。',
 	'webPages.reference.send': '傳送參照',
 	'webPages.reference.sendFailed': '無法將參照傳送給 {agent}。',

@@ -158,6 +158,9 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': 'Ausblenden',
 	'terminal.settings.page.back': 'Zurück',
 	'terminal.settings.page.configFile.label': 'Weitere Optionen in config.toml',
+	'terminal.settings.page.configFile.description':
+		'Führen Sie orchbee config default aus, um alle Optionen und ihre Standardwerte zu sehen.',
+	'terminal.settings.page.configFile.open': 'Öffnen',
 	'terminal.settings.page.configFile.copy': 'Pfad kopieren',
 	'terminal.settings.page.configFile.copied': 'Kopiert',
 	'terminal.settings.page.categories.general': 'Allgemein',
@@ -169,6 +172,8 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Benachrichtigungen',
 	'terminal.settings.page.categories.keyboard': 'Tastatur',
 	'terminal.settings.page.categories.agents': 'Agenten',
+	'terminal.settings.page.categories.agents.scope':
+		'Diese Einstellungen gelten nur für diese Sitzung, mit Ausnahme der Tariflimits.',
 	'terminal.settings.page.categories.machines': 'Maschinen',
 	'terminal.settings.page.categories.about': 'Info',
 	'terminal.settings.page.machines.description':
@@ -261,6 +266,32 @@ export const deDETerminalSettingsMessages = {
 		'Wo ein neuer Worktree beginnt, wenn „Basis“ leer ist, etwa main oder origin/main. Repositorys ohne diesen Verweis verwenden HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Verwenden Sie einen gültigen Branch, Tag oder Commit mit höchstens 1024 Byte.',
+	'terminal.settings.page.groups.worktreeRepositories': 'Repositorys',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, Repository, repository, Projekt, project, Ordner, folder, Basis, base, Speicherort, location, Einrichtung, setup, Befehl, command',
+	'terminal.settings.page.worktrees.repositories.description':
+		'Geben Sie einem Repository einen eigenen Speicherort, eine eigene Basis und eigene Einrichtungsbefehle. Fügen Sie dafür den Ordner seines Haupt-Checkouts hinzu.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'Die Liste in der Einstellungsdatei enthält einen Fehler, daher gilt nichts davon. Beheben Sie ihn in config.toml, um die Liste hier zu bearbeiten.',
+	'terminal.settings.page.worktrees.repositories.add': 'Repository hinzufügen',
+	'terminal.settings.page.worktrees.repositories.summary.location': 'Speicherort {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'Basis {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, one {# Einrichtungsbefehl} other {# Einrichtungsbefehle}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': 'Verwendet die Standardwerte oben.',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'Repository-Ordner',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'Geben Sie den vollständigen Pfad des Ordners an oder beginnen Sie mit ~.',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'Wo ein neuer Worktree beginnt, wenn „Basis“ leer ist. Das Erstellen schlägt fehl, solange das Repository diesen Verweis nicht hat.',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'Einrichtungsbefehle',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'Einer pro Zeile, der Reihe nach in einem eigenen Tab jedes neuen Worktrees ausgeführt. Nur für Code, dem Sie vertrauen, einschließlich der Branches, die Sie auschecken.',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'Verwenden Sie höchstens 64 Befehle und insgesamt 4096 Byte.',
+	'terminal.settings.page.worktrees.repositories.remove.label': 'Aus der Liste entfernen',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'Entfernt nur diese Einstellungen. Das Repository, seine Worktrees und deren Dateien bleiben erhalten.',
 	'terminal.settings.page.updating': 'Einstellungen werden aktualisiert…',
 	'terminal.settings.page.groups.afterRestart': 'Nach einem Neustart',
 	'terminal.settings.page.groups.appAppearance': 'Darstellung der App',
@@ -270,6 +301,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'Terminaltext',
 	'terminal.settings.page.groups.selectionAndKeys': 'Auswahl und Tasten',
 	'terminal.settings.page.groups.output': 'Ausgabe',
+	'terminal.settings.page.groups.tabsAndPanels': 'Tabs und Panels',
 	'terminal.settings.page.groups.launchProfiles': 'Startprofile',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'Welche Shell ein neues Terminal ausführt, dazu Ihre eigenen Profile.',
@@ -280,6 +312,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'Nichts entspricht dem Filter.',
 	'terminal.settings.page.filter.profiles': 'Profile filtern',
 	'terminal.settings.page.filter.agents': 'Agenten filtern',
+	'terminal.settings.page.filter.worktreeRepositories': 'Repositorys filtern',
 	'terminal.settings.page.filter.lightThemes': 'Helle Designs filtern',
 	'terminal.settings.page.filter.darkThemes': 'Dunkle Designs filtern',
 	'terminal.settings.page.themes.neutral': 'Neutral',
@@ -296,6 +329,12 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Sprache',
 	'terminal.settings.page.language.aliases':
 		'Englisch, English, Chinesisch, Chinese, Deutsch, Sprache, Gebietsschema, locale',
+	'terminal.settings.page.language.description': 'Sprache für Menüs und Meldungen.',
+	'terminal.settings.page.confirmClose.label': 'Vor dem Schließen fragen',
+	'terminal.settings.page.confirmClose.aliases':
+		'bestätigen, Bestätigung, confirm, confirmation, Tab schließen, close tab, Panel schließen, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'Fragt zuerst nach, wenn das Schließen eines Tabs oder Panels etwas Laufendes beendet. Wenn deaktiviert, wird nur noch bei nicht gespeicherten Änderungen und ganzen Arbeitsbereichen gefragt.',
 	'terminal.settings.page.restoreTerminals.label': 'Terminals nach Neustart wiederherstellen',
 	'terminal.settings.page.restoreTerminals.description':
 		'Setzt unterstützte Agent-Unterhaltungen fort; andere Terminals zeigen ihre letzte Ausgabe erneut an. Wird auf diesem Computer gespeichert und kann Geheimnisse enthalten.',
@@ -412,6 +451,15 @@ export const deDETerminalSettingsMessages = {
 		'Geben Sie eine Textzeile ohne führendes / oder ! ein. Drücken Sie Enter zum Speichern.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Geben Sie einen nicht leeren Prompt mit höchstens 1.024 UTF-8-Byte ohne führendes / oder ! ein.',
+	'terminal.settings.page.groups.planLimits': 'Tariflimits',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'Limits, limits, Kontingent, quota, Nutzung, usage, Tarif, plan, Abo, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'Verbleibendes Kontingent Ihrer Tarife abrufen',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Für Claude Code, Codex und Antigravity CLI. Wenn deaktiviert, werden ihre Limits weder gelesen noch abgefragt oder angezeigt.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': 'Automatisch prüfen',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'Solange ein Agent geöffnet ist, werden seine Limits erneut geprüft, wenn die Zahlen 5 Minuten alt sind und wenn ein Limit neu beginnt. Das verbraucht keine Tokens.',
 	'terminal.settings.page.groups.webPages': 'Webseiten',
 	'terminal.settings.page.agentWebPages.label': 'Agenten die Nutzung von Webseiten erlauben',
 	'terminal.settings.page.agentWebPages.description':

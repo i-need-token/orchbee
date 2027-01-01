@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const koKRReleaseNotesMessages = {
+	'releaseNotes.about.description': '이 버전에서 추가, 개선, 수정된 내용입니다.',
 	'releaseNotes.about.open': '보기',
 	'releaseNotes.close': '닫기',
 	'releaseNotes.kind.fixed': '수정',

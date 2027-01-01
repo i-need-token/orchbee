@@ -23,6 +23,8 @@ export const ptPTProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Deslocar até ao início',
 	'terminal.projected.action.selectAll': 'Selecionar tudo',
 	'terminal.projected.action.takeControl': 'Escrever aqui',
+	'terminal.projected.action.quotaResumeDecline': 'Não retomar após a reposição da quota',
+	'terminal.projected.action.quotaResumeRequest': 'Retomar após a reposição da quota',
 	'terminal.projected.unavailable.disconnected': 'Terminal desligado',
 	'terminal.projected.unavailable.noSelection': 'Selecionar primeiro o texto',
 	'terminal.projected.accessibility.deleted': 'Eliminado: {text}',
@@ -86,6 +88,20 @@ export const ptPTProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Enviar a escrita para este terminal. Até lá, só é mostrada a parte à volta do cursor; deslocar para cima para ler o resto.',
 	'terminal.projected.control.viewOnlyReason': 'Enviar a escrita para este terminal.',
+	'terminal.projected.quotaResume.accept': 'Retomar',
+	'terminal.projected.quotaResume.decline': 'Não retomar',
+	'terminal.projected.quotaResume.dismiss': 'Dispensar',
+	'terminal.projected.quotaResume.due':
+		'A retomar agora · {sends, select, prompt {envia: {prompt}} other {envia o seu rascunho}}',
+	'terminal.projected.quotaResume.failed': 'Não foi possível retomar',
+	'terminal.projected.quotaResume.held':
+		'Retoma quando acabar de escrever · {sends, select, prompt {envia: {prompt}} other {envia o seu rascunho}}',
+	'terminal.projected.quotaResume.inUse': 'Não retomado: o terminal estava a ser usado',
+	'terminal.projected.quotaResume.notChanged': 'Não foi possível aplicar a alteração.',
+	'terminal.projected.quotaResume.now': 'Retomar agora',
+	'terminal.projected.quotaResume.offered': 'Retomar na reposição ({time})?',
+	'terminal.projected.quotaResume.waiting':
+		'Retoma na reposição ({time}) · {sends, select, prompt {envia: {prompt}} other {envia o seu rascunho}}',
 	'terminal.projected.failure.control':
 		'Não é certo que tenha terminado. Verifique e tente novamente.',
 	'terminal.projected.failure.input': 'Não foi possível enviar a entrada.',

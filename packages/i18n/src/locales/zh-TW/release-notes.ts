@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const zhTWReleaseNotesMessages = {
+	'releaseNotes.about.description': '這個版本新增、改善和修正的內容。',
 	'releaseNotes.about.open': '檢視',
 	'releaseNotes.close': '關閉',
 	'releaseNotes.kind.fixed': '修正',

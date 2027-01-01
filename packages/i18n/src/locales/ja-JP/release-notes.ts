@@ -1,6 +1,7 @@
 import type { ReleaseNotesMessageId } from '../en-US';
 
 export const jaJPReleaseNotesMessages = {
+	'releaseNotes.about.description': 'このバージョンで追加、改善、修正された内容です。',
 	'releaseNotes.about.open': '表示',
 	'releaseNotes.close': '閉じる',
 	'releaseNotes.kind.fixed': '修正',

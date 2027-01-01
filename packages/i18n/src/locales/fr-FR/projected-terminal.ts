@@ -23,6 +23,9 @@ export const frFRProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Défiler jusqu’en haut',
 	'terminal.projected.action.selectAll': 'Tout sélectionner',
 	'terminal.projected.action.takeControl': 'Saisir ici',
+	'terminal.projected.action.quotaResumeDecline':
+		'Ne pas reprendre après la réinitialisation du quota',
+	'terminal.projected.action.quotaResumeRequest': 'Reprendre après la réinitialisation du quota',
 	'terminal.projected.unavailable.disconnected': 'Terminal déconnecté',
 	'terminal.projected.unavailable.noSelection': 'Sélectionnez d’abord du texte',
 	'terminal.projected.accessibility.deleted': 'Supprimé : {text}',
@@ -86,6 +89,20 @@ export const frFRProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Envoyez votre saisie vers ce terminal. D’ici là, seule la partie autour du curseur est affichée ; faites défiler vers le haut pour lire le reste.',
 	'terminal.projected.control.viewOnlyReason': 'Envoyez votre saisie vers ce terminal.',
+	'terminal.projected.quotaResume.accept': 'Reprendre',
+	'terminal.projected.quotaResume.decline': 'Ne pas reprendre',
+	'terminal.projected.quotaResume.dismiss': 'Ignorer',
+	'terminal.projected.quotaResume.due':
+		'Reprise en cours · {sends, select, prompt {envoie : {prompt}} other {envoie votre brouillon}}',
+	'terminal.projected.quotaResume.failed': 'Impossible de reprendre',
+	'terminal.projected.quotaResume.held':
+		'Reprise dès que vous avez fini · {sends, select, prompt {envoie : {prompt}} other {envoie votre brouillon}}',
+	'terminal.projected.quotaResume.inUse': 'Pas de reprise : le terminal était utilisé',
+	'terminal.projected.quotaResume.notChanged': 'Impossible d’appliquer la modification.',
+	'terminal.projected.quotaResume.now': 'Reprendre maintenant',
+	'terminal.projected.quotaResume.offered': 'Reprendre ({time}) ?',
+	'terminal.projected.quotaResume.waiting':
+		'Reprise : {time} · {sends, select, prompt {envoie : {prompt}} other {envoie votre brouillon}}',
 	'terminal.projected.failure.control':
 		'Impossible de savoir si l’opération a abouti. Vérifiez, puis réessayez.',
 	'terminal.projected.failure.input': 'Impossible d’envoyer la saisie.',

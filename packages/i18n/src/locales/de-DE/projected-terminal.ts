@@ -23,6 +23,8 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Zum Anfang scrollen',
 	'terminal.projected.action.selectAll': 'Alles auswählen',
 	'terminal.projected.action.takeControl': 'Hier tippen',
+	'terminal.projected.action.quotaResumeDecline': 'Nach Kontingent-Reset nicht fortsetzen',
+	'terminal.projected.action.quotaResumeRequest': 'Nach Kontingent-Reset fortsetzen',
 	'terminal.projected.unavailable.disconnected': 'Terminal getrennt',
 	'terminal.projected.unavailable.noSelection': 'Zuerst Text auswählen',
 	'terminal.projected.accessibility.deleted': 'Gelöscht: {text}',
@@ -87,6 +89,20 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Ihre Eingaben an dieses Terminal senden. Bis dahin wird nur der Bereich um den Cursor angezeigt; scrollen Sie nach oben, um den Rest zu lesen.',
 	'terminal.projected.control.viewOnlyReason': 'Ihre Eingaben an dieses Terminal senden.',
+	'terminal.projected.quotaResume.accept': 'Fortsetzen',
+	'terminal.projected.quotaResume.decline': 'Nicht fortsetzen',
+	'terminal.projected.quotaResume.dismiss': 'Ausblenden',
+	'terminal.projected.quotaResume.due':
+		'Geht jetzt weiter · {sends, select, prompt {sendet: {prompt}} other {sendet Ihren Entwurf}}',
+	'terminal.projected.quotaResume.failed': 'Konnte nicht fortgesetzt werden',
+	'terminal.projected.quotaResume.held':
+		'Geht weiter, wenn Sie fertig sind · {sends, select, prompt {sendet: {prompt}} other {sendet Ihren Entwurf}}',
+	'terminal.projected.quotaResume.inUse': 'Nicht fortgesetzt: Das Terminal war in Benutzung',
+	'terminal.projected.quotaResume.notChanged': 'Die Änderung konnte nicht übernommen werden.',
+	'terminal.projected.quotaResume.now': 'Jetzt fortsetzen',
+	'terminal.projected.quotaResume.offered': 'Nach Reset fortsetzen ({time})?',
+	'terminal.projected.quotaResume.waiting':
+		'Geht weiter: {time} · {sends, select, prompt {sendet: {prompt}} other {sendet Ihren Entwurf}}',
 	'terminal.projected.failure.control':
 		'Nicht sicher, ob der Vorgang abgeschlossen wurde. Prüfen Sie es und versuchen Sie es dann erneut.',
 	'terminal.projected.failure.input': 'Die Eingabe konnte nicht gesendet werden.',

@@ -23,6 +23,8 @@ export const zhTWProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': '捲動到頂端',
 	'terminal.projected.action.selectAll': '全選',
 	'terminal.projected.action.takeControl': '在這裡輸入',
+	'terminal.projected.action.quotaResumeDecline': '配額重設後不繼續',
+	'terminal.projected.action.quotaResumeRequest': '配額重設後繼續',
 	'terminal.projected.unavailable.disconnected': '終端機已中斷連線',
 	'terminal.projected.unavailable.noSelection': '請先選取文字',
 	'terminal.projected.accessibility.deleted': '已刪除：{text}',
@@ -85,6 +87,20 @@ export const zhTWProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'將你的鍵盤輸入送到此終端機。在此之前只會顯示游標附近的部分；向上捲動即可查看其餘內容。',
 	'terminal.projected.control.viewOnlyReason': '將你的鍵盤輸入送到此終端機。',
+	'terminal.projected.quotaResume.accept': '到時繼續',
+	'terminal.projected.quotaResume.decline': '不繼續',
+	'terminal.projected.quotaResume.dismiss': '關閉提示',
+	'terminal.projected.quotaResume.due':
+		'馬上繼續 · {sends, select, prompt {會傳送：{prompt}} other {會傳送你的草稿}}',
+	'terminal.projected.quotaResume.failed': '無法繼續',
+	'terminal.projected.quotaResume.held':
+		'等你輸入完就繼續 · {sends, select, prompt {會傳送：{prompt}} other {會傳送你的草稿}}',
+	'terminal.projected.quotaResume.inUse': '未繼續：當時終端機正在使用中',
+	'terminal.projected.quotaResume.notChanged': '無法套用變更。',
+	'terminal.projected.quotaResume.now': '現在繼續',
+	'terminal.projected.quotaResume.offered': '{time} 自動繼續？',
+	'terminal.projected.quotaResume.waiting':
+		'{time} 自動繼續 · {sends, select, prompt {會傳送：{prompt}} other {會傳送你的草稿}}',
 	'terminal.projected.failure.control': '不確定是否已完成，請先檢查再重試。',
 	'terminal.projected.failure.input': '無法送出輸入。',
 	'terminal.projected.failure.request': '無法完成終端機動作。',

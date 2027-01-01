@@ -14,6 +14,8 @@ export const ptBRSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'Não foi possível excluir {session}. Pare-a primeiro.',
 	'session.switcher.delete.submit': 'Excluir',
 	'session.switcher.delete.title': 'Excluir a sessão?',
+	'session.switcher.delete.what':
+		'As configurações de agentes, as máquinas salvas e os espaços de trabalho dela serão excluídos.',
 	'session.switcher.deleteRunning': 'Pare-a primeiro para excluí-la',
 	'session.switcher.label.tooLong': 'Use no máximo 64 caracteres.',
 	'session.switcher.machine':
@@ -22,6 +24,9 @@ export const ptBRSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, inacessível} other {{machine}: # terminais, inacessível}}',
 	'session.switcher.moreActions': 'Mais ações',
 	'session.switcher.new': 'Nova Sessão…',
+	'session.switcher.new.addLabel': 'Adicionar um nome de exibição',
+	'session.switcher.new.copyHelp':
+		'Copia as configurações de agentes e as máquinas salvas dela, não os projetos, espaços de trabalho ou terminais.',
 	'session.switcher.new.copyOf': 'Cópia de “{session}”',
 	'session.switcher.new.defaults': 'Padrões',
 	'session.switcher.new.from': 'Ponto de partida',
@@ -29,6 +34,8 @@ export const ptBRSessionSwitcherMessages = {
 	'session.switcher.new.labelHelp':
 		'O seletor mostra esse nome, que pode estar em qualquer idioma.',
 	'session.switcher.new.name': 'Nome',
+	'session.switcher.new.name.characters':
+		'Use apenas letras, dígitos, ., _ e -. Um nome de exibição pode ter qualquer texto.',
 	'session.switcher.new.name.dot': 'Não pode começar nem terminar com ponto.',
 	'session.switcher.new.name.required': 'Digite um nome.',
 	'session.switcher.new.name.reserved': '{name} é reservado no Windows; escolha outro.',

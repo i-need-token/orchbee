@@ -65,6 +65,7 @@ export const esESKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.splitBelow': 'Dividir hacia abajo',
 	'keyboard.shortcuts.actions.splitRight': 'Dividir hacia la derecha',
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Intercambiar panel visualmente',
+	'keyboard.shortcuts.actions.toggleChildTerminal': 'Alternar terminal hijo',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Alternar barra lateral',
 	'keyboard.shortcuts.availability.activePanel': 'Cuando hay un panel de terminal activo',
 	'keyboard.shortcuts.availability.agentPanel':

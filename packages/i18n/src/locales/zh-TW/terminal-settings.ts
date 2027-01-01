@@ -148,6 +148,9 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': '關閉',
 	'terminal.settings.page.back': '返回',
 	'terminal.settings.page.configFile.label': 'config.toml 中有更多選項',
+	'terminal.settings.page.configFile.description':
+		'執行 orchbee config default 可查看所有選項和預設值。',
+	'terminal.settings.page.configFile.open': '開啟',
 	'terminal.settings.page.configFile.copy': '複製路徑',
 	'terminal.settings.page.configFile.copied': '已複製',
 	'terminal.settings.page.categories.general': '一般',
@@ -159,6 +162,8 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': '鍵盤',
 	'terminal.settings.page.categories.agents': '代理程式',
+	'terminal.settings.page.categories.agents.scope':
+		'除了方案額度外，這些設定只適用於這個工作階段。',
 	'terminal.settings.page.categories.machines': '機器',
 	'terminal.settings.page.categories.about': '關於',
 	'terminal.settings.page.machines.description': '執行你的工作區的其他電腦。',
@@ -243,6 +248,32 @@ export const zhTWTerminalSettingsMessages = {
 		'「基底」留空時新工作樹的起點，例如 main 或 origin/main。沒有此項目的存放庫會使用 HEAD。',
 	'terminal.settings.page.worktrees.base.invalid':
 		'請使用有效的分支、標籤或提交，最多 1024 個位元組。',
+	'terminal.settings.page.groups.worktreeRepositories': '存放庫',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, repository, repo, base, setup, command, 工作樹, 存放庫, 儲存庫, 專案, 資料夾, 基底, 起點, 位置, 初始化, 命令, 指令',
+	'terminal.settings.page.worktrees.repositories.description':
+		'為個別存放庫指定專屬的位置、基底和初始化命令。新增時選取它的主要簽出資料夾。',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'設定檔案中的清單有錯誤，因此整份清單都沒有生效。先在 config.toml 中修正，才能在這裡編輯。',
+	'terminal.settings.page.worktrees.repositories.add': '新增存放庫',
+	'terminal.settings.page.worktrees.repositories.summary.location': '位置 {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': '基底 {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, other {# 個初始化命令}}',
+	'terminal.settings.page.worktrees.repositories.summary.none': '使用上面的預設值。',
+	'terminal.settings.page.worktrees.repositories.folder.label': '存放庫資料夾',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'使用資料夾的完整路徑，或以 ~ 開頭。',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'「基底」留空時新工作樹的起點。存放庫中沒有它時，建立會失敗。',
+	'terminal.settings.page.worktrees.repositories.commands.label': '初始化命令',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'每行一個，在每個新工作樹中於專屬分頁依序執行。僅限你信任的程式碼，包括你簽出的分支。',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'最多 64 個命令，合計不超過 4096 個位元組。',
+	'terminal.settings.page.worktrees.repositories.remove.label': '從清單移除',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'只移除這些設定。存放庫、它的工作樹和其中的檔案都會保留。',
 	'terminal.settings.page.updating': '正在更新設定…',
 	'terminal.settings.page.groups.afterRestart': '重新啟動後',
 	'terminal.settings.page.groups.appAppearance': '應用程式外觀',
@@ -252,6 +283,7 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': '終端機文字',
 	'terminal.settings.page.groups.selectionAndKeys': '選取與按鍵',
 	'terminal.settings.page.groups.output': '輸出',
+	'terminal.settings.page.groups.tabsAndPanels': '分頁與面板',
 	'terminal.settings.page.groups.launchProfiles': '啟動設定檔',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'新終端機要執行哪個 Shell，以及你自己的設定檔。',
@@ -262,6 +294,7 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': '沒有符合篩選條件的項目。',
 	'terminal.settings.page.filter.profiles': '篩選設定檔',
 	'terminal.settings.page.filter.agents': '篩選代理程式',
+	'terminal.settings.page.filter.worktreeRepositories': '篩選存放庫',
 	'terminal.settings.page.filter.lightThemes': '篩選淺色佈景主題',
 	'terminal.settings.page.filter.darkThemes': '篩選深色佈景主題',
 	'terminal.settings.page.themes.neutral': '中性',
@@ -275,6 +308,11 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': '應用程式外觀為「淺色」時套用。',
 	'terminal.settings.page.language.label': '語言',
 	'terminal.settings.page.language.aliases': '語言, 英文, 中文, 繁體, 介面語言, locale, language',
+	'terminal.settings.page.language.description': '功能表和訊息使用的語言。',
+	'terminal.settings.page.confirmClose.label': '關閉前先詢問',
+	'terminal.settings.page.confirmClose.aliases': '確認, 詢問, 關閉分頁, 關閉面板, confirm',
+	'terminal.settings.page.confirmClose.description':
+		'關閉分頁或面板會結束執行中的程式時，先詢問你。停用後，只有未儲存的變更和整個工作區仍會詢問。',
 	'terminal.settings.page.restoreTerminals.label': '重新啟動後還原終端機',
 	'terminal.settings.page.restoreTerminals.description':
 		'繼續支援的代理程式對話；其他終端機會再次顯示最近的輸出。資料保存在這台電腦上，可能包含機密資訊。',
@@ -380,6 +418,15 @@ export const zhTWTerminalSettingsMessages = {
 		'輸入一行文字，開頭不能是 / 或 !。按 Enter 儲存。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'請輸入非空白的提示詞，最多 1,024 個 UTF-8 位元組，開頭不能是 / 或 !。',
+	'terminal.settings.page.groups.planLimits': '方案額度',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'額度, 配額, 用量, 方案, 訂閱, 上限, 限額, quota, limit',
+	'terminal.settings.page.agentPlanLimits.label': '讀取方案剩餘額度',
+	'terminal.settings.page.agentPlanLimits.description':
+		'適用於 Claude Code、Codex 和 Antigravity CLI。停用後，不會讀取、查詢或顯示它們的額度。',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': '自動查詢',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'代理程式開啟時，如果數字超過 5 分鐘沒有更新，或某項額度重設時，就會再查一次。不消耗 token。',
 	'terminal.settings.page.groups.webPages': '網頁',
 	'terminal.settings.page.agentWebPages.label': '允許代理程式使用網頁',
 	'terminal.settings.page.agentWebPages.description':

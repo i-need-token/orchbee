@@ -156,6 +156,9 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.dismiss': 'Descartar',
 	'terminal.settings.page.back': 'Atrás',
 	'terminal.settings.page.configFile.label': 'Más opciones en config.toml',
+	'terminal.settings.page.configFile.description':
+		'Ejecuta orchbee config default para ver todas las opciones y su valor predeterminado.',
+	'terminal.settings.page.configFile.open': 'Abrir',
 	'terminal.settings.page.configFile.copy': 'Copiar ruta',
 	'terminal.settings.page.configFile.copied': 'Copiada',
 	'terminal.settings.page.categories.general': 'General',
@@ -167,6 +170,8 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Notificaciones',
 	'terminal.settings.page.categories.keyboard': 'Teclado',
 	'terminal.settings.page.categories.agents': 'Agentes',
+	'terminal.settings.page.categories.agents.scope':
+		'Esta configuración solo se aplica a esta sesión, salvo Límites de los planes.',
 	'terminal.settings.page.categories.machines': 'Máquinas',
 	'terminal.settings.page.categories.about': 'Acerca de',
 	'terminal.settings.page.machines.description':
@@ -260,6 +265,33 @@ export const esESTerminalSettingsMessages = {
 		'Dónde empieza un árbol de trabajo nuevo cuando Base está en blanco, como main u origin/main. Los repositorios que no la tienen usan HEAD.',
 	'terminal.settings.page.worktrees.base.invalid':
 		'Usa una rama, etiqueta o confirmación válida de hasta 1024 bytes.',
+	'terminal.settings.page.groups.worktreeRepositories': 'Repositorios',
+	'terminal.settings.page.worktrees.repositories.aliases':
+		'worktrees.repositories, after_create, worktree, git, árbol de trabajo, repositorio, proyecto, carpeta, base, ubicación, preparación, comando, repository, project, folder, location, setup, command',
+	'terminal.settings.page.worktrees.repositories.description':
+		'Da a un repositorio su propia ubicación, base y comandos de preparación. Añade la carpeta de su copia de trabajo principal.',
+	'terminal.settings.page.worktrees.repositories.refused':
+		'La lista del archivo de configuración tiene un error, así que no se aplica nada de ella. Corrígelo en config.toml para editarla aquí.',
+	'terminal.settings.page.worktrees.repositories.add': 'Añadir repositorio',
+	'terminal.settings.page.worktrees.repositories.summary.location': 'Ubicación: {location}',
+	'terminal.settings.page.worktrees.repositories.summary.base': 'Base: {base}',
+	'terminal.settings.page.worktrees.repositories.summary.commands':
+		'{count, plural, one {# comando de preparación} other {# comandos de preparación}}',
+	'terminal.settings.page.worktrees.repositories.summary.none':
+		'Usa los valores predeterminados de arriba.',
+	'terminal.settings.page.worktrees.repositories.folder.label': 'Carpeta del repositorio',
+	'terminal.settings.page.worktrees.repositories.folder.invalid':
+		'Usa la ruta completa de la carpeta o empieza con ~.',
+	'terminal.settings.page.worktrees.repositories.base.description':
+		'Dónde empieza un árbol de trabajo nuevo cuando Base está en blanco. La creación falla mientras el repositorio no la tenga.',
+	'terminal.settings.page.worktrees.repositories.commands.label': 'Comandos de preparación',
+	'terminal.settings.page.worktrees.repositories.commands.description':
+		'Uno por línea, se ejecutan en orden en una pestaña propia en cada árbol de trabajo nuevo. Solo para código en el que confíes, incluidas las ramas que desprotejas.',
+	'terminal.settings.page.worktrees.repositories.commands.tooLong':
+		'Usa como máximo 64 comandos y 4096 bytes en total.',
+	'terminal.settings.page.worktrees.repositories.remove.label': 'Quitar de la lista',
+	'terminal.settings.page.worktrees.repositories.remove.description':
+		'Solo quita estos ajustes. El repositorio, sus árboles de trabajo y sus archivos se conservan.',
 	'terminal.settings.page.updating': 'Actualizando la configuración…',
 	'terminal.settings.page.groups.afterRestart': 'Después de reiniciar',
 	'terminal.settings.page.groups.appAppearance': 'Apariencia de la aplicación',
@@ -269,6 +301,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.groups.terminalText': 'Texto del terminal',
 	'terminal.settings.page.groups.selectionAndKeys': 'Selección y teclas',
 	'terminal.settings.page.groups.output': 'Salida',
+	'terminal.settings.page.groups.tabsAndPanels': 'Pestañas y paneles',
 	'terminal.settings.page.groups.launchProfiles': 'Perfiles de inicio',
 	'terminal.settings.page.groups.launchProfiles.description':
 		'Qué shell ejecuta un terminal nuevo, además de tus propios perfiles.',
@@ -279,6 +312,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.filter.noMatches': 'Nada coincide con el filtro.',
 	'terminal.settings.page.filter.profiles': 'Filtrar perfiles',
 	'terminal.settings.page.filter.agents': 'Filtrar agentes',
+	'terminal.settings.page.filter.worktreeRepositories': 'Filtrar repositorios',
 	'terminal.settings.page.filter.lightThemes': 'Filtrar temas claros',
 	'terminal.settings.page.filter.darkThemes': 'Filtrar temas oscuros',
 	'terminal.settings.page.themes.neutral': 'Neutros',
@@ -295,6 +329,12 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Idioma',
 	'terminal.settings.page.language.aliases':
 		'idioma, lengua, inglés, chino, español, configuración regional, English, Chinese, locale',
+	'terminal.settings.page.language.description': 'Idioma de los menús y los mensajes.',
+	'terminal.settings.page.confirmClose.label': 'Preguntar antes de cerrar',
+	'terminal.settings.page.confirmClose.aliases':
+		'confirmar, confirmación, cerrar pestaña, cerrar panel, confirm, confirmation, close tab, close panel',
+	'terminal.settings.page.confirmClose.description':
+		'Pregunta primero si al cerrar una pestaña o un panel se va a terminar algo en ejecución. Si se desactiva, solo se sigue preguntando por cambios sin guardar y al cerrar espacios de trabajo enteros.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminales tras reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reanuda las conversaciones de los agentes compatibles; los demás terminales vuelven a mostrar su salida reciente. Se guarda en este equipo y puede incluir secretos.',
@@ -416,6 +456,15 @@ export const esESTerminalSettingsMessages = {
 		'Escribe una línea de texto, sin / ni ! al principio. Pulsa Enter para guardar.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Escribe un mensaje no vacío de hasta 1024 bytes UTF-8, sin / ni ! al principio.',
+	'terminal.settings.page.groups.planLimits': 'Límites de los planes',
+	'terminal.settings.page.agentPlanLimits.aliases':
+		'límites, cuota, uso, plan, suscripción, token, limits, quota, usage, subscription',
+	'terminal.settings.page.agentPlanLimits.label': 'Leer cuánto queda de tus planes',
+	'terminal.settings.page.agentPlanLimits.description':
+		'Para Claude Code, Codex y Antigravity CLI. Si se desactiva, sus límites no se leen, no se consultan ni se muestran.',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.label': 'Comprobar automáticamente',
+	'terminal.settings.page.agentPlanLimitsAutoRefresh.description':
+		'Mientras un agente está abierto, sus límites se vuelven a comprobar cuando las cifras tienen 5 minutos y cuando un límite empieza de nuevo. No gasta tokens.',
 	'terminal.settings.page.groups.webPages': 'Páginas web',
 	'terminal.settings.page.agentWebPages.label': 'Permitir que los agentes usen páginas web',
 	'terminal.settings.page.agentWebPages.description':

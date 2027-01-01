@@ -9,6 +9,7 @@ import { koKRAgentConversationPageMessages } from './agent-conversation-page';
 import { koKRAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { koKRNavigationIconMessages } from './navigation-icon';
 import { koKRReleaseNotesMessages } from './release-notes';
+import { koKRUsagePageMessages } from './usage-page';
 import { koKRAgentObservationMessages } from './agent-observation';
 import { koKRAgentStartMessages } from './agent-start';
 import { koKRApplicationRoutingMessages } from './application-routing';
@@ -40,6 +41,7 @@ import { koKRWebPagesMessages } from './web-pages';
 import { koKRWorkbenchMessages } from './workbench';
 
 export const koKRMessages = {
+	...koKRUsagePageMessages,
 	...koKRReleaseNotesMessages,
 	...koKRNavigationIconMessages,
 	...koKRAgentConversationRequestsMessages,

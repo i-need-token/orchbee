@@ -14,6 +14,8 @@ export const esESSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'No se pudo eliminar {session}. Detenla primero.',
 	'session.switcher.delete.submit': 'Eliminar',
 	'session.switcher.delete.title': '¿Eliminar la sesión?',
+	'session.switcher.delete.what':
+		'Se eliminarán su configuración de agentes, sus máquinas guardadas y sus espacios de trabajo.',
 	'session.switcher.deleteRunning': 'Detenla primero para eliminarla',
 	'session.switcher.label.tooLong': 'Usa como máximo 64 caracteres.',
 	'session.switcher.machine':
@@ -22,12 +24,17 @@ export const esESSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, no se puede contactar} other {{machine}: # terminales, no se puede contactar}}',
 	'session.switcher.moreActions': 'Más acciones',
 	'session.switcher.new': 'Nueva sesión…',
+	'session.switcher.new.addLabel': 'Añadir un nombre para mostrar',
+	'session.switcher.new.copyHelp':
+		'Copia su configuración de agentes y sus máquinas guardadas, no sus proyectos, espacios de trabajo ni terminales.',
 	'session.switcher.new.copyOf': 'Copia de «{session}»',
 	'session.switcher.new.defaults': 'Valores predeterminados',
 	'session.switcher.new.from': 'Punto de partida',
 	'session.switcher.new.label': 'Nombre para mostrar (opcional)',
 	'session.switcher.new.labelHelp': 'Se muestra en el selector, en cualquier idioma.',
 	'session.switcher.new.name': 'Nombre',
+	'session.switcher.new.name.characters':
+		'Usa solo letras, dígitos, ., _ y -. Un nombre para mostrar admite cualquier texto.',
 	'session.switcher.new.name.dot': 'No puede empezar ni terminar con un punto.',
 	'session.switcher.new.name.required': 'Escribe un nombre.',
 	'session.switcher.new.name.reserved': '{name} es un nombre reservado en Windows; elige otro.',

@@ -24,6 +24,8 @@ export const esESProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Desplazarse al principio',
 	'terminal.projected.action.selectAll': 'Seleccionar todo',
 	'terminal.projected.action.takeControl': 'Escribir aquí',
+	'terminal.projected.action.quotaResumeDecline': 'No reanudar tras restablecerse la cuota',
+	'terminal.projected.action.quotaResumeRequest': 'Reanudar tras restablecerse la cuota',
 	'terminal.projected.unavailable.disconnected': 'Terminal desconectado',
 	'terminal.projected.unavailable.noSelection': 'Selecciona texto primero',
 	'terminal.projected.accessibility.deleted': 'Eliminado: {text}',
@@ -87,6 +89,20 @@ export const esESProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Envía lo que escribes a este terminal. Hasta entonces, solo se muestra la parte que rodea al cursor; desplázate hacia arriba para leer el resto.',
 	'terminal.projected.control.viewOnlyReason': 'Envía lo que escribes a este terminal.',
+	'terminal.projected.quotaResume.accept': 'Reanudar',
+	'terminal.projected.quotaResume.decline': 'No reanudar',
+	'terminal.projected.quotaResume.dismiss': 'Descartar',
+	'terminal.projected.quotaResume.due':
+		'Reanudando ahora · {sends, select, prompt {envía: {prompt}} other {envía tu borrador}}',
+	'terminal.projected.quotaResume.failed': 'No se pudo reanudar',
+	'terminal.projected.quotaResume.held':
+		'Se reanuda cuando termines · {sends, select, prompt {envía: {prompt}} other {envía tu borrador}}',
+	'terminal.projected.quotaResume.inUse': 'No se reanudó: el terminal estaba en uso',
+	'terminal.projected.quotaResume.notChanged': 'No se pudo aplicar el cambio.',
+	'terminal.projected.quotaResume.now': 'Reanudar ahora',
+	'terminal.projected.quotaResume.offered': '¿Reanudar ({time})?',
+	'terminal.projected.quotaResume.waiting':
+		'Reanudación: {time} · {sends, select, prompt {envía: {prompt}} other {envía tu borrador}}',
 	'terminal.projected.failure.control':
 		'No se sabe si ha terminado. Compruébalo y vuelve a intentarlo.',
 	'terminal.projected.failure.input': 'No se pudo enviar la entrada.',

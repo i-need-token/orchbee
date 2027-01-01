@@ -72,6 +72,7 @@ export const koKRWebPagesMessages = {
 	'webPages.new.failed': '웹 페이지를 열 수 없습니다',
 	'webPages.new.title': '새 웹 페이지',
 	'webPages.openImageInNewTab': '새 탭에서 이미지 열기',
+	'webPages.openInBrowser': '브라우저에서 열기',
 	'webPages.openInSystemBrowser': '시스템 브라우저에서 열기',
 	'webPages.openInSystemBrowser.onlyOn': '{machine}에서만 접속할 수 있음',
 	'webPages.openLinkInNewTab': '새 탭에서 링크 열기',
@@ -124,6 +125,8 @@ export const koKRWebPagesMessages = {
 	'webPages.reference.copyAnswer': '참조 복사',
 	'webPages.reference.copyFailed': '참조를 복사할 수 없습니다',
 	'webPages.reference.copyOnly': '참조만 복사',
+	'webPages.reference.element':
+		'{page}의 {role}{named, select, true { “{name}”} other {}} ({path})',
 	'webPages.reference.notTaken':
 		'지금은 {agent}에 텍스트를 입력할 수 없어 참조를 보내지 않았습니다.',
 	'webPages.reference.send': '참조 보내기',

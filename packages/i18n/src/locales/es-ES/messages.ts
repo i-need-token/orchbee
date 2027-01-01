@@ -9,6 +9,7 @@ import { esESAgentConversationPageMessages } from './agent-conversation-page';
 import { esESAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { esESNavigationIconMessages } from './navigation-icon';
 import { esESReleaseNotesMessages } from './release-notes';
+import { esESUsagePageMessages } from './usage-page';
 import { esESAgentObservationMessages } from './agent-observation';
 import { esESAgentStartMessages } from './agent-start';
 import { esESApplicationRoutingMessages } from './application-routing';
@@ -40,6 +41,7 @@ import { esESWebPagesMessages } from './web-pages';
 import { esESWorkbenchMessages } from './workbench';
 
 export const esESMessages = {
+	...esESUsagePageMessages,
 	...esESReleaseNotesMessages,
 	...esESNavigationIconMessages,
 	...esESAgentConversationRequestsMessages,
