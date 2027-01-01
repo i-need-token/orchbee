@@ -80,6 +80,7 @@ export function AccountRowGroup({
 	const refusal = limitsRefusal(intl, line, asking);
 	const age = limitsAge(intl, told, now);
 	const allowed = allowances(parts);
+	const [first, ...others] = allowed;
 	const about =
 		allowed.length === 0 ? untoldWords(intl, product, asking, refusal) : planName(plan ?? '');
 	const words = [
@@ -116,24 +117,30 @@ export function AccountRowGroup({
 			</span>
 		</span>
 	);
+	const allowanceOf = ({ cycle, models, window }: Allowed): React.ReactNode => (
+		<Allowance
+			intl={intl}
+			models={models}
+			now={now}
+			shown={shown?.account === cycle.account && shown.window === cycle.window}
+			window={window}
+			onShow={() => onShow(cycle)}
+		/>
+	);
 	return (
 		<div className={styles['root']} data-limits-of='' role='rowgroup'>
-			{allowed.length > 0 ? null : (
-				<div className={styles['row']} data-untold='' role='row'>
-					{header}
-				</div>
-			)}
-			{allowed.map(({ cycle, models, window }, place) => (
-				<div key={`${cycle.account} ${cycle.window}`} className={styles['row']} role='row'>
-					{place === 0 ? header : null}
-					<Allowance
-						intl={intl}
-						models={models}
-						now={now}
-						shown={shown?.account === cycle.account && shown.window === cycle.window}
-						window={window}
-						onShow={() => onShow(cycle)}
-					/>
+			{/* The first row is the same one before and after an answer, so that the keys stay on its refresh. */}
+			<div className={styles['row']} data-untold={first === undefined ? '' : undefined} role='row'>
+				{header}
+				{first === undefined ? null : allowanceOf(first)}
+			</div>
+			{others.map((each) => (
+				<div
+					key={`${each.cycle.account} ${each.cycle.window}`}
+					className={styles['row']}
+					role='row'
+				>
+					{allowanceOf(each)}
 				</div>
 			))}
 			{refusal === null ? null : (
