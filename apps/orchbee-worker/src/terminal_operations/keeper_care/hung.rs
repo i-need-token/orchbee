@@ -8,6 +8,10 @@
 //! only what running Hosts offered it. One that told this Worker nothing was silent at its adoption
 //! already, which succeeds only while every Host the Session records runs and every bound terminal
 //! is in one of them; all that such a Keeper may hold alone is what no person can reach any more.
+//!
+//! One this Worker started that never came up holds nothing, so it is ended as a start that failed,
+//! whether or not another can start: while it lived, the next Worker would wait for it instead of
+//! giving up a lost Host's terminals.
 
 use std::{
     error::Error,
@@ -19,7 +23,7 @@ use std::{
 
 use orchbee_local_runtime::{HoldingState, KeeperProcess, KeeperStatus};
 
-use super::{Cared, Keepers, LINK_WAITS, Link, START_WAITS, attach_all, stale::ended};
+use super::{Cared, END_BOUND, Keepers, LINK_WAITS, Link, START_WAITS, attach_all, stale::ended};
 use crate::{
     diagnostic_events,
     session_keeper::{RetiringKeeper, SessionKeeper, programs},
@@ -35,6 +39,16 @@ const HUNG: Duration = Duration::from_secs(30);
 const HOLD_BUDGET: Duration = Duration::from_secs(2);
 /// How long apart two looks at what the new Keeper holds lie.
 const HOLD_GAP: Duration = Duration::from_millis(20);
+
+/// What a silent Keeper came to.
+pub(super) enum Outcome {
+    /// It stays the Session's.
+    Stays,
+    /// Another took its place.
+    Replaced,
+    /// It never came up and was ended.
+    Ended,
+}
 
 /// A living Keeper that left the Worker unanswered.
 pub(super) struct Silence {
@@ -65,27 +79,36 @@ impl Silence {
         self.since = None;
     }
 
-    /// Notes that asking the Keeper failed with `error`, and replaces it once it hangs; whether
-    /// another took its place.
+    /// Notes that asking the Keeper failed with `error`, and once it hangs replaces it, or ends one
+    /// that never came up.
     pub(super) fn unanswered(
         &mut self,
         error: &(dyn Error + 'static),
         hosts: &mut [Cared<'_>],
         keepers: &mut Keepers<'_>,
-    ) -> bool {
+    ) -> Outcome {
         let now = Instant::now();
         self.again.failed(now, LINK_WAITS);
-        if !no_answer(error) {
+        let unused = keepers.keeper.as_ref().is_some_and(SessionKeeper::unused);
+        // A refusal does not make a Keeper that was started come up.
+        if !unused && !no_answer(error) {
             self.since = None;
-            return false;
+            return Outcome::Stays;
         }
         let silent = now.duration_since(*self.since.get_or_insert(now));
+        if silent < HUNG {
+            return Outcome::Stays;
+        }
+        if unused && let Some(mut keeper) = keepers.keeper.take() {
+            keeper.end(now + END_BOUND);
+            return Outcome::Ended;
+        }
         // A Host attaches two Keepers at most.
-        if silent < HUNG || !self.tries.is_due(now) || keepers.retiring.is_some() {
-            return false;
+        if !self.tries.is_due(now) || keepers.retiring.is_some() {
+            return Outcome::Stays;
         }
         let Some(program) = keepers.program else {
-            return false;
+            return Outcome::Stays;
         };
         let taken = take_over(hosts, keepers, program);
         let replaced = taken.is_ok();
@@ -98,7 +121,11 @@ impl Silence {
             diagnostic_events::keeper_hung(replaced, silent);
         }
         self.tries.failed(Instant::now(), START_WAITS);
-        replaced
+        if replaced {
+            Outcome::Replaced
+        } else {
+            Outcome::Stays
+        }
     }
 }
 

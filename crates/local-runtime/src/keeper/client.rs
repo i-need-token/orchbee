@@ -102,6 +102,8 @@ pub struct KeeperClient {
     next_id: u32,
     /// The connection negotiated `reexec`, so the Keeper re-executes itself in place.
     reexec: bool,
+    /// When every answer is due at the latest, however long its own bound still runs.
+    answer_by: Option<Instant>,
 }
 
 impl KeeperClient {
@@ -133,11 +135,18 @@ impl KeeperClient {
             stream,
             next_id: 1,
             reexec,
+            answer_by: Some(deadline),
         };
         client
             .send("hello", vec![("role", Value::from("worker"))])?
             .map_err(refusal_error)?;
+        client.answer_by = None;
         Ok((client, recovery))
+    }
+
+    /// Has every later answer due by `by` too, whatever its own bound; `None` leaves only that bound.
+    pub const fn answer_by(&mut self, by: Option<Instant>) {
+        self.answer_by = by;
     }
 
     /// Registers the Host `host` with the Keeper, before that Host attaches it.
@@ -279,7 +288,7 @@ impl KeeperClient {
         self.send_within(kind, members, KEEPER_REPLY_BOUND)
     }
 
-    /// [`Self::send`], answered within `bound`.
+    /// [`Self::send`], answered within `bound`, and by the time [`Self::answer_by`] set.
     fn send_within(
         &mut self,
         kind: &str,
@@ -302,6 +311,7 @@ impl KeeperClient {
             .filter(|length| (1..=MAXIMUM_PAYLOAD as u32).contains(length))
             .ok_or_else(|| invalid("a request exceeds the frame bound"))?;
         let deadline = Instant::now() + bound;
+        let deadline = self.answer_by.map_or(deadline, |by| deadline.min(by));
         let mut frame = Vec::with_capacity(8 + payload.len());
         frame.extend_from_slice(&MAGIC);
         frame.extend_from_slice(&length.to_be_bytes());
@@ -481,3 +491,6 @@ fn lower_hex(text: &str) -> bool {
 fn hex(bytes: &[u8; 16]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
+
+#[cfg(all(test, unix))]
+mod tests;

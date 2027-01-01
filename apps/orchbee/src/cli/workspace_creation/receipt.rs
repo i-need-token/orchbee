@@ -68,7 +68,12 @@ impl Receipt {
             OutputFormat::Text => {
                 let mut text = CliText::new(locale).cli_workspace_creation(&document);
                 if let Some(failure) = &self.failure {
-                    text.push_str(&CliText::new(locale).cli_failure(failure));
+                    let session = crate::local_activation::selected_session_name();
+                    text.push_str(&CliText::new(locale).cli_workspace_creation_failure(
+                        &document,
+                        failure,
+                        session.as_deref(),
+                    ));
                 }
                 output::encode_text(&text)
             }

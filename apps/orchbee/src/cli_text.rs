@@ -65,6 +65,17 @@ mod workspace_layout;
 mod worktree;
 pub(crate) use labels::CliLabels;
 
+/// The start of a command that a message suggests: `orchbee`, with the Session `session` that this
+/// invocation selected, since the same handle names another place in another Session.
+fn orchbee(session: Option<&str>) -> String {
+    match session {
+        // A name that starts with `-` is read as the option's value only in the joined form.
+        Some(name) if name.starts_with('-') => format!("orchbee --session={name}"),
+        Some(name) => format!("orchbee --session {name}"),
+        None => "orchbee".to_owned(),
+    }
+}
+
 /// Each failure `resource` token with the word text names it by and the
 /// command that lists its valid targets; an unnamed resource is a Project.
 const FAILURE_RESOURCES: [(&str, &str, &str); 10] = [

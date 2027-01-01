@@ -114,9 +114,11 @@ impl super::CliText {
                 .or_else(|| result["panelId"].as_str())
         {
             let panel = escape(&handles::panel(panel));
+            let orchbee =
+                super::orchbee(crate::local_activation::selected_session_name().as_deref());
             text.push_str(&match self.locale {
-                Locale::EnUs => format!("Next: orchbee terminal list --panel {panel}\n"),
-                Locale::ZhCn => format!("下一步：orchbee terminal list --panel {panel}\n"),
+                Locale::EnUs => format!("Next: {orchbee} terminal list --panel {panel}\n"),
+                Locale::ZhCn => format!("下一步：{orchbee} terminal list --panel {panel}\n"),
             });
         }
         // The resource stays committed; point at the launch inputs instead of a retry.

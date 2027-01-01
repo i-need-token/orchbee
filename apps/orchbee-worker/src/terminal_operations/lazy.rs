@@ -362,9 +362,9 @@ pub(crate) fn run(
             // this answer, so the start takes none of the Launch's bound. A macOS or Linux Keeper
             // parents only a terminal it starts, and one the Host forks itself loses its exit
             // status once a move lets that Host end, so such a Host attaches it before the Launch's
-            // terminal starts, within the Launch's bound.
+            // terminal starts, within a share of the Launch's bound that leaves room for it.
             #[cfg(unix)]
-            hosts.attach_keeper();
+            hosts.attach_keeper(arrived);
             let host = hosts.primary();
             let bound = host.pacing.exchange_bound();
             let delivered = (|| -> Result<bool, Box<dyn Error>> {

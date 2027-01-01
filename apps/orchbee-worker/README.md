@@ -27,7 +27,8 @@ A replacement Worker records its adoption as `adoption`: `target` (`no-host`, `h
 arrived. A failed adoption also ends the Worker with an `exited` record at site `adopt`.
 
 The Worker records the [Session's Keeper](#the-sessions-keeper): `keeper-started` once
-its first Host attached it, `keeper-replaced` when one that ended was replaced, `keeper-reattached`
+its first Host attached it or, on macOS and Linux, once the request that started it stopped waiting
+for it, `keeper-replaced` when one that ended was replaced, `keeper-reattached`
 when a Host whose link to it had failed attached it again,
 `keeper-updated` with the `terminals` and `programs` the new Keeper held, or on macOS and Linux the
 holdings the Keeper carried into the program it executed, and `elapsedMs` when an update committed,
@@ -522,7 +523,9 @@ that lives but does not answer the adoption stays the Session's, and the Worker 
 it hangs, as below. A macOS or Linux Worker does not wait for its care when it starts a Host for a request: the Host attaches the
 Keeper, started first when none runs, before it starts that request's terminal, since a Keeper
 parents only the programs it starts and a terminal its Host forked loses its exit status once a move
-lets that Host end. A stop
+lets that Host end. That request waits for the Keeper only as long as its own exchange can still start
+in time afterwards; then its Host forks the terminal, and the care takes over the Keeper that is still
+starting and has the Host attach it once it answers, or ends one that never comes up. A stop
 ends the Keeper, and a Keeper still retiring, once every Host is gone.
 
 On Windows an adopted Keeper whose program is not the Worker's own Host program, by canonical path,
@@ -560,7 +563,11 @@ Host unanswered again after two seconds, doubling up to one minute; once it answ
 detaches what is left of its link and attaches the Keeper anew.
 
 A living Keeper that answered nothing for 30 seconds, asked five times, counts as hung; a refusal is
-an answer, and the 30 seconds begin again when the care itself did not run for six. The Worker then
+an answer, and the 30 seconds begin again when the care itself did not run for six. One this Worker
+started that never came up, so that no Host was asked to attach it, holds nothing: it is ended as a
+start that failed, whether or not another can start, and so it is when this Worker ends before
+that, since the next Worker cannot tell and would not give up a lost Host's terminals while it
+lives. In place of any other the Worker
 starts another in the other slot, has every Host attach it, waits up to two seconds until it holds
 every program the hung one named in its last status that still runs, makes its slot current, and
 retires the hung one as an update does. The new Keeper knows only what running Hosts offered it, so
