@@ -53,11 +53,75 @@
 			"kind": "improved"
 		},
 		{
+			"id": "new-tab-agents",
+			"kind": "improved"
+		},
+		{
+			"id": "picked-element",
+			"kind": "improved"
+		},
+		{
 			"id": "dated-versions",
 			"kind": "improved"
 		},
 		{
 			"id": "fresh-windows",
+			"kind": "fixed"
+		},
+		{
+			"id": "new-project-menu",
+			"kind": "fixed"
+		},
+		{
+			"id": "terminal-place",
+			"kind": "fixed"
+		},
+		{
+			"id": "large-pictures",
+			"kind": "fixed"
+		},
+		{
+			"id": "omp-pictures",
+			"kind": "fixed"
+		},
+		{
+			"id": "diff-colors",
+			"kind": "fixed"
+		},
+		{
+			"id": "folder-images",
+			"kind": "fixed"
+		},
+		{
+			"id": "sankey-names",
+			"kind": "fixed"
+		},
+		{
+			"id": "installed-agents",
+			"kind": "fixed"
+		},
+		{
+			"id": "agy-error",
+			"kind": "fixed"
+		},
+		{
+			"id": "page-keys",
+			"kind": "fixed"
+		},
+		{
+			"id": "claude-marks",
+			"kind": "fixed"
+		},
+		{
+			"id": "machine-folder",
+			"kind": "fixed"
+		},
+		{
+			"id": "slow-first-terminal",
+			"kind": "fixed"
+		},
+		{
+			"id": "classic-console",
 			"kind": "fixed"
 		},
 		{

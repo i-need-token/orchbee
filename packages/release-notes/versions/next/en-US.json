@@ -51,6 +51,14 @@
 		"title": "Longer Agent titles in the terminal interface",
 		"text": "An Agent's row in the sidebar now gives its whole line to the title. Rest the pointer on it for a card with the full title, the state and the product. The eyes on that card have every row show the time, or a short name such as `claude` or `agy`."
 	},
+	"new-tab-agents": {
+		"title": "Agents right in the New Tab menu",
+		"text": "With up to five installed Agents, the menu lists each of them directly, so one starts without opening a submenu."
+	},
+	"picked-element": {
+		"title": "What you pick in a web page reads like words",
+		"text": "Pick an element of a page for your Agent, and the message names it by its words and its page, such as `button “Pay €338” on localhost:5173/checkout`. The mark now covers the whole element."
+	},
 	"dated-versions": {
 		"title": "Version 1, numbered by date",
 		"text": "Behind the 1, a number now says when its version was made: year, month and day, then the time in UTC. The version before this one is 0.1.0-beta.38."
@@ -58,6 +66,48 @@
 	"fresh-windows": {
 		"title": "Starts on a fresh Windows",
 		"text": "Orchbee no longer needs Microsoft's Visual C++ runtime. Where that was missing, the installer stood still or `orchbee` ended at once with an error."
+	},
+	"new-project-menu": {
+		"text": "**New Project** works again in the Sidebar's own menu, where it only showed an error."
+	},
+	"terminal-place": {
+		"text": "A terminal you scrolled up in keeps your place when you switch to another Tab and back."
+	},
+	"large-pictures": {
+		"text": "Scrolling up past large pictures in a terminal no longer jumps back to the end."
+	},
+	"omp-pictures": {
+		"text": "The charts omp draws show as pictures instead of rows of boxes."
+	},
+	"diff-colors": {
+		"text": "Added and removed lines in a diff are easy to tell apart, in every theme."
+	},
+	"folder-images": {
+		"text": "The left and right arrow keys step through all images of a folder instead of stopping after one."
+	},
+	"sankey-names": {
+		"text": "Sankey diagrams with Chinese, Japanese, Korean or accented names are drawn."
+	},
+	"installed-agents": {
+		"text": "An Agent you install while Orchbee runs appears in every menu that starts Agents."
+	},
+	"agy-error": {
+		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."
+	},
+	"page-keys": {
+		"text": "On macOS, Command+C, Command+V and Command+A work in the web pages and HTML files you open in Orchbee."
+	},
+	"claude-marks": {
+		"text": "On macOS and Linux, when Claude Code had started Orchbee, a `claude` in a new terminal took itself for a part of that run and used up your plan's limits faster. It now runs on its own."
+	},
+	"machine-folder": {
+		"text": "After a restart, a terminal on another machine comes back in the folder it was in."
+	},
+	"slow-first-terminal": {
+		"text": "On a busy Mac or Linux computer, a Session's first terminal opens instead of saying “Terminal unavailable”."
+	},
+	"classic-console": {
+		"text": "In the classic Windows console, the marks of an Agent's state are no longer empty boxes."
 	},
 	"strict-powershell": {
 		"text": "A PowerShell profile with `Set-StrictMode` no longer brings up an error in every new terminal."

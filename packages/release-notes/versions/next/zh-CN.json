@@ -37,7 +37,7 @@
 	},
 	"workspace-services": {
 		"title": "从工作区的卡片打开它的服务",
-		"text": "把鼠标停在侧边栏的工作区上，卡片里现在还会列出它正在运行的服务，例如 localhost:5173。点一下就会切到那个工作区，并打开对应的网页。"
+		"text": "把鼠标停在边栏的工作区上，卡片里现在还会列出它正在运行的服务，例如 localhost:5173。点一下就会切到那个工作区，并打开对应的网页。"
 	},
 	"settings-file-editor": {
 		"title": "设置文件直接在 Orchbee 里打开",
@@ -51,6 +51,14 @@
 		"title": "终端界面里，Agent 的标题显示得更长",
 		"text": "边栏里 Agent 那一行现在整行都留给标题。鼠标停在上面会出现一张卡片，写着完整的标题、状态和是哪个 Agent。点卡片上的眼睛，可以让每一行都显示时长，或者 `claude`、`agy` 这样的短名。"
 	},
+	"new-tab-agents": {
+		"title": "新标签页菜单直接列出 Agent",
+		"text": "装了不超过五个 Agent 时，它们直接列在菜单里，不用再打开子菜单。"
+	},
+	"picked-element": {
+		"title": "网页里选中的元素，一读就懂",
+		"text": "在网页里给 Agent 选一个元素后，消息里写的是它的文字和所在网页，例如 `button “Pay €338” on localhost:5173/checkout`。选取时的标记也会盖住整个元素。"
+	},
 	"dated-versions": {
 		"title": "版本 1，按日期编号",
 		"text": "1 后面就是这个版本的制作时间：先是年月日，再是时分，按 UTC 时间。上一个版本是 0.1.0-beta.38。"
@@ -58,6 +66,48 @@
 	"fresh-windows": {
 		"title": "新装的 Windows 也能直接用",
 		"text": "不再需要微软的 Visual C++ 运行库。以前电脑上没有它时，安装程序会停住不动，或者 `orchbee` 一启动就报错退出。"
+	},
+	"new-project-menu": {
+		"text": "边栏菜单里的“**新建项目**”恢复正常，之前点了只会报错。"
+	},
+	"terminal-place": {
+		"text": "在终端里往上翻后，切到别的标签页再回来，还停在原来的位置。"
+	},
+	"large-pictures": {
+		"text": "终端里有很大的图片时，往上翻不再跳回末尾。"
+	},
+	"omp-pictures": {
+		"text": "omp 画的图表现在显示成图片，不再是一排排方块。"
+	},
+	"diff-colors": {
+		"text": "差异里新增和删除的行颜色更分明，每种主题下都一眼看得出。"
+	},
+	"folder-images": {
+		"text": "看图片时，左右方向键可以在文件夹里一直翻下去，不再翻一张就停。"
+	},
+	"sankey-names": {
+		"text": "桑基图里有中文名字时，也能正常画出来。"
+	},
+	"installed-agents": {
+		"text": "开着 Orchbee 时新装的 Agent，会出现在每个能启动 Agent 的菜单里。"
+	},
+	"agy-error": {
+		"text": "Antigravity CLI 还没问模型就出错时，对话里会显示错误，并可以重新发送，不再一直显示“正在思考”。"
+	},
+	"page-keys": {
+		"text": "在 macOS 上，Orchbee 里打开的网页和 HTML 文件可以用 Command+C、Command+V 和 Command+A 了。"
+	},
+	"claude-marks": {
+		"text": "在 macOS 和 Linux 上，如果 Orchbee 是由 Claude Code 启动的，新终端里的 `claude` 会把自己当成它的一部分，套餐额度用得更快。现在它独立运行。"
+	},
+	"machine-folder": {
+		"text": "重启后，其他机器上的终端会回到原来所在的文件夹。"
+	},
+	"slow-first-terminal": {
+		"text": "在繁忙的 Mac 或 Linux 电脑上，会话的第一个终端也能打开，不再显示“终端不可用”。"
+	},
+	"classic-console": {
+		"text": "在旧版 Windows 控制台里，Agent 的状态标记不再显示成空方块。"
 	},
 	"strict-powershell": {
 		"text": "PowerShell 配置文件里用了 `Set-StrictMode` 时，新开的终端不再报错。"
