@@ -217,13 +217,20 @@ fn probe(process: RunAnchor, named: Option<&str>) -> RunProbe {
 }
 
 /// Codex's background server holds the locks of every interface's threads, so only what each
-/// interface notes tells apart those of one folder.
+/// interface notes tells apart those of one folder. The regression: the first one started that
+/// server, and was taken to be in whichever thread any of them wrote last.
 #[test]
 fn each_interface_in_one_folder_is_in_the_thread_it_noted_opening() {
     let mut home = Home::new();
     home.started = NOTED;
     let folder = home.path.join(".codex");
-    fs::create_dir_all(&folder).unwrap();
+    // This process stands in for the server, which Windows alone can tell by its start time.
+    let server = orchbee_local_runtime::live_process(std::process::id());
+    let server = server.map(|(pid, created)| RunAnchor { pid, created });
+    let state = folder.join("app-server-daemon");
+    fs::create_dir_all(&state).unwrap();
+    let note = format!(r#"{{"pid":{},"processStartTime":"1"}}"#, std::process::id());
+    fs::write(state.join("daemon.pid"), note).unwrap();
     fs::write(
         folder.join("logs_2.sqlite"),
         include_bytes!("tests/logs.sqlite"),
@@ -246,7 +253,9 @@ fn each_interface_in_one_folder_is_in_the_thread_it_noted_opening() {
     };
     let interface = |pid: u32, after: u64, named: Option<&str>| {
         let created = (NOTED + after * 1_000 + 11_644_473_600_000) * 10_000;
-        shown(&home.path, &probe(RunAnchor { pid, created }, named), None).0
+        let mut probe = probe(RunAnchor { pid, created }, named);
+        probe.processes.extend(server.filter(|_| pid == 101));
+        shown(&home.path, &probe, None).0
     };
     let thread = |id: &str| Shown::Thread(id.to_owned());
 

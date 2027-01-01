@@ -13,8 +13,9 @@
 //!   its lock, also before the first message, and removes it once the thread is closed, a minute
 //!   after the last run left it. Usually that process is the one server Codex keeps in the
 //!   background for every run of the account, so a lock says that some run shows the thread and
-//!   since when, not which run. A run without that server, as `--no-daemon` starts one, holds the
-//!   locks of its own threads. An older Codex makes none.
+//!   since when, not which run. The run that found no server started it, which makes it one of that
+//!   run's processes, so it is told by [its note](interfaces_of). A run without that server, as
+//!   `--no-daemon` starts one, holds the locks of its own threads. An older Codex makes none.
 //! - **The log** all of them share, in which each interface notes the threads it opens, or since
 //!   Codex 0.180 the one each interface keeps for itself ([`interfaces`]).
 //!
@@ -26,12 +27,13 @@
 use crate::{
     Run, RunAnchor, RunProbe, Unnamed,
     files::{
-        configuration_directories, leading_lines, listed, modified, same_directory,
+        configuration_directories, json_file, leading_lines, listed, modified, same_directory,
         system_milliseconds, text,
     },
     is_conversation_id, locks,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
+use serde::Deserialize;
 use std::{
     cmp::Reverse,
     collections::{HashMap, HashSet},
@@ -145,7 +147,10 @@ impl Threads {
             records.any(|record| record.thread.id == id && !record.thread.user)
         };
         (roots.iter())
-            .filter_map(|root| locks::held(&lock_folder(root), processes, |id| !subagent(id)))
+            .filter_map(|root| {
+                let own = interfaces_of(root, processes);
+                locks::held(&lock_folder(root), &own, |id| !subagent(id))
+            })
             .flatten()
             .collect()
     }
@@ -158,6 +163,32 @@ impl Threads {
 
 fn lock_folder(root: &Path) -> PathBuf {
     root.join("thread-writer-locks")
+}
+
+/// `processes` without the server Codex keeps in the background of the directory `root`, whose
+/// process it notes there as it starts one.
+fn interfaces_of(root: &Path, processes: &[RunAnchor]) -> Vec<RunAnchor> {
+    #[derive(Deserialize)]
+    struct Server {
+        pid: u32,
+    }
+    let servers: Vec<(u32, u64)> = ["daemon.pid", "app-server.pid"]
+        .iter()
+        .filter_map(|name| {
+            let note = root.join("app-server-daemon").join(name);
+            let noted = modified(&std::fs::metadata(&note).ok()?)?;
+            Some((json_file::<Server>(&note)?.pid, noted))
+        })
+        .collect();
+    let server = |process: &RunAnchor| {
+        let started = unix_milliseconds(process.created);
+        // A process that started after the note was written only got the ID again.
+        let there = |noted: u64| started.is_some_and(|started| since(noted, started));
+        (servers.iter()).any(|(pid, noted)| *pid == process.pid && there(*noted))
+    };
+    (processes.iter().copied())
+        .filter(|process| !server(process))
+        .collect()
 }
 
 /// The thread `run` writes now and its record, or why none is named.

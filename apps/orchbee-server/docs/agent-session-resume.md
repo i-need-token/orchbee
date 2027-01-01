@@ -399,7 +399,9 @@ transcripts a level deeper.
 
 Codex 0.178.0 holds a lock file of its own for each thread it has open, but usually in the one
 server it keeps in the background for every run of the account: only a run without that server, such
-as one started with `--no-daemon`, holds its threads' locks itself. Of the others the Server reads
+as one started with `--no-daemon`, holds its threads' locks itself. The run that found no server
+started it, so it is among that run's processes, and is left out of them by the note Codex keeps of
+it, `app-server-daemon/daemon.pid`. Of the others the Server reads
 the log that every Codex of the account shares. Each interface notes there, under its own process
 id, that it connected to the tool server of a thread it opened, moments after that thread's lock was
 made, and each answer it showed whole, within milliseconds of when the thread's record has it, which
