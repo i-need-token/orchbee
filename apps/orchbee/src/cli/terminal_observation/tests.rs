@@ -26,6 +26,7 @@ pub(in crate::cli) fn observed() -> Read {
             current_directory: Some("C:\\root".into()),
         }],
         launch_kind: None,
+        resume_reports: Vec::new(),
     };
     let terminal = TerminalRow {
         terminal_id: "1".repeat(32),

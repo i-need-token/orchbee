@@ -22,6 +22,11 @@ pub const SCREEN_GATED_INPUT: &str = "screen-gated-input";
 /// button leaves no person's input. A Host without it gets no gated key and no ungated fallback.
 pub const SCREEN_GATED_SEND: &str = "screen-gated-send";
 
+/// The `worker-host` capability before a Worker may ask a Host, beside a terminal's process sample,
+/// for what those processes said with the Program Resume Protocol (OSC 7577). A Host without it
+/// gives no terminal a token, so no program there says anything.
+pub const RESUME_REPORTS: &str = "resume-reports";
+
 /// The `worker-host` capability for reading one terminal's current lifecycle in one exchange.
 pub const TERMINAL_LIFECYCLE_READ: &str = "terminal-lifecycle-read";
 
@@ -681,6 +686,7 @@ impl ConnectionKind {
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 REGION_GATED_SEND,
+                RESUME_REPORTS,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
                 SPAWN_FAILURE_REASON,
@@ -796,6 +802,7 @@ impl ConnectionKind {
                 RECOVERY,
                 REGION_GATED_INPUT,
                 REGION_GATED_SEND,
+                RESUME_REPORTS,
                 SCREEN_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,

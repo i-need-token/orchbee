@@ -70,16 +70,17 @@ The sections follow in strictly ascending tag order, and the record ends with th
   reads as a foreign one.
 - An import refuses a record without a `terminal`, `configuration`, `screen`, or `engine` section.
 
-| Tag | Section         | A Host writes it                                                  |
-| --- | --------------- | ----------------------------------------------------------------- |
-| `1` | `terminal`      | Always, as required                                               |
-| `2` | `configuration` | Always, as required                                               |
-| `3` | `screen`        | Always, as required                                               |
-| `4` | `engine`        | Always, as required                                               |
-| `5` | `console`       | On Windows, as required                                           |
-| `6` | `images`        | From H3, when a screen holds an image, as required                |
-| `7` | `input`         | From 0.1.0-beta.35, when a program left input unread, as required |
-| `8` | `launch-kind`   | From 0.1.0-beta.36, for a kind `terminal` lacks, not required     |
+| Tag | Section          | A Host writes it                                                  |
+| --- | ---------------- | ----------------------------------------------------------------- |
+| `1` | `terminal`       | Always, as required                                               |
+| `2` | `configuration`  | Always, as required                                               |
+| `3` | `screen`         | Always, as required                                               |
+| `4` | `engine`         | Always, as required                                               |
+| `5` | `console`        | On Windows, as required                                           |
+| `6` | `images`         | From H3, when a screen holds an image, as required                |
+| `7` | `input`          | From 0.1.0-beta.35, when a program left input unread, as required |
+| `8` | `launch-kind`    | From 0.1.0-beta.36, for a kind `terminal` lacks, not required     |
+| `9` | `program-resume` | For a running program whose terminal has a token, not required    |
 
 ## `terminal`
 
@@ -341,6 +342,25 @@ most in all. Each is a source code, `client`, `reply` for what the terminal answ
 The wire name of a launch kind that the `terminal` section's code does not list, such as
 `managed-fish`, is the whole payload. An import that does not know the section, or the name in it,
 keeps the terminal as another program's, `other`.
+
+## `program-resume`
+
+The token the terminal's programs prove their [resume reports](runtime-model.md#program-resume) with,
+and the last report of each process that sent one. Programs started before the move go on proving
+theirs with that token, and the last one of a program that says nothing new is all there is.
+
+| Field   | Encoding   | Rule                                                    |
+| ------- | ---------- | ------------------------------------------------------- |
+| Token   | 32 bytes   | ASCII letters, digits, `_` and `-`                      |
+| Count   | `u8`       | At most 8                                               |
+| Reports | `count` of | Process id `u32`, distinct; its time `u64`; a kind `u8` |
+
+After the kind `1` follow the command's words, joined by NUL and counted by `u16`, and its directory
+as a flag byte and, when it is `1`, a text counted by `u16`. The kind `2` is a process that shows
+nothing to come back to, and `3` one whose last report was refused; neither holds more.
+
+An import that does not know the section, or finds it malformed, keeps the terminal without a token,
+so it takes no reports.
 
 ## Not carried
 

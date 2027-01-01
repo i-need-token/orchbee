@@ -1388,6 +1388,12 @@ pub fn build(builder: *std.Build) void {
         "Canonical cross-language control fixture path",
         2 * 1024 * 1024,
     ));
+    conformance_options.addOption([]const u8, "resume_reports_fixture", readFixture(
+        builder,
+        "resume-reports-fixture",
+        "Process sample with resume reports conformance fixture path",
+        64 * 1024,
+    ));
     conformance_options.addOption([]const u8, "utf8_bom_fixture", readFixture(
         builder,
         "utf8-bom-fixture",

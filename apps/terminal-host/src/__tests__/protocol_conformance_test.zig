@@ -25,6 +25,7 @@ const region_gated_key_input_fixture = options.region_gated_key_input_fixture;
 const row_window_fixture = options.row_window_fixture;
 const terminal_failed_fixture = options.terminal_failed_fixture;
 const control_fixture = options.control_fixture;
+const resume_reports_fixture = options.resume_reports_fixture;
 const utf8_bom_fixture = options.utf8_bom_fixture;
 const other_generation_fixture = options.other_generation_fixture;
 
@@ -1382,7 +1383,7 @@ test "every TypeScript control command fixture crosses the native typed decoder"
     {
         var decoded = try control_decode.decodeReadProcessInfo(allocator, commands.read_process_info);
         defer decoded.deinit();
-        try std.testing.expect(!decoded.value.include_launch_kind);
+        try std.testing.expect(!decoded.value.include_launch_kind and !decoded.value.include_resume_reports);
     }
     {
         var decoded = try control_decode.decodeReadProcessInfo(
@@ -1606,6 +1607,44 @@ test "TypeScript raw control cases cross strict native admission" {
     }
 }
 
+test "a process sample with resume reports conforms to the TypeScript schema" {
+    const allocator = std.testing.allocator;
+    const fixture = try std.json.parseFromSlice(
+        struct { request: []const u8, response: []const u8 },
+        allocator,
+        resume_reports_fixture,
+        .{},
+    );
+    defer fixture.deinit();
+    var request = try control_decode.decodeReadProcessInfo(allocator, fixture.value.request);
+    defer request.deinit();
+    try std.testing.expect(request.value.include_resume_reports and !request.value.include_launch_kind);
+
+    const Row = struct {
+        pid: u32,
+        parent_pid: ?u32,
+        creation_time: u64 = 133999999999999999,
+        console: enum { attached, detached, none, unknown } = .attached,
+        image: ?[]const u8,
+        command_line: ?[]const u8,
+        current_directory: ?[]const u8,
+    };
+    try expectOwnedJson(allocator, fixture.value.response, try control_encode.processInfoWith(
+        allocator,
+        TestIdentifier{ .bytes = [_]u8{0x22} ** 16 },
+        TestIdentifier{ .bytes = [_]u8{0x44} ** 16 },
+        .{ .root_pid = @as(u32, 41), .processes = &[_]Row{
+            .{ .pid = 41, .parent_pid = 17, .image = "/bin/zsh", .command_line = "-zsh", .current_directory = null },
+            .{ .pid = 43, .parent_pid = 41, .image = "/opt/node", .command_line = "pi", .current_directory = "/src" },
+            .{ .pid = 47, .parent_pid = 41, .image = "/opt/omp", .command_line = "omp", .current_directory = "/src" },
+        } },
+        .{ .resume_reports = &.{
+            .{ .pid = 43, .command = .{ .words = "pi\x00--session\x00中文 \"😀\"\x00", .directory = "/src" } },
+            .{ .pid = 47, .command = null },
+        } },
+    ));
+}
+
 test "native control replies and events conform to TypeScript schemas" {
     const allocator = std.testing.allocator;
     const fixture = try parseControlFixture(allocator);
@@ -1642,10 +1681,10 @@ test "native control replies and events conform to TypeScript schemas" {
         .current_directory = process_row.current_directory,
     };
     const launch_rows = [_]@TypeOf(launch_row){launch_row};
-    try expectOwnedJson(allocator, outputs.process_info_launch_kind, try control_encode.processInfoWithLaunchKind(allocator, attachment_id, terminal_id, .{
+    try expectOwnedJson(allocator, outputs.process_info_launch_kind, try control_encode.processInfoWith(allocator, attachment_id, terminal_id, .{
         .root_pid = @as(u32, 41),
         .processes = &launch_rows,
-    }, "cmd"));
+    }, .{ .launch_kind = "cmd" }));
     try expectJsonEquivalent(allocator, outputs.empty, control_encode.empty_control);
     try expectOwnedJson(allocator, outputs.protocol_rejected, try control_encode.protocolRejected(
         allocator,

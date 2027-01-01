@@ -21,6 +21,7 @@ fn checkpoint_directory_prefers_terminal_report_then_root_and_never_child_direct
             current_directory: Some("C:/child".into()),
         }],
         launch_kind: None,
+        resume_reports: Vec::new(),
     };
     assert_eq!(checkpoint_directory(this, None, &sample), None);
     sample.processes.push(TerminalProcess {

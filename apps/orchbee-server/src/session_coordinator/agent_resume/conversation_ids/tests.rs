@@ -1,5 +1,8 @@
-use super::{binding, carried_options, command_line_session, resume_arguments};
+use super::{
+    Reported, binding, carried_options, command_line_session, reported_session, resume_arguments,
+};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_terminal_protocol::TerminalResumeCommand;
 
 const UUID: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const OTHER_UUID: &str = "c56a4180-65aa-42ec-a945-5fd21dec0538";
@@ -70,6 +73,94 @@ fn every_typed_resume_reads_back_its_own_id() {
             Some(session.clone()),
             "{typed:?}"
         );
+    }
+}
+
+/// The commands as Pi 1.12.0, Oh My Pi 19.6.1 and Codex 0.179.0 report them.
+#[test]
+fn a_reported_command_names_a_conversation_only_in_its_program_s_own_form() {
+    use AgentResumeProvider as P;
+    const FILE: &str = "2026-12-31T08-15-30-123Z_0f8fad5b-d9cb-469f-a165-70867728950e.jsonl";
+    let reported = |provider, words: &[&str]| {
+        let arguments = (words.iter())
+            .map(|word| word.replace("{id}", UUID).replace("{file}", FILE))
+            .collect();
+        let directory = Some("/elsewhere".to_owned());
+        reported_session(
+            provider,
+            Some(&TerminalResumeCommand {
+                arguments,
+                directory,
+            }),
+        )
+    };
+    let holds = |provider, options: &[&str]| {
+        let options = options.iter().map(|word| (*word).to_owned()).collect();
+        let session = RetainedAgentSession::new(provider, UUID).unwrap();
+        Some(Reported::Conversation(session.with_arguments(options)))
+    };
+    for (provider, words, options) in [
+        (
+            P::Pi,
+            &["pi", "--session-dir", "/srv/pi", "--session", "{id}"][..],
+            &["--session-dir", "/srv/pi"][..],
+        ),
+        (
+            P::Pi,
+            &["pi", "--session", "{id}", "-t", "read,grep", "-ne"],
+            &["-t", "read,grep", "-ne"],
+        ),
+        (
+            P::Omp,
+            &[
+                "/opt/omp",
+                "--restore",
+                "/Users/u/.omp/agent/sessions/-src/{file}",
+                "--tools",
+                "read",
+            ],
+            &["--tools", "read"],
+        ),
+        (
+            P::Omp,
+            &[
+                r"C:\bun.exe",
+                r"C:\omp\cli.js",
+                "--restore",
+                r"C:\Users\u\.omp\agent\sessions\-src\{file}",
+            ],
+            &[],
+        ),
+        (
+            P::Codex,
+            &["/opt/codex", "resume", "{id}", "--no-daemon"],
+            &["--no-daemon"],
+        ),
+        (P::QoderCli, &["qodercli", "--resume", "{id}"], &[]),
+    ] {
+        assert_eq!(
+            reported(provider, words),
+            holds(provider, options),
+            "{words:?}"
+        );
+    }
+    for provider in P::ALL {
+        assert_eq!(reported_session(provider, None), Some(Reported::Nothing));
+    }
+    for (provider, words) in [
+        (P::Omp, &["omp", "--tools", "read"][..]),
+        (P::QoderCli, &["qodercli"]),
+    ] {
+        assert_eq!(reported(provider, words), Some(Reported::Nothing));
+    }
+    // Not one this reader can name, so the run's other sources decide.
+    for (provider, words) in [
+        (P::Pi, &["pi", "--session", "/srv/shared/{file}"][..]),
+        (P::Pi, &["resume-wrap", "{id}"]),
+        (P::Omp, &["omp", "--restore", "/srv/current.jsonl"]),
+        (P::Codex, &["codex", "resume", "--last"]),
+    ] {
+        assert_eq!(reported(provider, words), None, "{words:?}");
     }
 }
 

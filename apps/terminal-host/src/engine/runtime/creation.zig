@@ -16,6 +16,7 @@ const state = @import("state.zig");
 const output_ops = @import("output.zig");
 const feedback_ops = @import("feedback.zig");
 const png_decoder = @import("../png_decoder.zig");
+const program_resume = @import("../program_resume.zig");
 const output_seed = @import("../output_seed.zig");
 const writer_ops = @import("writer.zig");
 const wait_thread_ops = @import("wait_thread.zig");
@@ -115,7 +116,16 @@ pub fn createWithOptionsUsingSpawner(
     wireStream(self);
     if (resolved_options.output_seed) |seed|
         output_seed.apply(&self.stream, seed, if (pty_process.keeps_console_screen) .history else .in_view);
-    try startWorkers(self, resolved_launch, spawner);
+    self.program_resume.token = program_resume.mintToken();
+    // The last entry for a name decides, so no launch names the token itself.
+    const environment = try std.mem.concat(allocator, pty_process.EnvironmentDelta, &.{
+        resolved_launch.environment,
+        &.{.{ .name = pty_process.resume_token_name, .value = &self.program_resume.token.? }},
+    });
+    defer allocator.free(environment);
+    var process_launch = resolved_launch;
+    process_launch.environment = environment;
+    try startWorkers(self, process_launch, spawner);
     return self;
 }
 
@@ -236,6 +246,7 @@ pub fn cleanupFailedThreadStartup(self: *state.State) void {
     self.stream.deinit();
     self.stream_allocator.deinit();
     feedback_ops.deinit(self);
+    self.program_resume.deinit(self.allocator);
     self.history.deinit(&self.terminal);
     self.input_ownership.deinit();
     self.terminal.deinit(self.allocator);

@@ -603,6 +603,7 @@ mod tests {
                 },
             ],
             launch_kind: None,
+            resume_reports: Vec::new(),
         };
         observed_frame(Some((
             serde_json::json!({

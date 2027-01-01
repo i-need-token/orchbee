@@ -2,12 +2,14 @@
 //! in both directions: the argument tokens a resume types after the program, and the options and
 //! subcommands through which a running Agent's own command line binds the id it opened. Every typed
 //! form is one of the read bindings, so a resumed run reads back the id it was given. The same
-//! table picks the options a resume carries from the run that held the session. It decides no
-//! capture: the capture rule admits a read id only for the published run it was sampled from.
+//! table picks the options a resume carries from the run that held the session, and reads the command
+//! an Agent itself reports for coming back. It decides no capture: the capture rule admits a read id
+//! only for the published run it was sampled from.
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_local_runtime::DataRoot;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_terminal_protocol::TerminalResumeCommand;
 
 #[cfg(test)]
 mod tests;
@@ -119,6 +121,53 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
     }
 }
 
+/// What an Agent itself told its terminal about coming back (OSC 7577).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Reported {
+    /// It holds this conversation, carrying the options its command keeps.
+    Conversation(RetainedAgentSession),
+    /// It holds none yet.
+    Nothing,
+}
+
+/// Oh My Pi's own option for coming back, whose value is the conversation's file.
+const OMP_RESTORE: &str = "--restore";
+
+/// What `command`, which a process of `provider` reported for coming back, says of its conversation,
+/// and none where it names one in a way this table does not know. The program alone names none. Only
+/// an id valid in the provider's grammar is ever taken from a command; the command itself is never
+/// run.
+pub(crate) fn reported_session(
+    provider: AgentResumeProvider,
+    command: Option<&TerminalResumeCommand>,
+) -> Option<Reported> {
+    let Some(command) = command else {
+        return Some(Reported::Nothing);
+    };
+    let arguments = command.arguments.get(1..)?;
+    if arguments.is_empty() {
+        return Some(Reported::Nothing);
+    }
+    let session = if provider == AgentResumeProvider::Omp {
+        let mut words = arguments.iter().skip_while(|word| *word != OMP_RESTORE);
+        if words.next().is_none() {
+            return Some(Reported::Nothing);
+        }
+        RetainedAgentSession::new(provider, filed_id(words.next()?)?)?
+    } else {
+        command_line_session(provider, arguments)?
+    };
+    let options = carried_options(provider, arguments);
+    Some(Reported::Conversation(session.with_arguments(options)))
+}
+
+/// The id in the name `<time>_<id>.jsonl` that Oh My Pi gives a conversation's file, on either
+/// system.
+fn filed_id(path: &str) -> Option<&str> {
+    let name = path.rsplit(['/', '\\']).next()?;
+    Some(name.strip_suffix(".jsonl")?.rsplit_once('_')?.1)
+}
+
 /// Letta's agent option, which completes a bound `default` conversation into its stored
 /// `default:<agent>` key.
 const LETTA_AGENT: [&str; 2] = ["--agent", "-a"];
@@ -157,7 +206,8 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
             None => (argument.as_str(), None),
         };
         let bound = binding.options.contains(&name)
-            || (provider == AgentResumeProvider::Letta && LETTA_AGENT.contains(&name));
+            || (provider == AgentResumeProvider::Letta && LETTA_AGENT.contains(&name))
+            || (provider == AgentResumeProvider::Omp && name == OMP_RESTORE);
         let valued = inline.is_none()
             && (grammar.interactive_options.contains(&name)
                 || (bound

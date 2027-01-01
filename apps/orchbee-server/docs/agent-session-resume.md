@@ -3,9 +3,10 @@
 Status: implemented for managed Sessions on Windows, macOS and Linux: the
 `terminal.restore_after_restart` setting, the retained format, capture, delivery after a restart at a prompt the Host confirms, the
 one-shot notice when a resume is given up, [carry-forward](#carry-forward) of what is known of a
-run, the run's own [carried options](#carried-options), and three [process sources](#process-source)
-that need no hook: an Agent's own run table, the conversation id bound on the Agent process's own
-command line, and the one session an Agent's store holds for the run's directory.
+run, the run's own [carried options](#carried-options), and four [process sources](#process-source)
+that need no hook: what the Agent itself told its terminal, its own run table, the conversation id
+bound on the Agent process's own command line, and the one session its store holds for the run's
+directory.
 
 Since the user-facing Agent integration was removed, a hook candidate comes only from an
 integration a user enabled in an earlier version, and never on Windows, which withdrew the
@@ -24,8 +25,10 @@ zsh, bash or fish.
 Non-goals: replaying a command, relaunching an arbitrary program, restoring managed Agent names,
 and restoring a terminal screen or history. A resumed Agent appears without its former name.
 
-Agent-reported resume commands are never accepted: persisting command text from a report would let
-any process in a Panel schedule execution at the next restart.
+A resume command an Agent reports is never kept or run, since that would let any process in a Panel
+schedule execution at the next restart. Of [what an Agent told its terminal](#the-agents-own-report)
+the Server takes the conversation id and the options the Agent's own table row knows, and composes the
+line itself.
 
 ## Provider table
 
@@ -141,7 +144,7 @@ Not in the table:
   source-verified while its `=` support is not.
 - Resume tokens use only `[A-Za-z0-9_=-]`: never `'`, `:` or `.`. Letta's stored `default:<agent>`
   key is split into `--conversation default --agent <agent>` before it is typed.
-  [Carried options](#carried-options) follow them and may add `:`, `/`, `\`, `.` and `+`; no token
+  [Carried options](#carried-options) follow them and may add `:`, `/`, `\`, `.`, `+` and `,`; no token
   ever holds a space, a quote or a character that cmd, PowerShell, zsh, bash or fish
   expands.
 - Programs resolve in cmd, as a typed PowerShell line resolves them, the person's own alias or
@@ -159,13 +162,15 @@ Not in the table:
 ## Inputs and trust
 
 - Untrusted: hook envelopes (local and already admitted), checkpoint bytes (strictly parsed),
-  Client input, and the run table entries and session store files of the
+  Client input, the [reports](#the-agents-own-report) of a terminal's processes, which the Host
+  proved to come from that terminal and no more, and the run table entries and session store files of the
   [covered](#coverage) Agents, which any process of the user can write (bounded, strictly parsed,
   and admitted only for the exact processes or the run's own directory they name).
 - Trusted after admission: canonical Agent sessions, Workbench membership, and command and process
   evidence the Worker reports for one exact Terminal generation. That includes the command line of
   the published run's own process in the Host's sample, read only through the closed
-  [binding table](#command-line); the Panel's reports and any reported command text never are.
+  [binding table](#command-line); the Panel's reports and any reported command text never are, and the
+  words of a process's report are read through that same table.
 - Absence: a Presentation without a reference restores a plain shell.
 
 ## Data
@@ -192,7 +197,8 @@ Not in the table:
   is read just before one capture and lives only for that capture.
 - Each committed process sample keeps the published run's arguments after its program, read from
   that run's own row, for as long as the run stays published, and the run's own process with its
-  descendants, at most 32, and its directory, which the run table and session store reads look up.
+  descendants, at most 32, and its directory, which the run table and session store reads look up,
+  and the session it [told its terminal](#the-agents-own-report), or that it has none.
   They live only in memory and are never written; a conversation id bound in the arguments is the
   [command-line](#command-line) source.
 
@@ -226,13 +232,13 @@ otherwise these steps decide.
    is a valid id. Two or more give none.
 5. **Process source.** When no candidate remains, whether none was supplied or steps 2 and 3
    refuted all, the generation's published run decides through its own process while step 3 keeps
-   that run's provider: the run table entry read for that exact run, else the one conversation id
-   bound on that run's own command line, else the sole session its Agent's store holds for the run's
-   directory since the run was alone there, gives the reference ([process source](#process-source)).
-   Otherwise none.
+   that run's provider: the session it told its terminal, else the run table entry read for that exact
+   run, else the one conversation id bound on that run's own command line, else the sole session its
+   Agent's store holds for the run's directory since the run was alone there, gives the reference
+   ([process source](#process-source)). Otherwise none.
 6. **Excluded sources.** Explicit Panel Agent reports, other report sources, process names alone,
-   screen and scrollback content, a directory's most recent session among several and any reported
-   command text never grant a reference.
+   screen and scrollback content, a directory's most recent session among several and a reported
+   command beyond the id its Agent's row binds never grant a reference.
 
 The canonical attachment ties a session to its Panel, the generation ties it to the live terminal,
 and run token and process identity refute stale or foreign sessions. A hook session therefore wins
@@ -255,14 +261,15 @@ be missed.
 When no hook candidate remains, the generation's published run names its session through its own
 process, in this order:
 
-1. its Agent's [run table](#run-table) entry;
-2. the conversation id bound on its own [command line](#command-line), for every provider in the
+1. what its Agent [told the terminal](#the-agents-own-report);
+2. its Agent's [run table](#run-table) entry;
+3. the conversation id bound on its own [command line](#command-line), for every provider in the
    table;
-3. the sole session its Agent's [session store](#session-store) holds for the run's directory.
+4. the sole session its Agent's [session store](#session-store) holds for the run's directory.
 
-The run table wins because it follows the conversation the process holds now, while the command
-line names the one the process started in. The session store matches by directory and time rather
-than by process, so it is the weakest and decides only when neither names a session. Each admits
+The report and the run table follow the conversation the process holds now, while the command line
+names the one the process started in. The session store matches by directory and time rather than by
+process, so it is the weakest and decides only when none of the others names a session. Each admits
 only the published run, its pid and creation time, while step 3 of the capture rule keeps that run's
 provider. The order is decided in one place, `select` in the Session coordinator's `agent_resume`
 module.
@@ -275,6 +282,7 @@ stays as it was.
 
 | Source        | Provider ids                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own report    | `pi` from 1.7.0 and `omp` from 19.4.0 on, `kimi`; on macOS and Linux `codex` without full access                                                      |
 | Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
 | Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `cline`, `minimax-code`                               |
 | Command line  | every provider in the [table](#rows)                                                                                                                  |
@@ -299,6 +307,32 @@ a header line within 256 KiB and 64 MiB of a database, its log included, and any
 unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
 entry only while the generation still publishes that exact run, so a run that changed in between
 gains nothing. Restore never reads these files, and the entries are kept only for that capture.
+
+#### The Agent's own report
+
+With the [OSC 7577 Program Resume protocol](https://www.superlogical.com/rex/docs/build/program-resume)
+an Agent tells its terminal the command that opens its conversation again, whenever that changes. The
+Host proves and keeps the last report of each process
+([program resume](../../terminal-host/docs/runtime-model.md#program-resume)) and gives it with a
+process sample. This is the one source that needs neither the Agent's files nor its directory, so it
+also tells apart several runs of one Agent in one folder, and on another machine.
+
+- **Whose.** The published run's own process, else the one program of the same provider it started, as
+  npm's Codex starts the native one.
+- **What counts.** The id that the provider's [command-line](#command-line) row binds in the reported
+  arguments, and the options its grammar knows, which are [carried](#carried-options) where the run's
+  own cannot be read. Oh My Pi names the file instead, with `--restore`: the id is the end of its name,
+  as `--resume <id>` finds it. The reported program and directory are not used: the line is typed with
+  the provider's own program into the retained directory.
+- **Nothing to come back to.** A report that withdraws the last one, one that holds the program
+  alone, as Qoder CLI's does, and Oh My Pi's without `--restore` say that the conversation shown is
+  still empty. Then only the run table may name another: the command line and the session store would
+  name one the person has left.
+- **Anything else** counts as no report: an id outside the provider's grammar, as of a Pi session
+  opened by its path, or words that bind none.
+
+Pi reports nothing at a fresh start, only from its first message on. Codex reports only when it
+draws in the terminal itself, and stays silent on Windows and with full access.
 
 #### Run table
 
@@ -539,8 +573,8 @@ conversation as the person started it: `claude --model sonnet` resumes as
 `claude --resume=<id> --model sonnet`. They come from the arguments the
 [command-line](#command-line) source reads, through the provider's mode grammar, whichever source
 named the session, and only while the run's provider is the reference's. A run whose command line
-cannot be read keeps those of the line that started it, if the Server typed or composed that line.
-They are typed after the resume tokens.
+cannot be read keeps those of the line that started it, if the Server typed or composed that line,
+else those its own [report](#the-agents-own-report) keeps. They are typed after the resume tokens.
 
 - **Kept.** The grammar's options with their values, its optional-value options and its flags. An
   alias or function that adds options, such as one expanding `cc` to `claude --model opus`, leaves
@@ -578,8 +612,9 @@ process ends. It learns it from:
 
 A capture uses it in this order:
 
-1. The session a typed line opened stands until a hook candidate or the run's [run table](#run-table)
-   names one. From then on the capture rule decides.
+1. The session a typed line opened stands until a hook candidate, the run's own
+   [report](#the-agents-own-report) or its [run table](#run-table) tells one. From then on the capture
+   rule decides.
 2. Otherwise the capture rule decides, and what it gives is what is known from then on: nothing, where
    the run was asked and tells none, as Claude Code after `/clear`.
 3. Where the session store tells none, or the run could not be asked, as on another machine or while
@@ -811,9 +846,9 @@ installs its configuration reads as off. The
   options hold no positional word or prompt option, so it never sends a prompt.
 - A live reference comes only from the capture rule, or from what is known of the live process that
   holds it: the line that started it, an earlier capture, or the Server this one replaced. The
-  capture rule's process source admits only the run table entry of the published run's exact process
-  or one it started, the one conversation id bound on that run's command line, or the sole session
-  its Agent's store holds for the run's directory since the run was alone there.
+  capture rule's process source admits only the report or the run table entry of the published run's
+  exact process or one it started, the one conversation id bound on that run's command line, or the
+  sole session its Agent's store holds for the run's directory since the run was alone there.
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
   Terminal generation are unchanged, no Client input reached that terminal, no command was
@@ -868,7 +903,8 @@ command where they cannot be read; another provider, a manual start, a later lin
 shell not), which session comes back of Pis that wrote a title over their command line (two in one
 directory each in their own; the next one in a terminal never in that of the last; a replaced
 Server's reference with its Agent, and gone with it; a stored one never the one a neighbour may have
-written) and the delivery readiness table (a running command, another
+written; what each told its terminal last, through a launcher of its name too, and nothing where it
+told that), which session each Agent's own report names in its own form, and the delivery readiness table (a running command, another
 program, another launch kind, no launch kind, every undecidable sample, each marked shell at its
 prompt, managed zsh, bash and fish
 included, silence and no frame for each, and each platform's directory equality, with a link, its

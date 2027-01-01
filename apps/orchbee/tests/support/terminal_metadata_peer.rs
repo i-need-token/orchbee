@@ -156,6 +156,7 @@ pub(crate) fn sample_for(
                 root_pid: 10,
                 processes: vec![process],
                 launch_kind: None,
+                resume_reports: Vec::new(),
             };
             let encoded =
                 encode_process_info_control(&ProcessInfoControl::ProcessInfo(info)).unwrap();

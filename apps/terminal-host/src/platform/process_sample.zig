@@ -14,6 +14,9 @@ pub const Console = enum {
     unknown,
 };
 
+/// The Unix epoch on the scale of a creation time, which counts 100 ns units since 1601.
+pub const unix_epoch_creation_time: u64 = 116_444_736_000_000_000;
+
 /// Owned diagnostic facts. No field grants foreground or input authority. A row
 /// without an image is opaque: the member denied limited query rights, so only
 /// its identity and parent come from the system process list.

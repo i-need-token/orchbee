@@ -160,6 +160,7 @@ fn process_read(stream: &mut LocalStream, terminal: u64, unavailable: bool) {
                     current_directory: Some("C:\\项目".into()),
                 }],
                 launch_kind: None,
+                resume_reports: Vec::new(),
             },
         ))
         .unwrap();

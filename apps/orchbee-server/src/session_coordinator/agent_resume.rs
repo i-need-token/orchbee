@@ -2,12 +2,12 @@
 //! line typed here opened, while its run names no other; else Agent candidates joined to the exact
 //! Terminal generation, refuted by that generation's command and process evidence, and admitted
 //! only when exactly one remains; else, when none remains, the session the published run's own
-//! processes name: the one they registered in their Agent's run table, else the one the run's
-//! command line binds, else the sole one their Agent's session store holds for the run's directory
-//! since the run was alone there. The one a run was last known in stands while nothing can be read
-//! of it. A reference carries the options the run was started with. Reports, process names and
-//! screen detection never grant a reference. It does not persist, deduplicate across Presentations
-//! or deliver a resume.
+//! processes name: the one they told their terminal they come back to, else the one they registered
+//! in their Agent's run table, else the one the run's command line binds, else the sole one their
+//! Agent's session store holds for the run's directory since the run was alone there. The one a run
+//! was last known in stands while nothing can be read of it. A reference carries the options the run
+//! was started with. Panel reports, process names and screen detection never grant a reference. It
+//! does not persist, deduplicate across Presentations or deliver a resume.
 
 use super::process_observation::RunAnchor;
 use crate::agent_service::AgentResumeCandidate;
@@ -29,7 +29,7 @@ mod returning;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use conversation_ids::resume_arguments;
+pub(crate) use conversation_ids::{Reported, reported_session, resume_arguments};
 pub(super) use found::FoundConversations;
 use known_sessions::Source;
 pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};
@@ -133,18 +133,20 @@ fn held_provider(
 /// tokenless ones; an unmarked shell keeps all. A [held provider](held_provider) keeps its own,
 /// an identity `None` drops every candidate, and any other refutes nothing. Exactly one distinct
 /// `(provider, native key)` that is also a valid id gives the reference; several give none. When
-/// none remains, the process source decides while there is a held provider: the run table entry
-/// read for the generation's published `run` of that provider gives its session; else the
-/// `command_line` sampled from that same run, the arguments after its program, gives the one id it
-/// binds for that provider; else the session store entry read for that run. The run table wins
-/// because it follows the conversation the process holds now, while the command line names the one
-/// it started in; a session store entry rests only on the directory and the time, so it comes
-/// last. Anything else gives none.
+/// none remains, the process source decides while there is a held provider: the session the
+/// generation's published `run` of that provider itself `reported`; else the run table entry read
+/// for that run gives its session; else the `command_line` sampled from that same run, the arguments
+/// after its program, gives the one id it binds for that provider; else the session store entry read
+/// for that run. The report and the run table win because they follow the conversation the process
+/// holds now, while the command line names the one it started in; a session store entry rests only
+/// on the directory and the time, so it comes last. Both of these stay out once the run reported to
+/// hold no conversation. Anything else gives none.
 pub(crate) fn select(
     candidates: &[AgentResumeCandidate],
     evidence: CommandEvidence,
     identity: &AgentProcessIdentity,
     run: Option<(RunAnchor, AgentReportProvider)>,
+    reported: Option<&Reported>,
     entries: &[ProcessSourceEntry],
     command_line: Option<(RunAnchor, &[String])>,
 ) -> Option<RetainedAgentSession> {
@@ -192,15 +194,21 @@ pub(crate) fn select(
                     })
                     .map(|(_, session)| session.clone())
             };
-            entry(SessionSource::RunTable)
-                .or_else(|| {
-                    let (_, arguments) = command_line.filter(|(sampled, _)| *sampled == run)?;
-                    conversation_ids::command_line_session(
-                        AgentResumeProvider::from_provider_id(provider)?,
-                        arguments,
-                    )
-                })
-                .or_else(|| entry(SessionSource::SessionStore))
+            match reported {
+                Some(Reported::Conversation(session)) => {
+                    (session.provider().provider_id() == provider).then(|| session.clone())
+                }
+                Some(Reported::Nothing) => entry(SessionSource::RunTable),
+                None => entry(SessionSource::RunTable)
+                    .or_else(|| {
+                        let (_, arguments) = command_line.filter(|(sampled, _)| *sampled == run)?;
+                        conversation_ids::command_line_session(
+                            AgentResumeProvider::from_provider_id(provider)?,
+                            arguments,
+                        )
+                    })
+                    .or_else(|| entry(SessionSource::SessionStore)),
+            }
         }
     }
 }
@@ -398,11 +406,12 @@ impl super::SessionCoordinator {
     }
 
     /// The reference the Agent in `terminal` gives a capture, noted as what its run is known in.
-    /// The session a typed line opened stands until a hook candidate or the run's own table names
-    /// one. Otherwise the run tells it by [`select`], with the options of its command line, or those
-    /// it was known with where that cannot be read. A run that tells none although it was asked has
-    /// none; one that could not be asked, as on another machine or while samples cannot name it, or
-    /// before its first sample here settles, keeps the one it was known in.
+    /// The session a typed line opened stands until a hook candidate, the run's own report or its
+    /// table names one. Otherwise the run tells it by [`select`], with the options of its command
+    /// line, or where that cannot be read those it was known with, else those its report keeps. A run
+    /// that tells none although it was asked has none; one that could not be asked, as on another
+    /// machine or while samples cannot name it, or before its first sample here settles, keeps the
+    /// one it was known in.
     fn capture_agent_session(
         &mut self,
         terminal: &orchbee_server::TerminalAgentBinding,
@@ -418,7 +427,9 @@ impl super::SessionCoordinator {
             .and_then(|entry| entry.session.as_ref())
             .map(|(source, session)| (*source, session.session_id()))
             .unzip();
-        let named = !candidates.is_empty() || source == Some(SessionSource::RunTable);
+        let reported = self.published_report(terminal);
+        let named =
+            !candidates.is_empty() || reported.is_some() || source == Some(SessionSource::RunTable);
         if let Some(known) = known.as_ref().filter(|known| known.source == Source::Line)
             && !named
         {
@@ -431,11 +442,15 @@ impl super::SessionCoordinator {
             &self.process_identity(terminal),
             self.published_run(terminal)
                 .map(|run| (run.anchor(), run.provider)),
+            reported,
             entries,
             command_line.map(|(run, arguments)| (run.anchor(), arguments)),
         )
         .map(|session| match (&known, command_line) {
-            (Some(known), None) if known.session.provider() == session.provider() => {
+            (Some(known), None)
+                if known.session.provider() == session.provider()
+                    && !known.session.arguments().is_empty() =>
+            {
                 session.with_arguments(known.session.arguments().to_vec())
             }
             _ => carry_options(session, command_line),

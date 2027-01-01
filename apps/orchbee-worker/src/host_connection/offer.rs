@@ -12,9 +12,9 @@ use std::{
 use orchbee_connection_handshake::{
     BACKGROUND_PROGRAMS, Build, CapabilityName, CapabilitySet, ConnectionKind, EnvironmentName,
     HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PASTE_EVENTS, PROMPT_GATED_INPUT,
-    ProductVersion, RECOVERY, REGION_GATED_SEND, ReadError, RejectionReason, SCREEN_GATED_PROMPT,
-    SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ, TERMINAL_PROCESSES, conclude_offer,
-    encode_initiator_frame, read_acceptor_message,
+    ProductVersion, RECOVERY, REGION_GATED_SEND, RESUME_REPORTS, ReadError, RejectionReason,
+    SCREEN_GATED_PROMPT, SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ,
+    TERMINAL_PROCESSES, conclude_offer, encode_initiator_frame, read_acceptor_message,
 };
 
 /// How long a Worker waits before it dials a busy Host again.
@@ -51,6 +51,7 @@ pub(super) struct Answer {
     /// Whether the Host reads the processes and ports of its terminals and ends one
     /// (`terminal-processes`).
     pub(super) terminal_processes: bool,
+    pub(super) resume_reports: bool,
     /// Whether the Host holds its running terminals in a Keeper this Worker attaches
     /// (`keeper`) and recovers a program the Keeper kept after its Host ended (`recovery`).
     pub(super) keeper: super::KeeperTerms,
@@ -148,6 +149,7 @@ pub(super) fn exchange(
             region_gated_send: answer.capabilities.contains(REGION_GATED_SEND),
             terminal_lifecycle_read: answer.capabilities.contains(TERMINAL_LIFECYCLE_READ),
             terminal_processes: answer.capabilities.contains(TERMINAL_PROCESSES),
+            resume_reports: answer.capabilities.contains(RESUME_REPORTS),
             keeper: super::KeeperTerms {
                 keeper: answer.capabilities.contains(KEEPER),
                 recovery: answer.capabilities.contains(RECOVERY),

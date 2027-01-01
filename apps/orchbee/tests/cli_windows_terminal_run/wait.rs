@@ -123,6 +123,7 @@ fn launched_shell(stream: &mut LocalStream, viewer: &ViewerId) {
                 current_directory: Some("C:\\".into()),
             }],
             launch_kind: Some(obtp::TerminalLaunchKind::ManagedPowershell),
+            resume_reports: Vec::new(),
         },
     ))
     .unwrap();

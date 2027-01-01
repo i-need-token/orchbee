@@ -167,6 +167,11 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
             .running => try handover_input.exportUnwritten(&self.input_queue, arena.allocator()),
             .settled, .base => &.{},
         },
+        // An ended program has nothing to report any more.
+        .resume_records = switch (kind) {
+            .running, .base => self.program_resume,
+            .settled => .{},
+        },
     };
     var screen: std.Io.Writer.Allocating = .init(allocator);
     defer screen.deinit();

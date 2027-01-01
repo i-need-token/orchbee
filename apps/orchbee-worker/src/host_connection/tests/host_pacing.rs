@@ -41,6 +41,7 @@ fn host(pacing: Pacing) -> TestResult<(HostBrokerConnection, UnixStream)> {
             prompt_gated_input: false,
             terminal_lifecycle_read: false,
             terminal_processes: false,
+            resume_reports: false,
             screen_gated_send: false,
             screen_gated_prompt: false,
             region_gated_send: false,
@@ -234,6 +235,7 @@ fn accepted(request: &DecodedEnvelope<'_>) -> (u16, Vec<u8>) {
                 attachment_id: read.target.attachment_id,
                 terminal_id: TerminalId::from_bytes(TERMINAL).expect("terminal"),
                 launch_kind: None,
+                resume_reports: Vec::new(),
                 root_pid: 41,
                 processes: vec![TerminalProcess {
                     pid: 41,

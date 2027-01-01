@@ -1,6 +1,7 @@
 const harness = @import("runtime_harness.zig");
 const std = harness.std;
 const protocol = harness.protocol;
+const program_sequences = harness.engine_boundary.testing.program_sequences;
 const program_status = harness.engine_boundary.testing.program_status;
 const cancelInput = harness.cancelInput;
 const commitReaderBatch = harness.commitReaderBatch;
@@ -16,9 +17,9 @@ const TerminalRuntime = harness.TerminalRuntime;
 const WriterProbe = harness.WriterProbe;
 
 /// Scans `bytes` in `chunk`-sized reads and records each completed sequence as `?bel|`,
-/// `?st|`, or `<body>|`, so chunk boundaries cannot change what is recognized.
+/// `?st|`, `<body>|`, or `resume <body>|`, so chunk boundaries cannot change what is recognized.
 fn scanChunks(bytes: []const u8, chunk: usize, out: *std.ArrayList(u8)) !void {
-    var scanner: program_status.Scanner = .{};
+    var scanner: program_sequences.Scanner = .{};
     var offset: usize = 0;
     while (offset < bytes.len) {
         const end = @min(bytes.len, offset + chunk);
@@ -29,24 +30,27 @@ fn scanChunks(bytes: []const u8, chunk: usize, out: *std.ArrayList(u8)) !void {
             rest = rest[step.consumed..];
             const sequence = step.sequence orelse continue;
             switch (sequence) {
-                .query => |terminator| try out.print(std.testing.allocator, "?{t}|", .{terminator}),
-                .report => |body| try out.print(std.testing.allocator, "{s}|", .{body}),
+                .status_query => |terminator| try out.print(std.testing.allocator, "?{t}|", .{terminator}),
+                .status_report => |body| try out.print(std.testing.allocator, "{s}|", .{body}),
+                .resume_report => |body| try out.print(std.testing.allocator, "resume {s}|", .{body}),
             }
         }
         offset = end;
     }
 }
 
-test "OSC 7501 scanner finds complete sequences across every chunk boundary" {
-    const max_body = program_status.max_sequence_bytes - "\x1b]7501;\x1b\\".len;
+test "program sequence scanner finds complete sequences across every chunk boundary" {
+    const max_body = program_sequences.max_sequence_bytes - "\x1b]7501;\x1b\\".len;
     const at_bound = "\x1b]7501;" ++ "a" ** max_body ++ "\x1b\\";
     const over_bound = "\x1b]7501;" ++ "a" ** (max_body + 1) ++ "\x1b\\";
     const cases = [_]struct { input: []const u8, expected: []const u8 }{
         .{ .input = "\x1b]7501;?\x07", .expected = "?bel|" },
         .{ .input = "\x1b]7501;?\x1b\\", .expected = "?st|" },
         .{ .input = "out\x1b]7501;state=idle\x07x\x1b]7501;state=done\x1b\\", .expected = "state=idle|state=done|" },
-        // Other OSCs, including longer numbers sharing the prefix, are not program status.
-        .{ .input = "\x1b]0;7501;state=idle\x07\x1b]75011;state=idle\x07", .expected = "" },
+        // The two protocols share the first digits, and only Program Status answers a query.
+        .{ .input = "\x1b]7577;pid=1\x07\x1b]7577;?\x07\x1b]7501;state=idle\x07", .expected = "resume pid=1|state=idle|" },
+        // Other OSCs, including longer numbers sharing the prefix, are neither.
+        .{ .input = "\x1b]0;7501;state=idle\x07\x1b]75011;state=idle\x07\x1b]7507;a=b\x07\x1b]7571;a=b\x07", .expected = "" },
         // ESC, CAN, and SUB end an OSC without completing it; the ESC may begin the next one.
         .{ .input = "\x1b]7501;state=idle\x1b[m\x1b]7501;state=done\x07", .expected = "state=done|" },
         .{ .input = "\x1b]7501;state=idle\x18\x1b]7501;state=idle\x1a", .expected = "" },
@@ -67,12 +71,12 @@ test "OSC 7501 scanner finds complete sequences across every chunk boundary" {
     }
 }
 
-test "OSC 7501 scanner ends each step at the completing terminator" {
-    var scanner: program_status.Scanner = .{};
+test "program sequence scanner ends each step at the completing terminator" {
+    var scanner: program_sequences.Scanner = .{};
     const bytes = "ab\x1b]7501;state=working\x07cd";
     const step = scanner.scan(bytes);
     try std.testing.expectEqual(bytes.len - "cd".len, step.consumed);
-    try std.testing.expectEqualStrings("state=working", step.sequence.?.report);
+    try std.testing.expectEqualStrings("state=working", step.sequence.?.status_report);
     const rest = scanner.scan(bytes[step.consumed..]);
     try std.testing.expectEqual(@as(usize, 2), rest.consumed);
     try std.testing.expect(rest.sequence == null);

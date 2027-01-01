@@ -173,7 +173,7 @@ impl RetainedAgentSession {
     }
 
     /// Whether every carried token is inert as typed: non-empty, built only from ASCII letters,
-    /// digits and `_ - = : / \ . +`, which no shell a resume types into expands or splits, and
+    /// digits and `_ - = : / \ . + ,`, which no shell a resume types into expands or splits, and
     /// within the bounds above. A resume types each token as one word after its own.
     #[must_use]
     pub fn valid_arguments(arguments: &[String]) -> bool {
@@ -185,7 +185,7 @@ impl RetainedAgentSession {
                         byte.is_ascii_alphanumeric()
                             || matches!(
                                 byte,
-                                b'_' | b'-' | b'=' | b':' | b'/' | b'\\' | b'.' | b'+'
+                                b'_' | b'-' | b'=' | b':' | b'/' | b'\\' | b'.' | b'+' | b','
                             )
                     })
             })

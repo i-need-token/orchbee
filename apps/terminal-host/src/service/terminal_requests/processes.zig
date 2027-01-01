@@ -31,14 +31,17 @@ pub fn handleReadProcessInfo(
         try self.context.addFailure(outgoing, correlation_id, code, "terminal process sample is unavailable", false);
         return;
     };
-    defer observed.sample.deinit();
+    defer observed.deinit();
     const launch_kind = if (observed.launch_kind == .managed_fish and !self.context.managed_fish) .other else observed.launch_kind;
-    const payload = control.encode.processInfoWithLaunchKind(
+    const payload = control.encode.processInfoWith(
         self.context.allocator,
         decoded.value.attachment_id,
         observed.terminal_id,
         observed.sample,
-        if (decoded.value.include_launch_kind) launch_kind.wireName() else null,
+        .{
+            .launch_kind = if (decoded.value.include_launch_kind) launch_kind.wireName() else null,
+            .resume_reports = if (decoded.value.include_resume_reports) observed.resume_reports else null,
+        },
     ) catch |err| switch (err) {
         error.ProcessInfoTooLarge => {
             try self.context.addFailure(outgoing, correlation_id, "limit-exceeded", "terminal process sample exceeds the control payload bound", false);

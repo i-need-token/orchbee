@@ -13,7 +13,8 @@ const terminal_projection = @import("../projection/root.zig");
 const terminal_runtime_containment = @import("../runtime_containment.zig");
 const terminal_runtime_startup = @import("../runtime_startup.zig");
 const terminal_stream = @import("../terminal_stream.zig");
-const program_status = @import("../program_status.zig");
+const program_resume = @import("../program_resume.zig");
+const program_sequences = @import("../program_sequences.zig");
 const contracts = @import("contracts.zig");
 const graphics_media = @import("graphics_media.zig");
 const journal = @import("journal.zig");
@@ -121,12 +122,14 @@ pub const State = struct {
     // terminal_mutex owns the latest OSC 133 prompt evidence for prompt-gated input.
     prompt_gate: @import("prompt_gate.zig").Tracker = .{},
     progress_staged: ?contracts.TerminalProgress = null,
-    /// The committed OSC 7501 root record; staged with each reader batch.
     /// Pastes offered as Kitty paste events that the program has not read yet.
     paste_holds: paste_events.Holds = .{},
+    program_scanner: program_sequences.Scanner = .{},
+    /// The OSC 7577 token and reports, owned by terminal_mutex.
+    program_resume: program_resume.Records = .{},
+    /// The committed OSC 7501 root record; staged with each reader batch.
     program_status: ?contracts.TerminalProgramStatus = null,
     program_status_staged: ?contracts.TerminalProgramStatus = null,
-    program_status_scanner: program_status.Scanner = .{},
     // projection_mutex gives one encoder ownership of projection capture state.
     // The Host owner alone updates the projection cadence timestamp; engine
     // workers never read it.

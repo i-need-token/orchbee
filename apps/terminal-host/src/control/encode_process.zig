@@ -1,24 +1,34 @@
 const std = @import("std");
 const common = @import("encode_common.zig");
+const ResumeReport = @import("terminal-host-model").resume_report.Report;
 const protocol = @import("terminal-protocol");
 
 pub fn processInfo(allocator: std.mem.Allocator, attachment_id: anytype, terminal_id: anytype, sample: anytype) ![]u8 {
-    return processInfoWithLaunchKind(allocator, attachment_id, terminal_id, sample, null);
+    return processInfoWith(allocator, attachment_id, terminal_id, sample, .{});
 }
 
-/// A present launch kind wire name, such as `managed-zsh`, is written after `kind`; a reader asks
-/// for it with `includeLaunchKind`, so earlier readers keep receiving their exact shape.
-///
+/// What a reader asks for beside the rows. An absent member leaves the response without it, so
+/// earlier readers keep receiving their exact shape.
+pub const Extras = struct {
+    /// The launch kind's wire name, such as `managed-zsh`, written after `kind`; a reader asks for
+    /// it with `includeLaunchKind`.
+    launch_kind: ?[]const u8 = null,
+    /// What the processes reported about coming back, written last; a reader asks for it with
+    /// `includeResumeReports`.
+    resume_reports: ?[]const ResumeReport = null,
+};
+
 /// A sample over the control payload bound keeps every member: rows give up their command line
 /// and current directory, the rows farthest from the root first, until it fits. Both fields are
 /// already absent for a member whose text is unreadable, so readers need no new shape. A sample
-/// that does not fit even without them fails.
-pub fn processInfoWithLaunchKind(
+/// that does not fit even without them leaves the resume reports out, and one that still does not
+/// fit fails.
+pub fn processInfoWith(
     allocator: std.mem.Allocator,
     attachment_id: anytype,
     terminal_id: anytype,
     sample: anytype,
-    launch_kind: ?[]const u8,
+    extras: Extras,
 ) ![]u8 {
     // Fixed-capacity encoding prevents a large process command line from
     // allocating beyond the wire budget before the limit is detected.
@@ -26,7 +36,7 @@ pub fn processInfoWithLaunchKind(
     const buffer = try allocator.alloc(u8, limit);
     defer allocator.free(buffer);
     var writer = std.Io.Writer.fixed(buffer);
-    if (writeProcessInfo(&writer, attachment_id, terminal_id, sample, launch_kind, null)) |_| {
+    if (writeProcessInfo(&writer, attachment_id, terminal_id, sample, extras, null)) |_| {
         return allocator.dupe(u8, writer.buffered());
     } else |_| {}
     const kept = try allocator.alloc(bool, sample.processes.len);
@@ -34,7 +44,7 @@ pub fn processInfoWithLaunchKind(
     @memset(kept, true);
     var scratch: [256]u8 = undefined;
     var counter = std.Io.Writer.Discarding.init(&scratch);
-    writeProcessInfo(&counter.writer, attachment_id, terminal_id, sample, launch_kind, null) catch return error.ProcessInfoTooLarge;
+    writeProcessInfo(&counter.writer, attachment_id, terminal_id, sample, extras, null) catch return error.ProcessInfoTooLarge;
     var size = std.math.cast(usize, counter.fullCount()) orelse return error.ProcessInfoTooLarge;
     const order = try farthestFirst(allocator, sample);
     defer allocator.free(order);
@@ -47,9 +57,10 @@ pub fn processInfoWithLaunchKind(
             size = size + "null".len - try encodedBytes(text);
         }
     }
-    if (size > limit) return error.ProcessInfoTooLarge;
+    var written = extras;
+    if (size > limit) written.resume_reports = null;
     writer = std.Io.Writer.fixed(buffer);
-    writeProcessInfo(&writer, attachment_id, terminal_id, sample, launch_kind, kept) catch return error.ProcessInfoTooLarge;
+    writeProcessInfo(&writer, attachment_id, terminal_id, sample, written, kept) catch return error.ProcessInfoTooLarge;
     return allocator.dupe(u8, writer.buffered());
 }
 
@@ -115,7 +126,7 @@ fn writeProcessInfo(
     attachment_id: anytype,
     terminal_id: anytype,
     sample: anytype,
-    launch_kind: ?[]const u8,
+    extras: Extras,
     kept: ?[]const bool,
 ) !void {
     var attachment_buffer: [32]u8 = undefined;
@@ -124,7 +135,7 @@ fn writeProcessInfo(
         common.identifierText(attachment_id, &attachment_buffer),
         common.identifierText(terminal_id, &terminal_buffer),
     });
-    if (launch_kind) |value| try writer.print("\"launchKind\":\"{s}\",", .{value});
+    if (extras.launch_kind) |value| try writer.print("\"launchKind\":\"{s}\",", .{value});
     try writer.print("\"rootPid\":{d},\"processes\":[", .{sample.root_pid});
     // Compact positional rows keep the 256-row bound within the control payload:
     // [pid, parentPid, creationTime, console, image, commandLine, currentDirectory].
@@ -143,5 +154,33 @@ fn writeProcessInfo(
         try std.json.Stringify.value(current_directory, .{}, writer);
         try writer.writeAll("]");
     }
-    try writer.writeAll("]}");
+    try writer.writeAll("]");
+    if (extras.resume_reports) |reports| try writeResumeReports(writer, reports);
+    try writer.writeAll("}");
+}
+
+/// Each report is `{"pid":…}`, with `arguments` unless the process shows nothing to come back to,
+/// and with `directory` when its command has to start in one.
+fn writeResumeReports(writer: *std.Io.Writer, reports: []const ResumeReport) !void {
+    try writer.writeAll(",\"resumeReports\":[");
+    for (reports, 0..) |report, index| {
+        if (index > 0) try writer.writeAll(",");
+        try writer.print("{{\"pid\":{d}", .{report.pid});
+        if (report.command) |command| {
+            var words = std.mem.splitScalar(u8, command.words, 0);
+            try writer.writeAll(",\"arguments\":[");
+            try std.json.Stringify.value(words.first(), .{}, writer);
+            while (words.next()) |word| {
+                try writer.writeAll(",");
+                try std.json.Stringify.value(word, .{}, writer);
+            }
+            try writer.writeAll("]");
+            if (command.directory) |directory| {
+                try writer.writeAll(",\"directory\":");
+                try std.json.Stringify.value(directory, .{}, writer);
+            }
+        }
+        try writer.writeAll("}");
+    }
+    try writer.writeAll("]");
 }

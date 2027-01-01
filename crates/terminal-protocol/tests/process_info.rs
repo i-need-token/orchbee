@@ -11,6 +11,7 @@ fn sample() -> TerminalProcessInfo {
         attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
         terminal_id: TerminalId::from_bytes([2; 16]).unwrap(),
         launch_kind: None,
+        resume_reports: Vec::new(),
         root_pid: 41,
         processes: vec![
             TerminalProcess {
@@ -37,18 +38,32 @@ fn sample() -> TerminalProcessInfo {
 
 #[test]
 fn typescript_process_fixtures_refine_to_the_same_typed_rust_contract() {
-    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+    let fixture = |text| serde_json::from_str::<serde_json::Value>(text).unwrap();
+    let control = fixture(include_str!(
         "../../../schemas/terminal/v1/fixtures/control-conformance.json"
-    ))
-    .unwrap();
-    for (pointer, role) in [
-        ("/commands/read_process_info", MessageRole::Request),
+    ));
+    let reports = fixture(include_str!(
+        "../../../schemas/terminal/v1/fixtures/resume-reports-conformance.json"
+    ));
+    for (fixture, pointer, role) in [
         (
+            &control,
+            "/commands/read_process_info",
+            MessageRole::Request,
+        ),
+        (
+            &control,
             "/commands/read_process_info_launch_kind",
             MessageRole::Request,
         ),
-        ("/outputs/process_info", MessageRole::Response),
-        ("/outputs/process_info_launch_kind", MessageRole::Response),
+        (&control, "/outputs/process_info", MessageRole::Response),
+        (
+            &control,
+            "/outputs/process_info_launch_kind",
+            MessageRole::Response,
+        ),
+        (&reports, "/request", MessageRole::Request),
+        (&reports, "/response", MessageRole::Response),
     ] {
         let payload = fixture.pointer(pointer).unwrap().as_str().unwrap();
         let decoded = decode_process_info_control(79, role, payload.as_bytes()).unwrap();
@@ -68,12 +83,14 @@ fn correlated_process_request_and_owned_sample_round_trip_without_losing_filetim
                 attachment_id: sample().attachment_id,
             },
             include_launch_kind: false,
+            include_resume_reports: false,
         }),
         ProcessInfoControl::ReadProcessInfo(ReadProcessInfo {
             target: AttachmentTarget {
                 attachment_id: sample().attachment_id,
             },
             include_launch_kind: true,
+            include_resume_reports: false,
         }),
         ProcessInfoControl::ProcessInfo(sample()),
         ProcessInfoControl::ProcessInfo(TerminalProcessInfo {

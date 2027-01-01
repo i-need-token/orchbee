@@ -15,6 +15,7 @@ comptime {
     _ = @import("paste_events_test.zig");
     _ = @import("powershell_history_test.zig");
     _ = @import("program_output_fuzz_test.zig");
+    _ = @import("program_resume_test.zig");
     _ = @import("program_status_test.zig");
     _ = @import("projection_test.zig");
     _ = @import("prompt_gate_test.zig");

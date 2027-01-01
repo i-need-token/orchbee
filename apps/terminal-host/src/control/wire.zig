@@ -281,6 +281,7 @@ pub const Detach = struct { attachmentId: []const u8 };
 pub const ReadProcessInfo = struct {
     attachmentId: []const u8,
     includeLaunchKind: bool = false,
+    includeResumeReports: bool = false,
 };
 
 pub const UpdateAttachmentInputCapability = struct {

@@ -103,7 +103,7 @@ On macOS and Linux, the members are the processes in the session the root leads,
 
 The POSIX sampler uses no entitlement, private API, or subprocess. FreeBSD returns unsupported.
 
-A request that sets `includeLaunchKind` also receives the launch kind the Host recorded when it started the root (see [prompt-gated input](#prompt-gated-input)); the kind comes from the launch record, never from the sampled command line.
+A request that sets `includeLaunchKind` also receives the launch kind the Host recorded when it started the root (see [prompt-gated input](#prompt-gated-input)); the kind comes from the launch record, never from the sampled command line. One that sets `includeResumeReports` receives the [resume reports](#program-resume) of the sampled processes.
 
 On Windows, handles belong to the query, pin each process until the sample is published, and are closed on every path. The retained root process handle supplies the launch PID even after root exit. No persistent process cache is introduced.
 
@@ -1204,6 +1204,7 @@ product owner acts; the other dispositions are intentionally not advertised as c
 | BEL plus OSC title and current-directory metadata                                                                         | Host effect                                    | BEL advances one terminal sequence. Title and raw current-directory metadata remain canonical terminal facts and are revisioned for projection; product presentation does not become a second owner.                                                                                          |
 | OSC 133 semantic prompts and OSC 9;4 progress                                                                             | Host effect                                    | Semantic prompt state drives bounded completion feedback; progress is one bounded current projection sample and is not generic notification authority.                                                                                                                                        |
 | OSC 7501 program status                                                                                                   | Host effect beside Ghostty                     | The query is answered in stream order; the root record's state and receipt time are one bounded current projection fact, not Agent or lifecycle authority.                                                                                                                                    |
+| OSC 7577 program resume                                                                                                   | Host effect beside Ghostty                     | A report proven with the terminal's own token is kept for its process, as [program resume](#program-resume) describes. It changes nothing a client sees and is never run.                                                                                                                     |
 | Modes `20`, `40`, `1004`, `2026`, and `2048`, plus DEC 80/132-column mode `3`                                             | Host effect                                    | Input expansion, immediate aggregate focus reporting, synchronized-projection release, exact size reports, DECCOLM, and viewport restoration are serialized with canonical state, PTY effects, and reply admission as specified by `TH-022`.                                                  |
 | Mode `2031` color-scheme notifications                                                                                    | Host effect                                    | A program that sets the mode is sent one `ESC [ ? 997 ; 1 n` (dark) or `; 2 n` (light) per change of its terminal's effective scheme, as specified by `TH-018`; reset-mode, RIS, and the Host reset end it, and DECRQM answers from the same mode state.                                      |
 | Mode `2027` grapheme clustering                                                                                           | Host effect                                    | On at Host creation to match Ghostty's `grapheme-width-method = unicode`; DECRST `2027` turns it off, RIS restores the default, and DECRQM reports the state                                                                                                                                  |
@@ -2169,6 +2170,29 @@ blank cells, excludes unused viewport rows, and leaves an empty screen unselecte
 manufacturing a geometry-wide selection. A command that names a row holds only for the exact revision
 and generation that row was read from. Clear and select-all name none, so ordinary output cannot make
 them stale and only a generation mismatch rejects them.
+
+### Program resume
+
+With the [OSC 7577 Program Resume protocol](https://www.superlogical.com/rex/docs/build/program-resume)
+a program names the command that opens again what it shows. The same scanner finds its reports, under
+the same bounds, and the Host follows the specification's rules for judging one, except that it keeps
+the reports of several processes at once.
+
+- **Token.** Every terminal has a random token of its own, in `OSC7577_TOKEN` of its first process
+  alone: the Host never passes on one it inherited, and no launch names one. It proves a report, since
+  a file shown in the terminal cannot know it; it is no secret between programs of one terminal. It
+  reaches no log, projection or reply.
+- **Judging.** A report without the token's proof as its last key, without a time, more than 60
+  seconds off the Host's clock, or older than the last one of its process is ignored. One that passes
+  and breaks another rule withdraws what its process said before. Output rebuilt from a
+  [journal](#terminal-journals) is judged by the time the journal covers.
+- **Keeping.** The Host keeps the last report of at most 8 processes, each until the terminal ends: a
+  program that is killed says nothing, and it is then that the report counts. Reset, screen changes and
+  prompts leave it. A [process sample](#terminal-process-queries) gives only the reports of processes
+  it lists, and none of a process that started after the report, which took over the identifier.
+- **Use.** The Host never runs the words and decides nothing by them. The Server takes an Agent's
+  conversation from them
+  ([Agent session resume](../../orchbee-server/docs/agent-session-resume.md#the-agents-own-report)).
 
 ## Command and outcome contract
 

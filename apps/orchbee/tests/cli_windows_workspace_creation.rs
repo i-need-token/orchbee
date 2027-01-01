@@ -796,6 +796,7 @@ fn root_cwd(stream: &mut LocalStream, cwd: Option<&str>) {
             root_pid: 40,
             processes: processes.clone(),
             launch_kind: None,
+            resume_reports: Vec::new(),
         },
     ))
     .unwrap();

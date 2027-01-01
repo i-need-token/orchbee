@@ -77,4 +77,4 @@ pub const program = @import("encode_program.zig");
 /// The `terminal-processes` capability's answers.
 pub const processes = @import("encode_processes.zig");
 pub const processInfo = @import("encode_process.zig").processInfo;
-pub const processInfoWithLaunchKind = @import("encode_process.zig").processInfoWithLaunchKind;
+pub const processInfoWith = @import("encode_process.zig").processInfoWith;

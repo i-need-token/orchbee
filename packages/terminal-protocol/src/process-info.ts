@@ -6,6 +6,8 @@ import { AttachmentIdSchema, TerminalIdSchema } from './identifiers';
 
 const MAXIMUM_PROCESS_SAMPLE_ROWS = 256;
 const MAXIMUM_PROCESS_TEXT_UTF16_UNITS = 4096;
+const MAXIMUM_RESUME_REPORTS = 8;
+const MAXIMUM_RESUME_COMMAND_WORDS = 256;
 
 const pid = z.number().int().min(1).max(0xffff_ffff);
 const text = z
@@ -26,10 +28,40 @@ const TerminalLaunchKindSchema = z
 	.enum(['managed-powershell', 'cmd', 'managed-zsh', 'managed-bash', 'managed-fish', 'other'])
 	.or(z.string().transform(() => 'other' as const));
 
-/** Only `includeLaunchKind: true` adds `launchKind` to the response. */
+const word = z
+	.string()
+	.refine(
+		(value) => !containsUnpairedSurrogate(value) && !value.includes('\0'),
+		'Invalid command word',
+	);
+
+/**
+ * How a live process of the Terminal says to come back to where it is now (OSC 7577). Without
+ * `arguments` it shows nothing to come back to.
+ */
+const TerminalResumeReportSchema = z
+	.strictObject({
+		pid,
+		arguments: z
+			.array(word)
+			.max(MAXIMUM_RESUME_COMMAND_WORDS)
+			.refine((words) => words[0], 'A command names its program')
+			.optional(),
+		directory: word.optional(),
+	})
+	.refine(
+		(report) => report.arguments !== undefined || report.directory === undefined,
+		'A directory belongs to a command',
+	);
+
+/**
+ * Only `includeLaunchKind: true` adds `launchKind` to the response, and only
+ * `includeResumeReports: true`, which takes a Host with `resume-reports`, adds `resumeReports`.
+ */
 export const ReadProcessInfoSchema = z.strictObject({
 	attachmentId: AttachmentIdSchema,
 	includeLaunchKind: z.boolean().optional(),
+	includeResumeReports: z.boolean().optional(),
 });
 export const TerminalProcessInfoSchema = z.strictObject({
 	attachmentId: AttachmentIdSchema,
@@ -58,4 +90,12 @@ export const TerminalProcessInfoSchema = z.strictObject({
 			(rows) => rows.every((row, index) => index === 0 || row[0] > (rows[index - 1]?.[0] ?? 0)),
 			'Process PIDs must be strictly increasing',
 		),
+	resumeReports: z
+		.array(TerminalResumeReportSchema)
+		.max(MAXIMUM_RESUME_REPORTS)
+		.refine(
+			(reports) => new Set(reports.map((report) => report.pid)).size === reports.length,
+			'A process reports once',
+		)
+		.optional(),
 });

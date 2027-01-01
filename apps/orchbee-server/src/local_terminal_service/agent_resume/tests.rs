@@ -46,6 +46,7 @@ fn launched(
         root_pid: 1,
         processes: std::iter::once(root).chain(others).collect(),
         launch_kind,
+        resume_reports: Vec::new(),
     }
 }
 

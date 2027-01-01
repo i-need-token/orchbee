@@ -1,6 +1,7 @@
 const std = @import("std");
 const platform = @import("terminal-host-platform");
 const pty_process = platform.process;
+const ResumeReport = @import("terminal-host-model").resume_report.Report;
 const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const completion_ops = @import("completion.zig");
@@ -11,6 +12,19 @@ pub fn Type(comptime Runtime: type) type {
     return struct {
         pub fn sampleProcesses(self: *Runtime, allocator: std.mem.Allocator) !pty_process.ProcessSample {
             return pty_process.sampleProcesses(&stateFrom(self).process, allocator);
+        }
+
+        /// What the processes of `sample` last reported about coming back; the caller frees it with
+        /// `ResumeReport.freeAll`.
+        pub fn resumeReports(
+            self: *Runtime,
+            allocator: std.mem.Allocator,
+            sample: pty_process.ProcessSample,
+        ) error{OutOfMemory}![]ResumeReport {
+            const runtime = stateFrom(self);
+            runtime.terminal_mutex.lock();
+            defer runtime.terminal_mutex.unlock();
+            return runtime.program_resume.ofProcesses(allocator, sample.processes);
         }
 
         /// The processor time and memory of the processes the terminal contains.

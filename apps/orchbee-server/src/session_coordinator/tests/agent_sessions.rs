@@ -12,7 +12,7 @@ use orchbee_agent_records::{RunProbe, Seen, SessionSource};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_terminal_protocol::{
     AttachmentId, TerminalId, TerminalObservedCommand, TerminalProcess, TerminalProcessConsole,
-    TerminalProcessInfo,
+    TerminalProcessInfo, TerminalResumeCommand, TerminalResumeReport,
 };
 use orchbee_workbench_protocol::TerminalPresentationId;
 use std::{
@@ -37,11 +37,24 @@ struct Fixture {
     session: SessionCoordinator,
     terminals: [ProcessObservationTarget; 2],
     now: Instant,
+    /// A Pi that is only the launcher of another, with that one.
+    launcher: Option<(Process, Process)>,
+    /// What the processes told their terminals about coming back.
+    reports: Vec<TerminalResumeReport>,
     _agents: Arc<AgentService>,
 }
 
 fn pi(id: &str) -> RetainedAgentSession {
     RetainedAgentSession::new(AgentResumeProvider::Pi, id).unwrap()
+}
+
+/// What a Pi with the process id `pid` says of the session `id`, or of one that is still empty.
+fn report(pid: u32, id: Option<&str>) -> TerminalResumeReport {
+    let command = id.map(|id| TerminalResumeCommand {
+        arguments: ["pi", "--session", id].map(str::to_owned).to_vec(),
+        directory: None,
+    });
+    TerminalResumeReport { pid, command }
 }
 
 impl Fixture {
@@ -73,6 +86,8 @@ impl Fixture {
             session,
             terminals: terminals.try_into().unwrap(),
             now: Instant::now(),
+            launcher: None,
+            reports: Vec::new(),
             _agents: agents,
         }
     }
@@ -137,14 +152,24 @@ impl Fixture {
             command_line: Some(line.into()),
             current_directory: Some("/home/u/project".into()),
         };
-        let agent = agent.map(|agent| row(agent, Some(SHELL.0), "/usr/bin/node", "pi"));
+        let launched = self
+            .launcher
+            .filter(|(launcher, _)| Some(*launcher) == agent);
+        let agents = (agent.map(|agent| (agent, SHELL.0)).into_iter())
+            .chain(launched.map(|(launcher, launched)| (launched, launcher.0)))
+            .map(|(agent, parent)| row(agent, Some(parent), "/usr/bin/node", "pi"));
+        let processes: Vec<_> = std::iter::once(row(SHELL, None, "/bin/bash", "bash"))
+            .chain(agents)
+            .collect();
+        let sampled = |report: &&TerminalResumeReport| {
+            processes.iter().any(|process| process.pid == report.pid)
+        };
         let sample = TerminalProcessInfo {
             attachment_id: AttachmentId::from_bytes([1; 16]).unwrap(),
             terminal_id: TerminalId::from_bytes(target.identity.terminal_id().as_bytes()).unwrap(),
             root_pid: SHELL.0,
-            processes: std::iter::once(row(SHELL, None, "/bin/bash", "bash"))
-                .chain(agent)
-                .collect(),
+            resume_reports: self.reports.iter().filter(sampled).cloned().collect(),
+            processes,
             launch_kind: None,
         };
         assert!(
@@ -272,6 +297,24 @@ fn a_session_the_replaced_server_left_goes_with_its_agent() {
     let mut after = succeeding(false);
     after.sample(0, None, LATER_LINE);
     assert_eq!(after.comes_back(0, None).as_deref(), Some(FIRST));
+}
+
+/// The regression: of several Pis typed by hand in one folder, which its store cannot tell apart,
+/// none came back.
+#[test]
+fn a_run_comes_back_in_what_it_told_its_terminal_last() {
+    let mut fixture = Fixture::new();
+    fixture.launcher = Some(((30, 300), (31, 310)));
+    fixture.reports = vec![report(20, Some(FIRST)), report(31, Some(SECOND))];
+    fixture.sample(0, Some((20, 200)), LINE);
+    fixture.sample(1, Some((30, 300)), LINE);
+    assert_eq!(fixture.comes_back(0, None).as_deref(), Some(FIRST));
+    assert_eq!(fixture.comes_back(1, None).as_deref(), Some(SECOND));
+    // The person began a new one in the first, whose store still names the one before.
+    fixture.reports[0] = report(20, None);
+    fixture.sample_once(0, Some((20, 200)), LINE);
+    assert_eq!(fixture.comes_back(0, Some((20, FIRST))), None);
+    assert_eq!(fixture.comes_back(1, None).as_deref(), Some(SECOND));
 }
 
 /// A session store tells sessions apart only by folder and time.

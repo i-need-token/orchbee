@@ -21,6 +21,7 @@ fn idle_shell_admits_only_a_shell_the_host_launched_with_prompt_marks() {
         root_pid: 1,
         processes: vec![process(1, "C:\\Windows\\cmd.exe", "cmd.exe /c task")],
         launch_kind: Some(TerminalLaunchKind::Cmd),
+        resume_reports: Vec::new(),
     };
     assert!(idle_shell(&sample).is_ok());
     for managed in [

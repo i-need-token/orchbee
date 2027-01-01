@@ -1,0 +1,4 @@
+{
+	"request": "{\"attachmentId\":\"22222222222222222222222222222222\",\"includeResumeReports\":true}",
+	"response": "{\"attachmentId\":\"22222222222222222222222222222222\",\"terminalId\":\"44444444444444444444444444444444\",\"kind\":\"windows-job\",\"rootPid\":41,\"processes\":[[41,17,\"133999999999999999\",\"attached\",\"/bin/zsh\",\"-zsh\",null],[43,41,\"133999999999999999\",\"attached\",\"/opt/node\",\"pi\",\"/src\"],[47,41,\"133999999999999999\",\"attached\",\"/opt/omp\",\"omp\",\"/src\"]],\"resumeReports\":[{\"pid\":43,\"arguments\":[\"pi\",\"--session\",\"中文 \\\"😀\\\"\",\"\"],\"directory\":\"/src\"},{\"pid\":47}]}"
+}

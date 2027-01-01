@@ -43,6 +43,7 @@ fn host(prompt_gated_input: bool) -> TestResult<(HostBrokerConnection, UnixStrea
             prompt_gated_input,
             terminal_lifecycle_read: false,
             terminal_processes: false,
+            resume_reports: false,
             screen_gated_send: prompt_gated_input,
             screen_gated_prompt: false,
             region_gated_send: false,

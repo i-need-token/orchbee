@@ -3,6 +3,10 @@ const builtin = @import("builtin");
 
 const process_types = @import("process_types.zig");
 
+/// Names a terminal's own Program Resume token to its programs. A Host that was itself started in
+/// a terminal never hands on the token it inherited there.
+pub const resume_token_name = "OSC7577_TOKEN";
+
 pub fn pixelExtent(cells: u16, cell_pixels: u16) !u16 {
     return std.math.mul(u16, cells, cell_pixels);
 }
@@ -29,13 +33,15 @@ pub fn environmentForLaunch(
 }
 
 /// The Host's own process environment with `delta` applied, on every system: the environment a
-/// background program inherits, unlike a terminal's fresh Windows projection.
+/// background program inherits, unlike a terminal's fresh Windows projection. It runs in no
+/// terminal, so it gets no resume token.
 pub fn inheritedEnvironmentForLaunch(
     allocator: std.mem.Allocator,
     delta: []const process_types.EnvironmentDelta,
 ) !std.process.Environ.Map {
     var environment = try currentEnvironment().createMap(allocator);
     errdefer environment.deinit();
+    _ = environment.orderedRemove(resume_token_name);
     for (delta) |entry| {
         if (entry.value) |value| {
             try environment.put(entry.name, value);

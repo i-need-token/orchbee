@@ -1,7 +1,7 @@
 use super::*;
 use orchbee_terminal_protocol::{
     ConnectionControl, ProcessInfoControl, TerminalId, TerminalLaunchKind, TerminalProcessInfo,
-    TypedFailure, decode_connection_control, decode_process_info_control,
+    TerminalResumeReport, TypedFailure, decode_connection_control, decode_process_info_control,
     encode_connection_control, encode_process_info_control,
 };
 
@@ -30,13 +30,20 @@ fn answer(request: WorkerRequest, reply: Reply) -> WorkerOutcome {
         root_pid: 41,
         processes: vec![],
         launch_kind: None,
+        resume_reports: Vec::new(),
     };
     match reply {
         Reply::WrongEpoch => epoch = HostEpoch::from_bytes([90; 16]).unwrap(),
         Reply::WrongCorrelation => correlation = CorrelationId::from_bytes([90; 16]).unwrap(),
         Reply::WrongAttachment => info.attachment_id = AttachmentId::from_bytes([90; 16]).unwrap(),
         Reply::WrongTerminal => info.terminal_id = TerminalId::from_bytes([90; 16]).unwrap(),
-        Reply::ManagedFish => info.launch_kind = Some(TerminalLaunchKind::ManagedFish),
+        Reply::ManagedFish => {
+            info.launch_kind = Some(TerminalLaunchKind::ManagedFish);
+            info.resume_reports = vec![TerminalResumeReport {
+                pid: info.root_pid,
+                command: None,
+            }];
+        }
         _ => {}
     }
     let (kind, payload) = if matches!(reply, Reply::Unavailable) {
@@ -169,9 +176,10 @@ fn process_reads_keep_typed_failures_and_reject_wrong_routes_without_projection_
 }
 
 /// A Client from before the launch kind refuses a sample that names it, so it reads another
-/// program's terminal, in which it starts no Agent.
+/// program's terminal, in which it starts no Agent. None reads what the processes told their
+/// terminal about coming back, which one of an earlier release refuses as well.
 #[test]
-fn a_client_reads_a_managed_fish_by_name_only_when_it_negotiated_the_kind() {
+fn a_client_reads_only_what_its_release_knows_of_a_sample() {
     for (negotiated, kind) in [
         (true, TerminalLaunchKind::ManagedFish),
         (false, TerminalLaunchKind::Other),
@@ -195,7 +203,8 @@ fn a_client_reads_a_managed_fish_by_name_only_when_it_negotiated_the_kind() {
         let envelope = orchbee_terminal_protocol::decode_transport_envelope(record).unwrap();
         assert!(matches!(
             decode_process_info_control(envelope.kind, envelope.role, envelope.payload),
-            Ok(ProcessInfoControl::ProcessInfo(info)) if info.launch_kind == Some(kind)
+            Ok(ProcessInfoControl::ProcessInfo(info))
+                if info.launch_kind == Some(kind) && info.resume_reports.is_empty()
         ));
         drop(connection);
         let _ = stop.shutdown(std::net::Shutdown::Both);

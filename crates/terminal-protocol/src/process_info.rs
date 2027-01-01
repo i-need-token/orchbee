@@ -1,8 +1,8 @@
 //! Encodes and validates bounded attachment-scoped process samples as compact positional rows,
-//! preserving opaque rows, console attachment, unavailable process facts, the Host's own launch
-//! kind when asked, and UTF-16 text limits, and reads each row's command line back into its
-//! arguments in the form of the Host that wrote it. It does not query the operating system or turn
-//! sampled process identity into control authority.
+//! preserving opaque rows, console attachment, unavailable process facts, UTF-16 text limits, and
+//! when asked the Host's own launch kind and what the processes said about coming back, and reads
+//! each row's command line back into its arguments in the form of the Host that wrote it. It does
+//! not query the operating system or turn sampled process identity into control authority.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +20,10 @@ use windows_command_line::split_windows_command_line;
 pub const READ_PROCESS_INFO_KIND: u16 = 79;
 pub const MAXIMUM_PROCESS_SAMPLE_ROWS: usize = 256;
 pub const MAXIMUM_PROCESS_TEXT_UTF16_UNITS: usize = 4096;
+/// A Host keeps the reports of at most this many processes of one Terminal.
+pub const MAXIMUM_RESUME_REPORTS: usize = 8;
+/// The most words the command of one report holds.
+pub const MAXIMUM_RESUME_COMMAND_WORDS: usize = 256;
 
 /// Whether a member shares the Terminal root's console, as the Host observed it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -118,6 +122,25 @@ pub fn process_arguments(image: Option<&str>, command_line: Option<&str>) -> Opt
     }
 }
 
+/// What a live process of the Terminal said with the Program Resume Protocol (OSC 7577), proven
+/// with the Terminal's own token: how to come back to where it is now. It is the program's word, not
+/// a command to run.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TerminalResumeReport {
+    pub pid: u32,
+    /// None when the process shows nothing to come back to.
+    pub command: Option<TerminalResumeCommand>,
+}
+
+/// The command a program names for coming back.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TerminalResumeCommand {
+    /// The program, by name or by an absolute path of its own system, and its arguments.
+    pub arguments: Vec<String>,
+    /// The directory the command has to start in, when it names one.
+    pub directory: Option<String>,
+}
+
 /// A sequential observation of a retained Windows Job, not foreground authority.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerminalProcessInfo {
@@ -127,14 +150,18 @@ pub struct TerminalProcessInfo {
     pub launch_kind: Option<TerminalLaunchKind>,
     pub root_pid: u32,
     pub processes: Vec<TerminalProcess>,
+    /// Empty unless the request asked for them with `include_resume_reports`.
+    pub resume_reports: Vec<TerminalResumeReport>,
 }
 
-/// A process sample request. Without `include_launch_kind` the response keeps the shape that
-/// predates the launch kind.
+/// A process sample request. Without `include_launch_kind` and `include_resume_reports` the
+/// response keeps the shape that predates each.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReadProcessInfo {
     pub target: AttachmentTarget,
     pub include_launch_kind: bool,
+    /// Only for a Host that negotiated `resume-reports`.
+    pub include_resume_reports: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -168,6 +195,7 @@ pub fn decode_process_info_control(
                         .map_err(|_| invalid("process attachment identity is invalid"))?,
                 },
                 include_launch_kind: wire.include_launch_kind.unwrap_or(false),
+                include_resume_reports: wire.include_resume_reports.unwrap_or(false),
             }))
         }
         MessageRole::Response => {
@@ -187,6 +215,12 @@ pub fn decode_process_info_control(
                     .into_iter()
                     .map(from_wire)
                     .collect::<Result<_, _>>()?,
+                resume_reports: wire
+                    .resume_reports
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(report_from_wire)
+                    .collect::<Result<_, _>>()?,
             };
             validate(&value)?;
             Ok(ProcessInfoControl::ProcessInfo(value))
@@ -204,6 +238,7 @@ pub fn encode_process_info_control(
             serialize_wire(&ReadWire {
                 attachment_id: read.target.attachment_id.to_text(),
                 include_launch_kind: read.include_launch_kind.then_some(true),
+                include_resume_reports: read.include_resume_reports.then_some(true),
             })?,
         ),
         ProcessInfoControl::ProcessInfo(info) => {
@@ -215,6 +250,8 @@ pub fn encode_process_info_control(
                 launch_kind: info.launch_kind,
                 root_pid: SafeInteger::new(u64::from(info.root_pid)),
                 processes: info.processes.iter().map(to_wire).collect(),
+                resume_reports: (!info.resume_reports.is_empty())
+                    .then(|| info.resume_reports.iter().map(report_to_wire).collect()),
             };
             (MessageRole::Response, serialize_wire(&wire)?)
         }
@@ -226,8 +263,8 @@ pub fn encode_process_info_control(
     })
 }
 
-/// `includeLaunchKind` is written only when true, so a request that does not ask keeps its
-/// earlier bytes; a reader accepts an explicit `false`.
+/// `includeLaunchKind` and `includeResumeReports` are written only when true, so a request that does
+/// not ask keeps its earlier bytes; a reader accepts an explicit `false`.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ReadWire {
@@ -238,6 +275,12 @@ struct ReadWire {
         deserialize_with = "present"
     )]
     include_launch_kind: Option<bool>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    include_resume_reports: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -254,6 +297,31 @@ struct InfoWire {
     launch_kind: Option<TerminalLaunchKind>,
     root_pid: SafeInteger,
     processes: Vec<ProcessWire>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    resume_reports: Option<Vec<ResumeWire>>,
+}
+
+/// Without `arguments` the process shows nothing to come back to.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ResumeWire {
+    pid: SafeInteger,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    arguments: Option<Vec<String>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    directory: Option<String>,
 }
 
 /// `[pid, parentPid, creationTime, console, image, commandLine, currentDirectory]`; a JSON
@@ -304,6 +372,30 @@ fn to_wire(value: &TerminalProcess) -> ProcessWire {
     )
 }
 
+fn report_from_wire(wire: ResumeWire) -> Result<TerminalResumeReport, ProtocolError> {
+    let command = match (wire.arguments, wire.directory) {
+        (Some(arguments), directory) => Some(TerminalResumeCommand {
+            arguments,
+            directory,
+        }),
+        (None, None) => None,
+        (None, Some(_)) => return Err(invalid("a resume directory belongs to a command")),
+    };
+    Ok(TerminalResumeReport {
+        pid: pid(wire.pid)?,
+        command,
+    })
+}
+
+fn report_to_wire(value: &TerminalResumeReport) -> ResumeWire {
+    let command = value.command.as_ref();
+    ResumeWire {
+        pid: SafeInteger::new(u64::from(value.pid)),
+        arguments: command.map(|command| command.arguments.clone()),
+        directory: command.and_then(|command| command.directory.clone()),
+    }
+}
+
 fn validate(value: &TerminalProcessInfo) -> Result<(), ProtocolError> {
     if value.root_pid == 0 || value.processes.len() > MAXIMUM_PROCESS_SAMPLE_ROWS {
         return Err(invalid("invalid root PID or process count"));
@@ -326,6 +418,28 @@ fn validate(value: &TerminalProcessInfo) -> Result<(), ProtocolError> {
                     "process text contains NUL or exceeds its UTF-16 bound",
                 ));
             }
+        }
+    }
+    validate_reports(&value.resume_reports)
+}
+
+fn validate_reports(reports: &[TerminalResumeReport]) -> Result<(), ProtocolError> {
+    if reports.len() > MAXIMUM_RESUME_REPORTS {
+        return Err(invalid("too many resume reports"));
+    }
+    for (index, report) in reports.iter().enumerate() {
+        if report.pid == 0 || reports[..index].iter().any(|other| other.pid == report.pid) {
+            return Err(invalid("a resume report names one process of its own"));
+        }
+        let Some(command) = &report.command else {
+            continue;
+        };
+        let words = command.arguments.iter().chain(&command.directory);
+        if command.arguments.first().is_none_or(String::is_empty)
+            || command.arguments.len() > MAXIMUM_RESUME_COMMAND_WORDS
+            || words.into_iter().any(|word| word.contains('\0'))
+        {
+            return Err(invalid("a resume command names its program and is bounded"));
         }
     }
     Ok(())

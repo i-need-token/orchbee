@@ -415,6 +415,7 @@ pub(in crate::local_terminal_service::viewer_connection::tests) fn static_codex_
             current_directory: None,
         }],
         launch_kind: None,
+        resume_reports: Vec::new(),
     }
 }
 

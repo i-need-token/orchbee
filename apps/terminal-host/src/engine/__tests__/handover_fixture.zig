@@ -166,6 +166,7 @@ pub fn expectSameSections(expected: *TerminalRuntime, actual: *TerminalRuntime) 
     try std.testing.expectEqualDeep(expected_decoded.configuration, actual_decoded.configuration);
     try std.testing.expectEqualDeep(expected_decoded.console, actual_decoded.console);
     try std.testing.expectEqualDeep(expected_decoded.images, actual_decoded.images);
+    try expectSameReports(&expected_decoded, &actual_decoded);
     var expected_engine = expected_decoded.engine;
     var actual_engine = actual_decoded.engine;
     try std.testing.expectEqual(expected_engine.prompt_gate.anchor == null, actual_engine.prompt_gate.anchor == null);
@@ -177,6 +178,12 @@ pub fn expectSameSections(expected: *TerminalRuntime, actual: *TerminalRuntime) 
         actual_value.* = null;
     }
     try std.testing.expectEqualDeep(expected_engine, actual_engine);
+}
+
+/// Compares the token and what each process reported with it.
+pub fn expectSameReports(expected: *const handover.Decoded, actual: *const handover.Decoded) !void {
+    try std.testing.expectEqualDeep(expected.resume_records.token, actual.resume_records.token);
+    try std.testing.expectEqualDeep(expected.resume_records.slice(), actual.resume_records.slice());
 }
 
 /// An imported terminal's ages go on from the record's and its remaining durations count down

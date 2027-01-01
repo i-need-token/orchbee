@@ -94,7 +94,7 @@ fn withdraw(self: *state.State) void {
 /// every byte of the one they are inside.
 pub fn stoppableLocked(self: *const state.State) bool {
     if (!self.stream.ground()) return !self.stream.continuation.?.broken;
-    return !self.stream.handler.in_apc and self.program_status_scanner.atGround();
+    return !self.stream.handler.in_apc and self.program_scanner.atGround();
 }
 
 fn stoppedLocked(self: *const state.State) bool {

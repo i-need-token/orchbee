@@ -1,5 +1,10 @@
 //! Commit a complete Host Job sample after physical-generation validation; never infer exit from failure.
-use super::{SessionCoordinator, agent_registration::RegistrationFact, agent_starts::Sampled};
+use super::{
+    SessionCoordinator,
+    agent_registration::RegistrationFact,
+    agent_resume::{Reported, reported_session},
+    agent_starts::Sampled,
+};
 use crate::agent_screen::{Detection, Stability};
 use crate::binding_record::RecordedAgent;
 use crate::terminal_coordinator::{
@@ -12,7 +17,7 @@ use orchbee_agent_observation_protocol::{
 use orchbee_capability_node_protocol::{
     TerminalId as CapabilityTerminalId, WorkerId as CapabilityWorkerId,
 };
-use orchbee_server::{TerminalAgentBinding, TerminalAgentProcessObservation};
+use orchbee_server::{AgentResumeProvider, TerminalAgentBinding, TerminalAgentProcessObservation};
 use orchbee_terminal_protocol::{
     MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
 };
@@ -220,6 +225,8 @@ pub(super) struct Sample {
     /// The published run's processes and directory as this sample's rows gave them, which the
     /// process source read before a capture looks up.
     run_processes: Option<RunProcesses>,
+    /// What the published run itself told its terminal about coming back, if anything.
+    reported: Option<Reported>,
     /// What last recognised the settled run's anchor row, or, before a run settles, the anchor of
     /// the run an earlier generation of this Terminal or the Server this one replaced proved.
     proof: Option<Proof>,
@@ -553,6 +560,7 @@ impl SessionCoordinator {
             };
             RunProcesses::of(anchor, sample)
         });
+        let reported = retained.and_then(|run| reported(sample, run));
         let mut fallback = None;
         let since_seen = started.saturating_duration_since(first_seen);
         if departed.is_none()
@@ -686,6 +694,7 @@ impl SessionCoordinator {
                 directory,
                 command_line,
                 run_processes,
+                reported,
                 proof,
             },
         );
@@ -717,6 +726,32 @@ fn published_command_line(
     )
     .filter(|(provider, _)| *provider == run.provider)
     .map(|(_, arguments)| (run, arguments))
+}
+
+/// What the run `run` told its terminal about coming back: its own process, else the program that one
+/// started under its own name, as npm's Codex starts the native one.
+fn reported(sample: &TerminalProcessInfo, run: Selected) -> Option<Reported> {
+    let provider = AgentResumeProvider::from_provider_id(run.provider.native_provider_id())?;
+    let rows = &sample.processes;
+    let mut process = (rows.iter())
+        .find(|process| process.pid == run.pid && process.creation_time == run.created)?;
+    // Each step goes to a later row, so the steps are no more than the rows.
+    for _ in rows {
+        let mut reports = sample.resume_reports.iter();
+        if let Some(report) = reports.find(|report| report.pid == process.pid) {
+            return reported_session(provider, report.command.as_ref());
+        }
+        let mut started = rows.iter().filter(|row| {
+            row.parent_pid == Some(process.pid)
+                && row.creation_time >= process.creation_time
+                && self::row(row).anchor_provider() == Some(run.provider)
+        });
+        process = started.next()?;
+        if started.next().is_some() {
+            return None;
+        }
+    }
+    None
 }
 
 /// A committed target captured before sampling; admission must still match this exact physical identity.
@@ -823,6 +858,15 @@ impl SessionCoordinator {
             .get(&key(&physical.binding))
             .filter(|sample| sample.target == *physical)?
             .published_command_line()
+    }
+
+    /// What the exact physical generation's published run told its terminal about coming back.
+    pub(crate) fn published_report(&self, physical: &TerminalAgentBinding) -> Option<&Reported> {
+        self.process_samples
+            .get(&key(&physical.binding))
+            .filter(|sample| sample.target == *physical)?
+            .reported
+            .as_ref()
     }
 
     /// The run published last in the exact physical generation with the arguments after its

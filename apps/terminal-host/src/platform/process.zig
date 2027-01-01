@@ -14,11 +14,14 @@ pub const LaunchKind = process_types.LaunchKind;
 pub const ReadMode = process_types.ReadMode;
 pub const Read = process_types.Read;
 pub const ProcessSample = @import("process_sample.zig").Sample;
+pub const SampledProcess = @import("process_sample.zig").Process;
 pub const ProcessConsole = @import("process_sample.zig").Console;
+pub const unix_epoch_creation_time = @import("process_sample.zig").unix_epoch_creation_time;
 pub const Usage = @import("process_usage.zig").Usage;
 /// The Host process's own usage.
 pub const hostUsage = @import("process_usage.zig").ofHost;
 pub const environmentVariableOwned = process_common.environmentVariableOwned;
+pub const resume_token_name = process_common.resume_token_name;
 /// Windows Host startup clears inherited signal suppression before any child launch.
 pub const prepareWindowsTerminalChildren = windows_process.prepareTerminalChildren;
 

@@ -138,6 +138,7 @@ pub fn expectSame(runtime: *TerminalRuntime, rebuilt: *const subject.HandoverImp
     try std.testing.expectEqualDeep(expected_decoded.terminal.viewport_geometry, actual_decoded.terminal.viewport_geometry);
     try std.testing.expectEqualDeep(expected_decoded.configuration, actual_decoded.configuration);
     try std.testing.expectEqualDeep(expected_decoded.images, actual_decoded.images);
+    try fixture.expectSameReports(&expected_decoded, &actual_decoded);
     const expected_rows = commandRows(expected, expected_decoded.engine);
     const actual_rows = commandRows(actual, actual_decoded.engine);
     // Either may have lost count of a command's rows: the one that showed its other screen meanwhile,

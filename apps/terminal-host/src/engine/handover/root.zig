@@ -1,11 +1,13 @@
 //! The handover record, generation 1: one terminal's complete state as one Host exports it and
 //! another imports it. docs/handover-record.md is the format's reference.
 const std = @import("std");
+const program_resume = @import("../program_resume.zig");
 pub const envelope = @import("envelope.zig");
 pub const host_sections = @import("host_sections.zig");
 pub const engine_section = @import("engine_section.zig");
 pub const screen_pages = @import("screen_pages.zig");
 pub const image_section = @import("image_section.zig");
+pub const resume_section = @import("resume_section.zig");
 pub const unwritten_input = @import("unwritten_input.zig");
 
 pub const generation = envelope.generation;
@@ -32,6 +34,8 @@ pub const Content = struct {
     /// Accepted input a running program left unread, in the queue's order; none leaves the section
     /// out.
     unwritten_input: []const unwritten_input.Entry = &.{},
+    /// What the programs of a terminal with a token reported; one without leaves the section out.
+    resume_records: program_resume.Records = .{},
 };
 
 pub const EncodeError = error{ InvalidRecord, RecordTooLarge } || std.mem.Allocator.Error;
@@ -79,7 +83,13 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
         try unwritten_input.encode(.{ .allocator = allocator, .list = &input }, content.unwritten_input);
     }
 
-    var sections: [8]envelope.Section = undefined;
+    var resume_records: std.ArrayList(u8) = .empty;
+    defer resume_records.deinit(allocator);
+    if (content.resume_records.token != null) {
+        try resume_section.encode(.{ .allocator = allocator, .list = &resume_records }, content.resume_records);
+    }
+
+    var sections: [9]envelope.Section = undefined;
     var count: usize = 0;
     for ([_]struct { envelope.Tag, []const u8 }{
         .{ .terminal, terminal.items },
@@ -109,6 +119,11 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
         sections[count] = .{ .tag = .launch_kind, .required = false, .payload = name };
         count += 1;
     }
+    // An import that does not know the section ignores the reports of the terminal's programs.
+    if (content.resume_records.token != null) {
+        sections[count] = .{ .tag = .program_resume, .required = false, .payload = resume_records.items };
+        count += 1;
+    }
     return envelope.encode(allocator, .{
         .product_version = content.product_version,
         .pin = content.pin,
@@ -130,8 +145,8 @@ pub const Unreadable = error{
     RecordTooLarge,
 };
 
-/// A validated record. Its screen, console, image pixels, and unwritten input borrow the record's
-/// bytes; the engine state and the lists live in its own arena.
+/// A validated record. Its screen, console, image pixels, unwritten input, and resume records
+/// borrow the record's bytes; the engine state and the lists live in its own arena.
 pub const Decoded = struct {
     arena: std.heap.ArenaAllocator,
     product_version: []const u8,
@@ -149,6 +164,8 @@ pub const Decoded = struct {
     images_unreadable: bool,
     /// Empty when the record has no input section.
     unwritten_input: []const unwritten_input.Entry,
+    /// Empty, without a token, when the record has no resume section that decodes.
+    resume_records: program_resume.Records,
 
     pub fn deinit(self: *Decoded) void {
         self.arena.deinit();
@@ -205,6 +222,10 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
         .images = images,
         .images_unreadable = images_unreadable,
         .unwritten_input = unwritten,
+        .resume_records = if (framed.find(.program_resume)) |section|
+            resume_section.decode(section) catch .{}
+        else
+            .{},
     };
 }
 

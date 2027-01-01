@@ -1,5 +1,6 @@
 use super::{
-    CommandEvidence, ProcessSourceEntry, RunAnchor, SessionSource, known_sessions::Carried,
+    CommandEvidence, ProcessSourceEntry, Reported, RunAnchor, SessionSource,
+    known_sessions::Carried,
 };
 use crate::agent_service::AgentResumeCandidate;
 use orchbee_agent_observation_protocol::{
@@ -62,7 +63,7 @@ fn select(
     evidence: CommandEvidence,
     identity: &AgentProcessIdentity,
 ) -> Option<RetainedAgentSession> {
-    super::select(candidates, evidence, identity, None, &[], None)
+    super::select(candidates, evidence, identity, None, None, &[], None)
 }
 
 #[test]
@@ -207,6 +208,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
             evidence,
             &identity,
             published.map(|run| (run, AgentReportProvider::Claude)),
+            None,
             std::slice::from_ref(&entry),
             None,
         )
@@ -299,6 +301,7 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
             unmarked,
             &as_claude,
             Some((run, AgentReportProvider::Claude)),
+            None,
             &[],
             None
         ),
@@ -471,6 +474,7 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
             CommandEvidence::Unmarked,
             identity,
             Some((run, AgentReportProvider::Claude)),
+            None,
             entries,
             sampled
                 .as_ref()
@@ -495,10 +499,55 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
             OPEN,
             &agent(started),
             Some((run, started)),
+            None,
             &[],
             Some((run, arguments.as_slice())),
         );
         assert_eq!(got, from(provider, LINE_ID), "{}", start.id());
+    }
+}
+
+#[test]
+fn what_an_agent_told_its_terminal_decides_over_its_files_and_its_command_line() {
+    const TABLE_ID: &str = "4fd1c9a2-2b5e-4c1e-9f0a-6d3b8e2a7c51";
+    const STORE_ID: &str = "c56a4180-65aa-42ec-a945-5fd21dec0538";
+    const LINE_ID: &str = "9b2f6c1e-5d3a-4e8b-a7c4-1f0e2d3c4b5a";
+    const TOLD_ID: &str = "01a6e0a4-6c1b-7f00-8d4e-2f6a9b3c5d7e";
+    let run = RunAnchor {
+        pid: 40,
+        created: 1_000,
+    };
+    let pi = |id| reference(AgentResumeProvider::Pi, id);
+    let filed = |kind, id| ProcessSourceEntry {
+        anchor: run,
+        session: pi(id).map(|session| (kind, session)),
+    };
+    let table = [
+        filed(SessionSource::RunTable, TABLE_ID),
+        filed(SessionSource::SessionStore, STORE_ID),
+    ];
+    let store = [filed(SessionSource::SessionStore, STORE_ID)];
+    let line = ["--session-id".to_owned(), LINE_ID.to_owned()];
+    let told = pi(TOLD_ID).map(Reported::Conversation);
+    let nothing = Some(Reported::Nothing);
+    for (case, reported, entries, want) in [
+        ("its own word", &told, &table[..], pi(TOLD_ID)),
+        // It went on to a conversation without a message: neither the one it started in nor the
+        // last one its store holds is where it is now.
+        ("no conversation yet", &nothing, &store, None),
+        ("a table beside that word", &nothing, &table, pi(TABLE_ID)),
+        ("no word", &None, &store, pi(LINE_ID)),
+    ] {
+        let got = super::select(
+            &[],
+            CommandEvidence::Unmarked,
+            &agent(AgentReportProvider::Pi),
+            Some((run, AgentReportProvider::Pi)),
+            reported.as_ref(),
+            entries,
+            Some((run, &line)),
+        );
+        assert_eq!(got, want, "{case}");
     }
 }
 

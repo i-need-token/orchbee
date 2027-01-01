@@ -585,6 +585,7 @@ impl Timeline {
                 current_directory: None,
             }],
             launch_kind: None,
+            resume_reports: Vec::new(),
         };
         let agent: HostAgentRun = identify_host_agent(&process, None).unwrap();
         Self {

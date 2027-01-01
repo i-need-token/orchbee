@@ -37,8 +37,7 @@ extern fn ob_posix_argument_scratch_bytes() usize;
 extern fn ob_posix_boot_time_ns(nanoseconds: *i64) c_int;
 extern fn ob_posix_clock_ticks_per_second() c_long;
 
-/// FILETIME of the Unix epoch: the wire's creation time is 100 ns units since 1601.
-const unix_epoch_filetime: u64 = 116_444_736_000_000_000;
+const unix_epoch_filetime = sample.unix_epoch_creation_time;
 
 /// FILETIME of a process the kernel started `ticks` clock ticks after a boot at
 /// `boot_ns` Unix nanoseconds. Rounding down keeps the time no later than the start,

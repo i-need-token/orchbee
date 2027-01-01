@@ -26,6 +26,7 @@ fn root_directory_never_guesses_a_child_or_relative_path() {
         root_pid: 20,
         processes: vec![row(30, child), row(20, root)],
         launch_kind: None,
+        resume_reports: Vec::new(),
     };
     assert_eq!(root_directory(&info).unwrap().as_str(), root);
     for value in ["relative", r"C:relative", "", "bad\0path"] {

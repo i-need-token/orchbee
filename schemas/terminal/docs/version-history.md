@@ -108,3 +108,7 @@ fixtures, not a compatibility artifact.
   more of them, digits and letters included, and presses one that only moves or deletes up to 64
   times, as [semantic input](../references/protocol.md#runtime-binding) describes. Under the older
   name a number means another key, so no Worker offers that name any more. Generations stay at 1.
+- The first release after 0.1.0-beta.38: the wire protocol declares the capability `resume-reports`,
+  which every Host offers: a `ReadProcessInfo` (79) that asks for them is then answered with what the
+  terminal's processes said about coming back, as
+  [process samples](../references/protocol.md#process-samples) describes. Generations stay at 1.

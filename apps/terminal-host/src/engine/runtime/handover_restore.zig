@@ -136,6 +136,7 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
         } else try handover_images.restore(&self.terminal, decoded.images);
     }
     try install(self, if (screen.kept == .whole) engine else unpinned(engine), held_attachments);
+    try self.program_resume.adopt(allocator, decoded.resume_records);
     try handover_input.importUnwritten(&self.input_queue, decoded.unwritten_input, self.input_ownership.repairCharge());
     try reenter(self, engine.unfinished_output);
     handover_screen.restoreScrollbackLimits(&lifted);
@@ -158,7 +159,7 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
 fn reenter(self: *state.State, unfinished: []const u8) error{InvalidRecord}!void {
     ghostty_vt.snapshot.continuation.validate(.{ .bytes = unfinished }) catch return error.InvalidRecord;
     if (unfinished.len == 0) return;
-    if (self.program_status_scanner.scan(unfinished).sequence != null) return error.InvalidRecord;
+    if (self.program_scanner.scan(unfinished).sequence != null) return error.InvalidRecord;
     self.stream.nextSlice(unfinished);
 }
 

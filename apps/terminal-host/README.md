@@ -29,8 +29,8 @@ Terminal Host owns:
   revisions, and generations;
 - broker-scoped attachments, demand, delivery flights, bell cursors, history anchors, selections, and exports;
 - bounded OSC 52 plain-text write intent, bounded private-APC application-signal transport, current
-  terminal progress, the current OSC 7501 program status root record, and latest semantic command
-  completion facts derived from terminal output;
+  terminal progress, the current OSC 7501 program status root record, the OSC 7577 resume reports of
+  its processes, and latest semantic command completion facts derived from terminal output;
 - a private local IPC endpoint protected by operating-system user identity; and
 - typed native adaptation of the shared terminal protocol.
 
@@ -159,6 +159,9 @@ The accepted contract requires these externally visible properties:
   an `id` and the display fields are validated and dropped. `state=clear`, RIS, and Host reset
   remove the record; a new shell prompt removes `idle`, `working`, and `blocked`. The Host projects
   the record as a program's claim and never derives Agent semantics from it.
+- OSC 7577 [program resume](docs/runtime-model.md#program-resume) reports, proven with the token the
+  terminal's first process finds in `OSC7577_TOKEN`, are kept per process for the Server to read
+  beside a process sample. The Host never runs them.
 - OSC 133 `C` and `D` actions transactionally retain only one terminal-local completion sequence,
   monotonic duration, wall-clock completion timestamp, and normalized exit code. The Host never
   retains or projects command text, arguments, directory, environment, or output for reminders;

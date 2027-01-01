@@ -446,15 +446,55 @@ pub(super) mod grammar {
         ..base(M::Unclassified)
     };
 
+    /// With the options that Pi 1.12.0 itself asks to be kept when a conversation comes back, which
+    /// would otherwise have other tools, resources or instructions, and those that say where its
+    /// files lie.
     pub const PI: AgentModeGrammar = AgentModeGrammar {
         noninteractive_options: &["-v", "-p", "--print", "--mode"],
-        interactive_flags: &["-c", "--continue", "-r", "--resume"],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "-r",
+            "--resume",
+            "--no-tools",
+            "-nt",
+            "--no-builtin-tools",
+            "-nbt",
+            "--no-extensions",
+            "-ne",
+            "--no-mcp",
+            "--no-skills",
+            "-ns",
+            "--no-prompt-templates",
+            "-np",
+            "--no-themes",
+            "--no-context-files",
+            "-nc",
+            "--approve",
+            "-a",
+            "--no-approve",
+            "-na",
+        ],
         interactive_options: &[
             "--model",
             "--provider",
             "--thinking",
             "--session",
             "--session-id",
+            "--session-dir",
+            "--agent-dir",
+            "--models",
+            "--tools",
+            "-t",
+            "--exclude-tools",
+            "-xt",
+            "--extension",
+            "-e",
+            "--skill",
+            "--prompt-template",
+            "--theme",
+            "--system-prompt",
+            "--append-system-prompt",
         ],
         ..base(M::Interactive)
     };

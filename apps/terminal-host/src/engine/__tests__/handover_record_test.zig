@@ -41,6 +41,11 @@ fn sourceRecord(stand_in: *const fixture.StandIn) ![]u8 {
         .{ .source = .reply, .bytes = "\x1b[0n" },
         .{ .source = .bulk_reply, .bytes = "pasted" },
     };
+    content.resume_records.items[0] = .{ .pid = 7, .time = 1, .held = .{ .command = .{
+        .words = "pi\x00--session\x00x",
+        .directory = if (harness.target_builtin.os.tag == .windows) "C:\\work" else "/work",
+    } } };
+    content.resume_records.count = 1;
     return reframe(content);
 }
 
@@ -92,6 +97,7 @@ fn contentOf(decoded: *const handover.Decoded) handover.Content {
         .console = decoded.console,
         .images = decoded.images,
         .unwritten_input = decoded.unwritten_input,
+        .resume_records = decoded.resume_records,
     };
 }
 
@@ -160,7 +166,7 @@ test "a corrupt, truncated, or unknown-required-section record, or one with pend
         const framed = try envelope.decode(record);
         var sections: [envelope.max_sections]envelope.Section = undefined;
         @memcpy(sections[0..framed.count], framed.sections[0..framed.count]);
-        sections[framed.count] = .{ .tag = @enumFromInt(9), .required = true, .payload = "future" };
+        sections[framed.count] = .{ .tag = @enumFromInt(std.math.maxInt(u16)), .required = true, .payload = "future" };
         const header: envelope.Header = .{ .product_version = framed.header.product_version, .pin = framed.header.pin };
         const unknown = try envelope.encode(allocator, header, sections[0 .. framed.count + 1]);
         defer allocator.free(unknown);
