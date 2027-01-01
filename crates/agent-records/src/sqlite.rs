@@ -72,6 +72,7 @@ pub struct Row<'a> {
 #[derive(Clone, Copy)]
 enum Value<'a> {
     Integer(i64),
+    Real(f64),
     Text(&'a [u8]),
     Blob(&'a [u8]),
     Other,
@@ -96,6 +97,14 @@ impl Row<'_> {
     pub fn integer(&self, column: &str) -> Option<i64> {
         match self.value(column)? {
             Value::Integer(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// A number with a fraction; SQLite stores one without as an integer.
+    pub fn real(&self, column: &str) -> Option<f64> {
+        match self.value(column)? {
+            Value::Real(value) => Some(value),
             _ => None,
         }
     }
@@ -494,6 +503,7 @@ fn values(content: &[u8]) -> io::Result<Vec<Value<'_>>> {
                     .fold(start, |value, byte| value << 8 | i64::from(*byte));
                 Value::Integer(value)
             }
+            7 => Value::Real(f64::from_be_bytes(own.try_into().map_err(|_| damaged())?)),
             13.. if kind % 2 == 1 => Value::Text(own),
             12.. => Value::Blob(own),
             _ => Value::Other,

@@ -1,12 +1,12 @@
 //! Which sessions of an Agent's store may be a run's.
 //!
-//! `tests/minimax.sqlite` is a database SQLite made with pages of 512 bytes, whose table gained most of
-//! its columns after its first row, as MiniMax Code's did. Its rows are of 2030, later than any file
-//! written here, but for that of `/work/past`. `tests/opencode.db` is one with the columns read here
-//! of the table OpenCode 1.19 and Kilo 7.11 keep, and rows of the same time.
+//! `tests/minimax.sqlite` is a database SQLite made with pages of 512 bytes, whose table gained
+//! most of its columns after its first row, as MiniMax Code's did. Its rows are of 2030, later than
+//! any file written here, but for that of `/work/past`. `tests/opencode.db` is one with the columns
+//! read here of the table OpenCode 1.19 and Kilo 7.11 keep, and rows of the same time.
 //! `tests/messages.db` and `tests/minimax-turns.sqlite` are ones with such columns of the tables
-//! OpenCode 1.19 and 2.2, Devin CLI 3000.11 and MiniMax Code 0.9 keep messages and turns in, Mastracode
-//! its threads and Cline's hub its events.
+//! OpenCode 1.19 and 2.2, Devin CLI 3000.11, Hermes 0.23 and MiniMax Code 0.9 keep messages and
+//! turns in, Mastracode its threads and Cline's hub its events.
 use super::{Place, marks::data, messages_of, minimax_turn, of, opens};
 use crate::{
     Agent, RunAnchor,
@@ -161,6 +161,29 @@ fn the_messages_of_a_devin_are_those_marked_as_typed() {
     let told = |message: &Message| (message.at - STARTED, message.session.clone());
     let typed = [1_016, 3_016].map(|at| (at, "calm-river".to_owned()));
     assert_eq!(messages.iter().map(told).collect::<Vec<_>>(), typed);
+}
+
+/// Beside them stand the answers, what Hermes tells its Agent by itself and the summary of a
+/// session.
+#[test]
+fn the_messages_of_a_hermes_are_those_a_person_typed() {
+    for profile in ["", "profiles/work"] {
+        let home = Home::new();
+        let own = if cfg!(windows) {
+            "AppData/Local/hermes"
+        } else {
+            ".hermes"
+        };
+        let folder = home.path.join(own).join(profile);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("state.db"), include_bytes!("tests/messages.db")).unwrap();
+        let mut messages = messages_of(Agent::Hermes).unwrap()(&home.path, STARTED);
+        messages.sort_unstable();
+        let told = |message: &Message| (message.at - STARTED, message.session.clone());
+        let other = format!("local-{}", "7e".repeat(32));
+        let typed = [(1_250, "20300317_174640_0a1b2c".to_owned()), (5_500, other)];
+        assert_eq!(messages.iter().map(told).collect::<Vec<_>>(), typed);
+    }
 }
 
 /// What tools gave is sent the same way.

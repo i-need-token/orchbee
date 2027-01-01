@@ -140,6 +140,7 @@ pub(super) fn messages_of(agent: Agent) -> Option<Messages> {
         Agent::Mimo => |home, instant| tables::opencode_messages(home, "mimocode", instant),
         Agent::DevEco => |home, instant| tables::opencode_messages(home, "deveco", instant),
         Agent::Devin => tables::devin,
+        Agent::Hermes => tables::hermes,
         Agent::Letta => messages::letta,
         Agent::CodeBuddy => messages::codebuddy,
         Agent::CommandCode => messages::command_code,

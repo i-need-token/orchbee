@@ -41,6 +41,7 @@ pub enum Agent {
     DevEco,
     Devin,
     Doubao,
+    Hermes,
     #[serde(rename = "jcode")]
     JCode,
     Kiro,
@@ -58,7 +59,7 @@ pub enum Agent {
 }
 
 impl Agent {
-    pub(crate) const ALL: [Self; 36] = [
+    pub(crate) const ALL: [Self; 37] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Antigravity,
@@ -84,6 +85,7 @@ impl Agent {
         Self::DevEco,
         Self::Devin,
         Self::Doubao,
+        Self::Hermes,
         Self::JCode,
         Self::Kiro,
         Self::Letta,
@@ -126,6 +128,7 @@ impl Agent {
             Self::DevEco => "deveco",
             Self::Devin => "devin",
             Self::Doubao => "doubao",
+            Self::Hermes => "hermes",
             Self::JCode => "jcode",
             Self::Kiro => "kiro",
             Self::Letta => "letta",

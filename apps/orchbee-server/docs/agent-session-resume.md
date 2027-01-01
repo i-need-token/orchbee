@@ -304,12 +304,12 @@ stays as it was.
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                         |
 | Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
-| Last message  | `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                                            |
+| Last message  | `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                                  |
 | Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                              |
 | Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, and the sessions whose [messages](#last-message) name their directory                    |
 
-Hermes before 0.23.5 records a CLI run under an id that its own session list never holds and keeps the
-conversation under another id in SQLite, so its run entry would resume nothing.
+Hermes before 0.23.5 records a CLI run under an id that its own session list never holds, so its run
+entry would resume nothing and its messages tell the conversation.
 
 The paths of the Agents' files are the ones the Server's home gives: process samples carry
 no environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code
@@ -514,21 +514,22 @@ Of the messages only the time, the session, its directory and, for Gemini and Qo
 words leave the reader. At most the 32 sessions written last are read, each from its last 4 MiB and only when it
 has changed.
 
-| Provider id                          | Messages                                                               | Time                                                                                                        |
-| ------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `pi`, `prime-agent`                  | the files of the [session store](#session-store)                       | a user message's `timestamp`                                                                                |
-| `omp`                                | the same                                                               | the same, and the line it writes when a session is begun or opened again                                    |
-| `droid`                              | the same                                                               | that of a user message typed in its interface                                                               |
-| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                | that of the line with the same words in `logs.json`, which both write at Enter                              |
-| `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                    | when the file was written, which is at Enter                                                                |
-| `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                    | in the message's id                                                                                         |
-| `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                    | that of the line on a request with a message                                                                |
-| `devin`                              | `<data>/cli/sessions.db`                                               | that of a message marked as typed by the person                                                             |
-| `codebuddy`                          | `~/.codebuddy/projects/<folder>/*.jsonl`                               | in the message's id, a UUID of version 7; the line its `/resume` and `/clear` write names the other session |
-| `command-code`                       | `~/.commandcode/projects/<folder>/*.jsonl`                             | its `createdAt`                                                                                             |
-| `mastracode`                         | `<data>/mastra.db`                                                     | its `acceptedAt`, in a thread that can be [opened again](#rows)                                             |
-| `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl` | when its turn starts, or when it was queued                                                                 |
-| `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                              | its `timestamp`                                                                                             |
+| Provider id                          | Messages                                                                                                      | Time                                                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pi`, `prime-agent`                  | the files of the [session store](#session-store)                                                              | a user message's `timestamp`                                                                                |
+| `omp`                                | the same                                                                                                      | the same, and the line it writes when a session is begun or opened again                                    |
+| `droid`                              | the same                                                                                                      | that of a user message typed in its interface                                                               |
+| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                                                       | that of the line with the same words in `logs.json`, which both write at Enter                              |
+| `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                                                           | when the file was written, which is at Enter                                                                |
+| `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                                                           | in the message's id                                                                                         |
+| `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                                                           | that of the line on a request with a message                                                                |
+| `devin`                              | `<data>/cli/sessions.db`                                                                                      | that of a message marked as typed by the person                                                             |
+| `hermes`                             | `~/.hermes/state.db`, on Windows `AppData\Local\hermes\state.db`, and that of each folder in `profiles` there | when its turn starts                                                                                        |
+| `codebuddy`                          | `~/.codebuddy/projects/<folder>/*.jsonl`                                                                      | in the message's id, a UUID of version 7; the line its `/resume` and `/clear` write names the other session |
+| `command-code`                       | `~/.commandcode/projects/<folder>/*.jsonl`                                                                    | its `createdAt`                                                                                             |
+| `mastracode`                         | `<data>/mastra.db`                                                                                            | its `acceptedAt`, in a thread that can be [opened again](#rows)                                             |
+| `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl`                                        | when its turn starts, or when it was queued                                                                 |
+| `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                                                                     | its `timestamp`                                                                                             |
 
 What this cannot tell: a session opened again inside the Agent until the first message in it, except where
 the Agent writes that down, and a message sent with another key than Enter.
@@ -1061,32 +1062,32 @@ KiB and a directory in its place each giving none; a conversation without a tran
 and a directory past the folder name bound found by its cut), Antigravity's on Windows (the lock its
 process holds locked, admitted at that process's exact creation time, while another creation time
 and a released lock give none), the carried options (what each provider's grammar keeps and drops,
-secrets included), the folder a terminal opens in again beside its Agent's own,
-which run a typed line started (by its tokens, or by its open command where they cannot be read;
-another provider, a manual start, a later line and an unmarked shell not), which session comes back
-of Pis that wrote a title over their command line (two in one directory each in their own; the next
-one in a terminal never in that of the last; a replaced Server's reference with its Agent, and gone
-with it; a stored one never the one a neighbour may have written; what each told its terminal last,
-through a launcher of its name too, and nothing where it told that), which session each Agent's own
-report names in its own form, which run a message was sent to (by the nearest press alone, by what
-is left once others have theirs, by a start with a prompt, a copy, a session taken over, and nothing
-where two fit), the messages and sessions in the databases of OpenCode's relatives, Mastracode,
-MiniMax Code, MothX and Devin, which Cline is in which session of its background process, which
-Doubao is in which conversation of their log, which interface of Codex shows which thread, and the
-delivery readiness table (a program that stays beside the shell, another launch kind, no launch
-kind, every read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish
-included, silence and no frame for each, another directory and an unknown one, and each platform's
-directory equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line
-(the run prefix, then words that POSIX quoting reads back as each provider's program and exact
-resume arguments), the change of directory before it (run by this platform's own shells, in
-directories with awkward names and one that is gone), the Clients' notice selection (once per fact,
-only while fresh), and the Retry handover (a reference handed over while the driver runs is taken
-before it ends, one handed over after it ended starts a new run, a second one takes the place of the
-first, and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the
-gate, ordering, spacing, the observer lane, saver wiring, the process source reads outside the
-locks, the run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's
-outside Windows, the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and
-OpenCode 2.x, the refusal retry and the give-up's commit are not claimed by unit tests.
+secrets included), the folder a terminal opens in again beside its Agent's own, which run a typed
+line started (by its tokens, or by its open command where they cannot be read; another provider, a
+manual start, a later line and an unmarked shell not), which session comes back of Pis that wrote a
+title over their command line (two in one directory each in their own; the next one in a terminal
+never in that of the last; a replaced Server's reference with its Agent, and gone with it; a stored
+one never the one a neighbour may have written; what each told its terminal last, through a launcher
+of its name too, and nothing where it told that), which session each Agent's own report names in its
+own form, which run a message was sent to (by the nearest press alone, by what is left once others
+have theirs, by a start with a prompt, a copy, a session taken over, and nothing where two fit), the
+messages and sessions in the databases of OpenCode's relatives, Mastracode, MiniMax Code, MothX,
+Devin and Hermes, which Cline is in which session of its background process, which Doubao is in
+which conversation of their log, which interface of Codex shows which thread, and the delivery
+readiness table (a program that stays beside the shell, another launch kind, no launch kind, every
+read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish included,
+silence and no frame for each, another directory and an unknown one, and each platform's directory
+equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line (the run
+prefix, then words that POSIX quoting reads back as each provider's program and exact resume
+arguments), the change of directory before it (run by this platform's own shells, in directories
+with awkward names and one that is gone), the Clients' notice selection (once per fact, only while
+fresh), and the Retry handover (a reference handed over while the driver runs is taken before it
+ends, one handed over after it ended starts a new run, a second one takes the place of the first,
+and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the gate,
+ordering, spacing, the observer lane, saver wiring, the process source reads outside the locks, the
+run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's outside Windows,
+the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and OpenCode 2.x, the
+refusal retry and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the

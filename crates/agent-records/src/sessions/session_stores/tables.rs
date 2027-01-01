@@ -9,6 +9,7 @@
 //! - Mastracode: the threads in `mastra_threads` of `mastra.db`, and every message in
 //!   `mastra_messages`.
 //! - Devin CLI: the table `sessions` of `sessions.db`, and every message in `message_nodes`.
+//! - Hermes: every message in `messages` of `state.db`.
 //! - MothX: the process that holds a session in `session_runtime_leases` of `sessions/sessions.db`.
 //! - OpenClaw: the process that holds an agent's database in `agent_database_leases` of
 //!   `~/.openclaw/state/openclaw.sqlite`, and its conversations in `session_nodes` there.
@@ -26,6 +27,7 @@ use std::{
     collections::BTreeMap,
     io,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 /// How often a read that a write of the Agent ran into is tried again at once.
@@ -34,8 +36,8 @@ const TRIES: usize = 3;
 const MAXIMUM_BYTES: u64 = 64 * 1024 * 1024;
 /// At most this many rows of a table are read for the messages in them, the last ones.
 const MAXIMUM_MESSAGE_ROWS: usize = 4_096;
-/// At most this many of Mastracode's and Devin's are, whole up to this many bytes: what tells when a
-/// message was sent stands behind its text.
+/// At most this many of Mastracode's, Devin's and Hermes' are, whole up to this many bytes: what
+/// tells when a message was sent stands behind its text.
 const MAXIMUM_WHOLE_ROWS: usize = 256;
 const WHOLE_ROW_BYTES: usize = 256 * 1024;
 /// How long a program of MiniMax Code may go on after it last renewed its lease, by its own rule.
@@ -435,6 +437,45 @@ pub(super) fn devin(home: &Path, instant: u64) -> Vec<Message> {
         }
         Ok(messages)
     })
+}
+
+/// Hermes dates a message when its turn starts, and marks what it tells the Agent by itself, as the
+/// end of a process. Each profile has a database of its own.
+pub(super) fn hermes(home: &Path, instant: u64) -> Vec<Message> {
+    let own = if cfg!(windows) {
+        home.join("AppData").join("Local").join("hermes")
+    } else {
+        home.join(".hermes")
+    };
+    let profiles = listed(&own.join("profiles")).into_iter();
+    let homes = profiles.map(|(_, profile, _)| profile).chain([own]);
+    let messages = homes.map(|home| {
+        read(&home.join("state.db"), |database| {
+            let mut messages = Vec::new();
+            if let Some(table) = database.table("messages")? {
+                let mut left = MAXIMUM_WHOLE_ROWS;
+                database.rows_back(&table, WHOLE_ROW_BYTES, |row| {
+                    let at = row.real("timestamp").and_then(|seconds| {
+                        let at = Duration::try_from_secs_f64(seconds).ok()?;
+                        u64::try_from(at.as_millis()).ok()
+                    });
+                    let typed = row.text("role") == Some("user")
+                        && row.text("display_kind").is_none()
+                        && row.integer("_compressed_summary").unwrap_or(0) == 0;
+                    let session = row.text("session_id").filter(|_| typed).and_then(named);
+                    messages.extend(at.zip(session).map(|(at, session)| Message {
+                        at,
+                        session,
+                        directory: None,
+                    }));
+                    left -= 1;
+                    left > 0 && at.is_none_or(|at| since(at, instant))
+                })?;
+            }
+            Ok(messages)
+        })
+    });
+    messages.flatten().collect()
 }
 
 /// The session of the last turn MothX began in one of `processes`, the run's. It notes with each turn
