@@ -8982,17 +8982,25 @@ export class ProjectedTerminal {
 			this.#accessibilityModelRows.pop();
 			structureChanged = true;
 		}
-		const positionAttributesChanged =
-			structureChanged ||
-			this.#accessibilityPositionedVisibleStart !== visibleStart ||
-			this.#accessibilityPositionedRetainedRows !== this.#historyTotalRows;
+		const previousStart = this.#accessibilityPositionedVisibleStart;
+		const scrolled =
+			previousStart === undefined ? metadata.rows : Number(visibleStart - previousStart);
+		const totalChanged = this.#accessibilityPositionedRetainedRows !== this.#historyTotalRows;
+		const rowsStay = !structureChanged && Math.abs(scrolled) < metadata.rows;
+		if (rowsStay) this.#scrollAccessibilityRows(root, scrolled);
 		let modelChanged = structureChanged;
 		for (let rowIndex = 0; rowIndex < metadata.rows; rowIndex++) {
 			const row = store.rows[rowIndex];
 			const element = this.#accessibilityRows[rowIndex];
 			if (!row || !element) continue;
+			const stays = rowsStay && rowIndex + scrolled >= 0 && rowIndex + scrolled < metadata.rows;
 			let rowTextChanged = false;
-			if (row.dirty || store.needsFullRedraw || !this.#accessibilityModelRows[rowIndex]) {
+			if (
+				row.dirty ||
+				store.needsFullRedraw ||
+				scrolled !== 0 ||
+				!this.#accessibilityModelRows[rowIndex]
+			) {
 				const cells = Array.from({ length: metadata.columns }, (_, column) => {
 					const width = projectedCellDisplayWidth(row.widths[column] ?? 0);
 					return { text: width > 0 ? row.grapheme(column) : '', width };
@@ -9005,16 +9013,18 @@ export class ProjectedTerminal {
 			}
 			const absoluteRow = visibleStart + BigInt(rowIndex);
 			const rowLabel = this.#options.labels.row;
-			if (rowLabel !== undefined && (positionAttributesChanged || rowTextChanged)) {
+			if (rowLabel !== undefined && (!stays || rowTextChanged)) {
 				element.setAttribute(
 					'aria-label',
 					rowLabel(absoluteRow + 1n, this.#accessibilityModelRows[rowIndex]?.text ?? ' '),
 				);
 			}
-			if (positionAttributesChanged) {
+			if (!stays) {
 				element.setAttribute('aria-posinset', (absoluteRow + 1n).toString());
-				element.setAttribute('aria-setsize', this.#historyTotalRows.toString());
 				element.setAttribute('data-terminal-absolute-row', absoluteRow.toString());
+			}
+			if (!stays || totalChanged) {
+				element.setAttribute('aria-setsize', this.#historyTotalRows.toString());
 			}
 		}
 		if (modelChanged) this.#accessibilityModel.update(this.#accessibilityModelRows);
@@ -9034,12 +9044,32 @@ export class ProjectedTerminal {
 				: this.#options.labels.screen,
 		);
 		this.#updateAccessibilityDescription(metadata, visibleStart, visibleEnd);
-		if (positionAttributesChanged) {
+		if (!rowsStay || scrolled !== 0 || totalChanged) {
 			root.setAttribute('data-terminal-visible-row-start', visibleStart.toString());
 			root.setAttribute('data-terminal-retained-rows', this.#historyTotalRows.toString());
 		}
 		this.#updateAccessibilityAnnouncement(metadata);
 		this.#syncAccessibilitySelection();
+	}
+
+	/**
+	 * Lets the rows still in sight keep their elements, so that a page that scrolls writes and lays
+	 * out only the new ones.
+	 */
+	#scrollAccessibilityRows(root: HTMLDivElement, by: number): void {
+		const elements = this.#accessibilityRows;
+		const models = this.#accessibilityModelRows;
+		if (by > 0) {
+			const left = elements.splice(0, by);
+			root.append(...left);
+			elements.push(...left);
+			models.push(...models.splice(0, by));
+		} else if (by < 0) {
+			const left = elements.splice(by);
+			root.prepend(...left);
+			elements.unshift(...left);
+			models.unshift(...models.splice(by));
+		}
 	}
 
 	#updateAccessibilityDescription(

@@ -781,6 +781,12 @@ function createFakeBrowser(): FakeBrowser {
 				entries.add(listener);
 				listeners.set(type, entries);
 			},
+			append: (...nodes: FakeElement[]) => {
+				for (const child of nodes) {
+					child.remove();
+					element.appendChild(child);
+				}
+			},
 			appendChild: (child: FakeElement) => {
 				child.parentElement = element;
 				element.children.push(child);
@@ -830,6 +836,13 @@ function createFakeBrowser(): FakeBrowser {
 				toJSON: () => ({}),
 			}),
 			getContext: tagName === 'canvas' ? () => context : undefined,
+			prepend: (...nodes: FakeElement[]) => {
+				for (const child of nodes) {
+					child.remove();
+					child.parentElement = element;
+				}
+				element.children.unshift(...nodes);
+			},
 			querySelectorAll: <T extends Element>(selector: string): NodeListOf<T> => {
 				const matches: FakeElement[] = [];
 				const visit = (candidate: FakeElement): void => {
@@ -8890,6 +8903,77 @@ describe('ProjectedTerminal', () => {
 
 		expect(stableRowAttributes).not.toHaveBeenCalled();
 		expect(changedRowAttributes.mock.calls.map(([name]) => name)).toEqual(['aria-label']);
+		terminal.dispose();
+	});
+
+	it('names each accessible row by its place and its text wherever the output scrolls', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', row: (row, text) => `row ${row}: ${text}`, screen: 'screen' },
+			port: { send: () => undefined },
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const steps: readonly {
+			readonly above: bigint;
+			readonly sent: readonly number[];
+			readonly text: readonly string[];
+		}[] = [
+			{ above: 10n, sent: [0, 1, 2], text: ['a', 'b', 'b'] },
+			// The middle row reads as it did before, so the Host does not send it.
+			{ above: 11n, sent: [0, 2], text: ['b', 'b', 'c'] },
+			{ above: 13n, sent: [0, 1, 2], text: ['c', 'd', 'e'] },
+			{ above: 12n, sent: [0, 1, 2], text: ['f', 'c', 'd'] },
+			{ above: 40n, sent: [0, 2], text: ['g', 'c', 'h'] },
+		];
+		for (const [index, { above, sent, text }] of steps.entries()) {
+			const revision = BigInt(index + 1);
+			terminal.applyFrame(
+				terminalFrame(
+					index === 0 ? 'snapshot' : 'delta',
+					revision,
+					revision,
+					text,
+					index === 0 ? null : revision - 1n,
+					sent,
+					above,
+					interaction,
+					{ column: 0, row: 0 },
+					1n,
+					2,
+					ActiveScreen.primary,
+					0n,
+					{ rows: 3 },
+				),
+			);
+			browser.flushFrames();
+
+			const accessibilityRoot = (browser.root as unknown as FakeElement).children[2];
+			expect(
+				accessibilityRoot?.children.map((row) => ({
+					label: row.attributes.get('aria-label'),
+					position: row.attributes.get('aria-posinset'),
+					size: row.attributes.get('aria-setsize'),
+					text: row.textContent,
+				})),
+			).toEqual(
+				text.map((line, row) => {
+					const position = above + BigInt(row) + 1n;
+					return {
+						label: `row ${position}: ${line}`,
+						position: `${position}`,
+						size: `${above + 3n}`,
+						text: line,
+					};
+				}),
+			);
+		}
 		terminal.dispose();
 	});
 
