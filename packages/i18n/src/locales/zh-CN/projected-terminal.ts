@@ -90,16 +90,16 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.quotaResume.decline': '不继续',
 	'terminal.projected.quotaResume.dismiss': '关闭提示',
 	'terminal.projected.quotaResume.due':
-		'马上继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
+		'马上继续 · {sends, select, prompt {会发送：{prompt}} other {会发送草稿}}',
 	'terminal.projected.quotaResume.failed': '没能继续',
 	'terminal.projected.quotaResume.held':
-		'等你用完就继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
+		'等你用完就继续 · {sends, select, prompt {会发送：{prompt}} other {会发送草稿}}',
 	'terminal.projected.quotaResume.inUse': '没有继续：终端当时有人在用',
 	'terminal.projected.quotaResume.notChanged': '没能应用更改。',
 	'terminal.projected.quotaResume.now': '现在继续',
 	'terminal.projected.quotaResume.offered': '{time} 自动继续？',
 	'terminal.projected.quotaResume.waiting':
-		'{time} 自动继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
+		'{time} 自动继续 · {sends, select, prompt {会发送：{prompt}} other {会发送草稿}}',
 	'terminal.projected.failure.control': '不确定是否完成，请先看一下再重试。',
 	'terminal.projected.failure.input': '没能发送输入。',
 	'terminal.projected.failure.request': '没能完成终端操作。',

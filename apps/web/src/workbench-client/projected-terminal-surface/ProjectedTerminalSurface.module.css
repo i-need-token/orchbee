@@ -35,7 +35,8 @@
 
 /*
  * What stands over the terminal's last rows without moving them: one row at the end of its bottom
- * edge, so that no notice covers another. Every press beside them goes to the terminal.
+ * edge, or one above the other where a narrow Panel has no room for both, so that no notice covers
+ * or cuts off another. Every press beside them goes to the terminal.
  */
 .notices {
 	position: absolute;
@@ -43,6 +44,7 @@
 	inset-block-end: var(--ob-ref-space-2);
 	inset-inline: var(--ob-ref-space-2);
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: var(--ob-ref-space-2);
 	pointer-events: none;

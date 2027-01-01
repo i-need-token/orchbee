@@ -89,16 +89,16 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.quotaResume.decline': "Don't resume",
 	'terminal.projected.quotaResume.dismiss': 'Dismiss',
 	'terminal.projected.quotaResume.due':
-		'Resuming now · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}',
+		'Resuming now · {sends, select, prompt {sends: {prompt}} other {sends your draft}}',
 	'terminal.projected.quotaResume.failed': "Couldn't resume",
 	'terminal.projected.quotaResume.held':
-		"Resumes when you're done · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}",
+		"Resumes when you're done · {sends, select, prompt {sends: {prompt}} other {sends your draft}}",
 	'terminal.projected.quotaResume.inUse': 'Not resumed: the terminal was in use',
 	'terminal.projected.quotaResume.notChanged': "Couldn't apply the change.",
 	'terminal.projected.quotaResume.now': 'Resume now',
 	'terminal.projected.quotaResume.offered': 'Resume at {time}?',
 	'terminal.projected.quotaResume.waiting':
-		'Resumes at {time} · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}',
+		'Resumes at {time} · {sends, select, prompt {sends: {prompt}} other {sends your draft}}',
 	'terminal.projected.failure.control': 'Not sure it finished. Check, then try again.',
 	'terminal.projected.failure.input': "Couldn't send the input.",
 	'terminal.projected.failure.request': "Couldn't finish the terminal action.",
