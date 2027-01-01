@@ -61,6 +61,26 @@
 			"kind": "improved"
 		},
 		{
+			"id": "line-counts",
+			"kind": "improved"
+		},
+		{
+			"id": "file-titles",
+			"kind": "improved"
+		},
+		{
+			"id": "floating-dock",
+			"kind": "improved"
+		},
+		{
+			"id": "notification-names",
+			"kind": "improved"
+		},
+		{
+			"id": "busy-agents",
+			"kind": "improved"
+		},
+		{
 			"id": "dated-versions",
 			"kind": "improved"
 		},
@@ -85,11 +105,19 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "omp-titles",
+			"kind": "fixed"
+		},
+		{
 			"id": "diff-colors",
 			"kind": "fixed"
 		},
 		{
 			"id": "folder-images",
+			"kind": "fixed"
+		},
+		{
+			"id": "markdown-beside",
 			"kind": "fixed"
 		},
 		{

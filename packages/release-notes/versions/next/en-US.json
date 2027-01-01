@@ -59,6 +59,26 @@
 		"title": "What you pick in a web page reads like words",
 		"text": "Pick an element of a page for your Agent, and the message names it by its words and its page, such as `button “Pay €338” on localhost:5173/checkout`. The mark now covers the whole element."
 	},
+	"line-counts": {
+		"title": "See how much each change adds and removes",
+		"text": "Source Control shows it beside every changed file, such as `+12 −3`."
+	},
+	"file-titles": {
+		"title": "A file's title bar says where the file is",
+		"text": "It shows the folder before the name, and its menus copy the full or the relative path."
+	},
+	"floating-dock": {
+		"title": "From the floating window to the Tab Strip",
+		"text": "A button in its title bar docks all of its Tabs there at once."
+	},
+	"notification-names": {
+		"title": "Notifications say which Agent they mean",
+		"text": "After the Workspace comes the name you gave the Tab, Panel or child terminal, or else the branch, instead of a place such as Panel 1."
+	},
+	"busy-agents": {
+		"title": "Agents at work cost the window less",
+		"text": "Showing an Agent that keeps writing takes less processor time."
+	},
 	"dated-versions": {
 		"title": "Version 1, numbered by date",
 		"text": "Behind the 1, a number now says when its version was made: year, month and day, then the time in UTC. The version before this one is 0.1.0-beta.38."
@@ -79,11 +99,17 @@
 	"omp-pictures": {
 		"text": "The charts omp draws show as pictures instead of rows of boxes."
 	},
+	"omp-titles": {
+		"text": "A terminal that runs omp or Pi goes by its session's name alone, without the program's mark and spinner."
+	},
 	"diff-colors": {
 		"text": "Added and removed lines in a diff are easy to tell apart, in every theme."
 	},
 	"folder-images": {
 		"text": "The left and right arrow keys step through all images of a folder instead of stopping after one."
+	},
+	"markdown-beside": {
+		"text": "Open Preview to the Side puts a Markdown preview beside its text, no longer in another Tab."
 	},
 	"sankey-names": {
 		"text": "Sankey diagrams with Chinese, Japanese, Korean or accented names are drawn."
