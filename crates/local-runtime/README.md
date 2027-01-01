@@ -583,7 +583,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 
 | Path                                                 | Owner and use                                                                                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.toml`                                        | Device settings, and the Session settings of each Session that reads the shared copies until it keeps its own ([settings files](#device-and-session-settings)); `ORCHBEE_CONFIG_FILE` moves only this file                                                                                                                                                 |
+| `config.toml`                                        | The computer's settings, and the Session settings of each Session that reads the shared copies until it keeps its own ([settings files](#device-and-session-settings)); `ORCHBEE_CONFIG_FILE` moves only this file                                                                                                                                         |
 | `sessions/<session>/`                                | One Session's folder, named by the Session: its catalog record, display name, checkpoints, kept output, TUI position, settings, saved machines, the last-seen list an earlier release wrote, and the plugins it enables                                                                                                                                    |
 | `agent-detection/<provider>.toml`                    | Detection rule overrides a person writes                                                                                                                                                                                                                                                                                                                   |
 | `logs/<YYYY-MM-DD>.jsonl`                            | Daily diagnostic log of every process, named by local date                                                                                                                                                                                                                                                                                                 |
@@ -591,7 +591,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 | `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                                                                                                                                                                                                                                |
 | `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                                                                                                                                                                                                                             |
 | `internal/sessions.lock`                             | Namespace lock that serializes Session activation, creation, display names and deletion                                                                                                                                                                                                                                                                    |
-| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own; the [one-time hints](#one-time-hints); and [what the sidebar's rows show](#what-the-sidebars-rows-show)                                                                              |
+| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own; the [one-time hints](#one-time-hints); [what the sidebar's rows show](#what-the-sidebars-rows-show); and what `config.toml` has [taken over](#settings-the-computer-took-over)       |
 | `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                                                                                                                                                                                                                         |
 | `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                                                                                                                                                                                                                                     |
 | `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                                                                                                                                                                                                                        |
@@ -1657,7 +1657,7 @@ Initialization and encoded helpers consume only the owned assets.
 
 ## User settings
 
-User settings live in `config.toml` files: the device file at the data root and each Session's own;
+User settings live in `config.toml` files: the computer's at the data root and each Session's own;
 settings pages will become a view over them. The registry, `SETTING_KEYS` in
 [`orchbee-user-settings`](../user-settings/src/registry.rs), declares every key once: its dotted path, value type with allowed
 values or range, default, page category and group ids, its scope and owner, the Clients it applies
@@ -1680,17 +1680,16 @@ file. With a local Server both are the same file.
 
 ### Device and Session settings
 
-Each Session keeps its own settings, and a few belong to the computer and apply to every Session on
-it. `SettingKey::owner` declares which file on a machine holds a key: a `SettingOwner::Device` key
-lives in `config.toml` at the data root, and every other key, a `SettingOwner::Session` key, in the
-Session's own `sessions/<session>/config.toml`. The scope picks the machine; the owner picks the
-file on it.
+A setting belongs to the computer and applies to every Session on it. A Session keeps its own only
+where a choice widens what an Agent may do, which must never turn on in one Session because of
+another, or describes the Session's own work. `SettingKey::owner` declares which file on a machine
+holds a key: a `SettingOwner::Device` key lives in `config.toml` at the data root, and a
+`SettingOwner::Session` key in the Session's own `sessions/<session>/config.toml`. The scope picks
+the machine; the owner picks the file on it.
 
 | Setting                                                  | Belongs to | Where it lives                                                                                                              |
 | -------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Display language, `general.language`                     | Computer   | `config.toml`                                                                                                               |
-| Update channel and automatic updates, `update.*`         | Computer   | `config.toml`                                                                                                               |
-| The question before closing, `terminal.confirm_close`    | Computer   | `config.toml`                                                                                                               |
+| Every `config.toml` key not named below                  | Computer   | `config.toml`                                                                                                               |
 | Window placement                                         | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                                 | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | The Session the window last showed                       | Computer   | `internal/state/desktop-session.json`                                                                                       |
@@ -1701,32 +1700,34 @@ file on it.
 | OpenSSH configuration                                    | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
 | Installed plugins                                        | Computer   | `internal/plugins/registry.json`                                                                                            |
 | Agent detection rules the person writes                  | Computer   | `agent-detection/<provider>.toml`                                                                                           |
-| Every other `config.toml` key                            | Session    | `sessions/<session>/config.toml`                                                                                            |
+| Agent settings, `agents.*` except `agents.plan_limits*`  | Session    | `sessions/<session>/config.toml`                                                                                            |
+| Where new terminals start, `terminal.new_cwd`            | Session    | `sessions/<session>/config.toml`                                                                                            |
 | Saved machines                                           | Session    | `sessions/<session>/machines.json`                                                                                          |
 | Which installed plugins are enabled                      | Session    | `sessions/<session>/plugins.json`                                                                                           |
 
 `SettingsLocation` names a Session's files, and `settings_location(env, session)` resolves it
 without opening anything; `SettingsLocation::with_session` places the Session's file beside a
-device file an activating Client froze. A Session reads its device keys from `config.toml` and the
-rest from its own file:
+device file an activating Client froze. A Session reads the computer's keys from `config.toml` and
+the rest from its own file:
 
 - Every Session shared `config.toml`, one list of saved machines and the registry's enabled flags
   before each kept its own, so a Session that reads the shared copies keeps what it had: `default`,
   and every Session that `session create` did not make, such as one an earlier release started by
   name. It reads its Session keys from `config.toml` until its own `sessions/<session>/config.toml`
-  exists. Its first edit of a Session key creates that file from the Session keys `config.toml`
-  holds, comments included, and leaves `config.toml` as it was, so an earlier release still reads
-  it. From then on the Session ignores the Session keys left in `config.toml`. Its saved machines
-  and enabled plugins follow the same rule, each from its own shared copy.
+  exists. Its first edit of a Session key creates that file from `config.toml`, comments included,
+  and leaves `config.toml` as it was. The file keeps the computer's keys that only an earlier
+  release reads there, which would otherwise show their defaults. From then on the Session ignores
+  the Session keys left in `config.toml`. Its saved machines and enabled plugins follow the same
+  rule, each from its own shared copy.
 - A Session `session create` makes keeps its own from the start, and the time its `details.json`
   records marks it. Until its first edit of a Session key creates its file, it has the defaults.
-- A device key in a Session's file is reported as `device-setting`, disposition `ignored`.
+- A computer's key in a Session's file does nothing there. It is reported as `device-setting`,
+  disposition `ignored`, unless an earlier release may have left it.
 - A relative path in a Session's file resolves against the folder of `config.toml`, so a key keeps
   its meaning in either file.
-- `copy_session_settings` gives a Session that `session create --copy` makes the Session keys of
-  its source: the source's own file, or for a source that still reads the shared copies, the
-  Session keys `config.toml` holds, as its first edit would take them. A source with no file
-  leaves the copy with the defaults.
+- `copy_session_settings` gives a Session that `session create --copy` makes its source's own file,
+  or for a source that still reads the shared copies, the file its first edit would create. A source
+  with no file leaves the copy with the defaults.
 - An explicit `ORCHBEE_CONFIG_FILE`, or a read without a Session, is one file that holds every key
   for every Session, as `config.toml` was before Sessions kept their own settings.
 - A plugin is installed for the computer, and each Session chooses which installed plugins it
@@ -1741,8 +1742,26 @@ rest from its own file:
   and its changes write: the Session a Client invocation targets, or the one a Server serves.
 
 An edit writes each key to the file that holds it, under the one `internal/config.lock`. An edit
-that names keys of both files validates both before it writes either, then writes the device file
-first.
+that names keys of both files validates both before it writes either, then writes `config.toml`
+first. The Server of every running Session samples both files once a second, so a change of the
+computer's settings reaches all of them, whichever Session made it.
+
+### Settings the computer took over
+
+Through release 0.1.0-beta.38 each Session kept every key but `general.language` and `update.*` for
+itself. [`computer.rs`](src/user_settings/computer.rs) decides what `config.toml` takes over:
+
+- The computer gets what `default` had. `config.toml` held only older copies beside `default`'s own
+  file, and those never come back. Values another Session had differently stay unused in its file.
+- The first Server of this version to start writes it, after `config.toml` went into this version's
+  upgrade backup folder; so does the first edit. Until that is written every reader takes it over in
+  memory, so a file that cannot be written costs nobody a setting.
+- No Session's file changes, so an earlier release finds the settings it had.
+- `internal/state/computer-settings.json` remembers what `default` had. A value an earlier release
+  changes there later differs from it and is taken over too; a key that is missing there is no
+  change.
+- The record is written after `config.toml`, whose folder is flushed first. A record that outlived
+  that change would leave the older copies in effect.
 
 ### Compatibility
 
@@ -1750,7 +1769,8 @@ first.
 reshaped in place: a key that must change gets a new name, and the old name stays an alias that
 still applies and reports a deprecation diagnostic. A key this version does not know, such as one
 a later release added, is reported as a warning and ignored, so an older Orchbee keeps working with
-a newer file. Orchbee never rewrites the file to migrate it; only an explicit edit changes it.
+a newer file. Beyond what the [computer took over](#settings-the-computer-took-over), Orchbee never
+rewrites the file to migrate it; only an explicit edit changes it.
 
 ### Published key file
 
@@ -1893,8 +1913,8 @@ The reader is strict per key and tolerant per file:
 - A file over 2 MiB (`MAXIMUM_USER_SETTINGS_BYTES`), a directory, an unreadable file, a missing
   explicit file and an invalid location variable are errors; a missing default file is the
   defaults. `read_user_settings` reads the one file the environment names, and
-  `read_user_settings_at` a `SettingsLocation`; a load names the file that holds its Session's
-  settings, or the file that failed. A Session start never stops on the files, because the person
+  `read_user_settings_at` a `SettingsLocation`; a load names `config.toml`, or the file that
+  failed. A Session start never stops on the files, because the person
   needs a terminal to repair them: `read_startup_settings` and `read_startup_settings_at`, which
   the Server's first read uses at the device file a Client froze and its Session's file, start
   with the defaults instead and name the failing file's reason in `UserSettingsLoad::unreadable`,

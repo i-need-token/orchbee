@@ -64,6 +64,8 @@ pub enum StateRecord {
     OneTimeHints,
     /// What an Agent's row in the TUI's sidebar shows at its end.
     SidebarRows,
+    /// What `config.toml` has taken over from the settings an earlier release kept for a Session.
+    ComputerSettings,
 }
 
 impl StateRecord {
@@ -74,6 +76,7 @@ impl StateRecord {
             Self::Machines => "machines",
             Self::OneTimeHints => "one-time-hints",
             Self::SidebarRows => "sidebar-rows",
+            Self::ComputerSettings => "computer-settings",
         }
     }
 
@@ -83,6 +86,7 @@ impl StateRecord {
             Self::Machines => "machines.json",
             Self::OneTimeHints => "one-time-hints.json",
             Self::SidebarRows => "sidebar-rows.json",
+            Self::ComputerSettings => "computer-settings.json",
         }
     }
 }
@@ -212,8 +216,8 @@ impl DataRoot {
         &self.path
     }
 
-    /// The device settings file, which also holds the Session settings of `default`, and of each
-    /// Session `session create` did not make, until that Session keeps its own.
+    /// The computer's settings file, which also holds the Session settings of `default`, and of
+    /// each Session `session create` did not make, until that Session keeps its own.
     /// `ORCHBEE_CONFIG_FILE` replaces it without moving anything else.
     pub fn config_file(&self) -> PathBuf {
         self.path.join(CONFIG_FILE)

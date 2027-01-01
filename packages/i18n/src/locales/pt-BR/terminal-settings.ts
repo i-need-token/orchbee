@@ -295,8 +295,6 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': 'Idioma',
 	'terminal.settings.page.language.aliases':
 		'idioma, língua, inglês, chinês, português, localidade, English, Chinese, locale',
-	'terminal.settings.page.language.description':
-		'Idioma dos menus e das mensagens, em todas as sessões deste computador.',
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminais após reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Retoma as conversas dos agentes compatíveis; os outros terminais mostram novamente a saída recente. Fica guardado neste computador e pode incluir segredos.',

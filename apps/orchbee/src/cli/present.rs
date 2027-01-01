@@ -1252,6 +1252,13 @@ pub(crate) fn config_checks(
                 diagnostic["disposition"].as_str().unwrap_or("?"),
             ))?;
         }
+        let path = |key| check.details.get(key).and_then(Value::as_str);
+        if let Some(session) = path("sessionPath").filter(|session| path("path") != Some(session)) {
+            out.push(
+                &CliText::new(locale)
+                    .cli_session_settings_file(&crate::native_path::display(session)),
+            )?;
+        }
     }
     for check in checks {
         let details = &check.details;

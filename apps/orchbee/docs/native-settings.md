@@ -26,7 +26,8 @@ another, `terminal.restore_after_restart`, which resumes supported Agents and re
 terminal's kept output. About's unnamed group holds Download updates automatically (`update.automatic`) under the
 Updates row; it shows only while the settings registry marks that key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
-its slice 1 switch, and a search lists it alone. Agents holds the Allow routine confirmations group: a
+its slice 1 switch, and a search lists it alone. Agents, the one page that does not set the whole
+computer, says so on the line below its title. It holds the Allow routine confirmations group: a
 described heading, one switch for each Agent type the Server can answer for
 (`agents.auto_allow.<agent>`), each only while the Server publishes its key, which an older
 Session's Server does not, and the group only with one, and a closing line inside the frame that asks for more Agents in a
@@ -35,7 +36,9 @@ GitHub issue. Agents' Plan limits group holds the Read how much of your plans is
 (`agents.plan_limits_auto_refresh`), each only while the Server publishes its key. Agents' Web pages group holds the Allow Agents to use web pages switch
 (`agents.web_pages`), and Terminal's Selection and keys group holds Open links
 (`terminal.open_links`) after Copy on select; each shows only while the Session's handshake lists
-`workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. The page's last line names More options in `config.toml` and
+`workbench-web-pages`, the Server publishes its key and the settings registry marks it for the page. Every
+page of settings but Themes and Agents, whose keys are in the Session's own file, ends with a line
+that names More options in `config.toml` and
 its path; a path too long for the line drops its leading folders first, so the file name stays.
 Text that does not fit its cells ends in the ellipsis at a grapheme boundary, counted in display
 cells, and every TUI description fits its row in a dialog 100 columns wide inside, which a window
@@ -257,7 +260,7 @@ The Session Server and the TUI keep every setting in the Session's settings file
 
 | Reader                                  | Reads                      | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session Server                          | The Session's files        | The runtime authority. It reads them at startup, on reload, after each committed edit and, on Windows, when its sampler sees either change. Each change publishes a configuration and a settings snapshot over shared-carrier subscriptions; a refused candidate keeps the previous snapshot and publishes diagnostics, and an unparsable file keeps the last valid settings.                                                                                  |
+| Session Server                          | The Session's files        | The runtime authority. It reads them at startup, on reload, after each committed edit and when its sampler sees either change. Each change publishes a configuration and a settings snapshot over shared-carrier subscriptions; a refused candidate keeps the previous snapshot and publishes diagnostics, and an unparsable file keeps the last valid settings.                                                                                               |
 | Worker                                  | No settings file           | Server dispatch carries the launch intent; the Worker resolves device facts, such as System shell discovery, itself.                                                                                                                                                                                                                                                                                                                                           |
 | Local Session activation                | The `config.toml` location | Freezes the device file's location, beside which the Server places its Session's own file, and refuses only one it cannot admit. A file that is missing at an explicit location, unreadable or too large never stops the start, because the person needs a terminal to repair it: the Server starts on the defaults, publishes the file as `unreadable`, refuses edits while the file exists but cannot be read, and creates a missing file on the first edit. |
 | `channel show`, `channel set`, `update` | `update.channel`           | Release operations run without a Session.                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -298,14 +301,14 @@ name:
 | `launchProfiles`                   | Child-page edits apply as one edit on leaving                                 | Subsequent default launches capture the catalog/default; existing programs keep their launch facts                                    |
 
 Native host configuration is a separate admitted surface, not extra shared-editor
-rows. Windows TOML changes publish when the Server's sampler sees the edit, about
+rows. TOML changes publish when the Server's sampler sees the edit, about
 once per second, or immediately through `config reload`. Configuration and settings use separate state subscriptions on the
 Client's shared carrier, including while Settings is closed. The UI consumes their snapshots
 on its existing tick, whose input wait is at most 50 ms; neither observer polls the Server.
 An edit the Server commits publishes at once. An edit by another Session or by hand reaches the
 Server through the same sampler; existing dispatcher work and scheduling can delay the sample and
-its delivery, so this is not a strict one-second observation guarantee. macOS and Linux Servers do
-not sample yet. Neither publication is an acknowledgment from every connected Client.
+its delivery, so this is not a strict one-second observation guarantee. Neither publication is an
+acknowledgment from every connected Client.
 
 | Admitted native configuration or Client state                                             | Actual application policy                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -319,7 +322,7 @@ not sample yet. Neither publication is an acknowledgment from every connected Cl
 | `agents.plan_limits`                                                                      | Limits show or vanish at once; later terminals have [Claude Code](../../orchbee-worker/README.md#claude-codes-limits) and [Antigravity](../../orchbee-worker/README.md#antigravitys-limits) hand these over |
 | `agents.plan_limits_auto_refresh`                                                         | The GUI asks about an open Agent whose limits had [no news for a while](../../orchbee-files/README.md#what-the-agents-used), or only on a press                                                             |
 | `agents.web_pages`                                                                        | The Server refuses page commands from the command line and debug connections while it is off, and ends running ones                                                                                         |
-| `worktrees.repositories`                                                                  | [Repository defaults](windows-worktrees.md#repository-defaults) apply to subsequent Worktree creations in this Session                                                                                      |
+| `worktrees.repositories`                                                                  | [Repository defaults](windows-worktrees.md#repository-defaults) apply to subsequent Worktree creations in every Session                                                                                     |
 | `terminal.new_cwd`                                                                        | Windows CLI creation reads the published value when it runs; does not move an existing process                                                                                                              |
 | `update.channel`                                                                          | Consumed by subsequent release/update operations; does not recolor or restart the current TUI                                                                                                               |
 | Pointer capture (`--mouse off`, default prefix `m`), sidebar visibility/width             | Immediate Client-local interaction state; these actions do not persist a setting                                                                                                                            |

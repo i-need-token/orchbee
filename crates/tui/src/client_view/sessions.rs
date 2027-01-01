@@ -195,7 +195,7 @@ pub(crate) struct CreateForm {
     pub(crate) label: LineEditor,
     /// Whether the display name's field shows; until then the button that adds it has its place.
     pub(crate) label_shown: bool,
-    /// The Session whose settings and saved machines the new one copies; none takes defaults.
+    /// The Session whose Agent settings and saved machines the new one copies; none takes defaults.
     pub(crate) copy: Option<String>,
     pub(crate) focus: CreateField,
     /// The name field was edited or submitted, so its error shows.

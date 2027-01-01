@@ -14,8 +14,6 @@ export const jaJPSessionSwitcherMessages = {
 	'session.switcher.delete.running': '{session}を削除できませんでした。先に停止してください。',
 	'session.switcher.delete.submit': '削除',
 	'session.switcher.delete.title': 'セッションを削除しますか？',
-	'session.switcher.delete.what':
-		'セッションの設定、保存済みのマシン、ワークスペースが削除されます。',
 	'session.switcher.deleteRunning': '削除するには先に停止してください',
 	'session.switcher.label.tooLong': '64文字以内で入力してください。',
 	'session.switcher.machine': '{terminals, plural, other {{machine}: #個のターミナル}}',
@@ -23,8 +21,6 @@ export const jaJPSessionSwitcherMessages = {
 		'{terminals, plural, other {{machine}: #個のターミナル、接続できません}}',
 	'session.switcher.moreActions': 'その他の操作',
 	'session.switcher.new': '新しいセッション…',
-	'session.switcher.new.copyHelp':
-		'設定と保存済みのマシンをコピーします。プロジェクト、ワークスペース、ターミナルはコピーされません。',
 	'session.switcher.new.copyOf': '「{session}」のコピー',
 	'session.switcher.new.defaults': '既定の設定',
 	'session.switcher.new.from': '作成元',

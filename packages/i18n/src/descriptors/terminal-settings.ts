@@ -181,6 +181,10 @@ export const terminalSettingsMessages = defineMessages({
 	pageCategoryNotifications: message('terminal.settings.page.categories.notifications'),
 	pageCategoryKeyboard: message('terminal.settings.page.categories.keyboard'),
 	pageCategoryAgents: message('terminal.settings.page.categories.agents'),
+	pageCategoryAgentsScope: message(
+		'terminal.settings.page.categories.agents.scope',
+		'Line under the title of the Agents page. Each Orchbee Session has its own of these settings; every other page, and Plan limits on this one, sets the whole computer. Session is not a conversation with an Agent here.',
+	),
 	pageCategoryMachines: message('terminal.settings.page.categories.machines'),
 	pageCategoryAbout: message('terminal.settings.page.categories.about'),
 	pageMachinesDescription: message('terminal.settings.page.machines.description'),

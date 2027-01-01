@@ -202,6 +202,13 @@
 	outline: none;
 }
 
+/* Close under the title it belongs to; the title's own space then falls below this line. */
+.scope {
+	margin: calc(var(--ob-ref-space-3) * -1) var(--ob-ref-space-0) var(--ob-ref-space-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
 .page {
 	display: flex;
 	flex-direction: column;

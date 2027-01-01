@@ -292,8 +292,6 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': '言語',
 	'terminal.settings.page.language.aliases':
 		'英語, 中国語, 日本語, 表示言語, English, language, locale',
-	'terminal.settings.page.language.description':
-		'メニューとメッセージの言語です。このコンピューター上のすべてのセッションに適用されます。',
 	'terminal.settings.page.restoreTerminals.label': '再起動後にターミナルを復元',
 	'terminal.settings.page.restoreTerminals.description':
 		'サポートされているエージェントの会話を再開し、ほかのターミナルには最近の出力を再表示します。このコンピューターに保存され、シークレットが含まれる場合があります。',

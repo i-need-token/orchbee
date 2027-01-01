@@ -238,7 +238,8 @@ pub enum SettingOwner {
     /// `config.toml` at the data root: the key belongs to the computer and applies to every
     /// Session on it.
     Device,
-    /// The Session's own `sessions/<session>/config.toml`: each Session keeps its own value.
+    /// The Session's own `sessions/<session>/config.toml`: what Agents may do there without asking,
+    /// how they start, and where its terminals do.
     Session,
 }
 
@@ -375,7 +376,7 @@ const fn key(
         category: placement.0,
         group: placement.1,
         scope,
-        owner: SettingOwner::Session,
+        owner: SettingOwner::Device,
         clients: BOTH,
         effect: SettingEffect::Immediate,
         page: false,
@@ -401,8 +402,8 @@ impl SettingKey {
         self.reference = false;
         self
     }
-    const fn device(mut self) -> Self {
-        self.owner = SettingOwner::Device;
+    const fn session(mut self) -> Self {
+        self.owner = SettingOwner::Session;
         self
     }
 }
@@ -439,8 +440,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         CLIENT,
         "Display language; system follows the operating system.",
     )
-    .page()
-    .device(),
+    .page(),
     key(
         "appearance.mode",
         V::Choice(&["system", "light", "dark"]),
@@ -555,7 +555,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Starting folder for a terminal an orchbee command creates without --cwd.",
     )
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .session(),
     key(
         "terminal.copy_on_select",
         V::Boolean,
@@ -603,8 +604,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Ask first when closing a Tab or Panel ends something running. Unsaved changes and whole Workspaces ask either way.",
     )
-    .page()
-    .device(),
+    .page(),
     key(
         "terminal.restore_after_restart",
         V::Boolean,
@@ -1015,7 +1015,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Extra arguments for a new Agent start. Use its provider ID with underscores in the table name.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .session(),
     key(
         AGENT_YOLO_PATH,
         V::Boolean,
@@ -1025,7 +1026,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         "Start a supported Agent with its native YOLO mode. An explicit permission option in arguments takes precedence.",
     )
     .page()
-    .effect(SettingEffect::NewTerminals),
+    .effect(SettingEffect::NewTerminals)
+    .session(),
     key(
         "agents.auto_allow.claude",
         V::Boolean,
@@ -1034,7 +1036,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Let Orchbee press Claude Code's one-time Yes on routine confirmations; commands are not checked, so one that deletes or uploads files runs too.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "agents.auto_allow.codex",
         V::Boolean,
@@ -1043,7 +1046,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Let Orchbee press Codex's one-time Yes on routine confirmations; commands are not checked, so one that deletes or uploads files runs too.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "agents.auto_allow.gemini",
         V::Boolean,
@@ -1052,7 +1056,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Let Orchbee press Gemini CLI's one-time Yes on routine confirmations; commands are not checked, so one that deletes or uploads files runs too.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "agents.auto_allow.opencode",
         V::Boolean,
@@ -1061,7 +1066,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Let Orchbee press OpenCode's one-time Allow on routine confirmations; commands are not checked, so one that deletes or uploads files runs too.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "agents.auto_allow.offer",
         V::Boolean,
@@ -1069,7 +1075,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         (C::Agents, G::Confirmations),
         SERVER,
         "Offer to turn on automatic confirmation when a supported Agent waits on a routine confirmation.",
-    ),
+    )
+    .session(),
     key(
         "agents.quota_resume.enabled",
         V::Boolean,
@@ -1078,7 +1085,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Submit the resume prompt to a live Codex session after its reported usage limit resets.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         QUOTA_RESUME_PROMPT_PATH,
         V::Text {
@@ -1090,7 +1098,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Prompt to submit when Orchbee resumes an Agent after a quota reset.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "agents.plan_limits",
         V::Boolean,
@@ -1118,7 +1127,8 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Let programs that use the Session, such as Agents, open, read and operate web pages and start debug connections; off refuses them and ends those in progress. People's own use of pages in a window is unaffected.",
     )
-    .page(),
+    .page()
+    .session(),
     key(
         "explorer.confirm_delete",
         V::Boolean,
@@ -1267,8 +1277,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Release channel for explicit update operations.",
     )
-    .unreferenced()
-    .device(),
+    .unreferenced(),
     key(
         "update.automatic",
         V::Boolean,
@@ -1277,8 +1286,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         SERVER,
         "Download new versions in the background, to be installed as Orchbee next starts or on Update; while it is off, only check for them. Development builds ignore it.",
     )
-    .page()
-    .device(),
+    .page(),
 ];
 
 fn segment_matches(pattern: &str, segment: &str) -> bool {

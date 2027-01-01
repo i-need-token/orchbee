@@ -1,6 +1,7 @@
 //! The offline settings reference: every registered key as comment lines, derived from the registry.
 use super::registry::{
-    SETTING_KEYS, SETTING_PLATFORMS, SettingDefault, SettingEffect, SettingKey, SettingValue,
+    SETTING_KEYS, SETTING_PLATFORMS, SettingDefault, SettingEffect, SettingKey, SettingOwner,
+    SettingValue,
 };
 use std::fmt::Write as _;
 
@@ -17,6 +18,8 @@ const HEADER: &str = "\
 # To change a setting, uncomment its table header and its line and edit the value; deleting the
 # line restores the default. Comments are fixed English so the reference reads the same in every
 # locale.
+# config.toml sets this computer. What each Session has of its own goes into that Session's
+# sessions/<session>/config.toml; default reads config.toml for it until it has that file.
 ";
 
 /// Return the settings reference without Client action rows.
@@ -147,6 +150,9 @@ fn purpose(setting: &SettingKey) -> String {
         SettingEffect::Immediate => {}
         SettingEffect::NewTerminals => text.push_str(" Applies to terminals opened afterwards."),
         SettingEffect::Restart => text.push_str(" Applies after a restart."),
+    }
+    if setting.owner == SettingOwner::Session {
+        text.push_str(" Each Session has its own.");
     }
     text
 }

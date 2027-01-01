@@ -6,13 +6,15 @@ Orchbee reads its settings in its environment's [data
 root](../../../crates/local-runtime/README.md#data-root), `%USERPROFILE%/.orchbee` for release and
 `%USERPROFILE%/.<stem>` with a stem such as `ob-dev-<digest>` for development and test builds, so
 environments never share a file: `config.toml` holds the settings that belong to the computer, and
-each Session keeps the rest in `sessions/<session>/config.toml` ([device and Session
+each Session keeps its Agent settings and `terminal.new_cwd` in `sessions/<session>/config.toml`
+([device and Session
 settings](../../../crates/local-runtime/README.md#device-and-session-settings)). `ORCHBEE_HOME`
 moves the whole data root; the absolute file named by `ORCHBEE_CONFIG_FILE` replaces every settings
 file, holds every key for every Session, and still wins in every environment. The [environment
 rules](../../../crates/local-runtime/README.md#windows-named-runtime-identity) list the other
 locations. The running Session's Server reads its files at startup, on reload and when its sampler
-sees a change; `config check` reads those of the Session it targets offline. Creation commands
+sees a change; `config check` reads those of the Session it targets offline and names them, the
+computer's in `path` and the one the Session's own keys are read from in `sessionPath`. Creation commands
 never read them. An invalid or empty
 location variable is fatal to every read, Session startup and Client activation included. A missing
 explicit file, an unreadable file, a directory or a file larger than 2 MiB is fatal to `config

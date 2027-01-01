@@ -93,6 +93,13 @@ impl DiagnosticsCollector {
         self.push(error.field, error.reason, disposition);
     }
 
+    /// Adds what `other` collected.
+    pub fn absorb(&mut self, other: Self) {
+        for ((field, reason), disposition) in other.entries {
+            self.push(field, reason, disposition);
+        }
+    }
+
     /// Whether any diagnostic names `field` itself.
     pub fn reported(&self, field: &str) -> bool {
         self.entries.keys().any(|(reported, _)| reported == field)

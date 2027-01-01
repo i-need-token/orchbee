@@ -228,7 +228,7 @@ Area of Tabs may carry `raised`, as one a command opens for every window to show
 it as a window as it appears, where the GUI shows every floating window its person did not open as
 picture in picture. Without a layout, a Workspace shows its one Area of Tabs with its File Bar on
 its right. A Workspace the Server creates takes the File Bar side that
-`appearance.file_bar.position` sets in the Session's settings: on the left it comes with a layout,
+`appearance.file_bar.position` sets: on the left it comes with a layout,
 on the right without one.
 
 A Server sends `content` and `layout` only to a Client whose `client-server` handshake answer lists

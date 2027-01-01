@@ -1,5 +1,5 @@
-//! User settings in `config.toml` and each Session's own file: fatal source boundaries,
-//! field-local admission, and edits that change only the keys they name.
+//! User settings, the computer's in `config.toml` and each Session's in a file of its own: fatal
+//! source boundaries, field-local admission, and edits that change only the keys they name.
 // The settings model lives in `orchbee-user-settings`; these imports keep its module paths.
 pub use orchbee_user_settings::SettingsError;
 use orchbee_user_settings::{
@@ -21,7 +21,9 @@ pub use space_sidebar::{
     MAXIMUM_SPACE_SIDEBAR_PROFILE_BYTES, SpaceSidebarSettings, SpaceSidebarToken,
     SpaceSidebarTokenKind,
 };
+mod computer;
 mod desktop;
+mod document;
 mod editor;
 mod launch_profiles;
 mod snapshot;
@@ -83,8 +85,8 @@ pub struct UserSettings {
     pub space_sidebar: SpaceSidebarSettings,
     pub notifications: NotificationSettings,
     pub keys: KeySettings,
-    /// The file that holds the Session's settings: its own file, or `config.toml` while it takes
-    /// them from there. A load that a file failed to read or parse names that file.
+    /// `config.toml`, which holds the computer's settings. A load that a file failed to read or
+    /// parse names that file.
     pub path: Option<PathBuf>,
     pub exists: bool,
     /// Where the settings were read; every later read and edit of the same settings uses it.
@@ -231,9 +233,9 @@ impl Default for UserSettings {
     }
 }
 
-/// Where one Session's settings live on this computer: `device`, `config.toml` at the data root,
-/// holds the device keys, and the Session's own file holds the rest. With no Session file,
-/// `device` holds every key.
+/// Where the settings in effect for one Session live: `device`, `config.toml` at the data root,
+/// holds the computer's keys, and the Session's own file the few that are its own. With no Session
+/// file, `device` holds every key.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SettingsLocation {
     /// `config.toml` at the data root, or the file `ORCHBEE_CONFIG_FILE` names; `None` when the
@@ -287,6 +289,15 @@ impl SettingsLocation {
             inherits: crate::record_migration::reads_shared_copies(&root, session),
         })
     }
+
+    /// The file the Session's own keys are read from: its file, or `device` while the Session
+    /// inherits and has none, or where one file holds every key.
+    pub fn session_source(&self) -> Option<&Path> {
+        self.session
+            .as_deref()
+            .filter(|file| !self.inherits || file.exists())
+            .or(self.device.as_deref())
+    }
 }
 
 /// Where `session`'s settings live, without opening a file: [`SettingsLocation::with_session`]
@@ -326,11 +337,14 @@ pub fn read_startup_settings(
     read_startup_settings_at(&location, env)
 }
 
-/// [`read_startup_settings`] at a location an activating Client already admitted and froze.
+/// [`read_startup_settings`] at a location an activating Client already admitted and froze. It
+/// first writes what `config.toml` has to take over from the Sessions' files of an earlier release;
+/// what cannot be written is in effect all the same, and a later start or edit writes it.
 pub fn read_startup_settings_at(
     location: &SettingsLocation,
     env: impl Fn(&str) -> Option<OsString>,
 ) -> Result<UserSettingsLoad, SettingsError> {
+    let _ = editor::take_over(location, &env);
     match read_at(location, &env) {
         Err(Unread { error, path }) if error.field == "file" => Ok(UserSettingsLoad {
             settings: UserSettings {
@@ -406,8 +420,9 @@ struct Unread {
     path: Option<PathBuf>,
 }
 
-/// The settings at `location`. A Session without its own file reads `config.toml` whole when it
-/// inherits, and has the defaults for its Session keys otherwise.
+/// The settings at `location`, `config.toml` with what it has to take over from an earlier release.
+/// A Session without its own file reads `config.toml` whole when it inherits, and has the defaults
+/// for its Session keys otherwise.
 fn read_at(
     location: &SettingsLocation,
     env: &impl Fn(&str) -> Option<OsString>,
@@ -428,7 +443,11 @@ fn read_at(
             path: Some(path),
         }
     };
-    let device_bytes = read_bytes(device, location.explicit).map_err(failed(device))?;
+    let read_device = || read_bytes(device, location.explicit).map_err(failed(device));
+    let device_bytes = match (&location.session, DataRoot::resolve(env)) {
+        (Some(_), Ok(root)) => computer::read(&root, read_device)?.text,
+        _ => read_device()?,
+    };
     let mut load = match location.session.as_deref() {
         None => whole(device, device_bytes, env),
         Some(session) => match read_bytes(session, false).map_err(failed(session))? {
@@ -497,47 +516,76 @@ fn whole(
     }
 }
 
-/// A Session that keeps its own file: its device keys from `config.toml` and every other key from
-/// its file, or the defaults while the file is missing. A device key in the Session's file is
-/// reported as `device-setting` and ignored, and either file failing to parse fails the load. A
-/// relative path resolves against the folder of `config.toml`, so a key keeps its meaning in
-/// either file.
+/// A Session that keeps its own file: its own keys from there, or the defaults while the file is
+/// missing, and every other key from `config.toml`. A computer's key in the Session's file is
+/// reported as `device-setting` and ignored, in silence where an earlier release left it, and either
+/// file failing to parse fails the load. A relative path resolves against the folder of
+/// `config.toml`, so a key keeps its meaning in either file.
 fn combine(
     (device, device_bytes): (&Path, Option<Vec<u8>>),
     (session, session_bytes): (&Path, Option<Vec<u8>>),
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> UserSettingsLoad {
-    let device_table = match device_bytes.as_deref().map(table) {
-        None => toml::Table::new(),
-        Some(Ok(table)) => table,
-        Some(Err(syntax)) => return unparsed(device, syntax),
+    let exists = device_bytes.is_some();
+    let device_table = match table(&device_bytes.unwrap_or_default()) {
+        Ok(table) => table,
+        Err(syntax) => return unparsed(device, syntax),
     };
-    let exists = session_bytes.is_some();
-    let mut merged = match session_bytes.as_deref().map(table) {
-        None => toml::Table::new(),
-        Some(Ok(table)) => table,
-        Some(Err(syntax)) => return unparsed(session, syntax),
+    let session_table = match table(&session_bytes.unwrap_or_default()) {
+        Ok(table) => table,
+        Err(syntax) => return unparsed(session, syntax),
     };
-    let mut diagnostics = DiagnosticsCollector::default();
-    for setting in SETTING_KEYS
-        .iter()
-        .filter(|setting| setting.owner == SettingOwner::Device)
-    {
-        let segments: Vec<&str> = setting.path.split('.').collect();
-        if take(&mut merged, &segments).is_some() {
-            diagnostics.push(
-                setting.path,
+    let mut beside = DiagnosticsCollector::default();
+    report_unknown(&device_table, "", &mut beside);
+    report_unknown(&session_table, "", &mut beside);
+    let mut merged = toml::Table::new();
+    for key in placed(&device_table) {
+        if key.setting.owner == SettingOwner::Device {
+            place(&mut merged, &key.segments, key.value.clone());
+        }
+    }
+    for key in placed(&session_table) {
+        if key.setting.owner == SettingOwner::Session {
+            place(&mut merged, &key.segments, key.value.clone());
+        } else if !computer::moved(key.setting) {
+            beside.push(
+                key.setting.path,
                 "device-setting",
                 SettingsDiagnosticDisposition::Ignored,
             );
         }
-        if let Some(value) = lookup(&device_table, &segments) {
-            place(&mut merged, &segments, value.clone());
-        }
     }
-    let mut load = parse_table(&merged, session, device, env, diagnostics);
+    let mut load = parse_table(&merged, device, env, beside);
     load.settings.exists = exists;
     load
+}
+
+/// A registered key that a settings file sets.
+struct Placed<'a> {
+    segments: Vec<&'a str>,
+    setting: &'static SettingKey,
+    value: &'a toml::Value,
+}
+
+/// Every registered key `table` sets.
+fn placed(table: &toml::Table) -> Vec<Placed<'_>> {
+    fn walk<'a>(table: &'a toml::Table, parent: &[&'a str], found: &mut Vec<Placed<'a>>) {
+        for (key, value) in table {
+            let segments = [parent, &[key.as_str()]].concat();
+            if let Some(setting) = find_setting(&segments) {
+                found.push(Placed {
+                    segments,
+                    setting,
+                    value,
+                });
+            } else if let Some(child) = value.as_table() {
+                walk(child, &segments, found);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(table, &[], &mut found);
+    found
 }
 
 /// The value at `segments`, absent when a table on the way is missing or is not a table.
@@ -548,16 +596,6 @@ fn lookup<'a>(table: &'a toml::Table, segments: &[&str]) -> Option<&'a toml::Val
         table = table.get(*segment)?.as_table()?;
     }
     table.get(*last)
-}
-
-/// Removes the value at `segments`.
-fn take(table: &mut toml::Table, segments: &[&str]) -> Option<toml::Value> {
-    let (last, parents) = segments.split_last()?;
-    let mut table = table;
-    for segment in parents {
-        table = table.get_mut(*segment)?.as_table_mut()?;
-    }
-    table.remove(*last)
 }
 
 /// Places `value` at `segments`, unless a value on the way is not a table; that value keeps its
@@ -591,24 +629,14 @@ fn table(bytes: &[u8]) -> Result<toml::Table, SettingsSyntaxError> {
     })
 }
 
+/// The settings `bytes` give for the file at `path`, whose folder relative paths resolve against.
 fn parse_bytes(
     bytes: &[u8],
     path: &Path,
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> UserSettingsLoad {
-    parse_bytes_from(bytes, path, path, env)
-}
-
-/// The settings `bytes` give for the file at `path`, whose relative paths resolve against the
-/// folder of `base`.
-fn parse_bytes_from(
-    bytes: &[u8],
-    path: &Path,
-    base: &Path,
-    env: &impl Fn(&str) -> Option<OsString>,
-) -> UserSettingsLoad {
     match table(bytes) {
-        Ok(table) => parse_table(&table, path, base, env, DiagnosticsCollector::default()),
+        Ok(table) => parse_table(&table, path, env, DiagnosticsCollector::default()),
         Err(syntax) => unparsed(path, syntax),
     }
 }
@@ -638,15 +666,15 @@ fn parse(text: &str, path: &Path, env: &impl Fn(&str) -> Option<OsString>) -> Us
     parse_bytes(text.as_bytes(), path, env)
 }
 
-/// The settings `table` gives for the file at `path`, after `diagnostics` the caller already
-/// recorded; relative paths resolve against the folder of `base`.
+/// The settings `table` gives for the file at `path`, whose folder relative paths resolve against,
+/// and their diagnostics with those the caller found `beside` them.
 fn parse_table(
     table: &toml::Table,
     path: &Path,
-    base: &Path,
     env: &impl Fn(&str) -> Option<OsString>,
-    mut diagnostics: DiagnosticsCollector,
+    beside: DiagnosticsCollector,
 ) -> UserSettingsLoad {
+    let mut diagnostics = DiagnosticsCollector::default();
     let mut settings = UserSettings {
         path: Some(path.to_owned()),
         exists: true,
@@ -658,13 +686,13 @@ fn parse_table(
         diagnostics: &mut diagnostics,
     };
     parse_appearance(&mut fields, &mut settings);
-    parse_terminal(&mut fields, &mut settings, base, env);
-    parse_worktree_path(&mut fields, &mut settings, base, env);
+    parse_terminal(&mut fields, &mut settings, path, env);
+    parse_worktree_path(&mut fields, &mut settings, path, env);
     settings.worktree_base = fields
         .text("worktrees.base")
         .and_then(|text| WorktreeReference::parse(&text).ok());
     if let Some(value) = fields.value("worktrees.repositories") {
-        match worktrees::parse(value, base, env) {
+        match worktrees::parse(value, path, env) {
             Ok(repositories) => settings.worktree_repositories = repositories,
             Err(reason) => fields.push("worktrees.repositories", reason),
         }
@@ -698,6 +726,7 @@ fn parse_table(
         settings.keys = KeySettings::parse_lenient(keys, &mut diagnostics);
     }
     (settings.file_values, settings.file_keys) = snapshot::file_keys(table, &mut diagnostics);
+    diagnostics.absorb(beside);
     UserSettingsLoad {
         settings,
         diagnostics: diagnostics.finish(),

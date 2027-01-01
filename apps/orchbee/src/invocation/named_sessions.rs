@@ -16,7 +16,7 @@ pub(crate) enum NamedSessionCommand {
     Create {
         name: SessionName,
         label: Option<SessionLabel>,
-        /// The Session whose settings and saved machines the new one starts with.
+        /// The Session whose Agent settings and saved machines the new one starts with.
         copy: Option<SessionName>,
     },
     Rename {

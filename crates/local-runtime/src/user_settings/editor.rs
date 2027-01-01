@@ -2,7 +2,8 @@
 //! person wrote.
 //!
 //! An edit takes `internal/config.lock` in the data root and writes each key to the file that holds
-//! it. For each file it reads the file and records its digest, applies every change to one
+//! it, `config.toml` once that holds what it has to take over from an earlier release. For each file
+//! it reads the file and records its digest, applies every change to one
 //! candidate with `toml_edit`, validates that candidate once with the reader, writes
 //! `config.pending` beside the file, flushes it, confirms the file still has the recorded digest
 //! (re-reading and redoing the edit once when it does not), and atomically replaces the file. Every
@@ -10,14 +11,16 @@
 //! before it writes either. A symbolic link keeps pointing at its target, which is the file
 //! replaced. A file that does not parse is never written.
 use super::{
-    LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, parse_bytes_from,
+    LIMIT, SettingsError, SettingsLocation, SettingsSyntaxError, computer,
+    document::{edit_root, restore_in, set_in},
+    parse_bytes,
     registry::{
         MAXIMUM_STRUCTURED_ENTRIES, MAXIMUM_STRUCTURED_VALUE_BYTES, SETTING_KEYS, SettingDefault,
         SettingOwner, SettingValue, find_setting, recognized_path,
     },
     settings_location, unknown_field,
 };
-use crate::{DataRoot, HeldLock, PrivateCache, SessionName};
+use crate::{DataRoot, HeldLock, PrivateCache, SessionName, record_migration};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -27,7 +30,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use toml_edit::{DocumentMut, Item, TableLike};
+use toml_edit::{DocumentMut, Item};
 
 #[cfg(unix)]
 mod unix;
@@ -176,11 +179,11 @@ pub fn edit_settings(
 
 /// [`edit_settings`] at a frozen location: each change goes to the file that holds its key, and the
 /// edit returns whether either file changed. The first edit of a Session key of a Session that
-/// [inherits](SettingsLocation::inherits) creates its file from the Session keys `config.toml`
-/// holds, comments included, and leaves `config.toml` as it was.
+/// [inherits](SettingsLocation::inherits) creates its file from `config.toml`, comments included,
+/// and leaves `config.toml` as it was.
 ///
 /// # Errors
-/// Returns the first refusal. A refused change writes neither file; a write that fails after
+/// Returns the first refusal. A refused change is written to neither file; a write that fails after
 /// `config.toml` was replaced leaves that file's changes in place.
 pub fn edit_settings_at(
     changes: &SettingChanges,
@@ -312,11 +315,14 @@ fn edit_admitted(
         .iter()
         .cloned()
         .partition(|change| owner(change) == SettingOwner::Device);
+    let taken_over = take_over_locked(device, env);
     if !device_changes.is_empty() && !session_changes.is_empty() {
         check(&session_changes, &session_file, env)?;
     }
     let mut changed = false;
     if !device_changes.is_empty() {
+        // What is still to be taken over would replace the change.
+        taken_over?;
         changed |= edit_file(&device_changes, &device_file, env)?;
     }
     if !session_changes.is_empty() {
@@ -327,19 +333,63 @@ fn edit_admitted(
 
 /// Takes `internal/config.lock`, which every settings write holds.
 fn lock_settings(env: &impl Fn(&str) -> Option<OsString>) -> Result<HeldLock, SettingsEditError> {
-    let lock_directory = DataRoot::resolve(env)
-        .map_err(|error| {
-            SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
-        })?
-        .config_lock_directory();
-    acquire_lock(&lock_directory)
+    acquire_lock(&data_root(env)?.config_lock_directory())
 }
 
-/// Gives the new Session `to` the Session settings of `from`: its own file, or for `default`
-/// while it reads `config.toml`, the Session keys `config.toml` holds, comments included.
-/// Relative paths keep their meaning, since every Session file resolves them against the folder
-/// of `config.toml`. Answers whether it wrote `to`'s file: nothing is written when `from` has
-/// the defaults, `to` already has a file, or one file holds every Session's settings.
+fn data_root(env: &impl Fn(&str) -> Option<OsString>) -> Result<DataRoot, SettingsEditError> {
+    DataRoot::resolve(env).map_err(|error| {
+        SettingsEditError::Source(SettingsError::new(error.variable, error.reason))
+    })
+}
+
+/// Writes into `config.toml` what it has to take over from the Sessions' files of an earlier
+/// release, as [`computer`] decides it. One file that holds every key has nothing to take over.
+///
+/// # Errors
+/// Returns why it was not written; `config.toml` is as it was then, or the record of it is and the
+/// same is taken over again.
+pub(super) fn take_over(
+    location: &SettingsLocation,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<(), SettingsEditError> {
+    let (Some(device), Some(_)) = (&location.device, &location.session) else {
+        return Ok(());
+    };
+    let _lock = lock_settings(env)?;
+    take_over_locked(device, env)
+}
+
+/// [`take_over`] under the held lock. This version's upgrade backup keeps `config.toml` as it was.
+fn take_over_locked(
+    device: &Path,
+    env: &impl Fn(&str) -> Option<OsString>,
+) -> Result<(), SettingsEditError> {
+    let root = data_root(env)?;
+    let resolved = resolve_link(device).map_err(|_| unreadable("io-error"))?;
+    let mut record = None;
+    rewrite(&resolved, &mut |file| read_file(file, false), |before| {
+        let taken = computer::read(&root, || Ok::<_, SettingsEditError>(before.clone()))?;
+        record = taken.record;
+        if taken.text == before {
+            return Ok(None);
+        }
+        if let Some(before) = &before {
+            // A file marked read-only is refused here, before anything is written.
+            read_target(&resolved)?;
+            record_migration::back_up(&root, device, before).map_err(io_failure)?;
+        }
+        Ok(taken.text)
+    })?;
+    record.map_or(Ok(()), |record| {
+        computer::remember(&root, &record).map_err(io_failure)
+    })
+}
+
+/// Gives the new Session `to` the settings of `from`: its own file, or while it reads
+/// `config.toml`, the first file `config.toml` makes for it, comments included. Relative paths keep
+/// their meaning, since every Session file resolves them against the folder of `config.toml`.
+/// Answers whether it wrote `to`'s file: nothing is written when `from` has the defaults, `to`
+/// already has a file, or one file holds every Session's settings.
 pub fn copy_session_settings(
     from: &SessionName,
     to: &SessionName,
@@ -366,17 +416,10 @@ pub fn copy_session_settings(
         return Ok(false);
     };
     let resolved = resolve_link(to_file).map_err(|_| unreadable("io-error"))?;
-    if read_target(&resolved)?.is_some() {
-        return Ok(false);
-    }
     create_session_folder(to_file)?;
-    let pending = resolved.with_file_name(PENDING_NAME);
-    let written = write_pending(&resolved, &pending, &bytes)
-        .and_then(|()| platform::replace(&pending, &resolved));
-    if written.is_err() {
-        let _ = fs::remove_file(&pending);
-    }
-    written.map(|()| true)
+    rewrite(&resolved, &mut read_target, |before| {
+        Ok(before.is_none().then(|| bytes.clone()))
+    })
 }
 
 /// Whether the computer or the Session keeps the key a change names.
@@ -391,7 +434,7 @@ struct Target<'a> {
     path: &'a Path,
     /// The file whose folder a relative path in this one resolves against: `config.toml`.
     base: &'a Path,
-    /// `config.toml`, whose Session keys this file starts from while it does not exist.
+    /// `config.toml`, which this file starts from while it does not exist.
     inherits: Option<&'a Path>,
     /// Whether the file is a Session's, whose folder is private.
     session: bool,
@@ -418,11 +461,11 @@ fn check(
     let resolved = resolve_link(target.path).map_err(|_| unreadable("io-error"))?;
     let before = read_target(&resolved)?;
     let source = source(target, before)?;
-    candidate(source.as_deref(), changes, target.path, target.base, env).map(drop)
+    candidate(source.as_deref(), changes, target.base, env).map(drop)
 }
 
-/// The text an edit of `target` starts from: the file's own, or for an inheriting Session without
-/// its file, the Session keys of `config.toml`.
+/// The text an edit of `target` starts from: the file's own, or what `config.toml` gives an
+/// inheriting Session without its file.
 fn source(target: &Target<'_>, before: Option<Vec<u8>>) -> TargetRead {
     match (before, target.inherits) {
         (None, Some(device)) => {
@@ -433,8 +476,9 @@ fn source(target: &Target<'_>, before: Option<Vec<u8>>) -> TargetRead {
     }
 }
 
-/// `config.toml` without its device keys, comments included. A file that does not parse stays as
-/// it is, so the edit refuses it as it refuses any such file.
+/// `config.toml` as a Session's first file, comments included. It keeps what belongs to the computer
+/// and earlier releases read in a Session's file: without it they would show the defaults. A file
+/// that does not parse stays as it is, so the edit refuses it as it refuses any such file.
 fn seed(bytes: Vec<u8>) -> Vec<u8> {
     let Some(mut document) = std::str::from_utf8(&bytes)
         .ok()
@@ -442,29 +486,21 @@ fn seed(bytes: Vec<u8>) -> Vec<u8> {
     else {
         return bytes;
     };
-    for setting in SETTING_KEYS
-        .iter()
-        .filter(|setting| setting.owner == SettingOwner::Device)
-    {
-        let segments: Vec<&str> = setting.path.split('.').collect();
-        restore_in(document.as_table_mut(), &segments);
+    for path in computer::ALWAYS_THE_COMPUTERS {
+        let segments: Vec<&str> = path.split('.').collect();
+        restore_in(document.as_item_mut(), &segments);
     }
     document.to_string().into_bytes()
 }
 
-/// Edits one file under the held lock; a failed edit leaves no pending file.
+/// Edits one file under the held lock.
 fn edit_file(
     changes: &[SettingChange],
     target: &Target<'_>,
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<bool, SettingsEditError> {
     let resolved = resolve_link(target.path).map_err(|_| unreadable("io-error"))?;
-    let pending = resolved.with_file_name(PENDING_NAME);
-    let outcome = edit_target(changes, target, &resolved, env, &mut read_target);
-    if outcome.is_err() {
-        let _ = fs::remove_file(&pending);
-    }
-    outcome
+    edit_target(changes, target, &resolved, env, &mut read_target)
 }
 
 /// The file's bytes, `None` when it does not exist.
@@ -497,8 +533,7 @@ fn edit_locked(
 }
 
 /// One edit of `target`, whose link resolves to `resolved`, under the held lock; returns whether
-/// the file was replaced. `read` reads `resolved`; every read goes through it so the comparison
-/// before replacement sees exactly what another writer left.
+/// the file was replaced.
 fn edit_target(
     changes: &[SettingChange],
     target: &Target<'_>,
@@ -506,22 +541,49 @@ fn edit_target(
     env: &impl Fn(&str) -> Option<OsString>,
     read: &mut dyn FnMut(&Path) -> TargetRead,
 ) -> Result<bool, SettingsEditError> {
-    let pending = resolved.with_file_name(PENDING_NAME);
-    for _ in 0..2 {
-        let before = read(resolved)?;
-        let source = source(target, before.clone())?;
-        let Some(after) = candidate(source.as_deref(), changes, target.path, target.base, env)?
-        else {
-            return Ok(false);
-        };
-        if target.session {
+    rewrite(resolved, read, |before| {
+        let source = source(target, before)?;
+        let after = candidate(source.as_deref(), changes, target.base, env)?;
+        if after.is_some() && target.session {
             create_session_folder(target.path)?;
         }
-        write_pending(resolved, &pending, after.as_bytes())?;
-        if digest(read(resolved)?.as_deref()) != digest(before.as_deref()) {
-            continue;
+        Ok(after.map(String::into_bytes))
+    })
+}
+
+/// Replaces the file at `resolved`, under the held lock, with what `make` makes of its bytes, unless
+/// that is `None`; returns whether the file was replaced. `read` reads `resolved`; every read goes
+/// through it so the comparison before replacement sees exactly what another writer left. A failure
+/// leaves no pending file.
+fn rewrite(
+    resolved: &Path,
+    read: &mut dyn FnMut(&Path) -> TargetRead,
+    make: impl FnMut(Option<Vec<u8>>) -> TargetRead,
+) -> Result<bool, SettingsEditError> {
+    let pending = resolved.with_file_name(PENDING_NAME);
+    let outcome = replace_unchanged(resolved, &pending, read, make);
+    if outcome.is_err() {
+        let _ = fs::remove_file(&pending);
+    }
+    outcome
+}
+
+fn replace_unchanged(
+    resolved: &Path,
+    pending: &Path,
+    read: &mut dyn FnMut(&Path) -> TargetRead,
+    mut make: impl FnMut(Option<Vec<u8>>) -> TargetRead,
+) -> Result<bool, SettingsEditError> {
+    for _ in 0..2 {
+        let before = read(resolved)?;
+        let known = digest(before.as_deref());
+        let Some(after) = make(before)? else {
+            return Ok(false);
+        };
+        write_pending(resolved, pending, &after)?;
+        if digest(read(resolved)?.as_deref()) == known {
+            return platform::replace(pending, resolved).map(|()| true);
         }
-        return platform::replace(&pending, resolved).map(|()| true);
     }
     Err(SettingsEditError::Changed)
 }
@@ -531,11 +593,10 @@ fn edit_target(
 fn candidate(
     before: Option<&[u8]>,
     changes: &[SettingChange],
-    path: &Path,
     base: &Path,
     env: &impl Fn(&str) -> Option<OsString>,
 ) -> Result<Option<String>, SettingsEditError> {
-    let before_load = parse_bytes_from(before.unwrap_or_default(), path, base, env);
+    let before_load = parse_bytes(before.unwrap_or_default(), base, env);
     if let Some(syntax) = before_load.syntax {
         return Err(SettingsEditError::Syntax(syntax));
     }
@@ -547,42 +608,32 @@ fn candidate(
     let mut document = text
         .parse::<DocumentMut>()
         .map_err(|_| SettingsEditError::Io(io::ErrorKind::InvalidData))?;
-    // Comments that end the file stay above a table the edit adds there, so a file that began as
-    // the printed reference gains its settings below the reference.
-    let trailing = document.trailing().as_str().unwrap_or_default().to_owned();
-    let mut leading = trailing
-        .contains('#')
-        .then(|| format!("{}\n\n", trailing.trim_end()));
-    if leading.is_some() {
-        document.set_trailing("");
-    }
-    for change in changes {
-        let segments: Vec<&str> = change.key().iter().map(String::as_str).collect();
-        match change {
-            // A set to the default leaves the file as a restore does, so the key follows a later
-            // default instead of pinning today's.
-            SettingChange::Set { value, .. } if registered_default(&segments, value) => {
-                restore_in(document.as_table_mut(), &segments);
-            }
-            SettingChange::Set { value, .. } => {
-                let refused = |field: String| SettingsEditError::InvalidValue {
-                    key: dotted(change.key()),
-                    field,
-                    reason: "wrong-type",
-                };
-                let pattern = find_setting(&segments).map_or("", |setting| setting.path);
-                let item = item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
-                set_in(document.as_table_mut(), &segments, item, "", &mut leading)
-                    .map_err(refused)?;
-            }
-            SettingChange::Restore { .. } => {
-                restore_in(document.as_table_mut(), &segments);
+    edit_root(&mut document, |root, leading| {
+        for change in changes {
+            let segments: Vec<&str> = change.key().iter().map(String::as_str).collect();
+            match change {
+                // A set to the default leaves the file as a restore does, so the key follows a later
+                // default instead of pinning today's.
+                SettingChange::Set { value, .. } if registered_default(&segments, value) => {
+                    restore_in(root, &segments);
+                }
+                SettingChange::Set { value, .. } => {
+                    let refused = |field: String| SettingsEditError::InvalidValue {
+                        key: dotted(change.key()),
+                        field,
+                        reason: "wrong-type",
+                    };
+                    let pattern = find_setting(&segments).map_or("", |setting| setting.path);
+                    let item = item(value, pattern).ok_or_else(|| refused(dotted(change.key())))?;
+                    set_in(root, &segments, item, "", leading).map_err(refused)?;
+                }
+                SettingChange::Restore { .. } => {
+                    restore_in(root, &segments);
+                }
             }
         }
-    }
-    if leading.is_some() {
-        document.set_trailing(trailing);
-    }
+        Ok(())
+    })?;
     let after = document.to_string();
     if after == text {
         return Ok(None);
@@ -590,7 +641,7 @@ fn candidate(
     if after.len() as u64 > LIMIT {
         return Err(SettingsEditError::TooLarge);
     }
-    let after_load = parse_bytes_from(after.as_bytes(), path, base, env);
+    let after_load = parse_bytes(after.as_bytes(), base, env);
     if let Some(syntax) = after_load.syntax {
         return Err(SettingsEditError::Syntax(syntax));
     }
@@ -701,95 +752,6 @@ fn inline(value: &toml::Value) -> Option<toml_edit::Value> {
     };
     converted.decor_mut().clear();
     Some(converted)
-}
-
-/// Place `item` at `segments` below `table`. A key already present keeps its own comments and
-/// inline comment; `leading` becomes the prefix of the first table header the edit adds. Fails with
-/// the field of a value on the way that is not a table.
-fn set_in(
-    table: &mut dyn TableLike,
-    segments: &[&str],
-    mut item: Item,
-    parent: &str,
-    leading: &mut Option<String>,
-) -> Result<(), String> {
-    let Some((first, rest)) = segments.split_first() else {
-        return Ok(());
-    };
-    if rest.is_empty() {
-        match table.get_mut(first) {
-            Some(slot) => {
-                if let (Some(previous), Item::Value(value)) = (slot.as_value(), &mut item) {
-                    *value.decor_mut() = previous.decor().clone();
-                }
-                *slot = item;
-            }
-            None => {
-                table.insert(first, item);
-            }
-        }
-        return Ok(());
-    }
-    let path = unknown_field(parent, first);
-    if table.get(first).is_none() {
-        let mut child = toml_edit::Table::new();
-        // Only the table that receives a value gets a header; tables above it, and the table that
-        // holds an array of tables, stay implicit.
-        let header = rest.len() == 1 && !item.is_array_of_tables();
-        child.set_implicit(!header);
-        if rest.len() == 1
-            && let Some(prefix) = leading.take()
-        {
-            match &mut item {
-                Item::ArrayOfTables(array) => {
-                    if let Some(entry) = array.get_mut(0) {
-                        entry.decor_mut().set_prefix(prefix);
-                    }
-                }
-                _ => child.decor_mut().set_prefix(prefix),
-            }
-        }
-        table.insert(first, Item::Table(child));
-    }
-    let child = table
-        .get_mut(first)
-        .and_then(Item::as_table_like_mut)
-        .ok_or_else(|| path.clone())?;
-    set_in(child, rest, item, &path, leading)
-}
-
-/// Remove the key; report whether anything was removed. Tables emptied by the removal go too
-/// unless they carry a comment.
-fn restore_in(table: &mut dyn TableLike, segments: &[&str]) -> bool {
-    let Some((first, rest)) = segments.split_first() else {
-        return false;
-    };
-    if rest.is_empty() {
-        return table.remove(first).is_some();
-    }
-    let (removed, empty) = match table.get_mut(first).and_then(Item::as_table_like_mut) {
-        Some(child) => {
-            let removed = restore_in(child, rest);
-            (removed, child.is_empty())
-        }
-        None => return false,
-    };
-    if removed && empty && !table.get(first).is_some_and(commented) {
-        table.remove(first);
-    }
-    removed
-}
-
-fn commented(item: &Item) -> bool {
-    let decor = match item {
-        Item::Table(table) => table.decor(),
-        Item::Value(value) => value.decor(),
-        Item::ArrayOfTables(_) | Item::None => return true,
-    };
-    [decor.prefix(), decor.suffix()]
-        .into_iter()
-        .flatten()
-        .any(|raw| raw.as_str().is_none_or(|text| text.contains('#')))
 }
 
 fn acquire_lock(directory: &Path) -> Result<HeldLock, SettingsEditError> {

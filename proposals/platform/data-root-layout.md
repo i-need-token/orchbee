@@ -54,7 +54,8 @@
     │   ├── desktop-window.json
     │   ├── desktop-tray.json
     │   ├── one-time-hints.json
-    │   └── sidebar-rows.json
+    │   ├── sidebar-rows.json
+    │   └── computer-settings.json
     ├── integrations/agent-observation/<version>/
     ├── desktop/
     ├── backups/<date>-<reason>/
@@ -268,7 +269,7 @@ veto). Every other row applies from the first public release:
 
 | Data                                                                                                                                                                                      | Version                           | On a format change                                                                                                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.toml`                                                                                                                                                                             | None                              | Never migrated: a renamed key keeps its old name as an alias with a diagnostic, and unknown keys warn and are ignored ([compatibility](../../crates/local-runtime/README.md#compatibility)) |
+| `config.toml`                                                                                                                                                                             | None                              | Migrated for [what the computer took over](../../crates/local-runtime/README.md#settings-the-computer-took-over), and [never otherwise](../../crates/local-runtime/README.md#compatibility) |
 | `agent-detection/*.toml`                                                                                                                                                                  | Each rule's `min_engine_version`  | Never rewritten; an override this version cannot read is reported, and the bundled rule applies                                                                                             |
 | `internal/version.json`                                                                                                                                                                   | `layout`                          | Entries are only added. A release that must move one raises `layout` and moves it only while no Orchbee process of the environment runs                                                     |
 | `internal/state/*.json`, `internal/plugins/registry.json`, `session.json`, `tui-position.json`, `sessions/<session>/machines.json`, `machine-spaces.json`, `details.json`, `plugins.json` | A top-level integer `version`     | Migrated                                                                                                                                                                                    |

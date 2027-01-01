@@ -107,6 +107,13 @@ impl Locale {
     pub(crate) fn settings_config_file(self) -> &'static str {
         self.setting("More options in config.toml", "更多选项在 config.toml 中")
     }
+    /// The line below the title of Agents, the one page that does not set the whole computer.
+    pub(crate) fn settings_agents_scope(self) -> &'static str {
+        self.setting(
+            "These settings are for this Session only, except Plan limits.",
+            "这些设置只用于当前的 Orchbee 会话，套餐额度除外。",
+        )
+    }
     pub(crate) fn settings_search_prompt(self) -> &'static str {
         self.setting("Search settings", "搜索设置")
     }

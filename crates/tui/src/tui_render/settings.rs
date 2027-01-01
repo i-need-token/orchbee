@@ -489,9 +489,14 @@ fn render_content(
         put(frame, x, y, width, &text, theme.style(Role::TextMuted));
     } else if page.page() == Page::General
         && page.query().is_empty()
-        && page.category() == Category::Machines
+        && let Some(text) = match page.category() {
+            Category::Machines => {
+                Some(locale.machine_text(crate::localization::MachineText::Description))
+            }
+            Category::Agents => Some(locale.settings_agents_scope()),
+            _ => None,
+        }
     {
-        let text = locale.machine_text(crate::localization::MachineText::Description);
         put(frame, x, y, width, text, theme.style(Role::TextMuted));
     }
     y += 1;

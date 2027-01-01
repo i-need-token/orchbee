@@ -60,6 +60,14 @@ impl super::CliText {
         }
     }
 
+    /// The file that holds what each Session keeps for itself.
+    pub(crate) fn cli_session_settings_file(self, path: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!("  This Session's own settings: {path}\n"),
+            Locale::ZhCn => format!("  当前会话自己的设置：{path}\n"),
+        }
+    }
+
     /// What is wrong with a configuration file that does not parse, and the fix; it follows a
     /// `<path>:<line>:<column>` prefix.
     pub(crate) fn cli_configuration_syntax(self, reason: &str, line: u64) -> String {

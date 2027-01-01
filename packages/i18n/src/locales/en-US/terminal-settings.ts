@@ -168,6 +168,8 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': 'Notifications',
 	'terminal.settings.page.categories.keyboard': 'Keyboard',
 	'terminal.settings.page.categories.agents': 'Agents',
+	'terminal.settings.page.categories.agents.scope':
+		'These settings are for this Session only, except Plan limits.',
 	'terminal.settings.page.categories.machines': 'Machines',
 	'terminal.settings.page.categories.about': 'About',
 	'terminal.settings.page.machines.description': 'Other computers that run your Workspaces.',
@@ -288,8 +290,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': 'Applies when the app appearance is Light.',
 	'terminal.settings.page.language.label': 'Language',
 	'terminal.settings.page.language.aliases': 'English, Chinese, locale',
-	'terminal.settings.page.language.description':
-		'Language for menus and messages, in every Session on this computer.',
+	'terminal.settings.page.language.description': 'Language for menus and messages.',
 	'terminal.settings.page.confirmClose.label': 'Ask before closing',
 	'terminal.settings.page.confirmClose.aliases': 'confirm, confirmation, close tab, close panel',
 	'terminal.settings.page.confirmClose.description':

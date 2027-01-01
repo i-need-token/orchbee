@@ -14,8 +14,6 @@ export const esESSessionSwitcherMessages = {
 	'session.switcher.delete.running': 'No se pudo eliminar {session}. Detenla primero.',
 	'session.switcher.delete.submit': 'Eliminar',
 	'session.switcher.delete.title': '¿Eliminar la sesión?',
-	'session.switcher.delete.what':
-		'Se eliminarán su configuración, sus máquinas guardadas y sus espacios de trabajo.',
 	'session.switcher.deleteRunning': 'Detenla primero para eliminarla',
 	'session.switcher.label.tooLong': 'Usa como máximo 64 caracteres.',
 	'session.switcher.machine':
@@ -24,8 +22,6 @@ export const esESSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, no se puede contactar} other {{machine}: # terminales, no se puede contactar}}',
 	'session.switcher.moreActions': 'Más acciones',
 	'session.switcher.new': 'Nueva sesión…',
-	'session.switcher.new.copyHelp':
-		'Copia su configuración y sus máquinas guardadas, no sus proyectos, espacios de trabajo ni terminales.',
 	'session.switcher.new.copyOf': 'Copia de «{session}»',
 	'session.switcher.new.defaults': 'Valores predeterminados',
 	'session.switcher.new.from': 'Punto de partida',

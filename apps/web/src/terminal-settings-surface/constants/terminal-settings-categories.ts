@@ -9,6 +9,8 @@ interface TerminalSettingsCategoryDefinition {
 	readonly icon: ProductIconName;
 	readonly id: TerminalSettingsCategory;
 	readonly label: MessageDescriptor;
+	/** Whose settings these are, where they are not all the computer's. */
+	readonly scope?: MessageDescriptor;
 }
 
 /** The Settings categories in navigation order. */
@@ -62,11 +64,13 @@ export const TERMINAL_SETTINGS_CATEGORIES: readonly TerminalSettingsCategoryDefi
 		id: 'keyboard',
 		label: terminalSettingsMessages.pageCategoryKeyboard,
 	},
+	// A Session keeps these settings in a file of its own, which the config.toml row does not name.
 	{
-		configFile: true,
+		configFile: false,
 		icon: 'agent',
 		id: 'agents',
 		label: terminalSettingsMessages.pageCategoryAgents,
+		scope: terminalSettingsMessages.pageCategoryAgentsScope,
 	},
 	{
 		configFile: false,

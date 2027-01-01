@@ -15,8 +15,6 @@ export const deDESessionSwitcherMessages = {
 		'{session} konnte nicht gelöscht werden. Stoppen Sie die Sitzung zuerst.',
 	'session.switcher.delete.submit': 'Löschen',
 	'session.switcher.delete.title': 'Sitzung löschen?',
-	'session.switcher.delete.what':
-		'Ihre Einstellungen, gespeicherten Maschinen und Arbeitsbereiche werden gelöscht.',
 	'session.switcher.deleteRunning': 'Zum Löschen zuerst stoppen',
 	'session.switcher.label.tooLong': 'Verwenden Sie höchstens 64 Zeichen.',
 	'session.switcher.machine':
@@ -25,8 +23,6 @@ export const deDESessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # Terminal, nicht erreichbar} other {{machine}: # Terminals, nicht erreichbar}}',
 	'session.switcher.moreActions': 'Weitere Aktionen',
 	'session.switcher.new': 'Neue Sitzung…',
-	'session.switcher.new.copyHelp':
-		'Kopiert ihre Einstellungen und gespeicherten Maschinen, nicht ihre Projekte, Arbeitsbereiche oder Terminals.',
 	'session.switcher.new.copyOf': 'Kopie von „{session}“',
 	'session.switcher.new.defaults': 'Standardeinstellungen',
 	'session.switcher.new.from': 'Ausgangspunkt',

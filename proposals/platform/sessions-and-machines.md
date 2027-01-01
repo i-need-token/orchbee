@@ -9,7 +9,7 @@
 
 ## Outcomes
 
-- One computer runs several Sessions. Each keeps its own settings, saved machines, Projects and Workspaces, and a person creates and switches Sessions at the top of the sidebar.
+- One computer runs several Sessions. Each keeps its own Agent settings, saved machines, Projects and Workspaces, and a person creates and switches Sessions at the top of the sidebar.
 - A Session borrows other machines' capacity. Its Server stays on its own computer, and each borrowed machine runs only a Worker and a Terminal Host for it. What the Session places on a machine never appears in that machine's own Sessions, and the Session never sees them.
 - Every level of the Workbench, from a Workspace down to a child terminal, has a machine. A person changes it in the GUI or the TUI, and an Agent through the CLI, with the same reach.
 - A dropped network ends nothing on a borrowed machine. When the link returns, the Session takes its terminals back and continues.
@@ -19,7 +19,7 @@
 
 ```text
 Computer A
-└── Session: default, work, …          its settings, saved machines and Server
+└── Session: default, work, …          its Agent settings, saved machines and Server
     └── Project
         └── Workspace @machine         default for what it holds
             └── Tab @machine
@@ -33,7 +33,7 @@ Machines B, C, D: one remote node per Session that uses the machine
 
 | Term           | zh-CN | Meaning                                                                                                                                    |
 | -------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Session        | 会话  | As today, and it owns its settings and its saved machines                                                                                  |
+| Session        | 会话  | As today, and it owns its Agent settings and its saved machines                                                                            |
 | Machine        | 机器  | A computer a Session borrows capacity from, saved in that Session; `local` is this computer. It no longer names a Session on that computer |
 | Remote node    | —     | The Worker and Terminal Host one Session runs on one machine. It is not product copy                                                       |
 | Device setting | —     | A setting that belongs to the computer and applies to every Session on it                                                                  |
@@ -57,11 +57,11 @@ Verified at `6cb8a5e3c`:
 
 | #   | Decision                                                                                                                                                                                                                                    | Kind    |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 1   | Sessions on one computer are isolated, settings and saved machines included                                                                                                                                                                 | Decided |
+| 1   | Sessions on one computer are isolated, Agent settings and saved machines included                                                                                                                                                           | Decided |
 | 2   | Capacity is lent, not shared. A borrowed machine runs no Server for the Session, only a Worker and a Terminal Host, and neither computer sees the other's Sessions                                                                          | Decided |
 | 3   | The Session switcher sits at the top of the sidebar, and before the Tabs while the sidebar is hidden                                                                                                                                        | Decided |
 | 4   | A new Session starts from defaults or as a copy of an existing Session                                                                                                                                                                      | Decided |
-| 5   | Display language, update channel, window placement, notification-area preferences and remembered SSH answers belong to the computer. Plugins are installed per computer and enabled per Session. Every other setting belongs to the Session | Decided |
+| 5   | Settings, window placement, notification-area preferences and remembered SSH answers belong to the computer, while each Session keeps its Agent settings and `terminal.new_cwd`. Plugins are installed per computer and enabled per Session | Decided |
 | 6   | The notification-area count covers only the Session on screen; Stop All Sessions and Quit… stops every Session and quits, and asks once (owner, 2026-12-13)                                                                                 | Decided |
 | 7   | A Session's Server and its remote Workers run the same release, and whichever side is older updates                                                                                                                                         | Decided |
 | 8   | A level's machine sets the default for nodes added under it later, and changing it moves nothing that runs. Every level down to a terminal can change where it runs, in the GUI, the TUI and the CLI                                        | Decided |
@@ -94,7 +94,7 @@ Verified at `6cb8a5e3c`:
 
 ## Session isolation
 
-Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings) names the settings that belong to the computer and says how `default` reads the root files until it saves its own, [Remote machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions) keeps each Session's saved machines, and the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle) creates a Session from defaults or as a copy and names it. Still to come:
+Slice 1 landed. [Device and Session settings](../../crates/local-runtime/README.md#device-and-session-settings) names the settings that belong to a Session and says how `default` reads the root files until it saves its own, [Remote machines](../../apps/orchbee/docs/machines.md#catalog-and-transitions) keeps each Session's saved machines, and the [Session catalog](../../crates/local-runtime/README.md#named-session-lifecycle) creates a Session from defaults or as a copy and names it. Still to come:
 
 - A Session owns its remote nodes ([Borrowed machines](#borrowed-machines)).
 - New Session… in the [switcher](#switcher) asks for a name, an optional display name and a starting point: Defaults, or Copy of an existing Session (decision 4).

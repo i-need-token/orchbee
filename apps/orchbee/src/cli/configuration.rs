@@ -19,6 +19,8 @@ pub(super) struct Settings {
     keys: orchbee_local_runtime::KeySettings,
     pub(super) path: Option<PathBuf>,
     pub(super) exists: bool,
+    /// The file the Session's own keys are read from.
+    session_path: Option<PathBuf>,
     cwd: Option<(CreationDirectory, Option<WorkbenchDirectoryPath>)>,
     /// `worktrees.path` in force, as written.
     worktrees_path: String,
@@ -149,6 +151,7 @@ fn project(load: UserSettingsLoad) -> Result<Settings, Error> {
         keys: raw.keys,
         path: raw.path,
         exists: raw.exists,
+        session_path: raw.location.session_source().map(std::path::Path::to_owned),
         cwd: raw
             .cwd
             .map(|(policy, value)| {
@@ -228,6 +231,10 @@ impl Settings {
                 serde_json::json!(self.path.as_ref().and_then(|path| path.to_str())),
             ),
             ("exists".into(), self.exists.into()),
+            (
+                "sessionPath".into(),
+                serde_json::json!(self.session_path.as_ref().and_then(|path| path.to_str())),
+            ),
             (
                 "newCwd".into(),
                 serde_json::json!(

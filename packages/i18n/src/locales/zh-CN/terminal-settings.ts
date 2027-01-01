@@ -163,6 +163,8 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.categories.notifications': '通知',
 	'terminal.settings.page.categories.keyboard': '快捷键',
 	'terminal.settings.page.categories.agents': 'Agent',
+	'terminal.settings.page.categories.agents.scope':
+		'这些设置只用于当前的 Orchbee 会话，套餐额度除外。',
 	'terminal.settings.page.categories.machines': '机器',
 	'terminal.settings.page.categories.about': '关于',
 	'terminal.settings.page.machines.description': '可以运行你的工作区的其他电脑。',
@@ -278,8 +280,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.themes.appliesLight': '应用外观为浅色时才会使用。',
 	'terminal.settings.page.language.label': '语言',
 	'terminal.settings.page.language.aliases': '英文, 中文, 界面语言',
-	'terminal.settings.page.language.description':
-		'菜单和提示使用的语言，对这台电脑上的所有会话生效。',
+	'terminal.settings.page.language.description': '菜单和提示使用的语言。',
 	'terminal.settings.page.confirmClose.label': '关闭前先询问',
 	'terminal.settings.page.confirmClose.aliases': '确认, 关闭标签页, 关闭面板',
 	'terminal.settings.page.confirmClose.description':

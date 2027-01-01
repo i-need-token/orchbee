@@ -332,7 +332,8 @@ pub enum SettingsFile {
 pub struct SettingsSnapshot {
     /// The same counter as the configuration snapshot's revision; older snapshots are dropped.
     pub revision: WorkbenchRevision,
-    /// Where `config.toml` lives on the producing machine, for display.
+    /// Where `config.toml` lives on the producing machine, for display, or the file that `file`
+    /// cannot use.
     #[serde(deserialize_with = "super::agent_manifests::nullable")]
     pub file_path: Option<String>,
     pub file: SettingsFile,

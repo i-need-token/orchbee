@@ -288,8 +288,6 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.language.label': '언어',
 	'terminal.settings.page.language.aliases':
 		'English, Chinese, 영어, 중국어, 한국어, 표시 언어, 로캘',
-	'terminal.settings.page.language.description':
-		'메뉴와 메시지에 사용할 언어입니다. 이 컴퓨터의 모든 세션에 적용됩니다.',
 	'terminal.settings.page.restoreTerminals.label': '다시 시작 후 터미널 복원',
 	'terminal.settings.page.restoreTerminals.description':
 		'지원되는 에이전트 대화를 이어서 진행하고, 다른 터미널은 최근 출력을 다시 표시합니다. 이 컴퓨터에 보관되며 비밀 정보가 포함될 수 있습니다.',

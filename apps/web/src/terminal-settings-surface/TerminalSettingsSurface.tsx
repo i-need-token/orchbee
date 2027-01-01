@@ -226,6 +226,11 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 									? intl.formatMessage(terminalSettingsMessages.pageSearchResults)
 									: intl.formatMessage(currentCategory.label)}
 							</h1>
+							{page.searching || currentCategory?.scope === undefined ? null : (
+								<p className={styles['scope']} hidden={page.childPageOpen}>
+									{intl.formatMessage(currentCategory.scope)}
+								</p>
+							)}
 							{page.searching ? (
 								<div className={styles['searchPage']} data-slot='settings-search-results'>
 									{page.categories.map((definition) => (

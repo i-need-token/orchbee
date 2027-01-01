@@ -517,102 +517,305 @@ fn symlink_file(target: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
-// Each Session keeps its settings apart while the device keys stay one per computer. `default`, and
-// a Session `session create` did not make, take the settings an earlier release kept in
-// `config.toml` without changing that file, so the earlier release still reads it; a Session
-// `session create` makes has its own from the start.
+/// A data root with the settings files an earlier release left: `config.toml` and the Sessions' own.
+/// `default` and `started` are Sessions it started by name; `work` is one `session create` made.
+struct Sessions(Fixture);
+
+const SESSIONS: [&str; 3] = ["default", "started", "work"];
+
+impl Sessions {
+    fn new(config: &str) -> Self {
+        use crate::private_filesystem as permissions;
+        let fixture = Fixture::new();
+        fs::create_dir(fixture.root()).unwrap();
+        permissions::protect_new(&mut permissions::open_directory(&fixture.root(), true).unwrap())
+            .unwrap();
+        fixture.write(config);
+        let sessions = Self(fixture);
+        crate::session_catalog::details::create(&sessions.root(), &Self::name("work"), None)
+            .unwrap();
+        sessions
+    }
+
+    fn name(session: &str) -> SessionName {
+        SessionName::parse(session).unwrap()
+    }
+
+    fn root(&self) -> DataRoot {
+        DataRoot::resolve(self.0.env()).unwrap()
+    }
+
+    fn location(&self, session: &str) -> SettingsLocation {
+        settings_location(self.0.env(), Some(&Self::name(session))).unwrap()
+    }
+
+    /// Writes `session`'s own file.
+    fn keep(&self, session: &str, text: &str) {
+        let file = self.location(session).session.unwrap();
+        create_session_folder(&file).unwrap();
+        fs::write(file, text).unwrap();
+    }
+
+    fn own(&self, session: &str) -> String {
+        fs::read_to_string(self.location(session).session.unwrap()).unwrap()
+    }
+
+    fn read(&self, session: &str) -> crate::UserSettings {
+        super::super::read_user_settings_at(&self.location(session), self.0.env())
+            .unwrap()
+            .settings
+    }
+
+    /// Starts `session`'s Server, which writes what a reader takes over in memory until then, and
+    /// only once.
+    fn start(&self, session: &str) {
+        let before = self.read(session);
+        let start = || {
+            super::super::read_startup_settings_at(&self.location(session), self.0.env())
+                .unwrap()
+                .settings
+        };
+        assert_eq!(start(), before);
+        let written = self.0.text();
+        assert_eq!(start(), before);
+        assert_eq!(self.0.text(), written);
+    }
+
+    fn edit(&self, session: &str, edit: SettingChange) -> Result<bool, SettingsEditError> {
+        edit_settings_at(&changes(vec![edit]), &self.location(session), self.0.env())
+    }
+
+    /// The dark theme every Session shows.
+    fn theme(&self) -> String {
+        let [default, started, work] = SESSIONS.map(|session| self.read(session).values.dark_theme);
+        assert!(default == started && default == work);
+        default
+    }
+}
+
+fn theme(value: &str) -> SettingChange {
+    set("appearance.dark_theme", string(value))
+}
+
+fn resume() -> SettingChange {
+    set("agents.quota_resume.enabled", toml::Value::Boolean(true))
+}
+
+// An update makes one setting of what each Session had for itself. Losing the one in effect, or
+// bringing back an old one, is what a mistake would cost, and nobody could tell where it went.
 #[test]
-fn sessions_keep_their_own_settings_beside_the_device_file() {
-    use crate::{DataRoot, SessionName, private_filesystem as permissions};
-    use orchbee_workbench_protocol::{ApplicationAppearance, SettingsLocale};
-    let fixture = Fixture::new();
-    fs::create_dir(fixture.root()).unwrap();
-    permissions::protect_new(&mut permissions::open_directory(&fixture.root(), true).unwrap())
+fn the_computer_takes_over_what_default_had_and_never_a_stale_copy() {
+    let config = "# this computer\n[general]\nlanguage = \"zh-CN\"\n\n[appearance]\ndark_theme = \"stale\"\n\n[terminal]\ncopy_on_select = true\n\n[agents.quota_resume]\nenabled = true\n";
+    let default = "[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[terminal]\nnew_cwd = \"home\"\n";
+    let work =
+        "[appearance]\ndark_theme = \"works-own\"\n\n[agents.quota_resume]\nenabled = true\n";
+    let sessions = Sessions::new(config);
+    sessions.keep("default", default);
+    sessions.keep("work", work);
+    sessions.start("work");
+
+    assert_eq!(sessions.theme(), "chosen");
+    for (session, resumes) in [("default", false), ("started", true), ("work", true)] {
+        let settings = sessions.read(session);
+        assert!(!settings.values.copy_on_select, "{session}");
+        assert_eq!(settings.values.quota_resume_enabled, resumes, "{session}");
+        assert_eq!(settings.cwd.is_some(), session == "default", "{session}");
+    }
+    assert_eq!(
+        sessions.0.text(),
+        "# this computer\n[general]\nlanguage = \"zh-CN\"\n\n[appearance]\n# late at night\ndark_theme = \"chosen\" # best\n\n[agents.quota_resume]\nenabled = true\n"
+    );
+    // The way back: an earlier release finds its files, and a person their own lines.
+    assert_eq!(sessions.own("default"), default);
+    assert_eq!(sessions.own("work"), work);
+    let kept: Vec<_> = fs::read_dir(sessions.root().backups())
+        .unwrap()
+        .map(|folder| fs::read_to_string(folder.unwrap().path().join("config.toml")).unwrap())
+        .collect();
+    assert_eq!(kept, [config]);
+
+    // From then on there is one setting, whichever Session or editor changes it.
+    assert_eq!(sessions.edit("work", theme("since")), Ok(true));
+    assert_eq!(sessions.theme(), "since");
+    sessions
+        .0
+        .write(&sessions.0.text().replace("since", "by-hand"));
+    sessions.start("default");
+    assert_eq!(sessions.theme(), "by-hand");
+}
+
+// A person may write a table inline, dotted or with its header, and a list either way.
+#[test]
+fn every_way_to_write_a_setting_is_taken_over() {
+    let forms = [
+        "[appearance]\ndark_theme = \"chosen\"\n[appearance.sidebar.workspaces]\nrow_gap = 2\n[[keys.command]]\nkey = \"prefix+g\"\ncommand = \"lazygit\"\n",
+        "appearance.dark_theme = \"chosen\"\nappearance.sidebar.workspaces.row_gap = 2\nkeys.command = [{ key = \"prefix+g\", command = \"lazygit\" }]\n",
+        "appearance = { dark_theme = \"chosen\", sidebar = { workspaces = { row_gap = 2 } } }\nkeys = { command = [{ key = \"prefix+g\", command = \"lazygit\" }] }\n",
+    ];
+    for own in forms {
+        let alone = parse_bytes(own.as_bytes(), Path::new("config.toml"), &|_| None);
+        assert!(alone.diagnostics.is_empty() && alone.settings.keys.commands.len() == 1);
+        for config in forms.iter().chain(&["", "# nothing set\n"]) {
+            let config = config.replace("chosen", "stale").replace("lazygit", "htop");
+            let sessions = Sessions::new(&config);
+            sessions.keep("default", own);
+            sessions.start("default");
+            let taken = sessions.read("work");
+            assert_eq!(taken.values, alone.values, "{own}{config}");
+            assert_eq!(taken.space_sidebar, alone.space_sidebar, "{own}{config}");
+            assert_eq!(taken.keys, alone.keys, "{own}{config}");
+        }
+    }
+}
+
+// An earlier release may run on for `default` beside a Session that is already updated, and a
+// person may go back to one. What it changes arrives; what it only kept, or dropped, is no change.
+#[test]
+fn what_an_earlier_release_changes_later_arrives() {
+    let sessions = Sessions::new("");
+    let default = "[appearance]\ndark_theme = \"chosen\"\nlight_theme = \"kept\"\n";
+    sessions.keep("default", default);
+    sessions.start("work");
+    sessions
+        .edit("work", set("appearance.light_theme", string("since")))
         .unwrap();
-    let earlier =
-        "[general]\nlanguage = \"zh-CN\"\n\n[appearance]\n# dark at night\nmode = \"dark\"\n";
-    fixture.write(earlier);
-    let name = |session: &str| SessionName::parse(session).unwrap();
-    let root = DataRoot::resolve(fixture.env()).unwrap();
-    crate::session_catalog::details::create(&root, &name("work"), None).unwrap();
-    let location = |session: &str| settings_location(fixture.env(), Some(&name(session))).unwrap();
-    let (default, work, started) = (location("default"), location("work"), location("started"));
-    let read = |location: &SettingsLocation| {
-        super::super::read_user_settings_at(location, fixture.env()).unwrap()
+    sessions.keep("default", &default.replace("chosen", "changed-there"));
+    sessions.start("work");
+    assert_eq!(sessions.theme(), "changed-there");
+    assert_eq!(sessions.read("work").values.light_theme, "since");
+
+    sessions.edit("work", theme("changed-here")).unwrap();
+    sessions.keep("default", "[agents.quota_resume]\nenabled = true\n");
+    sessions.start("default");
+    assert_eq!(sessions.theme(), "changed-here");
+    assert_eq!(sessions.read("default").values.light_theme, "since");
+}
+
+// Without a file of `default`, `config.toml` is what every Session read or what nobody set yet. The
+// file `default` starts later holds the computer's settings only for an earlier release.
+#[test]
+fn without_a_file_of_default_config_toml_counts() {
+    let config = "[appearance]\n# mine\ndark_theme = \"chosen\"\n";
+    let sessions = Sessions::new(config);
+    sessions.keep("work", "[appearance]\ndark_theme = \"works-own\"\n");
+    sessions.start("work");
+    assert_eq!(sessions.0.text(), config);
+    assert_eq!(sessions.theme(), "chosen");
+    assert!(!sessions.root().backups().exists());
+
+    sessions.edit("default", theme("since")).unwrap();
+    sessions.edit("default", resume()).unwrap();
+    assert!(
+        sessions
+            .own("default")
+            .contains("# mine\ndark_theme = \"since\"\n")
+    );
+    sessions.0.write(&config.replace("chosen", "by-hand"));
+    sessions.start("default");
+    assert_eq!(sessions.theme(), "by-hand");
+    assert!(sessions.read("default").values.quota_resume_enabled);
+    assert!(!sessions.read("started").values.quota_resume_enabled);
+
+    // A person who only ever set up another Session keeps what they chose there.
+    let sessions = Sessions::new("[general]\nlanguage = \"zh-CN\"\n");
+    sessions.keep("work", "[appearance]\ndark_theme = \"works-own\"\n");
+    sessions.start("default");
+    assert_eq!(sessions.theme(), "works-own");
+}
+
+// A file that cannot be read or written must cost nobody a setting: what it holds is taken over
+// once it can be used.
+#[test]
+fn a_file_that_cannot_be_used_waits_for_its_repair() {
+    let config = "[appearance]\ndark_theme = \"stale\"\n";
+    let default = "[appearance]\ndark_theme = \"chosen\"\n";
+    let sessions = Sessions::new(config);
+    sessions.keep("default", &format!("{default}[terminal\n"));
+    sessions.start("work");
+    assert_eq!(sessions.0.text(), config);
+    sessions.keep("default", default);
+    assert_eq!(sessions.theme(), "chosen");
+
+    let writable = |writable: bool| {
+        let mut permissions = fs::metadata(sessions.0.file()).unwrap().permissions();
+        permissions.set_readonly(!writable);
+        fs::set_permissions(sessions.0.file(), permissions).unwrap();
     };
-    let values = |location: &SettingsLocation| read(location).settings.values;
+    writable(false);
+    sessions.start("work");
+    assert_eq!(sessions.0.text(), config);
+    assert_eq!(sessions.theme(), "chosen");
+    let refused = sessions.edit("work", theme("since"));
+    assert_eq!(refused, Err(SettingsEditError::ReadOnly));
+    assert_eq!(sessions.edit("work", resume()), Ok(true));
+    writable(true);
+    assert_eq!(sessions.edit("work", theme("since")), Ok(true));
+    sessions.start("default");
+    assert_eq!(sessions.theme(), "since");
+}
 
-    // `default`, and a Session an earlier release started by name, read `config.toml` whole until
-    // they keep their own file; a Session `session create` made takes only the device keys from it.
-    let inherited = read(&default);
-    assert_eq!(inherited.path.as_deref(), Some(fixture.file().as_path()));
-    assert_eq!(
-        inherited.values.application_theme,
-        ApplicationAppearance::Dark
-    );
-    assert_eq!(
-        values(&started).application_theme,
-        ApplicationAppearance::Dark
-    );
-    assert_eq!(values(&work).locale, SettingsLocale::ZhCn);
-    assert_eq!(
-        values(&work).application_theme,
-        ApplicationAppearance::System
-    );
-    let own = |location: &SettingsLocation| location.session.clone().unwrap();
-    assert!(!own(&default).exists() && !own(&started).exists() && !own(&work).exists());
+// What belongs to one Session stays apart. `default`, and a Session an earlier release started, read
+// `config.toml` for it until they have a file of their own; a Session `session create` made has its
+// own from the start.
+#[test]
+fn what_a_session_has_of_its_own_stays_apart() {
+    use orchbee_workbench_protocol::SettingsLocale;
+    let config = "[general]\nlanguage = \"zh-CN\"\n\n[agents.quota_resume]\n# after the reset\nenabled = true\n";
+    let sessions = Sessions::new(config);
+    let resumes = || SESSIONS.map(|session| sessions.read(session).values.quota_resume_enabled);
+    assert_eq!(resumes(), [true, true, false]);
 
-    // The first Session-key edit creates `default`'s file from the Session keys of `config.toml`,
-    // comments included, and leaves `config.toml` as it was.
-    let seed = [set("terminal.copy_on_select", toml::Value::Boolean(true))];
-    assert_eq!(
-        edit_settings_at(&changes(seed.to_vec()), &default, fixture.env()),
-        Ok(true)
-    );
-    let text = fs::read_to_string(own(&default)).unwrap();
-    assert!(text.contains("# dark at night") && text.contains("copy_on_select = true"));
-    assert!(!text.contains("language"));
-    assert_eq!(fixture.text(), earlier);
-    fixture.write(&earlier.replace("dark\"", "light\""));
-    let kept = values(&default);
-    assert_eq!(kept.application_theme, ApplicationAppearance::Dark);
-    assert!(kept.copy_on_select && kept.locale == SettingsLocale::ZhCn);
+    // The first edit of a Session's own key creates its file, comments included.
+    let prompt = set("agents.quota_resume.prompt", string("go on"));
+    assert_eq!(sessions.edit("default", prompt), Ok(true));
+    let own = sessions.own("default");
+    assert!(own.contains("# after the reset") && own.contains("prompt = \"go on\""));
+    assert!(!own.contains("language"));
+    assert_eq!(sessions.0.text(), config);
+    sessions.0.write(&config.replace("true", "false"));
+    assert_eq!(resumes(), [true, false, false]);
 
     // One edit naming both kinds writes each key to the file that holds it.
-    let both = vec![
+    let both = changes(vec![
         set("general.language", string("en-US")),
         SettingChange::Restore {
-            key: key("terminal.copy_on_select"),
+            key: key("agents.quota_resume.prompt"),
         },
-    ];
-    assert_eq!(
-        edit_settings_at(&changes(both), &default, fixture.env()),
-        Ok(true)
-    );
-    assert!(fixture.text().contains("language = \"en-US\""));
-    assert!(
-        !fs::read_to_string(own(&default))
-            .unwrap()
-            .contains("copy_on_select")
-    );
-    assert_eq!(values(&work).locale, SettingsLocale::EnUs);
+    ]);
+    let at = sessions.location("default");
+    assert_eq!(edit_settings_at(&both, &at, sessions.0.env()), Ok(true));
+    assert!(sessions.0.text().contains("language = \"en-US\""));
+    assert!(!sessions.own("default").contains("prompt"));
+    assert_eq!(sessions.read("work").values.locale, SettingsLocale::EnUs);
 
-    // A device key in a Session's file is ignored there, and the device file's value stands.
-    let other = own(&work);
-    fs::write(&other, "[general]\nlanguage = \"zh-CN\"\n").unwrap();
-    let load = read(&work);
+    // A computer's key in a Session's file does nothing there, and the value in effect stays known.
+    // Only one that no release wrote there is reported.
+    sessions.keep(
+        "work",
+        "[general]\nlanguage = \"zh-CN\"\n\n[appearance]\ndark_theme = \"left\"\n",
+    );
+    let load =
+        super::super::read_user_settings_at(&sessions.location("work"), sessions.0.env()).unwrap();
     assert_eq!(load.values.locale, SettingsLocale::EnUs);
-    assert!(load.diagnostics.items().iter().any(|diagnostic| {
-        diagnostic.field == "general.language" && diagnostic.reason == "device-setting"
-    }));
+    assert!(load.file_values.contains_key("general.language"));
+    let reported: Vec<_> = load
+        .diagnostics
+        .items()
+        .iter()
+        .map(|item| (item.field.as_str(), item.reason))
+        .collect();
+    assert_eq!(reported, [("general.language", "device-setting")]);
 
     // An explicit settings file holds every key for every Session.
     let explicit = |name: &str| match name {
-        "ORCHBEE_CONFIG_FILE" => Some(fixture.file().into_os_string()),
-        _ => fixture.env()(name),
+        "ORCHBEE_CONFIG_FILE" => Some(sessions.0.file().into_os_string()),
+        _ => sessions.0.env()(name),
     };
     let single = settings_location(explicit, Some(&SessionName::default_session())).unwrap();
-    assert_eq!(single, SettingsLocation::single(Some(fixture.file()), true));
+    assert_eq!(
+        single,
+        SettingsLocation::single(Some(sessions.0.file()), true)
+    );
 }
 
 // Only Windows refuses to replace a file another program holds open.

@@ -213,7 +213,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 `status` 读取运行中的会话的数量和进程。`doctor` 检查安装、设置、已保存数据、运行时目录和会话（`pass`、`warning`、`fail` 或 `not-applicable`，只有检查失败时退出码才为 `1`），`config check` 检查设置文件；两者都不启动会话。`server start` 在没有窗口的情况下启动会话。`workspace create`、`project create`、`worktree create` 和 `worktree open` 在所选会话未运行时会自行启动它，并在标准错误输出 `本地会话已启动。`。`server restart` 把运行中的会话交给这个版本的新 Server，终端保持运行。
 
-`session create <名称> [--label <标签>] [--copy <会话>]` 创建一个已停止的会话；`--copy` 让它带上另一个会话的设置和已保存的机器，不包括其项目、工作区和终端。`session rename <名称> --label <标签>` 设置最多 64 个字符、可用任何语言的显示名称；名称本身不会改变。只在用户要求时创建或重命名会话。
+`session create <名称> [--label <标签>] [--copy <会话>]` 创建一个已停止的会话；`--copy` 让它带上另一个会话的 Agent 设置和已保存的机器，不包括其项目、工作区和终端。`session rename <名称> --label <标签>` 设置最多 64 个字符、可用任何语言的显示名称；名称本身不会改变。只在用户要求时创建或重命名会话。
 
 ## 会话无法启动时
 

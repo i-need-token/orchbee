@@ -97,8 +97,8 @@ impl super::CliText {
             ),
             (CommandPath::SessionCreate, "--copy") => (
                 "<name>",
-                "Session whose settings and saved machines the new session starts with.",
-                "新会话从中复制设置和已保存机器的会话。",
+                "Session whose Agent settings and saved machines the new session starts with.",
+                "新会话从中复制 Agent 设置和已保存机器的会话。",
             ),
             (CommandPath::WorkspaceSetMachine, "--to") => (
                 "<machine>",
