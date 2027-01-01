@@ -86,10 +86,10 @@ function setUp() {
 		way: () => agent.way,
 		webPages: { reference: async () => ({ element: 12, kind: 'answered' }) },
 	});
-	const send = () =>
+	const send = (address = PICKED.address) =>
 		typedRuntime.execute(
 			WORKBENCH_ACTION_IDS.sendWebPageReference,
-			{ contentId: 'content-page', picked: PICKED, presentationId: AGENT },
+			{ contentId: 'content-page', picked: { ...PICKED, address }, presentationId: AGENT },
 			{ scope, source: 'menu' },
 		).completion;
 	return { agent, send, show, typed };
@@ -110,6 +110,16 @@ it('types a reference only into its Agent, and only while the Agent takes one', 
 	await expect(send()).resolves.toMatchObject({ kind: 'blocked' });
 	expect(typed).toHaveBeenCalledOnce();
 });
+
+// A page opened from a file has a file's address, which Desktop names as it names a site's.
+it.each(['file:///C:/site/log%20in.html', 'file:///home/me/site/login.html'])(
+	'types a reference to an element of the page %s',
+	async (address) => {
+		const { send, typed } = setUp();
+		await expect(send(address)).resolves.toEqual({ kind: 'completed' });
+		expect(typed).toHaveBeenCalledOnce();
+	},
+);
 
 it('types a reference into an Agent at work as one bracketed paste or not at all', async () => {
 	const { agent, send, typed } = setUp();

@@ -5,6 +5,7 @@ import {
 	UserLaunchProfileSchema,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchLabelSchema,
+	WorkbenchWebContentFileUrlSchema,
 	type TerminalPresentationId,
 	type UserLaunchProfile,
 	type WorkbenchAgentStartProvider,
@@ -1654,14 +1655,15 @@ export const workbenchWebPageInput: ActionInputValidation<WorkbenchWebPageInput>
 const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u;
 
 /**
- * An element picked in a page as Desktop names it: an `http` or `https` address of printable ASCII,
- * an identifier for its role, a path of tags, and a name on one line.
+ * An element picked in a page as Desktop names it: an `http` or `https` address of printable ASCII or
+ * a file's, an identifier for its role, a path of tags, and a name on one line.
  */
 function webPagePicked(input: unknown): WorkbenchWebPagePicked | null {
 	if (!isRecord(input)) return null;
 	const { address, name, path, pickId, role } = input;
 	return typeof address === 'string' &&
-		/^https?:\/\/[!-~]+$/u.test(address) &&
+		(/^https?:\/\/[!-~]+$/u.test(address) ||
+			WorkbenchWebContentFileUrlSchema.safeParse(address).success) &&
 		typeof name === 'string' &&
 		ONE_LINE.test(name) &&
 		typeof path === 'string' &&
