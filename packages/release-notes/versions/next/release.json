@@ -25,6 +25,10 @@
 			"kind": "new"
 		},
 		{
+			"id": "agents-come-back",
+			"kind": "improved"
+		},
+		{
 			"id": "views-stay",
 			"kind": "improved"
 		},
@@ -101,10 +105,6 @@
 			"kind": "improved"
 		},
 		{
-			"id": "agents-come-back",
-			"kind": "improved"
-		},
-		{
 			"id": "dated-versions",
 			"kind": "improved"
 		},
@@ -165,7 +165,11 @@
 			"kind": "fixed"
 		},
 		{
-			"id": "own-conversation",
+			"id": "agents-in-any-shell",
+			"kind": "fixed"
+		},
+		{
+			"id": "command-line-keys",
 			"kind": "fixed"
 		},
 		{

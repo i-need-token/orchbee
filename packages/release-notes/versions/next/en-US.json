@@ -23,6 +23,10 @@
 		"title": "A key for child terminals",
 		"text": "`Ctrl+Backquote`, the key left of the 1, opens and collapses the child terminals of a Panel."
 	},
+	"agents-come-back": {
+		"title": "Every Agent comes back in its own conversation",
+		"text": "After a restart, every Agent that Orchbee knows reopens the conversation it was in, also when several of the same Agent run in one folder or the terminal is on another machine. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode and others come back for the first time."
+	},
 	"views-stay": {
 		"title": "Files, changes and the Git graph stay as you left them",
 		"text": "Switching Workspaces no longer empties them: what was folded, chosen and scrolled to is there at once."
@@ -99,10 +103,6 @@
 		"title": "Agents at work cost the window less",
 		"text": "Showing an Agent that keeps writing takes less processor time. Without graphics acceleration it takes less than half, and scrolling costs less too."
 	},
-	"agents-come-back": {
-		"title": "More Agents come back in their conversations",
-		"text": "After a restart, OpenCode 1.x, Kilo, MiniMax Code and GitHub Copilot from npm do so too, and Pi and Kimi now also on macOS and Linux."
-	},
 	"dated-versions": {
 		"title": "Version 1, numbered by date",
 		"text": "Behind the 1, a number now says when its version was made: year, month and day, then the time in UTC. The version before this one is 0.1.0-beta.38."
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."
 	},
-	"own-conversation": {
-		"text": "After a restart, an Agent no longer comes back in a conversation that another one left in the same folder."
+	"agents-in-any-shell": {
+		"text": "After a restart, Agents also come back where the shell starts slowly, asks something at its start or keeps a helper such as Powerlevel10k running, and in Git Bash."
+	},
+	"command-line-keys": {
+		"text": "A key given on the command line of an Agent is no longer saved. After a restart the Agent comes back without it."
 	},
 	"pi-archive": {
 		"text": "A Pi unpacked from its release archive, as mise does it, and a GitHub Copilot or Grok installed with npm are recognized."

@@ -23,6 +23,10 @@
 		"title": "Une touche pour les terminaux enfants",
 		"text": "`Ctrl+Backquote`, la touche à gauche du 1, ouvre et réduit les terminaux enfants d’un panneau."
 	},
+	"agents-come-back": {
+		"title": "Chaque agent reprend sa propre conversation",
+		"text": "Après un redémarrage, chaque agent qu’Orchbee connaît rouvre la conversation où il était, même si plusieurs agents identiques tournent dans un dossier ou si le terminal est sur une autre machine. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode et d’autres reviennent pour la première fois."
+	},
 	"views-stay": {
 		"title": "Fichiers, modifications et graphe Git restent comme vous les avez laissés",
 		"text": "Changer d’espace de travail ne les vide plus : les éléments repliés, la sélection et le défilement sont là aussitôt."
@@ -99,10 +103,6 @@
 		"title": "Les agents au travail pèsent moins sur la fenêtre",
 		"text": "Afficher un agent qui écrit sans arrêt prend moins de temps processeur. Sans accélération graphique, c’est moins de la moitié, et le défilement coûte moins lui aussi."
 	},
-	"agents-come-back": {
-		"title": "Plus d’agents reprennent leurs conversations",
-		"text": "Après un redémarrage, OpenCode 1.x, Kilo, MiniMax Code et GitHub Copilot installé depuis npm le font aussi, et Pi et Kimi désormais également sur macOS et Linux."
-	},
 	"dated-versions": {
 		"title": "Version 1, numérotée par date",
 		"text": "Après le 1, le numéro indique quand la version a été créée : année, mois et jour, puis l’heure en UTC. La version précédente est la 0.1.0-beta.38."
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Quand Antigravity CLI échoue avant d’interroger son modèle, sa conversation affiche l’erreur et permet de renvoyer le message. Auparavant, il semblait réfléchir sans fin."
 	},
-	"own-conversation": {
-		"text": "Après un redémarrage, un agent ne reprend plus la conversation qu’un autre a laissée dans le même dossier."
+	"agents-in-any-shell": {
+		"text": "Après un redémarrage, les agents reviennent aussi quand le shell démarre lentement, pose une question au démarrage ou garde un programme auxiliaire comme Powerlevel10k, ainsi que dans Git Bash."
+	},
+	"command-line-keys": {
+		"text": "Une clé donnée sur la ligne de commande d’un agent n’est plus enregistrée. Après un redémarrage, l’agent revient sans elle."
 	},
 	"pi-archive": {
 		"text": "Un Pi extrait de son archive de publication, comme le fait mise, et un GitHub Copilot ou un Grok installé avec npm sont reconnus."

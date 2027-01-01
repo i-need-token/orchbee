@@ -23,6 +23,10 @@
 		"title": "Eine Taste für Unterterminals",
 		"text": "`Ctrl+Backquote`, die Taste links neben der 1, blendet die Unterterminals eines Panels ein und aus."
 	},
+	"agents-come-back": {
+		"title": "Jeder Agent kehrt in seine eigene Unterhaltung zurück",
+		"text": "Nach einem Neustart öffnet jeder Agent, den Orchbee kennt, wieder die Unterhaltung, in der er war, auch wenn mehrere gleiche Agenten in einem Ordner laufen oder das Terminal auf einer anderen Maschine ist. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode und weitere kehren zum ersten Mal zurück."
+	},
 	"views-stay": {
 		"title": "Dateien, Änderungen und Git-Diagramm bleiben, wie Sie sie verlassen haben",
 		"text": "Beim Wechsel des Arbeitsbereichs werden sie nicht mehr geleert: Was eingeklappt und ausgewählt war und wohin Sie gescrollt hatten, ist sofort wieder da."
@@ -99,10 +103,6 @@
 		"title": "Arbeitende Agenten belasten das Fenster weniger",
 		"text": "Einen Agenten anzuzeigen, der ständig schreibt, braucht weniger Prozessorzeit. Ohne Grafikbeschleunigung ist es weniger als die Hälfte, und auch das Scrollen kostet weniger."
 	},
-	"agents-come-back": {
-		"title": "Mehr Agenten kehren in ihre Unterhaltungen zurück",
-		"text": "Nach einem Neustart tun das auch OpenCode 1.x, Kilo, MiniMax Code und GitHub Copilot aus npm, und Pi und Kimi jetzt auch unter macOS und Linux."
-	},
 	"dated-versions": {
 		"title": "Version 1, nummeriert nach Datum",
 		"text": "Hinter der 1 steht, wann die Version entstanden ist: Jahr, Monat und Tag, dann die Uhrzeit in UTC. Die Version davor ist 0.1.0-beta.38."
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Scheitert Antigravity CLI, bevor es sein Modell fragt, zeigt seine Unterhaltung den Fehler und eine Möglichkeit, die Nachricht erneut zu senden. Vorher stand dort einfach weiter „Denkt nach“."
 	},
-	"own-conversation": {
-		"text": "Nach einem Neustart kehrt ein Agent nicht mehr in eine Unterhaltung zurück, die ein anderer im selben Ordner hinterlassen hat."
+	"agents-in-any-shell": {
+		"text": "Nach einem Neustart kehren Agenten auch dann zurück, wenn die Shell langsam startet, beim Start etwas fragt oder ein Hilfsprogramm wie Powerlevel10k laufen lässt, und auch in Git Bash."
+	},
+	"command-line-keys": {
+		"text": "Ein Schlüssel in der Befehlszeile eines Agenten wird nicht mehr gespeichert. Nach einem Neustart kehrt der Agent ohne ihn zurück."
 	},
 	"pi-archive": {
 		"text": "Orchbee erkennt jetzt auch Pi, wenn es wie bei mise aus seinem Release-Archiv entpackt wurde, sowie GitHub Copilot und Grok, wenn sie mit npm installiert wurden."

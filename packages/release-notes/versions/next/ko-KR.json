@@ -23,6 +23,10 @@
 		"title": "하위 터미널 바로 가기 키",
 		"text": "`Ctrl+Backquote`로 패널의 하위 터미널을 열고 접습니다. Backquote는 숫자 1 왼쪽의 키입니다."
 	},
+	"agents-come-back": {
+		"title": "모든 에이전트가 각자의 대화로 복원",
+		"text": "다시 시작한 후 Orchbee가 지원하는 모든 에이전트가 원래 대화를 다시 엽니다. 한 폴더에서 같은 에이전트를 여러 개 실행하거나 터미널이 다른 머신에 있어도 마찬가지입니다. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode 등은 이번에 처음으로 돌아옵니다."
+	},
 	"views-stay": {
 		"title": "보던 그대로 남는 파일, 변경 내용, Git 그래프",
 		"text": "작업 영역을 전환해도 더 이상 비워지지 않습니다. 접어 둔 항목, 선택, 스크롤 위치가 바로 나타납니다."
@@ -99,10 +103,6 @@
 		"title": "에이전트가 작업할 때 더 가벼워진 창",
 		"text": "계속 출력하는 에이전트를 표시할 때 프로세서 시간이 덜 듭니다. 그래픽 가속이 없는 컴퓨터에서는 절반도 들지 않으며, 스크롤할 때의 부담도 줄었습니다."
 	},
-	"agents-come-back": {
-		"title": "더 많은 에이전트가 원래 대화로 복원",
-		"text": "다시 시작한 후 OpenCode 1.x, Kilo, MiniMax Code, npm으로 설치한 GitHub Copilot도 원래 대화로 돌아옵니다. Pi와 Kimi는 이제 macOS와 Linux에서도 그렇습니다."
-	},
 	"dated-versions": {
 		"title": "버전 1, 번호는 날짜로",
 		"text": "1 다음의 숫자는 그 버전을 만든 때를 나타냅니다. 먼저 연월일, 이어서 시와 분이며 UTC 기준입니다. 바로 앞 버전은 0.1.0-beta.38입니다."
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Antigravity CLI가 모델에 요청하기 전에 실패하면 대화에 오류와 함께 메시지를 다시 보낼 방법이 표시됩니다. 이전에는 계속 생각 중으로 남았습니다."
 	},
-	"own-conversation": {
-		"text": "다시 시작한 후 에이전트가 같은 폴더에 다른 에이전트가 남긴 대화로 돌아오는 일이 없습니다."
+	"agents-in-any-shell": {
+		"text": "셸이 느리게 시작되거나, 시작할 때 질문을 하거나, Powerlevel10k 같은 보조 프로그램을 계속 실행하는 경우와 Git Bash에서도 다시 시작한 후 에이전트가 돌아옵니다."
+	},
+	"command-line-keys": {
+		"text": "에이전트의 명령줄에 적은 키를 더 이상 저장하지 않습니다. 다시 시작한 후 에이전트는 키 없이 돌아옵니다."
 	},
 	"pi-archive": {
 		"text": "mise처럼 릴리스 압축 파일을 풀어 설치한 Pi, 그리고 npm으로 설치한 GitHub Copilot이나 Grok이 인식됩니다."

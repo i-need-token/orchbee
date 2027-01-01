@@ -23,6 +23,10 @@
 		"title": "Una tecla para los terminales hijos",
 		"text": "`Ctrl+Backquote`, la tecla a la izquierda del 1, abre y contrae los terminales hijos de un panel."
 	},
+	"agents-come-back": {
+		"title": "Cada agente vuelve a su propia conversación",
+		"text": "Tras un reinicio, cada agente que Orchbee conoce vuelve a abrir la conversación en la que estaba, también cuando hay varios iguales en una carpeta o el terminal está en otra máquina. Amp, Kiro, Command Code, CodeBuddy Code, Mastracode y otros vuelven por primera vez."
+	},
 	"views-stay": {
 		"title": "Archivos, cambios y el gráfico de Git, como los dejaste",
 		"text": "Cambiar de espacio de trabajo ya no los vacía: lo plegado, lo elegido y el punto hasta el que te habías desplazado aparecen al instante."
@@ -99,10 +103,6 @@
 		"title": "Los agentes en marcha le cuestan menos a la ventana",
 		"text": "Mostrar un agente que no para de escribir consume menos tiempo de procesador. Sin aceleración gráfica es menos de la mitad, y desplazarse también cuesta menos."
 	},
-	"agents-come-back": {
-		"title": "Más agentes vuelven a sus conversaciones",
-		"text": "Tras un reinicio, OpenCode 1.x, Kilo, MiniMax Code y GitHub Copilot instalado con npm también lo hacen, y Pi y Kimi ahora también en macOS y Linux."
-	},
 	"dated-versions": {
 		"title": "Versión 1, numerada por fecha",
 		"text": "Tras el 1, el número indica cuándo se hizo la versión: año, mes y día, y después la hora en UTC. La versión anterior es 0.1.0-beta.38."
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Cuando Antigravity CLI falla antes de consultar a su modelo, su conversación muestra el error y una forma de volver a enviar el mensaje. Antes se quedaba pensando."
 	},
-	"own-conversation": {
-		"text": "Tras un reinicio, un agente ya no vuelve a una conversación que otro dejó en la misma carpeta."
+	"agents-in-any-shell": {
+		"text": "Tras un reinicio, los agentes también vuelven cuando el shell arranca despacio, pregunta algo al arrancar o mantiene en marcha un programa auxiliar como Powerlevel10k, y también en Git Bash."
+	},
+	"command-line-keys": {
+		"text": "Una clave escrita en la línea de comandos de un agente ya no se guarda. Tras un reinicio, el agente vuelve sin ella."
 	},
 	"pi-archive": {
 		"text": "Ahora se reconocen un Pi descomprimido desde su archivo de publicación, como hace mise, y un GitHub Copilot o un Grok instalados con npm."

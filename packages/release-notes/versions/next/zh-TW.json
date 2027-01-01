@@ -23,6 +23,10 @@
 		"title": "子終端機有快速鍵了",
 		"text": "按 `Ctrl+Backquote`（數字 1 左邊的那個鍵）即可展開或收合面板的子終端機。"
 	},
+	"agents-come-back": {
+		"title": "每個代理程式重新啟動後都回到自己的對話",
+		"text": "重新啟動後，Orchbee 支援的每個代理程式都會重新開啟原本的對話，同一資料夾裡有好幾個相同的代理程式，或終端機在其他機器上時也一樣。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回來。"
+	},
 	"views-stay": {
 		"title": "檔案、變更和 Git 圖形維持你離開時的樣子",
 		"text": "切換工作區不再把它們清空：收合了什麼、選了什麼、捲到哪裡，回來時立刻就在。"
@@ -99,10 +103,6 @@
 		"title": "代理程式工作時，視窗負擔更小",
 		"text": "顯示不斷輸出的代理程式時，現在佔用的處理器時間更少。沒有圖形加速的電腦上不到原來的一半，捲動也更省。"
 	},
-	"agents-come-back": {
-		"title": "更多代理程式能回到原本的對話",
-		"text": "重新啟動後，OpenCode 1.x、Kilo、MiniMax Code 和以 npm 安裝的 GitHub Copilot 也會回到原本的對話，Pi 和 Kimi 現在在 macOS 和 Linux 上也一樣。"
-	},
 	"dated-versions": {
 		"title": "版本 1，以日期編號",
 		"text": "1 後面就是這個版本的製作時間：先是年月日，再來是時分，採用 UTC 時間。上一個版本是 0.1.0-beta.38。"
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Antigravity CLI 還沒詢問模型就失敗時，對話現在會顯示錯誤，並讓你重新傳送訊息。以前它會一直停在思考中。"
 	},
-	"own-conversation": {
-		"text": "重新啟動後，代理程式不會再回到另一個代理程式在同一資料夾留下的對話。"
+	"agents-in-any-shell": {
+		"text": "shell 啟動較慢、啟動時會提問，或帶著 Powerlevel10k 這類常駐的輔助程式時，代理程式重新啟動後也能回來；在 Git Bash 裡也可以。"
+	},
+	"command-line-keys": {
+		"text": "寫在代理程式命令列裡的金鑰不再儲存，重新啟動後代理程式回來時不會帶著它。"
 	},
 	"pi-archive": {
 		"text": "從發行壓縮檔解開的 Pi（例如透過 mise 安裝），以及用 npm 安裝的 GitHub Copilot 或 Grok，現在都能辨識。"

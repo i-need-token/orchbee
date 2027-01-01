@@ -23,6 +23,10 @@
 		"title": "子终端有了快捷键",
 		"text": "按 `Ctrl` 加数字 1 左边的反引号键，可以展开或收起面板里的子终端。"
 	},
+	"agents-come-back": {
+		"title": "每个 Agent 重启后都回到自己的对话",
+		"text": "重启后，Orchbee 支持的每个 Agent 都会重新打开原来的对话，同一文件夹里开了几个相同的 Agent、或者终端在其他机器上时也一样。Amp、Kiro、Command Code、CodeBuddy Code、Mastracode 等是第一次能回来。"
+	},
 	"views-stay": {
 		"title": "文件、改动和 Git 图保持你离开时的样子",
 		"text": "切换工作区时不再先变空白再重新加载，折叠的文件夹、选中的内容和滚动位置都还在。"
@@ -99,10 +103,6 @@
 		"title": "Agent 工作时，窗口占用更少",
 		"text": "显示一个不停输出的 Agent，现在占用的处理器时间更少。没有显卡加速的电脑上不到原来的一半，滚动也更省。"
 	},
-	"agents-come-back": {
-		"title": "更多 Agent 重启后回到原来的对话",
-		"text": "重启后，OpenCode 1.x、Kilo、MiniMax Code 和从 npm 安装的 GitHub Copilot 也会回到原来的对话；Pi 和 Kimi 现在在 macOS 和 Linux 上也可以。"
-	},
 	"dated-versions": {
 		"title": "版本 1，按日期编号",
 		"text": "1 后面就是这个版本的制作时间：先是年月日，再是时分，按 UTC 时间。上一个版本是 0.1.0-beta.38。"
@@ -150,8 +150,11 @@
 	"agy-error": {
 		"text": "Antigravity CLI 还没问模型就出错时，对话里会显示错误，并可以重新发送，不再一直显示“正在思考”。"
 	},
-	"own-conversation": {
-		"text": "重启后，Agent 不会再回到同一文件夹里另一个 Agent 留下的对话。"
+	"agents-in-any-shell": {
+		"text": "shell 启动慢、启动时会提问，或带着 Powerlevel10k 这类常驻的辅助程序时，Agent 重启后也能回来了；在 Git Bash 里也可以。"
+	},
+	"command-line-keys": {
+		"text": "写在 Agent 命令行里的密钥不再保存，重启后 Agent 回来时不带它。"
 	},
 	"pi-archive": {
 		"text": "从发布压缩包解压的 Pi（例如用 mise 安装的），以及用 npm 安装的 GitHub Copilot 和 Grok，现在能被认出来。"
