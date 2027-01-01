@@ -43,6 +43,22 @@
 		"title": "设置文件直接在 Orchbee 里打开",
 		"text": "`config.toml` 现在用自带的编辑器打开；里面有错误时，会直接停在出错的那一行。"
 	},
+	"one-settings": {
+		"title": "所有会话共用一套设置",
+		"text": "主题、字体、快捷键和语言，现在在同一台电脑的每个会话里都一样，以 `default` 会话原来的设置为准。只有 Agent 设置和新终端打开的文件夹仍按会话分开。"
+	},
+	"ask-before-closing": {
+		"title": "关闭标签页和面板可以不再询问",
+		"text": "在设置的「终端」里关掉「关闭前先询问」，不管里面在运行什么都会直接关闭。有未保存更改的文件和网页仍会询问。"
+	},
+	"repository-worktrees": {
+		"title": "单个仓库可以有自己的工作树设置",
+		"text": "在设置的「工作树」里，可以为某个仓库单独设置位置、起点和初始化命令。"
+	},
+	"session-name": {
+		"title": "新建会话只需要一个名称",
+		"text": "想要显示名称时，再点开来填。"
+	},
 	"workspace-machine": {
 		"title": "看得出工作区在哪台机器上",
 		"text": "工作区在其他机器上时，它那一行会标出来。在悬停卡片里点眼睛图标可以隐藏。"
@@ -54,6 +70,10 @@
 	"new-tab-agents": {
 		"title": "新标签页菜单直接列出 Agent",
 		"text": "装了不超过五个 Agent 时，它们直接列在菜单里，不用再打开子菜单。"
+	},
+	"codex-resume-line": {
+		"title": "停下的 Codex 几点继续，终端上写着",
+		"text": "用到额度上限后，终端上有一行写明 Codex 几点自动继续、到时发送什么，也可以当场取消。没打开「额度恢复后继续」时，可以只让它这一次继续。"
 	},
 	"picked-element": {
 		"title": "网页里选中的元素，一读就懂",
@@ -78,6 +98,10 @@
 	"busy-agents": {
 		"title": "Agent 工作时，窗口占用更少",
 		"text": "显示一个不停输出的 Agent，现在占用的处理器时间更少。"
+	},
+	"agents-come-back": {
+		"title": "更多 Agent 重启后回到原来的对话",
+		"text": "重启后，OpenCode 1.x、Kilo、MiniMax Code 和从 npm 安装的 GitHub Copilot 也会回到原来的对话；Pi 和 Kimi 现在在 macOS 和 Linux 上也可以。"
 	},
 	"dated-versions": {
 		"title": "版本 1，按日期编号",
@@ -119,6 +143,18 @@
 	},
 	"agy-error": {
 		"text": "Antigravity CLI 还没问模型就出错时，对话里会显示错误，并可以重新发送，不再一直显示“正在思考”。"
+	},
+	"own-conversation": {
+		"text": "重启后，Agent 不会再回到同一文件夹里另一个 Agent 留下的对话。"
+	},
+	"pi-archive": {
+		"text": "从发布压缩包解压的 Pi（例如用 mise 安装的），以及用 npm 安装的 GitHub Copilot 和 Grok，现在能被认出来。"
+	},
+	"agy-commands": {
+		"text": "`agy --hub`、`agy login` 等没有界面的 Antigravity CLI 命令，不再被当成打开的对话。"
+	},
+	"codex-resume-clock": {
+		"text": "等待额度恢复期间，在 Codex 的终端里点击、滚动或打过字，它到时仍会继续；在另一个时区的机器上，时间也不会再算错。"
 	},
 	"page-keys": {
 		"text": "在 macOS 上，Orchbee 里打开的网页和 HTML 文件可以用 Command+C、Command+V 和 Command+A 了。"

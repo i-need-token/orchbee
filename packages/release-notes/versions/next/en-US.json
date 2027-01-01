@@ -43,6 +43,22 @@
 		"title": "The settings file opens in Orchbee",
 		"text": "`config.toml` opens in Orchbee's own editor, at the line with the mistake if there is one."
 	},
+	"one-settings": {
+		"title": "One set of settings for all Sessions",
+		"text": "Theme, font, keys and language are now the same in every Session of a computer, as your Session `default` had them. Only the settings for Agents and the folder new terminals open in stay with each Session."
+	},
+	"ask-before-closing": {
+		"title": "Close Tabs and Panels without a question",
+		"text": "Turn off **Ask before closing** in Settings > Terminal, and they close at once, whatever runs in them. Files and web pages with unsaved changes still ask."
+	},
+	"repository-worktrees": {
+		"title": "Worktree settings for a single repository",
+		"text": "Settings > Worktrees can give a repository its own location, base and setup commands."
+	},
+	"session-name": {
+		"title": "One name for a new Session",
+		"text": "The form asks for a display name only if you want one."
+	},
 	"workspace-machine": {
 		"title": "See which machine a Workspace is on",
 		"text": "A Workspace on another machine now says so on its row. The eye in its hover card hides it."
@@ -54,6 +70,10 @@
 	"new-tab-agents": {
 		"title": "Agents right in the New Tab menu",
 		"text": "With up to five installed Agents, the menu lists each of them directly, so one starts without opening a submenu."
+	},
+	"codex-resume-line": {
+		"title": "See when a stopped Codex goes on",
+		"text": "At its usage limit, a line on its terminal says when Codex goes on by itself and what is sent then, with a button to stop that. Where **Resume after quota reset** is off, the line offers it for this limit alone."
 	},
 	"picked-element": {
 		"title": "What you pick in a web page reads like words",
@@ -78,6 +98,10 @@
 	"busy-agents": {
 		"title": "Agents at work cost the window less",
 		"text": "Showing an Agent that keeps writing takes less processor time."
+	},
+	"agents-come-back": {
+		"title": "More Agents come back in their conversations",
+		"text": "After a restart, OpenCode 1.x, Kilo, MiniMax Code and GitHub Copilot from npm do so too, and Pi and Kimi now also on macOS and Linux."
 	},
 	"dated-versions": {
 		"title": "Version 1, numbered by date",
@@ -119,6 +143,18 @@
 	},
 	"agy-error": {
 		"text": "When Antigravity CLI fails before it asks its model, its conversation shows the error and a way to send the message again. It used to go on thinking."
+	},
+	"own-conversation": {
+		"text": "After a restart, an Agent no longer comes back in a conversation that another one left in the same folder."
+	},
+	"pi-archive": {
+		"text": "A Pi unpacked from its release archive, as mise does it, and a GitHub Copilot or Grok installed with npm are recognized."
+	},
+	"agy-commands": {
+		"text": "`agy --hub`, `agy login` and the other commands of Antigravity CLI without an interface no longer count as an open conversation."
+	},
+	"codex-resume-clock": {
+		"text": "Codex goes on after its limit even if you clicked, scrolled or typed in its terminal in the meantime, and at the right time on a machine in another time zone."
 	},
 	"page-keys": {
 		"text": "On macOS, Command+C, Command+V and Command+A work in the web pages and HTML files you open in Orchbee."

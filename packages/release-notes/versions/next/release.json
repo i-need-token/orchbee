@@ -45,6 +45,22 @@
 			"kind": "improved"
 		},
 		{
+			"id": "one-settings",
+			"kind": "improved"
+		},
+		{
+			"id": "ask-before-closing",
+			"kind": "improved"
+		},
+		{
+			"id": "repository-worktrees",
+			"kind": "improved"
+		},
+		{
+			"id": "session-name",
+			"kind": "improved"
+		},
+		{
 			"id": "workspace-machine",
 			"kind": "improved"
 		},
@@ -54,6 +70,10 @@
 		},
 		{
 			"id": "new-tab-agents",
+			"kind": "improved"
+		},
+		{
+			"id": "codex-resume-line",
 			"kind": "improved"
 		},
 		{
@@ -78,6 +98,10 @@
 		},
 		{
 			"id": "busy-agents",
+			"kind": "improved"
+		},
+		{
+			"id": "agents-come-back",
 			"kind": "improved"
 		},
 		{
@@ -130,6 +154,22 @@
 		},
 		{
 			"id": "agy-error",
+			"kind": "fixed"
+		},
+		{
+			"id": "own-conversation",
+			"kind": "fixed"
+		},
+		{
+			"id": "pi-archive",
+			"kind": "fixed"
+		},
+		{
+			"id": "agy-commands",
+			"kind": "fixed"
+		},
+		{
+			"id": "codex-resume-clock",
 			"kind": "fixed"
 		},
 		{
