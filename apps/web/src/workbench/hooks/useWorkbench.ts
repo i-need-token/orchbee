@@ -1526,8 +1526,8 @@ export function useWorkbench({
 			),
 		isCreatedProjectActive,
 		onDirectoryRefusalShown: authorityNotice.withdrawDirectoryRefusal,
-		runtime: actionRuntime,
 		scope: actions.scope,
+		typedRuntime: actions.typedRuntime,
 	});
 	const worktrees = authorityNotice.authority.worktrees;
 	const newFolderAvailable = projectFolderAcquisition?.newFolder !== undefined;

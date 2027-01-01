@@ -1,9 +1,8 @@
 import {
-	createTypedActionRuntime,
 	defineAction,
 	type ActionExecution,
-	type ActionRuntime,
 	type ActionScope,
+	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { workbenchMessages } from '@orchbee/i18n';
@@ -50,8 +49,9 @@ interface UseWorkbenchProjectCreationOptions {
 	readonly isCreatedProjectActive: (receipt: WorkbenchProjectCreationReceipt) => boolean;
 	/** The path form now says why its folder was refused, so the status line need not. */
 	readonly onDirectoryRefusalShown: () => void;
-	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
+	/** The Workbench's own, as the Sidebar's menu starts New Project through it. */
+	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
 /**
@@ -138,8 +138,8 @@ export function useWorkbenchProjectCreation({
 	createWorkspaceAtDirectory,
 	isCreatedProjectActive,
 	onDirectoryRefusalShown,
-	runtime,
 	scope,
+	typedRuntime,
 }: UseWorkbenchProjectCreationOptions): WorkbenchProjectCreationView {
 	const [pathFormOpen, setPathFormOpen] = React.useState(false);
 	const [path, setPath] = React.useState('');
@@ -195,7 +195,7 @@ export function useWorkbenchProjectCreation({
 
 	React.useEffect(() => {
 		const busy = { kind: 'disabled' } as const;
-		const registration = createTypedActionRuntime<WorkbenchActionCatalog>(runtime).register(
+		const registration = typedRuntime.register(
 			scope,
 			defineAction({
 				category: { id: 'projects', title: workbenchMessages.actionCategoryProjects },
@@ -223,7 +223,7 @@ export function useWorkbenchProjectCreation({
 			}),
 		);
 		return () => registration.dispose();
-	}, [newFolderAvailable, open, pending, runtime, scope]);
+	}, [newFolderAvailable, open, pending, scope, typedRuntime]);
 
 	const closePathForm = useMemoizedFn(() => setPathFormOpen(false));
 	const reopenRefused = useMemoizedFn(

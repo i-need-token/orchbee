@@ -12,6 +12,7 @@ import {
 } from '@orchbee/actions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { WorkbenchActionCatalog } from '../../../../actions/workbench-action-ids';
 import type {
 	WorkbenchProjectFolderAcquisition,
 	WorkbenchProjectFolderAcquisitionResult,
@@ -29,6 +30,7 @@ it.each([true, false])(
 	async (native) => {
 		const runtime = new ActionRuntime();
 		const scope = runtime.createScope('workspace-directory');
+		const typedRuntime = createTypedActionRuntime<WorkbenchActionCatalog>(runtime);
 		const createWorkspaceAtDirectory = vi.fn<
 			(projectId: string, path: string) => ActionExecution<unknown>
 		>(() => testAction<void>({ kind: 'completed' }).execute());
@@ -48,8 +50,8 @@ it.each([true, false])(
 				createWorkspaceAtDirectory,
 				isCreatedProjectActive: () => false,
 				onDirectoryRefusalShown: () => {},
-				runtime,
 				scope,
+				typedRuntime,
 			}),
 		);
 		await act(async () =>

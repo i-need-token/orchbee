@@ -11,6 +11,7 @@ import {
 	type ActionOutputFor,
 	type ActionRuntime,
 	type ActionScope,
+	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
@@ -190,6 +191,11 @@ interface WorkbenchActions {
 	 */
 	readonly closeShown: (source: ActionInvocationSource) => boolean;
 	readonly scope: ActionScope;
+	/**
+	 * What the functions above start Actions through. It refuses one that another adapter of the
+	 * catalog registered, so whoever registers an Action they start does it here.
+	 */
+	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
 export function useWorkbenchActions({
@@ -952,5 +958,13 @@ export function useWorkbenchActions({
 		},
 	);
 
-	return { closeShown, focusAfterTabClose, invoke, invokeSelfReporting, invokeShortcut, scope };
+	return {
+		closeShown,
+		focusAfterTabClose,
+		invoke,
+		invokeSelfReporting,
+		invokeShortcut,
+		scope,
+		typedRuntime,
+	};
 }

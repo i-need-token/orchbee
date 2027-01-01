@@ -1318,7 +1318,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		},
 	);
 
-	it('uses a native Folder capability for atomic Project creation', async () => {
+	it("creates a Project in the Folder the person picks from the Sidebar's own menu", async () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(emptySnapshot());
 		const create = publishingCreate(projectWorkspaceRuntime, orchbeeSnapshot(2), 1);
 		const selectExistingFolder = vi
@@ -1330,7 +1330,10 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			projectWorkspaceRuntime,
 		});
 
-		await startNewProject('New Project…', 'Select Folder…');
+		const rail = document.querySelector<HTMLElement>('[data-slot="workbench-rail"]');
+		if (rail === null) throw new Error('Expected the rail.');
+		fireEvent.contextMenu(rail, { clientX: 20, clientY: 300 });
+		fireEvent.click(await screen.findByRole('menuitem', { name: 'New Project…' }));
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 				path: '/workspace/orchbee',
