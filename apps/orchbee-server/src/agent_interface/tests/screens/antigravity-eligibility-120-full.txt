@@ -1,0 +1,41 @@
+size=120x40 cursor=2,37
+
+      ▄▀▀▄        Antigravity CLI 1.6.4
+     ▀▀▀▀▀▀       ~/work/demo
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": unexpected
+     EOF
+
+────────────────────────────────────────────────────────────
+> Read the errands in this folder first.
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": unexpected
+     EOF
+
+────────────────────────────────────────────────────────────
+> Go on
+
+⚠ Eligibility Check
+  ⎿  Eligibility check failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": unexpected
+     EOF
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts

@@ -2,7 +2,7 @@ export type {
 	AgentConversationLiveModule,
 	ConversationEnding,
 	LiveActResult,
-	LiveFirstCommand,
+	LiveFirstMessage,
 	LiveAnswerResult,
 	LiveCommandList,
 	LiveConversation,

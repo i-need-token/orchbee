@@ -83,6 +83,9 @@ const ERROR: &str = "⚠ ";
 const ERROR_NUMBER: &str = "Error ID: ";
 /// The row over the one that says why agy could not send a message.
 const UNSENT: &str = "⚠ Send Message Error";
+/// The row over the one that says why a turn ended before agy asked its model: it could not tell
+/// whether the account may use it.
+const INELIGIBLE: &str = "⚠ Eligibility Check";
 /// How agy begins what it says as it opens a conversation that another one has open.
 const ELSEWHERE: &str = "⚠ Conversation already open";
 /// The characters of a UUID.
@@ -1827,15 +1830,21 @@ fn queued(rows: &[String]) -> Option<Vec<Queued>> {
 
 /// How agy says right above the block that starts at row `start` that its last turn ended without
 /// finishing. An error starts in the first column and wraps at the screen's edge. The row with its
-/// number closes it, whose last part, the step, stands in a second row on a narrow screen. Of a
-/// message it could not send, agy says in full mode that a turn was interrupted too.
+/// number closes it, whose last part, the step, stands in a second row on a narrow screen. One that
+/// came before agy asked its model has a heading in place of a number. Any other such heading tells of
+/// no turn, as that of a warning. Of a message it could not send, agy says in full mode that a turn was
+/// interrupted too.
 fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
     let above = |row: usize| (0..row).rposition(|row| !block.row(row).is_empty());
     let last = above(start)?;
     let interrupted = block.row(last).starts_with(INTERRUPTED);
     let said = if interrupted { above(last) } else { Some(last) };
-    if said.is_some_and(|last| told(block, last, UNSENT)) {
+    if said.is_some_and(|last| told(block, last, UNSENT).is_some()) {
         return Some(Ended::Unsent);
+    }
+    let refused = said.and_then(|last| told(block, last, INELIGIBLE));
+    if let Some(text) = refused.and_then(|rows| unwrapped(&rows, said_width(columns))) {
+        return Some(Ended::Failed(Failure { text, step: None }));
     }
     if interrupted {
         return Some(Ended::Interrupted);
@@ -1866,17 +1875,21 @@ fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
 /// conversation open.
 fn elsewhere(block: &Block, start: usize) -> bool {
     let last = (0..start).rposition(|row| !block.row(row).is_empty());
-    last.is_some_and(|last| told(block, last, ELSEWHERE))
+    last.is_some_and(|last| told(block, last, ELSEWHERE).is_some())
 }
 
-/// Whether the rows that end with row `last` are what agy says under the line `heading`.
-fn told(block: &Block, last: usize, heading: &str) -> bool {
+/// What agy says under the line `heading` in the rows that end with row `last`, without what it draws
+/// before each; none where they are nothing of the kind.
+fn told(block: &Block, last: usize, heading: &str) -> Option<Vec<String>> {
     let first = (0..=last)
         .rev()
-        .find(|&row| !block.row(row).starts_with(SAID_ON));
-    first.is_some_and(|row| {
-        block.row(row).starts_with(SAID) && row > 0 && block.row(row - 1) == heading
-    })
+        .find(|&row| !block.row(row).starts_with(SAID_ON))?;
+    let text = block.row(first).strip_prefix(SAID)?;
+    if block.row(first.checked_sub(1)?) != heading {
+        return None;
+    }
+    let on = (first + 1..=last).filter_map(|row| block.row(row).strip_prefix(SAID_ON));
+    Some(std::iter::once(text).chain(on).map(str::to_owned).collect())
 }
 
 /// The step an error's number names, `Error ID: <UUID>-<step>`, after which agy 1.5.32 still names
@@ -1907,8 +1920,7 @@ fn said(block: &Block, start: usize, columns: u16) -> Option<Said> {
             row => row.strip_prefix(SAID_ON)?.to_owned(),
         });
     }
-    let width = usize::from(columns).saturating_sub(strays::width(SAID));
-    let text = rejoined(&rows, width);
+    let text = said_text(&rows, columns);
     let closed = (text.strip_prefix("Exited "))
         .and_then(|text| text.strip_suffix(" command"))
         .is_some_and(|name| command.split(' ').next() == Some(name));
@@ -1918,9 +1930,27 @@ fn said(block: &Block, start: usize, columns: u16) -> Option<Said> {
     })
 }
 
+/// The cells agy fills of each row it prints after the mark that `SAID` holds: the last one of the
+/// screen stays free.
+fn said_width(columns: u16) -> usize {
+    usize::from(columns).saturating_sub(strays::width(SAID) + 1)
+}
+
+/// What agy printed in `rows` after the mark that `SAID` holds, on a screen `columns` wide, as it was
+/// written.
+fn said_text(rows: &[String], columns: u16) -> String {
+    let width = said_width(columns);
+    joined(rows, width + 1, width)
+}
+
 /// Rows of a text agy wraps at spaces in `width` cells, as the text was written: a break stays one
 /// where the next word still had room, or where either row is blank.
 pub(super) fn rejoined(rows: &[String], width: usize) -> String {
+    joined(rows, width, width)
+}
+
+/// `rows` as [`rejoined`] has them, where a word too long for a row fills `filled` cells of it.
+fn joined(rows: &[String], width: usize, filled: usize) -> String {
     let mut text = String::new();
     let mut above: Option<&String> = None;
     for row in rows {
@@ -1930,7 +1960,7 @@ pub(super) fn rejoined(rows: &[String], width: usize) -> String {
             let room = strays::width(above) + strays::width(word) + 2 <= width;
             if above.is_empty() || row.is_empty() || room {
                 text.push('\n');
-            } else if !inside_word(above, row, width) {
+            } else if !inside_word(above, row, filled) {
                 text.push(' ');
             }
         }

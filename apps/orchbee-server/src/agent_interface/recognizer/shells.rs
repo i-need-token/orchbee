@@ -4,8 +4,7 @@
 use orchbee_terminal_protocol::{TerminalTextStyle, terminal_palette_index};
 
 use super::super::{Runs, Shell, ShellState};
-use super::strays::width;
-use super::{SAID, SAID_ON, rejoined};
+use super::{SAID, SAID_ON, rejoined, said_text};
 
 /// The mark of a command, and the one it shows instead for each other moment while the command runs.
 const MARK: char = '●';
@@ -68,8 +67,7 @@ fn output(rows: &[&str], columns: u16) -> (String, u32) {
     {
         last.truncate(at);
     }
-    let room = usize::from(columns).saturating_sub(width(SAID));
-    (rejoined(&lines, room), hidden.unwrap_or(0))
+    (said_text(&lines, columns), hidden.unwrap_or(0))
 }
 
 /// The commands in `rows`, those above agy's prompt box on a screen `columns` wide, drawn as `looks`

@@ -3,7 +3,6 @@ import type { PlansDecided } from './LivePlans';
 import type { RequestNotes } from './LiveRequests';
 import type { LiveSettingsLines } from './LiveSettingsLines';
 import type { SideQuestionNotes } from './LiveSideQuestions';
-import type { Outgoing } from './outgoing-messages';
 import type { SubagentStatesByStep } from './SubagentStates';
 
 /**
@@ -27,8 +26,6 @@ export interface FeedNotes {
 	/** The background tasks that are over whatever the record says, by their ids, with when each started. */
 	readonly endedTasks: ReadonlyMap<string, number | null>;
 	readonly lines: readonly LeftLine[];
-	/** What was sent and the Agent took, of which its record held no copy yet. */
-	readonly messages: readonly Outgoing[];
 	readonly plans: PlansDecided;
 	readonly requests: RequestNotes | null;
 	readonly settingsLines: LiveSettingsLines;

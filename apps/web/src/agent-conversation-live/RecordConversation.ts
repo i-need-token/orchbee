@@ -7,7 +7,7 @@ import { agentAway } from '../agent-conversation-policy';
 import type { ConversationSnapshot } from '../agent-conversation-view';
 import { LiveTranscript, type KeptText, type TranscriptClientShare } from '../agent-transcripts';
 import type {
-	LiveFirstCommand,
+	LiveFirstMessage,
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationOptions,
@@ -238,8 +238,8 @@ export class RecordConversation implements LiveConversation {
 		this.#watchCall();
 	}
 
-	showFirstCommand(command: LiveFirstCommand): void {
-		this.#feed?.showFirstCommand(command);
+	showFirst(messages: readonly LiveFirstMessage[]): void {
+		this.#feed?.showFirst(messages);
 	}
 
 	readonly readContent = (reference: ConversationContentReference): Promise<ConversationContent> =>

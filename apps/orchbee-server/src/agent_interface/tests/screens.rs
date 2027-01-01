@@ -474,6 +474,18 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             })),
             ..idle()
         }),
+        // agy asked no model, so nothing numbers the error, which stands under a heading of its own.
+        "eligibility" => main(Main {
+            ended: Some(Ended::Failed(Failure {
+                text: concat!(
+                    r#"Eligibility check failed: Post "https://daily-cloudcode-pa.googleapis.com"#,
+                    r#"/v1internal:loadCodeAssist": unexpected EOF"#
+                )
+                .into(),
+                step: None,
+            })),
+            ..idle()
+        }),
         // agy says in full mode that a turn was interrupted too.
         "unsent" => main(Main {
             ended: Some(Ended::Unsent),
@@ -1678,6 +1690,35 @@ fn without_a_footer_the_model_told_last_stands() {
         let rows = shown.rows.join("\n");
         assert_eq!(model(shown).as_deref(), expected, "{rows}");
     }
+}
+
+/// What agy 1.6.4 printed of a path longer than a row: the path fills the cells agy uses of one and
+/// goes on in the next, and it reads whole.
+#[test]
+fn a_path_agy_breaks_over_rows_reads_whole() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let mut capture = recording("eligibility-48-full");
+    let boxed = row(&capture, ">") - 1;
+    capture.rows[..boxed].fill(String::new());
+    for (drawn, row) in capture.rows.iter_mut().zip([
+        "> /add-dir errands",
+        "  ⎿  error: directory not found:",
+        "     /tmp/a-long-folder-name-without-any-space-",
+        "     in-it/and-another-below-it/and-more",
+    ]) {
+        row.clone_into(drawn);
+    }
+    let reading = read(&recognizers, &capture, Some("1.6.4")).map(|reading| reading.surface);
+    let Some(Surface::Main(main)) = reading else {
+        panic!("reads {reading:?}")
+    };
+    assert_eq!(
+        main.said.map(|said| said.text).as_deref(),
+        Some(concat!(
+            "error: directory not found: /tmp/a-long-folder-name-without-any-space-",
+            "in-it/and-another-below-it/and-more"
+        ))
+    );
 }
 
 #[test]

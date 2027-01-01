@@ -21,6 +21,7 @@ import type {
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { record, shownMessages, turn } from './live-record-harness';
 import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+import { waits } from './live-terminal-harness';
 import { ownRecord, runs, step as underWay } from './subagent-record-harness';
 import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
@@ -545,6 +546,177 @@ describe('a turn whose record does not say how it ended', () => {
 			['1', 'unfinished'],
 			['2', 'failed'],
 		]);
+	});
+
+	describe('and that failed before the Agent asked its model', () => {
+		const refused = inputBox({
+			ended: {
+				kind: 'failed',
+				step: null,
+				text: 'Eligibility check failed: Get "https://www.example.com/userinfo": EOF',
+			},
+		});
+		/** Each of the person's messages by its id, a sent one's as `sent`, with how its turn ended. */
+		const turns = (feed: LiveRecordFeed) =>
+			feed.current().conversation.entries.flatMap((entry) => {
+				if (entry.kind !== 'turn' || entry.prompt === null) return [];
+				const { id } = entry.prompt;
+				const error = entry.items.find((item) => item.kind === 'error');
+				return [`${id.startsWith('sent-') ? 'sent' : id}: ${error?.cause ?? entry.ending}`];
+			});
+
+		it('stands with the error where the record never has it, however often it fails the same way', async () => {
+			const { answer, feed, send } = opened(record(['one']));
+			void send('two');
+			feed.setInterface(refused);
+			await answer(reply(CONFIRMED));
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network']);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network']);
+			expect(feed.current().handedBack).toEqual([]);
+
+			// The screen says the same all along where the Agent is quicker than it is read.
+			void send('two');
+			await answer(reply(CONFIRMED));
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: null']);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: network']);
+
+			// The same words again, which get through, are another message.
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.setInterface(inputBox({ busy: true }));
+			feed.show(record(['one', 'two']), 0);
+			feed.setInterface(inputBox());
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(feed)).toEqual([
+				'0: completed',
+				'sent: network',
+				'sent: network',
+				'1: completed',
+			]);
+		});
+
+		it('gives way to its record, which may come before or after the screen tells of the error', async () => {
+			const { answer, feed, send } = opened(record(['one']));
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.setInterface(refused);
+			feed.show(unended(['one', 'two']), 0);
+			expect(turns(feed)).toEqual(['0: unfinished', '1: network']);
+
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.show(unended(['one', 'two', 'two']), 0);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(turns(feed)).toEqual(['0: unfinished', '1: network', '2: network']);
+		});
+
+		it('gives way to its record however late that has it, and to no other message', async () => {
+			const { answer, feed, send } = opened(record(['one']));
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.setInterface(refused);
+			// What the person typed in the terminal is no copy of it.
+			feed.show(record(['one', 'typed there']), 0);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', '1: completed']);
+			await vi.advanceTimersByTimeAsync(60_000);
+			feed.show(record(['one', 'typed there', 'two']), 0);
+			expect(turns(feed)).toEqual(['0: completed', '1: completed', '2: completed']);
+		});
+
+		it('fails with what waited in the queue behind it, each by the error of its own turn', async () => {
+			const { answer, feed, send, terminal } = opened(record(['one']));
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.setInterface(inputBox({ busy: true }));
+			void terminal.send({ attachments: [], localId: 'three', mode: 'after-turn', text: 'three' });
+			await answer(reply(CONFIRMED));
+			const queued = () => feed.current().queue.map(({ text }) => text);
+			feed.setInterface(inputBox({ busy: true, queued: [waits('three')] }));
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(queued()).toEqual(['three']);
+
+			// The Agent takes the queue as the turn before it ends, whose error is not its own.
+			feed.setInterface(refused);
+			expect(turns(feed).slice(0, 2)).toEqual(['0: completed', 'sent: network']);
+			expect(turns(feed)).not.toEqual(['0: completed', 'sent: network', 'sent: network']);
+			feed.setInterface(inputBox({ busy: true }));
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(queued()).toEqual([]);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: null']);
+			feed.setInterface(refused);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: network']);
+			expect(feed.current().handedBack).toEqual([]);
+		});
+
+		it('fails with what waited in the queue where the Agent was quicker than its screen is read', async () => {
+			const { answer, feed, terminal } = opened(record(['one']));
+			feed.setInterface(inputBox({ busy: true }));
+			for (const text of ['two', 'three']) {
+				void terminal.send({ attachments: [], localId: text, mode: 'after-turn', text });
+				await answer(reply(CONFIRMED));
+			}
+			feed.setInterface(inputBox({ busy: true, queued: [waits('two'), waits('three')] }));
+			await vi.advanceTimersByTimeAsync(1_000);
+			feed.setInterface(refused);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: network']);
+			expect(feed.current().handedBack).toEqual([]);
+			// The record may join them all the same.
+			feed.show(record(['one', 'two\nthree']), 0);
+			expect(turns(feed)).toEqual(['0: completed', '1: completed']);
+		});
+
+		it('stands with those sent before the conversation showed, but for what the record has, or comes back', async () => {
+			const error = 'Get "https://www.example.com/userinfo": EOF';
+			const first = { answer: null, error, sentAt: 1, text: 'one' };
+			const next = ['two', 'three'].map((text) => ({ answer: null, error: null, sentAt: 1, text }));
+			const { feed } = opened();
+			feed.setInterface(inputBox({ busy: true, queued: [waits('two'), waits('three')] }));
+			feed.showFirst([first, ...next]);
+			expect(turns(feed)).toEqual(['sent: network']);
+			expect(feed.current().queue.map(({ text }) => text)).toEqual(['two', 'three']);
+			feed.setInterface(inputBox({ busy: true }));
+			feed.setInterface(refused);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(feed)).toEqual(['sent: network', 'sent: network', 'sent: network']);
+
+			// The Agent took the last one with the one before it, and let go of it.
+			const { feed: other } = opened(record(['two']));
+			other.showFirst([first, ...next]);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(turns(other)).toEqual(['sent: network', '0: completed']);
+			expect(other.current().handedBack?.map(({ text }) => text)).toEqual(['three']);
+			expect(other.current().queue).toEqual([]);
+		});
+
+		it('is not told of by a screen that shows something else, nor of a turn that goes on after all', async () => {
+			const { answer, feed, send } = opened(record(['one']));
+			void send('two');
+			await answer(reply(CONFIRMED));
+			feed.setInterface(refused);
+			void send('three');
+			feed.setInterface({ kind: 'unknown', request: false });
+			await answer(reply(CONFIRMED));
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: null']);
+			feed.setInterface(confirmation('make'));
+			expect(turns(feed)).toEqual(['0: completed', 'sent: network', 'sent: null']);
+			feed.setInterface(inputBox());
+
+			// The error of the turn before still stood there as the Agent took the message.
+			const slow = opened(record(['one']));
+			void slow.send('two');
+			await slow.answer(reply(CONFIRMED));
+			slow.feed.setInterface(refused);
+			void slow.send('three');
+			await slow.answer(reply(CONFIRMED));
+			await vi.advanceTimersByTimeAsync(1_000);
+			slow.feed.setInterface(inputBox({ busy: true }));
+			expect(turns(slow.feed)).toEqual(['0: completed', 'sent: network', 'sent: null']);
+		});
 	});
 });
 

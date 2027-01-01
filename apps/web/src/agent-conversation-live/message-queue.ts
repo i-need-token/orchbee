@@ -46,8 +46,8 @@ function told<Sent extends QueueSender>(
 /**
  * The rows of the Agent's queue with the messages of `sent` they stand for, in the queue's order. The
  * Agent puts commands for the person's own shell before the messages and draws both alike, so every
- * row before one of them is a command too. The last command sent is the last that waits, since those
- * before it may have left the queue.
+ * row before one of them is a command too. The last one sent is the last that waits, since those
+ * before it, which may say the same, may have left the queue.
  */
 export function waitingIn<Sent extends QueueSender>(
 	rows: readonly LiveInterfaceQueued[],
@@ -55,8 +55,8 @@ export function waitingIn<Sent extends QueueSender>(
 ): readonly Waiting<Sent>[] {
 	const commands = told([...rows].reverse(), sent.filter(({ kind }) => kind === 'shell').reverse());
 	const messages = told(
-		rows.filter((row) => !commands.has(row)),
-		sent.filter(({ kind }) => kind !== 'shell'),
+		rows.filter((row) => !commands.has(row)).reverse(),
+		sent.filter(({ kind }) => kind !== 'shell').reverse(),
 	);
 	const lastCommand = Math.max(...rows.map((row, index) => (commands.has(row) ? index : -1)));
 	return rows.map((row, index) => {

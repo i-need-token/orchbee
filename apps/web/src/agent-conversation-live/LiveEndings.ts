@@ -1,11 +1,7 @@
-import type {
-	ConversationError,
-	ConversationItem,
-	ConversationTurn,
-} from '../agent-conversation-model';
-import { antigravityError } from '../agent-transcripts';
+import type { ConversationItem, ConversationTurn } from '../agent-conversation-model';
 import type { ConversationEnding } from './agent-conversation-live-contract';
 import type { LiveInterfaceEnding } from './live-interface-contract';
+import { turnError } from './turnError';
 
 function stepOf(said: LiveInterfaceEnding): number | null {
 	return said.kind === 'failed' ? said.step : null;
@@ -15,21 +11,6 @@ function stepOf(said: LiveInterfaceEnding): number | null {
 function same(one: LiveInterfaceEnding, other: LiveInterfaceEnding): boolean {
 	if (one.kind === 'interrupted' || other.kind === 'interrupted') return one.kind === other.kind;
 	return one.step === other.step && (one.step !== null || one.text === other.text);
-}
-
-/** The error the screen shows, as an item of the turn it ended. */
-function errorOf(said: LiveInterfaceEnding, turn: ConversationTurn): ConversationError | null {
-	if (said.kind === 'interrupted') return null;
-	const { cause, resetsAfter, words } = antigravityError(said.text);
-	const at = turn.items.at(-1)?.time ?? turn.startedAt;
-	return {
-		cause,
-		id: `${turn.id}.ended`,
-		kind: 'error',
-		resetsAt: at === null || resetsAfter === null ? null : at + resetsAfter,
-		text: { kind: 'inline', text: words },
-		time: null,
-	};
 }
 
 /** A step as the end of its turn leaves it, which its result no longer reaches. */
@@ -51,6 +32,7 @@ function endedAs(turn: ConversationTurn, { error }: ConversationEnding): Convers
  * what it said is kept for the turn. What the record holds of a turn after that counts instead. After
  * a new start the screen says that a turn was stopped where the end of the run before cut it off too,
  * as the record may, so of a turn that an earlier run left neither tells that the person stopped it.
+ * An error without a number may come before any turn of the new run, and is none of that turn's either.
  */
 export class LiveEndings {
 	readonly #endings: Map<string, ConversationEnding>;
@@ -73,21 +55,36 @@ export class LiveEndings {
 		this.#note = note;
 	}
 
+	/** The error the screen says ended its last turn, in the Agent's words; null where it says none. */
+	get error(): string | null {
+		return this.#said?.kind === 'failed' ? this.#said.text : null;
+	}
+
 	/** Whether the screen says that the person stopped its last turn. */
 	get stopped(): boolean {
 		return this.#said?.kind === 'interrupted';
 	}
 
-	/** Takes what the screen says of its last turn's ending, which it leaves out while the Agent works. */
-	read(said: LiveInterfaceEnding | null, busy: boolean): void {
+	/**
+	 * Takes what the screen says of its last turn's ending, which it leaves out while the Agent works;
+	 * true where it did not say that before.
+	 */
+	read(said: LiveInterfaceEnding | null, busy: boolean): boolean {
 		if (busy) this.#worked = true;
 		if (busy || said === null) {
 			this.#said = null;
 			this.#placed = null;
-			return;
+			return false;
 		}
-		if (this.#said === null || !same(this.#said, said)) this.#placed = null;
+		const anew = this.#said === null || !same(this.#said, said);
+		if (anew) this.#placed = null;
 		this.#said = said;
+		return anew;
+	}
+
+	/** Has what the screen says be of a turn that came after the one it was taken for. */
+	ofLaterTurn(): void {
+		this.#placed = null;
 	}
 
 	/**
@@ -100,7 +97,7 @@ export class LiveEndings {
 	 */
 	place(turn: ConversationTurn, lastStep: number | null, other: boolean, left: boolean): void {
 		const said = this.#said;
-		if (said === null || (said.kind === 'interrupted' && left)) return;
+		if (said === null || (left && stepOf(said) === null)) return;
 		const afterItem = turn.items.at(-1)?.id ?? null;
 		const placed = this.#placed;
 		if (placed !== null) {
@@ -123,7 +120,8 @@ export class LiveEndings {
 		// A number comes again once the person went back.
 		const taken = [...this.#endings.values()].some((one) => one.step === step);
 		if (!numbered && step !== null && taken) return;
-		this.#keep({ afterItem, error: errorOf(said, turn), step, turn: turn.id });
+		const error = said.kind === 'failed' ? turnError(said.text, turn) : null;
+		this.#keep({ afterItem, error, step, turn: turn.id });
 	}
 
 	/**

@@ -19,7 +19,9 @@
 //! `view` ones its Agent View. The `-outside` and `-reason` ones show how agy 1.6.3 says why it asks:
 //! for a file outside the workspace, and what a hook of the person's says, in one line or in several.
 //! `several-review` shows the key agy 1.6.4 names below a question while a file waits for a review,
-//! and `survey` the survey agy 1.6.1 shows by itself.
+//! and `survey` the survey agy 1.6.1 shows by itself. The `eligibility` ones show how agy 1.6.4 refuses
+//! each message before it asks its model, as it could not reach the service that says whether the
+//! account may use it.
 mod agent_view;
 mod back;
 mod control_c;
@@ -122,6 +124,12 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-long-words-48-normal",
     "edit-file-low-80-full",
     "edit-file-low-80-normal",
+    "eligibility-120-full",
+    "eligibility-120-normal",
+    "eligibility-200-full",
+    "eligibility-48-full",
+    "eligibility-48-normal",
+    "eligibility-80-full",
     "elsewhere-80-full",
     "error-120-normal",
     "error-wrapped-48-full",

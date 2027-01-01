@@ -465,6 +465,15 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   person stopped a turn, which the row `⎿  Interrupted · …` says; the error uses up the number of a
   step there, so the record goes on with one step left out. The surface carries both as `ended`,
   while they are the last thing above the box.
+- A turn that ends before agy asks its model leaves its error under a heading instead, drawn like
+  agy's warnings and without a number: `⚠ Eligibility Check` over `⎿  Eligibility check failed: …`,
+  where agy cannot ask whether the account may use it. agy 1.6.4 says so as it starts, before anyone
+  sent anything, and then for each message in the very frame that takes it out of the prompt box, never
+  at work on it. `ended` carries it with no `step`. Only this heading tells of a turn: `⚠ Warning` and
+  the others may stand there while nothing failed. agy's record holds nothing of such a message, so the
+  Client shows one that went from it with the error. One typed in agy itself shows only there.
+- What agy prints after `⎿` keeps the last cell of each row free. A word too long for a row starts one
+  of its own, fills it, and is followed by a break.
 - Ctrl+C interrupts a turn on the main screen, and one that waits for a permission. At rest, in a
   question, and on a page or list of agy's own even while a turn works under it, it interrupts
   nothing: until any other key goes in, however long that takes, the next one ends agy without a

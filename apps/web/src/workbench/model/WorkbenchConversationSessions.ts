@@ -1,11 +1,12 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { joinedTexts } from '../../agent-conversation-model';
 import {
 	loadAgentConversationLive,
 	type AgentConversationLiveModule,
 	type ConversationEnding,
 	type LiveActResult,
-	type LiveFirstCommand,
+	type LiveFirstMessage,
 	type LiveKeptCommand,
 	type LiveKnownModels,
 	type LiveConversation,
@@ -46,6 +47,7 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { WorkbenchAgentExit } from './WorkbenchAgentExit';
 import type { WorkbenchAgentPanelRecords } from './WorkbenchAgentPanelRecords';
 import { WorkbenchAskedExits } from './WorkbenchAskedExits';
+import { WorkbenchAwaitedRecords } from './WorkbenchAwaitedRecords';
 import { CONVERSATION_COMES_MS } from './workbench-conversation-wait';
 import {
 	WorkbenchConversationDraft,
@@ -211,12 +213,14 @@ class ConversationChunk {
  * of it but which conversation each terminal's Agent was in last.
  */
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
-	/** The commands run in each conversation that its record leaves out, by `conversationKey`. */
+	/** The records to come of conversations that showed no more before they had one. */
+	readonly awaited: WorkbenchAwaitedRecords;
+	/** The commands and messages of each conversation that its record leaves out, by `conversationKey`. */
 	readonly commands: Map<string, readonly LiveKeptCommand[]>;
 	/** The Agents the person had exit from their conversations, by their terminals. */
 	readonly exits: WorkbenchAskedExits;
-	/** A command that started each terminal's Agent before a conversation showed there. */
-	readonly firstCommands: Map<TerminalPresentationId, LiveFirstCommand>;
+	/** What each terminal's Agent took before a conversation showed there, until one shows. */
+	readonly first: Map<TerminalPresentationId, readonly LiveFirstMessage[]>;
 	/** The conversations shown last, as they stood when they showed no more. */
 	readonly kept: WorkbenchKeptConversations;
 	/** The last conversation seen in each terminal whose Agent can be sent back to it. */
@@ -242,7 +246,7 @@ interface ConversationMemory extends WorkbenchConversationDraftMemory {
 const VIEWS_KEPT = 64;
 
 /** The key of the conversation `id` in a terminal, or of its conversation before one. */
-function conversationKey(presentationId: TerminalPresentationId, id: string | null): string {
+function conversationKey(presentationId: string, id: string | null): string {
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
 }
 
@@ -259,6 +263,34 @@ function noteForked(memory: ConversationMemory, from: string, to: string): void 
 	give(memory.endings);
 	give(memory.rewinds);
 	give(memory.turnEnds);
+}
+
+/** What went to a terminal's Agent in its conversation before that had a record, as that closed. */
+function unrecordedIn({ commands }: ConversationMemory, presentationId: string) {
+	return commands.get(conversationKey(presentationId, null)) ?? [];
+}
+
+/**
+ * Lets go of what went to the Agent of a terminal, which is gone, in a conversation that never had a
+ * record: the next Agent's there is another. What nothing told the end of is the person's to send
+ * again. Where the conversation got its record once it showed no more, all of it stays with that one,
+ * which is none that showed here before: the person had the Agent go back to such a one instead.
+ */
+function forgetUnrecorded(memory: ConversationMemory, presentationId: string): void {
+	const { awaited, commands, drafts, views } = memory;
+	const key = conversationKey(presentationId, null);
+	const sent = unrecordedIn(memory, presentationId);
+	const recorded = awaited.end(presentationId);
+	commands.delete(key);
+	const its = conversationKey(presentationId, recorded);
+	if (recorded !== null && !views.has(its)) {
+		commands.set(its, [...(commands.get(its) ?? []), ...sent]);
+		return;
+	}
+	const back = sent.filter(({ returns }) => returns);
+	if (back.length === 0) return;
+	const { over, text } = drafts.get(key) ?? { over: null, text: '' };
+	drafts.set(key, { over, text: [...back.map((one) => one.text), text].reduce(joinedTexts) });
 }
 
 /**
@@ -655,13 +687,14 @@ class WorkbenchConversationSession {
 		this.#toTerminal = toTerminal;
 	}
 
-	/** Shows the command that started the Agent, once a conversation is open to. */
-	showFirstCommand(): void {
-		const { firstCommands } = this.#memory;
-		const command = firstCommands.get(this.#presentationId);
-		if (this.#conversation === null || command === undefined) return;
-		firstCommands.delete(this.#presentationId);
-		this.#conversation.live.showFirstCommand(command);
+	/** Shows what the Agent took as it started, once a conversation shows. */
+	showFirst(): void {
+		const { first } = this.#memory;
+		const messages = first.get(this.#presentationId);
+		const live = this.#conversation?.live;
+		if (messages === undefined || live?.getSnapshot().kind !== 'shown') return;
+		first.delete(this.#presentationId);
+		live.showFirst(messages);
 	}
 
 	retry(): void {
@@ -682,7 +715,6 @@ class WorkbenchConversationSession {
 		this.#stopChunk();
 		this.#stopReach();
 		this.#stopReadied();
-		this.#follow.close();
 		this.#endLeaving();
 		this.#endStay();
 		const act =
@@ -691,6 +723,10 @@ class WorkbenchConversationSession {
 		const held = this.#conversation?.live.agentDraft();
 		if (!this.#over) this.#keep();
 		this.#endConversation();
+		// Whether the Agent records what nothing told the end of says whose that is once it is gone.
+		const isAwaited = unrecordedIn(this.#memory, this.#presentationId).some((one) => one.returns);
+		if (isAwaited) this.#memory.awaited.follow(this.#presentationId, this.#follow);
+		else this.#follow.close();
 		// Its Agent's input box went with it.
 		if (this.#over) this.#memory.inAgentBox.delete(this.#presentationId);
 		this.#endWatch();
@@ -965,7 +1001,6 @@ class WorkbenchConversationSession {
 			if (away === null) this.#readScreen();
 			else conversation.live.setInterface(NO_SCREEN);
 		}
-		this.showFirstCommand();
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
 			conversation.live.update(followed.conversationId, followed.record);
@@ -981,6 +1016,7 @@ class WorkbenchConversationSession {
 		}
 		if (reading.kind === 'opening') return OPENING;
 		this.#readAgain = true;
+		this.showFirst();
 		// Nobody writes here while the Agent is away, so that another one has it open is no matter yet.
 		conversation.elsewhere =
 			followed.kind === 'located' && away === null ? followed.alsoOpenIn : null;
@@ -998,6 +1034,7 @@ class WorkbenchConversationSession {
 		const run = commands.get(key) ?? [];
 		// What ran before a first message is this conversation's, or none's that shows again.
 		commands.delete(conversationKey(this.#presentationId, null));
+		this.#memory.awaited.end(this.#presentationId);
 		let opened: OpenConversation | null = null;
 		/** Its key as it goes on: that of the conversation its first message started, once it did. */
 		const keyNow = (): string =>
@@ -1014,6 +1051,8 @@ class WorkbenchConversationSession {
 			models: models.get(provider) ?? null,
 			noteCommands: (ran) => {
 				commands.set(keyNow(), ran);
+				// The Agent went before the conversation closed, or what was still being typed for it did.
+				if (this.#over) forgetUnrecorded(this.#memory, this.#presentationId);
 			},
 			noteEnding: (ending) => {
 				const others = (endings.get(keyNow()) ?? []).filter(({ turn }) => turn !== ending.turn);
@@ -1086,11 +1125,13 @@ class WorkbenchConversationSession {
 		if (conversation !== null && reading?.kind === 'shown') {
 			this.#leave(conversation, away, was);
 			conversation.elsewhere = null;
+			this.showFirst();
 			return this.#shownAs(conversation, reading.feed, module);
 		}
 		this.#endConversation();
 		// Its input box went with it.
 		this.#memory.inAgentBox.delete(this.#presentationId);
+		forgetUnrecorded(this.#memory, this.#presentationId);
 		const conversationId = this.#lastHere();
 		const opening = away === 'opening';
 		const shown = this.#shown;
@@ -1203,22 +1244,24 @@ class WorkbenchConversationSession {
 /**
  * The window's conversations of the Agents in its terminals, each read only while a Panel shows it:
  * nothing follows, reads or runs for one that does not, except until a message the person sent there
- * has gone. Of those shown last the window keeps what it had read, as much as
- * `WorkbenchKeptConversations` says and in memory only, so that one shows again at once as the person
- * left it, and what came since is read into it. What the person typed in a conversation's input box
- * and has not sent stays in the window's memory until they send it, as long as the window lasts; the
- * commands run in each conversation, whose output no record holds, and where the person reads each of
- * those shown last, and what they opened there, stay too. Which conversation each terminal's Agent was
- * in last outlasts the window on this device.
+ * has gone, and until the Session names a record of one whose Agent had none yet. Of those shown last
+ * the window keeps what it had read, as much as `WorkbenchKeptConversations` says and in memory only,
+ * so that one shows again at once as the person left it, and what came since is read into it. What the
+ * person typed in a conversation's input box and has not sent stays in the window's memory until they
+ * send it, as long as the window lasts; the commands run in each conversation, whose output no record
+ * holds, the messages the record had no copy of, and where the person reads each of those shown last,
+ * and what they opened there, stay too. Which conversation each terminal's Agent was in last outlasts
+ * the window on this device.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
 	readonly #memory: ConversationMemory = {
+		awaited: new WorkbenchAwaitedRecords(),
 		commands: new Map(),
 		drafts: new Map(),
 		endings: new Map(),
 		exits: new WorkbenchAskedExits(),
-		firstCommands: new Map(),
+		first: new Map(),
 		handed: new Map(),
 		inAgentBox: new Map(),
 		kept: new WorkbenchKeptConversations(),
@@ -1332,6 +1375,7 @@ export class WorkbenchConversationSessions {
 	 * starts with nothing of it in sight.
 	 */
 	over(presentationId: string): void {
+		forgetUnrecorded(this.#memory, presentationId);
 		this.#memory.kept.forget(presentationId);
 		this.#memory.readied.end(presentationId);
 		this.#sessions.get(presentationId)?.setOver();
@@ -1372,12 +1416,12 @@ export class WorkbenchConversationSessions {
 	}
 
 	/**
-	 * Gives the conversation that shows in a terminal, or shows there next, the command that started its
-	 * Agent.
+	 * Gives the conversation that shows in a terminal, or shows there next, the `messages` that its Agent
+	 * took as it started, where its record may not hold them.
 	 */
-	showFirstCommand(presentationId: TerminalPresentationId, command: LiveFirstCommand): void {
-		this.#memory.firstCommands.set(presentationId, command);
-		this.#sessions.get(presentationId)?.showFirstCommand();
+	showFirst(presentationId: TerminalPresentationId, messages: readonly LiveFirstMessage[]): void {
+		this.#memory.first.set(presentationId, messages);
+		this.#sessions.get(presentationId)?.showFirst();
 	}
 
 	/**
