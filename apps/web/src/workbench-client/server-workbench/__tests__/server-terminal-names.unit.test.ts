@@ -63,6 +63,29 @@ describe('nameServerTerminalTitle', () => {
 		expect(named(nameServerTerminalTitle, empty, EN_US)).toEqual(empty.map((raw) => [raw, null]));
 	});
 
+	it('names a title of omp by its session alone in every state', () => {
+		const toTask = [
+			'π > task',
+			'π ! task',
+			'π : task',
+			'π: task',
+			'π ⠙ task',
+			'π ◔ task',
+			'π - task',
+			'π \\ task',
+			'π: \u{f440} task',
+			'π ⠙ \u{f02a2} task',
+			'\u{f440} task',
+			'Administrator: π > task',
+		];
+		expect(named(nameServerTerminalTitle, toTask, EN_US)).toEqual(
+			toTask.map((raw) => [raw, 'task']),
+		);
+		const kept = ['πthon tips', 'π day', 'π -1 is not 1', '🚀 SHIP: task', '\u{f440}task'];
+		expect(named(nameServerTerminalTitle, kept, EN_US)).toEqual(kept.map((raw) => [raw, raw]));
+		expect(nameServerTerminalTitle('π >', EN_US)).toBeNull();
+	});
+
 	it('names the program of a console default title and keeps a program title as written', () => {
 		const programs = [
 			['C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'PowerShell', 'PowerShell'],

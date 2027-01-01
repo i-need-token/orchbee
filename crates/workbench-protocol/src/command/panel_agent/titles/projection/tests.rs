@@ -39,6 +39,37 @@ fn windows_title_stripping_matches_one_elevation_and_one_bounded_activity_prefix
     }
 }
 
+/// The titles omp 18 writes, and Pi's. The web client's tests hold the same cases.
+#[test]
+fn a_title_of_omp_names_its_session_alone_in_every_state() {
+    for raw in [
+        "π > task",
+        "π ! task",
+        "π : task",
+        "π: task",
+        "π ⠙ task",
+        "π ◔ task",
+        "π - task",
+        "π \\ task",
+        "π: \u{f440} task",
+        "π ⠙ \u{f02a2} task",
+        "\u{f440} task",
+        "Administrator: π > task",
+    ] {
+        assert_eq!(strip_terminal_title(raw), Some("task"), "{raw}");
+    }
+    for raw in [
+        "πthon tips",
+        "π day",
+        "π -1 is not 1",
+        "🚀 SHIP: task",
+        "\u{f440}task",
+    ] {
+        assert_eq!(strip_terminal_title(raw), Some(raw));
+    }
+    assert_eq!(strip_terminal_title("π >"), None);
+}
+
 #[test]
 fn published_titles_are_stripped_visible_and_bounded_at_a_character_boundary() {
     assert_eq!(

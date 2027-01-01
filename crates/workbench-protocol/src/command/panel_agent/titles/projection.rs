@@ -1,6 +1,7 @@
 //! The one rule that turns an untrusted raw terminal title into the text Tab names use: strip an
-//! elevation prefix and an activity mark, then, for publication, drop control characters and
-//! bound the length. It neither names console programs nor localizes; Clients do that.
+//! elevation prefix and the marks a program puts in front, then, for publication, drop control
+//! characters and bound the length. It neither names console programs nor localizes; Clients do
+//! that.
 
 use super::MAXIMUM_PRESENTATION_TITLE_BYTES;
 
@@ -12,25 +13,46 @@ const ELEVATION_PREFIXES: [&str; 3] = ["Administrator: ", "管理员: ", "管理
 /// Marks a truncated published title.
 const ELLIPSIS: char = '…';
 
-/// The title without one elevation prefix and one activity mark, trimmed. An activity mark is one
-/// braille cell or one of `·✢✳✶✻✽◐◓◑◒`, alone or followed by whitespace, which programs animate in
-/// front of a steady title. `None` when nothing is left.
+/// The title without one elevation prefix and, in this order, one of each mark that programs put in
+/// front of a steady title, trimmed. A mark stands alone or before whitespace:
+///
+/// - a braille cell or one of `·✢✳✶✻✽◐◓◑◒`, which programs animate while they work;
+/// - omp's `π` with its run state, which is `>`, `!`, `:` or a frame of one of its spinners, as in
+///   `π > task`, `π ⠙ task` and `π: task`, and the same `π` in Pi's `π - task`;
+/// - a private-use character, an icon that only the terminal's own font can draw.
+///
+/// `None` when nothing is left.
 #[must_use]
 pub fn strip_terminal_title(title: &str) -> Option<&str> {
-    let title = ELEVATION_PREFIXES
+    let braille = |mark| matches!(mark, '\u{2800}'..='\u{28ff}');
+    let mut title = ELEVATION_PREFIXES
         .iter()
         .find_map(|prefix| title.strip_prefix(prefix))
         .unwrap_or(title)
         .trim();
-    let first = title.chars().next()?;
-    let rest = &title[first.len_utf8()..];
-    let activity = matches!(first, '\u{2800}'..='\u{28ff}') || "·✢✳✶✻✽◐◓◑◒".contains(first);
-    let title = if activity && rest.chars().next().is_none_or(char::is_whitespace) {
-        rest.trim()
-    } else {
-        title
-    };
+    title = strip_mark(title, |mark| braille(mark) || "·✢✳✶✻✽◐◓◑◒".contains(mark)).unwrap_or(title);
+    title = title
+        .strip_prefix('π')
+        .and_then(|state| {
+            strip_mark(state.trim_start(), |mark| {
+                braille(mark) || ">!:-\\|/○◔◑◕●".contains(mark)
+            })
+        })
+        .unwrap_or(title);
+    title = strip_mark(
+        title,
+        |mark| matches!(mark, '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{10ffff}'),
+    )
+    .unwrap_or(title);
     (!title.is_empty()).then_some(title)
+}
+
+/// The text after a first character that is a `mark`, alone or before whitespace.
+fn strip_mark(title: &str, mark: impl Fn(char) -> bool) -> Option<&str> {
+    title
+        .strip_prefix(mark)
+        .filter(|rest| rest.chars().next().is_none_or(char::is_whitespace))
+        .map(str::trim_start)
 }
 
 /// The title the Server publishes for a raw terminal title: [`strip_terminal_title`], without

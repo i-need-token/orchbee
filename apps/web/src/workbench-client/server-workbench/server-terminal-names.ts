@@ -6,8 +6,16 @@ import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
  */
 const ELEVATION_PREFIXES = ['Administrator: ', '管理员: ', '管理员：'] as const;
 
-/** One of these, alone or before a space, is a program's sign of activity rather than its title. */
-const ACTIVITY_MARK = /^(?:[⠀-⣿]|[·✢✳✶✻✽◐◓◑◒])(?:\s|$)/u;
+/**
+ * What programs put in front of a steady title, each alone or before a space: a mark they animate
+ * while they work; omp's `π` with its run state, as in `π > task`, `π ⠙ task` and `π: task`, and the
+ * same `π` in Pi's `π - task`; an icon that only the terminal's own font can draw.
+ */
+const LEADING_MARKS = [
+	/^[⠀-⣿·✢✳✶✻✽◐◓◑◒](?=\s|$)/u,
+	/^π\s*[⠀-⣿>!:\-\\|/○◔◑◕●](?=\s|$)/u,
+	/^\p{Co}(?=\s|$)/u,
+] as const;
 
 const ABSOLUTE_DRIVE_PATH = /^[A-Za-z]:[\\/]/u;
 
@@ -49,7 +57,7 @@ export function nameServerPublishedTitle(title: string, intl: IntlShape): string
 
 /**
  * What a terminal's title names for its Agent, as the TUI's Agent rows read it: the title without
- * its elevation prefix and activity mark, or null when nothing is left, when a console host's launch
+ * its elevation prefix and leading marks, or null when nothing is left, when a console host's launch
  * path names only the program, which is launch identity rather than a task, or when the shell's own
  * title still stands there because the Agent set none.
  */
@@ -77,15 +85,11 @@ export function nameServerTerminalProgram(path: string, intl: IntlShape): string
 	return file.trim().length === 0 ? null : (shellName(file, intl) ?? file);
 }
 
-/** Drops one elevation prefix, then one activity mark. */
+/** Drops one elevation prefix, then one of each leading mark. */
 function stripTerminalTitle(title: string): string | null {
 	const prefix = ELEVATION_PREFIXES.find((candidate) => title.startsWith(candidate));
-	const unprefixed = (prefix === undefined ? title : title.slice(prefix.length)).trim();
-	const [mark] = unprefixed;
-	const stripped =
-		mark !== undefined && ACTIVITY_MARK.test(unprefixed)
-			? unprefixed.slice(mark.length).trim()
-			: unprefixed;
+	let stripped = (prefix === undefined ? title : title.slice(prefix.length)).trim();
+	for (const mark of LEADING_MARKS) stripped = stripped.replace(mark, '').trimStart();
 	return stripped.length === 0 ? null : stripped;
 }
 
