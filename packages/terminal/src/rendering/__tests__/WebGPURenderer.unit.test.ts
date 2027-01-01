@@ -160,8 +160,10 @@ function createCanvas(
 			return globalThis.document;
 		},
 		style: {},
+		addEventListener: () => {},
 		getContext: () => context,
 		remove: () => {},
+		removeEventListener: () => {},
 		setAttribute: () => {},
 	} as unknown as HTMLCanvasElement;
 }
@@ -1984,31 +1986,6 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 
-	it('redraws only a dirty packed row and its adjacent shaping rows', async () => {
-		vi.stubGlobal('window', { devicePixelRatio: 1 });
-		vi.stubGlobal('navigator', {});
-		const clearRect = vi.fn<CanvasRenderingContext2D['clearRect']>();
-		vi.stubGlobal('document', {
-			createElement: () => createCanvas(undefined, {}, undefined, undefined, undefined, clearRect),
-		});
-		const renderer = new WebGPURenderer(
-			createCanvas(undefined, {}, undefined, undefined, undefined, clearRect),
-		);
-		await renderer.initGPU();
-		const source = createPackedSource(['0', '1', '2', '3', '4']);
-
-		renderer.renderPacked(source);
-		clearRect.mockClear();
-		source.dirtyRows.add(2);
-		renderer.renderPacked(source);
-
-		const rows = clearRect.mock.calls
-			.map(([, y]) => y / renderer.getMetrics().height)
-			.sort((left, right) => left - right);
-		expect(rows).toEqual([1, 2, 3]);
-		renderer.dispose();
-	});
-
 	it('indexes projected search rows and prioritizes every search match over selection', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('navigator', {});
@@ -2223,6 +2200,7 @@ describe('projected terminal renderer', () => {
 		const renderer = new WebGPURenderer(createCanvas(undefined, {}, undefined, fillRect));
 		await renderer.initGPU();
 		renderer.setFocused(true);
+		let shown = false;
 		const renderCursorAt = (column: number): boolean => {
 			rectangles.length = 0;
 			renderer.renderPacked(
@@ -2230,10 +2208,14 @@ describe('projected terminal renderer', () => {
 					cursor: { blinking: true, column, visible: true },
 				}),
 			);
-			return rectangles.some(
-				({ color, geometry }) =>
-					color === 'rgb(216, 222, 233)' && geometry[0] === column * renderer.getMetrics().width,
-			);
+			// A frame that changes nothing paints nothing and leaves the cursor as it was.
+			if (rectangles.length > 0) {
+				shown = rectangles.some(
+					({ color, geometry }) =>
+						color === 'rgb(216, 222, 233)' && geometry[0] === column * renderer.getMetrics().width,
+				);
+			}
+			return shown;
 		};
 
 		expect(renderCursorAt(0)).toBe(true);

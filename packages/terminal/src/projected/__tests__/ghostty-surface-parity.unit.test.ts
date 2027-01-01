@@ -552,11 +552,13 @@ function createCanvas(
 		translate: () => {},
 	};
 	return {
+		addEventListener: () => {},
 		getContext: () => context,
 		height: 0,
 		get ownerDocument() {
 			return globalThis.document;
 		},
+		removeEventListener: () => {},
 		style: {},
 		width: 0,
 	} as unknown as HTMLCanvasElement;
@@ -673,11 +675,13 @@ function createStyleRecordingCanvas(): {
 	};
 	return {
 		canvas: {
+			addEventListener: () => {},
 			getContext: () => context,
 			height: 0,
 			get ownerDocument() {
 				return globalThis.document;
 			},
+			removeEventListener: () => {},
 			style: {},
 			width: 0,
 		} as unknown as HTMLCanvasElement,

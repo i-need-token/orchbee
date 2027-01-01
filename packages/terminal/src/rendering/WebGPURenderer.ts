@@ -68,6 +68,7 @@ import type {
 	SelectionCoordinates,
 	SurfacePadding,
 } from '../types';
+import { canvasRowKey, planCanvasPaint, type CanvasRowBand } from './canvas-paint-plan';
 import { CompactWebGPUVertexStream } from './CompactWebGPUVertexStream';
 import { GlyphAtlas, type GlyphAtlasEntry } from './GlyphAtlas';
 import { resolvePackedCursorPresentation } from './resolvePackedCursorPresentation';
@@ -165,6 +166,10 @@ export interface PackedRendererSource {
 const KITTY_BACKGROUND_Z_LIMIT = -0x4000_0000;
 
 type KittyGraphicsLayer = 'below-background' | 'below-text' | 'above-text';
+
+function hasPlacements(graphics: PackedRendererGraphics | undefined): boolean {
+	return graphics !== undefined && graphics.placements.length > 0;
+}
 
 function kittyGraphicsLayer(z: number): KittyGraphicsLayer {
 	if (z < KITTY_BACKGROUND_Z_LIMIT) return 'below-background';
@@ -283,6 +288,16 @@ interface WebGPUFrameExtras {
 }
 
 type RenderedCursorStyle = 'block' | 'block_hollow' | 'underline' | 'bar';
+
+/** One frame as every band of it is painted. */
+interface PackedCanvasFrame {
+	readonly buffer: PackedRendererSource;
+	/** None while the cursor is hidden. */
+	readonly cursorStyle: RenderedCursorStyle | null;
+	readonly metadata: PackedRendererMetadata;
+	readonly preeditLayout: PreeditLayout | null;
+	readonly presentation: PackedPresentationColors;
+}
 
 interface RectangleGeometry {
 	readonly x: number;
@@ -819,6 +834,10 @@ export class WebGPURenderer {
 		{ readonly canvas: HTMLCanvasElement; readonly generation: bigint }
 	>();
 	private previousGraphics: PackedRendererGraphics | undefined;
+	/** What each row the canvas shows was painted from; none where the canvas must be painted whole. */
+	private paintedCanvasRows: readonly (string | null)[] = [];
+	private paintedCanvasColors = '';
+	private readonly canvasRowKeys = new WeakMap<PackedRendererRow, string>();
 	private useWebGPU = false;
 
 	// Font and surface presentation
@@ -861,7 +880,6 @@ export class WebGPURenderer {
 	private disposed = false;
 	private frozen = false;
 	private lastCursorPosition: { x: number; y: number } = { x: 0, y: 0 };
-	private lastCursorEnabled = false;
 	private preeditCells: readonly PreeditCell[] = [];
 	private preeditSelection: PreeditSelection = { start: 0, end: 0 };
 	private preeditDirty = false;
@@ -1162,13 +1180,29 @@ export class WebGPURenderer {
 	private initFallback2D(): void {
 		const ctx = this.canvas.getContext('2d', { alpha: true });
 		if (!ctx) throw new Error('Failed to get 2D rendering context');
+		this.configureCanvas2D(ctx);
+		this.ctx2d = ctx;
+		this.useWebGPU = false;
+		this.canvas.addEventListener('contextrestored', this.handleCanvas2DRestored);
+	}
+
+	private configureCanvas2D(ctx: CanvasRenderingContext2D): void {
 		ctx.direction = 'ltr';
 		configureGhosttyTextRasterization(ctx);
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'alphabetic';
-		this.ctx2d = ctx;
-		this.useWebGPU = false;
 	}
+
+	/** A graphics process that ended took the pixels and the settings of the context with it. */
+	private readonly handleCanvas2DRestored = (): void => {
+		if (!this.ctx2d || this.frozen) return;
+		this.configureCanvas2D(this.ctx2d);
+		if (this.renderedColumns > 0 && this.renderedRows > 0) {
+			this.resize(this.renderedColumns, this.renderedRows);
+		}
+		this.surfaceDirty = true;
+		this.requestRenderCallback?.();
+	};
 
 	// ==========================================================================
 	// Font Metrics
@@ -1566,6 +1600,7 @@ export class WebGPURenderer {
 		} else if (this.ctx2d) {
 			this.canvas.width = physicalWidth;
 			this.canvas.height = physicalHeight;
+			this.paintedCanvasRows = [];
 			this.ctx2d.setTransform(this.devicePixelRatio, 0, 0, this.devicePixelRatio, 0, 0);
 			this.ctx2d.textBaseline = 'alphabetic';
 			this.ctx2d.textAlign = 'left';
@@ -1657,7 +1692,10 @@ export class WebGPURenderer {
 		const timestamp = rendererNow();
 		this.currentSelectionCoords = this.projectedSelectionCoords;
 		this.currentVisibleRows = metadata.rows;
-		const graphicsChanged = buffer.graphics !== this.previousGraphics;
+		// The Host names a screen's pictures with every frame, and most screens have none.
+		const graphicsChanged =
+			buffer.graphics !== this.previousGraphics &&
+			(hasPlacements(buffer.graphics) || hasPlacements(this.previousGraphics));
 		const reasons = new Set<RendererFrameReason>();
 		if (forceAll || buffer.needsFullRedraw) reasons.add('full');
 		if (graphicsChanged) reasons.add('graphics');
@@ -2353,7 +2391,6 @@ export class WebGPURenderer {
 			presentation.background,
 		);
 		this.lastCursorPosition = { x: cursor.column, y: cursor.row };
-		this.lastCursorEnabled = cursorEnabled;
 		this.lastHoveredLinkRange = this.hoveredLinkRange;
 		this.preeditDirty = false;
 		this.textBlinkDirty = false;
@@ -2862,6 +2899,7 @@ export class WebGPURenderer {
 	// Canvas 2D Fallback Render Path
 	// ==========================================================================
 
+	/** Paints the rows that differ from what the canvas shows, and moves those that only moved. */
 	private renderPackedCanvas2D(
 		buffer: PackedRendererSource,
 		metadata: PackedRendererMetadata,
@@ -2869,77 +2907,154 @@ export class WebGPURenderer {
 	): void {
 		const ctx = this.ctx2d;
 		if (!ctx) return;
-		const { columns, rows } = metadata;
-		const cursor = metadata.cursor;
+		const { columns, cursor, rows } = metadata;
 		this.syncTextBlink(this.hasPackedBlinkingCells(buffer));
-		if (
-			buffer.needsFullRedraw ||
-			this.preeditDirty ||
-			this.fontDirty ||
-			this.textBlinkDirty ||
-			this.searchDirty
-		) {
-			forceAll = true;
-		}
 		const physicalWidth = Math.round(columns * this.metrics.width * this.devicePixelRatio);
 		const physicalHeight = Math.round(rows * this.metrics.height * this.devicePixelRatio);
-		const needsResize =
-			this.canvas.width !== physicalWidth || this.canvas.height !== physicalHeight;
-		if (needsResize) {
+		if (this.canvas.width !== physicalWidth || this.canvas.height !== physicalHeight) {
 			this.resize(columns, rows);
-			forceAll = true;
 		}
 		const preeditLayout = this.getPreeditLayout({ x: cursor.column, y: cursor.row }, columns, rows);
-		const renderedCursorStyle: RenderedCursorStyle = this.focused ? cursor.shape : 'block_hollow';
 		const cursorEnabled =
 			cursor.visible && (!this.focused || this.cursorVisible) && preeditLayout === null;
-		const rowsToRender = new Set<number>();
-		for (let y = 0; y < rows; y++) {
-			if (forceAll || buffer.rows[y]?.dirty === true || this.hoveredLinkChangedIn(y)) {
-				rowsToRender.add(y);
-				if (y > 0) rowsToRender.add(y - 1);
-				if (y + 1 < rows) rowsToRender.add(y + 1);
-			}
-		}
-		if (cursorEnabled || this.lastCursorEnabled) {
-			rowsToRender.add(cursor.row);
-			rowsToRender.add(this.lastCursorPosition.y);
-		}
+		const cursorStyle: RenderedCursorStyle = this.focused ? cursor.shape : 'block_hollow';
 		const presentation = resolvePackedPresentationColors(
 			metadata.defaultColors,
 			this.theme,
 			this.cursorAccentOverride,
 			this.presentationConfiguration.defaultColorOverride,
 		);
-		const defaultBackground = presentation.background;
-		const defaultForeground = presentation.foreground;
 		this.pruneGraphicsResourceCanvases(buffer.graphics);
-		const shapings = new Map<number, PackedRowTextShaping & { readonly codepoints: Uint32Array }>();
+
+		const { backgroundRgb, cursorRgb, foregroundRgb } = metadata.defaultColors;
+		const colors = `${backgroundRgb} ${foregroundRgb} ${cursorRgb}`;
+		const paintedWhole =
+			forceAll ||
+			this.fontDirty ||
+			this.textBlinkDirty ||
+			this.preeditDirty ||
+			preeditLayout !== null ||
+			colors !== this.paintedCanvasColors;
+		const rowKeys = this.packedCanvasRowKeys(buffer, metadata, cursorEnabled ? cursorStyle : null);
+		const rowHeight = this.metrics.height * this.devicePixelRatio;
+		const plan = planCanvasPaint(
+			paintedWhole ? [] : this.paintedCanvasRows,
+			rowKeys,
+			(shift) =>
+				!hasPlacements(buffer.graphics) &&
+				Math.abs(shift * rowHeight - Math.round(shift * rowHeight)) < 1e-6,
+		);
+		this.paintedCanvasRows = [];
+		if (plan.shift !== 0) {
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.globalCompositeOperation = 'copy';
+			ctx.drawImage(this.canvas, 0, Math.round(plan.shift * rowHeight));
+			ctx.restore();
+		}
+		for (const band of plan.bands) {
+			this.paintPackedCanvasBand(ctx, band, {
+				buffer,
+				cursorStyle: cursorEnabled ? cursorStyle : null,
+				metadata,
+				preeditLayout,
+				presentation,
+			});
+		}
+		if (preeditLayout) {
+			this.renderPackedPreedit2D(
+				ctx,
+				preeditLayout,
+				presentation.foreground,
+				presentation.background,
+			);
+		}
+		this.paintedCanvasRows = rowKeys;
+		this.paintedCanvasColors = colors;
+		this.lastCursorPosition = { x: cursor.column, y: cursor.row };
+		this.lastHoveredLinkRange = this.hoveredLinkRange;
+		this.preeditDirty = false;
+		this.textBlinkDirty = false;
+		buffer.markRendered();
+	}
+
+	/** What the pixels of each row depend on; null where the client marks cells of the row. */
+	private packedCanvasRowKeys(
+		buffer: PackedRendererSource,
+		metadata: PackedRendererMetadata,
+		cursorStyle: RenderedCursorStyle | null,
+	): readonly (string | null)[] {
+		this.indexVisibleSearchMatches();
+		return Array.from({ length: metadata.rows }, (_, y) => {
+			const row = buffer.rows[y];
+			if (row === undefined || this.hasCellOverlayIn(y)) return null;
+			let key = row.dirty ? undefined : this.canvasRowKeys.get(row);
+			if (key === undefined) {
+				key = canvasRowKey(row, metadata.columns);
+				this.canvasRowKeys.set(row, key);
+			}
+			if (cursorStyle === null || y !== metadata.cursor.row) return key;
+			const { column, width } = resolvePackedCursorPresentation(metadata.cursor, row.widths);
+			return `${key}\u0003${cursorStyle} ${column} ${width}`;
+		});
+	}
+
+	/** Paints the rows of `band` and the ink their neighbours let reach into it. */
+	private paintPackedCanvasBand(
+		ctx: CanvasRenderingContext2D,
+		band: CanvasRowBand,
+		frame: PackedCanvasFrame,
+	): void {
+		const { buffer, cursorStyle, metadata, preeditLayout, presentation } = frame;
+		const { columns, cursor, rows } = metadata;
+		const rowsToRender = new Set<number>();
+		for (let y = Math.max(0, band.start - 1); y < Math.min(rows, band.end + 1); y++) {
+			rowsToRender.add(y);
+		}
+		const shapings = new Map<number, PreparedPackedRowTextShaping>();
+		for (const y of rowsToRender) {
+			const row = buffer.rows[y];
+			if (!row) continue;
+			shapings.set(
+				y,
+				this.buildPackedRowTextShaping(
+					row,
+					columns,
+					y,
+					cursor,
+					cursorStyle !== null,
+					preeditLayout,
+				),
+			);
+		}
+		this.frameRowsRendered += band.end - band.start;
 
 		// Clear and establish the surface background before any Kitty layer. Graphics below the
 		// cell background remain visible through default/transparent cells, while explicit cell
-		// backgrounds are painted over them in the next pass.
-		for (const y of rowsToRender) {
-			const row = buffer.rows[y];
-			if (!row || y < 0 || y >= rows) continue;
-			const shaping = this.buildPackedRowTextShaping(
-				row,
-				columns,
-				y,
-				cursor,
-				cursorEnabled,
-				preeditLayout,
-			);
-			shapings.set(y, shaping);
-			this.frameRowsRendered++;
-			const lineY = y * this.metrics.height;
-			const lineWidth = columns * this.metrics.width;
-			ctx.clearRect(0, lineY, lineWidth, this.metrics.height);
-			if (!this.presentationConfiguration.allowTransparency) {
-				ctx.fillStyle = `rgb(${defaultBackground[0]}, ${defaultBackground[1]}, ${defaultBackground[2]})`;
-				ctx.fillRect(0, lineY, lineWidth, this.metrics.height);
-			}
+		// backgrounds are painted over them in the next pass. Whole device pixels are cleared, so
+		// that no edge of the band blends with what the canvas showed before.
+		const rowHeight = this.metrics.height * this.devicePixelRatio;
+		const top = Math.floor(band.start * rowHeight);
+		const height = Math.ceil(band.end * rowHeight) - top;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.beginPath();
+		ctx.rect(0, top, this.canvas.width, height);
+		ctx.clip();
+		ctx.clearRect(0, top, this.canvas.width, height);
+		if (!this.presentationConfiguration.allowTransparency) {
+			const [red, green, blue] = presentation.background;
+			ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+			ctx.fillRect(0, top, this.canvas.width, height);
 		}
+		ctx.setTransform(this.devicePixelRatio, 0, 0, this.devicePixelRatio, 0, 0);
+		// Every run draws between a save and a restore, and most of them in this font.
+		ctx.font = canvasFont(
+			'normal',
+			this.presentationConfiguration.fontWeight,
+			this.presentationConfiguration.fontSize,
+			this.presentationConfiguration.fontFamily,
+		);
 
 		this.renderPackedGraphicsLayer2D(
 			ctx,
@@ -2995,6 +3110,7 @@ export class WebGPURenderer {
 				const span = shaping.plan[x];
 				let text = shaping.texts[x] ?? '';
 				if (span) text = span.start === x ? span.text : '';
+				if (text.length === 0) continue;
 				const foregroundRgb = this.packedTextForegroundRgb(
 					x,
 					y,
@@ -3003,7 +3119,7 @@ export class WebGPURenderer {
 				);
 				writeRgbChannels(foregroundRgb, this.cellTextForegroundScratch);
 				const foreground = this.cellTextForegroundScratch;
-				if (span && span.start === x && text.length > 0) {
+				if (span) {
 					let paintedSegments = 0;
 					for (const segment of this.packedTextPaintSegments(
 						span.start,
@@ -3072,6 +3188,7 @@ export class WebGPURenderer {
 			for (let x = 0; x < columns; x++) {
 				const width = packedCellWidth(row.widths[x] ?? TerminalCellWidthCode.spacerTail);
 				if (width === 0 || (preeditRow && x >= preeditRow.start && x < preeditRow.end)) continue;
+				if (!this.hasPackedDecoration(row, x, y)) continue;
 				const foregroundRgb = this.packedTextForegroundRgb(
 					x,
 					y,
@@ -3094,17 +3211,20 @@ export class WebGPURenderer {
 			}
 		}
 
-		if (preeditLayout) {
-			this.renderPackedPreedit2D(ctx, preeditLayout, defaultForeground, defaultBackground);
-		} else if (cursorEnabled) {
-			this.renderPackedCursor2D(ctx, buffer, metadata, renderedCursorStyle, presentation);
+		if (cursorStyle !== null && rowsToRender.has(cursor.row)) {
+			this.renderPackedCursor2D(ctx, buffer, metadata, cursorStyle, presentation);
 		}
-		this.lastCursorPosition = { x: cursor.column, y: cursor.row };
-		this.lastCursorEnabled = cursorEnabled;
-		this.lastHoveredLinkRange = this.hoveredLinkRange;
-		this.preeditDirty = false;
-		this.textBlinkDirty = false;
-		buffer.markRendered();
+		ctx.restore();
+	}
+
+	private hasPackedDecoration(row: PackedRendererRow, column: number, rowIndex: number): boolean {
+		const lines = TerminalStyleFlag.strikethrough | TerminalStyleFlag.overline;
+		return (
+			((row.styleFlags[column] ?? 0) & lines) !== 0 ||
+			(row.underlineKinds[column] ?? TerminalUnderlineKindCode.none) !==
+				TerminalUnderlineKindCode.none ||
+			(this.hoveredLinkRange !== null && isCellInRange(column, rowIndex, this.hoveredLinkRange))
+		);
 	}
 
 	private drawPackedCellText2D(
@@ -3384,6 +3504,22 @@ export class WebGPURenderer {
 			return 'search';
 		}
 		return this.isCoordinateInSelection(x, viewportRow) ? 'selection' : null;
+	}
+
+	/** Whether a selection, a search match or the hovered link lies on a row. */
+	private hasCellOverlayIn(viewportRow: number): boolean {
+		const selection = this.currentSelectionCoords;
+		const link = this.hoveredLinkRange;
+		const match = this.activeSearchMatch;
+		const row = this.currentAbsoluteTop + viewportRow;
+		return (
+			(selection !== null &&
+				viewportRow >= selection.startRow &&
+				viewportRow <= selection.endRow) ||
+			(link !== null && viewportRow >= link.startY && viewportRow <= link.endY) ||
+			(match !== null && row >= match.start.row && row <= match.end.row) ||
+			this.searchMatchesByRow.has(row)
+		);
 	}
 
 	private indexVisibleSearchMatches(): void {
@@ -3845,7 +3981,9 @@ export class WebGPURenderer {
 		this.releaseReconstructibleFrameStaging();
 		this.device = null;
 		this.context = null;
+		if (this.ctx2d) this.canvas.removeEventListener('contextrestored', this.handleCanvas2DRestored);
 		this.ctx2d = null;
+		this.paintedCanvasRows = [];
 		this.useWebGPU = false;
 	}
 }
