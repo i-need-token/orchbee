@@ -368,6 +368,7 @@ fn agent_row() -> crate::machine_agents::checkpoint::Row {
     crate::machine_agents::checkpoint::Row {
         primary: None,
         completion: Default::default(),
+        since: None,
         seen: true,
         name: None,
         order: crate::machine_agents::PlacementOrder::default(),

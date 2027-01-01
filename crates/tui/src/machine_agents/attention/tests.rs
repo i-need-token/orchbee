@@ -41,6 +41,7 @@ fn row() -> Row {
     Row {
         primary: None,
         completion: Default::default(),
+        since: None,
         seen: true,
         name: None,
         order: PlacementOrder::default(),

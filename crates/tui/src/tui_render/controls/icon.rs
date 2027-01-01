@@ -33,11 +33,15 @@ pub(crate) enum IconActionGlyph {
     HideSidebar,
     /// The sidebar toggle while the sidebar is hidden.
     ShowSidebar,
+    /// An eye, open: the part beside it shows in the list.
+    Shown,
+    /// An eye, closed: the list leaves out the part beside it.
+    Hidden,
 }
 
 impl IconActionGlyph {
-    /// The one cell between the brackets; only the sidebar toggle and a floating window's expand
-    /// take a non-ASCII glyph, so they follow the host's glyph set.
+    /// The one cell between the brackets; only the sidebar toggle, a floating window's expand and
+    /// an eye take a non-ASCII glyph, so they follow the host's glyph set.
     fn glyph(self, glyphs: GlyphSet) -> &'static str {
         match self {
             Self::Close => "x",
@@ -51,6 +55,8 @@ impl IconActionGlyph {
             Self::Resize => glyphs.floating_resize,
             Self::HideSidebar => glyphs.sidebar_hide,
             Self::ShowSidebar => glyphs.sidebar_show,
+            Self::Shown => glyphs.eye_open,
+            Self::Hidden => glyphs.eye_closed,
         }
     }
 }

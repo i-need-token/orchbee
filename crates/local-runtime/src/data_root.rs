@@ -62,6 +62,8 @@ pub enum StateRecord {
     Machines,
     /// The days of use and the one-time hints shown.
     OneTimeHints,
+    /// What an Agent's row in the TUI's sidebar shows at its end.
+    SidebarRows,
 }
 
 impl StateRecord {
@@ -71,6 +73,7 @@ impl StateRecord {
         match self {
             Self::Machines => "machines",
             Self::OneTimeHints => "one-time-hints",
+            Self::SidebarRows => "sidebar-rows",
         }
     }
 
@@ -79,6 +82,7 @@ impl StateRecord {
         match self {
             Self::Machines => "machines.json",
             Self::OneTimeHints => "one-time-hints.json",
+            Self::SidebarRows => "sidebar-rows.json",
         }
     }
 }

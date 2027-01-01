@@ -253,6 +253,10 @@ pub struct GlyphSet {
     pub(crate) sidebar_show: &'static str,
     /// A floating window's expand control, inside its brackets.
     pub(crate) floating_resize: &'static str,
+    /// The eye beside a part of an Agent's card, inside its brackets: open while the sidebar's rows
+    /// show the part, closed while they leave it out.
+    pub(crate) eye_open: &'static str,
+    pub(crate) eye_closed: &'static str,
     /// The controls beside a narrow strip's current item that show the item before and after it.
     pub(crate) previous: &'static str,
     pub(crate) next: &'static str,
@@ -308,6 +312,8 @@ impl GlyphSet {
         sidebar_hide: "«",
         sidebar_show: "»",
         floating_resize: "□",
+        eye_open: "◉",
+        eye_closed: "◌",
         previous: "‹",
         next: "›",
         half_blocks: Some(("▀", "▄")),
@@ -352,6 +358,8 @@ impl GlyphSet {
         sidebar_hide: "<",
         sidebar_show: ">",
         floating_resize: "^",
+        eye_open: "o",
+        eye_closed: "-",
         previous: "<",
         next: ">",
         half_blocks: None,
@@ -1620,10 +1628,13 @@ impl Theme {
         ));
     }
 
-    /// Ends a chart's columns in halves of a cell, for a host whose font has no eighths.
+    /// Draws with what a text console's own font has: a chart's columns end in halves of a cell, and
+    /// a letter stands for an eye.
     #[must_use]
-    pub(crate) const fn without_eighths(mut self) -> Self {
+    pub(crate) const fn for_text_console(mut self) -> Self {
         self.glyphs.bar_ends = &["▄"];
+        self.glyphs.eye_open = "o";
+        self.glyphs.eye_closed = "-";
         self
     }
 

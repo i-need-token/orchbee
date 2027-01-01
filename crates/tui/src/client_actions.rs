@@ -9,6 +9,20 @@
 use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
 use crate::one_time_hint::OneTimeHint;
 
+/// A part an Agent's row can show at its end beside its title.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RowEndPart {
+    /// How long the Agent has been in its state.
+    Time,
+    /// Which Agent it is.
+    Agent,
+}
+
+impl RowEndPart {
+    /// Every part, in the order a row shows them.
+    pub const ALL: [Self; 2] = [Self::Time, Self::Agent];
+}
+
 /// Plain Client view intent; executable menu captures and their proofs remain with Workbench.
 // Not `Copy`: `FocusPanel` carries a `WorkbenchPanelId` (heap identity).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -65,6 +79,8 @@ pub enum ClientAction {
     MovePreviousTab,
     MoveNextTab,
     ToggleBusinessSidebar,
+    /// Shows this part at the end of every Agent's row in the sidebar, or hides it there.
+    ToggleSidebarRowEnd(RowEndPart),
     FocusBusinessSidebar,
     OpenWorkbenchNavigator,
     OpenMachines,
@@ -178,6 +194,7 @@ impl ClientAction {
             Self::ClosePanel => Some(BackendAction::ClosePanel),
             Self::MovePanel(_) => Some(BackendAction::MovePanel),
             Self::ToggleBusinessSidebar
+            | Self::ToggleSidebarRowEnd(_)
             | Self::ConfirmClose
             | Self::CancelClose
             | Self::OpenWorkbenchNavigator
@@ -400,6 +417,11 @@ pub enum MenuAction {
     /// Opens the machine picker's list of the saved machines.
     BrowseMachines,
     Sidebar,
+    /// Shows `part` at the end of every Agent's row, or hides it while rows show it already.
+    SidebarRowEnd {
+        part: RowEndPart,
+        shown: bool,
+    },
     Navigator,
     StartAgent,
     /// A Workspace's Start Agent submenu of the Agents its new Tab can start.
@@ -649,6 +671,7 @@ impl MenuAction {
             Self::Machines => ClientAction::OpenMachines,
             Self::BrowseMachines => ClientAction::BrowseMachines,
             Self::Sidebar => ClientAction::ToggleBusinessSidebar,
+            Self::SidebarRowEnd { part, .. } => ClientAction::ToggleSidebarRowEnd(*part),
             Self::Navigator => ClientAction::OpenWorkbenchNavigator,
             Self::StartAgent => ClientAction::StartAgent,
             Self::OpenNotificationTarget => ClientAction::OpenNotificationTarget,

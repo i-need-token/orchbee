@@ -2488,15 +2488,17 @@ has undocked a Wide Client's sidebar.
 
 ## Agent sidebar row model
 
-An Agent row is one fixed line beside the vertical guide and status glyph: what names the Agent,
-then its provider in quieter text, or the provider alone, as
-[Sidebar display identity](native-agent-navigation.md#sidebar-display-identity) defines. Within the
-row's width the title gives way first, so the provider stays whole while the title keeps its first
-few cells; narrower still, the title alone tells sibling Agents apart. Parent Machine/Workspace text
-stays in the tree rather than each Agent. Status color stays on the glyph. The current Agent's name
-is bold primary text and its provider secondary; every other row is muted text.
+An Agent row is one fixed line beside the vertical guide and status glyph: what names the Agent, or
+its product alone, as
+[Sidebar display identity](native-agent-navigation.md#sidebar-display-identity) defines, and at its
+end what the person has every row show there. Parent Machine/Workspace text stays in the tree rather
+than each Agent. Status color stays on the glyph. The current Agent's name is bold primary text and
+its end secondary; every other row is muted text.
 
-No setting changes an Agent row: the file has no Agent row keys, and a file that still sets
+The eyes on an Agent's card and two menu rows choose how long the state has lasted and which Agent it
+is; the TUI keeps the choice for the computer in
+[its own record](../../../crates/local-runtime/README.md#what-the-sidebars-rows-show). No setting
+changes an Agent row: the file has no Agent row keys, and a file that still sets
 `appearance.sidebar.agents` receives an `unknown-key` diagnostic for the table, which is ignored.
 Agent rows have no gap between them. The configuration snapshot still carries a fixed
 `agentSidebarProfile` that the Client does not read. Paint geometry and input geometry share the

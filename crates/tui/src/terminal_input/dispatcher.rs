@@ -2363,6 +2363,9 @@ impl InputDispatcher {
                                                 view.one_time_hints.close();
                                                 None
                                             }
+                                            crate::tui_hit_map::GlobalChromeAction::SidebarRowEnd(
+                                                part,
+                                            ) => Some(ClientAction::ToggleSidebarRowEnd(part)),
                                             crate::tui_hit_map::GlobalChromeAction::Sessions => {
                                                 Some(ClientAction::OpenSessions)
                                             }

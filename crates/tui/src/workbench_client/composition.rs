@@ -576,6 +576,9 @@ impl<H: ClientHost> WorkbenchClient<H> {
                     .settle_search_open(native.search_open() || native.paints_processes());
                 native.observe_search_places(view.machines.search_places(view.home_folder()));
                 native.observe_local_clock(view.machines.manage().here().clock);
+                native.observe_sidebar_row_end(view.sidebar_rows.end());
+                view.sidebar_rows
+                    .observe_clock(native.configuration_clock().unix_millis());
                 if self.notifications.is_none()
                     && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)

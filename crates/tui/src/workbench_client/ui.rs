@@ -1975,6 +1975,8 @@ pub struct WorkbenchClientUi {
     /// Whether the `ClientView` card announces an Agent now; composition writes it from that
     /// owner's answer on every automatic-notification tick.
     notification_target: bool,
+    /// What an Agent's row shows at its end, which the menus' rows name.
+    sidebar_row_end: crate::client_view::sidebar_rows::RowEnd,
     /// The version the Update control offers while it is Ready; composition writes it on every
     /// tick from the release store watcher.
     update_version: Option<String>,
@@ -2204,6 +2206,14 @@ impl WorkbenchClientUi {
         self.clock.clone()
     }
 
+    /// Follows what an Agent's row shows at its end, which the menus' rows say the opposite of.
+    pub(crate) fn observe_sidebar_row_end(
+        &mut self,
+        end: crate::client_view::sidebar_rows::RowEnd,
+    ) {
+        self.sidebar_row_end = end;
+    }
+
     /// A UI for test harnesses: every capability, and every close confirmed without asking the
     /// Server.
     #[cfg(any(test, feature = "test-support"))]
@@ -2323,6 +2333,7 @@ impl WorkbenchClientUi {
             viewer_recovery: viewer_recovery::ViewerRecovery::default(),
             retirement_failure: None,
             notification_target: false,
+            sidebar_row_end: Default::default(),
             update_version: None,
             child_drawer_start: crate::child_drawer::DrawerStart::Initial,
             retirement_finalized: false,
@@ -4172,6 +4183,7 @@ impl WorkbenchClientUi {
             ClientAction::FocusBusinessSidebar => ClientActionDisposition::KeepNavigator,
             ClientAction::OpenSessions => ClientActionDisposition::DismissNavigator,
             ClientAction::ToggleBusinessSidebar
+            | ClientAction::ToggleSidebarRowEnd(_)
             | ClientAction::CloseWorkbenchNavigator
             | ClientAction::TogglePointerCapture
             | ClientAction::ForwardLiteralPrefix

@@ -39,6 +39,12 @@ impl Locale {
         }
     }
 
+    /// What an Agent's card writes before the product's name. Both languages keep the product's own
+    /// word for it.
+    pub(crate) const fn agent_card_product(self) -> &'static str {
+        "Agent"
+    }
+
     /// The last line of a Tab group's member list: how many members it leaves out.
     pub(crate) fn tooltip_more_members(self, count: usize) -> String {
         match self {

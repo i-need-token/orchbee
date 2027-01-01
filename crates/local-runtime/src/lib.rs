@@ -10,9 +10,11 @@ mod notification_claims;
 pub use notification_claims::{NotificationEvent, claim_notification};
 mod one_time_hints;
 pub use one_time_hints::{OneTimeHint, claim_one_time_hint, count_day_of_use};
+mod sidebar_rows;
 pub use orchbee_user_settings::notification_policy::{
     AgentSoundSetting, NotificationDelivery, NotificationSettings,
 };
+pub use sidebar_rows::{SidebarRowEnd, change_sidebar_row_end, sidebar_row_end};
 mod plugins;
 pub use plugins::{
     PluginActionDefinition, PluginGithubSource, PluginManagedSource, PluginManifest,

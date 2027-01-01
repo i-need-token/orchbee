@@ -10,173 +10,53 @@ use crate::{
         Observation as Agents,
         test_support::{checkpoint, row},
     },
-    machine_picker::{Choice, SidebarRow},
+    machine_picker::Choice,
 };
 use ratatui::{Terminal, backend::TestBackend, style::Modifier};
 mod empty;
 
-/// The default first line of one Agent row and the whole text a cut line gives in its tooltip.
-fn default_line(
-    agent: crate::machine_agents::Row,
-    theme: &Theme,
-    width: usize,
-) -> (Vec<ratatui::text::Span<'static>>, String) {
-    let mut view = view(120, 40, 0);
-    view.machines.observe_agents(vec![(
-        Choice::Local,
-        Agents::Ready(checkpoint(vec![agent])),
-    )]);
-    let navigation = view.machines.sidebar_navigation_rows();
-    let row = navigation.iter().find_map(SidebarRow::agent).unwrap();
-    let projected = agent_tokens::default_row(row, None, width, theme, false);
-    let names = projected.names().to_vec();
-    assert_eq!(names.len(), 1);
-    let (mut lines, _) = projected.into_parts();
-    (lines.remove(0).spans, names[0].1.clone())
-}
-
+/// A title and what stands at the row's end never meet: the end is whole or gives way, the time
+/// first, and a cut title still keeps enough of itself to tell sibling Agents apart.
 #[test]
-fn default_agent_row_names_the_agent_then_its_provider_and_never_an_automatic_number() {
-    use orchbee_workbench_protocol::{MetadataTokenValue, TerminalTitleObservation};
-    let observed = |title: Option<&str>| TerminalTitleObservation::Observed {
-        revision: orchbee_workbench_protocol::WorkbenchRevision::new(1),
-        title: title.map(str::to_owned),
-    };
-    let unavailable = TerminalTitleObservation::Unavailable {};
-    // (person's name, explicit title, Panel label, custom label, terminal title, row)
-    for (name, explicit, label, custom, title, expected) in [
-        // A person's name, then an explicit title or Panel name, outrank the program's title.
-        (
-            Some("alpha"),
-            Some("Fix input"),
-            "frontend",
-            true,
-            observed(Some("Respond to greeting")),
-            "alpha · Codex",
-        ),
-        (
-            None,
-            Some("Fix input"),
-            "frontend",
-            false,
-            observed(Some("Respond to greeting")),
-            "Fix input · Codex",
-        ),
-        (
-            None,
-            None,
-            "frontend",
-            true,
-            observed(Some("Respond to greeting")),
-            "frontend · Codex",
-        ),
-        // The program's title, without its activity prefix, outranks a creation label.
-        (
-            None,
-            None,
-            "build",
-            false,
-            observed(Some("⠋ Respond to greeting | Desktop")),
-            "Respond to greeting | Desktop · Codex",
-        ),
-        (
-            None,
-            None,
-            "build",
-            false,
-            unavailable.clone(),
-            "build · Codex",
-        ),
-        (None, None, "build", false, observed(None), "build · Codex"),
-        // A title naming only the provider or its program, a console launch path, an automatic
-        // number and blank text name nothing, so the provider shows alone.
-        (None, None, "1", false, observed(Some("Codex")), "Codex"),
-        (None, None, "1", false, observed(Some("✳ codex")), "Codex"),
-        (
-            None,
-            None,
-            "1",
-            false,
-            observed(Some(r"C:\Tools\codex.exe")),
-            "Codex",
-        ),
-        (Some("  "), None, "1", false, unavailable.clone(), "Codex"),
-        (None, None, " \t", false, observed(Some("  ")), "Codex"),
-        (Some("codex"), None, "", false, unavailable.clone(), "Codex"),
+fn an_agent_row_ends_in_what_fits_whole_beside_a_title_that_still_says_something() {
+    use crate::client_actions::RowEndPart;
+    use crate::client_view::sidebar_rows::SidebarRows;
+    use crate::terminal_text::line_display_width;
+    let now = 10_000_000;
+    let mut rows = SidebarRows::default();
+    rows.observe_clock(Some(now));
+    for part in RowEndPart::ALL {
+        rows.toggle(part);
+    }
+    for (title, shortest) in [
+        ("Respond to greeting", "Respon…"),
+        ("修复标题问题", "修复标…"),
     ] {
         let mut agent = row(23);
-        agent.name = name.map(str::to_owned);
-        agent.metadata.title = explicit.map(|title| MetadataTokenValue::parse(title).unwrap());
-        agent.label = label.into();
-        agent.label_custom = custom;
-        agent.terminal_title = title.clone();
-        let (spans, whole) = default_line(agent, &Theme::terminal_native(), usize::MAX);
-        let actual: String = spans.iter().map(|span| span.content.as_ref()).collect();
-        assert_eq!(actual, expected, "{title:?}");
-        assert_eq!(whole, expected);
-    }
-    // A Claude idle title names its provider even when spelled as the product.
-    let mut agent = row(23);
-    agent.target.agent = "claude".into();
-    agent.label = "1".into();
-    agent.terminal_title = observed(Some("✳ Claude Code"));
-    let (spans, _) = default_line(agent, &Theme::terminal_native(), usize::MAX);
-    assert_eq!(spans.len(), 1);
-    assert_eq!(spans[0].content, "Claude Code");
-    // Gemini CLI's title only reports its state and folder, so its provider shows alone.
-    for title in ["◇  Ready (shop-api)", "✦  Working… (shop-api)"] {
-        let mut agent = row(23);
-        agent.target.agent = "gemini".into();
-        agent.label = "1".into();
-        agent.terminal_title = observed(Some(title));
-        let (spans, _) = default_line(agent, &Theme::terminal_native(), usize::MAX);
-        assert_eq!(spans.len(), 1, "{title}");
-        assert_eq!(spans[0].content, "Gemini CLI", "{title}");
-    }
-}
-
-#[test]
-fn default_agent_row_cuts_its_title_before_its_provider_and_keeps_the_title_when_narrow() {
-    use orchbee_workbench_protocol::TerminalTitleObservation;
-    let theme = Theme::rgb_test_dark();
-    let mut ascii = Theme::rgb_test_dark();
-    ascii.glyphs = crate::tui_theme::GlyphSet::ASCII;
-    // (glyphs, title, width, first line, painted as)
-    for (theme, title, width, expected) in [
-        (
-            theme,
-            "Respond to greeting",
-            27,
-            "Respond to greeting · Codex",
-        ),
-        (theme, "Respond to greeting", 20, "Respond to … · Codex"),
-        // The title keeps three cells before its ellipsis beside the provider ...
-        (theme, "Respond to greeting", 12, "Res… · Codex"),
-        // ... and narrower still tells siblings apart by its title alone, cut by the row later.
-        (theme, "Respond to greeting", 11, "Respond to greeting"),
-        // Wide characters are never split and the provider stays whole.
-        (theme, "修复标题问题", 15, "修复标… · Codex"),
-        (theme, "修复标题问题", 14, "修复… · Codex"),
-        (ascii, "Respond to greeting", 13, "Res.. - Codex"),
-    ] {
-        let mut agent = row(23);
-        agent.label = "1".into();
-        agent.terminal_title = TerminalTitleObservation::Observed {
-            revision: orchbee_workbench_protocol::WorkbenchRevision::new(1),
-            title: Some(title.into()),
-        };
-        let (spans, whole) = default_line(agent, &theme, width);
-        let actual: String = spans.iter().map(|span| span.content.as_ref()).collect();
-        assert_eq!(actual, expected, "{title} in {width}");
-        assert_eq!(
-            whole,
-            format!("{title} {} Codex", theme.glyphs.middle_dot),
-            "the tooltip gives the whole row"
-        );
-        if spans.len() > 1 {
-            assert_eq!(spans.len(), 3);
-            assert!(display_width(&actual) <= width, "{actual}");
+        agent.label = title.into();
+        agent.since = Some(now - 12 * 60_000);
+        let mut seen = Vec::new();
+        for width in 1..40 {
+            let end = agent_tokens::End::of(&rows, &agent, true);
+            let theme = Theme::rgb_test_dark();
+            let (lines, ends) =
+                agent_tokens::default_row(&agent, None, &end, width, &theme, false).into_parts();
+            let line = lines[0].to_string();
+            let end = ends.first().map(ToString::to_string).unwrap_or_default();
+            let gap = if end.is_empty() { 0 } else { 2 };
+            assert!(
+                line_display_width(&lines[0]) + gap + display_width(&end) <= width,
+                "{line}|{end} in {width}"
+            );
+            assert!(
+                end.is_empty() || line == title || display_width(&line) >= display_width(shortest),
+                "{line}|{end} in {width}"
+            );
+            if seen.last() != Some(&end) {
+                seen.push(end);
+            }
         }
+        assert_eq!(seen, ["", "codex", "12m codex"], "{title}");
     }
 }
 
@@ -326,26 +206,6 @@ fn default_agent_rows_prioritize_task_identity_without_repeating_parent_context(
             ascii,
         ] {
             let (rows, hits) = paint(&view, locale, &theme, 120, 40);
-            let navigation = view.machines.sidebar_navigation_rows();
-            let projected = navigation
-                .iter()
-                .find_map(SidebarRow::agent)
-                .map(|agent| {
-                    agent_tokens::default_row(agent, None, usize::MAX, &theme, false)
-                        .into_parts()
-                        .0
-                })
-                .unwrap();
-            let projected_title = projected[0]
-                .spans
-                .iter()
-                .map(|span| span.content.as_ref())
-                .collect::<String>();
-            assert_eq!(
-                projected_title,
-                format!("Input handling {} Codex", theme.glyphs.middle_dot)
-            );
-            assert_eq!(projected.len(), 1, "state text lives in the hover hint");
             let y = (0..40)
                 .find(|y| {
                     matches!(

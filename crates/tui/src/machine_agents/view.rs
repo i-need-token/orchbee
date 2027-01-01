@@ -33,6 +33,22 @@ impl Row {
         )
     }
 
+    /// The shortest name for this Agent: the Panel's display Agent, else the command people type
+    /// for the observed provider, else its label.
+    pub(crate) fn short_provider(&self) -> &str {
+        self.metadata.display_agent.as_ref().map_or_else(
+            || crate::agent_provider::short_name(&self.target.agent),
+            |v| v.as_str(),
+        )
+    }
+
+    /// Whether the row shows a state to say the length of: how long the Agent has worked or has
+    /// waited for the person, or how long ago it finished or failed. One at rest, still opening or
+    /// unknown has nothing under way to time.
+    pub(crate) fn timed(&self) -> bool {
+        matches!(self.status(), "blocked" | "done" | "error" | "working")
+    }
+
     /// What names this Agent ahead of its provider, sanitized: a person's name for it, then a Panel
     /// name the person chose, then an explicit title, then the title of the conversation it holds,
     /// then the title its terminal program set, then the Panel's creation label. Blank text, an

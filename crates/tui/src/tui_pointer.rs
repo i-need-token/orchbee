@@ -603,7 +603,7 @@ impl PointerState {
     }
 
     /// Feeds one host report to the tooltip. Only button-free movement under any-motion reporting
-    /// can start the rest; a press, wheel notch or drag closes it.
+    /// can start the rest; a press, wheel notch or drag closes it, unless it is on the open card.
     fn observe_tooltip(&mut self, event: MouseEvent, now: Instant) {
         let cell = (event.column, event.row);
         match (event.action, event.button) {
@@ -613,7 +613,7 @@ impl PointerState {
                     self.tooltip.motion(self.map.as_ref(), cell, now);
                 }
             }
-            (MouseAction::Motion, _) => self.tooltip.dismiss(),
+            (MouseAction::Motion, _) => self.tooltip.drag(self.map.as_ref(), cell),
             (MouseAction::Press, _) => self.tooltip.press(self.map.as_ref(), cell),
             (MouseAction::Release, _) => {}
         }
@@ -1673,7 +1673,7 @@ impl PointerState {
     /// the next publish no new gesture is admitted, while the exact release
     /// of an already accepted Client UI press may still settle cleanup once.
     pub(crate) fn invalidate_map(&mut self) {
-        self.tooltip.dismiss();
+        self.tooltip.invalidate_map();
         self.cancel_list_scroll();
         self.cancel_modal_press();
         self.interactions.invalidate_map();
@@ -2363,6 +2363,7 @@ impl PointerState {
                 | HitTarget::UpdateButton
                 | HitTarget::HintPageButton(_)
                 | HitTarget::HintCloseButton
+                | HitTarget::SidebarRowEndButton(_)
                 | HitTarget::SessionsButton
                 | HitTarget::SessionStartButton
                 | HitTarget::TabListButton

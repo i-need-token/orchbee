@@ -78,6 +78,7 @@ use crate::workbench_state::{CloseStatusToken, CompanionArea};
 use crate::localization::TerminalStatus;
 
 mod agent_board;
+mod agent_card;
 mod agent_sidebar;
 mod child_drawer;
 mod content_drag;
@@ -1254,8 +1255,20 @@ pub fn render_terminal_shell_with_resize<'a>(
         && capture_owner.is_none()
         && view.overlay().is_none_or(Overlay::keeps_chrome_pointer)
         && !view.prefix_active()
-        && let Some(tooltip) = hits.open_tooltip()
-        && let Some(surface) = tooltip::paint(frame, tooltip, &status_surfaces, theme)
+        && let Some(open) = hits.open_tooltip()
+        && let Some(surface) = match &open.content {
+            crate::tui_hit_map::TooltipContent::Agent(card) => agent_card::paint(
+                frame,
+                &open,
+                card,
+                view.machines.working_frame(),
+                &status_surfaces,
+                locale,
+                theme,
+                hits,
+            ),
+            _ => tooltip::paint(frame, &open, &status_surfaces, theme),
+        }
     {
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);

@@ -119,6 +119,18 @@ hint shows.
 To see a hint in a test data root without the wait, set `daysOfUse` to 3 or 7 and empty `shown` in the
 record a Client wrote there, then start a Client and use it for three minutes.
 
+## What the sidebar's rows show
+
+`internal/state/sidebar-rows.json` holds what an Agent's row in the TUI's sidebar shows at its end
+beside its title, one choice for all rows: `rowEnd.time`, how long the Agent has been in its state,
+and `rowEnd.agent`, which Agent it is. Without a record a row shows its title alone. A TUI reads the
+record once as it starts, with `sidebar_row_end`, and `change_sidebar_row_end` writes only the parts
+its person switched, so TUIs open at once never undo each other's choice. The desktop window keeps
+its own in its browser storage.
+
+Two installed versions may use this record at once too, and it follows the same rules as the hints'.
+Where it cannot be written, a choice lasts as long as the TUI it was made in.
+
 ## Windows host appearance fallback
 
 `read_windows_apps_use_light_theme` performs a read-only current-user lookup of
@@ -556,7 +568,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 | `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                                                                                                                                                                                                                                |
 | `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                                                                                                                                                                                                                             |
 | `internal/sessions.lock`                             | Namespace lock that serializes Session activation, creation, display names and deletion                                                                                                                                                                                                                                                                    |
-| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own; and the [one-time hints](#one-time-hints)                                                                                                                                            |
+| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own; the [one-time hints](#one-time-hints); and [what the sidebar's rows show](#what-the-sidebars-rows-show)                                                                              |
 | `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                                                                                                                                                                                                                         |
 | `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                                                                                                                                                                                                                                     |
 | `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                                                                                                                                                                                                                        |
@@ -1645,22 +1657,23 @@ lives in `config.toml` at the data root, and every other key, a `SettingOwner::S
 Session's own `sessions/<session>/config.toml`. The scope picks the machine; the owner picks the
 file on it.
 
-| Setting                                          | Belongs to | Where it lives                                                                                                              |
-| ------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Display language, `general.language`             | Computer   | `config.toml`                                                                                                               |
-| Update channel and automatic updates, `update.*` | Computer   | `config.toml`                                                                                                               |
-| Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
-| Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
-| The Session the window last showed               | Computer   | `internal/state/desktop-session.json`                                                                                       |
-| The version whose window did not open            | Computer   | `internal/state/desktop-update.json`                                                                                        |
-| Days of use and [hints shown](#one-time-hints)   | Computer   | `internal/state/one-time-hints.json`                                                                                        |
-| Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
-| OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
-| Installed plugins                                | Computer   | `internal/plugins/registry.json`                                                                                            |
-| Agent detection rules the person writes          | Computer   | `agent-detection/<provider>.toml`                                                                                           |
-| Every other `config.toml` key                    | Session    | `sessions/<session>/config.toml`                                                                                            |
-| Saved machines                                   | Session    | `sessions/<session>/machines.json`                                                                                          |
-| Which installed plugins are enabled              | Session    | `sessions/<session>/plugins.json`                                                                                           |
+| Setting                                                  | Belongs to | Where it lives                                                                                                              |
+| -------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Display language, `general.language`                     | Computer   | `config.toml`                                                                                                               |
+| Update channel and automatic updates, `update.*`         | Computer   | `config.toml`                                                                                                               |
+| Window placement                                         | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
+| Notification-area notice                                 | Computer   | `internal/state/desktop-tray.json`                                                                                          |
+| The Session the window last showed                       | Computer   | `internal/state/desktop-session.json`                                                                                       |
+| The version whose window did not open                    | Computer   | `internal/state/desktop-update.json`                                                                                        |
+| Days of use and [hints shown](#one-time-hints)           | Computer   | `internal/state/one-time-hints.json`                                                                                        |
+| [What the TUI's rows show](#what-the-sidebars-rows-show) | Computer   | `internal/state/sidebar-rows.json`                                                                                          |
+| Remembered SSH answers                                   | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
+| OpenSSH configuration                                    | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
+| Installed plugins                                        | Computer   | `internal/plugins/registry.json`                                                                                            |
+| Agent detection rules the person writes                  | Computer   | `agent-detection/<provider>.toml`                                                                                           |
+| Every other `config.toml` key                            | Session    | `sessions/<session>/config.toml`                                                                                            |
+| Saved machines                                           | Session    | `sessions/<session>/machines.json`                                                                                          |
+| Which installed plugins are enabled                      | Session    | `sessions/<session>/plugins.json`                                                                                           |
 
 `SettingsLocation` names a Session's files, and `settings_location(env, session)` resolves it
 without opening anything; `SettingsLocation::with_session` places the Session's file beside a

@@ -925,7 +925,6 @@ fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_no
         )),
     )]);
     expand_context_agents(&mut view, target);
-    let agent_row = format!("{title} · Codex");
     let mut width = SidebarWidth::DEFAULT;
     for (columns, cut) in [(60, false), (30, true)] {
         let next = SidebarWidth::new(columns).unwrap();
@@ -945,7 +944,8 @@ fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_no
                 TooltipContent::Describe { text } => Some(text.as_str()),
                 TooltipContent::Action { .. }
                 | TooltipContent::Effect { .. }
-                | TooltipContent::Members { .. } => None,
+                | TooltipContent::Members { .. }
+                | TooltipContent::Agent(_) => None,
             })
             .collect();
         let buffer = terminal.backend().buffer();
@@ -958,18 +958,24 @@ fn cut_names_give_their_whole_text_only_when_cut_and_the_location_line_offers_no
             .collect::<Vec<_>>();
         if !cut {
             // Whole names paint whole and offer nothing to read.
-            for name in [project, workspace, branch, agent_row.as_str()] {
+            for name in [project, workspace, branch, title] {
                 assert!(painted.iter().any(|row| row.contains(name)), "{painted:?}");
             }
             assert!(named.is_empty(), "{named:?}");
             continue;
         }
-        for name in [project, workspace, branch, agent_row.as_str()] {
+        for name in [project, workspace, branch, title] {
             assert!(!painted.iter().any(|row| row.contains(name)), "{painted:?}");
         }
-        for name in [project, workspace, agent_row.as_str()] {
+        for name in [project, workspace] {
             assert!(named.contains(&name), "{name}: {named:?}");
         }
+        // An Agent's row gives its card, which says the whole title.
+        assert!(
+            hits.tooltip_contents().any(
+                |content| matches!(content, TooltipContent::Agent(card) if card.title == title)
+            )
+        );
         assert!(!named.contains(&branch), "{named:?}");
         // The Workspace's first line gives its name; its second line keeps the branch it cuts.
         let y = painted
@@ -1730,9 +1736,8 @@ fn duplicate_agent_titles_paint_alone_and_stay_separate_rows() {
             })
             .collect::<Vec<_>>()
             .join("\n");
-        // The title gives way to keep the provider whole, and no ID tag tells the rows apart.
+        // No ID tag tells the rows apart.
         assert_eq!(text.matches("same Ag").count(), 2, "{width}: {text}");
-        assert_eq!(text.matches(" · Codex").count(), 2, "{width}: {text}");
         assert!(!text.contains('['), "{width}: {text}");
         let mut selected = Vec::new();
         for y in 0..20 {

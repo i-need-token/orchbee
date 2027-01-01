@@ -110,6 +110,7 @@ pub fn row(n: u64) -> Row {
     Row {
         primary: None,
         completion: Default::default(),
+        since: None,
         seen: true,
         name: None,
         order: PlacementOrder::default(),

@@ -177,6 +177,7 @@ pub fn read_at(
                 terminal_title,
                 state: state.state,
                 completion: state.completion,
+                since: state.display_state_since,
             });
         }
     }

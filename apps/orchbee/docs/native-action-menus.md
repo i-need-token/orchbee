@@ -133,7 +133,11 @@ middle` (`中间第 2 个`). A floating window's row, which says what it is, tak
 other row alike; rows that read apart stay as they are.
 
 The main Agent row and the main terminal it represents offer Rename and Close for the whole
-Panel. Allow confirmations appears when the Server can answer for that Agent. A sub-Agent row
+Panel. Allow confirmations appears when the Server can answer for that Agent. An Agent row also
+offers Show the time in the list and Show the Agent type in the list as a section of their own, which
+read Hide while rows show that part: the two choices of an
+[Agent's card](../../../docs/tui/overlays-and-status.md#an-agents-card), which act on every Agent's row
+and move no focus. A sub-Agent row
 offers **Close child terminal**, which resolves that exact child before it asks. Where remote nodes
 run and the Session has saved another machine, Change machine ▸ for the row's terminal stands just
 before the close rows of each of these rows, as [machines.md](machines.md#change-machine) describes. Session support
@@ -654,7 +658,8 @@ Panel rows are Back to last focused panel, directional focus, split, move and re
 Find in terminal and copy mode; its Workspace rows are
 creation, Worktree actions, Next and Previous Workspace, Rename, Open Ports & Processes, Open Usage
 and Change machine ▸ for the current Workspace, and Close Workspace; its other rows include
-the sidebar toggle, Focus sidebar, Next and Previous Agent, and Detach. Each configured command
+the sidebar toggle, Focus sidebar, the two rows that show or hide the time and the Agent type in
+the list, Next and Previous Agent, and Detach. Each configured command
 follows as Run configured command · its name, running the same command its key runs. A row whose keyboard action has the same
 meaning shows the current binding registry's shortcut and dispatches that same existing
 ClientAction. Pane and Tab actions require a focused pane and show the localized

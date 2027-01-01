@@ -147,8 +147,15 @@ branch or the folder's own name. While the machine it runs on is disconnected, a
 color ends the second line and the rest of the row dims. The TUI also ends the first line with the
 machine's mark, only for another machine than this computer, which gives way before the name, and the
 second with the nonzero counts of lines added and removed by uncommitted changes, whose place that word
-takes. The GUI says both in a card beside the row that the pointer rests on, as it does for an Agent
-row's machine, time and product.
+takes. The GUI says both in a card beside the row that the pointer rests on.
+
+An Agent row shows what names the Agent and its state, and nothing else until the person asks for
+more. In both Clients a card beside the row that the pointer rests on says the rest, such as how long
+the state has lasted and which Agent it is, and an eye on the card shows such a part at the end of
+every Agent row, or hides it there; the choice is one for all rows and is kept on the device. The GUI
+marks the product there with its logo, the TUI with the shortest name people know it by, such as
+`claude` or `agy`, while its whole name stays on the card. The GUI's card also names the machine,
+which a TUI row writes after its title.
 While its Agents are folded, a third line shows them. A Workspace shows its Agent rows from its
 first Agent on until the person folds them. A primary press anywhere on the row selects the
 Workspace, and only its fold control and tools act on their own; a secondary press anywhere on it

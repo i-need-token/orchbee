@@ -7,7 +7,7 @@
 use orchbee_workbench_protocol::TabGroupColor;
 
 use super::{ActionCategory, ActionIdentity, ActionMetadata, ActionTone};
-use crate::client_actions::{KeyRow, MenuAction, SearchRow};
+use crate::client_actions::{KeyRow, MenuAction, RowEndPart, SearchRow};
 use crate::localization::{ConfirmationAnswer, Locale, PanelDirection, PrefixDesc, Words, words};
 use crate::one_time_hint::OneTimeHint;
 use crate::processes_page::values::Act;
@@ -71,6 +71,7 @@ const RENAME_TAB: &[Words] = &[alias::TAB, alias::RENAME];
 const MOVE_TAB: &[Words] = &[alias::TAB, alias::MOVE];
 const SELECT_TAB: &[Words] = &[alias::TAB, alias::SELECT];
 const SIDEBAR: &[Words] = &[alias::SIDEBAR];
+const ROW_END: &[Words] = &[alias::SIDEBAR, alias::AGENT];
 const NAVIGATOR: &[Words] = &[alias::NAVIGATOR];
 const AGENT: &[Words] = &[alias::AGENT];
 const MOUSE: &[Words] = &[alias::MOUSE];
@@ -691,6 +692,32 @@ impl MenuAction {
             Self::Sidebar => declared(
                 words("Toggle sidebar", "切换边栏"),
                 built_in("workbench.sidebar.toggle", C::Navigation, SIDEBAR),
+            ),
+            Self::SidebarRowEnd {
+                part: RowEndPart::Time,
+                shown,
+            } => declared(
+                if *shown {
+                    words("Hide the time in the list", "在列表里隐藏时长")
+                } else {
+                    words("Show the time in the list", "在列表里显示时长")
+                },
+                built_in("orchbee.native.sidebar.time.toggle", C::Navigation, ROW_END),
+            ),
+            Self::SidebarRowEnd {
+                part: RowEndPart::Agent,
+                shown,
+            } => declared(
+                if *shown {
+                    words("Hide the Agent type in the list", "在列表里隐藏 Agent 类型")
+                } else {
+                    words("Show the Agent type in the list", "在列表里显示 Agent 类型")
+                },
+                built_in(
+                    "orchbee.native.sidebar.agent.toggle",
+                    C::Navigation,
+                    ROW_END,
+                ),
             ),
             Self::Navigator => declared(
                 words("Workspace navigator", "工作区导航器"),

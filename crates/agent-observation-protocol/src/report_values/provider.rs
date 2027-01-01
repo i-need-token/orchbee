@@ -223,6 +223,16 @@ impl AgentReportProvider {
         }
     }
 
+    /// The shortest name people know the product by, which a narrow row shows: the command they
+    /// type, such as `agy` for Antigravity CLI.
+    pub const fn short_name(self) -> &'static str {
+        match self {
+            Self::Qoder => "qoder",
+            Self::MinimaxCode => "mcode",
+            _ => self.report_label(),
+        }
+    }
+
     /// Exact parse of a canonical native provider ID; aliases and report labels stay absent.
     pub fn from_native_provider_id(id: &str) -> Option<Self> {
         Self::ALL

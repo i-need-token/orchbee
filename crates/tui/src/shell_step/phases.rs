@@ -341,6 +341,7 @@ impl ShellStep {
             dispatcher.invalidate_hit_map_for_control(surface);
             redraw = true;
         }
+        redraw |= view.sidebar_rows.take_clock_step() && view.machines.times_an_agent();
         Ok(ControlFlow::Continue(Advanced { redraw, now }))
     }
 

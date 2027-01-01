@@ -114,6 +114,8 @@ pub struct Row {
     pub terminal_title: TerminalTitleObservation,
     pub state: PanelAgentState,
     pub completion: orchbee_workbench_protocol::AgentCompletion,
+    /// When the state the row shows began, in Unix milliseconds by the Server's clock.
+    pub since: Option<u64>,
     pub sequence: WorkbenchRevision,
     pub metadata: PanelMetadataEffective,
     pub tokens: MetadataTokens,

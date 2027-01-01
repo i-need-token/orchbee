@@ -875,10 +875,11 @@ impl Manager {
         view.inherit_host_terminal(&old_view);
         view.settle_pointer_released(old_view.pointer_released());
         view.machines = picker;
-        // The Session switcher belongs to this TUI's Session, and a one-time hint to this TUI, not
-        // to one surface.
+        // The Session switcher belongs to this TUI's Session, and a one-time hint and what the
+        // sidebar's rows show to this TUI, not to one surface.
         view.sessions = std::mem::take(&mut old_view.sessions);
         view.one_time_hints = old_view.one_time_hints;
+        view.sidebar_rows = old_view.sidebar_rows;
         let old = surface.replace(next);
         self.retire(old);
     }

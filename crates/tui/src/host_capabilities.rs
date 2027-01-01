@@ -56,8 +56,8 @@ impl Capability {
 pub struct Capabilities {
     effects: u16,
     pub(crate) login_shell: bool,
-    /// The outer terminal's font has half blocks and no eighths.
-    pub(crate) half_cells: bool,
+    /// The outer terminal is a text console, whose own font has few marks.
+    pub(crate) text_console: bool,
 }
 impl Capabilities {
     /// No optional host effect.
@@ -65,14 +65,14 @@ impl Capabilities {
         Self {
             effects: 0,
             login_shell: false,
-            half_cells: false,
+            text_console: false,
         }
     }
     pub(crate) const fn all() -> Self {
         Self {
             effects: (1 << 11) - 1,
             login_shell: true,
-            half_cells: false,
+            text_console: false,
         }
     }
     /// This set with `capability` admitted as well.
@@ -89,9 +89,12 @@ impl Capabilities {
             ..self
         }
     }
-    /// This set on a host whose font divides a cell into halves only, or not.
-    pub const fn with_half_cells(self, half_cells: bool) -> Self {
-        Self { half_cells, ..self }
+    /// This set in a text console, or not.
+    pub const fn with_text_console(self, text_console: bool) -> Self {
+        Self {
+            text_console,
+            ..self
+        }
     }
     pub const fn supports(self, capability: Capability) -> bool {
         self.effects & (1 << capability as u8) != 0

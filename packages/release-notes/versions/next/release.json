@@ -49,6 +49,10 @@
 			"kind": "improved"
 		},
 		{
+			"id": "terminal-agent-card",
+			"kind": "improved"
+		},
+		{
 			"id": "dated-versions",
 			"kind": "improved"
 		},

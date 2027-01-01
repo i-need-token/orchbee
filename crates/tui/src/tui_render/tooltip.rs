@@ -25,9 +25,9 @@ const TEXT_LINES: usize = 2;
 /// Narrower room says too little to be worth covering the screen.
 const MINIMUM_TEXT_WIDTH: usize = 8;
 /// Border and padding cells beside the text, both sides together.
-const FRAME_COLUMNS: usize = 4;
+pub(super) const FRAME_COLUMNS: usize = 4;
 /// Border rows above and below the text.
-const FRAME_ROWS: usize = 2;
+pub(super) const FRAME_ROWS: usize = 2;
 /// An action's key stands this far after its label, with no separator glyph.
 const KEY_GAP: &str = "  ";
 /// A Tab group's tooltip names at most this many members, as the GUI's group card does.
@@ -50,20 +50,22 @@ pub(super) fn binding_key(
         .next()
 }
 
+/// The cells a line of text may take on `screen`, or nothing where it has room for too little.
+pub(super) fn room(screen: Rect) -> Option<usize> {
+    let room = TEXT_WIDTH.min(usize::from(screen.width).saturating_sub(FRAME_COLUMNS));
+    (room >= MINIMUM_TEXT_WIDTH).then_some(room)
+}
+
 /// Paints `tooltip` on the whole screen and returns the box it covers, or nothing when it fits
 /// neither below nor above its target clear of `avoid`.
 pub(super) fn paint(
     frame: &mut Frame<'_>,
-    tooltip: OpenTooltip<'_>,
+    tooltip: &OpenTooltip,
     avoid: &[Rect],
     theme: &Theme,
 ) -> Option<Rect> {
     let area = frame.area();
-    let room = TEXT_WIDTH.min(usize::from(area.width).saturating_sub(FRAME_COLUMNS));
-    if room < MINIMUM_TEXT_WIDTH {
-        return None;
-    }
-    let lines = lines(tooltip.content, room, theme);
+    let lines = lines(&tooltip.content, room(area)?, theme);
     let width = lines.iter().map(line_display_width).max()? + FRAME_COLUMNS;
     let size = (
         u16::try_from(width).ok()?,
@@ -87,7 +89,7 @@ pub(super) fn paint(
 
 /// Wholly below the target's last row, else wholly above its first; from the pointer's column,
 /// shifted left to stay on screen; clear of the target, the pointer and `avoid`.
-fn place(
+pub(super) fn place(
     area: Rect,
     target: Rect,
     pointer: (u16, u16),
@@ -168,6 +170,8 @@ fn lines(content: &TooltipContent, room: usize, theme: &Theme) -> Vec<Line<'stat
             }));
             lines
         }
+        // An Agent's card has its own painter.
+        TooltipContent::Agent(_) => Vec::new(),
     }
 }
 
@@ -188,7 +192,7 @@ pub(super) fn members(
 }
 
 /// A text's lines within `count`; whatever is left out ends the last line with the ellipsis.
-fn text_lines(text: &str, room: usize, count: usize, theme: &Theme) -> Vec<String> {
+pub(super) fn text_lines(text: &str, room: usize, count: usize, theme: &Theme) -> Vec<String> {
     let strings = |lines: Vec<(usize, String)>| lines.into_iter().map(|(_, line)| line).collect();
     let lines = wrap(text, room);
     if lines.len() <= count {

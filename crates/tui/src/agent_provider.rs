@@ -133,6 +133,11 @@ pub fn product_name(label: &str) -> &str {
     AgentReportProvider::lookup(label).map_or(label, |provider| provider.product_name())
 }
 
+/// The shortest name of a canonical id or report label, else the text itself, for a narrow row.
+pub(crate) fn short_name(label: &str) -> &str {
+    AgentReportProvider::lookup(label).map_or(label, |provider| provider.short_name())
+}
+
 /// The integration writer identity that manages a canonical
 /// interactive identity, when a managed integration exists for it.
 pub fn integration_id(canonical: &str) -> Option<&'static str> {

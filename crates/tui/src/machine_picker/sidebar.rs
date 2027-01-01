@@ -353,13 +353,32 @@ impl Picker {
         self.working_motion.frame
     }
 
+    /// Whether a listed Agent shows a state to say the length of.
+    pub(crate) fn times_an_agent(&self) -> bool {
+        self.observed_agents()
+            .any(crate::machine_agents::Row::timed)
+    }
+
+    fn observed_agents(&self) -> impl Iterator<Item = &crate::machine_agents::Row> {
+        self.agent_observations
+            .iter()
+            .filter_map(|(_, observation)| match observation {
+                crate::machine_agents::checkpoint::Observation::Ready(checkpoint) => {
+                    Some(checkpoint.rows.iter())
+                }
+                _ => None,
+            })
+            .flatten()
+    }
+
     /// Advance only while an observed Agent needs status animation.
     pub fn advance_working_motion(&mut self, now: orchbee_client_exchange::time::Instant) -> bool {
-        let working = self.agent_observations.iter().any(|(_, observation)| {
-            matches!(observation, crate::machine_agents::checkpoint::Observation::Ready(checkpoint)
-            if checkpoint.rows.iter().any(|row| {
-                matches!(row.display_state(), orchbee_workbench_protocol::MetadataState::Working | orchbee_workbench_protocol::MetadataState::Blocked)
-            }))
+        let working = self.observed_agents().any(|row| {
+            matches!(
+                row.display_state(),
+                orchbee_workbench_protocol::MetadataState::Working
+                    | orchbee_workbench_protocol::MetadataState::Blocked
+            )
         });
         if !working {
             self.working_motion.advanced = None;

@@ -110,8 +110,8 @@ fn tooltip_sizes_to_display_width_of_cross_cluster_ligatures() {
         .draw(|frame| {
             drawn = paint(
                 frame,
-                OpenTooltip {
-                    content: &content,
+                &OpenTooltip {
+                    content: content.clone(),
                     target,
                     pointer: (2, 2),
                 },

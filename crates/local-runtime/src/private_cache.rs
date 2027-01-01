@@ -5,9 +5,13 @@ use std::{
     fs::{self, File, TryLockError},
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 const LOCK_EXTENSION: &str = "lock";
 const PENDING_EXTENSION: &str = "pending";
+/// How often [`PrivateCache::acquire_waiting`] tries a held lock, and for how long.
+const LOCK_RETRY: Duration = Duration::from_millis(50);
+const LOCK_BOUND: Duration = Duration::from_secs(2);
 
 /// Pins private cache ancestors and holds the cross-process writer lock of one record until
 /// dropped. The lock `<lock>.lock`, normally `<record>.lock`, and the staging file
@@ -44,6 +48,21 @@ impl PrivateCache {
     /// guards `machines.json` with `machines.lock` and `machines.pending`.
     pub fn acquire(directory: &Path, record: &str) -> io::Result<Self> {
         Self::acquire_with_lock_in(directory, record, directory)
+    }
+    /// Like [`Self::acquire`], but waits up to two seconds for a writer that holds the lock, as one
+    /// that reads the record and writes it once does.
+    pub fn acquire_waiting(directory: &Path, record: &str) -> io::Result<Self> {
+        let give_up = Instant::now() + LOCK_BOUND;
+        loop {
+            match Self::acquire(directory, record) {
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < give_up =>
+                {
+                    std::thread::sleep(LOCK_RETRY);
+                }
+                settled => return settled,
+            }
+        }
     }
     /// Like [`Self::acquire`], but takes the folder's lock `<lock>.lock` instead of
     /// `<record>.lock`, for a folder whose one writer lock guards more than this record:

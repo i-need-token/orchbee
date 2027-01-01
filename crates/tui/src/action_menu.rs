@@ -3,7 +3,7 @@
 
 // module-layer: state
 
-use crate::client_actions::{ContentMove, PrefixAction};
+use crate::client_actions::{ContentMove, PrefixAction, RowEndPart};
 use crate::client_view::{
     Binding, ClientAction, KeyCode, KeyEvent, KeyKind, Modifiers, PanelDirection,
 };
@@ -246,14 +246,25 @@ pub(crate) const PROJECT_ACTIONS: &[MenuAction] = &[
     MenuAction::RenameProject,
     MenuAction::DeleteProject,
 ];
+/// What an Agent's row shows at its end, listed hidden; a menu opens with what its row does now.
+const SHOW_TIME: MenuAction = MenuAction::SidebarRowEnd {
+    part: RowEndPart::Time,
+    shown: false,
+};
+const SHOW_AGENT: MenuAction = MenuAction::SidebarRowEnd {
+    part: RowEndPart::Agent,
+    shown: false,
+};
 /// Rename and Close address the Agent's Panel, which the menu focuses before either runs. Allow
 /// confirmations joins only for an Agent the Server can answer for, and Change machine ▸, which
 /// changes the Agent's own terminal, only once another machine is saved and the Session changes
-/// machines.
+/// machines. What rows show at their end is one choice for every Agent's row.
 pub(crate) const AGENT_ACTIONS: &[MenuAction] = &[
     MenuAction::RenamePanel,
     MenuAction::AgentConfirmations,
     MenuAction::ChangeMachine,
+    SHOW_TIME,
+    SHOW_AGENT,
     MenuAction::ClosePane,
     MenuAction::CloseChildTerminal,
 ];
@@ -344,6 +355,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::BrowseMachines,
     MenuAction::Sidebar,
     MenuAction::FocusSidebar,
+    SHOW_TIME,
+    SHOW_AGENT,
     MenuAction::Navigator,
     MenuAction::StartAgent,
     MenuAction::NextAgent,
@@ -907,6 +920,8 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
             !matches!(previous, MenuAction::ProcessesAct(other) if other.group() == act.group())
         }
         MenuAction::WorkspaceInFolder(_) => !matches!(previous, MenuAction::WorkspaceInFolder(_)),
+        // What every Agent's row shows is no act on this one.
+        MenuAction::SidebarRowEnd { .. } => !matches!(previous, MenuAction::SidebarRowEnd { .. }),
         MenuAction::OpenWorktreeAt(_) => !matches!(previous, MenuAction::OpenWorktreeAt(_)),
         // The new-Tab menu's Agents follow its shells as their own section.
         action if agent_row(action) => !agent_row(previous),

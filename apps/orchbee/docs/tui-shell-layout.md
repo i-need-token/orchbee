@@ -238,16 +238,18 @@ existing Close Workspace confirmation. Remote-machine, other-site and Agent rows
 reveal it, and the context menu and keyboard close routes remain available.
 Hover or press on a disclosure, Create or close control also keeps its complete parent row hovered; the
 control retains its own local pressed feedback. Internal row padding and external group separators
-keep their existing owners. Agent rows carry no ordinal. The default Agent row is one line: what
-names the Agent in primary text, then the theme separator (`·`; ASCII `-`) and its provider in
-secondary text, or the provider alone in primary text;
-[Agent navigation](native-agent-navigation.md#sidebar-display-identity) owns what names it. The
-name gives way first: it truncates at its end so the provider stays whole while the name keeps at
-least three cells before its ellipsis, and a row too narrow for that shows the name alone, cut at
-its end. Its state glyph carries state. The row says no time for that state: the desktop window's
-Agent rows say [how long it has lasted](../../web/docs/project-workspace.md), and the terminal
-interface's counterpart is not built. Explicitly
-configured Agent rows retain their selected tokens and line count.
+keep their existing owners. Agent rows carry no ordinal. An Agent row is one line: what names the
+Agent, over the whole line;
+[Agent navigation](native-agent-navigation.md#sidebar-display-identity) owns what names it, and the
+state glyph carries state. At its end, against the row's trailing edge, the row shows what the person
+chose for all rows, as in the desktop window: how long the Agent has
+[been in its state](../../web/docs/project-workspace.md), then the shortest name for the Agent, the
+command people type for it (`12m claude`). Both are off at first. The name gives way first: it
+truncates at its end, but keeps at least six cells, three wide characters, before its ellipsis and two
+blank cells after it, so on a narrower row the time goes, then the Agent's name. An Agent that
+nothing but its product names shows that name whole as its title and not again at the end. The time
+shows while the Agent works or waits and after it finished or failed, from its second minute on, by
+this computer's clock, and the screen says it again at least every 20 seconds.
 Project and Recents groups reserve at least one blank row
 after preceding items; configured gaps can widen it. A Project's first Workspace sits directly
 under its heading. The default Workspace gap is zero rows. These external separators retain the chrome
@@ -256,8 +258,9 @@ include them. Only the gap between Agent siblings stays inside the following Age
 Current Workspace entries retain their exact targets and neutral full-width `surface-current`
 while typing. Agent rows take no current fill: the current Workspace's fill sits directly above
 them, and a second one would join the two into one block. The current Agent shows the guide's heavy
-stretch, a solid state glyph and a bold `text-primary` title with its provider in `text-secondary`;
-every other Agent row is `text-muted`, and its title rises to `text-primary` under the pointer.
+stretch, a solid state glyph and a bold `text-primary` title, and what stands at its end is
+`text-secondary`; every other Agent row is `text-muted`, and its title rises to `text-primary` under
+the pointer.
 When the Agents are folded away, the Workspace keeps the current fill. A
 noncurrent Workspace receives the quieter `surface-related` background while one of its Agents
 owns provisional keyboard navigation, so that tint never reads as current. Direct press, navigation and hover feedback on the Workspace takes precedence over its
@@ -669,7 +672,7 @@ summarizing the state of their Workspaces.
 A Workspace shows its Agent rows from its first Agent on, and a fold or unfold the person chose
 lasts while the Workspace exists, through Agents that come and go. Folded, a Workspace whose one
 main row has no sub-Agents names that row on its status line as the row itself does: its state
-glyph, its name and provider, and the mark its row writes. Selecting a Workspace, folded or not,
+glyph, its name, the mark its row writes, and what its row shows at its end. Selecting a Workspace, folded or not,
 opens the Workspace, never one of its terminals. Loading, unavailable, empty and no-match
 placeholders never become sidebar rows.
 
@@ -1303,4 +1306,4 @@ Pending and canonical Workspace rows reserve the same nonempty configured token 
 
 ## Sidebar symbol discovery
 
-A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) only where a name is cut or a control is a glyph alone. A line that cuts its Workspace name, Agent row or group heading gives that name in full from its own cells, and a default Agent row its whole name and provider. Text that fits offers nothing. No glyph names its state, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder. Stale observations remain visible.
+A pointer resting on the sidebar opens a [pointer tooltip](../../../docs/tui/overlays-and-status.md#pointer-tooltips) only where a name is cut or a control is a glyph alone, and an Agent row opens its [card](../../../docs/tui/overlays-and-status.md#an-agents-card) from any of its cells. A line that cuts its Workspace name, its main terminal's name or its group heading gives that name in full from its own cells. Text that fits offers nothing. No glyph names its state, and neither a Workspace's location line, a machine mark, a disclosure nor a folded Workspace's status line offers a tooltip. A Workspace's `[x]` names Close Workspace…; only the current Workspace's adds the key that closes it, from the binding table. Group headings and other rows offer only a cut name. Branch text appears as observed, even when it equals the Workspace name or repeats another Workspace's branch for the same folder. Stale observations remain visible.

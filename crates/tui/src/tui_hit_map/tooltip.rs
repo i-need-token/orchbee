@@ -1,8 +1,12 @@
-//! Tooltip content a painted region offers, and the tooltip a candidate frame shows again.
+//! Tooltip content a painted region offers, and the tooltip a candidate frame shows again. An
+//! Agent's row offers a card, which the pointer may enter.
 
+use orchbee_workbench_protocol::MetadataState;
 use ratatui::layout::Rect;
 
 use super::{FrameHitMap, HitLayer, HitRegion, HitRegionResolution, HitTarget};
+use crate::client_view::sidebar_rows::RowEnd;
+use crate::machine_picker::SidebarTarget;
 use crate::workbench_state::PaneRef;
 
 /// What offers one tooltip. A target that moves or changes what it does is a different key.
@@ -29,6 +33,13 @@ pub(crate) enum Key {
         rect: Rect,
         pane: PaneRef,
         stratum: u32,
+    },
+    /// An Agent's row, which offers its card. The Agent identifies it, not what the list around
+    /// it holds, so its card outlasts a change elsewhere in the list.
+    AgentRow {
+        layer: HitLayer,
+        rect: Rect,
+        agent: SidebarTarget,
     },
 }
 
@@ -58,12 +69,28 @@ impl Key {
         }
     }
 
+    pub(crate) const fn agent_row(layer: HitLayer, rect: Rect, agent: SidebarTarget) -> Self {
+        Self::AgentRow { layer, rect, agent }
+    }
+
     pub(crate) const fn rect(&self) -> Rect {
         match self {
-            Self::Region { rect, .. } | Self::Part { rect, .. } | Self::PaneTitle { rect, .. } => {
-                *rect
-            }
+            Self::Region { rect, .. }
+            | Self::Part { rect, .. }
+            | Self::PaneTitle { rect, .. }
+            | Self::AgentRow { rect, .. } => *rect,
         }
+    }
+
+    /// Whether this is the row of `agent` at `rect`.
+    pub(crate) fn is_agent_row(&self, layer: HitLayer, rect: Rect, agent: &SidebarTarget) -> bool {
+        matches!(self, Self::AgentRow { layer: own, rect: at, agent: of }
+            if *own == layer && *at == rect && of == agent)
+    }
+
+    /// Whether this opens a card, which stays while the pointer is on it.
+    pub(crate) const fn opens_card(&self) -> bool {
+        matches!(self, Self::AgentRow { .. })
     }
 
     pub(crate) fn names(&self, region: &HitRegion) -> bool {
@@ -79,6 +106,11 @@ impl Key {
                 target,
                 ..
             } => *layer == region.layer && *rect == region.rect && *target == region.target,
+            Self::AgentRow { layer, rect, agent } => {
+                *layer == region.layer
+                    && *rect == region.rect
+                    && region.target.row_menu_target().as_ref() == Some(agent)
+            }
             Self::PaneTitle { .. } => false,
         }
     }
@@ -88,7 +120,7 @@ impl Key {
         self.names(region)
             && match self {
                 Self::Part { rect, .. } => super::contains(*rect, column, row),
-                Self::Region { .. } | Self::PaneTitle { .. } => true,
+                Self::Region { .. } | Self::PaneTitle { .. } | Self::AgentRow { .. } => true,
             }
     }
 
@@ -98,8 +130,29 @@ impl Key {
     }
 }
 
+/// What an Agent's row leaves out at its narrow width, for its card.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AgentCard {
+    /// What names the Agent, whole.
+    pub(crate) title: String,
+    pub(crate) state: MetadataState,
+    /// The state in words.
+    pub(crate) state_word: String,
+    /// Whether the Agent's state is one a row can say the length of.
+    pub(crate) timed: bool,
+    /// How long the state has lasted, from its second minute on.
+    pub(crate) lasted: Option<String>,
+    /// Whether the Agent's machine answers; what one that does not last showed stands without color.
+    pub(crate) connected: bool,
+    /// The product's whole name.
+    pub(crate) product: String,
+    /// What rows show at their end now, which the card's eyes change.
+    pub(crate) end: RowEnd,
+}
+
 /// What one tooltip says: an icon-only control's action and its key, what a worded control does,
-/// the rest of a name its target cuts, or the members of a Tab group whose name is cut.
+/// the rest of a name its target cuts, the members of a Tab group whose name is cut, or the card of
+/// an Agent's row.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum TooltipContent {
     /// A glyph or bracket control's action, then the key that does the same to the same target now.
@@ -115,6 +168,8 @@ pub(crate) enum TooltipContent {
         names: Vec<String>,
         more: Option<String>,
     },
+    /// The card of an Agent's row.
+    Agent(AgentCard),
 }
 
 /// The open tooltip one candidate frame paints: its target and the pointer cell it opened at.
@@ -125,11 +180,11 @@ pub(crate) struct Shown {
 }
 
 /// An open tooltip whose target this frame painted again, ready to place and paint.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct OpenTooltip<'a> {
+#[derive(Clone, Debug)]
+pub(crate) struct OpenTooltip {
     pub(crate) target: Rect,
     pub(crate) pointer: (u16, u16),
-    pub(crate) content: &'a TooltipContent,
+    pub(crate) content: TooltipContent,
 }
 
 impl FrameHitMap {
@@ -160,6 +215,12 @@ impl FrameHitMap {
         .flatten()
     }
 
+    /// Whether the pointer at this cell is on the open card this frame painted.
+    pub(crate) fn card_at(&self, column: u16, row: u16) -> bool {
+        self.card
+            .is_some_and(|card| super::contains(card, column, row))
+    }
+
     /// Whether this frame painted the target a shown tooltip belongs to.
     pub(crate) fn paints_tooltip_target(&self, shown: &Shown) -> bool {
         self.tooltips.contains(&shown.key)
@@ -173,11 +234,11 @@ impl Shown {
         &self.key
     }
 
-    pub(crate) const fn open<'a>(&self, content: &'a TooltipContent) -> OpenTooltip<'a> {
+    pub(crate) fn open(&self, content: &TooltipContent) -> OpenTooltip {
         OpenTooltip {
             target: self.key.rect(),
             pointer: self.pointer,
-            content,
+            content: content.clone(),
         }
     }
 }

@@ -536,7 +536,9 @@ owners and no thread or timer of its own.
   before the region's own tooltip, it wins only within the part's cells. A pane title's text records
   no target, so pressing it still reaches the divider beneath: `record_pane_title_tooltip` offers
   its tooltip by rectangle and `PaneRef` wherever the frontmost region there is a `Foreground` region
-  without a tooltip of its own, or dead space.
+  without a tooltip of its own, or dead space. `record_agent_card` offers an Agent's row its
+  [card](../../../docs/tui/overlays-and-status.md#an-agents-card), known by its rectangle and the
+  Agent, so a change elsewhere in the list does not close it.
 - `tui_pointer/tooltip.rs` keeps the state on `PointerState`: the last real movement cell, a
   one-shot rest start that every movement restarts, the open target's layer, rectangle, and
   `HitTarget` with the cell it opened at, and the target a press quieted. The ordinary pointer
@@ -550,11 +552,16 @@ owners and no thread or timer of its own.
   A published map closes it when the frontmost tooltip region under the pointer changed. A child
   that the frame after a movement reveals beneath the arrival cell, such as a row's `[x]`, waits
   its own rest from that movement.
+- A card stays open through a press, a wheel notch, or a drag on it, and through `invalidate_map`,
+  until the next published map says whether its row still stands where it did. Off both its row and
+  its box, the pointer has 300 ms to come back, which the ordinary `tick` measures.
 - `tui_render/tooltip.rs` lays the box out and paints it after the floating status and recovery
   chips and before the cursor is placed, only without a capture owner, an overlay other than the
   business sidebar, an armed prefix, or the too-small tier. It reuses `overlay_surface` and the
   action menu's crossing wide-cell cleanup, records the box as a `Status`-layer `OverlaySurface`
-  that shields what lies beneath, and hides the pane cursor under it.
+  that shields what lies beneath, and hides the pane cursor under it. `tui_render/agent_card.rs`
+  paints a card at the same point, and records its eyes after `start_card`, so that they alone
+  answer within the box.
 
 ## Invariants and temporal rules
 
@@ -600,7 +607,7 @@ owners and no thread or timer of its own.
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tui_pointer.rs`, `tui_pointer/interaction.rs`                                                           | `PointerState` capture/map/gesture lifecycle, typed interaction metadata and projection, stable release fingerprint, `FrameHitMap`/`HitMapBuilder` staged regions, specialized `Gesture` owners, `WheelStream`                    |
 | `tui_pointer/menu_rest.rs`                                                                               | Submenu-opening rest and restarted parent-return grace over published menu targets                                                                                                                                                |
-| `tui_pointer/tooltip.rs`, `tui_render/tooltip.rs`                                                        | Tooltip rest, adjacent opening, quieting, dismissal and publication retarget; text layout, wrapping, placement and the shielding box                                                                                              |
+| `tui_pointer/tooltip.rs`, `tui_render/tooltip.rs`, `tui_render/agent_card.rs`                            | Tooltip rest, adjacent opening, quieting, dismissal and publication retarget, and how long a card stays; text layout, wrapping, placement and the shielding box                                                                   |
 | `terminal_events/mouse.rs`                                                                               | `MouseEvent` decode (`decode_sgr`, `decode_x10`), `route_pane_pointer`, `encode_pane_report`, `encode_cursor_arrows`                                                                                                              |
 | `terminal_events/decoder.rs`                                                                             | Typed `DecodedKind::Mouse`/`Ignored` items; X10 atomic three-byte body consumption, timeout, and abort; mouse-shaped malformed/aborted/over-bound runs decode `Ignored`                                                           |
 | `terminal_input/dispatcher.rs`                                                                           | Explicit `Mouse` and `Ignored` arms before raw forwarding; generic pointer outcomes and whole-packet unchanged-motion redraw decision; pending bytes and decoder deadlines retain ordering; structural changes invalidate the map |

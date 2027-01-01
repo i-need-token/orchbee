@@ -16,6 +16,7 @@ pub mod navigator;
 pub mod notifications;
 pub mod one_time_hints;
 pub mod sessions;
+pub mod sidebar_rows;
 pub(crate) mod tab_list;
 
 pub use bindings::Bindings;
@@ -209,6 +210,8 @@ pub struct ClientView {
     pub sessions: sessions::Switcher,
     /// The one-time hint this window shows; the shell counts the days of use and claims one first.
     pub one_time_hints: one_time_hints::OneTimeHints,
+    /// What an Agent's row shows at its end; the shell keeps the choice for the computer.
+    pub sidebar_rows: sidebar_rows::SidebarRows,
     pub window_title: Option<orchbee_workbench_protocol::WindowTitleSnapshot>,
     notice: Option<Notice>,
     notice_timer: crate::transient_notice::NoticeTimer<Notice>,
@@ -262,6 +265,7 @@ impl ClientView {
             notifications: notifications::State::default(),
             sessions: sessions::Switcher::default(),
             one_time_hints: one_time_hints::OneTimeHints::default(),
+            sidebar_rows: sidebar_rows::SidebarRows::default(),
             window_title: None,
             notice: None,
             notice_timer: Default::default(),
@@ -377,8 +381,8 @@ impl ClientView {
     }
 
     const fn with_host_glyphs(&self, theme: crate::tui_theme::Theme) -> crate::tui_theme::Theme {
-        if self.capabilities.half_cells {
-            theme.without_eighths()
+        if self.capabilities.text_console {
+            theme.for_text_console()
         } else {
             theme
         }
@@ -831,6 +835,7 @@ impl ClientView {
         next.wide_sidebar_visible = self.wide_sidebar_visible;
         next.sessions = self.sessions.switched(current);
         next.one_time_hints = self.one_time_hints;
+        next.sidebar_rows = self.sidebar_rows;
         next
     }
     /// Takes on what `older`, the view this one replaces, learned of the host terminal: the
@@ -1059,6 +1064,10 @@ impl ClientView {
                 if self.sidebar_covers_terminal() {
                     self.machines.enter_sidebar_navigation();
                 }
+                (action, ShellCommand::None)
+            }
+            ClientAction::ToggleSidebarRowEnd(part) => {
+                self.sidebar_rows.toggle(part);
                 (action, ShellCommand::None)
             }
             ClientAction::OpenSettings => {

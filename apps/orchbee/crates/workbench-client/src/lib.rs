@@ -140,6 +140,10 @@ pub mod application {
                 Agent, AgentOpening, Answer, Machine, Request, Row, RowState, Switcher,
             };
         }
+        pub mod sidebar_rows {
+            pub use crate::client_actions::RowEndPart;
+            pub use crate::client_view::sidebar_rows::RowEnd;
+        }
     }
 
     pub mod environment_marker {

@@ -38,7 +38,7 @@ pub use presentation::{HeldRestoreTarget, ProcessesPageTarget, UsagePageTarget};
 pub(crate) use presentation::{ProcessesPart, UsagePart};
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
-pub(crate) use tooltip::{OpenTooltip, TooltipContent};
+pub(crate) use tooltip::{AgentCard, OpenTooltip, TooltipContent};
 
 /// Whether a painted interaction may currently accept its declared gesture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -267,6 +267,8 @@ pub enum HitTarget {
     HintPageButton(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control.
     HintCloseButton,
+    /// The eye beside one part of an Agent's card.
+    SidebarRowEndButton(crate::client_actions::RowEndPart),
     TabListButton,
     TabListCloseButton,
     Popup {
@@ -463,6 +465,9 @@ pub enum GlobalChromeAction {
     OpenHintPage(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control, which takes it away for good.
     CloseHint,
+    /// The eye beside one part of an Agent's card: shows the part at the end of every Agent's row, or
+    /// hides it there, as its menu row does.
+    SidebarRowEnd(crate::client_actions::RowEndPart),
     /// The Session switcher's control: the switcher, as `Ctrl+b s` opens it.
     Sessions,
     /// The stopped Session's Start, as `Enter` on its page.
@@ -584,6 +589,8 @@ pub struct FrameHitMap {
     pub(super) tab_list: Option<crate::client_view::tab_list::Paint>,
     /// Regions this frame painted with a tooltip; their content stays with the candidate frame.
     pub(super) tooltips: Vec<tooltip::Key>,
+    /// The cells of the open card this frame painted.
+    pub(super) card: Option<Rect>,
     /// Interactions this frame projected the pointer onto in the exposure that pointer recorded,
     /// before it painted the children that pointer reveals. See `revealed_for_pointer`.
     pub(super) pointer_reveals: Vec<interaction::Fingerprint>,
@@ -1015,6 +1022,7 @@ impl HitMapBuilder {
                 navigator: None,
                 tab_list: None,
                 tooltips: Vec::new(),
+                card: None,
                 pointer_reveals: Vec::new(),
                 panel_held: false,
                 drop_zones: None,
@@ -1462,6 +1470,42 @@ impl HitMapBuilder {
         self.tooltip_contents.push((key, content));
     }
 
+    /// Offers the card of an Agent's row that this frame records at `rect`.
+    pub(crate) fn record_agent_card(
+        &mut self,
+        layer: HitLayer,
+        rect: Rect,
+        agent: crate::machine_picker::SidebarTarget,
+        card: AgentCard,
+    ) {
+        if rect.is_empty() {
+            return;
+        }
+        let key = tooltip::Key::agent_row(layer, rect, agent);
+        self.map.tooltips.push(key.clone());
+        self.tooltip_contents
+            .push((key, TooltipContent::Agent(card)));
+    }
+
+    /// Whether the card of this Agent's row is open, on which the pointer may be instead.
+    pub(crate) fn agent_card_open(
+        &self,
+        layer: HitLayer,
+        rect: Rect,
+        agent: &crate::machine_picker::SidebarTarget,
+    ) -> bool {
+        self.projection
+            .tooltip()
+            .is_some_and(|shown| shown.key().is_agent_row(layer, rect, agent))
+    }
+
+    /// Starts an open card's box, which covers all this frame recorded beneath it: only what is
+    /// recorded from now on answers there, and the card stays open while the pointer is on it.
+    pub(crate) fn start_card(&mut self, rect: Rect) {
+        self.occlude(rect);
+        self.map.card = Some(rect);
+    }
+
     /// [`Self::record_tooltip`] for a generic interaction recorded at the same rect.
     pub(crate) fn record_interaction_tooltip(
         &mut self,
@@ -1489,7 +1533,7 @@ impl HitMapBuilder {
     }
 
     /// The open tooltip when this frame painted its target again, with this frame's content.
-    pub(crate) fn open_tooltip(&self) -> Option<OpenTooltip<'_>> {
+    pub(crate) fn open_tooltip(&self) -> Option<OpenTooltip> {
         let shown = self.projection.tooltip()?;
         if !self.map.paints_tooltip_target(shown) {
             return None;

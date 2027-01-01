@@ -1441,6 +1441,11 @@ impl WorkbenchClientUi {
             // The row exists only for an Agent the Server can answer for.
             actions.retain(|action| *action != MenuAction::AgentConfirmations);
         }
+        for action in &mut actions {
+            if let MenuAction::SidebarRowEnd { part, shown } = action {
+                *shown = self.sidebar_row_end.shows(*part);
+            }
+        }
         let project_choices = if matches!(entry, MenuTarget::WorkspaceProjects(_)) {
             let Some(choices) = state.and_then(|state| sidebar::project_choices(state, &target))
             else {
@@ -1481,6 +1486,7 @@ impl WorkbenchClientUi {
                         | MenuAction::BrowseMachines
                         | MenuAction::Sidebar
                         | MenuAction::FocusSidebar
+                        | MenuAction::SidebarRowEnd { .. }
                         | MenuAction::ReleasePointer
                         | MenuAction::Detach
                         | MenuAction::Key(_)
@@ -2449,8 +2455,16 @@ impl WorkbenchClientUi {
                 .state
                 .as_ref()
                 .is_some_and(|state| main_terminal_focused(state, context, member)),
-            // The answers address the Agent's terminal, which needs no focus.
-            Target::Agent { .. } if action == MenuAction::AgentConfirmations => true,
+            // The answers address the Agent's terminal, and what rows show is every row's: neither
+            // needs its focus.
+            Target::Agent { .. }
+                if matches!(
+                    action,
+                    MenuAction::AgentConfirmations | MenuAction::SidebarRowEnd { .. }
+                ) =>
+            {
+                true
+            }
             Target::Agent { target } => self
                 .state
                 .as_ref()

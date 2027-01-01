@@ -435,10 +435,11 @@ it says stays reachable without a pointer through help, menus, or the binding ta
   header that cuts its name gives it before its members. An effect is one sentence for a worded
   control whose label cannot say what its action keeps running, such as a switch that leaves
   terminals running; it follows the limits of a name, and the control's menu entry carries the same
-  sentence. Nothing else offers one: not a glyph that shows a state or a machine, a mark, a row, a
-  line, or a container, and no tooltip repeats painted words or adds detail beside them, such as a
-  directory, a branch, a machine, a count, or a state word. A name cut inside a larger target gives
-  itself only from its own cells.
+  sentence. An Agent's row in the sidebar offers its [card](#an-agents-card). Nothing else offers
+  one: not a glyph that shows a state or a machine, a mark, another row, a line, or a container, and
+  no tooltip repeats painted words or adds detail beside them, such as a directory, a branch, a
+  machine, a count, or a state word. A name cut inside a larger target gives itself only from its own
+  cells.
 - The box is the context-menu frame without a heading, marker, or arrow: `surface-overlay` inside a
   `frame-unfocused` border with one padding cell each side, so it is its text width plus four cells
   by its line count plus two rows. Text is `text-primary`, keys use `hint-key`, and the box looks
@@ -460,12 +461,31 @@ it says stays reachable without a pointer through help, menus, or the binding ta
   and returns. Focus loss, released capture, lost any-motion reporting, a resize, a menu, overlay,
   help, prefix, mode, drag, or rename starting, and the target moving, disappearing, or changing what
   it does also close it.
-- The box is not a target. Its cells occlude what lies beneath like the status chip: moving onto it
-  closes it, a press there reaches nothing, and hover resolves beneath after the next frame.
+- The box is not a target, except for an Agent's card. Its cells occlude what lies beneath like the
+  status chip: moving onto it closes it, a press there reaches nothing, and hover resolves beneath
+  after the next frame.
 - Keyboard focus never opens one. Without any-motion reporting or native console motion it never
   opens, and nothing substitutes for it, such as a long press.
 - Only the sidebar, the Tab strip, and pane titles offer tooltips, under their owners' documented
   content. Menus, overlays, Settings, links, and program output never do.
+
+### An Agent's card
+
+An Agent's row says the least that tells it from its neighbors, so the rest of it stands on a card,
+as in the desktop window: what names the Agent, whole; its state in words, and how long it has lasted
+from its second minute on; and its product's whole name. It opens as a tooltip does and is one
+tooltip with these differences:
+
+- It stands beside its row, one column after it, its first line level with the row's. Where the
+  screen or the floating status ends below it, it moves up; where the room beside the row is too
+  narrow, it stands where a tooltip would.
+- The pointer may enter it. It stays while the pointer is on the card or on its row, and for 300 ms
+  after it left both, which covers the way between them. Its row keeps its hover fill meanwhile.
+- An eye, open or closed, stands behind each part that rows can show at their end: how long the state
+  has lasted, and which Agent it is. A press shows that part on every Agent's row, or hides it there,
+  and the card stays. While the pointer is on an eye, its words stand on the card's lower edge, and
+  the card keeps room for them from the start, so its size never changes under the pointer.
+- The same two choices are rows of the Agent's menu and of the action menu, in the same words.
 
 ## Pending, completion, and attention
 

@@ -212,3 +212,103 @@ fn a_pane_title_offers_one_over_its_divider_or_dead_frame_but_never_under_chrome
     assert_eq!(at(9, 4), None);
     assert_eq!(at(20, 4), None);
 }
+
+/// An Agent's row at [`ROW`] and, once its card is open, the card beside it with one control.
+fn agent_row(card: Option<Rect>) -> FrameHitMap {
+    use crate::machine_agents::test_support;
+    use crate::machine_picker::{Choice, Selection, SidebarTarget, SidebarWindow};
+    use crate::startup_directory::ClientStartupTarget;
+    let agent = Box::new(test_support::row(1).target);
+    let window = SidebarWindow {
+        top: 0,
+        capacity: 1,
+        total: 1,
+        maximum: 0,
+        insertion: None,
+    };
+    let row = HitTarget::MachineAgentRow {
+        selected: Selection {
+            machine: Choice::Local,
+            context: Some(ClientStartupTarget::Agent(agent.clone())),
+        },
+        window,
+    };
+    let content = crate::tui_hit_map::AgentCard {
+        title: "title".to_owned(),
+        state: orchbee_workbench_protocol::MetadataState::Working,
+        state_word: "Working".to_owned(),
+        timed: true,
+        lasted: None,
+        connected: true,
+        product: "Codex".to_owned(),
+        end: crate::client_view::sidebar_rows::RowEnd::default(),
+    };
+    let target = SidebarTarget::Agent {
+        machine: Choice::Local,
+        target: agent,
+    };
+    let mut hits = HitMapBuilder::new();
+    hits.record_agent_card(HitLayer::Chrome, ROW, target, content);
+    hits.record(HitLayer::Chrome, ROW, row);
+    hits.record(HitLayer::Chrome, NEXT, HitTarget::TabListButton);
+    if let Some(card) = card {
+        hits.start_card(card);
+        hits.record(HitLayer::Status, card, HitTarget::OverlaySurface);
+    }
+    hits.finish()
+}
+
+#[test]
+fn a_card_stays_for_the_pointer_on_it_and_for_its_way_there_and_closes_a_moment_after_it_left() {
+    // One column, the sidebar's edge, separates the card from its row, and it covers the row below.
+    const CARD: Rect = Rect::new(21, 3, 30, 5);
+    let start = Instant::now();
+    let open = || {
+        let rest = agent_row(None);
+        let mut state = State::default();
+        state.motion(Some(&rest), (2, 4), start);
+        assert!(state.tick(Some(&rest), ms(start, 700), true));
+        let shown = agent_row(Some(CARD));
+        state.publish(&shown);
+        (state, shown)
+    };
+    let stays = |state: &State| assert_eq!(shown(state), Some((ROW, (2, 4))));
+
+    // Over the edge and onto the card, where a press, a wheel notch and a slip of the hand while
+    // pressing leave it open, as does every frame that still shows its row.
+    let (mut state, map) = open();
+    state.motion(Some(&map), (20, 4), ms(start, 800));
+    state.publish(&map);
+    assert!(!state.tick(Some(&map), ms(start, 1099), true));
+    state.motion(Some(&map), (25, 5), ms(start, 1099));
+    assert!(!state.tick(Some(&map), ms(start, 5000), true));
+    state.press(Some(&map), (25, 5));
+    state.drag(Some(&map), (26, 5));
+    state.invalidate_map();
+    state.publish(&map);
+    assert!(!state.tick(Some(&map), ms(start, 6000), true));
+    stays(&state);
+    // Back on its row it is the row's tooltip again.
+    state.motion(Some(&map), (4, 4), ms(start, 6100));
+    assert!(!state.tick(Some(&map), ms(start, 9000), true));
+    stays(&state);
+
+    // Away from both it closes after a moment.
+    state.motion(Some(&map), (4, 5), ms(start, 9100));
+    assert!(!state.tick(Some(&map), ms(start, 9399), true));
+    stays(&state);
+    assert!(state.tick(Some(&map), ms(start, 9400), true));
+    assert_eq!(shown(&state), None);
+
+    // A press elsewhere, a key, and a frame without its row close it at once.
+    let (mut state, map) = open();
+    state.press(Some(&map), (4, 5));
+    assert_eq!(shown(&state), None);
+    let (mut state, _) = open();
+    state.dismiss();
+    assert_eq!(shown(&state), None);
+    let (mut state, map) = open();
+    state.motion(Some(&map), (25, 5), ms(start, 800));
+    state.publish(&sidebar());
+    assert_eq!(shown(&state), None);
+}

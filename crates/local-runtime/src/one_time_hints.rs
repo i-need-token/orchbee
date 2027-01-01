@@ -15,10 +15,7 @@ use crate::{
     diagnostic_log::local_day,
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    io,
-    time::{Duration, Instant},
-};
+use std::io;
 
 const VERSION: u64 = 1;
 const LIMIT: usize = 16 * 1024;
@@ -28,9 +25,6 @@ const DESKTOP_APP_DAY: u32 = 3;
 const STAR_DAY: u32 = 7;
 /// The days the star keeps from the hint about the desktop app.
 const DAYS_BETWEEN: i64 = 7;
-/// How often the record's lock is tried, and for how long; another Client holds it for one write.
-const LOCK_RETRY: Duration = Duration::from_millis(50);
-const LOCK_BOUND: Duration = Duration::from_secs(2);
 
 /// A hint that shows by itself once in the life of a data root.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -168,16 +162,7 @@ impl Record {
 /// The record under its lock, a new one where none exists yet.
 fn open(root: &DataRoot) -> io::Result<(PrivateCache, Record)> {
     let record = StateRecord::OneTimeHints;
-    let give_up = Instant::now() + LOCK_BOUND;
-    let writer = loop {
-        match PrivateCache::acquire(&root.state(), record.name()) {
-            Ok(writer) => break writer,
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < give_up => {
-                std::thread::sleep(LOCK_RETRY);
-            }
-            Err(error) => return Err(error),
-        }
-    };
+    let writer = PrivateCache::acquire_waiting(&root.state(), record.name())?;
     let record = match writer.read(record.file_name(), LIMIT)? {
         None => Record::new(),
         Some(bytes) => serde_json::from_slice(&bytes)

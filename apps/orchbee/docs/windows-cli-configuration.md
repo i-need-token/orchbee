@@ -826,8 +826,8 @@ Where the helper ran, or a TUI set out to install, the diagnostic log records on
 
 ## Windows Agent sidebar rows
 
-An Agent row is one fixed line: what names the Agent, then its provider, or the provider alone.
-The file has no Agent row keys. A file that still sets `appearance.sidebar.agents` receives an
+An Agent row is one fixed line: what names the Agent, or its product alone, and at its end what the
+person chose on an Agent's card or in a menu. The file has no Agent row keys. A file that still sets `appearance.sidebar.agents` receives an
 `unknown-key` diagnostic for that table, which is ignored, and starts normally.
 
 `config check` v1 and Session configuration receipts v1 still carry the required

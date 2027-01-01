@@ -64,15 +64,16 @@ impl ProjectedSidebarLines {
         }
     }
 
+    /// The first line ends in `end`, flush with the row's trailing edge.
+    fn with_end(mut self, end: Option<Line<'static>>) -> Self {
+        self.trailing = end.into_iter().collect();
+        self
+    }
+
     /// Lines that show these names, whole, by line index.
     pub(in crate::tui_render) fn with_names(mut self, names: Vec<(usize, String)>) -> Self {
         self.names = names;
         self
-    }
-
-    #[cfg(test)]
-    pub(in crate::tui_render) fn names(&self) -> &[(usize, String)] {
-        &self.names
     }
 
     pub(in crate::tui_render) fn into_parts(self) -> (Vec<Line<'static>>, Vec<Line<'static>>) {
@@ -557,14 +558,15 @@ fn main_line(
 }
 
 /// A folded Workspace's lone main row on the Workspace's last line, as its own row would name it:
-/// its state glyph, then its name and the mark its row writes, within `width`.
+/// its state glyph, then its name and the mark its row writes, within `width`, and what the row shows
+/// at its end.
 fn named_main_line(
     view: &ClientView,
     main: &SidebarRow<'_>,
     width: usize,
     locale: Locale,
     theme: &Theme,
-) -> Line<'static> {
+) -> (Line<'static>, Line<'static>) {
     let working_frame = view.machines.working_frame();
     let (glyph, style) = main
         .agent()
@@ -579,19 +581,33 @@ fn named_main_line(
             },
         );
     let name_width = width.saturating_sub(display_width(glyph) + 1);
-    let mut line = if let Some(agent) = main.agent() {
+    let (mut line, end) = if let SidebarRow::Agent { machine, agent } = main {
         let mark = agent_mark(view, agent.mark.as_ref());
         let selected = view.machines.sidebar_current_terminal(&main.target());
-        agent_tokens::default_row(agent, mark.as_ref(), name_width, theme, selected)
-            .into_parts()
-            .0
-            .remove(0)
+        let end = agent_end(view, machine, agent);
+        let (mut lines, mut ends) =
+            agent_tokens::default_row(agent, mark.as_ref(), &end, name_width, theme, selected)
+                .into_parts();
+        (lines.remove(0), ends.pop().unwrap_or_default())
     } else {
-        main_line(view, main, name_width, locale, theme)
+        (
+            main_line(view, main, name_width, locale, theme),
+            Line::default(),
+        )
     };
     line.spans
         .splice(0..0, [Span::styled(glyph, style), Span::raw(" ")]);
-    fit(line, width, theme.glyphs.ellipsis)
+    (fit(line, width, theme.glyphs.ellipsis), end)
+}
+
+/// What an Agent's row can show at its end, as its machine last said.
+fn agent_end(
+    view: &ClientView,
+    machine: &crate::machines::Choice,
+    agent: &crate::machine_agents::Row,
+) -> agent_tokens::End {
+    let connected = view.machines.unconnected_state(machine).is_none();
+    agent_tokens::End::of(&view.sidebar_rows, agent, connected)
 }
 
 fn terminal_identity(row: &SidebarRow<'_>, locale: Locale) -> String {
@@ -1509,8 +1525,15 @@ pub(super) fn render(
             ),
             SidebarRow::Agent { machine, agent } => {
                 let mark = agent_mark(view, agent.mark.as_ref());
-                let mut projected =
-                    agent_tokens::default_row(agent, mark.as_ref(), text_width, theme, current);
+                let end = agent_end(view, machine, agent);
+                let mut projected = agent_tokens::default_row(
+                    agent,
+                    mark.as_ref(),
+                    &end,
+                    text_width,
+                    theme,
+                    current,
+                );
                 if view.machines.unconnected_state(machine).is_some() {
                     projected.mute(theme);
                 }
@@ -1534,9 +1557,18 @@ pub(super) fn render(
             && let Some((_, _, main)) = status[row_index].glyphs.first()
             && let Some(slot) = projected_lines.lines.get_mut(status_start)
         {
-            *slot = named_main_line(view, main, continuation_width, locale, theme);
+            let (mut line, mut end) =
+                named_main_line(view, main, continuation_width, locale, theme);
             if disconnected {
-                mute(slot, theme);
+                mute(&mut line, theme);
+                mute(&mut end, theme);
+            }
+            *slot = line;
+            if !end.spans.is_empty() {
+                projected_lines
+                    .trailing
+                    .resize(status_start + 1, Line::default());
+                projected_lines.trailing[status_start] = end;
             }
         }
         let names = std::mem::take(&mut projected_lines.names);
@@ -1716,8 +1748,15 @@ pub(super) fn render(
         } else {
             row_pointer
         };
+        // While the pointer is on an Agent's card, the row it belongs to keeps its hover fill, and
+        // its end stays in sight: an eye on the card changes what stands there.
+        let carded = row_paint_pointer == PointerPresentation::Rest
+            && hits
+                .as_deref()
+                .is_some_and(|hits| hits.agent_card_open(layer, hit_band, &target));
         let surface_pointer = match row {
             SidebarRow::Project { .. } | SidebarRow::Recents { .. } => PointerPresentation::Rest,
+            SidebarRow::Agent { .. } if carded => PointerPresentation::Hovered,
             SidebarRow::Agent { .. }
             | SidebarRow::MainTerminal { .. }
             | SidebarRow::Context { .. } => row_paint_pointer,
@@ -1770,7 +1809,7 @@ pub(super) fn render(
         // A pointed noncurrent Agent's muted title rises to primary over its hover fill.
         let pointed_agent = matches!(row, SidebarRow::Agent { machine, .. }
             if !current
-                && row_paint_pointer != PointerPresentation::Rest
+                && surface_pointer != PointerPresentation::Rest
                 && view.machines.unconnected_state(machine).is_none());
         if pointed_agent {
             agent_tokens::raise_title(&mut row_lines, theme);
@@ -2104,10 +2143,17 @@ pub(super) fn render(
         if painted.is_some()
             && let (Some(hits), Some(target)) = (hits.as_deref_mut(), row_target)
         {
-            // A row gives only the name it cuts, in full; its glyphs name nothing.
+            // A row gives only the name it cuts, in full; its glyphs name nothing. An Agent's gives
+            // its card instead, from anywhere on the row.
             for (rect, text) in line_names {
                 let content = TooltipContent::Describe { text };
                 hits.record_part_tooltip(layer, rect, hit_band, &target, content);
+            }
+            if let SidebarRow::Agent { machine, agent } = row {
+                let mark = agent_mark(view, agent.mark.as_ref());
+                let end = agent_end(view, machine, agent);
+                let card = agent_tokens::card(agent, mark.as_ref(), end, locale);
+                hits.record_agent_card(layer, hit_band, row.target(), card);
             }
             hits.record_interaction(layer, hit_band, hit_band, target, row_spec);
         }

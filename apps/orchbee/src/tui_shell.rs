@@ -1,8 +1,8 @@
 //! Owns the inherited-terminal TUI event loop: bounded input polling, the turns of the shell step
 //! that every host runs, the native work between its phases (surface switching for machines and
-//! Sessions, the release update's progress and the one-time hints), and the terminal writes of its
-//! mode requests. It does not own canonical Workbench state or treat transport observations as
-//! painted output.
+//! Sessions, the release update's progress, the one-time hints and the choice of what the sidebar's
+//! rows show), and the terminal writes of its mode requests. It does not own canonical Workbench
+//! state or treat transport observations as painted output.
 
 // module-layer: composition
 
@@ -11,6 +11,7 @@ mod machines;
 mod measurement;
 mod one_time_hints;
 mod sessions;
+mod sidebar_rows;
 
 use std::{
     fmt,
@@ -663,6 +664,7 @@ struct Retained {
     /// The Session switcher's steps and the surfaces of the Sessions this TUI left.
     sessions: Option<sessions::Sessions>,
     hints: Option<one_time_hints::OneTimeHints>,
+    sidebar_rows: Option<sidebar_rows::SidebarRows>,
 }
 
 /// Observes every background owner against one process-exit deadline. The loop already asked
@@ -688,11 +690,16 @@ fn settle_background_exit(
         .hints
         .as_mut()
         .map_or(Ok(()), |hints| hints.stop_before(deadline));
+    let sidebar_rows = retained
+        .sidebar_rows
+        .as_mut()
+        .map_or(Ok(()), |rows| rows.stop_before(deadline));
     let notifications = system_notifications.stop_before(deadline);
     surface
         .and(machines)
         .and(sessions)
         .and(hints)
+        .and(sidebar_rows)
         .and(notifications)
 }
 
@@ -805,6 +812,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     let mut sessions = owned.then(|| sessions::Sessions::new(&mut view, wakeup.clone()));
     let mut machines = owned.then(|| machines::Manager::new(&mut view, wakeup.clone()));
     let mut hints = owned.then(|| one_time_hints::OneTimeHints::new(wakeup.clone()));
+    let mut sidebar_rows = owned.then(|| sidebar_rows::SidebarRows::new(wakeup.clone()));
     let mut step = ShellStep::new(view, dimensions);
     let result = (|| {
         let (inputs, mode) = input_runtime;
@@ -905,6 +913,9 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
                 if let Some(hints) = &mut hints {
                     advanced.redraw |= hints.tick(view, now);
                 }
+                if let Some(rows) = &mut sidebar_rows {
+                    advanced.redraw |= rows.tick(view);
+                }
             }
             if switched {
                 surface.active().set_ui_wakeup(Some(wakeup.clone()));
@@ -928,6 +939,7 @@ fn run_surface_loop<B: Backend + ResizableBackend>(
     retained.machines = machines;
     retained.sessions = sessions;
     retained.hints = hints;
+    retained.sidebar_rows = sidebar_rows;
     result.map(|exit| LoopCompletion {
         exit,
         locale: step.view().effective_locale(chrome.locale),
