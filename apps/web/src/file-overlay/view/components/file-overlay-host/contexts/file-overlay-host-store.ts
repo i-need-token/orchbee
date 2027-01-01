@@ -184,17 +184,23 @@ function createFileOverlayImageSlot(): FileOverlayImageSlot {
 	};
 }
 
+/** How long the keys wait for a tab that does not show yet, at the most. */
+const HOLDER_WAIT_MILLISECONDS = 5000;
+
 /**
  * How an ask for the keys reaches the active tab's content, as VS Code focuses the editor it opens:
  * the tab holds the keys until its content can take them, and keeps them if the person moved them
- * on meanwhile or the ask no longer stands. Keys that a pointer's press asked for show no focus ring, which the page would draw
- * where the person typed before the press, and those a key asked for show one. Each content that
- * shows, the frame's and every Panel's, offers for its own tab.
+ * on meanwhile or the ask no longer stands. Keys that a pointer's press asked for show no focus
+ * ring, which the page would draw where the person typed before the press, and those a key asked for
+ * show one. Each content that shows, the frame's and every Panel's, offers for its own tab.
  */
 interface FileTabContentFocus {
 	/**
 	 * Gives `holder`, the tab `tabId` names, the keys, which its content then takes while `stands`,
-	 * the condition of the ask that handed them, still holds.
+	 * the condition of the ask that handed them, still holds. A holder that cannot take them yet, as
+	 * in a layout that shows once its terminals are drawn, gets them as soon as it can, unless
+	 * something else takes them first. Meanwhile they wait around it, so that neither what had them
+	 * before nor Search, as it closes, acts as if the person had gone back there.
 	 */
 	readonly hand: (tabId: string, holder: HTMLElement, stands?: () => boolean) => void;
 	/** Whether `holder` is taking the focus from an ask right now, not from the person. */
@@ -205,16 +211,29 @@ interface FileTabContentFocus {
 	readonly watch: (target: EventTarget) => () => void;
 }
 
+/** The keys on their way to the content of the tab `tabId`, which `holder` has until then. */
+interface FileTabHandedKeys {
+	readonly holder: HTMLElement;
+	readonly options: FocusOptions;
+	readonly stands: (() => boolean) | undefined;
+	readonly tabId: string;
+}
+
+/** Gives the keys to the nearest element around `holder` that can take them, if there is one. */
+function focusAround(holder: HTMLElement): void {
+	for (let around = holder.parentElement; around !== null; around = around.parentElement) {
+		around.focus({ preventScroll: true });
+		if (holder.ownerDocument.activeElement === around) return;
+	}
+}
+
 function createFileTabContentFocus(): FileTabContentFocus {
 	/** Whether the person's last press was a key's rather than a pointer's; null before either. */
 	let keyed: boolean | null = null;
-	let handed: {
-		readonly holder: HTMLElement;
-		readonly options: FocusOptions;
-		readonly stands: (() => boolean) | undefined;
-		readonly tabId: string;
-	} | null = null;
+	let handed: FileTabHandedKeys | null = null;
 	let handing: HTMLElement | null = null;
+	/** The frame that tries again to give a holder the keys; null while none waits for them. */
+	let waiting: number | null = null;
 	const offered = new Map<string, { readonly take: (options: FocusOptions) => void }>();
 	const settle = (): void => {
 		const offer = handed === null ? undefined : offered.get(handed.tabId);
@@ -222,6 +241,21 @@ function createFileTabContentFocus(): FileTabContentFocus {
 		const { holder, options, stands } = handed;
 		handed = null;
 		if (holder.ownerDocument.activeElement === holder && stands?.() !== false) offer.take(options);
+	};
+	const stopWaiting = (): void => {
+		if (waiting !== null) cancelAnimationFrame(waiting);
+		waiting = null;
+	};
+	/** Gives the holder the keys; whether it took them, as one out of sight or inert does not. */
+	const give = (keys: FileTabHandedKeys): boolean => {
+		const { holder, options } = keys;
+		handing = holder;
+		holder.focus({ ...options, preventScroll: true });
+		handing = null;
+		if (holder.ownerDocument.activeElement !== holder) return false;
+		handed = keys;
+		settle();
+		return true;
 	};
 	const onKey = (): void => {
 		keyed = true;
@@ -232,11 +266,21 @@ function createFileTabContentFocus(): FileTabContentFocus {
 	return {
 		hand: (tabId, holder, stands) => {
 			const options: FocusOptions = keyed === null ? {} : { focusVisible: keyed };
-			handing = holder;
-			holder.focus({ ...options, preventScroll: true });
-			handing = null;
-			handed = { holder, options, stands, tabId };
-			settle();
+			const keys: FileTabHandedKeys = { holder, options, stands, tabId };
+			stopWaiting();
+			handed = null;
+			if (give(keys)) return;
+			focusAround(holder);
+			const { ownerDocument } = holder;
+			const place = ownerDocument.activeElement;
+			const end = performance.now() + HOLDER_WAIT_MILLISECONDS;
+			const tryAgain = (): void => {
+				waiting = null;
+				const ended = performance.now() > end || !holder.isConnected || stands?.() === false;
+				if (ended || ownerDocument.activeElement !== place || give(keys)) return;
+				waiting = requestAnimationFrame(tryAgain);
+			};
+			waiting = requestAnimationFrame(tryAgain);
 		},
 		isHanding: (holder) => holder !== null && holder === handing,
 		offer: (tabId, take) => {
@@ -253,6 +297,7 @@ function createFileTabContentFocus(): FileTabContentFocus {
 			return () => {
 				target.removeEventListener('keydown', onKey, true);
 				target.removeEventListener('pointerdown', onPointer, true);
+				stopWaiting();
 			};
 		},
 	};
