@@ -6,8 +6,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use orchbee_local_runtime::PrivateCache;
-
 /// Removed with everything in it when the test ends.
 pub(super) struct Folder(PathBuf);
 
@@ -21,7 +19,11 @@ impl Folder {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        PrivateCache::prepare(&path).unwrap();
+        // The temporary folder is not judged: programs such as an Agent's sandbox leave entries on it.
+        #[cfg(windows)]
+        drop(orchbee_local_runtime::private_filesystem::create_private_root(&path, &[]).unwrap());
+        #[cfg(unix)]
+        orchbee_local_runtime::PrivateCache::prepare(&path).unwrap();
         Self(path)
     }
 
