@@ -1,7 +1,7 @@
 id = "pi"
-version = "2026.11.04.1"
+version = "2027.01.01.1"
 min_engine_version = 1
-updated_at = "2026-11-04T00:00:00Z"
+updated_at = "2027-01-01T00:00:00Z"
 
 [[rules]]
 id = "working_literal"
@@ -34,6 +34,16 @@ any = [
 		'^\s*(?:─+ )?[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] \S.*\(\S+ to (?:cancel|interrupt)\)',
 	] },
 ]
+
+# Orchbee: Pi 1.5.0 asks whether to trust a folder before it loads what the folder holds for Pi, and reports
+# no state of its own until then. The question, the arrow at a choice and the key hints are all required.
+[[rules]]
+id = "folder_trust_blocker"
+state = "blocked"
+priority = 300
+region = "bottom_non_empty_lines(24)"
+visible_blocker = true
+line_regex = ['^\s*Trust project folder\?\s*$', '^\s*→ \S', '^\s*↑↓ navigate\b']
 
 # Idle needs the editor border and the footer context-usage line with no loader spinner.
 [[rules]]

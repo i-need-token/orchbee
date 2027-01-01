@@ -142,6 +142,24 @@ Detected light theme but configured for dark. Switch?
 fn opencode_pi_and_omp_report_idle_only_from_live_composer_chrome() {
     const OC_PROMPT: &str = "  ┃\n  ┃  Build · Model Default / OpenCode\n  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀\n";
     const PI_EDITOR: &str = "──────────────────────\n\n──────────────────────\n~/src/app\n";
+    // Pi 1.5.0 in a new folder, its path replaced.
+    const PI_TRUST: &str = concat!(
+        "────────────────────────────────────────────────────────────────────────────────\n",
+        " Trust project folder?\n",
+        " C:\\work\\scratch\n",
+        "\n",
+        " This allows pi to load .pi settings and resources, install missing project\n",
+        " packages, and execute project extensions.\n",
+        "\n",
+        " → Trust\n",
+        "   Trust parent folder (C:\\work)\n",
+        "   Trust (this session only)\n",
+        "   Do not trust\n",
+        "   Do not trust (this session only)\n",
+        "\n",
+        " ↑↓ navigate  enter select  escape/ctrl+c cancel\n",
+        "────────────────────────────────────────────────────────────────────────────────\n",
+    );
     const OMP_COMPOSER: &str = "──────────────────────\n❯\n──────────────────────\n";
     let oc_idle = format!("{OC_PROMPT}  ~/src/app        9.2K (5%)  ctrl+p commands    ~/src/app");
     let oc_home = format!(
@@ -182,6 +200,8 @@ fn opencode_pi_and_omp_report_idle_only_from_live_composer_chrome() {
         (Provider::Pi, &pi_busy, "π - app", Working),
         (Provider::Pi, &pi_shell, "π - app", Working),
         (Provider::Pi, "context 0.0%/0 (auto)", "π - app", Unknown),
+        (Provider::Pi, PI_TRUST, "pi", Blocked),
+        (Provider::Pi, "Trust project folder?", "pi", Unknown),
         (Provider::Omp, "", "π > app", Idle),
         (Provider::Omp, "", "π ⠋ app", Working),
         (Provider::Omp, "", "π : app", Working),
