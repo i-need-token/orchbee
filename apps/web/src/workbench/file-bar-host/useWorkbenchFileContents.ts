@@ -856,16 +856,11 @@ export function useWorkbenchFileContents({
 	/**
 	 * Shows a content's Tab where this window shows its Area, the floating window large, and makes that
 	 * Area the one the keys act on, so the content's view takes the keys the opening asks for; whether
-	 * it did. The Area is then where the next file opens. One that stands `beside` another Panel shows
-	 * with it, even where that one was maximized.
+	 * it did. The Area is then where the next file opens. Another Panel maximized in the Tab gives way,
+	 * as it does for a terminal that shows.
 	 */
 	const reveal = useMemoizedFn(
-		(
-			contentId: string,
-			place: PanelPlace,
-			workspace: WorkbenchWorkspace,
-			beside = false,
-		): boolean => {
+		(contentId: string, place: PanelPlace, workspace: WorkbenchWorkspace): boolean => {
 			// The Area shows a file now, whether or not this window shows it.
 			lastFileAreas.current.set(workspace.id, place.terminalContextId);
 			// An open settles once its publication applied, before this window renders it.
@@ -875,20 +870,16 @@ export function useWorkbenchFileContents({
 			}
 			const context = runtime.getTerminalContext(place.terminalContextId);
 			if (context === null) return false;
-			if (context.panelWorkspaceStore.getActiveTabId() !== place.tabId) {
-				context.tabModel.selectTab(place.tabId);
+			const { panelWorkspaceStore: store, tabModel } = context;
+			const { panelId, tabId } = place;
+			if (store.getActiveTabId() !== tabId) tabModel.selectTab(tabId);
+			const maximized =
+				store.getSnapshot().tabs.find((tab) => tab.tabId === tabId)?.maximizedPanelId ?? null;
+			if (maximized !== null && maximized !== panelId) {
+				store.transition({ panelId: maximized, tabId, type: 'panel-maximization-toggled' });
 			}
-			const transition = context.panelWorkspaceStore.transition({
-				contentId,
-				panelId: place.panelId,
-				tabId: place.tabId,
-				type: 'content-shown',
-			});
+			const transition = store.transition({ contentId, panelId, tabId, type: 'content-shown' });
 			if (transition.outcome === 'rejected') return false;
-			if (beside) {
-				const { panelId, tabId } = place;
-				context.panelWorkspaceStore.transition({ panelId, tabId, type: 'panel-revealed' });
-			}
 			// The floating window a file opened into shows large, as for a request that names it.
 			runtime.enterArea(place.terminalContextId);
 			// The content's tab is the active one before the opening asks for the keys, which the
@@ -1115,7 +1106,7 @@ export function useWorkbenchFileContents({
 				sayFailed();
 				return false;
 			}
-			if (stood !== 'refused') return reveal(stood.contentId, stood.place, workspace, true);
+			if (stood !== 'refused') return reveal(stood.contentId, stood.place, workspace);
 		}
 		// The same file on the same machine opens once: where it is open, its Tab shows, kept where the
 		// open does not ask for a look alone.

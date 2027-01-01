@@ -26,12 +26,12 @@ const CONTENT = fixtureId(0x5000);
 
 const image = (path: string) => ({ kind: 'file', resource: { key: path, path } }) as const;
 
-/** The file content of the only Panel, as the Session publishes it with `path` in it. */
-function published(path: string) {
+/** A Panel's file content, as the Session publishes it with `path` in it. */
+function published(path: string, contentId = CONTENT) {
 	const editor = encodeFileContentEditor(image(path));
 	if (editor === null) throw new Error('A file has an editor text.');
 	return {
-		contentId: CONTENT,
+		contentId,
 		editor,
 		kind: 'file',
 		label: path,
@@ -45,10 +45,11 @@ const snapshotWith = (revision: number, path: string): WorkbenchSnapshot =>
 		snapshotTab(1, { content: published(path), kind: 'panel', panelId: fixturePanelId(1) }),
 	]);
 
-// The view of the file before, back for one render, would take the keys from the one that has them.
-it("keeps a Panel's view on its new file as the Session publishes it, before the Panel renders it", () => {
-	const runtime = createSnapshotRuntime(snapshotWith(1, '/w/a.png'));
-	const registry = new FileOverlayRegistry(undefined, true);
+/** The Workspace's file contents, with the tab of the first Panel's view at each render. */
+function renderContents(
+	runtime: ReturnType<typeof createSnapshotRuntime>,
+	registry: FileOverlayRegistry,
+) {
 	const floatingWindows = new WorkbenchFloatingWindows();
 	const { workspaces } = runtime.getSnapshot();
 	const rendered: (string | null | undefined)[] = [];
@@ -80,6 +81,14 @@ it("keeps a Panel's view on its new file as the Session publishes it, before the
 			),
 		},
 	);
+	return { rendered, result };
+}
+
+// The view of the file before, back for one render, would take the keys from the one that has them.
+it("keeps a Panel's view on its new file as the Session publishes it, before the Panel renders it", () => {
+	const runtime = createSnapshotRuntime(snapshotWith(1, '/w/a.png'));
+	const registry = new FileOverlayRegistry(undefined, true);
+	const { rendered, result } = renderContents(runtime, registry);
 	const { panelFiles } = result.current;
 	const body = document.createElement('div');
 	act(() => {
@@ -104,4 +113,41 @@ it("keeps a Panel's view on its new file as the Session publishes it, before the
 	rendered.length = 0;
 	act(() => publishSnapshot(runtime, snapshotWith(2, '/w/b.png')));
 	expect(new Set(rendered)).toEqual(new Set([next]));
+});
+
+it('shows a file whose Panel another one, maximized, covers', () => {
+	const panel = (sequence: number, path: string) => ({
+		content: published(path, fixtureId(0x5000 + sequence)),
+		kind: 'panel',
+		panelId: fixturePanelId(sequence),
+	});
+	const runtime = createSnapshotRuntime(
+		oneWorkspaceSnapshot(1, [
+			snapshotTab(1, {
+				children: [
+					{ node: panel(1, '/w/a.png'), slotId: fixtureId(0x6001) },
+					{ node: panel(2, '/w/b.png'), slotId: fixtureId(0x6002) },
+				],
+				kind: 'split',
+				orientation: 'horizontal',
+				splitId: fixtureId(0x6000),
+			}),
+		]),
+	);
+	const store = runtime.getFocusedTerminalContext()?.panelWorkspaceStore;
+	const tabId = store?.getActiveTabId();
+	if (store === undefined || tabId === null || tabId === undefined) throw new Error('No Tab.');
+	store.transition({ panelId: fixturePanelId(1), tabId, type: 'panel-maximization-toggled' });
+	const { result } = renderContents(runtime, new FileOverlayRegistry(undefined, true));
+
+	act(() => result.current.show(WORKSPACE, fileTabId(image('/w/b.png'), undefined)));
+	expect(store.getSnapshot().tabs[0]).toMatchObject({
+		focusedPanelId: fixturePanelId(2),
+		maximizedPanelId: null,
+	});
+
+	// One shown while it is maximized itself stays so.
+	store.transition({ panelId: fixturePanelId(2), tabId, type: 'panel-maximization-toggled' });
+	act(() => result.current.show(WORKSPACE, fileTabId(image('/w/b.png'), undefined)));
+	expect(store.getSnapshot().tabs[0]).toMatchObject({ maximizedPanelId: fixturePanelId(2) });
 });
