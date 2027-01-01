@@ -53,10 +53,22 @@ fn agent_program(provider: AgentResumeProvider, conversation: Option<&str>) -> &
     }
 }
 
+/// The environment variable that gives a run of `provider`'s Agent its configuration directory, for
+/// those whose sessions are read in any but the usual one.
+const fn config_variable(provider: AgentResumeProvider) -> Option<&'static str> {
+    match provider {
+        AgentResumeProvider::ClaudeCode => Some("CLAUDE_CONFIG_DIR"),
+        AgentResumeProvider::Codex => Some("CODEX_HOME"),
+        _ => None,
+    }
+}
+
 /// The line that resumes `session`, with the argument tokens of [`resume_arguments`], which shares
 /// one closed table with the reader of a running Agent's command line. A shell that stands
 /// elsewhere goes to `directory` first; where it cannot be told to, the Agent starts where it
-/// stands. `token` is as for [`line`].
+/// stands. An Agent that used a configuration directory of its own is given that one; where the
+/// shell cannot be told its name there is no line, since the Agent would go to another account.
+/// `token` is as for [`orchbee_local_runtime::run_marked_line`].
 pub(super) fn resuming(
     session: &RetainedAgentSession,
     directory: Option<&str>,
@@ -64,7 +76,12 @@ pub(super) fn resuming(
     token: Option<&str>,
 ) -> Option<String> {
     let program = agent_program(session.provider(), Some(session.session_id()));
-    let words = words(program, &resume_arguments(session), shell)?;
+    let mut words = words(program, &resume_arguments(session), shell)?;
+    let config = (config_variable(session.provider())).zip(session.config_directory());
+    if let Some((variable, config)) = config {
+        words =
+            orchbee_local_runtime::line_with_variable(shell, variable, config.as_str(), &words)?;
+    }
     let there = directory
         .and_then(|directory| orchbee_local_runtime::line_in_directory(shell, directory, &words));
     Some(orchbee_local_runtime::run_marked_line(

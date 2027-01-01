@@ -38,7 +38,7 @@ pub use records::{Location, OpenConversation, antigravity_open, comes_back};
 pub(crate) use records::{antigravity_opened, antigravity_taken, locate, locate_known};
 pub use run::{Agent, Found, Run, RunAnchor, RunProbe};
 pub(crate) use run::{Unnamed, is_conversation_id};
-pub use sessions::{Entered, Known, Seen, SessionSource, opens, qoder_program};
+pub use sessions::{Entered, HeldSession, Known, Seen, SessionSource, opens, qoder_program};
 pub use times::{rfc3339_milliseconds, unix_milliseconds};
 pub use titles::Titled;
 pub use version::Version;

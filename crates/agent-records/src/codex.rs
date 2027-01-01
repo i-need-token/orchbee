@@ -1,5 +1,6 @@
 //! Which thread a Codex run writes, for session resume and for a conversation view, from what
-//! Codex keeps in `~/.codex`:
+//! Codex keeps in its configuration directory, `~/.codex` or [another](roots) that a person gives a
+//! run with `CODEX_HOME`:
 //!
 //! - **Records**, `sessions/<year>/<month>/<day>/rollout-<time>-<thread>.jsonl`. Codex makes a
 //!   thread's record with its first message, in the folder of that day, and goes on in it when the
@@ -24,13 +25,17 @@
 
 use crate::{
     Run, RunAnchor, RunProbe, Unnamed,
-    files::{leading_lines, listed, modified, same_directory, system_milliseconds, text},
+    files::{
+        configuration_directories, leading_lines, listed, modified, same_directory,
+        system_milliseconds, text,
+    },
     is_conversation_id, locks,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
 use std::{
     cmp::Reverse,
     collections::{HashMap, HashSet},
+    ffi::OsStr,
     fs::Metadata,
     path::{Path, PathBuf},
     time::SystemTime,
@@ -48,6 +53,15 @@ const MAXIMUM_REMEMBERED: usize = 1_024;
 const DAY_MILLISECONDS: u64 = 36 * 60 * 60 * 1_000;
 /// How long a thread may stay open, and be written, after the last run that showed it left.
 const CLOSING_MILLISECONDS: u64 = 65_000;
+
+/// The name of the configuration directory Codex uses by itself in the home folder.
+pub(crate) const USUAL: &str = ".codex";
+
+/// The [configuration directories](configuration_directories) Codex may use with the home folder
+/// `home`.
+pub(crate) fn roots(home: &Path) -> Vec<PathBuf> {
+    configuration_directories(home, "CODEX_HOME", USUAL)
+}
 
 /// What a record's leading line says of its thread.
 #[derive(Clone, Debug)]
@@ -93,11 +107,16 @@ struct Threads {
 }
 
 impl Threads {
-    /// The records of the open threads and of `named`, and every record written since `started`.
-    fn read(home: &Path, named: Option<&str>, started: u64, headers: &mut Headers) -> Self {
-        let open = locks::open(&lock_folder(home));
+    /// In the directories `roots`, the records of the open threads and of `named`, and every record
+    /// written since `started`.
+    fn read(roots: &[PathBuf], named: Option<&str>, started: u64, headers: &mut Headers) -> Self {
+        let mut open: HashMap<String, u64> = HashMap::new();
+        for (id, made) in (roots.iter()).flat_map(|root| locks::open(&lock_folder(root))) {
+            let last = open.entry(id).or_insert(made);
+            *last = made.max(*last);
+        }
         let wanted = open.keys().map(String::as_str).chain(named).collect();
-        let records = records(home, &wanted, Some(started), headers);
+        let records = records(roots, &wanted, Some(started), headers);
         Self { open, records }
     }
 
@@ -118,15 +137,17 @@ impl Threads {
             .max_by_key(|record| (self.opened(record).is_some(), self.last(record)))
     }
 
-    /// The open threads that `processes` hold themselves, subagents' aside.
-    fn held(&self, home: &Path, processes: &[RunAnchor]) -> HashSet<String> {
+    /// The open threads in the directories `roots` that `processes` hold themselves, subagents'
+    /// aside.
+    fn held(&self, roots: &[PathBuf], processes: &[RunAnchor]) -> HashSet<String> {
         let subagent = |id: &str| {
             let mut records = self.records.iter();
             records.any(|record| record.thread.id == id && !record.thread.user)
         };
-        locks::held(&lock_folder(home), processes, |id| !subagent(id))
-            .map(HashSet::from_iter)
-            .unwrap_or_default()
+        (roots.iter())
+            .filter_map(|root| locks::held(&lock_folder(root), processes, |id| !subagent(id)))
+            .flatten()
+            .collect()
     }
 
     /// Whether `record`'s thread is one of `directory`, opened or written since `started`.
@@ -135,8 +156,8 @@ impl Threads {
     }
 }
 
-fn lock_folder(home: &Path) -> PathBuf {
-    home.join(".codex").join("thread-writer-locks")
+fn lock_folder(root: &Path) -> PathBuf {
+    root.join("thread-writer-locks")
 }
 
 /// The thread `run` writes now and its record, or why none is named.
@@ -151,8 +172,9 @@ pub fn current(
 ) -> Result<(String, PathBuf), Unnamed> {
     let started = unix_milliseconds(run.anchor.created).ok_or(Unnamed::NotFound)?;
     let named = run.named;
-    let threads = Threads::read(home, named, started, headers);
-    let held = threads.held(home, run.processes);
+    let roots = roots(home);
+    let threads = Threads::read(&roots, named, started, headers);
+    let held = threads.held(&roots, run.processes);
     let newest = threads.newest(|record| {
         let id = record.thread.id.as_str();
         if !held.is_empty() {
@@ -197,9 +219,16 @@ pub(crate) struct Recent {
 /// The person's threads that are open now or were written since `instant`, at most `most` of them,
 /// the ones written last.
 pub(crate) fn recent(home: &Path, instant: u64, most: usize) -> Vec<Recent> {
-    let Threads { open, mut records } = Threads::read(home, None, instant, &mut Headers::default());
+    let Threads { open, mut records } =
+        Threads::read(&roots(home), None, instant, &mut Headers::default());
     records.retain(|record| record.thread.user);
     records.sort_unstable_by_key(|record| Reverse(record.written));
+    // Two accounts may share one folder of records.
+    let mut seen = HashSet::new();
+    records.retain(|record| {
+        let file = record.path.file_name().map(OsStr::to_owned);
+        seen.insert((record.thread.id.clone(), file))
+    });
     records.truncate(most);
     (records.into_iter())
         .map(|Record { thread, path, .. }| {
@@ -218,24 +247,53 @@ pub(crate) fn recent(home: &Path, instant: u64, most: usize) -> Vec<Recent> {
         .collect()
 }
 
-/// The thread the run of `probe` shows: of those its own processes hold open, the one opened or
-/// written last, else the one its interface noted. `known` is the one it was last found in.
+/// The thread the run of `probe` shows, and the directory whose files tell it: of those its own
+/// processes hold open, the one opened or written last, else the one its interface noted. `known`
+/// is the one it was last found in.
 #[must_use]
-pub fn shown(home: &Path, probe: &RunProbe, known: Option<&str>) -> Shown {
+pub fn shown(home: &Path, probe: &RunProbe, known: Option<&str>) -> (Shown, Option<PathBuf>) {
+    (roots(home).into_iter())
+        .find_map(|root| match shown_in(&root, probe, known) {
+            Shown::Unknown => None,
+            told => Some((told, Some(root))),
+        })
+        .unwrap_or((Shown::Unknown, None))
+}
+
+fn shown_in(root: &Path, probe: &RunProbe, known: Option<&str>) -> Shown {
     let processes = probe.processes.as_slice();
     let Some(started) = (processes.first()).and_then(|run| unix_milliseconds(run.created)) else {
         return Shown::Unknown;
     };
-    let threads = Threads::read(home, None, started, &mut Headers::default());
-    let held = threads.held(home, processes);
+    let roots = [root.to_owned()];
+    let threads = Threads::read(&roots, None, started, &mut Headers::default());
+    let held = threads.held(&roots, processes);
     if let Some(newest) = threads.newest(|record| held.contains(&record.thread.id)) {
         return Shown::Thread(newest.thread.id.clone());
     }
-    let (views, named) = (interfaces::views(home), probe.named.as_deref());
+    let (views, named) = (interfaces::views(root), probe.named.as_deref());
     match interfaces::shown(&views, processes, &threads, named, known) {
-        Shown::Unknown => interfaces::answered(home, processes, &threads),
+        Shown::Unknown => interfaces::answered(root, processes, &threads),
         told => told,
     }
+}
+
+/// The directory that holds the thread `id`: where several do, as of two accounts that share one
+/// folder of records, one in which it is open, else the one it was written in last.
+pub(crate) fn directory_of(home: &Path, id: &str) -> Option<PathBuf> {
+    let mut roots = roots(home);
+    // The first of those that are equal.
+    roots.reverse();
+    (roots.into_iter())
+        .filter_map(|root| {
+            let open = locks::open(&lock_folder(&root)).contains_key(id);
+            let of = std::slice::from_ref(&root);
+            let records = records(of, &HashSet::from([id]), None, &mut Headers::default());
+            let written = records.iter().map(|record| record.written).max();
+            (open || written.is_some()).then_some(((open, written), root))
+        })
+        .max_by_key(|(holds, _)| *holds)
+        .map(|(_, root)| root)
 }
 
 /// The threads of `directory` opened or written since `started`, only those still open if any is;
@@ -248,7 +306,7 @@ pub fn stored_sessions(
     started: u64,
     neighbour_left: Option<u64>,
 ) -> Vec<String> {
-    let threads = Threads::read(home, None, started, &mut Headers::default());
+    let threads = Threads::read(&roots(home), None, started, &mut Headers::default());
     let open = |record: &&Record| threads.opened(record).is_some();
     let now = system_milliseconds(Ok(SystemTime::now())).unwrap_or(0);
     let found: Vec<_> = (threads.records.iter())
@@ -274,7 +332,7 @@ pub fn subagent(
     subagent: &str,
     headers: &mut Headers,
 ) -> Option<PathBuf> {
-    records(home, &HashSet::from([subagent]), None, headers)
+    records(&roots(home), &HashSet::from([subagent]), None, headers)
         .into_iter()
         .filter(|Record { thread, .. }| {
             !thread.user && thread.id == subagent && thread.session.as_deref() == Some(conversation)
@@ -285,17 +343,18 @@ pub fn subagent(
 
 /// The record of the person's thread `id`, the one written last where it has several.
 pub fn recorded(home: &Path, id: &str, headers: &mut Headers) -> Option<PathBuf> {
-    records(home, &HashSet::from([id]), None, headers)
+    records(&roots(home), &HashSet::from([id]), None, headers)
         .into_iter()
         .filter(|Record { thread, .. }| thread.user && thread.id == id)
         .max_by_key(|record| record.written)
         .map(|record| record.path)
 }
 
-/// The records of the `wanted` threads, found by name in the day folders that can hold them, and
-/// every other one written since `started`, in the folders that gained one since.
+/// In the directories `roots`, the records of the `wanted` threads, found by name in the day
+/// folders that can hold them, and every other one written since `started`, in the folders that
+/// gained one since.
 fn records(
-    home: &Path,
+    roots: &[PathBuf],
     wanted: &HashSet<&str>,
     started: Option<u64>,
     headers: &mut Headers,
@@ -306,7 +365,7 @@ fn records(
     };
     let first = wanted.iter().map(|id| begun(id).unwrap_or(0)).min();
     let mut records = Vec::new();
-    for (day, metadata) in days(home) {
+    for (day, metadata) in roots.iter().flat_map(|root| days(root)) {
         let gained = recent(modified(&metadata));
         if !gained && first.is_none_or(|first| ended(&day).is_some_and(|ended| ended < first)) {
             continue;
@@ -333,15 +392,15 @@ fn records(
     records
 }
 
-/// The day folders of `~/.codex/sessions`, each with its metadata.
-fn days(home: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
+/// The day folders of the directory `root`, each with its metadata.
+fn days(root: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> + use<> {
     let folders = |directory: &Path| {
         listed(directory)
             .into_iter()
             .filter(|(_, _, metadata)| metadata.is_dir())
             .map(|(_, path, metadata)| (path, metadata))
     };
-    folders(&home.join(".codex").join("sessions"))
+    folders(&root.join("sessions"))
         .flat_map(move |(year, _)| folders(&year))
         .flat_map(move |(month, _)| folders(&month))
 }

@@ -11,7 +11,7 @@
 //! rollout of that thread as events of their own.
 
 use super::{Answer, Found, Limits, Reading, Speed, Tokens, Watch, Window, key, lines};
-use crate::times::rfc3339_milliseconds;
+use crate::{codex::roots, times::rfc3339_milliseconds};
 use serde::{Deserialize, Serialize};
 use std::{
     borrow::Cow,
@@ -266,27 +266,12 @@ fn plan_name(recorded: &str) -> Option<&str> {
     }
 }
 
-/// The folders of rollouts in the home `CODEX_HOME` names, the default `~/.codex`, and each
-/// `~/.codex*` folder, as a person keeps for another account.
+/// The folders of rollouts in each configuration directory Codex may use.
 pub(super) fn places() -> Vec<PathBuf> {
-    let configured = std::env::var_os("CODEX_HOME").filter(|value| !value.is_empty());
-    let listing = std::env::home_dir().and_then(|home| std::fs::read_dir(home).ok());
-    let mut homes: Vec<PathBuf> = listing
+    std::env::home_dir()
+        .map_or_else(Vec::new, |home| roots(&home))
         .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| {
-            let name = entry.file_name();
-            name.to_str().is_some_and(|name| name.starts_with(".codex"))
-        })
-        .map(|entry| entry.path())
-        .collect();
-    homes.sort();
-    configured
-        .map(PathBuf::from)
-        .into_iter()
-        .chain(homes)
-        .flat_map(|home| [home.join("sessions"), home.join("archived_sessions")])
+        .flat_map(|root| [root.join("sessions"), root.join("archived_sessions")])
         .collect()
 }
 

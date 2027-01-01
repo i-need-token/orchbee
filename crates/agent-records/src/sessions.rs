@@ -13,14 +13,18 @@
 //! Agent takes.
 
 use crate::{
-    Agent, RunAnchor, RunProbe,
+    Agent, RunAnchor, RunProbe, claude,
     codex::{self, Shown},
     files::{same_directory, system_milliseconds},
     run::identity,
     times::unix_milliseconds,
 };
+use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 use serde::{Deserialize, Serialize};
-use std::{path::Path, time::SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 mod amp_notes;
 mod run_tables;
@@ -50,6 +54,19 @@ pub enum SessionSource {
     /// the run has been the only one of that Agent there; where there is none, the one the run was
     /// known in.
     SessionStore,
+}
+
+/// The session a run holds, as its Agent's files tell it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HeldSession {
+    pub source: SessionSource,
+    pub id: String,
+    /// The configuration directory the run uses, where that is another than its Agent's usual one:
+    /// who opens the session again has to name it to the Agent. Only Claude Code and Codex are
+    /// looked for in more than one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_directory: Option<WorkbenchDirectoryPath>,
 }
 
 /// What the caller saw of a run over time, where the Agent's store names no run in its sessions.
@@ -87,7 +104,7 @@ pub(crate) fn sessions_as_of(
     home: &Path,
     asked: u64,
     runs: &[(RunProbe, Seen)],
-) -> Vec<Option<(SessionSource, String)>> {
+) -> Vec<Option<HeldSession>> {
     let now = unix_now();
     let here = |then: u64| then.saturating_add(now).saturating_sub(asked);
     let mut runs = runs.to_vec();
@@ -129,30 +146,64 @@ pub(crate) fn unix_now() -> u64 {
 /// while the run's directory is its own, else, where the store tells none, the one it was seen in.
 /// `runs` are all there are on this computer, so that runs of one Agent in one directory can be told
 /// apart.
-fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource, String)>> {
+fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<HeldSession>> {
     let mut titled = Vec::new();
-    let held: Vec<Shown> = runs
+    let (held, directories): (Vec<Shown>, Vec<Option<PathBuf>>) = runs
         .iter()
         .map(|(probe, seen)| match probe.agent {
+            Agent::ClaudeCode => claude::read(home, &probe.processes)
+                .map_or((Shown::Unknown, None), |(session, directory)| {
+                    (Shown::Thread(session), Some(directory))
+                }),
             Agent::Codex => {
                 let known = seen.known.as_ref().map(|known| known.session.as_str());
                 codex::shown(home, probe, known)
             }
-            _ => run_tables::read(home, probe)
-                .or_else(|| by_title(home, probe, seen, &mut titled))
-                .map_or(Shown::Unknown, Shown::Thread),
+            _ => {
+                let shown = run_tables::read(home, probe)
+                    .or_else(|| by_title(home, probe, seen, &mut titled));
+                (shown.map_or(Shown::Unknown, Shown::Thread), None)
+            }
         })
-        .collect();
+        .unzip();
     let told = told(home, runs, &held);
-    (runs.iter().zip(held).zip(told))
-        .map(|(((probe, seen), held), told)| match held {
-            Shown::Thread(id) => Some((SessionSource::RunTable, id)),
-            Shown::Empty => None,
-            Shown::Answered(..) | Shown::Unknown => told
-                .map(|id| (SessionSource::Message, id))
-                .or_else(|| stored(home, probe, seen)),
+    (runs.iter().zip(held).zip(told).zip(directories))
+        .map(|((((probe, seen), held), told), directory)| {
+            let (source, id) = match held {
+                Shown::Thread(id) => (SessionSource::RunTable, id),
+                Shown::Empty => return None,
+                Shown::Answered(..) | Shown::Unknown => told
+                    .map(|id| (SessionSource::Message, id))
+                    .or_else(|| stored(home, probe, seen))?,
+            };
+            Some(HeldSession {
+                source,
+                config_directory: unusual(home, probe.agent, &id, directory),
+                id,
+            })
         })
         .collect()
+}
+
+/// The configuration directory of a run of `agent` in the session `id`, where that is another than
+/// the one its Agent uses by itself: the one whose files `told` of the run, else the one that holds
+/// the session.
+fn unusual(
+    home: &Path,
+    agent: Agent,
+    id: &str,
+    told: Option<PathBuf>,
+) -> Option<WorkbenchDirectoryPath> {
+    let (usual, directory) = match agent {
+        Agent::ClaudeCode => (claude::USUAL, told),
+        Agent::Codex => (codex::USUAL, told.or_else(|| codex::directory_of(home, id))),
+        _ => return None,
+    };
+    let (directory, usual) = (directory?, home.join(usual));
+    let directory = directory.to_str()?;
+    (!same_directory(directory, usual.to_str()?))
+        .then(|| WorkbenchDirectoryPath::parse(directory).ok())
+        .flatten()
 }
 
 /// The session whose title the run's terminal shows, where its Agent puts that there. `read` keeps

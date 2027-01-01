@@ -94,6 +94,41 @@ pub fn line_in_directory(shell: TypedLineShell, directory: &str, line: &str) -> 
     })
 }
 
+/// `line`, the program and plain words that start it, with the environment variable `name` set to
+/// `value` for that program alone: the shell goes on with what it had. Nothing when the shell
+/// cannot be told the value.
+#[must_use]
+pub fn line_with_variable(
+    shell: TypedLineShell,
+    name: &str,
+    value: &str,
+    line: &str,
+) -> Option<String> {
+    if value.chars().any(char::is_control) {
+        return None;
+    }
+    Some(match shell {
+        TypedLineShell::Powershell => {
+            let value = windows_powershell_literal(value);
+            format!(
+                "& {{ $usual = $env:{name}; $env:{name} = {value}; \
+                 try {{ {line} }} finally {{ $env:{name} = $usual }} }}"
+            )
+        }
+        // It has no way to set one for a single program, so another cmd runs the line. Inside its
+        // quotes the value stands bare, as `set` would take a quote for a part of it.
+        TypedLineShell::Cmd if value.contains(['"', '%', '^', '&', '|', '<', '>']) => return None,
+        TypedLineShell::Cmd => {
+            format!("%ComSpec% /d /c \"set {name}={value}&& {line}\"")
+        }
+        TypedLineShell::Posix => format!("{name}={} {line}", posix_shell_word(value)?),
+        // As in `line_in_directory`.
+        TypedLineShell::Plain if value.contains('\'') => return None,
+        TypedLineShell::Plain if value.starts_with('/') => format!("{name}='{value}' {line}"),
+        TypedLineShell::Plain => format!("{name}='{}' {line}", value.replace('\\', "/")),
+    })
+}
+
 /// `line` as typed, marked with `run_token` for a shell that [strips the
 /// mark](TypedLineShell::takes_run_mark): managed PowerShell's `<#orchbee-run:<token>#> ` comment,
 /// or managed zsh's, bash's and fish's `: orchbee-run:<token>; ` no-op (`orchbee.zsh`,

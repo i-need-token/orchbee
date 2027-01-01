@@ -3,7 +3,8 @@
 Status: implemented for managed Sessions on Windows, macOS and Linux: the
 `terminal.restore_after_restart` setting, the retained format, capture, delivery after a restart at a prompt the Host confirms, the
 one-shot notice when a resume is given up, [carry-forward](#carry-forward) of what is known of a
-run, the run's own [carried options](#carried-options), and five [process sources](#process-source)
+run, the run's own [carried options](#carried-options) and
+[configuration directory](#configuration-directory), and five [process sources](#process-source)
 that need no hook: what the Agent itself told its terminal, its own run table, the session that holds
 what was last sent from the terminal, the conversation id bound on the Agent process's own command
 line, and the one session its store holds for the run's directory.
@@ -194,10 +195,13 @@ looked up in the Agent's own store before the line is typed, and a reference to 
   digits, `_` and `-`, plus the `.` of Reasonix's ids and the `:` of OpenClaw's keys and of Letta's
   stored key, which is never typed, and no id begins
   with `-`, so an id carries no option or command injection. The id is checked at capture and
-  again at parse. It also keeps the run's [carried options](#carried-options), checked the same way.
+  again at parse. It also keeps the run's [carried options](#carried-options), checked the same way,
+  and its [configuration directory](#configuration-directory).
 - The checkpoint `agentSessions` list holds one `presentationId`, `provider` and `sessionId` row per
-  Presentation, with the carried options as `arguments` when there are any. The [checkpoint contract](workbench-checkpoint.md#per-presentation-agent-session-references)
-  owns its validation, carry-over and order.
+  Presentation, with the carried options as `arguments` and the configuration directory as
+  `configDirectory` when there are any. The
+  [checkpoint contract](workbench-checkpoint.md#per-presentation-agent-session-references) owns its
+  validation, carry-over and order.
 - `WorkbenchAuthority` keeps restored rows as pending restart intent keyed by Presentation.
   `pending_agent_session` reads an entry, `take_pending_agent_session` consumes it and
   `return_pending_agent_session` puts back one a refused send took; none changes the Workbench
@@ -208,7 +212,8 @@ looked up in the Agent's own store before the line is typed, and a reference to 
   live only in memory, for one Server lifetime.
 - A `ProcessSourceEntry` is what the files of one exact run, its pid and creation time, told when they
   were read: the session its Agent's run table, the last message sent or its session store names, with
-  that source, or none. It is read just before one capture and lives only for that capture.
+  that source and the run's configuration directory, or none. It is read just before one capture and
+  lives only for that capture.
 - Each committed process sample keeps the published run's arguments after its program, read from
   that run's own row, for as long as the run stays published, and the run's own process with its
   descendants, at most 32, and its directory, which the run table and session store reads look up
@@ -313,21 +318,20 @@ Hermes before 0.23.5 records a CLI run under an id that its own session list nev
 entry would resume nothing and its messages tell the conversation.
 
 The paths of the Agents' files are the ones the Server's home gives: process samples carry no
-environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code is
-the exception: a person often keeps another account's directory beside `~/.claude` and gives a run
-`CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the Server's own
-`CLAUDE_CONFIG_DIR` names, in `~/.claude` and in each `~/.claude-*` folder, and its transcript in
-the directory that holds the entry. The Server never reads another process's environment. Before
-each capture the Server lists, under the coordinator lock, the published runs of a covered provider
-that step 3 keeps, each with its processes and directory from the latest sample, whether another
-published run of that provider shares the directory, what is known of its session, the title of its
-terminal and when Enter was pressed there, then reads their files with no lock held, those of all
-runs of one Agent on one machine together. Every read is bounded: at most 4,096 entries per listing
-or open files per process, a whole JSON file within 1 MiB, a header line within 256 KiB, and 64 MiB
-of a database, its log included, or 192 MiB where it is itself a log, and anything missing,
-unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
-entry only while the generation still publishes that exact run, so a run that changed in between
-gains nothing. Restore never reads these files, and the entries are kept only for that capture.
+environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code and
+Codex are the exceptions, which are looked for in every
+[configuration directory](#configuration-directory) a person keeps for them. The Server never reads
+another process's environment. Before each capture the Server lists, under the coordinator lock, the
+published runs of a covered provider that step 3 keeps, each with its processes and directory from
+the latest sample, whether another published run of that provider shares the directory, what is
+known of its session, the title of its terminal and when Enter was pressed there, then reads their
+files with no lock held, those of all runs of one Agent on one machine together. Every read is
+bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1
+MiB, a header line within 256 KiB, and 64 MiB of a database, its log included, or 192 MiB where it
+is itself a log, and anything missing, unreadable, oversized, malformed or ambiguous is no session,
+never an error. The capture admits an entry only while the generation still publishes that exact
+run, so a run that changed in between gains nothing. Restore never reads these files, and the
+entries are kept only for that capture.
 
 #### Another machine
 
@@ -709,6 +713,35 @@ else those its own [report](#the-agents-own-report) keeps. They are typed after 
 - **Retention.** The checkpoint row keeps them as `arguments`, and a delivered reference carries
   them forward with its tokens, so every later restart types them again.
 
+### Configuration directory
+
+A person with two accounts of Claude Code or Codex mostly keeps a configuration directory for each
+and gives a run the other one in `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, by a function or alias of
+their own. It holds the account, the settings and mostly the conversations. Resumed without it, the
+Agent does not find the conversation or, where both directories share their conversations by a link,
+goes on with it in the wrong account. So a reference keeps the directory of a run that did not use
+its Agent's usual one.
+
+- **Told by the files.** They are read in the directory that the reading process's own variable
+  names, in `~/.claude` or `~/.codex`, and in every other folder of the home whose name begins with
+  that, such as `~/.claude-work`. Claude Code writes a run's entry in the directory the run uses.
+  Codex makes the lock of its thread there, and keeps its logs there; where only a message, the
+  command line or the store tells the thread, it is the directory in which that thread is open, else
+  the one it was written in last. Whichever source then names the session, the directory stays the
+  run's.
+- **The usual one is never named**, neither in the row nor in the line: given `~/.claude` by name,
+  Claude Code looks elsewhere for its sign-in than without.
+- **Typed for that run alone**, in front of its program and behind the change of folder, so the
+  shell goes on with the value it had:
+
+  | Shell                            | Words                                                                                                      |
+  | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+  | PowerShell                       | `& { $usual = $env:<name>; $env:<name> = '<directory>'; try { <line> } finally { $env:<name> = $usual } }` |
+  | cmd                              | `%ComSpec% /d /c "set <name>=<directory>&& <line>"`                                                        |
+  | zsh, bash, fish and other shells | `<name>=<directory> <line>`                                                                                |
+
+  The Server does not know the function that started the run, so what else that set is not repeated.
+
 ## Carry-forward
 
 Not every run tells its session at every capture: several providers stay silent after a resume until a
@@ -962,6 +995,7 @@ not yet attempted.
 | Provider not on `PATH`                                               | The shell prints its own error and stays; no run binds, so no capture writes it.      |
 | Session gone, such as a deleted transcript                           | The provider errors and exits, or opens an empty or new session; the shell stays.     |
 | MiMo Code's session gone, or a thread an older Mastracode left       | Consumed; nothing typed.                                                              |
+| The shell cannot be told the run's configuration directory           | Consumed; nothing typed, since the Agent would go to another account.                 |
 | A Client wrote at the prompt, or a command ran                       | Skipped and consumed.                                                                 |
 | Prompt never confirmed in time                                       | Given up with a notice; nothing typed.                                                |
 | Terminal started by an older Orchbee                                 | Given up with a notice; nothing typed.                                                |
@@ -1073,32 +1107,35 @@ KiB and a directory in its place each giving none; a conversation without a tran
 and a directory past the folder name bound found by its cut), Antigravity's on Windows (the lock its
 process holds locked, admitted at that process's exact creation time, while another creation time
 and a released lock give none), the carried options (what each provider's grammar keeps and drops,
-secrets included), the folder a terminal opens in again beside its Agent's own, which run a typed
-line started (by its tokens, or by its open command where they cannot be read; another provider, a
-manual start, a later line and an unmarked shell not), which session comes back of Pis that wrote a
-title over their command line (two in one directory each in their own; the next one in a terminal
-never in that of the last; a replaced Server's reference with its Agent, and gone with it; a stored
-one never the one a neighbour may have written; what each told its terminal last, through a launcher
-of its name too, and nothing where it told that), which session each Agent's own report names in its
-own form, which run a message was sent to (by the nearest press alone, by what is left once others
-have theirs, by a start with a prompt, a copy, a session taken over, and nothing where two fit), the
-messages and sessions in the databases of OpenCode's relatives, Mastracode, MiniMax Code, MothX,
-Devin and Hermes and in Codex's records, which Cline is in which session of its background process,
-which Doubao is in which conversation of their log, which interface of Codex shows which thread, and
-the delivery readiness table (a program that stays beside the shell, another launch kind, no launch
-kind, every read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish
-included, silence and no frame for each, another directory and an unknown one, and each platform's
-directory equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line
-(the run prefix, then words that POSIX quoting reads back as each provider's program and exact
-resume arguments), the change of directory before it (run by this platform's own shells, in
-directories with awkward names and one that is gone), the Clients' notice selection (once per fact,
-only while fresh), and the Retry handover (a reference handed over while the driver runs is taken
-before it ends, one handed over after it ended starts a new run, a second one takes the place of the
-first, and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the
-gate, ordering, spacing, the observer lane, saver wiring, the process source reads outside the
-locks, the run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's
-outside Windows, the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and
-OpenCode 2.x, the refusal retry and the give-up's commit are not claimed by unit tests.
+secrets included), the configuration directory (told by Claude Code's entry and by Codex's lock,
+also where two accounts share their conversations, kept whoever names the session, and given by this
+platform's own shells to the line's program alone), the folder a terminal opens in again beside its
+Agent's own, which run a typed line started (by its tokens, or by its open command where they cannot
+be read; another provider, a manual start, a later line and an unmarked shell not), which session
+comes back of Pis that wrote a title over their command line (two in one directory each in their
+own; the next one in a terminal never in that of the last; a replaced Server's reference with its
+Agent, and gone with it; a stored one never the one a neighbour may have written; what each told its
+terminal last, through a launcher of its name too, and nothing where it told that), which session
+each Agent's own report names in its own form, which run a message was sent to (by the nearest press
+alone, by what is left once others have theirs, by a start with a prompt, a copy, a session taken
+over, and nothing where two fit), the messages and sessions in the databases of OpenCode's
+relatives, Mastracode, MiniMax Code, MothX, Devin and Hermes and in Codex's records, which Cline is
+in which session of its background process, which Doubao is in which conversation of their log,
+which interface of Codex shows which thread, and the delivery readiness table (a program that stays
+beside the shell, another launch kind, no launch kind, every read that cannot decide, each marked
+shell at its prompt, managed zsh, bash and fish included, silence and no frame for each, another
+directory and an unknown one, and each platform's directory equality, with a link, its target and a
+sibling on POSIX), the zsh, bash and fish line (the run prefix, then words that POSIX quoting reads
+back as each provider's program and exact resume arguments), the change of directory before it (run
+by this platform's own shells, in directories with awkward names and one that is gone), the Clients'
+notice selection (once per fact, only while fresh), and the Retry handover (a reference handed over
+while the driver runs is taken before it ends, one handed over after it ended starts a new run, a
+second one takes the place of the first, and a stopping Server refuses it and leaves it pending).
+Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver wiring, the
+process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot, Cline, Kimi and
+Oh My Pi, and Antigravity's outside Windows, the session store readers of Oh My Pi, Droid, Qoder
+CLI, Kimi, Antigravity and OpenCode 2.x, the refusal retry and the give-up's commit are not claimed
+by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the

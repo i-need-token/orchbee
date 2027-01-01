@@ -272,13 +272,19 @@ fn what_a_store_told_of_runs_counts_while_they_are_the_same_and_a_message_always
     let there = elsewhere();
     let held = |runs: &[(RunProbe, Seen)]| -> Vec<(u32, Option<String>)> {
         (files.sessions(&there, runs.to_vec()).into_iter())
-            .map(|told| (told.run.pid, told.session.map(|(_, session)| session)))
+            .map(|told| (told.run.pid, told.session.map(|held| held.id)))
             .collect()
     };
     let told = |sessions: &[Option<(SessionSource, &str)>]| Answer::Sessions {
         read: 1,
         sessions: (sessions.iter())
-            .map(|session| session.map(|(source, id)| (source, id.to_owned())))
+            .map(|session| {
+                session.map(|(source, id)| HeldSession {
+                    source,
+                    id: id.to_owned(),
+                    config_directory: None,
+                })
+            })
             .collect(),
     };
     let (stored, sent) = (SessionSource::SessionStore, SessionSource::Message);

@@ -151,7 +151,7 @@ fn claude_code_names_by_a_message_past_commands_and_cuts_a_long_first_line() {
 fn codex_names_by_the_thread_name_over_the_first_message() {
     let home = Home::new();
     let record = home.append(
-        "rollout.jsonl",
+        ".codex/sessions/2026/12/01/rollout.jsonl",
         &[
             &serde_json::json!({"type": "session_meta", "payload": {"id": THREAD}}).to_string(),
             &serde_json::json!({"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context>\n  <cwd>/work</cwd>\n</environment_context>"}]}}).to_string(),
@@ -160,7 +160,7 @@ fn codex_names_by_the_thread_name_over_the_first_message() {
     );
     let mut reader = Codex::default();
     assert_eq!(
-        title(reader.read(&home.0, THREAD, &record)),
+        title(reader.read(THREAD, &record)),
         Some("Add a retry to the uploader".into())
     );
     home.append(
@@ -171,7 +171,7 @@ fn codex_names_by_the_thread_name_over_the_first_message() {
         ],
     );
     assert_eq!(
-        title(reader.read(&home.0, THREAD, &record)),
+        title(reader.read(THREAD, &record)),
         Some("Uploader retries".into())
     );
 }

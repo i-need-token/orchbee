@@ -366,6 +366,34 @@ fn a_run_comes_back_in_what_it_told_its_terminal_last() {
     assert_eq!(fixture.comes_back(1, None).as_deref(), Some(SECOND));
 }
 
+/// The directory a person gave it holds its account, and its own word about a session leaves that
+/// out.
+#[test]
+fn a_run_stays_in_its_configuration_directory_whoever_names_its_session() {
+    let mut fixture = Fixture::new();
+    fixture.reports = vec![report(20, Some(FIRST))];
+    fixture.sample(0, Some((20, 200)), LINE);
+    let directory = WorkbenchDirectoryPath::parse("/home/u/.pi-work").ok();
+    let filed = ProcessSourceEntry {
+        anchor: fixture.probe(20).0.anchor,
+        read: 0,
+        session: Some((
+            SessionSource::Message,
+            pi(SECOND).in_config_directory(directory.clone()),
+        )),
+    };
+    let (binding, presentation) = (
+        fixture.terminals[0].binding.clone(),
+        fixture.presentation(0),
+    );
+    let kept = Some(pi(FIRST).in_config_directory(directory));
+    // The second time its files could not be read.
+    for entries in [&[filed][..], &[]] {
+        let session = (fixture.session).replaced_agent_session(&binding, &presentation, entries);
+        assert_eq!(session, kept);
+    }
+}
+
 /// A session store tells sessions apart only by folder and time.
 #[test]
 fn a_stored_session_stays_with_its_run_beside_a_later_one_but_not_what_that_one_may_have_written() {

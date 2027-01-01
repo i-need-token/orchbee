@@ -15,7 +15,12 @@
 //! conversation view follows ([`held`]): Claude Code rewrites it when the process moves to another
 //! conversation, as `/clear` and `/resume` do.
 
-use crate::{RunAnchor, files::listed, is_conversation_id, times::unix_milliseconds};
+use crate::{
+    RunAnchor,
+    files::{configuration_directories, listed},
+    is_conversation_id,
+    times::unix_milliseconds,
+};
 use serde::Deserialize;
 use std::{
     fs::File,
@@ -53,13 +58,14 @@ const START: Start = if cfg!(windows) {
     Start::Written
 };
 
-/// The session the first of `processes` with an entry names, if any. Call it with no lock held:
-/// it lists the home folder `home` and reads one small file per process and directory.
-pub(crate) fn read(home: &Path, processes: &[RunAnchor]) -> Option<String> {
+/// The session the first of `processes` with an entry names, if any, and the configuration
+/// directory that holds the entry. Call it with no lock held: it lists the home folder `home` and
+/// reads one small file per process and directory.
+pub(crate) fn read(home: &Path, processes: &[RunAnchor]) -> Option<(String, PathBuf)> {
     read_in(&roots(home), processes, START)
         .into_iter()
         .next()
-        .map(|(_, session)| session)
+        .map(|(_, session, root)| (session, root))
 }
 
 /// What Claude Code's own files say of the conversation a run holds now.
@@ -100,42 +106,29 @@ fn held_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Held {
     }
 }
 
-/// The configuration directories Claude Code may use with the home folder `home`, each with a
-/// `sessions` folder that is its run table and a `projects` folder that holds its transcripts: the
-/// one the reading process's own `CLAUDE_CONFIG_DIR` names, the default `~/.claude`, and each
-/// `~/.claude-*` folder, as a person keeps for another account and gives a run with
-/// `CLAUDE_CONFIG_DIR`. An entry names one process and was written by it, so it counts in whichever
-/// directory holds it.
+/// The name of the configuration directory Claude Code uses by itself in the home folder.
+pub(crate) const USUAL: &str = ".claude";
+
+/// The [configuration directories](configuration_directories) Claude Code may use with the home
+/// folder `home`, each with a `sessions` folder that is its run table and a `projects` folder that
+/// holds its transcripts. An entry names one process and was written by it, so it counts in
+/// whichever directory holds it.
 pub(crate) fn roots(home: &Path) -> Vec<PathBuf> {
-    let mut roots = Vec::new();
-    let mut add = |root: PathBuf| {
-        if !roots.contains(&root) {
-            roots.push(root);
-        }
-    };
-    if let Some(configured) =
-        std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty())
-    {
-        add(PathBuf::from(configured));
-    }
-    add(home.join(".claude"));
-    let mut others: Vec<PathBuf> = listed(home)
-        .into_iter()
-        .filter(|(name, path, _)| name.starts_with(".claude-") && path.is_dir())
-        .map(|(_, path, _)| path)
-        .collect();
-    others.sort();
-    others.into_iter().for_each(add);
-    roots
+    configuration_directories(home, "CLAUDE_CONFIG_DIR", USUAL)
 }
 
-fn read_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Vec<(RunAnchor, String)> {
+fn read_in(
+    roots: &[PathBuf],
+    anchors: &[RunAnchor],
+    start: Start,
+) -> Vec<(RunAnchor, String, PathBuf)> {
     anchors
         .iter()
         .filter_map(|&anchor| {
             roots.iter().find_map(|root| {
                 let (session, directory) = entry(&root.join("sessions"), anchor, start)?;
-                transcript(&root.join("projects"), &directory, &session).map(|_| (anchor, session))
+                transcript(&root.join("projects"), &directory, &session)
+                    .map(|_| (anchor, session, root.clone()))
             })
         })
         .collect()

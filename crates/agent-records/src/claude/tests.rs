@@ -42,7 +42,7 @@ impl Directory {
         fs::write(folder.join(format!("{session}.jsonl")), "{}\n").unwrap();
     }
 
-    fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, String)> {
+    fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, String, PathBuf)> {
         read_in(
             std::slice::from_ref(&self.0),
             &[RunAnchor { pid, created }],
@@ -116,7 +116,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
             &[anchor],
             Start::Sampled
         ),
-        [(anchor, SESSION.to_owned())]
+        [(anchor, SESSION.to_owned(), directory.0.clone())]
     );
     // The entry an earlier process left behind names nothing for a later one that reuses its pid,
     // nor for one created earlier.
@@ -173,7 +173,10 @@ fn an_entry_counts_in_whichever_directory_holds_it_with_that_directory_s_transcr
     assert!(read_in(&roots, &[anchor], Start::Sampled).is_empty());
     assert_eq!(held_in(&roots, &[anchor], Start::Sampled), Held::Unwritten);
     account.transcript("C--work", SESSION);
-    assert_eq!(read_in(&roots, &[anchor], Start::Sampled).len(), 1);
+    assert_eq!(
+        read_in(&roots, &[anchor], Start::Sampled),
+        [(anchor, SESSION.to_owned(), account.0.clone())]
+    );
     match held_in(&roots, &[anchor], Start::Sampled) {
         Held::Written { transcript, .. } => assert!(transcript.starts_with(&account.0)),
         held => panic!("{held:?}"),

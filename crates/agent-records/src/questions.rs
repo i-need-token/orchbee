@@ -6,7 +6,7 @@
 //! Agent, and what is told of a conversation's content goes only to who asked.
 
 use crate::{
-    Agent, Found, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, Seen, SessionSource,
+    Agent, Found, HeldSession, Location, OpenConversation, RunAnchor, RunFiles, RunProbe, Seen,
     SideExchange, Titled, WrittenAnswer, run::identity, sessions::unix_now,
 };
 use orchbee_workbench_protocol::{
@@ -166,7 +166,7 @@ pub enum Answer {
         /// The clock of the Agents' machine once their files were read, in Unix milliseconds.
         read: u64,
         /// One for each run asked about, in their order; none where the files tell none.
-        sessions: Vec<Option<(SessionSource, String)>>,
+        sessions: Vec<Option<HeldSession>>,
     },
 }
 
@@ -327,7 +327,7 @@ impl Answer {
             (Question::Sessions { runs, .. }, Self::Sessions { sessions, .. }) => {
                 let bounded = 1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES;
                 sessions.len() == runs.len()
-                    && (sessions.iter().flatten()).all(|(_, id)| bounded.contains(&id.len()))
+                    && (sessions.iter().flatten()).all(|held| bounded.contains(&held.id.len()))
             }
             (Question::Run { .. }, Self::Run { .. })
             | (Question::Side { .. }, Self::Side { .. })

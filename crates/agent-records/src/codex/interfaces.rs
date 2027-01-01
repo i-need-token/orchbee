@@ -1,6 +1,6 @@
 //! Which thread a Codex interface shows while Codex's background server holds the locks of every
 //! interface's threads. Up to Codex 0.179 each interface notes, under its own process ID, in the
-//! log that every Codex of the account shares, `~/.codex/logs_<n>.sqlite`:
+//! log that every Codex of one configuration directory shares, `logs_<n>.sqlite` in there:
 //!
 //! - a connection to the small tool server it keeps for its threads. The background server makes
 //!   one for each thread the interface opens, moments after it made the thread's lock;
@@ -11,8 +11,8 @@
 //! Codex soon forgets the older rows of a busy interface, so what was read of them is kept here.
 //!
 //! Later ones note only the answers, each interface in a log of its own that its process has open,
-//! `~/.codex/log/tui/<run>.<number>.log`. Beside the time a line is only asked whether it is such a
-//! note; those that hold the words of an answer are passed over.
+//! `log/tui/<run>.<number>.log`. Beside the time a line is only asked whether it is such a note;
+//! those that hold the words of an answer are passed over.
 
 use super::{Record, Threads, begun};
 use crate::{
@@ -25,6 +25,7 @@ use crate::{
 };
 use serde::Deserialize;
 use std::{
+    collections::BTreeMap,
     ops::Range,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
@@ -74,29 +75,32 @@ impl View {
     }
 }
 
-/// What was read of the log so far.
+/// What was read of one log so far.
 #[derive(Debug)]
 struct Notes {
     log: Followed,
     views: Vec<View>,
 }
 
-static NOTES: Mutex<Option<Notes>> = Mutex::new(None);
+/// The notes of each configuration directory.
+static NOTES: Mutex<BTreeMap<PathBuf, Notes>> = Mutex::new(BTreeMap::new());
 
-/// The views every interface noted, in the order they were noted.
-pub(super) fn views(home: &Path) -> Vec<View> {
-    let Some(log) = newest_log(home) else {
+/// The views every interface of the configuration directory `root` noted, in the order they were
+/// noted.
+pub(super) fn views(root: &Path) -> Vec<View> {
+    let Some(log) = newest_log(root) else {
         return Vec::new();
+    };
+    let unread = || Notes {
+        log: Followed::new(&log),
+        views: Vec::new(),
     };
     // Rows are added only once read whole, so a poisoned lock is reused.
     let mut notes = NOTES.lock().unwrap_or_else(PoisonError::into_inner);
-    let notes = match &mut *notes {
-        Some(notes) if notes.log.is(&log) => notes,
-        other => other.insert(Notes {
-            log: Followed::new(&log),
-            views: Vec::new(),
-        }),
-    };
+    let notes = notes.entry(root.to_owned()).or_insert_with(unread);
+    if !notes.log.is(&log) {
+        *notes = unread();
+    }
     for (interface, at, connected) in notes.log.added("logs", MAXIMUM_LOG_BYTES, noted) {
         notes.add(interface, at, connected);
     }
@@ -105,9 +109,9 @@ pub(super) fn views(home: &Path) -> Vec<View> {
     notes.views.clone()
 }
 
-/// The log in the folder of `home`, whose number goes up with its form.
-fn newest_log(home: &Path) -> Option<PathBuf> {
-    listed(&home.join(".codex"))
+/// The log in `root`, whose number goes up with its form.
+fn newest_log(root: &Path) -> Option<PathBuf> {
+    listed(root)
         .into_iter()
         .filter_map(|(name, path, _)| {
             let number = name.strip_prefix("logs_")?.strip_suffix(".sqlite")?;
@@ -209,9 +213,9 @@ pub(super) fn shown(
 }
 
 /// The thread of `threads` whose answer the interface among `processes` showed last, by the log of
-/// its own.
-pub(super) fn answered(home: &Path, processes: &[RunAnchor], threads: &Threads) -> Shown {
-    let folder = home.join(".codex").join("log").join("tui");
+/// its own in `root`.
+pub(super) fn answered(root: &Path, processes: &[RunAnchor], threads: &Threads) -> Shown {
+    let folder = root.join("log").join("tui");
     let logs = (listed(&folder).into_iter())
         .filter(|(name, _, metadata)| metadata.is_file() && name.ends_with(".log"))
         .map(|(_, path, _)| path)

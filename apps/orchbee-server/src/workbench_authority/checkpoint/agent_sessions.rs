@@ -2,13 +2,14 @@
 //! the native session id format, and their whole-document validation and capture. Selecting a live
 //! reference from observations belongs to the Session, and delivering a resume belongs to the
 //! restore runtime. Beside the id a reference keeps only the run's own carried options, as inert
-//! tokens a resume types after its own; it never carries a program, a prompt or other command text.
+//! tokens a resume types after its own, and the configuration directory its Agent used; it never
+//! carries a program, a prompt or other command text.
 use super::directories::{StoredDirectory, members};
 use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_agent_observation_protocol::AgentProviderId;
 use orchbee_workbench_protocol::{
     AgentNotResumedReason, PresentationAgentNotResumed, PresentationBinding, Snapshot,
-    TerminalPresentationId, WorkerId,
+    TerminalPresentationId, WorkbenchDirectoryPath, WorkerId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -198,12 +199,15 @@ const MAXIMUM_ARGUMENT_BYTES: usize = 1024;
 /// One admitted native session reference. The id is kept verbatim and is valid for its provider:
 /// every accepted id is inert in PowerShell argument mode and in cmd, and none begins with `-`.
 /// The carried options are the options the run that held the session was started with, which a
-/// resume types again after the id; each passes [`Self::valid_arguments`].
+/// resume types again after the id; each passes [`Self::valid_arguments`]. The configuration
+/// directory is the one a person gave that run in the place of its Agent's usual one, which holds
+/// its account, its settings and mostly its sessions.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct RetainedAgentSession {
     provider: AgentResumeProvider,
     session_id: String,
     arguments: Vec<String>,
+    config_directory: Option<WorkbenchDirectoryPath>,
 }
 
 impl RetainedAgentSession {
@@ -214,6 +218,7 @@ impl RetainedAgentSession {
             provider,
             session_id: session_id.to_owned(),
             arguments: Vec::new(),
+            config_directory: None,
         })
     }
 
@@ -227,6 +232,20 @@ impl RetainedAgentSession {
             Vec::new()
         };
         self
+    }
+
+    /// The same reference of a run that used the configuration directory `directory`, or with none
+    /// its Agent's usual one.
+    #[must_use]
+    pub fn in_config_directory(mut self, directory: Option<WorkbenchDirectoryPath>) -> Self {
+        self.config_directory = directory;
+        self
+    }
+
+    /// The configuration directory a resume has to name to the Agent, if any.
+    #[must_use]
+    pub const fn config_directory(&self) -> Option<&WorkbenchDirectoryPath> {
+        self.config_directory.as_ref()
     }
 
     /// The carried options a resume types after its own tokens; empty when none.
@@ -479,6 +498,9 @@ pub(super) struct StoredAgentSession {
     /// Written only when there are carried options; an omitted list carries none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     arguments: Vec<String>,
+    /// Written only for a run that used another than its Agent's usual one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    config_directory: Option<WorkbenchDirectoryPath>,
 }
 
 /// Admits the whole list or rejects the document: every row names a distinct member Presentation
@@ -499,7 +521,8 @@ pub(super) fn validate(
         }
         let session = RetainedAgentSession::new(row.provider, &row.session_id)
             .ok_or(Error::InvalidAgentSession)?
-            .with_arguments(row.arguments.clone());
+            .with_arguments(row.arguments.clone())
+            .in_config_directory(row.config_directory.clone());
         if !retained.contains_key(&row.presentation_id)
             || !directories.contains(&row.presentation_id)
             || !sessions.insert((session.provider, session.session_id.clone()))
@@ -556,6 +579,7 @@ pub(super) fn capture(
                 provider: session.provider,
                 session_id: session.session_id.clone(),
                 arguments: session.arguments.clone(),
+                config_directory: session.config_directory.clone(),
             })
         })
         .collect())

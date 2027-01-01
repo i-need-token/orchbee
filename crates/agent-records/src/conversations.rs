@@ -84,7 +84,7 @@ impl TitleReader {
     ) -> io::Result<Option<Option<PresentationConversationTitle>>> {
         match &mut self.0 {
             Provided::ClaudeCode(reader) => reader.read(record),
-            Provided::Codex(reader) => reader.read(home, id, record),
+            Provided::Codex(reader) => reader.read(id, record),
             Provided::Antigravity(reader) => reader.read(home, id, record),
         }
     }

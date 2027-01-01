@@ -1,5 +1,5 @@
 use super::*;
-use orchbee_workbench_protocol::{PresentationBinding, TerminalId};
+use orchbee_workbench_protocol::{PresentationBinding, TerminalId, WorkbenchDirectoryPath};
 
 const CLAUDE: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const CODEX: &str = "7C9E6679-7425-40DE-944B-E07FC1F90AE7";
@@ -15,8 +15,16 @@ fn directories() -> Value {
 fn sessions() -> Value {
     json!([
         {"presentationId": identity(11), "provider": "claude-code", "sessionId": CLAUDE},
-        {"presentationId": identity(15), "provider": "codex", "sessionId": CODEX}
+        {"presentationId": identity(15), "provider": "codex", "sessionId": CODEX,
+            "arguments": ["--model=gpt-6"], "configDirectory": "D:\\codex"}
     ])
+}
+
+/// The second of [`sessions`].
+fn codex() -> RetainedAgentSession {
+    session(AgentResumeProvider::Codex, CODEX)
+        .with_arguments(vec!["--model=gpt-6".to_owned()])
+        .in_config_directory(WorkbenchDirectoryPath::parse("D:\\codex").ok())
 }
 
 fn saved() -> Vec<u8> {
@@ -48,7 +56,7 @@ fn checkpoint_requires_strict_agent_session_rows() {
         v["agentSessions"][1]["sessionId"] = json!(CLAUDE);
     });
     assert!(WorkbenchCheckpoint::parse(&shared_id).is_ok());
-    for fault in 0..12 {
+    for fault in 0..13 {
         let bad = changed(|v| {
             v["terminalDirectories"] = directories();
             v["agentSessions"] = sessions();
@@ -72,6 +80,7 @@ fn checkpoint_requires_strict_agent_session_rows() {
                 }
                 9 => row["presentationId"] = json!(identity(14)),
                 10 => row["extra"] = json!(true),
+                11 => row["configDirectory"] = json!("codex"),
                 _ => {
                     row.as_object_mut().unwrap().remove("sessionId");
                 }
@@ -381,7 +390,7 @@ fn restored_references_stay_pending_until_taken_and_a_capture_carries_them() {
     );
     assert_eq!(
         a.pending_agent_session(&presentation_id(15)),
-        Some(&session(AgentResumeProvider::Codex, CODEX))
+        Some(&codex())
     );
     let carried = a
         .checkpoint_with_observations(&worker(400), &[], Some(&[]))
@@ -399,7 +408,7 @@ fn restored_references_stay_pending_until_taken_and_a_capture_carries_them() {
     let revision = a.snapshot().revision;
     assert_eq!(
         a.take_pending_agent_session(&presentation_id(15)),
-        Some(session(AgentResumeProvider::Codex, CODEX))
+        Some(codex())
     );
     assert_eq!(a.take_pending_agent_session(&presentation_id(15)), None);
     assert_eq!(a.snapshot().revision, revision);

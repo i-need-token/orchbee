@@ -1,13 +1,14 @@
-//! A Codex thread's title: the last name `session_index.jsonl` in `~/.codex` gives the thread, else
-//! the first message the person wrote in its record that is more than a slash command, past the
-//! instructions Codex puts first. A
-//! folder's earlier threads are those whose records under `~/.codex/sessions` started there and
-//! no other thread started: a record Codex compressed, as it does a week on, is not read, so a
-//! list leaves those out and says older ones may be missing.
+//! A Codex thread's title: the last name `session_index.jsonl` gives the thread in the
+//! configuration directory that holds its record, else the first message the person wrote in the
+//! record that is more than a slash command, past the instructions Codex puts first. A folder's
+//! earlier threads are those whose records under `~/.codex/sessions` started there and no other
+//! thread started: a record Codex compressed, as it does a week on, is not read, so a list leaves
+//! those out and says older ones may be missing.
 
 use super::lines::{self, Line, Lines};
 use super::{Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command};
 use crate::{
+    codex::USUAL,
     files::{listed, modified, same_directory, tail_text},
     run::identity,
     times::rfc3339_milliseconds,
@@ -29,6 +30,9 @@ const MAXIMUM_INDEX_BYTES: u64 = 16 * 1024 * 1024;
 /// The most bytes of a record's start a list reads for the person's first message when its usual
 /// start holds none.
 const LONG_HEAD_BYTES: u64 = 512 * 1024;
+
+/// The thread index in a configuration directory.
+const INDEX: &str = "session_index.jsonl";
 
 /// Text Codex puts in a user message for the model, which the person did not write.
 const INJECTED: [&str; 4] = [
@@ -69,11 +73,13 @@ impl Codex {
     /// end or to the person's first message.
     pub(super) fn read(
         &mut self,
-        home: &Path,
         thread: &str,
         record: &Path,
     ) -> io::Result<Option<Option<PresentationConversationTitle>>> {
-        self.read_index(&home.join(".codex").join("session_index.jsonl"), thread);
+        // The record lies in `sessions/<year>/<month>/<day>` of the configuration directory.
+        if let Some(root) = record.ancestors().nth(5) {
+            self.read_index(&root.join(INDEX), thread);
+        }
         let ended = match self.prompt {
             Some(_) => true,
             None => {
@@ -127,11 +133,11 @@ struct Indexed {
 /// The threads Codex started in `folder`, from the records it has not compressed, the most
 /// recently written read first; and whether some were left unread, compressed ones included.
 pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
-    let codex = home.join(".codex");
+    let codex = home.join(USUAL);
     let (mut records, compressed) = records(&codex.join("sessions"));
     records.sort_unstable_by_key(|(written, _)| std::cmp::Reverse(*written));
     let more = compressed || records.len() > MAXIMUM_LIST_READS;
-    let index = index(&codex.join("session_index.jsonl"));
+    let index = index(&codex.join(INDEX));
     let mut seen = HashSet::new();
     let listed = records
         .into_iter()

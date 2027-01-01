@@ -2,10 +2,11 @@
 //! apart only by directory and time, or by when its messages were sent, and with a process that holds
 //! those of several runs.
 use super::{
-    Entered, Known, Seen, SessionSource, sessions,
+    Entered, HeldSession, Known, Seen, SessionSource, sessions,
     titles::{self, Titled},
 };
 use crate::{Agent, RunAnchor, RunProbe};
+use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
@@ -86,15 +87,24 @@ impl Home {
             neighbour_left: left.map(|ago| self.now - ago),
             ..Seen::default()
         };
-        let (source, id) = only(&self.path, self.pi(1, false), seen)?;
-        assert_eq!(source, SessionSource::SessionStore);
-        Some(id)
+        let held = only(&self.path, self.pi(1, false), seen)?;
+        assert_eq!(held.source, SessionSource::SessionStore);
+        Some(held.id)
     }
 }
 
 /// The session of the one run there is.
-fn only(home: &Path, probe: RunProbe, seen: Seen) -> Option<(SessionSource, String)> {
+fn only(home: &Path, probe: RunProbe, seen: Seen) -> Option<HeldSession> {
     sessions(home, &[(probe, seen)]).remove(0)
+}
+
+/// The session `id` in its Agent's usual configuration directory.
+fn held(source: SessionSource, id: &str) -> Option<HeldSession> {
+    Some(HeldSession {
+        source,
+        id: id.to_owned(),
+        config_directory: None,
+    })
 }
 
 impl Drop for Home {
@@ -138,9 +148,9 @@ fn each_doubao_is_in_the_conversation_its_own_process_noted_last() {
             ..run.anchor
         };
         run.processes.push(service);
-        only(&home.path, run, Seen::default()).map(|(source, id)| {
-            assert_eq!(source, SessionSource::RunTable);
-            id
+        only(&home.path, run, Seen::default()).map(|held| {
+            assert_eq!(held.source, SessionSource::RunTable);
+            held.id
         })
     };
     noted(
@@ -186,17 +196,17 @@ fn each_cline_is_in_the_session_its_own_process_opened_last() {
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join(format!("{session}.json")), "{}").unwrap();
     }
-    let held = |pid: u32, later: u64| {
+    let shown = |pid: u32, later: u64| {
         let mut run = home.pi(pid, true);
         run.agent = Agent::Cline;
         run.anchor.created += later;
         run.processes = vec![run.anchor];
         only(&home.path, run, Seen::default())
     };
-    let opened = |index: usize| Some((SessionSource::RunTable, sessions[index].to_owned()));
-    assert_eq!([held(41, 0), held(42, 0)], [opened(0), opened(1)]);
+    let opened = |index: usize| held(SessionSource::RunTable, sessions[index]);
+    assert_eq!([shown(41, 0), shown(42, 0)], [opened(0), opened(1)]);
     let decade = 10 * 365 * 24 * 60 * MINUTE * 10_000;
-    assert_eq!(held(42, decade), None, "one before had its id");
+    assert_eq!(shown(42, decade), None, "one before had its id");
 }
 
 /// A Pi that was asked nothing yet, or not since, must not come back in what another one wrote
@@ -235,7 +245,7 @@ fn each_of_several_pis_in_one_directory_is_in_its_own_session() {
         (home.pi(1, true), sent(&[9 * MINUTE, 4 * MINUTE])),
         (home.pi(2, true), sent(&[8 * MINUTE])),
     ];
-    let of = |session: &str| Some((SessionSource::Message, session.to_owned()));
+    let of = |session: &str| held(SessionSource::Message, session);
     assert_eq!(sessions(&home.path, &runs), [of(MINE), of(THEIRS)]);
 
     // Its store no longer holds the message the second one was known by.
@@ -245,6 +255,58 @@ fn each_of_several_pis_in_one_directory_is_in_its_own_session() {
         stored: false,
     });
     assert_eq!(sessions(&home.path, &runs), [of(MINE), of(THEIRS)]);
+}
+
+/// A person gives some runs a directory of another account. Opened again without it, the session is
+/// not found or goes on under the wrong account. Both accounts here share one folder of records, so
+/// what a run sent tells its thread and only the lock of that one in which account it is.
+#[test]
+fn a_codex_of_another_account_is_told_with_the_directory_of_that_one() {
+    let home = Home::new();
+    let day = "sessions/2026/12/01";
+    let [usual, other] = [".codex", ".codex-work"].map(|directory| home.path.join(directory));
+    let at = home.now - MINUTE;
+    let turn = format!(
+        "{:08x}-{:04x}-7abc-9abc-0123456789ab",
+        at >> 16,
+        at & 0xffff
+    );
+    let lines = [
+        serde_json::json!({ "type": "session_meta", "payload": { "id": MINE, "cwd": "/work" } }),
+        serde_json::json!({ "payload": { "type": "task_started", "turn_id": turn } }),
+    ];
+    for directory in [&usual, &other] {
+        fs::create_dir_all(directory.join(day)).unwrap();
+        let record = format!("rollout-2026-12-01T10-00-00-{MINE}.jsonl");
+        let lines = lines.each_ref().map(|line| format!("{line}\n")).concat();
+        fs::write(directory.join(day).join(record), lines).unwrap();
+    }
+    let told = || {
+        let mut run = home.pi(1, true);
+        run.agent = Agent::Codex;
+        let seen = Seen {
+            entered: Entered {
+                times: vec![at],
+                since: 0,
+            },
+            ..Seen::default()
+        };
+        let held = only(&home.path, run, seen).unwrap();
+        assert_eq!(
+            (held.source, held.id.as_str()),
+            (SessionSource::Message, MINE)
+        );
+        held.config_directory
+    };
+    for (directory, named) in [(&usual, None), (&other, other.to_str())] {
+        let locks = directory.join("thread-writer-locks");
+        fs::create_dir_all(&locks).unwrap();
+        let lock = File::create(locks.join(format!("{MINE}.lock"))).unwrap();
+        lock.lock().unwrap();
+        assert_eq!(told().as_ref().map(WorkbenchDirectoryPath::as_str), named);
+        drop(lock);
+        fs::remove_dir_all(locks).unwrap();
+    }
 }
 
 /// Nothing else tells of a session that was only opened again. Beside it stand a copy made of it, a
@@ -276,8 +338,8 @@ fn each_opencode_is_in_the_session_whose_title_its_terminal_shows() {
         shows(3, "OC | Look (@explore subagent)"),
         shows(4, "OpenCode"),
     ];
-    let shown = |session: &str| Some((SessionSource::RunTable, session.to_owned()));
-    let before = Some((SessionSource::Message, "ses_before".to_owned()));
+    let shown = |session: &str| held(SessionSource::RunTable, session);
+    let before = held(SessionSource::Message, "ses_before");
     assert_eq!(
         sessions(&home.path, &runs),
         [shown("ses_one"), shown("ses_fork"), before.clone(), before]
@@ -348,6 +410,6 @@ fn a_cline_run_does_not_hold_what_its_background_process_has_of_others() {
     };
     assert_eq!(only(&home.path, probe.clone(), Seen::default()), None);
     drop(lock);
-    let held = Some((SessionSource::RunTable, id.to_owned()));
+    let held = held(SessionSource::RunTable, id);
     assert_eq!(only(&home.path, probe, Seen::default()), held);
 }

@@ -43,6 +43,29 @@ pub(crate) fn data_folder(home: &Path, roaming: &str, elsewhere: &str) -> PathBu
     }
 }
 
+/// The configuration directories an Agent may use with the home folder `home`: the one the reading
+/// process's own `variable` names, the Agent's `usual` one in `home`, and each other folder there
+/// whose name begins with that one's, as a person keeps for another account and gives a run with
+/// that variable.
+pub(crate) fn configuration_directories(home: &Path, variable: &str, usual: &str) -> Vec<PathBuf> {
+    let configured = std::env::var_os(variable).filter(|value| !value.is_empty());
+    let mut others: Vec<PathBuf> = (listed(home).into_iter())
+        .filter(|(name, path, _)| name.starts_with(usual) && path.is_dir())
+        .map(|(_, path, _)| path)
+        .collect();
+    others.sort();
+    let mut directories = Vec::new();
+    for directory in (configured.map(PathBuf::from).into_iter())
+        .chain([home.join(usual)])
+        .chain(others)
+    {
+        if !directories.contains(&directory) {
+            directories.push(directory);
+        }
+    }
+    directories
+}
+
 /// The folders in `folder`.
 pub(crate) fn folders(folder: &Path) -> Vec<PathBuf> {
     (listed(folder).into_iter())

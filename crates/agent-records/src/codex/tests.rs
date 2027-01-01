@@ -195,7 +195,7 @@ fn a_thread_is_the_runs_by_its_command_line_or_its_own_lock_where_the_directory_
         let own = [RunAnchor { pid, created }];
         run.processes = &own;
         assert_eq!(shown(&run), Ok(record));
-        let held = super::shown(&home.path, &probe(own[0], None), None);
+        let (held, _) = super::shown(&home.path, &probe(own[0], None), None);
         assert_eq!(held, Shown::Thread(MINE.to_owned()));
     }
 }
@@ -246,7 +246,7 @@ fn each_interface_in_one_folder_is_in_the_thread_it_noted_opening() {
     };
     let interface = |pid: u32, after: u64, named: Option<&str>| {
         let created = (NOTED + after * 1_000 + 11_644_473_600_000) * 10_000;
-        shown(&home.path, &probe(RunAnchor { pid, created }, named), None)
+        shown(&home.path, &probe(RunAnchor { pid, created }, named), None).0
     };
     let thread = |id: &str| Shown::Thread(id.to_owned());
 
@@ -304,7 +304,7 @@ fn an_interface_is_in_the_thread_whose_answer_it_noted_in_the_log_it_has_open() 
         home.record("2026-12-01", thread, &lines, 0);
     }
     let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
-    let held = || shown(&home.path, &probe(RunAnchor { pid, created }, None), None);
+    let held = || shown(&home.path, &probe(RunAnchor { pid, created }, None), None).0;
     let note = |second: &str| {
         format!(
             "2026-12-01T12:01:{second}729Z DEBUG ConsolidateAgentMessage: replacing cells [3..4]\n"

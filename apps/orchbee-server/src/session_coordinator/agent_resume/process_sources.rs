@@ -15,9 +15,13 @@ impl From<RunSession> for ProcessSourceEntry {
         Self {
             anchor: told.run,
             read: told.read,
-            session: told.session.and_then(|(source, id)| {
+            session: told.session.and_then(|held| {
                 let provider = AgentResumeProvider::from_provider_id(told.agent.id())?;
-                Some((source, RetainedAgentSession::new(provider, &id)?))
+                let session = RetainedAgentSession::new(provider, &held.id)?;
+                Some((
+                    held.source,
+                    session.in_config_directory(held.config_directory),
+                ))
             }),
         }
     }

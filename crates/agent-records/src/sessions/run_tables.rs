@@ -6,11 +6,11 @@
 //! conversation's lock or transcript open counts through the process's own open files, read only
 //! while its id still names the sampled process. The directories are the ones the home folder gives:
 //! process samples carry no environment, so an Agent pointed elsewhere for itself alone is not seen,
-//! except Claude Code, whose entry is looked for in each directory it may use.
+//! except Claude Code and Codex, which are looked for in each directory they may use.
 //!
-//! - Claude Code: `sessions/<pid>.json` in `~/.claude`, each `~/.claude-*` folder or the reading
-//!   process's own `CLAUDE_CONFIG_DIR`, matched on its exact `procStart` on Windows and its `startedAt`
-//!   elsewhere.
+//! - Claude Code: `sessions/<pid>.json` in its configuration directory, which
+//!   [`claude`](crate::claude) reads, matched on its exact `procStart` on Windows and its
+//!   `startedAt` elsewhere.
 //! - Grok: `~/.grok/active_sessions.json`, the newest entry opened by the process.
 //! - Qwen Code: `~/.qwen/sessions/<pid>.json`, the entry of its interactive interface.
 //! - GitHub Copilot: `~/.copilot/session-state/<session>/inuse.<pid>.lock`, the one session the
@@ -40,7 +40,6 @@ use super::{
 use crate::{
     Agent, RunAnchor, RunProbe, Unnamed,
     antigravity::open_conversation,
-    claude,
     files::{created, directories_since, json_file, listed, written_since},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -54,7 +53,6 @@ mod marks;
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
     let processes = probe.processes.as_slice();
     match probe.agent {
-        Agent::ClaudeCode => claude::read(home, processes),
         Agent::Grok => grok(home, processes),
         Agent::QwenCode => qwen(home, processes),
         Agent::GitHubCopilot => copilot(home, processes),

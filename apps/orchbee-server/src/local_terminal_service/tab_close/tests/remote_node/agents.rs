@@ -12,7 +12,7 @@ use crate::{
     terminal_coordinator::BindingViewerTarget,
 };
 use TerminalCwdValidationOutcome::{DirectoryAvailable, DirectoryMissing, WorkerUnavailable};
-use orchbee_agent_records::{Answer, Ask, Question, SessionSource};
+use orchbee_agent_records::{Answer, Ask, HeldSession, Question, SessionSource};
 use orchbee_files_protocol::CallId;
 use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessConsole, TerminalProcessInfo};
 use orchbee_workbench_protocol::{
@@ -34,7 +34,11 @@ impl Exchange for Arc<Files> {
         let Question::Sessions { runs, .. } = ask.question else {
             return None;
         };
-        let named = (self.0.lock().unwrap()).map(|id| (SessionSource::Message, id.to_owned()));
+        let named = (self.0.lock().unwrap()).map(|id| HeldSession {
+            source: SessionSource::Message,
+            id: id.to_owned(),
+            config_directory: None,
+        });
         let answer = Answer::Sessions {
             read: 1,
             sessions: vec![named; runs.len()],

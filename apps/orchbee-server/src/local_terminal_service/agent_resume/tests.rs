@@ -355,6 +355,37 @@ fn a_resume_starts_in_the_retained_directory_wherever_the_shell_stands() {
     );
 }
 
+/// An account of its own stands there, and with the usual one it would go on under another.
+#[test]
+fn a_resumed_agent_is_given_the_configuration_directory_it_used() {
+    use AgentResumeProvider::{ClaudeCode, Codex};
+    let used = r"C:\Users\me\.work";
+    let session = |provider, directory: Option<&str>| {
+        let directory = directory.map(|path| WorkbenchDirectoryPath::parse(path).unwrap());
+        RetainedAgentSession::new(provider, "0f8fad5b-d9cb-469f-a165-70867728950e")
+            .unwrap()
+            .in_config_directory(directory)
+    };
+    for (provider, variable) in [(ClaudeCode, "CLAUDE_CONFIG_DIR"), (Codex, "CODEX_HOME")] {
+        for (_, shell) in marked_shells() {
+            let shell = shell.family();
+            let line = |directory, folder| {
+                agent_line::resuming(&session(provider, directory), folder, shell, None)
+            };
+            let usual = line(None, None).unwrap();
+            assert!(!usual.contains(variable), "{usual}");
+            let given = orchbee_local_runtime::line_with_variable(shell, variable, used, &usual);
+            let moved = orchbee_local_runtime::line_in_directory(shell, RETAINED, &given.unwrap());
+            assert_eq!(line(Some(used), Some(RETAINED)), moved);
+        }
+    }
+    let untellable = session(ClaudeCode, Some(r"C:\100%"));
+    assert_eq!(
+        agent_line::resuming(&untellable, None, TypedLineShell::Cmd, None),
+        None
+    );
+}
+
 #[test]
 fn evidence_that_cannot_decide_waits() {
     for (idle, _) in marked_shells() {

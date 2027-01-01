@@ -12,8 +12,8 @@
 
 use crate::file_bar::{FileBars, Heard, Hears};
 use orchbee_agent_records::{
-    Agent, Answer, Ask, Location, OpenConversation, Question, Reader, RunAnchor, RunFiles,
-    RunProbe, Seen, SessionSource, SideExchange, Titled, WrittenAnswer,
+    Agent, Answer, Ask, HeldSession, Location, OpenConversation, Question, Reader, RunAnchor,
+    RunFiles, RunProbe, Seen, SessionSource, SideExchange, Titled, WrittenAnswer,
 };
 use orchbee_files_protocol::CallId;
 use orchbee_workbench_protocol::{
@@ -109,8 +109,8 @@ pub(crate) struct RunSession {
     pub(crate) run: RunAnchor,
     /// The clock of the run's machine as they were read, in Unix milliseconds.
     pub(crate) read: u64,
-    /// The session and where it is named, or none where they name none.
-    pub(crate) session: Option<(SessionSource, String)>,
+    /// None where they name none.
+    pub(crate) session: Option<HeldSession>,
 }
 
 /// The sessions `answer` names for the runs `question` asks about; none of any other question.
@@ -148,7 +148,7 @@ fn still_held(told: (Question, Answer), question: &Question) -> Vec<RunSession> 
         .filter(|told| {
             let run = (told.run.pid, told.run.created);
             let by_itself = (told.session.as_ref())
-                .is_some_and(|(source, _)| *source != SessionSource::SessionStore);
+                .is_some_and(|held| held.source != SessionSource::SessionStore);
             by_itself || (same_runs && then.get(&run) == now.get(&run))
         })
         .collect()

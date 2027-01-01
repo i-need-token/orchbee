@@ -6,9 +6,9 @@
 //! in their Agent's run table, else the one that holds what was last sent from the run's terminal,
 //! else the one the run's command line binds, else the sole one their Agent's session store holds for
 //! the run's directory since the run was alone there. The one a run was last known in stands while
-//! nothing can be read of it. A reference carries the options the run was started with. Panel
-//! reports, process names and screen detection never grant a reference. It does not persist,
-//! deduplicate across Presentations or deliver a resume.
+//! nothing can be read of it. A reference carries the options the run was started with and the
+//! configuration directory it uses. Panel reports, process names and screen detection never grant a
+//! reference. It does not persist, deduplicate across Presentations or deliver a resume.
 
 use super::{
     conversation_ids::{self, Reported},
@@ -473,7 +473,8 @@ impl super::SessionCoordinator {
     /// before another machine told of them, while samples cannot name the run or before its first
     /// sample here settles. Otherwise the run tells it by [`select`], with the options of its
     /// command line, or where that cannot be read those it was known with, else those its report
-    /// keeps. A run that tells none although it was asked has none, unless it is
+    /// keeps, and with the configuration directory its files tell, or where those name no session
+    /// the one it was known in. A run that tells none although it was asked has none, unless it is
     /// [out of reach](Self::out_of_reach): once its machine started again, the files there name no
     /// process of before.
     fn capture_agent_session(
@@ -522,6 +523,15 @@ impl super::SessionCoordinator {
                 session.with_arguments(known.session.arguments().to_vec())
             }
             _ => carry_options(session, command_line),
+        })
+        .map(|session| {
+            // A run stays in one directory, whoever names its session.
+            let of = (entry.and_then(|entry| entry.session.as_ref()))
+                .map(|(_, filed)| filed)
+                .or_else(|| known.as_ref().map(|known| &known.session))
+                .filter(|of| of.provider() == session.provider());
+            let directory = of.and_then(RetainedAgentSession::config_directory).cloned();
+            session.in_config_directory(directory)
         });
         let Some(run) = run else {
             return told;
