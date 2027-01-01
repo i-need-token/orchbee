@@ -105,7 +105,7 @@ composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rul
 badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
 # What the footer says on its left where the key it names is one the surface names itself.
 foot = '(?:\S+ to cancel|press \S+ again to exit)'
-footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel| activated bash mode · (?P<shell_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel| activated bash mode · (?P<shell_key>\S+) to cancel|  [Pp]ress \S+ to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?:(?P<cancel_key>\S+) to cancel|press \S+ again to exit)(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
 # that opens the files waiting for the person's review where there are any. Where a hook of the

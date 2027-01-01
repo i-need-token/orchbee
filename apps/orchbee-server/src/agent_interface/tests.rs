@@ -19,9 +19,9 @@
 //! `view` ones its Agent View. The `-outside` and `-reason` ones show how agy 1.6.3 says why it asks:
 //! for a file outside the workspace, and what a hook of the person's says, in one line or in several.
 //! `several-review` shows the key agy 1.6.4 names below a question while a file waits for a review,
-//! and `survey` the survey agy 1.6.1 shows by itself. The `eligibility` ones show how agy 1.6.4 refuses
-//! each message before it asks its model, as it could not reach the service that says whether the
-//! account may use it.
+//! and `survey` the survey agy 1.6.1 shows by itself. `queued-key` shows agy 1.6.7's words for a
+//! message that waits. The `eligibility` ones show how agy 1.6.4 refuses each message before it asks
+//! its model, as it could not reach the service that says whether the account may use it.
 mod agent_view;
 mod back;
 mod control_c;
@@ -234,6 +234,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "queued-200-normal",
     "queued-80-full",
     "queued-80-normal",
+    "queued-key-160-full",
     "resume-menu-80-normal",
     "resume-typed-48-full",
     "resume-typed-80-normal",

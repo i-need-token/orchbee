@@ -414,7 +414,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
-        "queued" | "accept-edits-queued" => {
+        "queued" | "queued-key" | "accept-edits-queued" => {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
