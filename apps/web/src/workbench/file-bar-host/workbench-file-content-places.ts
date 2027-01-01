@@ -6,15 +6,18 @@ import {
 	fileTabName,
 	fileTabPath,
 	splitFileTabPath,
+	type FileOverlayPlace,
 	type FileTab,
 	type FileTabInput,
 } from '../../file-overlay';
+import { relativeFilePath } from '../../file-session';
 import { listWorkspaceAreaContexts, type WorkbenchWorkspace } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchPanelFileTitle } from '../types/workbench-panel-file';
 
 /** A Panel with the Tab and the Area of Tabs it stands in. */
 export interface PlacedPanel {
@@ -121,4 +124,23 @@ export function fileContentLabel(input: FileTabInput, intl: IntlShape): string {
 	return [...fileTabName({ input }, fileName, intl)]
 		.slice(0, WORKBENCH_MAXIMUM_LABEL_LENGTH)
 		.join('');
+}
+
+/**
+ * The title of a file content with the folder its file is in, as Copy Relative Path copies it: below
+ * the root of the files at `place`, and whole for a file outside it. What the label says around the
+ * file's name, as `Preview`, stays there. Null where the label says all there is, as for a file right
+ * in the root, and for a view of no one file.
+ */
+export function fileContentTitle(
+	{ label, path }: { readonly label: string; readonly path: string | null },
+	{ root, rules }: FileOverlayPlace,
+): WorkbenchPanelFileTitle | null {
+	if (path === null || root === null) return null;
+	const { name } = splitFileTabPath(path);
+	const folder = relativeFilePath(path, root, rules).slice(0, -name.length);
+	const at = label.lastIndexOf(name);
+	return folder === '' || at < 0
+		? null
+		: { folder: `${label.slice(0, at)}${folder}`, name: label.slice(at) };
 }

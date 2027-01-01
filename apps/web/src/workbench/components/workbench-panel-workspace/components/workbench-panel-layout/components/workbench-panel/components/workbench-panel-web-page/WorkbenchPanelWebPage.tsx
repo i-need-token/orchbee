@@ -35,7 +35,7 @@ interface WorkbenchPanelWebPageProps {
 /**
  * A Panel's web page, whose address bar is the Panel's title bar too, so that a page's Panel has one
  * bar and one `⋯` as any other: the Panel's own rows follow the page's there. As every title bar, it
- * starts with what drags the Panel, here a grip, and ends with the Panel's Close.
+ * starts with what drags the Panel, here a grip, and ends with the Panel's Close beside other Panels.
  */
 export function WorkbenchPanelWebPage({
 	autoFocus,
@@ -67,28 +67,29 @@ export function WorkbenchPanelWebPage({
 		splitTookKeys.current = false;
 		return took;
 	};
-	const close = (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						aria-label={view.messages.close}
-						className={styles['close']}
-						size='icon-xs'
-						variant='ghost'
-						onClick={() => view.requestClose(panelId, 'button')}
-					/>
-				}
-			>
-				<ProductIcon name='close' />
-			</TooltipTrigger>
-			{/* Above the bar, since what covers the page makes it a still. */}
-			<TooltipContent side='top'>
-				{view.messages.close}
-				{closeShortcut === undefined ? null : <Kbd>{closeShortcut}</Kbd>}
-			</TooltipContent>
-		</Tooltip>
-	);
+	const close =
+		view.panelCount < 2 ? null : (
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<Button
+							aria-label={view.messages.close}
+							className={styles['close']}
+							size='icon-xs'
+							variant='ghost'
+							onClick={() => view.requestClose(panelId, 'button')}
+						/>
+					}
+				>
+					<ProductIcon name='close' />
+				</TooltipTrigger>
+				{/* Above the bar, since what covers the page makes it a still. */}
+				<TooltipContent side='top'>
+					{view.messages.close}
+					{closeShortcut === undefined ? null : <Kbd>{closeShortcut}</Kbd>}
+				</TooltipContent>
+			</Tooltip>
+		);
 	return (
 		<WorkbenchPanelPage
 			autoFocus={autoFocus}

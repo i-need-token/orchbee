@@ -1,6 +1,7 @@
 import type { ActionInvocationSource, ActionResult } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import type { ProductIconName } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
@@ -24,8 +25,10 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
-/** The floating window's move into the layout, as its button and its menu run it. */
+/** A move of the whole floating window into the layout, as its button and its menu run it. */
 export interface WorkbenchFloatingDockCommand {
+	readonly icon: ProductIconName;
+	readonly id: string;
 	readonly label: string;
 	readonly run: (source: Extract<ActionInvocationSource, 'button' | 'menu'>) => void;
 }
@@ -38,11 +41,11 @@ export interface WorkbenchAreaLayout {
 	 */
 	readonly dockedMenu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/**
-	 * How the floating window's Tabs all move into the layout, back where this window floated them
-	 * from or on its right, with the words for it;
-	 * null without the Area commands.
+	 * How the floating window's Tabs all move into the layout: into the Tab row the keys last acted on,
+	 * and as an Area of their own, back where this window floated them from or on the right. A layout
+	 * that takes them into its row either way has one, and without the Area commands there is none.
 	 */
-	readonly floatingDock: (terminalContextId: string) => WorkbenchFloatingDockCommand | null;
+	readonly floatingDocks: (terminalContextId: string) => readonly WorkbenchFloatingDockCommand[];
 	/** The docked Areas the window keeps out of view, which its layout tells as it lays them out. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/**
@@ -186,18 +189,38 @@ export function useWorkbenchAreaLayout({
 	const restoreMaximized = useMemoizedFn((terminalContextId: string): void => {
 		invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, 'button');
 	});
-	const floatingDock = useMemoizedFn(
-		(terminalContextId: string): WorkbenchFloatingDockCommand | null => {
+	const floatingDocks = useMemoizedFn(
+		(terminalContextId: string): readonly WorkbenchFloatingDockCommand[] => {
 			const workspace = holderOf(terminalContextId);
-			if (!serves || workspace === undefined) return null;
-			const { place } = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
+			if (!serves || workspace === undefined) return [];
+			const { kind, place } = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
 				floatedAreas,
 				showsOneArea: showsOneArea(),
 			});
-			return {
+			const dock: WorkbenchFloatingDockCommand = {
+				icon: 'panels',
+				id: 'floating-frame-dock',
 				label: intl.formatMessage(FLOATING_DOCK_LABELS[place]),
 				run: (from) => invoke(WORKBENCH_ACTION_IDS.mergeFloatingArea, { terminalContextId }, from),
 			};
+			if (kind === 'join') return [dock];
+			return [
+				{
+					icon: 'tabs',
+					id: 'floating-frame-dock-tabs',
+					label: intl.formatMessage(workbenchMessages.floatingWindowDockTabStrip),
+					run: (from) =>
+						invoke(
+							WORKBENCH_ACTION_IDS.mergeArea,
+							{
+								targetTerminalContextId: projectWorkspaceRuntime.getCurrentDockedArea(workspace),
+								terminalContextId,
+							},
+							from,
+						),
+				},
+				dock,
+			];
 		},
 	);
 	const shownWorkspaceId = (): string | null => {
@@ -231,7 +254,7 @@ export function useWorkbenchAreaLayout({
 	return React.useMemo(
 		() => ({
 			dockedMenu,
-			floatingDock,
+			floatingDocks,
 			hiddenDockedAreas,
 			maximizeRow,
 			maximizedAreas,
@@ -242,7 +265,7 @@ export function useWorkbenchAreaLayout({
 		}),
 		[
 			dockedMenu,
-			floatingDock,
+			floatingDocks,
 			hiddenDockedAreas,
 			maximizeRow,
 			maximizedAreas,

@@ -1,0 +1,16 @@
+/* The folder takes what the name leaves, so that the name is cut only once the folder is gone. */
+.root {
+	display: flex;
+	min-width: 0;
+}
+
+.folder {
+	composes: title from '../../WorkbenchPanelHeader.module.css';
+	color: var(--ob-sys-color-text-muted);
+}
+
+.name {
+	composes: title from '../../WorkbenchPanelHeader.module.css';
+	flex: none;
+	max-width: 100%;
+}

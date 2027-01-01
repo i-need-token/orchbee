@@ -22,6 +22,7 @@ import {
 	encodeFileContentEditor,
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
+	fileContentTab,
 	fileTabFile,
 	fileTabId,
 	fileTabSide,
@@ -104,12 +105,15 @@ import {
 	buildPanelFileTabRows,
 } from './file-tab-menu-rows';
 import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
+import type { WorkbenchPanelFile, WorkbenchPanelFileTitles } from '../types/workbench-panel-file';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { useWorkbenchFileOverlayDrop } from './useWorkbenchFileOverlayDrop';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
 import { createFileTabTargets } from './file-overlay-tab-targets';
+import { useWorkbenchFilesPlace } from './useWorkbenchFilesPlace';
+import { fileContentTitle } from './workbench-file-content-places';
 import type { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
@@ -346,8 +350,12 @@ export interface WorkbenchFileOverlayView {
 	readonly ownViewRowMenu: () => readonly WorkbenchActionMenuCommand[];
 	/** The rows the menu of a Tab adds for a view this window alone holds in the shown Workspace. */
 	readonly ownViewRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
+	/** What the title bars of the shown Workspace's Panels say and offer of the files they show. */
+	readonly panelFileTitles: WorkbenchPanelFileTitles;
 	/** The rows the menu of a Tab of the shown Workspace adds for the file its one Panel shows. */
-	readonly panelTabRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
+	readonly panelTabRows: (
+		content: WorkbenchPanelFile['content'],
+	) => readonly WorkbenchActionMenuCommand[];
 	/** The Panels that show file contents, as they tell of themselves, with where their views rest. */
 	readonly panelFiles: WorkbenchPanelFiles;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
@@ -845,13 +853,28 @@ export function useWorkbenchFileOverlay({
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabMenuEntries(menuOptions(tabId, workspaceId)),
 	);
-	const panelTabRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] => {
-		if (workspaceId === null) return [];
-		const file = [...fileContents.placesOf(workspaceId)].find(([, place]) => place.tabId === tabId);
-		return file === undefined
-			? []
-			: buildPanelFileTabRows({ ...menuOptions(file[0], workspaceId), others: [] });
-	});
+	// By the content and not by its place, since two Panels may show one file.
+	const panelTabRows = useMemoizedFn(
+		(content: WorkbenchPanelFile['content']): readonly WorkbenchActionMenuCommand[] => {
+			if (workspaceId === null) return [];
+			const file = fileContentTab(content, machineOf(workspaceId));
+			return file === null
+				? []
+				: buildPanelFileTabRows({ ...menuOptions(file.id, workspaceId), others: [] });
+		},
+	);
+	const filesPlace = useWorkbenchFilesPlace(holdsFiles ? sessions : null, workspaceId);
+	const filesMachine = workspaceId === null ? null : machineOf(workspaceId);
+	const panelFileTitles = React.useMemo<WorkbenchPanelFileTitles>(
+		() => ({
+			rows: panelTabRows,
+			titleOf: (content) =>
+				filesPlace === null || content.machine !== filesMachine
+					? null
+					: fileContentTitle(content, filesPlace),
+		}),
+		[filesMachine, filesPlace, panelTabRows],
+	);
 	/**
 	 * The row that moves a view of this window's own between the row of a docked Area and the floating
 	 * window, so that either move has its way back: one a docked row holds goes into the window, and a
@@ -1323,6 +1346,7 @@ export function useWorkbenchFileOverlay({
 		ownViewRowMenu,
 		ownViewRows,
 		panelFiles: fileContents.panelFiles,
+		panelFileTitles,
 		panelTabRows,
 		peekWorkspace: registry.peek,
 		previewTab,

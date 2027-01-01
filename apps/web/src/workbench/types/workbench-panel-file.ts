@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import type { WorkbenchActionMenuCommand } from './workbench-action-menu';
+
 /** A Panel that shows a file content, with its body, which the content's view fills. */
 export interface WorkbenchPanelFile {
 	readonly body: HTMLElement;
@@ -38,4 +40,20 @@ export interface WorkbenchPanelFileViews {
 	 * runs. A Panel that `waits`, as its Tab is not in sight yet, has the view only while no other does.
 	 */
 	readonly stand: (contentId: string, body: HTMLElement, waits: boolean) => () => void;
+}
+
+/** A file's title in two parts, of which the folder gives way first where the room runs out. */
+export interface WorkbenchPanelFileTitle {
+	readonly folder: string;
+	readonly name: string;
+}
+
+type WorkbenchTitledFile = WorkbenchPanelFile['content'] & { readonly path: string | null };
+
+/** What the title bar of a Panel says and offers of the file the Panel shows. */
+export interface WorkbenchPanelFileTitles {
+	/** The rows that the menu of the file's own Tab has of it, read as a menu opens. */
+	readonly rows: (content: WorkbenchTitledFile) => readonly WorkbenchActionMenuCommand[];
+	/** The file's title with the folder it is in; null where its label says all there is. */
+	readonly titleOf: (content: WorkbenchTitledFile) => WorkbenchPanelFileTitle | null;
 }

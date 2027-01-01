@@ -19,6 +19,7 @@ import { AgentProviderIcon } from '../../../../../../../../../agent-provider-ico
 import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchFileContentIcon } from '../../../../../../../workbench-file-content-icon/WorkbenchFileContentIcon';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkbenchActionMenuCommand } from '../../../../../../../../types/workbench-action-menu';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import type { PanelContent } from '../../../../../../model/panel-layout-types';
@@ -32,6 +33,7 @@ import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
 import { ConversationBusyIcon } from '../conversation-busy-icon/ConversationBusyIcon';
 import { ConversationWayButton } from './components/conversation-way-button/ConversationWayButton';
+import { PanelFileTitle } from './components/panel-file-title/PanelFileTitle';
 import { useNarrowerThan } from './hooks/useNarrowerThan';
 import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';
 import { conversationMenuEntries } from './utils/conversationMenuEntries';
@@ -53,6 +55,8 @@ const COMPACT_SWITCH_PX = 320;
  * name, so the machine's mark folds to its `@`.
  */
 const TIGHT_TITLE_PX = 144;
+
+const NO_ROWS: readonly WorkbenchActionMenuCommand[] = [];
 
 interface WorkbenchPanelHeaderProps {
 	/**
@@ -171,10 +175,13 @@ export function WorkbenchPanelHeader({
 	const menuButton = React.useRef<HTMLButtonElement>(null);
 	const listAfterMenu = React.useRef(false);
 	const menuView = usePanelMenuView(panel.id, view);
+	// The rows of the shown file are read as a menu opens: what they offer changes without this header.
+	const [fileRows, setFileRows] = React.useState(NO_ROWS);
 	const menuOpens = (open: boolean): void => {
 		if (!open) return;
 		listAfterMenu.current = false;
 		if (shown.kind === 'terminal') menuView.menuOpens();
+		setFileRows((shown.kind === 'file' ? view.fileTitles?.rows(shown) : undefined) ?? NO_ROWS);
 	};
 	const menuClosed = (open: boolean): void => {
 		if (open || !listAfterMenu.current) return;
@@ -218,6 +225,7 @@ export function WorkbenchPanelHeader({
 	const panelMenuEntries = buildWorkbenchPanelMenuEntries({
 		agentStartPresentationId: findPresentationId,
 		close: { run: (source) => view.requestClose(panel.id, source), shortcut: closeShortcut },
+		fileRows,
 		find: terminalFind.entry,
 		panelId: panel.id,
 		rename: true,
@@ -303,6 +311,26 @@ export function WorkbenchPanelHeader({
 		machineMark = <WorkbenchMachineMarkText besideGlyph mark={machine} />;
 	}
 
+	const fileTitle = shown.kind === 'file' ? (view.fileTitles?.titleOf(shown) ?? null) : null;
+	let titleText: React.ReactNode;
+	if (trail !== null) {
+		titleText = (
+			<div className={styles['trail']} data-slot='workbench-panel-header-title'>
+				{trail}
+			</div>
+		);
+	} else if (fileTitle === null) {
+		titleText = (
+			<div
+				className={styles['title']}
+				data-slot='workbench-panel-header-title'
+				dir={titleDirection}
+			>
+				{title}
+			</div>
+		);
+	} else titleText = <PanelFileTitle folder={fileTitle.folder} name={fileTitle.name} />;
+
 	const header = (
 		<header
 			className={styles['root']}
@@ -333,19 +361,7 @@ export function WorkbenchPanelHeader({
 		>
 			<div ref={titleRef} className={styles['titleGroup']}>
 				{glyph}
-				{trail === null ? (
-					<div
-						className={styles['title']}
-						data-slot='workbench-panel-header-title'
-						dir={titleDirection}
-					>
-						{title}
-					</div>
-				) : (
-					<div className={styles['trail']} data-slot='workbench-panel-header-title'>
-						{trail}
-					</div>
-				)}
+				{titleText}
 				{machineMark}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
@@ -401,25 +417,28 @@ export function WorkbenchPanelHeader({
 					</DropdownMenu>
 					<TooltipContent side='bottom'>{view.messages.more}</TooltipContent>
 				</Tooltip>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								aria-label={view.messages.close}
-								className={styles['mutedAction']}
-								onClick={() => view.requestClose(panel.id, 'button')}
-								size='icon-xs'
-								variant='ghost'
-							/>
-						}
-					>
-						<ProductIcon name='close' />
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>
-						{view.messages.close}
-						{closeShortcut === undefined ? null : <Kbd>{closeShortcut}</Kbd>}
-					</TooltipContent>
-				</Tooltip>
+				{/* A lone Panel's would repeat its Tab's, which stands above it and closes the same. */}
+				{view.panelCount < 2 ? null : (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Button
+									aria-label={view.messages.close}
+									className={styles['mutedAction']}
+									onClick={() => view.requestClose(panel.id, 'button')}
+									size='icon-xs'
+									variant='ghost'
+								/>
+							}
+						>
+							<ProductIcon name='close' />
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>
+							{view.messages.close}
+							{closeShortcut === undefined ? null : <Kbd>{closeShortcut}</Kbd>}
+						</TooltipContent>
+					</Tooltip>
+				)}
 			</div>
 		</header>
 	);

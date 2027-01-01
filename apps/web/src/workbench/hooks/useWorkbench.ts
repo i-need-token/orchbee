@@ -1294,34 +1294,29 @@ export function useWorkbench({
 		);
 	});
 	const floatingAreaMenu = useMemoizedFn(
-		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
-			const dock = areaLayout.floatingDock(terminalContextId);
-			return [
-				...(dock === null
-					? []
-					: [
-							{
-								icon: 'panels',
-								id: 'dock-floating-window',
-								kind: 'command',
-								label: dock.label,
-								onSelect: () => dock.run('menu'),
-							} as const,
-						]),
-				{
-					icon: 'add',
-					id: 'new-floating-terminal',
+		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => [
+			...areaLayout.floatingDocks(terminalContextId).map(
+				({ icon, id, label, run }): WorkbenchActionMenuEntry => ({
+					icon,
+					id,
 					kind: 'command',
-					label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
-					onSelect: () =>
-						actions.invoke(
-							WORKBENCH_ACTION_IDS.createTerminal,
-							{ groupId: null, terminalContextId },
-							'menu',
-						),
-				},
-			];
-		},
+					label,
+					onSelect: () => run('menu'),
+				}),
+			),
+			{
+				icon: 'add',
+				id: 'new-floating-terminal',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
+				onSelect: () =>
+					actions.invoke(
+						WORKBENCH_ACTION_IDS.createTerminal,
+						{ groupId: null, terminalContextId },
+						'menu',
+					),
+			},
+		],
 	);
 	const [contentMoveMenu] = React.useState(
 		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),

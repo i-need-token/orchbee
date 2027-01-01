@@ -760,10 +760,10 @@ export function Workbench({
 			view.floatingAreas.closeArea(floatingContext.terminalContextId);
 		}
 	});
-	const floatingDock =
+	const floatingDocks =
 		floatingContext === null
-			? null
-			: view.areaLayout.floatingDock(floatingContext.terminalContextId);
+			? []
+			: view.areaLayout.floatingDocks(floatingContext.terminalContextId);
 	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
 	useWorkbenchWindowView({
 		fileBarShown,
@@ -1261,7 +1261,7 @@ export function Workbench({
 					page === null || webPageProfiles === undefined
 						? undefined
 						: webPageProfileChoice(page, webPageProfiles);
-				const fileRows = content?.kind === 'file' ? (fileTabRows?.(tabId) ?? []) : [];
+				const fileRows = content?.kind === 'file' ? (fileTabRows?.(content) ?? []) : [];
 				const contentRows: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
 					page === null
 						? fileRows
@@ -1872,6 +1872,7 @@ export function Workbench({
 			childTerminalDrawerStart={view.childTerminalDrawerStart}
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}
+			fileTitles={fileOverlay?.panelFileTitles}
 			fileViews={fileBarView?.fileOverlay.panelFiles}
 			focusFileContent={view.focusFileContent}
 			webPageMenu={webPageMenu}
@@ -2406,7 +2407,7 @@ export function Workbench({
 				agentStatuses={agentPresentation.presentationAgentStatuses}
 				close={closeFloatingWindow}
 				context={floatingContext}
-				dock={floatingDock}
+				docks={floatingDocks}
 				floatDrop={contentFloat}
 				focusArea={view.requestTerminalFocus}
 				focusOwnViews={focusOwnViews}

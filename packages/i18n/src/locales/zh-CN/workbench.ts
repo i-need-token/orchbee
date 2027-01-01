@@ -738,6 +738,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.floating.moveOut': '移出浮窗',
 	'workbench.floating.dock.back': '停靠回原位',
 	'workbench.floating.dock.right': '停靠到右侧',
+	'workbench.floating.dock.tabStrip': '停靠到标签栏',
 	'workbench.floating.dock.layout': '停靠浮窗',
 	'workbench.floating.newTerminal': '在浮窗中新建终端',
 	'workbench.workspaces.agents.actions.foldSubAgents': '隐藏“{agent}”的 {count} 个子 Agent',

@@ -3130,6 +3130,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			"The same button and row for a window whose Tabs have no such place: they are docked as an Area of their own on the layout's right, beside what the person works in.",
 	},
+	floatingWindowDockTabStrip: {
+		id: 'workbench.floating.dock.tabStrip',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.tabStrip'],
+		description:
+			'Another button and row beside that one: all Tabs of the floating window are docked among the Tabs of the layout, in the row the person last worked in.',
+	},
 	floatingWindowDockLayout: {
 		id: 'workbench.floating.dock.layout',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.layout'],

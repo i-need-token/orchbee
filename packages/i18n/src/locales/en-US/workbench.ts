@@ -789,6 +789,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.floating.moveOut': 'Move Out of Floating Window',
 	'workbench.floating.dock.back': 'Dock Back in Place',
 	'workbench.floating.dock.right': 'Dock to the Right',
+	'workbench.floating.dock.tabStrip': 'Dock to the Tab Strip',
 	'workbench.floating.dock.layout': 'Dock Floating Window',
 	'workbench.floating.newTerminal': 'New terminal in floating window',
 	'workbench.workspaces.agents.actions.foldSubAgents':

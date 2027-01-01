@@ -46,8 +46,8 @@ interface WorkbenchFloatingWindowProps {
 	readonly close: () => void;
 	/** The window's Area of Tabs; null while it holds only this Client's own views. */
 	readonly context: WorkbenchTerminalContext | null;
-	/** Moves the window's Area into the layout; null where the authority moves none. */
-	readonly dock: WorkbenchFloatingDockCommand | null;
+	/** The ways the window's Area goes into the layout; empty where the authority moves none. */
+	readonly docks: readonly WorkbenchFloatingDockCommand[];
 	/** Gives the keys to what the window's Area shows. */
 	readonly focusArea: () => void;
 	/** Gives the keys to the own view the window shows. */
@@ -145,7 +145,7 @@ export function WorkbenchFloatingWindow({
 	agentStatuses,
 	close,
 	context,
-	dock,
+	docks,
 	focusArea,
 	focusOwnViews,
 	floatDrop,
@@ -214,7 +214,8 @@ export function WorkbenchFloatingWindow({
 	useFloatingWindowPicture({ active: pip, body, lastLine, shows: shownPanel, stage });
 	const [titleActions, setTitleActions] = React.useState<HTMLDivElement | null>(null);
 	const [row, setRow] = React.useState<HTMLDivElement | null>(null);
-	const share = useTabRowShare(row, count, String(dock !== null && areaInFront));
+	const shownDocks = areaInFront ? docks : [];
+	const share = useTabRowShare(row, count, String(shownDocks.length));
 	const titleActionsMost = share.titleActions;
 	const [ownContent, setOwnContent] = React.useState<HTMLDivElement | null>(null);
 	// What the own views show, between their breadcrumbs and their info row, which stay where they are.
@@ -356,11 +357,7 @@ export function WorkbenchFloatingWindow({
 						close={frameClose}
 						contentActions={setTitleActions}
 						onShrink={shrink}
-						dock={
-							areaInFront && dock !== null
-								? { label: dock.label, run: () => dock.run('button') }
-								: undefined
-						}
+						docks={shownDocks}
 						full={mode.tier === 'full'}
 						onToggleFull={toggleFullSize}
 						toggleFullShortcut={toggleFull}
