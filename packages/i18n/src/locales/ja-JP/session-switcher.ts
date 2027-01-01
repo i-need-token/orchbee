@@ -31,7 +31,6 @@ export const jaJPSessionSwitcherMessages = {
 	'session.switcher.new.label': '表示名（省略可能）',
 	'session.switcher.new.labelHelp': 'スイッチャーに表示されます。どの言語でもかまいません。',
 	'session.switcher.new.name': '名前',
-	'session.switcher.new.name.characters': '英字、数字、.、_、-のみを使用してください。',
 	'session.switcher.new.name.dot': '先頭と末尾にはドット（.）を使用できません。',
 	'session.switcher.new.name.required': '名前を入力してください。',
 	'session.switcher.new.name.reserved':

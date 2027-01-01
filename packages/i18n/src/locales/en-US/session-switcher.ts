@@ -21,6 +21,7 @@ export const enUSSessionSwitcherMessages = {
 		'{terminals, plural, one {{machine}: # terminal, can’t be reached} other {{machine}: # terminals, can’t be reached}}',
 	'session.switcher.moreActions': 'More actions',
 	'session.switcher.new': 'New Session…',
+	'session.switcher.new.addLabel': 'Add a display name',
 	'session.switcher.new.copyHelp':
 		'Copies its settings and saved machines, not its Projects, Workspaces or terminals.',
 	'session.switcher.new.copyOf': 'Copy of “{session}”',
@@ -29,7 +30,8 @@ export const enUSSessionSwitcherMessages = {
 	'session.switcher.new.label': 'Display name (optional)',
 	'session.switcher.new.labelHelp': 'The switcher shows it, in any language.',
 	'session.switcher.new.name': 'Name',
-	'session.switcher.new.name.characters': 'Use only letters, digits, ., _ and -.',
+	'session.switcher.new.name.characters':
+		'Use only letters, digits, ., _ and -. A display name can hold any text.',
 	'session.switcher.new.name.dot': 'It can’t start or end with a dot.',
 	'session.switcher.new.name.required': 'Enter a name.',
 	'session.switcher.new.name.reserved': '{name} is reserved on Windows; choose another.',

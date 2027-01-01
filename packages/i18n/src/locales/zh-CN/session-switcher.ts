@@ -21,6 +21,7 @@ export const zhCNSessionSwitcherMessages = {
 	'session.switcher.machineUnreachable': '{machine}：{terminals} 个终端，连不上',
 	'session.switcher.moreActions': '更多操作',
 	'session.switcher.new': '新建会话…',
+	'session.switcher.new.addLabel': '添加显示名称',
 	'session.switcher.new.copyHelp': '复制它的设置和已保存的机器，不复制项目、工作区和终端。',
 	'session.switcher.new.copyOf': '复制「{session}」',
 	'session.switcher.new.defaults': '默认设置',
@@ -28,7 +29,8 @@ export const zhCNSessionSwitcherMessages = {
 	'session.switcher.new.label': '显示名称（可选）',
 	'session.switcher.new.labelHelp': '切换器里显示它，可以用中文。',
 	'session.switcher.new.name': '名称',
-	'session.switcher.new.name.characters': '只能使用英文字母、数字、.、_ 和 -。',
+	'session.switcher.new.name.characters':
+		'只能使用英文字母、数字、.、_ 和 -。中文请写在显示名称里。',
 	'session.switcher.new.name.dot': '不能以 . 开头或结尾。',
 	'session.switcher.new.name.required': '请输入名称。',
 	'session.switcher.new.name.reserved': '{name} 是 Windows 的保留名，请换一个。',

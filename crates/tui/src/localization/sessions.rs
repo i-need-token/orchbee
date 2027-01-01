@@ -134,6 +134,14 @@ impl Locale {
         }
     }
 
+    /// The New Session form's button that shows the display name's field.
+    pub(crate) const fn sessions_add_label(self) -> &'static str {
+        match self {
+            Self::EnUs => "Add a Display Name",
+            Self::ZhCn => "添加显示名称",
+        }
+    }
+
     pub(crate) const fn sessions_label_help(self) -> &'static str {
         match self {
             Self::EnUs => "The switcher shows it, in any language.",
@@ -187,8 +195,8 @@ impl Locale {
 
     pub(crate) const fn sessions_name_characters(self) -> &'static str {
         match self {
-            Self::EnUs => "Use only letters, digits, ., _ and -.",
-            Self::ZhCn => "只能使用英文字母、数字、.、_ 和 -。",
+            Self::EnUs => "Use only letters, digits, ., _ and -. A display name can hold any text.",
+            Self::ZhCn => "只能使用英文字母、数字、.、_ 和 -。中文请写在显示名称里。",
         }
     }
 

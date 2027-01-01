@@ -33,7 +33,6 @@ export const ptBRSessionSwitcherMessages = {
 	'session.switcher.new.labelHelp':
 		'O seletor mostra esse nome, que pode estar em qualquer idioma.',
 	'session.switcher.new.name': 'Nome',
-	'session.switcher.new.name.characters': 'Use apenas letras, dígitos, ., _ e -.',
 	'session.switcher.new.name.dot': 'Não pode começar nem terminar com ponto.',
 	'session.switcher.new.name.required': 'Digite um nome.',
 	'session.switcher.new.name.reserved': '{name} é reservado no Windows; escolha outro.',

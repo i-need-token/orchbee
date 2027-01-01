@@ -1,11 +1,13 @@
 import { sessionSwitcherMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import {
+	Button,
 	Dialog,
 	DialogContent,
 	Field,
 	FieldDescription,
 	FieldLabel,
 	Input,
+	ProductIcon,
 	Select,
 	SelectContent,
 	SelectItem,
@@ -64,8 +66,8 @@ function nameProblemMessage(intl: IntlShape, problem: SessionNameProblem): strin
 }
 
 /**
- * New Session: its name, an optional display name and what it starts from. A field says why it is
- * refused once it is left or the form is submitted, and Create focuses the
+ * New Session: its name and what it starts from, and a display name for a person who adds one. A
+ * field says why it is refused once it is left or the form is submitted, and Create focuses the
  * first refused field. The form stays while the Client creates the Session, and keeps what was typed
  * when it refuses.
  */
@@ -86,6 +88,7 @@ export function SessionNewDialog({
 	const labelInput = useRef<HTMLInputElement>(null);
 	const [name, setName] = useState('');
 	const [label, setLabel] = useState('');
+	const [labelShown, setLabelShown] = useState(false);
 	const [source, setSource] = useState(DEFAULTS);
 	const [validated, setValidated] = useState<ReadonlySet<FieldName>>(new Set());
 	const [creating, setCreating] = useState(false);
@@ -102,6 +105,7 @@ export function SessionNewDialog({
 	const copy = source === DEFAULTS ? null : source;
 
 	const field = ({
+		autoFocus,
 		code,
 		help,
 		id,
@@ -112,6 +116,7 @@ export function SessionNewDialog({
 		value,
 		which,
 	}: {
+		readonly autoFocus?: boolean;
 		readonly code: boolean;
 		readonly help: string;
 		readonly id: string;
@@ -135,6 +140,7 @@ export function SessionNewDialog({
 					autoCapitalize='off'
 					autoComplete='off'
 					autoCorrect='off'
+					autoFocus={autoFocus}
 					data-code-like={code || undefined}
 					id={id}
 					ref={input}
@@ -217,17 +223,37 @@ export function SessionNewDialog({
 						value: name,
 						which: 'name',
 					})}
-					{field({
-						code: false,
-						help: intl.formatMessage(sessionSwitcherMessages.newLabelHelp),
-						id: labelId,
-						input: labelInput,
-						labelText: intl.formatMessage(sessionSwitcherMessages.newLabel),
-						problem: labelProblem ? intl.formatMessage(sessionSwitcherMessages.labelTooLong) : null,
-						setValue: setLabel,
-						value: label,
-						which: 'label',
-					})}
+					{labelShown ? (
+						field({
+							// It takes the place of the button that was pressed, and the keyboard with it.
+							autoFocus: true,
+							code: false,
+							help: intl.formatMessage(sessionSwitcherMessages.newLabelHelp),
+							id: labelId,
+							input: labelInput,
+							labelText: intl.formatMessage(sessionSwitcherMessages.newLabel),
+							problem: labelProblem
+								? intl.formatMessage(sessionSwitcherMessages.labelTooLong)
+								: null,
+							setValue: setLabel,
+							value: label,
+							which: 'label',
+						})
+					) : (
+						<Button
+							className={styles['add']}
+							disabled={creating}
+							size='xs'
+							type='button'
+							variant='ghost'
+							onClick={() => setLabelShown(true)}
+							// Leaving Name can show its problem, which would move this from under the press.
+							onMouseDown={(event) => event.preventDefault()}
+						>
+							<ProductIcon name='add' />
+							{intl.formatMessage(sessionSwitcherMessages.newAddLabel)}
+						</Button>
+					)}
 					<Field>
 						<FieldLabel htmlFor={sourceId}>
 							{intl.formatMessage(sessionSwitcherMessages.newFrom)}
