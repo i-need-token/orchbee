@@ -4,6 +4,7 @@
 //! from the Session's closed conversation id table.
 use super::{prompt_line::run_token, prompt_readiness::MarkedShell};
 use crate::session_coordinator::{qoder_program, resume_arguments};
+use orchbee_local_runtime::TypedLineShell;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 
 /// The program of `provider`'s Agent that holds `conversation`, or that starts a new one. Each
@@ -52,12 +53,6 @@ fn agent_program(provider: AgentResumeProvider, conversation: Option<&str>) -> &
     }
 }
 
-/// Whether `shell` strips a run prefix and runs the line with its token: managed PowerShell, zsh,
-/// bash and fish do; cmd takes the line bare.
-pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
-    shell.family().takes_run_mark()
-}
-
 /// The line that resumes `session`, with the argument tokens of [`resume_arguments`], which shares
 /// one closed table with the reader of a running Agent's command line. A shell that stands
 /// elsewhere goes to `directory` first; where it cannot be told to, the Agent starts where it
@@ -65,17 +60,16 @@ pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
 pub(super) fn resuming(
     session: &RetainedAgentSession,
     directory: Option<&str>,
-    shell: MarkedShell,
+    shell: TypedLineShell,
     token: Option<&str>,
 ) -> Option<String> {
     let program = agent_program(session.provider(), Some(session.session_id()));
     let words = words(program, &resume_arguments(session), shell)?;
-    let there = directory.and_then(|directory| {
-        orchbee_local_runtime::line_in_directory(shell.family(), directory, &words)
-    });
+    let there = directory
+        .and_then(|directory| orchbee_local_runtime::line_in_directory(shell, directory, &words));
     Some(orchbee_local_runtime::run_marked_line(
         there.as_deref().unwrap_or(&words),
-        shell.family(),
+        shell,
         token,
     ))
 }
@@ -95,30 +89,20 @@ pub(super) fn reopening(
         }
         None => options,
     };
-    let token = if takes_run_prefix(shell) {
+    let token = if shell.family().takes_run_mark() {
         Some(run_token()?)
     } else {
         None
     };
-    let program = agent_program(provider, conversation);
-    line(program, &arguments, shell, token.as_deref())
-}
-
-/// [The words](words) as typed into the shell. `token` is the run prefix's token and is given
-/// exactly when the shell [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> `
-/// comment, or zsh's, bash's and fish's `: orchbee-run:<token>; ` no-op, which the managed shells
-/// strip: the run mark every typed line shares.
-fn line(
-    program: &'static str,
-    arguments: &[String],
-    shell: MarkedShell,
-    token: Option<&str>,
-) -> Option<String> {
-    let words = words(program, arguments, shell)?;
+    let words = words(
+        agent_program(provider, conversation),
+        &arguments,
+        shell.family(),
+    )?;
     Some(orchbee_local_runtime::run_marked_line(
         &words,
         shell.family(),
-        token,
+        token.as_deref(),
     ))
 }
 
@@ -127,21 +111,21 @@ fn line(
 /// single-quotes every argument token, so each reaches the program verbatim and none is read as a
 /// parameter. cmd takes the tokens bare. zsh, bash and fish take the words as an Agent start types
 /// them, through the shared POSIX quoting, so the person's own alias or function of the program's
-/// name runs, as for a line they typed; every token is a plain word there. Nothing when a word
-/// cannot be typed.
-fn words(program: &'static str, arguments: &[String], shell: MarkedShell) -> Option<String> {
+/// name runs, as for a line they typed; every token is a plain word there, and to any other shell
+/// too. Nothing when a word cannot be typed.
+fn words(program: &'static str, arguments: &[String], shell: TypedLineShell) -> Option<String> {
     Some(match shell {
-        MarkedShell::ManagedPowerShell => {
+        TypedLineShell::Powershell => {
             let mut words = vec![orchbee_local_runtime::windows_powershell_agent(program)];
             words.extend(arguments.iter().map(|argument| format!("'{argument}'")));
             words.join(" ")
         }
-        MarkedShell::Cmd => {
+        TypedLineShell::Cmd => {
             let mut words = vec![program];
             words.extend(arguments.iter().map(String::as_str));
             words.join(" ")
         }
-        MarkedShell::ManagedZsh | MarkedShell::ManagedBash | MarkedShell::ManagedFish => {
+        TypedLineShell::Posix | TypedLineShell::Plain => {
             orchbee_local_runtime::posix_command_line(program, arguments)?
         }
     })

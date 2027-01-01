@@ -11,31 +11,43 @@ fn shells() -> Vec<(
     &'static str,
 )> {
     if cfg!(windows) {
-        vec![
+        let git_bash = r"C:\Program Files\Git\bin\bash.exe";
+        let mut shells = vec![
             (
                 TypedLineShell::Powershell,
                 "powershell.exe",
-                &["-NoProfile", "-Command"],
+                &["-NoProfile", "-Command"][..],
                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Location).ProviderPath",
             ),
             (TypedLineShell::Cmd, "cmd.exe", &["/d", "/u", "/c"], "cd"),
-        ]
+        ];
+        if std::path::Path::new(git_bash).is_file() {
+            shells.push((
+                TypedLineShell::Plain,
+                git_bash,
+                &["-c"],
+                "cygpath -w \"$PWD\"",
+            ));
+        }
+        shells
     } else {
         [
-            "/bin/bash",
-            "/bin/zsh",
-            "/usr/bin/fish",
-            "/opt/homebrew/bin/fish",
+            (TypedLineShell::Posix, "/bin/bash"),
+            (TypedLineShell::Posix, "/bin/zsh"),
+            (TypedLineShell::Posix, "/usr/bin/fish"),
+            (TypedLineShell::Posix, "/opt/homebrew/bin/fish"),
+            (TypedLineShell::Plain, "/bin/sh"),
         ]
         .into_iter()
-        .filter(|shell| std::path::Path::new(shell).is_file())
-        .map(|shell| (TypedLineShell::Posix, shell, &["-c"][..], "pwd"))
+        .filter(|(_, shell)| std::path::Path::new(shell).is_file())
+        .map(|(family, shell)| (family, shell, &["-c"][..], "pwd"))
         .collect()
     }
 }
 
 /// A folder's name can hold whatever its system allows: the shell reaches that folder, and the
-/// line runs there, or not at all where the folder is gone.
+/// line runs there, or not at all where the folder is gone. The words that any other shell reads
+/// have neither a name with a quote nor the last of these.
 #[test]
 fn a_line_runs_in_the_folder_it_names_or_not_at_all() {
     let root = std::env::temp_dir().join(format!("orchbee-typed-folder-{}", std::process::id()));
@@ -50,13 +62,19 @@ fn a_line_runs_in_the_folder_it_names_or_not_at_all() {
         let folder = fs::canonicalize(&folder).unwrap();
         let folder = folder.to_str().unwrap().trim_start_matches(r"\\?\");
         for (family, shell, before, print) in shells() {
-            let line = line_in_directory(family, folder, print).unwrap();
+            let Some(line) = line_in_directory(family, folder, print) else {
+                assert!(family == TypedLineShell::Plain && folder.contains('\''));
+                continue;
+            };
             let stood = printed(family, shell, before, &line);
             assert_eq!(stood.trim(), folder, "{shell}: {line}");
         }
     }
     let gone = root.join("gone");
     for (family, shell, before, _) in shells() {
+        if family == TypedLineShell::Plain {
+            continue;
+        }
         let line = line_in_directory(family, gone.to_str().unwrap(), "echo ran").unwrap();
         let printed = printed(family, shell, before, &line);
         assert_eq!(printed.trim(), "", "{shell}: {line}");

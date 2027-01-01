@@ -1,5 +1,6 @@
 //! The delivery rule's decisions: a gated resume is tried in a shell the Host launched with prompt
-//! marks, at its prompt or silent, whatever else runs beside it, and never in a foreign or too-old
+//! marks, at its prompt or silent, whatever else runs beside it, in any other shell while nothing
+//! else holds the terminal, and never in a foreign or too-old
 //! terminal; the line each shell receives, which goes to the retained directory first where the
 //! shell stands elsewhere; and the handover of a retried reference to the driver at any point of
 //! its run. Timing, ordering, the Host's gate and wiring are witnessed end to end by
@@ -11,9 +12,10 @@ use super::{
     signals::{Next, Offer, Signals},
 };
 use crate::local_terminal_service::{
-    prompt_readiness::{MarkedShell, ResumeFacts},
+    prompt_readiness::{MarkedShell, ResumeFacts, WaitingCursor},
     tab_close::evidence::ShellReport,
 };
+use orchbee_local_runtime::TypedLineShell;
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_terminal_protocol::{
     AttachmentId, TerminalId, TerminalLaunchKind, TerminalProcess, TerminalProcessConsole,
@@ -225,12 +227,15 @@ fn a_program_that_stays_beside_the_shell_never_costs_the_agent() {
 #[test]
 fn a_foreign_or_too_old_terminal_never_receives_the_resume() {
     let at_prompt = Some(ShellReport::AtPrompt);
-    // Only a shell the Host launched with prompt marks can have its prompt confirmed: its own
-    // launch record decides, whatever the root's command line says.
+    let ssh = row(
+        1,
+        Some("C:\\Windows\\System32\\OpenSSH\\ssh.exe"),
+        "ssh host",
+    );
     assert_eq!(
         decide(&facts(
             at_prompt,
-            Some(launched(Some(TerminalLaunchKind::Other), cmd(), vec![])),
+            Some(launched(Some(TerminalLaunchKind::Other), ssh, vec![])),
             Some(RETAINED)
         )),
         Readiness::Skip(Reason::UnsupportedShell)
@@ -244,6 +249,75 @@ fn a_foreign_or_too_old_terminal_never_receives_the_resume() {
         )),
         Readiness::Skip(Reason::TerminalTooOld)
     );
+}
+
+#[test]
+fn a_shell_without_marks_stands_at_its_prompt_while_only_shells_hold_the_terminal() {
+    const GIT: &str = "C:\\Program Files\\Git";
+    let prompt = Some(WaitingCursor(1));
+    let decide = |root, others, waits| {
+        let sample = launched(Some(TerminalLaunchKind::Other), root, others);
+        decide(&ResumeFacts {
+            waits,
+            ..facts(Some(ShellReport::Silent), Some(sample), Some(RETAINED))
+        })
+    };
+    let stands = |shell| Readiness::Stands {
+        shell,
+        waits: WaitingCursor(1),
+    };
+    // Git's launcher, and the bash it started.
+    let launcher = || row(1, Some(&format!("{GIT}\\bin\\bash.exe")), "bash --login -i");
+    let bash = || {
+        row(
+            3,
+            Some(&format!("{GIT}\\usr\\bin\\bash.exe")),
+            "bash --login -i",
+        )
+    };
+    let beside = |mut program: TerminalProcess, console| {
+        (program.pid, program.console) = (4, console);
+        vec![conhost(2), bash(), program]
+    };
+    let agent = || row(4, Some(&format!("{GIT}\\usr\\bin\\ssh-add.exe")), "ssh-add");
+    for (others, waits, decision) in [
+        (
+            vec![conhost(2), bash()],
+            prompt,
+            stands(TypedLineShell::Plain),
+        ),
+        // Its startup has shown nothing yet.
+        (vec![conhost(2), bash()], None, Readiness::Works),
+        // A program of its startup asks for something.
+        (
+            beside(agent(), TerminalProcessConsole::Attached),
+            prompt,
+            Readiness::Works,
+        ),
+        // One that left the terminal stays beside the shell for good.
+        (
+            beside(agent(), TerminalProcessConsole::None),
+            prompt,
+            stands(TypedLineShell::Plain),
+        ),
+    ] {
+        assert_eq!(decide(launcher(), others, waits), decision);
+    }
+    // The innermost shell reads the line, whatever its parents are.
+    let mut inner = managed_powershell();
+    (inner.pid, inner.parent_pid) = (3, Some(1));
+    let outer = row(1, Some(CMD), &format!("{} /K pwsh", quoted(CMD)));
+    assert_eq!(
+        decide(outer, vec![conhost(2), inner], prompt),
+        stands(TypedLineShell::Powershell)
+    );
+    // A shell written in Python.
+    let xonsh = row(
+        1,
+        Some("/usr/bin/python3.13"),
+        "/usr/bin/python3.13 /usr/bin/xonsh",
+    );
+    assert_eq!(decide(xonsh, vec![], prompt), stands(TypedLineShell::Plain));
 }
 
 #[test]
@@ -262,14 +336,13 @@ fn a_resume_starts_in_the_retained_directory_wherever_the_shell_stands() {
     }
     let session = &sessions()[0];
     for (_, shell) in marked_shells() {
-        let token = agent_line::takes_run_prefix(shell).then_some(TOKEN);
+        let shell = shell.family();
+        let token = shell.takes_run_mark().then_some(TOKEN);
         let there = agent_line::resuming(session, None, shell, token).unwrap();
-        let marked =
-            |line: &str| orchbee_local_runtime::run_marked_line(line, shell.family(), token);
+        let marked = |line: &str| orchbee_local_runtime::run_marked_line(line, shell, token);
         // The same words after the change of folder, all of it behind the one run mark.
         let words = there.strip_prefix(&marked("")).unwrap();
-        let moved =
-            orchbee_local_runtime::line_in_directory(shell.family(), RETAINED, words).unwrap();
+        let moved = orchbee_local_runtime::line_in_directory(shell, RETAINED, words).unwrap();
         assert_eq!(
             agent_line::resuming(session, Some(RETAINED), shell, token),
             Some(marked(&moved))
@@ -277,8 +350,8 @@ fn a_resume_starts_in_the_retained_directory_wherever_the_shell_stands() {
     }
     // A directory cmd cannot be told does not cost the Agent.
     assert_eq!(
-        agent_line::resuming(session, Some("C:\\100%"), MarkedShell::Cmd, None),
-        agent_line::resuming(session, None, MarkedShell::Cmd, None)
+        agent_line::resuming(session, Some("C:\\100%"), TypedLineShell::Cmd, None),
+        agent_line::resuming(session, None, TypedLineShell::Cmd, None)
     );
 }
 
@@ -336,16 +409,13 @@ fn sessions() -> Vec<RetainedAgentSession> {
 #[test]
 fn a_posix_resume_line_is_the_run_prefix_then_the_resume_words() {
     for session in sessions() {
-        for shell in [
-            MarkedShell::ManagedZsh,
-            MarkedShell::ManagedBash,
-            MarkedShell::ManagedFish,
+        for (shell, prefix) in [
+            // The prefix the shell's managed startup strips before the line runs with its token.
+            (TypedLineShell::Posix, format!(": orchbee-run:{TOKEN}; ")),
+            (TypedLineShell::Plain, String::new()),
         ] {
             let line = agent_line::resuming(&session, None, shell, Some(TOKEN)).unwrap();
-            // The prefix the shell's managed startup strips before the line runs with its token.
-            let rest = line
-                .strip_prefix(&format!(": orchbee-run:{TOKEN}; "))
-                .unwrap();
+            let rest = line.strip_prefix(&prefix).unwrap();
             // The shell reads back the program and exactly the arguments that bind the id.
             let words = orchbee_terminal_protocol::split_posix_command_line(rest).unwrap();
             assert_eq!(

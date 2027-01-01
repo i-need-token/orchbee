@@ -156,6 +156,11 @@ impl SessionCoordinator {
                 WorkbenchCommandUnavailableReason::NoCompatibleWorker,
             ));
         };
+        let capture = if agent.is_some() {
+            capture.for_agent()
+        } else {
+            capture
+        };
         // The replaced terminal either stops through its Worker or no longer needs to.
         let replaced = change
             .replaces()

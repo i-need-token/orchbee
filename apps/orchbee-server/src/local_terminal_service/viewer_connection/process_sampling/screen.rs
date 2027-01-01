@@ -334,6 +334,9 @@ pub(super) fn resume_facts(
         screen: frame
             .as_ref()
             .and_then(crate::local_terminal_service::agent_interface::screen_rows),
+        waits: frame
+            .as_ref()
+            .and_then(crate::local_terminal_service::prompt_readiness::WaitingCursor::of),
     }
 }
 

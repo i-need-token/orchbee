@@ -745,23 +745,24 @@ Stale ids stay harmless:
 
 Orchbee types the provider's own resume command into the restored shell, the way Herdr does, instead
 of launching the Agent as the terminal's program: the shell
-[the terminal was created with](workbench-checkpoint.md#terminal-programs) where the Host marks its
-prompts, else the default one. The shell survives the Agent's
-exit, profile `PATH`, `.cmd` or `.ps1` shims and the startup files of zsh, bash or fish resolve as when
-the user types the command, and
-the run prefix gives the resumed run a token, so the next capture finds it like any other run, or
-keeps the delivered reference while the provider stays silent ([carry-forward](#carry-forward)).
-Launch programs and the restored-program policy stay unchanged.
+[the terminal was created with](workbench-checkpoint.md#terminal-programs), else the default
+program, or the System shell where that comes to no shell's prompt, as one that connects elsewhere.
+The shell survives the Agent's exit, profile `PATH`, `.cmd` or `.ps1` shims and the startup files of
+zsh, bash or fish resolve as when the user types the command, and the run prefix gives the resumed
+run a token, so the next capture finds it like any other run, or keeps the delivered reference while
+the provider stays silent ([carry-forward](#carry-forward)). Launch programs and the
+restored-program policy stay unchanged.
 
 The Host's own launch record for the terminal's root, the `launchKind` of its process sample,
-chooses the line; the root's command line is never read.
+chooses the line. The root's command line is read only for a shell the Host marks nothing of.
 
 | Launch kind                                                     | Typed line                                                                                                  |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Managed PowerShell: `powershell` or `pwsh` with prompt marks    | `<#orchbee-run:<token>#> & (Get-Command '<program>' -ErrorAction Stop \| Select-Object -First 1) '<arg>' …` |
 | Interactive cmd with prompt marks                               | `<program> <arg> …`                                                                                         |
 | Managed zsh, bash or fish: the Host's startup with prompt marks | `: orchbee-run:<token>; <program> <arg> …`                                                                  |
-| Any other shell, unmanaged PowerShell included                  | Nothing: the reference is given up.                                                                         |
+| Another program that comes to a shell's prompt                  | The line of an [unmarked shell](#unmarked-shells).                                                          |
+| Any other program                                               | Nothing: the reference is given up.                                                                         |
 | None: the Host predates the prompt gate                         | Nothing: the reference is given up as `terminal-too-old`.                                                   |
 
 Where the shell does not stand in the retained directory, because its startup took it elsewhere or
@@ -772,15 +773,43 @@ elsewhere fails for Claude Code, whose session lookup is per project, misplaces 
 providers changes the outcome where the [table](#rows) says so. Only a directory cmd cannot be told,
 one with a `%`, leaves the line as it is.
 
-The line is an idle-prompt send, as an Agent start's is: the Host types it only while the root
-shell waits at a fresh, empty, marked prompt, and otherwise refuses with `prompt-unconfirmed`,
-having typed nothing ([prompt-gated input](../../orchbee/docs/windows-agent-start.md#prompt-gated-input)).
-The records are one paste of the line, then Right for PowerShell, then Enter, as an Agent start
-types them. The token is 16 bytes of operating-system entropy as 32 lowercase hex digits; without
-entropy the reference is skipped. Managed PowerShell, zsh, bash and fish strip the prefix, echo the token
-in the command's start and finish markers and keep the line out of history, as for an Agent start
-([Agent start](../../orchbee/docs/windows-agent-start.md)). A word the shared quoting
-cannot type, which no id grammar admits, skips the reference.
+Into a shell with prompt marks the line is an idle-prompt send, as an Agent start's is: the Host
+types it only while the root shell waits at a fresh, empty, marked prompt, and otherwise refuses
+with `prompt-unconfirmed`, having typed nothing
+([prompt-gated input](../../orchbee/docs/windows-agent-start.md#prompt-gated-input)). The records
+are one paste of the line, then Right for PowerShell, then Enter, as an Agent start types them. The
+token is 16 bytes of operating-system entropy as 32 lowercase hex digits; without entropy the
+reference is skipped. Managed PowerShell, zsh, bash and fish strip the prefix, echo the token in the
+command's start and finish markers and keep the line out of history, as for an Agent start
+([Agent start](../../orchbee/docs/windows-agent-start.md)). A word the shared quoting cannot type,
+which no id grammar admits, skips the reference.
+
+### Unmarked shells
+
+The Host marks nothing of Git Bash on Windows, of Nushell, elvish and other shells, nor of a cmd or
+PowerShell that is given a command of its own first, as the prompts of Visual Studio and Anaconda
+are. Its gate cannot confirm their prompt, so the driver goes by what each look shows. The shell
+seems to stand at its prompt while
+
+- the terminal's program is a shell given nothing to run, or cmd with `/K` or PowerShell with
+  `-NoExit`, by the row of the root in the process sample;
+- only such shells and the console host hold the terminal. A program that left it, as an
+  `ssh-agent`, hinders nothing, while one of the startup that still asks or works does;
+- the cursor is visible and waits behind a text in its row, outside a full-screen view.
+
+Once that has stood for a second with the cursor in the same place behind the same row, the line is
+sent without the gate. Waiting matters: Git Bash loses what is typed while it still starts. Anything
+else the look shows means that the shell still starts, whatever seemed to be its prompt before. Of
+several shells the innermost one reads the line, so it is written for that: for PowerShell and cmd
+as above without the run prefix, for every other shell as `cd '<directory>'; <program> <arg> …` in
+the words all of them read alike, a Windows directory with slashes. It always goes to the retained
+directory first, since Git Bash's processes keep the directory they started in, and PowerShell and
+Nushell theirs, whatever directory the shell is in; a directory with a `'` cannot be told and leaves
+the line as it is. Where a Client wrote to the terminal before, the key that empties the line goes
+ahead: Escape in cmd and PowerShell on Windows, elsewhere Ctrl+U.
+
+Nothing marks the line's command, so only its arguments tell which run it
+started ([carry-forward](#carry-forward)).
 
 ### Startup
 
@@ -850,14 +879,14 @@ coordinator lock.
 
 Each read then decides:
 
-| Shell report        | Process sample               | Decision                    |
-| ------------------- | ---------------------------- | --------------------------- |
-| Running             | Any                          | Wait.                       |
-| Any                 | No sample                    | Wait.                       |
-| Any other           | Launch kind is another shell | Give up: unsupported shell. |
-| Any other           | No launch kind               | Give up: terminal too old.  |
-| At prompt or silent | A shell with prompt marks    | Try the gated send.         |
-| No frame            | A shell with prompt marks    | Wait.                       |
+| Shell report        | Process sample             | Decision                                                                                   |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| Running             | Any                        | Wait.                                                                                      |
+| Any                 | No sample                  | Wait.                                                                                      |
+| Any other           | Launch kind is another one | By the rule of [unmarked shells](#unmarked-shells); give up where the program is no shell. |
+| Any other           | No launch kind             | Give up: terminal too old.                                                                 |
+| At prompt or silent | A shell with prompt marks  | Try the gated send.                                                                        |
+| No frame            | A shell with prompt marks  | Wait.                                                                                      |
 
 A shell's report is only a sign that a send is worth trying; the Host's gate decides, typing only at
 a fresh, empty prompt it confirmed. The gate also knows exactly whether a program holds the
@@ -986,8 +1015,9 @@ installs its configuration reads as off. The
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
   Terminal generation are unchanged, no Client input reached that terminal since its shell showed a
-  prompt, no command was observed, the Host launched the shell with prompt marks, and the Host
-  confirms the prompt and types the line itself. No resume is ever sent ungated.
+  prompt, no command was observed, and the Host confirms the prompt and types the line itself. Only
+  a shell the Host does not mark gets its line without that, once it has seemed to stand at its
+  prompt for a second with nothing but shells in its terminal.
 - A shell not known to stand in the retained directory is taken there before its Agent starts.
 - A give-up with a notice costs one Workbench revision; a quiet give-up, a refusal, a retry and a
   returned reference cost none. The notice names the provider and the reason, never the session.

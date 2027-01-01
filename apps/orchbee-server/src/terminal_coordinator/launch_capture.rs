@@ -5,6 +5,7 @@
 //! derive from this value; it performs no I/O.
 
 use orchbee_capability_node_protocol::{DefaultLaunchProgram, LaunchPreferences, LaunchSelection};
+use orchbee_local_runtime::TypedLineShell;
 use orchbee_workbench_protocol::{
     AgentStartSelector, PresentationLaunchProgram, UserAgentLaunch, UserAgentLaunchSettings,
     WorkbenchMachineId,
@@ -16,7 +17,8 @@ pub(crate) struct LaunchCapture {
     explicit: LaunchPreferences,
     /// What a default launch carries, including the default profile's program.
     default: LaunchPreferences,
-    /// What a default launch carries on another machine than this computer, where that differs.
+    /// What a default launch carries on another machine than this computer, where that differs: the
+    /// System shell in place of a program of this one's.
     other_machine: Option<LaunchPreferences>,
     agent_launch: UserAgentLaunchSettings,
     system_shell: Option<PresentationLaunchProgram>,
@@ -66,6 +68,20 @@ impl LaunchCapture {
             && let Some(preferences) = self.other_machine.take()
         {
             self.default = preferences;
+        }
+        self
+    }
+
+    /// The capture of a terminal that an Agent comes back in: a default program that leaves no
+    /// shell at its prompt, as one that connects elsewhere, gives way to the System shell.
+    #[must_use]
+    pub(crate) fn for_agent(mut self) -> Self {
+        if let LaunchPreferences::Available(preferences) = &self.default
+            && let Some(DefaultLaunchProgram::Custom(program)) = preferences.program()
+            && prompting_shell(program.executable(), program.arguments()).is_none()
+            && let Some(system_shell) = self.other_machine.take()
+        {
+            self.default = system_shell;
         }
         self
     }
@@ -241,26 +257,39 @@ fn interactive_shell_launch(executable: &str, arguments: &[String]) -> bool {
     arguments.iter().all(|argument| any_of(flags, argument))
 }
 
-/// Whether the Host marks the prompts of this interactive Shell on this computer, which an Agent's
-/// resume is typed at: PowerShell and `cmd` on Windows, elsewhere zsh, bash and fish that read
-/// their startup files.
-pub(crate) fn marks_prompts(executable: &str, arguments: &[String]) -> bool {
-    let marked: &[&str] = if cfg!(windows) {
-        &["pwsh", "powershell", "cmd"]
+/// The shell whose prompt a program started with `arguments` comes to, by the line it reads there:
+/// one given nothing to run, or one that stays after what it was given, as the prompts of Visual
+/// Studio and Anaconda do. Nothing for any other program.
+pub(crate) fn prompting_shell(executable: &str, arguments: &[String]) -> Option<TypedLineShell> {
+    let name = program_name(executable);
+    let given = run_by_shell(executable, arguments)?
+        .map(|index| (&arguments[..index], arguments[index].as_str()));
+    if name.eq_ignore_ascii_case("cmd") {
+        given
+            .is_none_or(|(_, first)| {
+                (first.get(..2)).is_some_and(|switch| switch.eq_ignore_ascii_case("/K"))
+            })
+            .then_some(TypedLineShell::Cmd)
+    } else if any_of(&["pwsh", "powershell"], name) {
+        given
+            .is_none_or(|(before, _)| {
+                (before.iter()).any(|flag| any_of(&["-NoExit", "-noe"], flag))
+            })
+            .then_some(TypedLineShell::Powershell)
     } else {
-        &["zsh", "bash", "fish"]
-    };
-    any_of(marked, program_name(executable))
-        && interactive_shell_launch(executable, arguments)
-        && !arguments
-            .iter()
-            .any(|argument| any_of(&["--noprofile", "--norc"], argument))
+        given.is_none().then_some(TypedLineShell::Plain)
+    }
 }
 
-/// Whether a launch is a shell given nothing to run, however it is set up. Any argument that is
-/// neither an option known to only set the shell up nor the value of one counts as something to
-/// run.
+/// Whether a launch is a shell given nothing to run, however it is set up.
 fn shell_without_command(executable: &str, arguments: &[String]) -> bool {
+    run_by_shell(executable, arguments) == Some(None)
+}
+
+/// Where among its `arguments` a shell is given something to run, if it is; nothing for a program
+/// that is no shell. Any argument that is neither an option known to only set the shell up nor the
+/// value of one counts as something to run.
+fn run_by_shell(executable: &str, arguments: &[String]) -> Option<Option<usize>> {
     let name = program_name(executable);
     let (sets_up, valued): (fn(&str) -> bool, &[&str]) = if name.eq_ignore_ascii_case("cmd") {
         // `/C`, `/K` and `/R` run a command.
@@ -323,17 +352,17 @@ fn shell_without_command(executable: &str, arguments: &[String]) -> bool {
         };
         (sets_up, &["-o", "+o", "--rcfile", "--init-file"])
     } else {
-        return false;
+        return None;
     };
-    let mut arguments = arguments.iter();
-    while let Some(argument) = arguments.next() {
+    let mut arguments = arguments.iter().enumerate();
+    while let Some((index, argument)) = arguments.next() {
         if any_of(valued, argument) {
             arguments.next();
         } else if !sets_up(argument) {
-            return false;
+            return Some(Some(index));
         }
     }
-    true
+    Some(None)
 }
 
 /// The file name `executable` ends in, without `.exe`.

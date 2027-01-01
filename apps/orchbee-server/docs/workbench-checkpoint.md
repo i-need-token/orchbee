@@ -434,9 +434,10 @@ reconstruction with the fresh Session and admitted Worker creates the new author
 Restoration starts each terminal that was running with the program it was created with, on whichever
 machine it ran, where [its row](#terminal-programs) names one, and with the current default program
 from the Session's last valid settings where it has no row. A program that is gone fails its launch
-as any creation does; no other one takes its place. An Agent whose resume cannot be typed into its
-terminal's own shell resumes in the default program instead. This policy never replays a prior
-command: a terminal that ran one is held [ended](#ended-terminals).
+as any creation does; no other one takes its place. An Agent whose terminal's own program comes to
+no shell's prompt resumes in the default program instead, or in the System shell where that comes to
+none either. This policy never replays a prior command: a terminal that ran one is held
+[ended](#ended-terminals).
 
 Before launch IPC, the coordinator prepares all fresh shell reservations and Workbench bindings. Failure before dispatch leaves no Host/terminal; it terminates the creation-owned Worker and confirms exit. Each prepared request dispatches and settles once; failure/unknown outcomes remain explicit and are never retried automatically. Restored directories precede Workspace/home defaults; a target whose selected directory is missing or inaccessible is held, not launched, and one whose terminal had ended stays held as ended. Geometry starts at 80x24 with 8x16 cells until resized. Primary and child members restore without an extra Tab. Undispatched requests settle unavailable at the deadline. Later boot failure stops maintenance, requests owned Host/terminal shutdown, confirms Worker/transport exit and stops observation. Unconfirmed cleanup retains recovery state; Worker termination alone does not prove Host cleanup.
 

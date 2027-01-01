@@ -2,9 +2,10 @@
 //! restored shell after a managed restart. It waits for the first Client view of this
 //! Server lifetime, then looks at each pending reference in turn, viewed terminals first, until its
 //! line went in, so a shell that is slow to start, or whose startup asks the person something,
-//! neither holds up another nor loses its Agent. A look sends only through the Host's prompt gate,
-//! into a shell the Host launched with prompt marks, of the restored Terminal generation, that no
-//! command and no Client input at its prompt has touched; one that stands elsewhere goes to the
+//! neither holds up another nor loses its Agent. A look sends into a shell of the restored Terminal
+//! generation that no command and no Client input at its prompt has touched: through the Host's
+//! prompt gate where the Host marks the shell, else once the shell has seemed to stand at its
+//! prompt for a moment. One that stands elsewhere goes to the
 //! retained directory first. A Host refusal typed nothing, so it puts the reference
 //! back for the next look; every wait runs on this thread. A held Panel's reference joins when a
 //! Retry starts its shell: the running driver, or a new run once the last one ended. A reference is
@@ -15,7 +16,7 @@
 use super::{
     LocalTerminalService, agent_line,
     prompt_line::{self, Answer},
-    prompt_readiness::MarkedShell,
+    prompt_readiness::WaitingCursor,
     tab_close::evidence::ShellReport,
 };
 use crate::{
@@ -25,6 +26,7 @@ use crate::{
     terminal_coordinator::{BindingViewerTarget, WorkerPlacement},
 };
 use orchbee_client_server_protocol::{SendPromptState, ServerMessage};
+use orchbee_local_runtime::TypedLineShell;
 use orchbee_server::RetainedAgentSession;
 use orchbee_workbench_protocol::{
     AgentNotResumedReason, PresentationBinding, TerminalPresentationId, WorkbenchDirectoryPath,
@@ -53,6 +55,9 @@ const READINESS: Duration = Duration::from_secs(60);
 /// How long a shell may take to come to its first prompt, as one whose startup asks the person
 /// something that they answer later.
 const STARTING: Duration = Duration::from_secs(30 * 60);
+/// How long a shell the Host does not mark has to seem to stand at its prompt. Git Bash loses what
+/// is typed before it stands there.
+const STANDING: Duration = Duration::from_secs(1);
 /// The wait before sending again after the Host found the prompt younger than its quiet period.
 const SETTLING: Duration =
     Duration::from_millis(orchbee_terminal_protocol::PROMPT_LINE_QUIET_MILLISECONDS);
@@ -184,6 +189,22 @@ struct Progress {
     /// When its shell was first seen to have shown its prompt. What a Client sent before answered
     /// the shell's startup; what it sends from then on uses the shell.
     prompted: Option<Instant>,
+    /// Where the cursor of a shell the Host does not mark waits, and since when.
+    stands: Option<(WaitingCursor, Instant)>,
+}
+
+/// The shell one look found worth a send of the line.
+#[derive(Clone, Copy)]
+enum Place {
+    /// The Host confirms its prompt.
+    Gated {
+        shell: TypedLineShell,
+        /// Whether the line goes to the retained directory first.
+        elsewhere: bool,
+    },
+    /// The Host marks nothing of it, so nothing tells for certain where it stands either: the line
+    /// always goes to the retained directory first.
+    Open(TypedLineShell),
 }
 
 /// A candidate the driver still looks at.
@@ -550,30 +571,49 @@ impl LocalTerminalService {
         ) {
             progress.prompted.get_or_insert_with(Instant::now);
         }
-        match readiness(&facts, &candidate.directory) {
-            Readiness::Try { shell, elsewhere } => {
-                match self.deliver(candidate, committed, *progress, &target, (shell, elsewhere)) {
-                    Delivery::Done(outcome) => return ended(outcome),
-                    // A Client wrote at its prompt before this look found it there.
-                    Delivery::Refused(SendPromptState::InputPending)
-                        if signals.input(target.target).is_some() =>
-                    {
-                        return Look::Ended(self.consume(candidate, Reason::ClientInput));
-                    }
-                    Delivery::Refused(state) => {
-                        if state == SendPromptState::Settling {
-                            pause = SETTLING;
-                        }
-                        if prompt_shown(state) {
-                            progress.prompted.get_or_insert_with(Instant::now);
-                        }
-                    }
-                }
+        let place = match readiness(&facts, &candidate.directory) {
+            Readiness::Try { shell, elsewhere } => Some(Place::Gated {
+                shell: shell.family(),
+                elsewhere,
+            }),
+            Readiness::Stands { shell, waits } => {
+                let now = Instant::now();
+                progress.prompted.get_or_insert(now);
+                let since = match progress.stands {
+                    Some((stood, since)) if stood == waits => since,
+                    _ => now,
+                };
+                progress.stands = Some((waits, since));
+                (now.duration_since(since) >= STANDING).then_some(Place::Open(shell))
+            }
+            Readiness::Works => {
+                // Whatever seemed to be its prompt was part of its startup.
+                (progress.prompted, progress.stands) = (None, None);
+                None
             }
             Readiness::Skip(reason) => {
                 return Look::Ended(self.give_up(candidate, committed, reason));
             }
-            Readiness::Wait => {}
+            Readiness::Wait => None,
+        };
+        if let Some(place) = place {
+            match self.deliver(candidate, committed, *progress, &target, place) {
+                Delivery::Done(outcome) => return ended(outcome),
+                // A Client wrote at its prompt before this look found it there.
+                Delivery::Refused(SendPromptState::InputPending)
+                    if signals.input(target.target).is_some() =>
+                {
+                    return Look::Ended(self.consume(candidate, Reason::ClientInput));
+                }
+                Delivery::Refused(state) => {
+                    if state == SendPromptState::Settling {
+                        pause = SETTLING;
+                    }
+                    if prompt_shown(state) {
+                        progress.prompted.get_or_insert_with(Instant::now);
+                    }
+                }
+            }
         }
         let over = match progress.prompted {
             Some(prompted) => prompted.elapsed() >= READINESS,
@@ -595,9 +635,8 @@ impl LocalTerminalService {
         Look::Ended(self.give_up(candidate, committed, reason))
     }
 
-    /// Builds the line, for a `shell` that stands `elsewhere` one that goes to the retained
-    /// directory first, then admits and sends it through the Host's prompt gate in one critical
-    /// section: the guards are checked again under the send's own locks, and the reference is
+    /// Builds the line for the shell at `place`, then admits and sends it in one critical section:
+    /// the guards are checked again under the send's own locks, and the reference is
     /// taken before the records leave.
     fn deliver(
         &self,
@@ -605,7 +644,7 @@ impl LocalTerminalService {
         committed: Option<&PresentationBinding>,
         progress: Progress,
         target: &ProcessObservationTarget,
-        (shell, elsewhere): (MarkedShell, bool),
+        place: Place,
     ) -> Delivery {
         let pending = self.coordinator.lock().ok().and_then(|coordinator| {
             let session = coordinator.pending_agent_session(&candidate.presentation)?;
@@ -617,8 +656,11 @@ impl LocalTerminalService {
         if here && !opens(&session) {
             return Delivery::Done(self.consume(candidate, Reason::SessionLost));
         }
-        let powershell = shell == MarkedShell::ManagedPowerShell;
-        let token = if agent_line::takes_run_prefix(shell) {
+        let (shell, marked, elsewhere) = match place {
+            Place::Gated { shell, elsewhere } => (shell, shell.takes_run_mark(), elsewhere),
+            Place::Open(shell) => (shell, false, true),
+        };
+        let token = if marked {
             match prompt_line::run_token() {
                 Some(token) => Some(token),
                 None => return Delivery::Done(self.consume(candidate, Reason::TokenUnavailable)),
@@ -626,9 +668,24 @@ impl LocalTerminalService {
         } else {
             None
         };
-        let directory = elsewhere.then(|| candidate.directory.as_str());
+        let retained = candidate.directory.as_str();
+        let directory = elsewhere.then_some(retained);
         let Some(request) = agent_line::resuming(&session, directory, shell, token.as_deref())
-            .and_then(|text| prompt_line::request(target, &text, powershell))
+            .and_then(|text| {
+                let powershell = shell == TypedLineShell::Powershell;
+                match place {
+                    Place::Gated { .. } => prompt_line::request(target, &text, powershell),
+                    Place::Open(_) => {
+                        // What a Client sent before may stand on the line still.
+                        let begun =
+                            (self.agent_resume.signals.input(target.target)).and_then(|_| {
+                                let windows = !retained.starts_with('/');
+                                prompt_line::clearing_key(windows && shell != TypedLineShell::Plain)
+                            });
+                        prompt_line::open_request(target, &text, powershell, begun)
+                    }
+                }
+            })
         else {
             return Delivery::Done(self.consume(candidate, Reason::SendFailed));
         };

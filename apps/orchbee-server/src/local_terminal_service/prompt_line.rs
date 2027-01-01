@@ -1,7 +1,8 @@
 //! One line typed into a shell at its confirmed prompt through the Host's gate: the records of
 //! that line, the request that sends them to one exact terminal, and what the gate's answer means.
 //! Agent session resume, Agent start delivery and opening an exited Agent again type this way;
-//! whether and when to type stays with each of them.
+//! whether and when to type stays with each of them. A shell the Host does not mark has no gate:
+//! there the caller alone decides, which only a resume does.
 use super::create_reference;
 use crate::session_coordinator::ProcessObservationTarget;
 use orchbee_client_server_protocol::{
@@ -39,6 +40,40 @@ pub(super) fn request(
     )
     .ok()
 }
+
+/// The request that types `text` into `target`, whose Host cannot confirm its prompt. `first` is
+/// pressed before it.
+pub(super) fn open_request(
+    target: &ProcessObservationTarget,
+    text: &str,
+    powershell: bool,
+    first: Option<SendKeyStroke>,
+) -> Option<TerminalSendRequest> {
+    let line = records(text, powershell)?;
+    let records = (first.map(SendRecord::Stroke).into_iter())
+        .chain(line.as_slice().iter().cloned())
+        .collect();
+    Some(TerminalSendRequest::new(
+        create_reference()?,
+        SessionId::parse(target.session_id.as_str()).ok()?,
+        WorkerId::parse(target.binding.worker_id.as_str()).ok()?,
+        TerminalId::parse(target.binding.terminal_id.as_str()).ok()?,
+        SendRecords::new(records).ok()?,
+    ))
+}
+
+/// The key that empties the line someone began: Escape in cmd and PowerShell on Windows, elsewhere
+/// Ctrl+U, which line editors and the terminal itself know alike.
+pub(super) fn clearing_key(windows_editor: bool) -> Option<SendKeyStroke> {
+    if windows_editor {
+        SendKeyStroke::new(SendStrokeKey::Named(SendKey::Escape), 0).ok()
+    } else {
+        SendKeyStroke::new(SendStrokeKey::Character('u'), CONTROL).ok()
+    }
+}
+
+/// The modifier bit of Control in a stroke.
+const CONTROL: u8 = 1;
 
 /// A fresh run token for a line whose shell strips a run mark: 16 bytes of operating-system entropy
 /// as 32 lowercase hex digits. Nothing when entropy is unavailable, which skips the line rather

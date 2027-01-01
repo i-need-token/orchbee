@@ -8,9 +8,10 @@
 //! reopening of an exited Agent the one it ran in.
 use crate::local_terminal_service::{TerminalPathRules, tab_close::evidence::ShellReport};
 use orchbee_terminal_protocol::{
-    TerminalCommandObservation, TerminalLaunchKind, TerminalProcessInfo,
+    TerminalCommandObservation, TerminalLaunchKind, TerminalProcessInfo, TerminalTextFrame,
 };
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 mod directory;
 #[cfg(test)]
@@ -33,6 +34,37 @@ pub(in crate::local_terminal_service) struct ResumeFacts {
     pub(in crate::local_terminal_service) rows: Option<Vec<String>>,
     /// What stands on the screen, from that frame too, whichever program shows it.
     pub(in crate::local_terminal_service) screen: Option<Vec<String>>,
+    /// Where the cursor waits behind a text, in that frame.
+    pub(in crate::local_terminal_service) waits: Option<WaitingCursor>,
+}
+
+/// A cursor that waits behind a text in its row, as at a shell's prompt: that place and row as one
+/// number, which tells them from others and keeps nothing of them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::local_terminal_service) struct WaitingCursor(
+    pub(in crate::local_terminal_service) u64,
+);
+
+impl WaitingCursor {
+    /// Nothing for a cursor that is hidden or starts its row, for a full-screen view and for a
+    /// frame that is not complete.
+    pub(in crate::local_terminal_service) fn of(frame: &TerminalTextFrame) -> Option<Self> {
+        let cursor = frame.cursor;
+        if frame.alternate_screen || frame.route.base_revision.is_some() || !cursor.visible {
+            return None;
+        }
+        let cells = &frame.rows.get(usize::from(cursor.row))?.cells;
+        let before = cells.get(..usize::from(cursor.column).min(cells.len()))?;
+        if before.iter().all(|cell| cell.text.trim().is_empty()) {
+            return None;
+        }
+        let mut row = DefaultHasher::new();
+        (cursor.row, cursor.column).hash(&mut row);
+        for cell in cells {
+            cell.text.hash(&mut row);
+        }
+        Some(Self(row.finish()))
+    }
 }
 
 /// A shell the Host launched with prompt marks, as its own launch record names it.

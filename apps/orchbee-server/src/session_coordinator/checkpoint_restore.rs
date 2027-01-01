@@ -7,7 +7,7 @@ use super::{
     process_observation::GOING_DOWN,
 };
 use crate::terminal_coordinator::{
-    Completion, CreateInputs, PendingOperation, WorkerPlacement, marks_prompts,
+    Completion, CreateInputs, PendingOperation, WorkerPlacement, prompting_shell,
 };
 use orchbee_client_server_protocol::{
     Geometry, LaunchSelection, StartMode, TerminalCreateRequest, WorkerConstraint, WorkerId,
@@ -424,8 +424,8 @@ impl SessionCoordinator {
     /// Reserves one restored terminal and binds `target` to it, committing both owners under this
     /// one gate. Startup restore and a held restore share it, so both launch the same request: the
     /// program the terminal was created with, where a restart starts it again, else the captured
-    /// default program. Where an Agent resumes, `agent`, a program its resume cannot be typed into
-    /// gives way to the default one.
+    /// default program. Where an Agent resumes, `agent`, a program that comes to no shell's prompt
+    /// gives way to the default one, and such a default one to the System shell.
     pub(crate) fn prepare_restore_binding(
         &mut self,
         target: &WorkbenchRestoreTarget,
@@ -440,6 +440,7 @@ impl SessionCoordinator {
         let (Some(reference), Some(expiry), Some(worker), capture) = inputs.into_parts() else {
             return Err(io::Error::other("restore admission inputs unavailable"));
         };
+        let capture = if agent { capture.for_agent() } else { capture };
         let workbench = self
             .workbench
             .as_mut()
@@ -519,14 +520,14 @@ impl SessionCoordinator {
 }
 
 /// The launch that starts `program` again; none for the default program, which also takes the place
-/// of a command and, where an Agent resumes, `agent`, of a program its resume cannot be typed into.
+/// of a command and, where an Agent resumes, `agent`, of a program that comes to no shell's prompt.
 pub(super) fn restarted_launch(
     program: Option<&RestartProgram>,
     agent: bool,
 ) -> io::Result<Option<LaunchSelection>> {
     match program {
         Some(RestartProgram::Same(launch))
-            if !agent || marks_prompts(launch.executable(), launch.arguments()) =>
+            if !agent || prompting_shell(launch.executable(), launch.arguments()).is_some() =>
         {
             LaunchSelection::new(launch.executable().to_owned(), launch.arguments().to_vec())
                 .map(Some)

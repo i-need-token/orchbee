@@ -37,7 +37,7 @@ mod recorded_stops;
 mod retirement;
 pub(crate) use adoption::AdoptionImport;
 pub(crate) use create_inputs::CreateInputs;
-pub(crate) use launch_capture::{LaunchCapture, marks_prompts};
+pub(crate) use launch_capture::{LaunchCapture, prompting_shell};
 pub(crate) use recorded::{RecordedBinding, RecordedState};
 pub(crate) use recorded_stops::RecordedStop;
 

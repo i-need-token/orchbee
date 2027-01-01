@@ -8,6 +8,7 @@ use orchbee_capability_node_protocol::{
 use orchbee_client_server_protocol::{
     LaunchSelection, RequestId, StartMode, TerminalCreateRequest,
 };
+use orchbee_local_runtime::TypedLineShell;
 use orchbee_workbench_protocol::PresentationLaunchProgram;
 use std::num::NonZeroU64;
 
@@ -143,6 +144,52 @@ fn only_a_shell_given_nothing_to_run_or_a_profile_starts_again() {
         assert!(
             !starts_again(executable, arguments),
             "{executable} {arguments:?}"
+        );
+    }
+}
+
+/// An Agent's line can be typed in every shell that comes to a prompt, also after it ran what it
+/// was given, and in no other program.
+#[test]
+fn an_agent_comes_back_in_a_program_that_comes_to_a_prompt() {
+    let cmd = "C:\\Windows\\System32\\cmd.exe";
+    let pwsh = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";
+    let bash = "C:\\Program Files\\Git\\bin\\bash.exe";
+    let system = DefaultLaunchProgram::SystemShell { login: false };
+    for (executable, arguments, shell) in [
+        (bash, &["--login", "-i"][..], Some(TypedLineShell::Plain)),
+        ("/opt/bin/nu", &[], Some(TypedLineShell::Plain)),
+        (cmd, &["/D"], Some(TypedLineShell::Cmd)),
+        (
+            cmd,
+            &["/K", "VsDevCmd.bat", "/C"],
+            Some(TypedLineShell::Cmd),
+        ),
+        (cmd, &["/C", "build.cmd", "/K"], None),
+        (
+            pwsh,
+            &["-NoExit", "-Command", "conda"],
+            Some(TypedLineShell::Powershell),
+        ),
+        (pwsh, &["-Command", "build", "-NoExit"], None),
+        ("/bin/zsh", &["-lc", "make"], None),
+        ("C:\\Windows\\System32\\wsl.exe", &[], None),
+    ] {
+        let arguments: Vec<String> = arguments.iter().map(|&a| a.to_owned()).collect();
+        assert_eq!(
+            super::prompting_shell(executable, &arguments),
+            shell,
+            "{executable} {arguments:?}"
+        );
+        // As the default program, one that comes to none gives way to the System shell.
+        let own = available(Some(DefaultLaunchProgram::Custom(
+            DefaultCustomProgram::new(executable.into(), arguments).unwrap(),
+        )));
+        let capture = LaunchCapture::new(available(None), own.clone())
+            .with_other_machine(available(Some(system.clone())));
+        assert_eq!(
+            capture.for_agent().preferences(None),
+            shell.map_or(available(Some(system.clone())), |_| own)
         );
     }
 }
