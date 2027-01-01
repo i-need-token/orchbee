@@ -379,6 +379,14 @@ impl LocalTerminalService {
         {
             let prompt = &settings.prompt;
             let delivery = self.type_at_notice(handle, target, agent, frame, attempt, prompt);
+            // A limit that still holds ends the turn this begins within a second, and the new
+            // notice is answered only where that turn was seen.
+            if delivery == Delivery::Queued
+                && matches!(attempt.keys, Keys::Prompt | Keys::Submit)
+                && let Ok(mut coordinator) = self.coordinator.lock()
+            {
+                coordinator.note_agent_message(&target, Instant::now());
+            }
             let Ok(mut runs) = resumes.runs.lock() else {
                 return;
             };

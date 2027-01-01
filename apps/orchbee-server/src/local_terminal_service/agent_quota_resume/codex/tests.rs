@@ -473,16 +473,21 @@ fn at(day: u16, hour: u16, minute: u16) -> u64 {
     FIRST + ((u64::from(day) - 1) * 24 * 60 + u64::from(hour * 60 + minute)) * MINUTE_MS
 }
 
+/// When an Agent goes on whose notice prints this minute.
+fn goes_on(day: u16, hour: u16, minute: u16) -> u64 {
+    at(day, hour, minute) + RESUMES_AFTER_MS
+}
+
 #[test]
-fn reset_time_uses_the_date_there_and_waits_through_the_displayed_minute() {
+fn reset_time_uses_the_date_there_and_lets_the_displayed_minute_pass() {
     let now = at(23, 8, 0);
     let deadline = |retry, now, since| armed(retry, machine(now, 0), now, since);
     let today = retry_time("■ You've hit your usage limit. Try again at 12:03 PM.").unwrap();
-    assert_eq!(deadline(today, now, now), Some(at(23, 12, 4)));
+    assert_eq!(deadline(today, now, now), Some(goes_on(23, 12, 3)));
     assert_eq!(deadline(today, now, at(22, 8, 0)), None);
-    assert_eq!(deadline(today, at(23, 12, 4), now), None);
+    assert_eq!(deadline(today, goes_on(23, 12, 3), now), None);
     let week = retry_time("■ You’ve hit your usage limit for Example. Switch to another model now, or try again at Nov 30th, 2026 12:01 AM.").unwrap();
-    assert_eq!(deadline(week, now, now), Some(at(30, 0, 2)));
+    assert_eq!(deadline(week, now, now), Some(goes_on(30, 0, 1)));
     for message in [
         "■ You've hit your usage limit. Try again later.",
         "■ Your workspace is out of credits. Try again at 10:30 AM.",
@@ -509,7 +514,7 @@ fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
             "6:09 AM",
             at(22, 20, 0),
             at(22, 20, 5),
-            Some(at(22, 22, 10)),
+            Some(goes_on(22, 22, 9)),
         ),
         // Midnight there lies between the two, so the time may name either day.
         (8 * HOURS, "6:09 AM", at(22, 15, 50), at(22, 16, 5), None),
@@ -519,14 +524,14 @@ fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
             "11:30 PM",
             at(22, 23, 50),
             at(23, 0, 5),
-            Some(at(23, 7, 31)),
+            Some(goes_on(23, 7, 30)),
         ),
         (
             -8 * HOURS,
             "Nov 23rd, 2026 12:30 AM",
             at(22, 23, 50),
             at(23, 0, 5),
-            Some(at(23, 8, 31)),
+            Some(goes_on(23, 8, 30)),
         ),
     ] {
         let there = machine(now, offset);
@@ -536,7 +541,7 @@ fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
     let now = at(22, 23, 55);
     let fast = machine(now + 10 * MINUTE_MS, 0);
     let due = armed(read("1:00 AM"), fast, now, now - MINUTE_MS);
-    assert_eq!(due, Some(at(23, 1, 1)));
+    assert_eq!(due, Some(goes_on(23, 1, 0)));
 }
 
 use super::super::state::{Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
@@ -677,7 +682,7 @@ fn same_time_quota() -> Screen {
 
 #[test]
 fn a_restart_does_not_arm_an_existing_notice() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(timeline.see(1, 10, quota, due - MINUTE_MS, true).is_none());
@@ -702,7 +707,7 @@ fn a_restart_does_not_arm_an_existing_notice() {
 #[test]
 fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
     let mut timeline = Timeline::new(None);
-    let due = at(22, 17, 1);
+    let due = goes_on(22, 17, 0);
     let quota = same_time_quota();
     assert!(
         timeline
@@ -712,7 +717,7 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
     assert!(timeline.see(1, 2, quota, due - MINUTE_MS, true).is_none());
     // Samples without a complete composer or readable notice do not enter the
     // state machine. A new generation cannot manufacture a new occurrence.
-    let tomorrow = at(23, 17, 1);
+    let tomorrow = goes_on(23, 17, 0);
     assert!(
         timeline
             .see(2, 5, Screen::Clear, tomorrow - MINUTE_MS, true)
@@ -729,7 +734,7 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
 #[test]
 fn a_notice_that_stays_unreadable_is_recorded_once_and_keeps_its_deadline() {
     let mut timeline = Timeline::new(None);
-    let due = at(22, 17, 1);
+    let due = goes_on(22, 17, 0);
     let mut see = |revision, screen, now| timeline.step(1, revision, screen, now, true);
     let unread = Screen::Unread(Unread::Footer);
     let quota = same_time_quota();
@@ -754,7 +759,7 @@ fn a_notice_that_stays_unreadable_is_recorded_once_and_keeps_its_deadline() {
 
 #[test]
 fn a_notice_waits_for_a_sample_that_knows_the_time_zone_of_its_machine() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     let turn = timeline.step(1, 10, Screen::Working, due - 9 * MINUTE_MS, true);
@@ -777,7 +782,7 @@ fn a_notice_waits_for_a_sample_that_knows_the_time_zone_of_its_machine() {
 
 #[test]
 fn resizing_and_switching_off_preserve_the_original_input_floor() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(
@@ -799,7 +804,7 @@ fn resizing_and_switching_off_preserve_the_original_input_floor() {
 
 #[test]
 fn a_new_observed_turn_can_hit_the_same_reset_time() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(Some(due - 3 * MINUTE_MS));
     assert!(
@@ -829,7 +834,7 @@ fn a_new_observed_turn_can_hit_the_same_reset_time() {
 
 #[test]
 fn input_that_a_working_turn_took_does_not_take_over_its_notice() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     let start = due - 30 * MINUTE_MS;
@@ -851,7 +856,7 @@ fn input_that_a_working_turn_took_does_not_take_over_its_notice() {
 
 #[test]
 fn each_observed_turn_has_its_own_input_floor() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     let start = due - 10 * MINUTE_MS;
@@ -874,7 +879,7 @@ fn each_observed_turn_has_its_own_input_floor() {
 
 #[test]
 fn a_machine_that_slept_through_the_deadline_resumes_on_waking() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(None);
     assert!(
@@ -894,7 +899,7 @@ fn a_machine_that_slept_through_the_deadline_resumes_on_waking() {
 
 #[test]
 fn safe_retries_outlast_redraws_and_reconnections_but_expire() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = Timeline::new(Some(due - 2 * MINUTE_MS));
     assert!(timeline.see(1, 10, quota, due - MINUTE_MS, true).is_none());
@@ -1008,7 +1013,7 @@ fn typed_alone(due: u64, delivery: Delivery) -> Timeline {
 
 #[test]
 fn a_person_who_only_looked_leaves_the_notice_to_be_answered_once() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
     // An answer that was lost may stand for a prompt that was typed.
     for delivery in [Delivery::Queued, Delivery::Unknown] {
@@ -1035,7 +1040,7 @@ fn a_person_who_only_looked_leaves_the_notice_to_be_answered_once() {
 
 #[test]
 fn an_enter_never_follows_the_prompt_at_once() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let draft = quota_with(Input::Draft);
     let mut timeline = stopped(due);
     assert!(timeline.see(1, 11, same_time_quota(), due, true).is_some());
@@ -1070,7 +1075,7 @@ fn a_prompt_that_ends_in_a_mention_goes_in_past_its_last_word() {
 
 #[test]
 fn a_typed_prompt_that_a_person_changes_waits_for_them_and_is_reported() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let (empty, draft) = (same_time_quota(), quota_with(Input::Draft));
     let busy = Delivery::Retry(Reason::PersonRecent);
     let mut timeline = typed_alone(due, Delivery::Queued);
@@ -1107,7 +1112,7 @@ fn a_typed_prompt_that_a_person_changes_waits_for_them_and_is_reported() {
 
 #[test]
 fn a_persons_input_spends_an_old_notice_and_one_at_an_older_host() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let touched = Delivery::Refused(Reason::PersonInput);
     let spent = End::Refused(Reason::PersonInput);
@@ -1139,7 +1144,7 @@ fn a_persons_input_spends_an_old_notice_and_one_at_an_older_host() {
 
 #[test]
 fn a_scrolled_transcript_is_taken_back_to_its_end_once() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let away = Screen::Away(ROWS);
     let mut timeline = stopped(due);
@@ -1162,7 +1167,7 @@ fn a_scrolled_transcript_is_taken_back_to_its_end_once() {
 
 #[test]
 fn an_empty_composer_under_something_else_only_hides_the_notice() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let mut timeline = stopped(due);
     let clear = timeline.step(1, 12, Screen::Clear, due - 1000, true);
     assert_eq!(clear, Step::Quiet);
@@ -1175,7 +1180,7 @@ fn an_empty_composer_under_something_else_only_hides_the_notice() {
 
 #[test]
 fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let draft = quota_with(Input::Draft);
     let mut timeline = stopped(due);
     // A person types a draft after the notice has appeared.
@@ -1197,7 +1202,7 @@ fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
 #[test]
 fn a_persons_word_goes_before_the_setting_for_one_limit() {
     use QuotaResumeState::{Offered, Waiting};
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     for enabled in [false, true] {
         let mut timeline = stopped(due);
@@ -1226,14 +1231,14 @@ fn a_persons_word_goes_before_the_setting_for_one_limit() {
         let asked = timeline.shown(due + MINUTE_MS, enabled);
         assert_eq!(asked, Some((setting, true)));
         timeline.choose(QuotaResumeChoice::Resume, due + MINUTE_MS);
-        let now = at(23, 22, 1);
+        let now = goes_on(23, 22, 0);
         assert!(timeline.see(1, 15, later, now, enabled).is_some());
     }
 }
 
 #[test]
 fn a_notice_that_a_restart_found_goes_on_once_a_person_asks() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let offered = Some((QuotaResumeState::Offered, true));
     let mut timeline = Timeline::new(None);
@@ -1255,7 +1260,7 @@ fn a_notice_that_a_restart_found_goes_on_once_a_person_asks() {
 #[test]
 fn the_line_says_what_is_sent_and_who_goes_first() {
     use QuotaResumeState::{Held, InUse, Waiting};
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let draft = quota_with(Input::Draft);
     let busy = Delivery::Retry(Reason::PersonRecent);
     let mut timeline = stopped(due);
@@ -1290,7 +1295,7 @@ fn the_line_says_what_is_sent_and_who_goes_first() {
 
 #[test]
 fn a_notice_that_outlasts_what_was_sent_is_told() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = stopped(due);
     assert!(timeline.see(1, 11, quota, due, true).is_some());
@@ -1305,7 +1310,7 @@ fn a_notice_that_outlasts_what_was_sent_is_told() {
 
 #[test]
 fn a_notice_out_of_sight_is_not_shown() {
-    let due = at(23, 17, 1);
+    let due = goes_on(23, 17, 0);
     let quota = same_time_quota();
     let mut timeline = stopped(due);
     let now = due - 30_000;

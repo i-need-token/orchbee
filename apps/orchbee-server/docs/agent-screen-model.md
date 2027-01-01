@@ -147,7 +147,8 @@ remote node's Worker sends with each [sample](../../../crates/capability-node-pr
 No other zone stands in for one that is not known: the notice then waits for a later sample. A
 `TZ` variable is not seen, so a Codex that follows one resumes at the wrong time or not at all.
 
-The sampler waits through the displayed minute. A notice must follow an
+The sampler waits through the displayed minute and half of the next, since a computer's clock can
+run ahead of the service's. A notice must follow an
 observed clear composer, a visible active turn, or a process birth while the observer was running.
 A time-only notice needs that evidence on the same day there. An already running Agent's first
 notice after a Session restart stays unarmed. A local time with no unique instant supplies no deadline.

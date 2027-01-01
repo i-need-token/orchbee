@@ -29,6 +29,9 @@ const WAYS_BACK: [&str; 2] = ["↓ Back to bottom", "↓ Bottom"];
 const ESC_GOES_BACK: &str = "esc latest";
 const MINUTE_MS: u64 = 60_000;
 const MAX_WAIT_MS: u64 = 8 * 24 * 60 * MINUTE_MS;
+/// How long after the minute a notice prints the Agent goes on. Codex rounds the minute down, so it
+/// has to pass, and a computer's clock can run some seconds ahead of the service's.
+const RESUMES_AFTER_MS: u64 = MINUTE_MS + 30_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct RetryTime {
@@ -99,9 +102,8 @@ impl From<Rows> for Range<usize> {
 }
 
 impl RetryTime {
-    /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
-    /// Wait through that minute so the time it rounded down has passed. A time without a date means
-    /// today on that clock.
+    /// When the Agent goes on, [`RESUMES_AFTER_MS`] after the time Codex printed as the clock
+    /// `there`, on its own machine, will show it. A time without a date means today on that clock.
     pub(super) fn deadline(self, there: LocalTime, now: u64) -> Option<u64> {
         let (year, month, day) = self.date.or_else(|| date(there, there.now))?;
         let minute = there.unix_milliseconds_at(LocalClock {
@@ -111,7 +113,7 @@ impl RetryTime {
             hour: self.hour,
             minute: self.minute,
         })?;
-        let deadline = minute.checked_add(MINUTE_MS)?;
+        let deadline = minute.checked_add(RESUMES_AFTER_MS)?;
         (deadline > now && deadline - now <= MAX_WAIT_MS).then_some(deadline)
     }
 
