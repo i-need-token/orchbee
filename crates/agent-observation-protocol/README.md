@@ -161,6 +161,11 @@ reuse it rather than keeping their own tables.
   The crate never reads the file system: a caller that can resolves that operand to its real path,
   classifies again with it, and adopts the result only when that path proves the provider, so a
   name alone still proves nothing.
+- Released native images: an Agent's release archive, as Pi's, holds its program compiled into one
+  file beside the `package.json` of its package, and stands wherever a person or a version manager
+  unpacked it. `unverified_native_image` says that only an image's shared or generic name leaves it
+  unverified; the Server then reads the package's name from that file and classifies the image
+  again as `node_modules/<package>/<image>`, so the entry's install roots decide.
 - Provider arguments: `interactive_agent_arguments` returns the provider and the arguments after
   its program exactly as the classifier read them, and only when it finds the process interactive.
   A reader of a provider's own command line, such as the Server's conversation id source, uses it,

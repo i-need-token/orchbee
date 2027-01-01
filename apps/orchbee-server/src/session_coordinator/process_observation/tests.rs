@@ -1,6 +1,6 @@
 //! A POSIX Host's samples, in the shapes macOS reports, name the Agent a Windows sample of the
 //! same launch would. Only POSIX builds decode the POSIX Host's quoted command lines.
-use super::script_operands::{ANSWER_WAIT, OperandResolver, file_real_path, resolve_with};
+use super::unverified_rows::{ANSWER_WAIT, FileResolver, file_answer, resolve_with};
 use super::*;
 use orchbee_terminal_protocol::{AttachmentId, TerminalId, TerminalProcess};
 use std::time::Duration;
@@ -154,15 +154,15 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
             },
         ],
     };
-    let resolver = OperandResolver::spawn(file_real_path).unwrap();
-    let resolve_script_operands = |sample: &TerminalProcessInfo| resolve_with(&resolver, sample);
+    let resolver = FileResolver::spawn(file_answer).unwrap();
+    let resolve = |sample: &TerminalProcessInfo| resolve_with(&resolver, sample);
     let unresolved = sample(&["node", "bin/copilot"], Some(root));
     assert_eq!(
         identify(&unresolved, None),
         None,
         "the name alone proves nothing"
     );
-    let resolved = resolve_script_operands(&unresolved).unwrap();
+    let resolved = resolve(&unresolved).unwrap();
     let entry = package.join("index.js");
     assert_eq!(
         resolved.processes[1].arguments(),
@@ -173,7 +173,7 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
         Some((20, AgentReportProvider::Copilot))
     );
     let absolute = format!("{root}/bin/copilot");
-    assert!(resolve_script_operands(&sample(&["node", &absolute], None)).is_some());
+    assert!(resolve(&sample(&["node", &absolute], None)).is_some());
     let outside = format!("{root}/bin/cbc");
     for (argv, directory) in [
         (["node", "bin/copilot"], None),
@@ -181,7 +181,7 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
         (["node", outside.as_str()], None),
     ] {
         assert_eq!(
-            resolve_script_operands(&sample(&argv, directory)),
+            resolve(&sample(&argv, directory)),
             None,
             "{argv:?} {directory:?}"
         );
@@ -193,7 +193,7 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
 #[test]
 fn an_unanswered_real_path_lookup_leaves_the_row_unchanged_within_the_wait() {
     let (release, held) = std::sync::mpsc::channel::<()>();
-    let resolver = OperandResolver::spawn(move |_| {
+    let resolver = FileResolver::spawn(move |_| {
         let _released = held.recv();
         None
     })

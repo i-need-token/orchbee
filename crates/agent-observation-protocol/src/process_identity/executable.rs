@@ -133,6 +133,15 @@ pub fn unverified_script_operand(image: Option<&str>, argv: Option<&[String]>) -
     }
 }
 
+/// Whether only the shared or generic name of the native image `image` leaves it unverified, because
+/// it stands outside every listed install root. A reader that can see the file system may find the
+/// package the image was released in, such as by the `package.json` beside it, and classify the
+/// process again with the path an install of that package would give the image; the name alone still
+/// proves nothing.
+pub fn unverified_native_image(image: &str) -> bool {
+    matches!(resolve_name(image), Name::Unproven(_))
+}
+
 /// What a process resolves to before its provider's mode grammar applies.
 enum Resolved<'a> {
     /// A provider shape with the arguments after its program; `None` when they are unreadable.

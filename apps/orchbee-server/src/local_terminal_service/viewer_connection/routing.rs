@@ -8,7 +8,7 @@ use super::{
     WorkerOperationResult, WorkerOutcome, WorkerRequest, WorkerRequestError, rejected,
     snapshot_reason, unavailable,
 };
-use crate::session_coordinator::resolve_script_operands;
+use crate::session_coordinator::resolve_unverified_rows;
 use crate::viewer_ready::{PushedFailure, PushedPoll, PushedViewer};
 use crate::worker_obcn_carrier::CompletionEffect;
 use orchbee_capability_node_protocol::{
@@ -713,7 +713,7 @@ fn valid_selection_action_record(
     }
 }
 
-/// Validates and observes a relayed process record. When a script operand resolves, `record`
+/// Validates and observes a relayed process record. When an unverified row resolves, `record`
 /// becomes the record that carries the resolved sample, so the Client reads the rows this Server
 /// observed. A Client that did not negotiate `managed_fish` reads that launch kind as `other`.
 pub(super) fn valid_process_record(
@@ -756,8 +756,8 @@ pub(super) fn valid_process_record(
     }
     true
 }
-/// Validates complete correlated process evidence without publishing it, with every script
-/// operand this build resolves already in its rows.
+/// Validates complete correlated process evidence without publishing it, with every unverified row
+/// this Server resolves already in its place.
 pub(super) fn process_record(
     viewer: &ViewerAttachment<'_>,
     operation: OperationId,
@@ -766,10 +766,10 @@ pub(super) fn process_record(
     process_evidence(viewer, operation, record).map(|evidence| evidence.map(|e| e.sample))
 }
 
-/// One validated process sample with the script operands this build resolves.
+/// One validated process sample with the unverified rows this Server resolves.
 struct ProcessEvidence {
     sample: TerminalProcessInfo,
-    /// The record that carries `sample`, present only when an operand resolved.
+    /// The record that carries `sample`, present only when a row resolved.
     record: Option<Vec<u8>>,
 }
 
@@ -803,7 +803,7 @@ fn process_evidence(
         {
             return Err(());
         }
-        let resolved = resolve_script_operands(&info)
+        let resolved = resolve_unverified_rows(&info)
             .and_then(|sample| Some((carried_record(&envelope, &sample)?, sample)));
         return Ok(Some(match resolved {
             Some((carried, sample)) => ProcessEvidence {
