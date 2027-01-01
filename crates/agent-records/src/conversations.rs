@@ -14,8 +14,7 @@ use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, PresentationConversationTitle,
 };
 use std::{
-    fs::File,
-    io::{self, Read, Seek, SeekFrom},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -177,20 +176,5 @@ fn bare_command(request: &str) -> bool {
             && name.chars().all(|character| {
                 character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ':')
             })
-    })
-}
-
-/// The last `most` bytes of the file at `path`, from the start of a line.
-fn tail_text(path: &Path, most: u64) -> io::Result<String> {
-    let mut file = File::open(path)?;
-    let start = file.metadata()?.len().saturating_sub(most);
-    file.seek(SeekFrom::Start(start))?;
-    let mut bytes = Vec::new();
-    file.take(most).read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes);
-    Ok(match (start, text.find('\n')) {
-        (0, _) => text.into_owned(),
-        (_, Some(end)) => text[end + 1..].to_owned(),
-        (_, None) => String::new(),
     })
 }

@@ -6,11 +6,9 @@
 //! list leaves those out and says older ones may be missing.
 
 use super::lines::{self, Line, Lines};
-use super::{
-    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, tail_text,
-};
+use super::{Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command};
 use crate::{
-    files::{listed, modified, same_directory},
+    files::{listed, modified, same_directory, tail_text},
     run::identity,
     times::rfc3339_milliseconds,
 };

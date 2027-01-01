@@ -276,10 +276,10 @@ stays as it was.
 | Source        | Provider ids                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `minimax-code`                                                |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `cline`, `minimax-code`                               |
 | Command line  | every provider in the [table](#rows)                                                                                                                  |
 
-Kilo and MiMo Code keep a session's directory only in databases the Server does not read.
+MiMo Code keeps a session's directory only in a database the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
 conversation under another id in SQLite, so its run entry would resume nothing. Letta, Devin and
 Cursor have no file source here. These resume only through the command line or a hook session.
@@ -333,7 +333,7 @@ Windows it keeps only its [session store](#session-store) entries.
 | `grok`           | `~/.grok/active_sessions.json`                   | the process's newest entry, opened at or after its creation                                                   |
 | `qwen-code`      | `~/.qwen/sessions/<pid>.json`                    | an interactive (`tui`) entry started at or after the process's creation; one session only                     |
 | `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock` | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                      |
-| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest session the process started, named for a time since the run started                                |
+| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`          | the newest the process started, named for a time since the run started; none of Cline's background process    |
 | `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`  | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation   |
 | `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`   | the one conversation lock the process holds open                                                              |
 | `codex`          | `~/.codex/thread-writer-locks/<id>.lock`         | of the user threads whose lock the process holds open and that have a record, the one opened or written last  |
@@ -406,8 +406,31 @@ or separator.
 | `kimi`         | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
 | `gemini`       | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
 | `antigravity`  | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |
-| `opencode`     | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| `opencode` 2.x | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| `opencode` 1.x | `~/.local/share/opencode/opencode.db`                            | the `id` of a `session` row, in its `directory`                                 |
+| `kilo`         | `~/.local/share/kilo/kilo.db`                                    | as OpenCode 1.x                                                                 |
+| `cline`        | `~/.cline/data/sessions/<id>/<id>.json`                          | the `session_id` of an interactive `cli` session, in its `cwd`                  |
 | `minimax-code` | `~/.minimax/v2/sqlite/runtime-state.sqlite`                      | the `session_id` of a `local_runtime_sessions` row, in its `workspace_dir`      |
+
+A Gemini that starts adds a summary to the session its directory had before. A Gemini session
+therefore counts by the last `lastUpdated` in the last 64 KiB of its file, never by the file's own
+time.
+
+The first Cline starts a background process, and each later one has that hold its session, whose
+record then names that process and not the run's. The store gives such a session when it began, as
+its name tells, since the run had the directory to itself; one of Cline's editor extension has
+another `source`. On Windows that process is one of the first run's own too, so the
+[run table](#run-table) leaves out what it holds: it is the one that keeps
+`~/.cline/data/locks/hub/production.json.instance.lock` open.
+
+OpenCode 1.x and Kilo keep the sessions of all their programs in one table. A row counts while it is
+not archived and has no parent, as a subagent's has, no permissions of its own, as one of
+`opencode run` has, and no metadata, as one of Kilo's editor extension has. An interface that starts
+where a repository was made since takes the directory's earlier sessions into the new project and
+gives each a new time, so one made before the run started counts only when it was written ten
+seconds after that start. A session that OpenCode's desktop or web application, or another program
+of its server, writes in the directory looks like the interface's, and is taken for it while that
+has none.
 
 MiniMax Code's desktop application, its ACP server and `mcode exec` keep their conversations in the
 same table, and no row tells which program wrote it. Each program holds a lease in
@@ -416,8 +439,9 @@ after every program but the published runs' own had ended, and only while the ru
 lease there, since one with another data folder keeps its conversations elsewhere. It must also be
 one a person holds: of version 3, of the kind `conversation`, visible, not archived, without a
 parent, and not marked interrupted, as a MiniMax Code that starts marks, with a new time, each one
-that another left at work. The Server reads the database from its files alone: it takes no lock and
-writes nothing.
+that another left at work.
+
+The Server reads these databases from their files alone: it takes no lock and writes nothing.
 
 #### Command line
 
@@ -853,8 +877,9 @@ and the Retry handover (a reference handed over while the driver runs is taken b
 it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
 leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
 wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
-Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader but Pi's,
-Codex's and MiniMax Code's, the refusal retry and the give-up's commit are not claimed by unit tests.
+Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, the session store readers of Oh My Pi,
+Droid, Qoder CLI, Kimi, Antigravity and OpenCode 2.x, the refusal retry and the give-up's commit are
+not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the
@@ -891,11 +916,11 @@ from its current directory first, where every provider's stub sits.
 Every delivery it sees passes the Host's prompt gate at cmd's marked prompt.
 
 Manual runs on Windows stopped and started a Session around each real Agent the run table and
-session store cover, Cline and MiniMax Code excepted, as they were not installed: each conversation
-reopened in its Panel through managed PowerShell, Claude Code's and Codex's with their carried
-`--model`. They ran Claude Code 2.1.331, Copilot 1.0.115, Qoder CLI 1.1.97, Kimi 2.7.3, OpenCode
-2.2.5 and the versions of Grok, Qwen Code, Pi, Oh My Pi, Droid, Gemini, Antigravity and Codex
-installed then.
+session store cover, Cline, Kilo, MiniMax Code and OpenCode 1.x excepted, as they were not
+installed: each conversation reopened in its Panel through managed PowerShell, Claude Code's and
+Codex's with their carried `--model`. They ran Claude Code 2.1.331, Copilot 1.0.115, Qoder CLI
+1.1.97, Kimi 2.7.3, OpenCode 2.2.5 and the versions of Grok, Qwen Code, Pi, Oh My Pi, Droid, Gemini,
+Antigravity and Codex installed then.
 
 It does not prove:
 
@@ -921,11 +946,11 @@ It does not prove:
   Node writes `procStart` as the sampled creation time, and whether it rewrites `sessionId` on
   `/clear` or `/resume`. The format and the native build's equality with the Host's sample were
   read from one 2.1.322 run, and a 2.1.331 run resumed;
-- any run table or session store on macOS or Linux, any Agent version other than those run, or Cline
-  and MiniMax Code at all, whose 0.9.4 table and leases were read from its source: store layouts
-  change between versions, and a changed layout gives no entry. That Claude Code's POSIX build keeps
-  `startedAt` after its process starts, and that each `agy` holds exactly one conversation lock open,
-  were read from one macOS machine each, unresumed;
+- any run table or session store on macOS or Linux, any Agent version other than those run, or Cline,
+  Kilo, MiniMax Code and OpenCode 1.x at all, whose stores were read from the sources of 3.0.77,
+  7.11.3, 0.9.4 and 1.19.6: store layouts change between versions, and a changed layout gives no
+  entry. That Claude Code's POSIX build keeps `startedAt` after its process starts, and that each
+  `agy` holds exactly one conversation lock open, were read from one macOS machine each, unresumed;
 - that a real OpenCode 2.x loads both plugins without a plugin error, or that its TUI context
   behaves as the 2.2.5 TUI plugin API types it: the adapter follows those sources, and a real
   2.2.5 run is still pending;

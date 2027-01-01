@@ -16,10 +16,10 @@
 //! question and agy's answer, in Markdown, once agy gave it.
 
 use super::lines::{self, Line, Lines};
-use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, bare_command, tail_text};
+use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, bare_command};
 use crate::{
     antigravity::forks,
-    files::{modified, same_directory},
+    files::{modified, same_directory, tail_text},
     run::identity,
     times::rfc3339_milliseconds,
 };

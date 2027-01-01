@@ -17,21 +17,24 @@
 //!   files under `~/.qoder-cn`.
 //! - Kimi: `~/.kimi-code/sessions/<folder>/session_<id>/state.json` with `id` and `cwd`.
 //! - Gemini: `~/.gemini/tmp/<project>/chats/session-*.jsonl`, the project named for the directory in
-//!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId`.
+//!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId` and whose last
+//!   `lastUpdated` says when it last went on.
 //! - Antigravity: the conversation `~/.gemini/antigravity-cli/cache/last_conversations.json` names
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
 //! - OpenCode: the tabs `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory, when
-//!   that file was written since the run started. Every OpenCode writes it.
-//! - MiniMax Code: a table of its [database](tables).
+//!   that file was written since the run started. Every OpenCode writes it. OpenCode 1.x keeps none,
+//!   but a table of its [database](tables), as Kilo and MiniMax Code do.
+//! - Cline: `~/.cline/data/sessions/<session>/<session>.json`, of an interactive session of the
+//!   terminal interface, with its `cwd`.
 
-use super::named;
+use super::{named, run_tables::cline_begun_since};
 use crate::{
     Agent, RunAnchor, codex,
     files::{
         directories_since, files_since, json_file, leading_lines, listed, modified, same_directory,
-        text, written_since,
+        tail_text, text, written_since,
     },
-    times::since,
+    times::{rfc3339_milliseconds, since},
 };
 use std::path::{Path, PathBuf};
 
@@ -42,6 +45,8 @@ mod tests;
 /// How long an Agent may go on writing a session after its run was seen to leave, as one does whose
 /// terminal was closed under it.
 const LEAVING_MILLISECONDS: u64 = 5_000;
+/// How much of its end tells when a Gemini session last went on.
+const GEMINI_END_BYTES: u64 = 64 * 1024;
 
 /// The directory a run has to itself now, and what tells the run's sessions there from others'.
 pub(super) struct Place<'a> {
@@ -81,7 +86,12 @@ pub(super) fn of(agent: Agent) -> Option<Store> {
         Agent::Kimi => kimi,
         Agent::Gemini => gemini,
         Agent::Antigravity => |home, place| antigravity(home, place).into_iter().collect(),
-        Agent::OpenCode => |home, place| opencode(home, place).unwrap_or_default(),
+        Agent::OpenCode => |home, place| {
+            (opencode(home, place).filter(|tabs| !tabs.is_empty()))
+                .unwrap_or_else(|| tables::opencode(home, place))
+        },
+        Agent::Kilo => tables::kilo,
+        Agent::Cline => cline,
         Agent::MinimaxCode => tables::minimax,
         _ => return None,
     })
@@ -194,8 +204,37 @@ fn gemini(home: &Path, place: &Place<'_>) -> Vec<String> {
         })
         .filter_map(|(_, path, _)| {
             let line = leading_lines(&path, 1).into_iter().next()?;
-            let main = text(&line, "kind").is_none_or(|kind| kind == "main");
-            main.then(|| named(text(&line, "sessionId")?)).flatten()
+            let own = text(&line, "kind").is_none_or(|kind| kind == "main")
+                && since(gemini_updated(&path)?, place.alone());
+            own.then(|| named(text(&line, "sessionId")?)).flatten()
+        })
+        .collect()
+}
+
+/// When a message was last added to the session in the file at `path`, as the line after it says. The
+/// file's own time tells less: a Gemini that starts adds a summary to the directory's session before.
+fn gemini_updated(path: &Path) -> Option<u64> {
+    let end = tail_text(path, GEMINI_END_BYTES).ok()?;
+    end.lines().rev().find_map(|line| {
+        let line: serde_json::Value = serde_json::from_str(line).ok()?;
+        rfc3339_milliseconds(text(line.get("$set")?, "lastUpdated")?)
+    })
+}
+
+/// A run that finds Cline's background process leaves its session to that one, whose process id the
+/// record then names. What a run that left was at work on may go on there, so only a session begun
+/// since the run is alone counts. Cline's other programs leave theirs there too.
+fn cline(home: &Path, place: &Place<'_>) -> Vec<String> {
+    listed(&home.join(".cline").join("data").join("sessions"))
+        .into_iter()
+        .filter(|(name, _, metadata)| metadata.is_dir() && cline_begun_since(name, place.alone()))
+        .filter_map(|(name, folder, _)| {
+            let record: serde_json::Value = json_file(&folder.join(format!("{name}.json")))?;
+            let own = text(&record, "session_id")? == name
+                && text(&record, "source")? == "cli"
+                && record.get("interactive")?.as_bool()?
+                && same_directory(text(&record, "cwd")?, place.directory);
+            own.then(|| named(&name)).flatten()
         })
         .collect()
 }

@@ -5,7 +5,7 @@
 use crate::{RunAnchor, times::since};
 use std::{
     fs::{File, Metadata},
-    io::{BufRead, BufReader, Read},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -139,6 +139,21 @@ pub(crate) fn leading_lines(path: &Path, count: usize) -> Vec<serde_json::Value>
         }
     }
     values
+}
+
+/// The last `most` bytes of the file at `path`, from the start of a line.
+pub(crate) fn tail_text(path: &Path, most: u64) -> io::Result<String> {
+    let mut file = File::open(path)?;
+    let start = file.metadata()?.len().saturating_sub(most);
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = Vec::new();
+    file.take(most).read_to_end(&mut bytes)?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(match (start, text.find('\n')) {
+        (0, _) => text.into_owned(),
+        (_, Some(end)) => text[end + 1..].to_owned(),
+        (_, None) => String::new(),
+    })
 }
 
 /// A text field of a JSON object.

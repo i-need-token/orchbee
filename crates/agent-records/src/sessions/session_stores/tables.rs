@@ -1,6 +1,8 @@
 //! The session stores Agents keep as a table of an SQLite database, which is read from its files alone:
 //!
 //! - MiniMax Code: the table `local_runtime_sessions` of `~/.minimax/v2/sqlite/runtime-state.sqlite`.
+//! - OpenCode 1.x and Kilo: the table `session` of `~/.local/share/opencode/opencode.db` and of
+//!   `~/.local/share/kilo/kilo.db`.
 
 use super::{LEAVING_MILLISECONDS, Place, named};
 use crate::{
@@ -18,6 +20,8 @@ const TRIES: usize = 3;
 const MAXIMUM_BYTES: u64 = 64 * 1024 * 1024;
 /// How long a program of MiniMax Code may go on after it last renewed its lease, by its own rule.
 const MINIMAX_LEASE_MILLISECONDS: u64 = 10_000;
+/// How long an OpenCode that starts may take to get to its directory's earlier sessions.
+const OPENCODE_START_MILLISECONDS: u64 = 10_000;
 
 /// What `session` finds in the rows of `table` in the database at `path`; nothing where that cannot
 /// be read as it stood at one time.
@@ -49,6 +53,33 @@ fn dated(row: &Row<'_>, column: &str, instant: u64) -> bool {
     row.integer(column)
         .and_then(|time| u64::try_from(time).ok())
         .is_some_and(|time| since(time, instant))
+}
+
+pub(super) fn opencode(home: &Path, place: &Place<'_>) -> Vec<String> {
+    opencode_sessions(home, "opencode", place)
+}
+
+pub(super) fn kilo(home: &Path, place: &Place<'_>) -> Vec<String> {
+    opencode_sessions(home, "kilo", place)
+}
+
+/// The sessions a person holds in the interface of `program`, which stems from OpenCode 1.x. A
+/// subagent's has a parent, one of `opencode run` has permissions of its own, and one of Kilo's editor
+/// extension has metadata. An OpenCode that starts where a repository was made since takes the
+/// directory's earlier sessions into the new project, which gives each a new time.
+fn opencode_sessions(home: &Path, program: &str, place: &Place<'_>) -> Vec<String> {
+    let folder = home.join(".local").join("share").join(program);
+    let taken_in = place.started + OPENCODE_START_MILLISECONDS;
+    sessions(&folder.join(format!("{program}.db")), "session", |row| {
+        let held = dated(row, "time_updated", place.alone())
+            && (dated(row, "time_created", place.started) || dated(row, "time_updated", taken_in))
+            && same_directory(row.text("directory")?, place.directory)
+            && ["parent_id", "permission", "metadata"]
+                .iter()
+                .all(|column| row.text(column).is_none())
+            && row.integer("time_archived").is_none();
+        held.then(|| named(row.text("id")?)).flatten()
+    })
 }
 
 /// The conversations a person holds there. Rows of earlier releases tell that in no column of their

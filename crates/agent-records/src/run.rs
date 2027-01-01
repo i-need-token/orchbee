@@ -16,6 +16,7 @@ pub enum Agent {
     Grok,
     #[serde(rename = "opencode")]
     OpenCode,
+    Kilo,
     #[serde(rename = "qodercli")]
     QoderCli,
     Droid,
@@ -31,12 +32,13 @@ pub enum Agent {
 }
 
 impl Agent {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Antigravity,
         Self::Grok,
         Self::OpenCode,
+        Self::Kilo,
         Self::QoderCli,
         Self::Droid,
         Self::Kimi,
@@ -58,6 +60,7 @@ impl Agent {
             Self::Antigravity => "antigravity",
             Self::Grok => "grok",
             Self::OpenCode => "opencode",
+            Self::Kilo => "kilo",
             Self::QoderCli => "qodercli",
             Self::Droid => "droid",
             Self::Kimi => "kimi",

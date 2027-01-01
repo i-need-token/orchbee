@@ -16,7 +16,7 @@
 //! - GitHub Copilot: `~/.copilot/session-state/<session>/inuse.<pid>.lock`, the one session the
 //!   process holds open, once its `events.jsonl` holds a conversation to resume.
 //! - Cline: `~/.cline/data/sessions/<session>/<session>.json`, the newest session the process
-//!   started.
+//!   started, unless it is the background process that holds those of other runs.
 //! - Kimi: `~/.kimi-code/sessions/<folder>/<session>/presence/<pid>-<id>.json`, the one session the
 //!   process marks open, matched on the start it records.
 //! - Antigravity: `~/.gemini/antigravity-cli/presence/<conversation>.lock`, the one conversation
@@ -32,11 +32,11 @@ use crate::{
     Agent, RunAnchor, RunProbe, Unnamed,
     antigravity::open_conversation,
     claude, codex,
-    files::{created, directories_since, json_file, listed, text, written_since},
+    files::{created, directories_since, holds_open, json_file, listed, text, written_since},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
 use serde::Deserialize;
-use std::path::Path;
+use std::{collections::HashMap, path::Path};
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
     let processes = probe.processes.as_slice();
@@ -125,29 +125,39 @@ fn copilot(home: &Path, processes: &[RunAnchor]) -> Option<String> {
 }
 
 /// Cline names each session by its start in Unix milliseconds, so only sessions named for a time
-/// since the run started are read; a process that started several holds the newest.
+/// since the run started are read; a process that started several holds the newest. The first run
+/// leaves a background process behind, on Windows still as one of its own, which holds the sessions
+/// of every later run and is told by its lock.
 fn cline(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let sessions = home.join(".cline").join("data").join("sessions");
+    let data = home.join(".cline").join("data");
+    let lock = (data.join("locks").join("hub")).join("production.json.instance.lock");
     let started = unix_milliseconds(processes.first()?.created)?;
-    listed(&sessions)
+    let mut background = HashMap::new();
+    listed(&data.join("sessions"))
         .into_iter()
-        .filter(|(name, _, metadata)| {
-            metadata.is_dir()
-                && name
-                    .get(..13)
-                    .and_then(|digits| digits.parse::<u64>().ok())
-                    .is_some_and(|named| since(named, started))
-        })
+        .filter(|(name, _, metadata)| metadata.is_dir() && cline_begun_since(name, started))
         .filter_map(|(name, folder, _)| {
             let record: serde_json::Value = json_file(&folder.join(format!("{name}.json")))?;
             let pid = record.get("pid")?.as_u64()?;
+            let process = *processes.iter().find(|own| u64::from(own.pid) == pid)?;
             let begun = rfc3339_milliseconds(text(&record, "started_at")?)?;
             let own = text(&record, "session_id")? == name
-                && since(begun, process_started(processes, pid)?);
-            own.then(|| Some((begun, named(&name)?))).flatten()
+                && since(begun, unix_milliseconds(process.created)?);
+            own.then(|| Some((begun, process, named(&name)?))).flatten()
         })
-        .max_by_key(|(begun, _)| *begun)
-        .map(|(_, session)| session)
+        .filter(|(_, process, _)| {
+            let held = || holds_open(*process, &lock);
+            !*background.entry(process.pid).or_insert_with(held)
+        })
+        .max_by_key(|(begun, ..)| *begun)
+        .map(|(.., session)| session)
+}
+
+/// Whether the Cline session `name` began at or after `instant`, by the start in its name.
+pub(super) fn cline_begun_since(name: &str, instant: u64) -> bool {
+    name.get(..13)
+        .and_then(|digits| digits.parse::<u64>().ok())
+        .is_some_and(|begun| since(begun, instant))
 }
 
 #[derive(Deserialize)]

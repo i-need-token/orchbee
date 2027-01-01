@@ -1,4 +1,5 @@
-//! Whose a session in a store is that tells its sessions apart only by directory and time.
+//! Whose a session is where an Agent's files leave room for doubt: in a store that tells its sessions
+//! apart only by directory and time, and with a process that holds those of several runs.
 use super::{Seen, SessionSource, session};
 use crate::{Agent, RunAnchor, RunProbe};
 use std::{
@@ -94,4 +95,45 @@ fn what_another_run_left_in_the_directory_is_never_the_runs() {
     // Of two, it may have gone on to the other.
     home.write(THEIRS, 2 * MINUTE);
     assert_eq!(home.session(Some(MINE), left), None);
+}
+
+/// The first Cline starts a process in the background, which on Windows stays one of its run's and
+/// holds the sessions of every later run. It is told by a lock it keeps open, as this test's own
+/// process does, which only there can stand in for a sampled one.
+#[cfg(windows)]
+#[test]
+fn a_cline_run_does_not_hold_what_its_background_process_has_of_others() {
+    let home = Home::new();
+    let data = home.path.join(".cline").join("data");
+    let locks = data.join("locks").join("hub");
+    fs::create_dir_all(&locks).unwrap();
+    let lock = File::create(locks.join("production.json.instance.lock")).unwrap();
+    let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
+    let id = "1900000000000_aaaaa";
+    fs::create_dir_all(data.join("sessions").join(id)).unwrap();
+    let record = serde_json::json!({
+        "session_id": id, "source": "cli", "interactive": true, "cwd": "/work/other", "pid": pid,
+        "started_at": "2030-03-17T17:46:40.000Z",
+    });
+    let file = data.join("sessions").join(id).join(format!("{id}.json"));
+    fs::write(file, record.to_string()).unwrap();
+    let run = RunAnchor {
+        pid: 1,
+        created: created - 1,
+    };
+    let probe = RunProbe {
+        agent: Agent::Cline,
+        anchor: run,
+        processes: vec![run, RunAnchor { pid, created }],
+        directory: Some("/work".into()),
+        named: None,
+        returns: None,
+        found: None,
+        shared_directory: false,
+        others: Vec::new(),
+    };
+    assert_eq!(session(&home.path, &probe, &Seen::default()), None);
+    drop(lock);
+    let held = Some((SessionSource::RunTable, id.to_owned()));
+    assert_eq!(session(&home.path, &probe, &Seen::default()), held);
 }
