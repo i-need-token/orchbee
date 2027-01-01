@@ -7,6 +7,7 @@ import {
 	defaultWorkbenchShortcutBindings,
 	resolveWorkbenchShortcut,
 	WORKBENCH_SHORTCUTS,
+	workbenchShortcutChords,
 } from '../workbench-shortcuts';
 
 interface ShortcutEventOverrides {
@@ -33,6 +34,21 @@ function shortcutEvent(overrides: ShortcutEventOverrides = {}) {
 }
 
 describe('Workbench shortcuts', () => {
+	it("leaves a page the terminals' keys, which stand in the same table as the window's", () => {
+		const bindings = {
+			...defaultWorkbenchShortcutBindings('apple'),
+			'terminal.selection.copy': { code: 'KeyC', modifiers: ['mod'] as const },
+		};
+		const keys = workbenchShortcutChords(bindings).map((chord) =>
+			keyboardShortcutChordKey(chord, 'apple'),
+		);
+		const { search } = WORKBENCH_SHORTCUTS;
+		expect(keys).toContain(keyboardShortcutChordKey(search.defaults.apple, 'apple'));
+		expect(keys).not.toContain(
+			keyboardShortcutChordKey(bindings['terminal.selection.copy'], 'apple'),
+		);
+	});
+
 	it('owns stable semantic actions and platform displays', () => {
 		expect(WORKBENCH_SHORTCUTS.actionsSearch.id).toBe('workbench.search.open');
 		expect(WORKBENCH_SHORTCUTS.closeActiveTerminal.id).toBe('workbench.terminal.active.close');

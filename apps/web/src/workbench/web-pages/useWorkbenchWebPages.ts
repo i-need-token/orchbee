@@ -15,9 +15,10 @@ import type {
 	WorkbenchWebPageReferences,
 	WorkbenchWebPages,
 } from '../types/workbench-web-pages';
-import type {
-	WorkbenchScopedShortcutBinding,
-	WorkbenchShortcutBindings,
+import {
+	workbenchShortcutChords,
+	type WorkbenchScopedShortcutBinding,
+	type WorkbenchShortcutBindings,
 } from '../utils/workbench-shortcuts';
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 import {
@@ -151,8 +152,7 @@ export function useWorkbenchWebPages({
 		else webPages?.closePopup(contentId, popup.popupId);
 	});
 	const keys = React.useMemo(() => {
-		const chords: KeyboardShortcutChord[] = [];
-		for (const bound of Object.values(shortcutBindings)) if (bound !== null) chords.push(bound);
+		const chords: KeyboardShortcutChord[] = [...workbenchShortcutChords(shortcutBindings)];
 		for (const { definition, sequence } of scopedShortcutBindings ?? []) {
 			if (definition.scope === 'shell') chords.push(sequence[0]);
 		}

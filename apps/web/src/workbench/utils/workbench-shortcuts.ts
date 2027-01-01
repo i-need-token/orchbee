@@ -784,6 +784,20 @@ export function defaultWorkbenchShortcutBindings(
 	return DEFAULT_WORKBENCH_SHORTCUT_BINDINGS[platform];
 }
 
+/**
+ * The keys the window's own shortcuts have now, for a web page or a file's frame that has the keyboard
+ * to leave to the window. The table that holds them holds the terminals' too, such as Command+C,
+ * Command+V and Command+A on a Mac, which stay with the page as they stay with a text field.
+ */
+export function workbenchShortcutChords(
+	bindings: WorkbenchShortcutBindings,
+): readonly KeyboardShortcutChord[] {
+	return WORKBENCH_SHORTCUT_ACTIONS.flatMap((action) => {
+		const current = bindings[WORKBENCH_SHORTCUTS[action].shortcutId];
+		return current === null ? [] : [current];
+	});
+}
+
 /** The label of a shortcut's keys, or null while it has none. */
 export function formatWorkbenchShortcut(
 	action: WorkbenchShortcutAction,

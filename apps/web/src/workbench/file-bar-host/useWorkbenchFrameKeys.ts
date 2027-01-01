@@ -8,7 +8,10 @@ import * as React from 'react';
 import { CODE_EDITOR_ACTION_IDS } from '../../code-editor';
 import { FILE_OVERLAY_IMAGE_ACTION_IDS } from '../../file-overlay';
 import type { DesktopFrameKey } from '../../file-session';
-import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
+import {
+	workbenchShortcutChords,
+	type WorkbenchScopedShortcutBinding,
+} from '../utils/workbench-shortcuts';
 import type { WorkbenchFileBarHostOptions } from './workbench-file-bar-host-contract';
 
 /** What an editor and an image preview do with what they show, as a page or a PDF file does with its own. */
@@ -37,8 +40,8 @@ export function useWorkbenchFrameKeys({
 }: UseWorkbenchFrameKeysOptions): void {
 	const keys = React.useMemo((): readonly DesktopFrameKey[] => {
 		const chords = new Map<string, KeyboardShortcutChord>();
-		const keep = (chord: KeyboardShortcutChord | null): void => {
-			if (chord !== null) chords.set(keyboardShortcutChordKey(chord, shortcutPlatform), chord);
+		const keep = (chord: KeyboardShortcutChord): void => {
+			chords.set(keyboardShortcutChordKey(chord, shortcutPlatform), chord);
 		};
 		for (const { definition, sequence } of scopedShortcutBindings) {
 			const { actionId, scope } = definition;
@@ -46,7 +49,7 @@ export function useWorkbenchFrameKeys({
 			if (!CONTENT_ACTION_IDS.has(actionId)) keep(sequence[0]);
 		}
 		for (const held of configuredCommandKeys.chords.values()) held.forEach(keep);
-		Object.values(shortcutBindings).forEach(keep);
+		workbenchShortcutChords(shortcutBindings).forEach(keep);
 		return [...chords.values()].map((chord) => {
 			const held = keyboardShortcutChordModifiers(chord, shortcutPlatform);
 			return {
