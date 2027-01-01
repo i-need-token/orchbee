@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "寫在代理程式命令列裡的金鑰不再儲存，重新啟動後代理程式回來時不會帶著它。"
 	},
+	"idle-shells": {
+		"text": "使用 Powerlevel10k 或 Git Bash 的終端機，裡面沒有程式在執行時，關閉不再詢問。"
+	},
 	"pi-archive": {
 		"text": "從發行壓縮檔解開的 Pi（例如透過 mise 安裝），以及用 npm 安裝的 GitHub Copilot 或 Grok，現在都能辨識。"
 	},

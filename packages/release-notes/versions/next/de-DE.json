@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "Ein Schlüssel in der Befehlszeile eines Agenten wird nicht mehr gespeichert. Nach einem Neustart kehrt der Agent ohne ihn zurück."
 	},
+	"idle-shells": {
+		"text": "Ein Terminal mit Powerlevel10k oder Git Bash schließt ohne Rückfrage, solange nichts darin läuft."
+	},
 	"pi-archive": {
 		"text": "Orchbee erkennt jetzt auch Pi, wenn es wie bei mise aus seinem Release-Archiv entpackt wurde, sowie GitHub Copilot und Grok, wenn sie mit npm installiert wurden."
 	},

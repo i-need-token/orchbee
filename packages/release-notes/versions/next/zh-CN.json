@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "写在 Agent 命令行里的密钥不再保存，重启后 Agent 回来时不带它。"
 	},
+	"idle-shells": {
+		"text": "用了 Powerlevel10k 或 Git Bash 的终端，里面没有程序在运行时，关闭不再询问。"
+	},
 	"pi-archive": {
 		"text": "从发布压缩包解压的 Pi（例如用 mise 安装的），以及用 npm 安装的 GitHub Copilot 和 Grok，现在能被认出来。"
 	},

@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "エージェントのコマンドラインに書いたキーは保存されなくなりました。再起動後、エージェントはキーなしで復帰します。"
 	},
+	"idle-shells": {
+		"text": "Powerlevel10kやGit Bashを使うターミナルは、何も実行していなければ、確認なしで閉じるようになりました。"
+	},
 	"pi-archive": {
 		"text": "miseのようにリリースのアーカイブから展開したPiと、npmでインストールしたGitHub CopilotやGrokが認識されます。"
 	},

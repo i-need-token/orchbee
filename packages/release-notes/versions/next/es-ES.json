@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "Una clave escrita en la línea de comandos de un agente ya no se guarda. Tras un reinicio, el agente vuelve sin ella."
 	},
+	"idle-shells": {
+		"text": "Cerrar un terminal con Powerlevel10k o Git Bash ya no pregunta si no hay nada en ejecución en él."
+	},
 	"pi-archive": {
 		"text": "Ahora se reconocen un Pi descomprimido desde su archivo de publicación, como hace mise, y un GitHub Copilot o un Grok instalados con npm."
 	},

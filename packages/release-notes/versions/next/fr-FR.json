@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "Une clé donnée sur la ligne de commande d’un agent n’est plus enregistrée. Après un redémarrage, l’agent revient sans elle."
 	},
+	"idle-shells": {
+		"text": "Fermer un terminal avec Powerlevel10k ou Git Bash ne pose plus de question tant que rien n’y tourne."
+	},
 	"pi-archive": {
 		"text": "Un Pi extrait de son archive de publication, comme le fait mise, et un GitHub Copilot ou un Grok installé avec npm sont reconnus."
 	},

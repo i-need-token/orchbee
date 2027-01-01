@@ -173,6 +173,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "idle-shells",
+			"kind": "fixed"
+		},
+		{
 			"id": "pi-archive",
 			"kind": "fixed"
 		},

@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "A key given on the command line of an Agent is no longer saved. After a restart the Agent comes back without it."
 	},
+	"idle-shells": {
+		"text": "Closing a terminal that uses Powerlevel10k or Git Bash no longer asks while nothing runs in it."
+	},
 	"pi-archive": {
 		"text": "A Pi unpacked from its release archive, as mise does it, and a GitHub Copilot or Grok installed with npm are recognized."
 	},

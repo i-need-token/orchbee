@@ -156,6 +156,9 @@
 	"command-line-keys": {
 		"text": "에이전트의 명령줄에 적은 키를 더 이상 저장하지 않습니다. 다시 시작한 후 에이전트는 키 없이 돌아옵니다."
 	},
+	"idle-shells": {
+		"text": "Powerlevel10k나 Git Bash를 쓰는 터미널은 실행 중인 것이 없으면 이제 묻지 않고 닫힙니다."
+	},
 	"pi-archive": {
 		"text": "mise처럼 릴리스 압축 파일을 풀어 설치한 Pi, 그리고 npm으로 설치한 GitHub Copilot이나 Grok이 인식됩니다."
 	},
