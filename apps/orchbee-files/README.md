@@ -226,8 +226,8 @@ Antigravity gets exactly the person's arguments, and hands nothing over, where:
 - on Windows the first `cmd` on the search path is not the system's own, since Antigravity gives the
   command to that one.
 
-The command keeps the rest of each window, the time it starts again and the time that was news, in
-the same folder as above, one file for each folder of Antigravity. Nothing else it is told is kept,
+The command keeps the name of the plan, the rest of each window, the time it starts again and the
+time that was news, in the same folder as above, one file for each folder of Antigravity. Nothing else it is told is kept,
 such as the account's address or the title of the conversation. A window that stands still says its
 last numbers again whenever it draws, and a new one begins with those Antigravity kept. So numbers
 are news where none of the last 16 conversations said them before, and at the end of an answer, after
@@ -253,6 +253,10 @@ its thread said it. An answer says how much was used when it began: beside many 
 took long ends last and says less than is known. So for ten minutes a lower share of the same window
 does not count; in one account's records it had once taken back 35 points. A window that started
 again since is left out: how much of it is used nobody said.
+
+**An account keeps the name its plan was given last**, since not every word about a limit has one.
+Codex records it with its numbers, Claude Code says it only in the answer to a question, and
+Antigravity only to its status line. So Claude Code's plan has no name before its first question.
 
 **A press has the Agent ask.** Claude Code, Codex and Antigravity each have a command that asks
 their provider how much the account may still use, the limits of single models included. A person's

@@ -31,6 +31,9 @@ pub(super) struct Known {
     pub(super) home: String,
     /// When that was, in Unix milliseconds.
     pub(super) used: u64,
+    /// When its provider last named its plan, in Unix milliseconds, and how. Not every word does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) plan: Option<(u64, String)>,
     /// The last word about each allowance.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) told: Vec<Limits>,
@@ -88,9 +91,14 @@ impl Known {
     }
 
     /// Takes a word about an allowance. Answers whether it is news.
-    fn hear(&mut self, limits: Limits) -> bool {
+    fn hear(&mut self, mut limits: Limits) -> bool {
         if limits.at < self.whole {
             return false;
+        }
+        if let Some(plan) = &limits.plan {
+            self.on(Some((limits.at, plan.clone())));
+        } else {
+            limits.plan = self.plan.as_ref().map(|(_, plan)| plan.clone());
         }
         let mut told = self.told.iter_mut();
         let known = told.find(|told| told.id == limits.id);
@@ -102,6 +110,11 @@ impl Known {
         let news = *told != joined;
         *told = joined;
         news
+    }
+
+    /// Takes `plan` for its own unless it was named since.
+    fn on(&mut self, plan: Option<(u64, String)>) {
+        self.plan = self.plan.take().max(plan);
     }
 
     /// Notes that its provider told all there is at `at`.
@@ -165,6 +178,7 @@ impl Register {
                 for (model, at) in known.models {
                     account.worked(model, at);
                 }
+                account.on(known.plan);
                 account.told_whole(known.whole);
                 for limits in known.told {
                     account.hear(limits);
@@ -306,6 +320,7 @@ impl Register {
             name,
             home: home.to_owned(),
             used,
+            plan: None,
             told: Vec::new(),
             whole: 0,
             models: BTreeMap::new(),

@@ -30,8 +30,12 @@ pub(super) fn row(
     Row { models, window }
 }
 
-/// Puts the windows of the same models together.
-pub(super) fn gathered(rows: impl Iterator<Item = Row>, at: u64) -> Vec<Limits> {
+/// Puts the windows of the same models together, those of an account on `plan` where that is known.
+pub(super) fn gathered(
+    rows: impl Iterator<Item = Row>,
+    plan: Option<&str>,
+    at: u64,
+) -> Vec<Limits> {
     let mut gathered: Vec<Limits> = Vec::new();
     for Row { models, window } in rows {
         if let Some(limits) = gathered.iter_mut().find(|limits| limits.models == models) {
@@ -41,7 +45,7 @@ pub(super) fn gathered(rows: impl Iterator<Item = Row>, at: u64) -> Vec<Limits> 
         gathered.push(Limits {
             id: models.clone().unwrap_or_else(|| ALL_MODELS.to_owned()),
             models,
-            plan: None,
+            plan: plan.map(str::to_owned),
             at,
             refused: false,
             windows: vec![window],

@@ -227,11 +227,42 @@ impl RateLimits<'_> {
         (!windows.is_empty()).then(|| Limits {
             id: self.limit_id.map_or_else(String::new, Cow::into_owned),
             models: self.limit_name.map(Cow::into_owned),
-            plan: self.plan_type.map(Cow::into_owned),
+            plan: self
+                .plan_type
+                .as_deref()
+                .and_then(plan_name)
+                .map(str::to_owned),
             at,
             refused: false,
             windows,
         })
+    }
+}
+
+/// What Codex calls the plan `recorded` to people, as in its `/status`
+/// (`codex-rs/tui/src/subscription.rs`): its records have other names for some, such as `team` for
+/// Business and `business` for Enterprise. None for a plan that it does not know either.
+fn plan_name(recorded: &str) -> Option<&str> {
+    match recorded {
+        "unknown" => None,
+        "prolite" => Some("Pro 100"),
+        "pro" => Some("Pro 200"),
+        "promax" => Some("Pro 500"),
+        "team" | "self_serve_business_usage_based" => Some("Business"),
+        "self_serve_business_prolite" => Some("Business Premium"),
+        "business"
+        | "ent26"
+        | "enterprise_cbp_usage_based"
+        | "finserv"
+        | "hc_consumption"
+        | "law" => Some("Enterprise"),
+        "enterprise_cbp_automation" => Some("Enterprise (Automation)"),
+        "edu_plus" => Some("Edu Plus"),
+        "edu_pro" => Some("Edu Pro"),
+        "sci" => Some("Academic Researchers"),
+        "sci_plus" => Some("Academic Researchers Plus"),
+        // Free, Go, Plus, Enterprise and Edu.
+        named => Some(named),
     }
 }
 

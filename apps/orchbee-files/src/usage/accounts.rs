@@ -246,6 +246,7 @@ impl<'a> Accounts<'a> {
             name: account.name.clone(),
             home: account.home.to_owned(),
             used: 0,
+            plan: None,
             told: account
                 .told
                 .iter()

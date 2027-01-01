@@ -263,6 +263,30 @@ fn what_was_told_of_an_earlier_plan_holds_no_longer() {
     assert_eq!(plans, [Some("free")]);
 }
 
+/// The numbers that Claude Code hands over name no plan, nor does Antigravity's answer to a question.
+#[test]
+fn an_account_keeps_its_plan_while_later_words_do_not_name_it() {
+    let folder = (UsageAgent::Antigravity, None, "/home/.gemini");
+    let word = |at: u64, plan: Option<&str>| Limits {
+        plan: plan.map(str::to_owned),
+        refused: false,
+        ..refused(5 * 60, at, at + HOUR)
+    };
+    let mut register = Register::default();
+    register.hear(folder, MORNING, vec![word(MORNING, Some("Pro"))]);
+    let pressed = register.accounts[0].clone();
+    register.told_all(&pressed, vec![word(MORNING + 1, None)]);
+    let plan = |register: &Register| register.accounts[0].told[0].plan.clone();
+    assert_eq!(plan(&register).as_deref(), Some("Pro"));
+    // By then every window started again.
+    let later = MORNING + DAY;
+    register.let_go(later);
+    register.hear(folder, later, vec![word(later, None)]);
+    assert_eq!(plan(&register).as_deref(), Some("Pro"));
+    register.hear(folder, later + 1, vec![word(later + 1, Some("Ultra"))]);
+    assert_eq!(plan(&register).as_deref(), Some("Ultra"));
+}
+
 #[test]
 fn what_an_agent_deleted_before_anybody_counted_it_may_be_missing() {
     let mut ledger = Ledger::default();

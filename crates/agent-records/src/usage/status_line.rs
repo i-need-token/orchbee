@@ -37,6 +37,7 @@ type Tokens = [u64; 2];
 struct Input {
     session_id: String,
     quota: Quota,
+    plan_tier: Option<String>,
     #[serde(default)]
     agent_state: Value,
     #[serde(default)]
@@ -50,6 +51,9 @@ pub(super) struct Told {
     at: u64,
     /// Antigravity's folder.
     pub(super) home: PathBuf,
+    /// The provider's name of the account's plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    plan: Option<String>,
     quota: Quota,
     /// What each conversation said last, the latest at the end.
     sessions: Vec<Session>,
@@ -92,6 +96,7 @@ pub fn antigravity_told(
     let Input {
         session_id: id,
         mut quota,
+        plan_tier: plan,
         agent_state,
         context_window,
     } = serde_json::from_slice(input).ok()?;
@@ -109,6 +114,7 @@ pub fn antigravity_told(
         .unwrap_or_else(|| Told {
             at,
             home: home.to_owned(),
+            plan: None,
             quota: Quota::new(),
             sessions: Vec::new(),
         });
@@ -121,8 +127,13 @@ pub fn antigravity_told(
         || answered && told.quota == quota;
     let counts = counted.is_none() || idle && news;
     let tokens = tokens.filter(|_| counts).or(counted);
-    if !news && own.is_some_and(|own| own.quota == quota && own.tokens == tokens) {
+    // A run that stands still may still name the plan from before.
+    let named = plan.is_some() && (news || told.plan.is_none());
+    if !news && !named && own.is_some_and(|own| own.quota == quota && own.tokens == tokens) {
         return None;
+    }
+    if named {
+        told.plan = plan;
     }
     if news {
         told.at = at;
@@ -143,6 +154,6 @@ impl Told {
             .collect();
         // The Agent's own models come first, as in the answer to a question.
         rows.sort_by_key(|row| row.models.is_some());
-        gathered(rows.into_iter(), self.at.min(now))
+        gathered(rows.into_iter(), self.plan.as_deref(), self.at.min(now))
     }
 }

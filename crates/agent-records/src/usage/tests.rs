@@ -15,7 +15,7 @@ use std::{
 };
 
 const RECORDED: &str = r#"{"timestamp":"2026-12-01T10:00:03.000Z","type":"token_usage_record","payload":{"thread_id":"t1","response_id":"resp_1","usage":{"input_tokens":1000,"cached_input_tokens":900,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":1050}}}"#;
-const COUNTED: &str = r#"{"timestamp":"2026-12-01T10:00:04.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"output_tokens":50,"total_tokens":1050},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"output_tokens":50,"total_tokens":1050}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.5,"window_minutes":300,"resets_at":1796000000},"secondary":null,"plan_type":"pro"}}}"#;
+const COUNTED: &str = r#"{"timestamp":"2026-12-01T10:00:04.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"output_tokens":50,"total_tokens":1050},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":900,"output_tokens":50,"total_tokens":1050}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.5,"window_minutes":300,"resets_at":1796000000},"secondary":null,"plan_type":"plus"}}}"#;
 const TURN: &str = r#"{"timestamp":"2026-12-01T10:00:01.000Z","type":"turn_context","payload":{"model":"gpt-6.2-sol"}}"#;
 const FAST: &str = r#"{"timestamp":"2026-12-01T10:00:01.000Z","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"service_tier":"priority"}}}"#;
 
@@ -329,7 +329,7 @@ fn a_codex_answer_counts_by_its_record_and_the_event_beside_it_says_the_limits()
     };
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].windows, [window]);
-    assert_eq!(told[0].plan.as_deref(), Some("pro"));
+    assert_eq!(told[0].plan.as_deref(), Some("plus"));
 }
 
 /// What is asked now and what stood beside an answer must be one allowance to who keeps them.
@@ -343,18 +343,18 @@ fn claude_code_is_believed_only_what_its_provider_says_now() {
     };
     let week = r#""percent":97,"resets_at":"2026-12-31T00:00:00+00:00""#;
     let now = format!(
-        r#"{{"rate_limits_available":true,"rate_limits":{{"seven_day":{{"utilization":97}},"limits":[
+        r#"{{"subscription_type":"max","rate_limits_available":true,"rate_limits":{{"seven_day":{{"utilization":97}},"limits":[
         {{"kind":"weekly_all",{week},"scope":null}},
         {{"kind":"weekly_scoped",{week},"scope":{{"model":{{"display_name":"Fable"}}}}}}]}}}}"#
     );
     let Said::Limits(limits) = said(&now.replace('\n', "")) else {
         panic!("the provider's rows are the limits");
     };
-    let models: Vec<_> = limits
+    let told: Vec<_> = limits
         .iter()
-        .map(|limits| limits.models.as_deref())
+        .map(|limits| (limits.models.as_deref(), limits.plan.as_deref()))
         .collect();
-    assert_eq!(models, [None, Some("Fable")]);
+    assert_eq!(told, [(None, Some("max")), (Some("Fable"), Some("max"))]);
     // The provider was not reached or refused: numbers of up to an hour ago, or none.
     let stored = r#"{"rate_limits_available":true,"rate_limits":{"seven_day":{"utilization":42}}}"#;
     let none = r#"{"rate_limits_available":true,"rate_limits":null}"#;
@@ -374,7 +374,7 @@ fn codex_names_the_limits_it_is_asked_for_as_its_records_do() {
     let (_, recorded) = found(UsageAgent::Codex, &path, &mut Reading::default());
 
     let command = UsageAgent::Codex.own_command().unwrap();
-    let main = r#"{"limitId":"codex","limitName":null,"primary":{"usedPercent":12.5,"windowDurationMins":300,"resetsAt":1796000000},"secondary":null,"planType":"pro"}"#;
+    let main = r#"{"limitId":"codex","limitName":null,"primary":{"usedPercent":12.5,"windowDurationMins":300,"resetsAt":1796000000},"secondary":null,"planType":"plus"}"#;
     let own = main.replace(r#""codex""#, r#""codex_spark""#);
     let lines = [
         r#"{"id":1,"result":{"userAgent":"orchbee/0.179.0"}}"#.to_owned(),
@@ -678,7 +678,7 @@ fn what_antigravity_says_is_news_where_it_is_new_or_ends_an_answer() {
     let input = |session: &str, state: &str, tokens: Option<u64>, left: f64| {
         let tokens = serde_json::json!(tokens);
         format!(
-            r#"{{"session_id":"{session}","email":"one@example.com","conversation_title":"Mine","agent_state":"{state}","context_window":{{"total_input_tokens":{tokens},"total_output_tokens":0}},"quota":{{"gemini-5h":{{"remaining_fraction":{left},{ends},"reset_in_seconds":60}},"gemini-weekly":{{"remaining_fraction":1,"disabled":true}},"3p-weekly":{{"remaining_fraction":0.5,{ends}}}}}}}"#
+            r#"{{"session_id":"{session}","email":"one@example.com","plan_tier":"Pro","conversation_title":"Mine","agent_state":"{state}","context_window":{{"total_input_tokens":{tokens},"total_output_tokens":0}},"quota":{{"gemini-5h":{{"remaining_fraction":{left},{ends},"reset_in_seconds":60}},"gemini-weekly":{{"remaining_fraction":1,"disabled":true}},"3p-weekly":{{"remaining_fraction":0.5,{ends}}}}}}}"#
         )
     };
     let mut file: Option<Vec<u8>> = None;
@@ -687,7 +687,11 @@ fn what_antigravity_says_is_news_where_it_is_new_or_ends_an_answer() {
         file = told.or_else(|| file.take());
         folder.write("told/antigravity-1.json", file.as_deref().unwrap());
         let mut news = HandedOver::default().news(&folder.0.join("told"), 100);
-        news.remove(0).limits
+        let mut limits = news.remove(0).limits;
+        for limits in &mut limits {
+            assert_eq!(limits.plan.take().as_deref(), Some("Pro"));
+        }
+        limits
     };
     // Which run says in what state, after how many tokens and at what time how much is left, and
     // since when that is known.
@@ -706,7 +710,7 @@ fn what_antigravity_says_is_news_where_it_is_new_or_ends_an_answer() {
         ("c", "working", Some(0), 0.5, 10, (0.5, 9)),
         ("b", "working", Some(3), 0.25, 11, (0.25, 11)),
     ] {
-        // The answer to a question names the same limits.
+        // The answer to a question names the same limits, but no plan.
         let answer = format!(
             r#"{{"command":{{"data":{{"groups":[{{"name":"Gemini Models","buckets":[{{"id":"gemini-5h","window":"5h","remaining_fraction":{},{ends}}}]}},{{"name":"Claude and GPT Models","buckets":[{{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,{ends}}}]}}]}}}}}}"#,
             known.0

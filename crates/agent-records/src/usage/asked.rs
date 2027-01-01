@@ -205,6 +205,8 @@ struct Answer<T> {
 
 #[derive(Deserialize)]
 struct Usage {
+    /// The plan, such as `max`.
+    subscription_type: Option<String>,
     /// False for an account without a plan, such as one that is charged by use.
     rate_limits_available: bool,
     /// None where the provider did not tell them.
@@ -259,7 +261,8 @@ fn claude(printed: &str, at: u64) -> Said {
     if meters.is_empty() {
         return Said::NoPlan;
     }
-    let limits = gathered(meters.into_iter().filter_map(Meter::row), at);
+    let plan = usage.subscription_type.as_deref();
+    let limits = gathered(meters.into_iter().filter_map(Meter::row), plan, at);
     if limits.is_empty() {
         Said::Nothing
     } else {
@@ -331,7 +334,7 @@ fn antigravity(printed: &str, at: u64) -> Said {
         return Said::Nothing;
     };
     let groups = quota.groups.unwrap_or_default().into_iter();
-    let limits = gathered(groups.flat_map(Group::rows), at);
+    let limits = gathered(groups.flat_map(Group::rows), None, at);
     if limits.is_empty() {
         Said::NoPlan
     } else {
