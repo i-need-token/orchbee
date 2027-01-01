@@ -22,10 +22,11 @@
 //!   for the directory, while its `presence/<id>.lock` was written since the run started.
 //! - OpenCode: the tabs `~/.local/state/opencode/latest/tui/tabs.json` keeps for the directory, when
 //!   that file was written since the run started. Every OpenCode writes it.
+//! - MiniMax Code: a table of its [database](tables).
 
 use super::named;
 use crate::{
-    Agent, codex,
+    Agent, RunAnchor, codex,
     files::{
         directories_since, files_since, json_file, leading_lines, listed, modified, same_directory,
         text, written_since,
@@ -33,6 +34,10 @@ use crate::{
     times::since,
 };
 use std::path::{Path, PathBuf};
+
+mod tables;
+#[cfg(test)]
+mod tests;
 
 /// How long an Agent may go on writing a session after its run was seen to leave, as one does whose
 /// terminal was closed under it.
@@ -45,8 +50,9 @@ pub(super) struct Place<'a> {
     pub(super) started: u64,
     /// When another run of the Agent last left the directory, in Unix milliseconds.
     pub(super) neighbour_left: Option<u64>,
-    /// Whether no other run of the Agent is known in any directory.
-    pub(super) only: bool,
+    /// The run's processes, and those of the Agent's other runs in any directory.
+    pub(super) processes: &'a [RunAnchor],
+    pub(super) others: &'a [RunAnchor],
 }
 
 impl Place<'_> {
@@ -76,6 +82,7 @@ pub(super) fn of(agent: Agent) -> Option<Store> {
         Agent::Gemini => gemini,
         Agent::Antigravity => |home, place| antigravity(home, place).into_iter().collect(),
         Agent::OpenCode => |home, place| opencode(home, place).unwrap_or_default(),
+        Agent::MinimaxCode => tables::minimax,
         _ => return None,
     })
 }
@@ -218,7 +225,8 @@ fn opencode(home: &Path, place: &Place<'_>) -> Option<Vec<String>> {
         .join("tui")
         .join("tabs.json");
     let alone = place.alone();
-    if !(place.only || alone == place.started) || !written_since(&path, alone) {
+    let only = place.others.is_empty() || alone == place.started;
+    if !only || !written_since(&path, alone) {
         return None;
     }
     let tabs: serde_json::Value = json_file(&path)?;

@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 19;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 20;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -399,7 +399,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::MinimaxCode,
                 &[shared("mcode")],
                 &["node_modules/@minimax-ai/code/cli.js"],
-                &grammar::DEFAULT,
+                &grammar::MINIMAX,
             )
         },
         // The npm launcher runs the bundled native `mothx.exe`.

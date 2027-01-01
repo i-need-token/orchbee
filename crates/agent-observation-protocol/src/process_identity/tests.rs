@@ -1059,6 +1059,16 @@ fn recognition_matrix_rows_and_counterexamples() {
         ),
         (
             "resume",
+            "node.exe",
+            Some(vec![
+                "node.exe",
+                r"{npm}\node_modules\@minimax-ai\code\cli.js",
+                "--session=mvs_0123456789abcdef0123456789abcdef",
+            ]),
+            interactive(P::MinimaxCode, S::PackageEntry),
+        ),
+        (
+            "resume",
             "letta.exe",
             Some(vec!["letta", "--conversation", "conv-{id}"]),
             interactive(P::Letta, S::NativeImage),

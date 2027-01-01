@@ -59,7 +59,8 @@ pub fn session(home: &Path, probe: &RunProbe, seen: &Seen) -> Option<(SessionSou
                 directory,
                 started,
                 neighbour_left: seen.neighbour_left,
-                only: probe.others.is_empty(),
+                processes: &probe.processes,
+                others: &probe.others,
             };
             store(home, &place)
         });

@@ -7,7 +7,7 @@
 //! happened, and only what was read before it answers yes is to be believed.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     ffi::OsString,
     fs::File,
@@ -34,6 +34,8 @@ pub struct Database {
     page_bytes: usize,
     /// The bytes of a page that hold content.
     usable: usize,
+    /// How much of the database may still be read.
+    left: Cell<u64>,
 }
 
 /// The write-ahead log, up to its last committed transaction.
@@ -99,6 +101,19 @@ impl Database {
     ///
     /// It cannot be read, or is not a UTF-8 SQLite database.
     pub fn open(path: &Path) -> io::Result<Self> {
+        Self::open_within(path, u64::MAX)
+    }
+
+    /// Opens the database at `path`, of which no more than `most` bytes are read, its log included:
+    /// what would take more cannot be read.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub fn open_within(path: &Path, most: u64) -> io::Result<Self> {
+        let log = beside(path, "-wal");
+        let logged = std::fs::metadata(&log).map_or(0, |log| log.len());
+        let left = most.checked_sub(logged).ok_or_else(damaged)?;
         let mut file = File::open(path)?;
         let mut header = [0; HEADER_BYTES];
         file.read_exact(&mut header)?;
@@ -112,12 +127,13 @@ impl Database {
             return Err(damaged());
         }
         Ok(Self {
-            log: Log::open(&beside(path, "-wal"), page_bytes)?,
+            log: Log::open(&log, page_bytes)?,
             file: RefCell::new(file),
             path: path.to_owned(),
             header,
             page_bytes,
             usable: page_bytes - usize::from(header[20]),
+            left: Cell::new(left),
         })
     }
 
@@ -264,6 +280,8 @@ impl Database {
         let bytes = u64::try_from(self.page_bytes).unwrap_or(u64::MAX);
         let before = u64::from(number).checked_sub(1).ok_or_else(damaged)?;
         let (file, at) = logged.unwrap_or((&self.file, before.saturating_mul(bytes)));
+        let left = self.left.get().checked_sub(bytes).ok_or_else(damaged)?;
+        self.left.set(left);
         let mut file = file.borrow_mut();
         let mut page = vec![0; self.page_bytes];
         file.seek(SeekFrom::Start(at))?;

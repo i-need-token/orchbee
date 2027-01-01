@@ -48,8 +48,8 @@ Same-id evidence from source is preferred. Documentation or Herdr precedent is e
 2–4, because a wrong id then costs one failed resume and never sends a prompt. Each provider id is
 its native process provider id and, for every provider with a hook adapter, its hook-contract
 provider id; a test asserts both, since a mismatch would silently drop all of that provider's
-candidates. MiMo Code alone has no hook adapter, and the same test asserts that, so only its
-[command line](#command-line) names its session.
+candidates. MiMo Code and MiniMax Code alone have no hook adapter, and the same test asserts that,
+so only their own [processes](#process-source) name their sessions.
 
 ### Rows
 
@@ -81,6 +81,7 @@ own directory changes the outcome; the retained-directory gate applies to every 
 | `github-copilot` | `copilot`      | `--resume=<id>`                                                             | U, 36                                                            | no                 | new empty session with that id              | unknown                      | D          |
 | `qwen-code`      | `qwen`         | `--resume=<id>`                                                             | U, 36 (arena `-agent-…` ids fail closed)                         | yes                | "No saved session found", exits 1           | yes                          | S          |
 | `cline`          | `cline`        | `--id <id>`                                                                 | `^[0-9]{13}_[0-9a-z]{5}$`, 19                                    | no                 | empty session with that id, or error        | on first run                 | S          |
+| `minimax-code`   | `mcode`        | `--session=<id>`                                                            | `^mvs_[0-9a-f]{32}$`, 36                                         | unknown            | its interface says so and opens none        | never: no hook               | S          |
 
 Where a wrong id creates a new or empty session under that same id (Copilot, OpenCode 2.x, Cline),
 that session reports the id again, so the reference stays stable and harmless. Cline's adapter keys
@@ -124,8 +125,8 @@ Not in the table:
   races upgrades and `PATH` order, and no argument form resumes on 0.45.0 or later while failing
   harmlessly earlier. A typed resume could therefore send a prompt, which rule 2 forbids.
 - **Amp, Kiro, Maki, Muse, AtomCode, CodeBuddy Code, Command Code, DevEco Code, Doubao CLI,
-  Reasonix, Snow CLI, MiniMax Code, MothX, J-Code, OpenClaw and Prime Agent** have no hook adapter
-  and no admitted resume form, so no session of theirs is ever captured.
+  Reasonix, Snow CLI, MothX, J-Code, OpenClaw and Prime Agent** have no hook adapter and no admitted
+  resume form, so no session of theirs is ever captured.
 
 ### Tokens and quoting
 
@@ -266,18 +267,19 @@ only the published run, its pid and creation time, while step 3 of the capture r
 provider. The order is decided in one place, `select` in the Session coordinator's `agent_resume`
 module.
 
-Pi, Kimi and a Claude Code that Node runs write a title over their command line on macOS and Linux,
-which then reads as one word and names neither a session nor options; on Windows it stays as it was.
+Pi, Kimi, MiniMax Code and a Claude Code that Node runs write a title over their command line on
+macOS and Linux, which then reads as one word and names neither a session nor options; on Windows it
+stays as it was.
 
 #### Coverage
 
 | Source        | Provider ids                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Run table     | `claude-code`, `grok`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`; `codex` without its background server; on macOS and Linux `omp` |
-| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`                                                                |
+| Session store | `codex`, `pi`, `omp`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `minimax-code`                                                |
 | Command line  | every provider in the [table](#rows)                                                                                                                  |
 
-Kilo and MiMo Code keep a session's directory only in SQLite, which the Server does not read.
+Kilo and MiMo Code keep a session's directory only in databases the Server does not read.
 Hermes 0.23 records a CLI run under an id that its own session list never holds and keeps the
 conversation under another id in SQLite, so its run entry would resume nothing. Letta, Devin and
 Cursor have no file source here. These resume only through the command line or a hook session.
@@ -292,11 +294,11 @@ each capture the Server lists, under the coordinator
 lock, the published runs of a covered provider that step 3 keeps, each with its processes and
 directory from the latest sample, whether another published run of that provider shares the
 directory and what is known of its session, then reads their files with no lock held. Every read is
-bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB
-and a header line within 256 KiB, and anything missing, unreadable, oversized, malformed or
-ambiguous is no session, never an error. The capture admits an entry only while the generation still
-publishes that exact run, so a run that changed in between gains nothing. Restore never reads these
-files, and the entries are kept only for that capture.
+bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB,
+a header line within 256 KiB and 64 MiB of a database, its log included, and anything missing,
+unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
+entry only while the generation still publishes that exact run, so a run that changed in between
+gains nothing. Restore never reads these files, and the entries are kept only for that capture.
 
 #### Run table
 
@@ -394,17 +396,28 @@ day its id begins with, and once one of the directory's threads is open, those t
 not count. Directories compare without a trailing separator and, on Windows, without regard to case
 or separator.
 
-| Provider id   | Store                                                            | Session                                                                         |
-| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `codex`       | `~/.codex/sessions/<year>/<month>/<day>/*.jsonl`                 | a user thread's leading `session_meta`: `payload.id` in `payload.cwd`           |
-| `pi`          | `~/.pi/agent/sessions/<folder>/*.jsonl`                          | the leading line that carries `id` and `cwd`                                    |
-| `omp`         | `~/.omp/agent/sessions/<folder>/*.jsonl`                         | as Pi                                                                           |
-| `droid`       | `~/.factory/sessions/<folder>/*.jsonl`                           | as Pi                                                                           |
-| `qodercli`    | `~/.qoder/projects/<folder>/*.jsonl`, `~/.qoder-cn/projects/…`   | the first line's `sessionId`, in the first of its `directories`                 |
-| `kimi`        | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
-| `gemini`      | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
-| `antigravity` | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |
-| `opencode`    | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| Provider id    | Store                                                            | Session                                                                         |
+| -------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `codex`        | `~/.codex/sessions/<year>/<month>/<day>/*.jsonl`                 | a user thread's leading `session_meta`: `payload.id` in `payload.cwd`           |
+| `pi`           | `~/.pi/agent/sessions/<folder>/*.jsonl`                          | the leading line that carries `id` and `cwd`                                    |
+| `omp`          | `~/.omp/agent/sessions/<folder>/*.jsonl`                         | as Pi                                                                           |
+| `droid`        | `~/.factory/sessions/<folder>/*.jsonl`                           | as Pi                                                                           |
+| `qodercli`     | `~/.qoder/projects/<folder>/*.jsonl`, `~/.qoder-cn/projects/…`   | the first line's `sessionId`, in the first of its `directories`                 |
+| `kimi`         | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
+| `gemini`       | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
+| `antigravity`  | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |
+| `opencode`     | `~/.local/state/opencode/latest/tui/tabs.json`, when that recent | the `sessionID` of the directory's only tab                                     |
+| `minimax-code` | `~/.minimax/v2/sqlite/runtime-state.sqlite`                      | the `session_id` of a `local_runtime_sessions` row, in its `workspace_dir`      |
+
+MiniMax Code's desktop application, its ACP server and `mcode exec` keep their conversations in the
+same table, and no row tells which program wrote it. Each program holds a lease in
+`~/.minimax/v2/runtime-owner-leases` while it runs. A row therefore counts only when it was written
+after every program but the published runs' own had ended, and only while the run itself holds a
+lease there, since one with another data folder keeps its conversations elsewhere. It must also be
+one a person holds: of version 3, of the kind `conversation`, visible, not archived, without a
+parent, and not marked interrupted, as a MiniMax Code that starts marks, with a new time, each one
+that another left at work. The Server reads the database from its files alone: it takes no lock and
+writes nothing.
 
 #### Command line
 
@@ -438,6 +451,7 @@ ever read. A capture admits a conversation id from them only when all of these h
 | `github-copilot`           | `--resume`, `-r`, `--session-id`                 | `--continue`                                                          |
 | `qwen-code`                | `--resume`, `-r`, `--session-id`                 | `-c`, `--continue`                                                    |
 | `cline`                    | `--id`                                           |                                                                       |
+| `minimax-code`             | `--session`                                      | `-c`, `--continue`                                                    |
 
 "Binds nothing" lists options that continue the latest conversation, fork a new one, open a picker
 or start a conversation in a place of its own; any of them gives none, since the process may hold
@@ -462,8 +476,8 @@ another conversation than any bound id.
   Code starts without one, because its run table follows the conversation it holds.
 - **Optional values.** An option whose value is optional and written with a space, such as
   `grok --resume <id>`, leaves the id where the provider's mode grammar reads a positional
-  argument. Grok, Qoder, Kimi, Droid and Copilot classify that as unclassified, so identity stays
-  `Unknown` and nothing is read. The `=` form, which delivery types, is read.
+  argument. Grok, Qoder, Kimi, Droid, Copilot and MiniMax Code classify that as unclassified, so
+  identity stays `Unknown` and nothing is read. The `=` form, which delivery types, is read.
 - **Unlisted options.** An option outside the provider's mode grammar leaves the run unclassified,
   so nothing is read. OpenCode's grammar, which Kilo shares and MiMo Code extends, lists no
   `--fork`, so `--session <id> --fork`, which opens a new fork, gives none. MiMo's grammar adds its
@@ -794,10 +808,11 @@ Deterministic tests cover the checkpoint rows (every fault, the omitted list, ca
 override, the directory-row requirement, first-Presentation dedupe and recording off), each
 provider's id grammar (its accepted forms and alternates, a leading `-`, whitespace, a wrong prefix,
 wrong case where it matters, overlong ids and an embedded `'`), that every provider id is a native
-and, MiMo Code's alone excepted, a hook-contract provider id, the process identity matrix for every typed form, and the
-capture decision table (run token match, mismatch and tokenless; open, completed and unmarked
-command evidence; same provider, other provider, `None`, `Unknown` and `Unsupported` identities;
-ambiguity and invalid ids), the process source decision table (the published run's own entry
+and, MiMo Code's and MiniMax Code's excepted, a hook-contract provider id, the process identity
+matrix for every typed form, and the capture decision table (run token match, mismatch and
+tokenless; open, completed and unmarked command evidence; same provider, other provider, `None`,
+`Unknown` and `Unsupported` identities; ambiguity and invalid ids), the process source decision
+table (the published run's own entry
 without a hook session; a hook session over an entry naming another; hook ambiguity and a sole
 invalid key staying none; candidates refuted by provider or by an ended command leaving the entry;
 an entry of a reused pid or another process, no published run, and `Unknown`, other-provider,
@@ -838,8 +853,8 @@ and the Retry handover (a reference handed over while the driver runs is taken b
 it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
 leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
 wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
-Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader but Pi's and
-Codex's, the refusal retry and the give-up's commit are not claimed by unit tests.
+Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, every session store reader but Pi's,
+Codex's and MiniMax Code's, the refusal retry and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the
@@ -876,10 +891,11 @@ from its current directory first, where every provider's stub sits.
 Every delivery it sees passes the Host's prompt gate at cmd's marked prompt.
 
 Manual runs on Windows stopped and started a Session around each real Agent the run table and
-session store cover, Cline excepted, as it was not installed: each conversation reopened in its
-Panel through managed PowerShell, Claude Code's and Codex's with their carried `--model`. They ran
-Claude Code 2.1.331, Copilot 1.0.115, Qoder CLI 1.1.97, Kimi 2.7.3, OpenCode 2.2.5 and the
-versions of Grok, Qwen Code, Pi, Oh My Pi, Droid, Gemini, Antigravity and Codex installed then.
+session store cover, Cline and MiniMax Code excepted, as they were not installed: each conversation
+reopened in its Panel through managed PowerShell, Claude Code's and Codex's with their carried
+`--model`. They ran Claude Code 2.1.331, Copilot 1.0.115, Qoder CLI 1.1.97, Kimi 2.7.3, OpenCode
+2.2.5 and the versions of Grok, Qwen Code, Pi, Oh My Pi, Droid, Gemini, Antigravity and Codex
+installed then.
 
 It does not prove:
 
@@ -905,10 +921,11 @@ It does not prove:
   Node writes `procStart` as the sampled creation time, and whether it rewrites `sessionId` on
   `/clear` or `/resume`. The format and the native build's equality with the Host's sample were
   read from one 2.1.322 run, and a 2.1.331 run resumed;
-- any run table or session store on macOS or Linux, any Agent version other than those run, or Cline at
-  all: store layouts change between versions, and a changed layout gives no entry. That Claude
-  Code's POSIX build keeps `startedAt` after its process starts, and that each `agy` holds exactly
-  one conversation lock open, were read from one macOS machine each, unresumed;
+- any run table or session store on macOS or Linux, any Agent version other than those run, or Cline
+  and MiniMax Code at all, whose 0.9.4 table and leases were read from its source: store layouts
+  change between versions, and a changed layout gives no entry. That Claude Code's POSIX build keeps
+  `startedAt` after its process starts, and that each `agy` holds exactly one conversation lock open,
+  were read from one macOS machine each, unresumed;
 - that a real OpenCode 2.x loads both plugins without a plugin error, or that its TUI context
   behaves as the 2.2.5 TUI plugin API types it: the adapter follows those sources, and a real
   2.2.5 run is still pending;

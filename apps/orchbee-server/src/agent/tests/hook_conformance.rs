@@ -729,7 +729,8 @@ fn every_resume_provider_is_a_native_and_hook_contract_provider() {
     use super::super::hook_contract::{HookObservationEvent as E, resolve_adapter};
     use orchbee_agent_observation_protocol::AgentReportProvider;
     use orchbee_server::AgentResumeProvider;
-    const HOOKLESS: [AgentResumeProvider; 1] = [AgentResumeProvider::Mimo];
+    const HOOKLESS: [AgentResumeProvider; 2] =
+        [AgentResumeProvider::Mimo, AgentResumeProvider::MinimaxCode];
     const EVENTS: [E; 19] = [
         E::SessionIdentified,
         E::SessionStarted,

@@ -12,13 +12,13 @@ const THEIRS: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const MINUTE: u64 = 60_000;
 
 /// A home folder under the system temporary directory, removed on drop, and the time now.
-struct Home {
-    path: PathBuf,
+pub(super) struct Home {
+    pub(super) path: PathBuf,
     now: u64,
 }
 
 impl Home {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).unwrap();
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();

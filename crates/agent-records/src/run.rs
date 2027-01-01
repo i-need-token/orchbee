@@ -27,10 +27,11 @@ pub enum Agent {
     GitHubCopilot,
     QwenCode,
     Cline,
+    MinimaxCode,
 }
 
 impl Agent {
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::ClaudeCode,
         Self::Codex,
         Self::Antigravity,
@@ -45,6 +46,7 @@ impl Agent {
         Self::GitHubCopilot,
         Self::QwenCode,
         Self::Cline,
+        Self::MinimaxCode,
     ];
 
     /// The canonical Agent provider id.
@@ -65,6 +67,7 @@ impl Agent {
             Self::GitHubCopilot => "github-copilot",
             Self::QwenCode => "qwen-code",
             Self::Cline => "cline",
+            Self::MinimaxCode => "minimax-code",
         }
     }
 
