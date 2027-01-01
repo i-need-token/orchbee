@@ -3098,6 +3098,27 @@
 			"required": ["op", "workspaceId", "repository"],
 			"additionalProperties": false
 		},
+		"gitLineCountsRequest": {
+			"description": "How many lines each uncommitted change adds and removes, in one group.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.line-counts"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"staged": {
+					"description": "Count what is staged, from HEAD to the index; otherwise what is not, from the index to the working tree, with the untracked files. Absent means false.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "repository"],
+			"additionalProperties": false
+		},
 		"gitResetRequest": {
 			"type": "object",
 			"properties": {
@@ -4016,6 +4037,9 @@
 				},
 				{
 					"$ref": "#/$defs/gitStashStoreRequest"
+				},
+				{
+					"$ref": "#/$defs/gitLineCountsRequest"
 				}
 			]
 		},
@@ -5693,6 +5717,40 @@
 				}
 			},
 			"required": ["worktrees"],
+			"additionalProperties": false
+		},
+		"gitLineCount": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"description": "The path the status lists the change under, a rename's new one.",
+					"$ref": "#/$defs/path"
+				},
+				"insertions": {
+					"description": "Lines added.",
+					"$ref": "#/$defs/safeInteger"
+				},
+				"deletions": {
+					"description": "Lines removed.",
+					"$ref": "#/$defs/safeInteger"
+				}
+			},
+			"required": ["path", "insertions", "deletions"],
+			"additionalProperties": false
+		},
+		"gitLineCountsResult": {
+			"type": "object",
+			"properties": {
+				"counts": {
+					"description": "The changes counted. One Git counts no lines of, such as a picture, and one past the service's bounds are left out.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitLineCount"
+					},
+					"maxItems": 1000
+				}
+			},
+			"required": ["counts"],
 			"additionalProperties": false
 		},
 		"gitGraphHead": {

@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 /// Each capability's corpus, in the order the registry lists the capabilities.
-const CORPORA: [(&str, &str); 6] = [
+const CORPORA: [(&str, &str); 7] = [
     (
         "agent-conversation-record",
         include_str!("../../../../schemas/files/v1/agent-conversation-conformance-v1.json"),
@@ -24,6 +24,10 @@ const CORPORA: [(&str, &str); 6] = [
     (
         "files-history",
         include_str!("../../../../schemas/files/v1/files-history-conformance-v1.json"),
+    ),
+    (
+        "files-line-counts",
+        include_str!("../../../../schemas/files/v1/files-line-counts-conformance-v1.json"),
     ),
     (
         "files-search",

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	MemoryFileSessionPort,
 	type FileWorkspaceSession,
+	type GitPort,
 	type GitRepositorySummary,
 	type GitStatusEntry,
 	type GitSummary,
@@ -245,5 +246,31 @@ describe('what a commit message starts with', () => {
 		expect(input.value).toBe('Mine');
 		input.restart({ message: template, template });
 		expect(input.value).toBe(template);
+	});
+});
+
+describe('how many lines the changes add and remove', () => {
+	it('is counted again at a newer status that lists the same', async () => {
+		const port = new MemoryFileSessionPort({ capabilities: ['files', 'files-line-counts'] });
+		port.makeDirectory('/w');
+		port.setRoot(WORKSPACE, '/w');
+		const opened = port.open(WORKSPACE);
+		let insertions = 0;
+		const lineCounts = vi.fn<GitPort['lineCounts']>(async () => {
+			insertions += 1;
+			return { kind: 'ok', value: [{ deletions: 0, insertions, path: '/w/one.ts' }] };
+		});
+		const model = modelOf({ ...opened, git: { ...opened.git, lineCounts } });
+		for (const revision of [1, 2]) {
+			const counts = { index: 0, merge: 0, untracked: 0, workingTree: 1 };
+			port.git.setStatus('/w', revision, [entry('/w/one.ts', '.', 'M')]);
+			port.git.setSummary(WORKSPACE, summary({ ...repository('/w', revision), counts }));
+			await vi.waitFor(() => {
+				const shown = model.state.lineCounts.get('/w')?.workingTree.get('/w/one.ts');
+				expect(shown?.insertions).toBe(revision);
+			});
+		}
+		// Nothing is staged, so nobody asks about that.
+		expect(lineCounts).toHaveBeenCalledTimes(2);
 	});
 });

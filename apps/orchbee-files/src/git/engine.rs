@@ -23,6 +23,7 @@ use super::{
     graph::Memory,
     graph_writes::{self, GraphWrite},
     history::{self, ChangesQuery, LogPage, LogQuery, Paged, Stash},
+    line_counts::{self, LineCount},
     mutations::{self, Cleaned, Commit, Context},
     native_paths,
     output::{GitOutput, Page},
@@ -241,6 +242,8 @@ struct Reading {
     found: Found,
     /// Whether the Workspace displays the repository; otherwise the connection opened a file of it.
     displayed: bool,
+    /// The last status of a displayed repository, once one completed.
+    snapshot: Option<Arc<Snapshot>>,
     version: (u32, u32, u32),
     output: Arc<Mutex<GitOutput>>,
 }
@@ -508,6 +511,24 @@ impl Git {
                     start,
                     value: changes,
                 })
+            }));
+        });
+    }
+
+    /// `git.line-counts`.
+    pub(super) fn line_counts(
+        &self,
+        workspace: WorkspaceId,
+        repository: String,
+        staged: bool,
+        cancel: Arc<AtomicBool>,
+        reply: Reply<Vec<LineCount>>,
+    ) {
+        self.read(workspace, repository, move |reading| {
+            reply(reading.and_then(|reading| {
+                let limits = Limits::new("diff", line_counts::DEADLINE, cancel);
+                let snapshot = reading.snapshot.as_deref();
+                line_counts::count(&reading.found, snapshot, staged, &limits, &reading.output)
             }));
         });
     }
@@ -1601,7 +1622,7 @@ impl Actor {
             .workspace
             .repository(&repository)
             .filter(|_| space.workspace.displays(&repository))
-            .map(|shown| shown.found.clone());
+            .map(|shown| (shown.found.clone(), shown.snapshot.clone()));
         let displayed = shown.is_some();
         if !displayed && !opened {
             run(Err(GitError::new(ErrorCode::NotFound)));
@@ -1611,12 +1632,12 @@ impl Actor {
         let output = Arc::clone(&space.output);
         self.probing(space, move |probe| {
             let found = match shown {
-                Some(found) => Ok(found),
+                Some(shown) => Ok(shown),
                 None => match probe(Path::new(&repository)) {
                     Probe::Repository(found)
                         if native_paths::same(&found.toplevel, &repository) =>
                     {
-                        Ok(found)
+                        Ok((found, None))
                     }
                     Probe::Failed(error) => Err(error),
                     Probe::Repository(_) | Probe::Outside | Probe::Unsafe(_) => {
@@ -1624,9 +1645,10 @@ impl Actor {
                     }
                 },
             };
-            run(found.map(|found| Reading {
+            run(found.map(|(found, snapshot)| Reading {
                 found,
                 displayed,
+                snapshot,
                 version,
                 output,
             }));

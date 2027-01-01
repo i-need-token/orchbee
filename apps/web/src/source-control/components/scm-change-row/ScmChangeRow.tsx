@@ -34,16 +34,19 @@ interface ScmChangeRowProps {
 	readonly struckThrough: boolean;
 	/** The row's inline buttons, which show while the row is hovered or focused; null otherwise. */
 	readonly actions: ReactNode;
+	/** What stands before the mark, such as how many lines changed. */
+	readonly children?: ReactNode;
 }
 
 /**
  * One row of the Changes or of a commit's: a group with its count, a folder in tree view with the dot
  * for changes below it, or a file with its icon, its folder in list view and its status letters,
- * colored as VS Code colors only the dot or the letters. Its buttons take the room before the count or
- * the mark.
+ * colored as VS Code colors only the dot or the letters. Its buttons take the room before what ends
+ * the row.
  */
 export function ScmChangeRow({
 	actions,
+	children,
 	count,
 	description,
 	highlights,
@@ -68,6 +71,7 @@ export function ScmChangeRow({
 				</span>
 			)}
 			<span className={styles['actions']}>{actions}</span>
+			{children}
 			{count === null ? null : <span className={styles['count']}>{count}</span>}
 			{mark === null ? null : (
 				<span

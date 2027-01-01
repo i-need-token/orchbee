@@ -2,13 +2,13 @@ import { gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import { useMemo, type ComponentProps, type ReactNode } from 'react';
 
+import { LineCount } from '../../../../../changed-files';
 import type { FileError } from '../../../../../file-session';
 import type { GraphPanes } from '../../../../model/graph-panes';
 import type { GraphChange } from '../../../../model/GraphChangeReads';
 import { linesChanged } from '../../../../utils/graph-files';
 import { GitGraphTool } from '../../../git-graph-tool/GitGraphTool';
 import { GitGraphFiles } from '../git-graph-files/GitGraphFiles';
-import { GitGraphLineCount } from '../git-graph-line-count/GitGraphLineCount';
 import styles from './GitGraphChanges.module.css';
 
 interface GitGraphChangesProps extends Pick<
@@ -78,7 +78,7 @@ export function GitGraphChanges({
 					<h3 className={styles['count']}>
 						{intl.formatMessage(gitGraphMessages.files, { count: changes.length })}
 					</h3>
-					<GitGraphLineCount lines={lines} />
+					<LineCount lines={lines} />
 					{changes.length === 0 ? null : (
 						<span className={styles['tools']}>
 							<GitGraphTool

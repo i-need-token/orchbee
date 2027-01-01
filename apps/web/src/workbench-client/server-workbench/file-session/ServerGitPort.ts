@@ -180,6 +180,23 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 		);
 	}
 
+	lineCounts(
+		request: Parameters<GitPort['lineCounts']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['lineCounts']> {
+		const operation = FILES_OPERATIONS['git.line-counts'];
+		return this.#read(
+			signal,
+			operation.encode({
+				op: 'git.line-counts',
+				repository: request.repository,
+				staged: request.staged,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
 	log(request: Parameters<GitPort['log']>[0], signal: AbortSignal): ReturnType<GitPort['log']> {
 		const operation = FILES_OPERATIONS['git.log'];
 		return this.#read(

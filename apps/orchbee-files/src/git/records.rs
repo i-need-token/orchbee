@@ -17,6 +17,7 @@ use super::{
     engine::{Done, Ended, Prompt, RelayEvent, ScmSummary},
     errors::GitError,
     history::{Change, ChangeKind, Commit, LogPage, Paged, Stash},
+    line_counts::LineCount,
     output::Page,
     reads::{CommitTemplate, RefsPage, UserConfig},
     remote::RemoteTag,
@@ -26,13 +27,14 @@ use crate::requests::Outcome;
 use orchbee_files_protocol::{
     BlameCommit, BlameRange, CommitName, Counter, ErrorCode, FilePath, FilesError, FilesNotice,
     FilesReply, GitBlameResult, GitChange, GitChangeKind, GitChangesResult, GitCheckIgnoreResult,
-    GitCheckRebasedResult, GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLogCommit,
-    GitLogResult, GitMergeBaseResult, GitName, GitOutputResult, GitRef, GitRefsResult, GitRemote,
-    GitRemoteTag, GitRemoteTagsResult, GitStash, GitStashesResult, GitStatistics,
-    GitStatusPageResult, GitUserConfigResult, Head, InvalidValue, List, MAXIMUM_REPLY_BYTES,
-    MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem, PathItemsResult, RefDetails,
-    RefTracking, RefUpstream, RelaySnapshot, RelayUpdate, RequestOutcomeResult, SafeInteger,
-    ScmRepository, ScmSubmodules, Signed, StatusCode, StatusCounts, StatusEntry, Text, Upstream,
+    GitCheckRebasedResult, GitCommitResult, GitCommitTemplateResult, GitInitResult, GitLineCount,
+    GitLineCountsResult, GitLogCommit, GitLogResult, GitMergeBaseResult, GitName, GitOutputResult,
+    GitRef, GitRefsResult, GitRemote, GitRemoteTag, GitRemoteTagsResult, GitStash,
+    GitStashesResult, GitStatistics, GitStatusPageResult, GitUserConfigResult, Head, InvalidValue,
+    List, MAXIMUM_REPLY_BYTES, MAXIMUM_SAFE_INTEGER, MutationState, PageCursor, PathItem,
+    PathItemsResult, RefDetails, RefTracking, RefUpstream, RelaySnapshot, RelayUpdate,
+    RequestOutcomeResult, SafeInteger, ScmRepository, ScmSubmodules, Signed, StatusCode,
+    StatusCounts, StatusEntry, Text, Upstream,
 };
 use serde::Serialize;
 use std::{collections::HashSet, io};
@@ -50,6 +52,8 @@ const BLAME_PAGE: usize = 10_000;
 const CHANGES_PAGE: usize = 2000;
 const STASHES_PAGE: usize = 1000;
 const TAGS_PAGE: usize = 2000;
+/// The most counts a `git.line-counts` answer carries.
+const LINE_COUNTS: usize = 1000;
 
 /// `scm.subscribe`'s Snapshot and Updates.
 pub(super) fn summary(summary: &ScmSummary) -> Option<FilesNotice> {
@@ -471,6 +475,24 @@ fn change(change: Change) -> Option<GitChange> {
         original: change.original.map(FilePath::new).transpose().ok()?,
         insertions: change.insertions.map(safe),
         deletions: change.deletions.map(safe),
+    })
+}
+
+/// `git.line-counts`: the counts that fit one record, in order.
+pub(super) fn line_counts(counts: Result<Vec<LineCount>, GitError>) -> FilesReply {
+    answered(counts, |counts| {
+        let (counts, _) = paged(0, counts, false, LINE_COUNTS, line_count);
+        Ok(FilesReply::GitLineCounts(GitLineCountsResult {
+            counts: List::new(counts)?,
+        }))
+    })
+}
+
+fn line_count(count: LineCount) -> Option<GitLineCount> {
+    Some(GitLineCount {
+        path: FilePath::new(count.path).ok()?,
+        insertions: safe(count.insertions),
+        deletions: safe(count.deletions),
     })
 }
 

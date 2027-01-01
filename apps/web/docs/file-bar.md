@@ -31,6 +31,12 @@ its name too, in `--ob-sys-color-git-*`. In the default themes these are as ligh
 new and added paths share a green, deleted and conflicting ones a red, the colors a count of lines
 takes. A named theme supplies its own.
 
+A file in Staged Changes or Changes shows how many lines it adds and removes before its letter, as a
+commit's files do in the graph. A file staged and then changed again counts each change in its own
+row. Counts come after the rows and move none of them, and again after every status while the view
+shows; a picture, a conflict, a submodule, a folder and what the
+[service leaves out](../../orchbee-files/README.md#git) show none.
+
 The Search view's boxes start where its title and the rows' names start and end where the tiles
 end, with Toggle Replace before them in the rows' chevron column. Its tool for the results' layout
 carries the picture of the layout its press gives, as its name does, where VS Code draws the one
@@ -79,7 +85,8 @@ Every Desktop window offers the File Bar. A Web Client loads none of it, registe
 Actions, lists none of its shortcuts or settings, reads none of its storage, opens no session, and
 keeps the host's behavior for terminal file links. Where it is offered, the capabilities the
 Session's Server lists decide what it can do: `files`, `files-edit`, `files-search`,
-`files-history` and `files-graph` ([Server](../../orchbee-server/README.md#file-bar)).
+`files-history`, `files-line-counts` and `files-graph`
+([Server](../../orchbee-server/README.md#file-bar)).
 
 ## Host and loading
 
@@ -696,6 +703,7 @@ Beyond those:
 - UNC paths open nothing, since no session serves them, and Save As has no file types.
 - A row's hover shows after VS Code's `workbench.hover.delay`, `500ms` or `1500ms` on macOS, longer
   than a control's tooltip because the pointer crosses rows on its way elsewhere.
+- Source Control shows how many lines each change adds and removes, which VS Code does not.
 - Source Control's toggle counts its pending changes in muted text after its icon, where VS Code
   draws a badge, since nothing there needs attention, and writes more than 99 as `99+`.
 

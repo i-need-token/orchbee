@@ -394,6 +394,14 @@ export interface GitWorktree {
 	readonly prunable: boolean;
 }
 
+/** How many lines one uncommitted change adds and removes. */
+export interface GitLineCount {
+	readonly deletions: number;
+	readonly insertions: number;
+	/** The path the status lists the change under, a rename's new one. */
+	readonly path: string;
+}
+
 /** One reference a push changes on a remote. */
 export interface GitPushedRef {
 	/**
@@ -854,6 +862,15 @@ export interface GitPort {
 		},
 		signal: AbortSignal,
 	): Promise<FileResult<GitGraph | { readonly kind: 'unchanged' }>>;
+	/**
+	 * How many lines each staged change adds and removes, or each unstaged one with the untracked
+	 * files, without those Git does not count and those past the service's bounds; only with
+	 * `files-line-counts`.
+	 */
+	lineCounts(
+		request: { readonly repository: string; readonly staged: boolean },
+		signal: AbortSignal,
+	): Promise<FileResult<readonly GitLineCount[]>>;
 	/** The commits HEAD, or the references asked for, reach; only with `files-history`. */
 	log(
 		request: {

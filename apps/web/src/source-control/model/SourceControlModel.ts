@@ -42,9 +42,11 @@ import {
 	sortScmRepositories,
 	visibleScmRepositories,
 } from './scm-visible-repositories';
+import { countScmLines, type ScmLineCounts } from './countScmLines';
 import type { ScmClosedRepositories } from './ScmClosedRepositories';
 import type { ScmCommitInput } from './ScmCommitInput';
 import type { ScmCommitInputs } from './ScmCommitInputs';
+import { ScmRepositoryReads } from './ScmRepositoryReads';
 import type { ScmRepositoryState, ScmWorkspace, ScmWorkspaceState } from './ScmWorkspace';
 import { scmWorkspaceOf } from './scmWorkspaceOf';
 import {
@@ -115,6 +117,8 @@ export interface SourceControlState {
 	readonly activity: ReadonlyMap<string, ScmLocalActivity>;
 	/** How many repositories are closed in the Workspace. */
 	readonly closed: number;
+	/** What the changes of each repository Changes shows add and remove, as counted last. */
+	readonly lineCounts: ReadonlyMap<string, ScmLineCounts>;
 	/** Each displayed repository's remotes, once read; a repository not read yet has none. */
 	readonly remotes: ReadonlyMap<string, readonly GitRemote[]>;
 	/** The repositories the view lists, sorted: those discovery found, apart from the ones closed here. */
@@ -228,21 +232,20 @@ export class SourceControlModel {
 	/** A status's localized hover text, the one Sort by Status compares. */
 	readonly statusText: SourceControlModelOptions['statusText'];
 	readonly #closed: ScmClosedRepositories;
+	/** By the status each repository's changes were counted at. */
+	readonly #lineReads = new ScmRepositoryReads<number>();
 	readonly #listeners = new Set<() => void>();
 	readonly #memory: ScmViewMemory;
-	readonly #remoteReads = new Map<
-		string,
-		{ readonly abort: AbortController; readonly key: string }
-	>();
+	readonly #remoteReads = new ScmRepositoryReads<string>();
 	readonly #settings: UserSettingsControl | undefined;
 	readonly #source: ScmTreeSource;
 	readonly #storage: FileRecordStorage | undefined;
-	readonly #templateReads = new Map<
-		string,
-		{ readonly abort: AbortController; readonly revision: number }
-	>();
+	/** By the status each repository's template was read at. */
+	readonly #templateReads = new ScmRepositoryReads<number>();
 	readonly #workspace: ScmWorkspace;
 	#awake = false;
+	/** The last of the counts that wait for one another. */
+	#counting: Promise<void> = Promise.resolve();
 	/** The repositories displayed, the ones discovered later after those before them. */
 	#discovered: readonly string[];
 	#disposed = false;
@@ -280,6 +283,7 @@ export class SourceControlModel {
 			active: null,
 			activity: new Map(),
 			closed: options.closed.of(options.session.workspaceId).size,
+			lineCounts: new Map(),
 			remotes: new Map(),
 			repositories: [],
 			repositoriesView: readSourceControlRepositories(options.storage, options.session.workspaceId),
@@ -344,10 +348,9 @@ export class SourceControlModel {
 			if (unsubscribes.length === 0) return;
 			for (const unsubscribe of unsubscribes.splice(0)) unsubscribe();
 			this.#awake = false;
-			for (const { abort } of this.#remoteReads.values()) abort.abort();
-			this.#remoteReads.clear();
-			for (const { abort } of this.#templateReads.values()) abort.abort();
-			this.#templateReads.clear();
+			for (const reads of [this.#lineReads, this.#remoteReads, this.#templateReads]) {
+				reads.keep([]);
+			}
 			this.#memory.changes = this.changes.viewState();
 			this.#memory.discovered = this.#discovered;
 			this.#memory.inputs.save();
@@ -760,6 +763,7 @@ export class SourceControlModel {
 		}
 		if (listChanged || visibleChanged) this.#select();
 		if (visibleChanged || rowsChanged) void this.changes.refresh(null, { recursive: true });
+		this.#countLines();
 		const [first] = shown;
 		if (this.#focused !== null && !this.#shows(this.#focused) && first !== undefined) {
 			this.#onFocus(first);
@@ -772,33 +776,47 @@ export class SourceControlModel {
 		this.#publish({ ...this.#state, settings });
 	}
 
+	/**
+	 * Counts what the changes of each repository shown add and remove, again at every status, as a
+	 * file that changes once more lists the same. The rows keep their counts until new ones are here.
+	 */
+	#countLines(): void {
+		const { repositories, visible, workspace } = this.#state;
+		// After a gap a service counts its statuses anew.
+		const follows = this.#awake && !workspace.outdated;
+		this.#lineReads.keep(follows ? repositories.map(repositoryPath) : []);
+		if (!follows || !this.session.capabilities.has('files-line-counts')) return;
+		for (const { summary } of visible) {
+			const { repository, revision, warm } = summary;
+			const signal = warm ? this.#lineReads.start(repository, revision) : null;
+			if (signal === null) continue;
+			const count = async (): Promise<void> => {
+				if (signal.aborted) return;
+				const counts = await countScmLines(this.session.git, summary, signal);
+				if (signal.aborted) return;
+				const lineCounts = new Map(this.#state.lineCounts);
+				lineCounts.set(repository, counts);
+				this.#publish({ ...this.#state, lineCounts });
+			};
+			// One after another, so that many repositories do not all start Git at once.
+			this.#counting = this.#counting.then(count, count);
+		}
+	}
+
 	/** Reads the remotes of each repository that is new or whose branch or upstream changed. */
 	#readRemotes(repositories: readonly ScmRepositoryState[]): void {
-		const displayed = new Set<string>();
+		this.#remoteReads.keep(repositories.map(repositoryPath));
 		for (const { summary } of repositories) {
-			displayed.add(summary.repository);
-			if (!summary.warm) continue;
-			const key = remotesKey(summary);
-			if (this.#remoteReads.get(summary.repository)?.key === key) continue;
-			this.#remoteReads.get(summary.repository)?.abort.abort();
-			const abort = new AbortController();
-			this.#remoteReads.set(summary.repository, { abort, key });
-			void this.session.git
-				.refs({ repository: summary.repository }, abort.signal)
-				.then((result) => {
-					if (abort.signal.aborted || result.kind === 'error') return;
-					if (sameRemotes(this.#state.remotes.get(summary.repository), result.value.remotes)) {
-						return;
-					}
-					const remotes = new Map(this.#state.remotes);
-					remotes.set(summary.repository, result.value.remotes);
-					this.#publish({ ...this.#state, remotes });
-				});
-		}
-		for (const [repository, read] of this.#remoteReads) {
-			if (displayed.has(repository)) continue;
-			read.abort.abort();
-			this.#remoteReads.delete(repository);
+			const { repository, warm } = summary;
+			const signal = warm ? this.#remoteReads.start(repository, remotesKey(summary)) : null;
+			if (signal === null) continue;
+			void this.session.git.refs({ repository }, signal).then((result) => {
+				if (signal.aborted || result.kind === 'error') return;
+				if (sameRemotes(this.#state.remotes.get(repository), result.value.remotes)) return;
+				const remotes = new Map(this.#state.remotes);
+				remotes.set(repository, result.value.remotes);
+				this.#publish({ ...this.#state, remotes });
+			});
 		}
 	}
 
@@ -821,27 +839,19 @@ export class SourceControlModel {
 	 * rebase waits at a commit, that commit's message.
 	 */
 	#readTemplates(repositories: readonly ScmRepositoryState[]): void {
-		const displayed = new Set<string>();
+		this.#templateReads.keep(repositories.map(repositoryPath));
 		for (const { summary } of repositories) {
 			const { operation, repository, revision, warm } = summary;
-			displayed.add(repository);
-			if (!warm || this.#templateReads.get(repository)?.revision === revision) continue;
-			this.#templateReads.get(repository)?.abort.abort();
-			const abort = new AbortController();
-			this.#templateReads.set(repository, { abort, revision });
-			void this.session.git.commitTemplate(repository, abort.signal).then((result) => {
-				if (abort.signal.aborted || result.kind === 'error') return;
+			const signal = warm ? this.#templateReads.start(repository, revision) : null;
+			if (signal === null) continue;
+			void this.session.git.commitTemplate(repository, signal).then((result) => {
+				if (signal.aborted || result.kind === 'error') return;
 				const input = this.input(repository);
 				// A rebase goes on with its commit's own message, whatever the input held.
 				if (operation === 'rebase' && result.value.message !== input.start) {
 					input.restart(result.value);
 				} else input.follow(result.value);
 			});
-		}
-		for (const [repository, read] of this.#templateReads) {
-			if (displayed.has(repository)) continue;
-			read.abort.abort();
-			this.#templateReads.delete(repository);
 		}
 	}
 

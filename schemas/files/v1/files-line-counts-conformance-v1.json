@@ -1,0 +1,124 @@
+{
+	"contractVersion": 1,
+	"capability": "files-line-counts",
+	"bounds": {
+		"requestBytes": 16384,
+		"replyBytes": 131072,
+		"dataBytes": 131072,
+		"pathBytes": 4096
+	},
+	"operations": [
+		{
+			"op": "git.line-counts",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitLineCountsResult"
+		}
+	],
+	"requests": {
+		"valid": [
+			{
+				"name": "git-line-counts-unstaged",
+				"json": {
+					"op": "git.line-counts",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project"
+				}
+			},
+			{
+				"name": "git-line-counts-staged",
+				"json": {
+					"op": "git.line-counts",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"staged": true
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "git-line-counts-null-staged",
+				"json": {
+					"op": "git.line-counts",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"staged": null
+				}
+			},
+			{
+				"name": "git-line-counts-cursor",
+				"json": {
+					"op": "git.line-counts",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			}
+		]
+	},
+	"replies": {
+		"valid": [
+			{
+				"name": "git-line-counts",
+				"op": "git.line-counts",
+				"json": {
+					"counts": [
+						{
+							"path": "/home/dev/project/src/reader.rs",
+							"insertions": 12,
+							"deletions": 3
+						},
+						{
+							"path": "/home/dev/project/空 文件.md",
+							"insertions": 0,
+							"deletions": 0
+						}
+					]
+				}
+			},
+			{
+				"name": "git-line-counts-none",
+				"op": "git.line-counts",
+				"json": {
+					"counts": []
+				}
+			},
+			{
+				"name": "git-line-counts-timeout",
+				"op": "git.line-counts",
+				"json": {
+					"error": {
+						"code": "timeout"
+					}
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "git-line-counts-binary",
+				"op": "git.line-counts",
+				"json": {
+					"counts": [
+						{
+							"path": "/home/dev/project/icon.png"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-line-counts-negative",
+				"op": "git.line-counts",
+				"json": {
+					"counts": [
+						{
+							"path": "/home/dev/project/src/reader.rs",
+							"insertions": -1,
+							"deletions": 0
+						}
+					]
+				}
+			}
+		]
+	}
+}
