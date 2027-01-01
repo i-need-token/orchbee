@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentConversation } from '../../agent-conversation-model';
-import type { LiveConversationActivity } from '../agent-conversation-live-contract';
+import type {
+	LiveConversationActivity,
+	LiveKeptCommand,
+} from '../agent-conversation-live-contract';
 import type { LiveDriver } from '../LiveDriver';
 import { LiveTerminal } from '../LiveTerminal';
 import { record, shownMessages } from './live-record-harness';
@@ -22,11 +25,14 @@ function open(
 	driver: LiveDriver,
 	opened: AgentConversation,
 	activity: LiveConversationActivity = 'idle',
+	/** What the window kept of the conversation, and what takes that as it closes again. */
+	kept: readonly LiveKeptCommand[] = [],
+	keeps: (commands: readonly LiveKeptCommand[]) => void = () => undefined,
 ): LiveTerminal {
 	const nothing = (): void => undefined;
 	return new LiveTerminal(driver, opened, activity, nothing, {
-		keeps: nothing,
-		kept: [],
+		keeps,
+		kept,
 		pages: { commandRefused: nothing, commandSent: nothing },
 		runs: false,
 	});
@@ -134,6 +140,82 @@ describe('LiveTerminal', () => {
 		const whole = record(['long before']);
 		terminal.recorded(whole);
 		expect(shownMessages(terminal.placed(whole))).toEqual(['long before', 'new']);
+	});
+
+	it('tells what went before it opened from a long record of which only the end is read at first', async () => {
+		vi.useFakeTimers();
+		const whole = record(['earlier', 'go on', 'typed there', 'go on', 'later']);
+		const end = { ...whole, entries: whole.entries.slice(3), truncatedStart: true };
+		for (const [sent, left] of [
+			[['go on'], []],
+			[['go on', 'go on'], []],
+			[['go on', 'never got there'], ['never got there']],
+		] as const) {
+			let kept: readonly LiveKeptCommand[] = [];
+			const keeps = (commands: readonly LiveKeptCommand[]) => {
+				kept = commands;
+			};
+			const before = session();
+			const closing = open(before.driver, record(['earlier']), 'working', [], keeps);
+			for (const text of sent) {
+				void closing.send(outgoing(text, 'after-turn'));
+				await before.answer(CONFIRMED);
+			}
+			closing.dispose();
+			// Closed once more before the start is read.
+			open(session().driver, end, 'idle', kept, keeps).dispose();
+
+			for (const how of ['kept', 'first']) {
+				const { back, driver } = session();
+				const terminal = open(driver, end, 'idle', how === 'kept' ? kept : []);
+				if (how === 'first') {
+					terminal.showFirst(sent.map((text) => ({ answer: null, error: null, sentAt: 1, text })));
+				}
+				terminal.setActivity('idle');
+				await vi.advanceTimersByTimeAsync(60_000);
+				expect(back()).toEqual([]);
+				terminal.recorded(whole);
+				await vi.advanceTimersByTimeAsync(60_000);
+				expect(shownMessages(terminal.placed(whole))).toEqual(shownMessages(whole));
+				expect(back()).toEqual(left);
+			}
+		}
+	});
+
+	it('gives back nothing whose copy comes with the start of a long record, where the Agent is gone', async () => {
+		const whole = record(['long before', 'earlier', 'sent']);
+		const end = { ...whole, entries: whole.entries.slice(1, 2), truncatedStart: true };
+		let kept: readonly LiveKeptCommand[] = [];
+		const before = session();
+		const closing = open(before.driver, end, 'idle', [], (commands) => {
+			kept = commands;
+		});
+		for (const text of ['sent', 'never got there']) {
+			void closing.send(outgoing(text));
+			await before.answer(CONFIRMED);
+		}
+		closing.dispose();
+
+		const { back, driver } = session();
+		const terminal = open(driver, end, 'ended', kept);
+		terminal.recorded(whole);
+		expect(shownMessages(terminal.placed(whole))).toEqual(shownMessages(whole));
+		expect(back()).toEqual(['never got there']);
+	});
+
+	it('names what the person has back where the Agent is gone by the time it closed', async () => {
+		const { answer, driver } = session();
+		let returns: readonly string[] = [];
+		const terminal = open(driver, record([]), 'idle', [], (kept) => {
+			returns = kept.filter((sent) => sent.returns).map(({ text }) => text);
+		});
+		void terminal.send(outgoing('failed'));
+		await answer(CONFIRMED);
+		terminal.failed('No way through.', true);
+		void terminal.send(outgoing('no word on it'));
+		await answer(CONFIRMED);
+		terminal.dispose();
+		expect(returns).toEqual(['no word on it']);
 	});
 
 	it('queues a message for after the turn where the Agent does not take it into the turn', async () => {

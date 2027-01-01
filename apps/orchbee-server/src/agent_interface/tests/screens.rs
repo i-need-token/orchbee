@@ -474,6 +474,21 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             })),
             ..idle()
         }),
+        // agy asked no model, so nothing numbers the error, which stands under a heading of its own.
+        // Written after a screenshot, not recorded.
+        "eligibility" => main(Main {
+            mode: Some(Mode::Auto),
+            model: Some("Sample Neon · xhigh".into()),
+            ended: Some(Ended::Failed(Failure {
+                text: concat!(
+                    "Eligibility check failed: ",
+                    r#"Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF"#
+                )
+                .into(),
+                step: None,
+            })),
+            ..idle()
+        }),
         // agy says in full mode that a turn was interrupted too.
         "unsent" => main(Main {
             ended: Some(Ended::Unsent),

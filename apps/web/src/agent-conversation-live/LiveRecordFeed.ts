@@ -28,7 +28,7 @@ import {
 } from '../agent-conversation-view';
 import type {
 	LiveActResult,
-	LiveFirstCommand,
+	LiveFirstMessage,
 	LiveConversationActivity,
 	LiveConversationFeed,
 	LiveConversationOptions,
@@ -340,6 +340,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #endings: LiveEndings;
 	/** The way back to a message; null where the Session runs no commands. */
 	readonly #goingBack: LiveGoingBack | null;
+	/** Looks once more whether a message failed that left the Agent's queue only now; null for none. */
+	#failing: ReturnType<typeof setTimeout> | null = null;
 	/** What the person sent while the Agent starts again. */
 	readonly #held: LiveHeldMessages | null;
 	/**
@@ -356,6 +358,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #models: LiveModelList | null;
 	/** What the Session observes the Agent doing. */
 	#observed: LiveConversationActivity;
+	/** Whether the Agent's input box is on its screen, above which that says how the last turn ended. */
+	#onMain = false;
 	/** Whether a page of the Agent's stands in its input box's place, which says nothing of a turn. */
 	#onPage = false;
 	/** What stands in the place of the Agent's input box. */
@@ -494,7 +498,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				changed();
 			});
 			const terminal = new LiveTerminal(driver, conversation, activity, changed, {
-				kept: [...commands, ...(notes?.messages ?? [])],
+				kept: commands,
 				keeps: noteCommands,
 				pages,
 				runs: takes.commands,
@@ -637,9 +641,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return this.#switch?.leaving() ?? false;
 	}
 
-	/** Settles once what the person sent as the Agent started again went or came back; null for none. */
+	/** Settles once what the person sent and is on its way to the Agent went or came back; null for none. */
 	sending(): Promise<unknown> | null {
-		return this.#held?.sending() ?? null;
+		return this.#held?.sending() ?? this.#terminal?.sending() ?? null;
 	}
 
 	/** What this feed knows that nothing would tell the next one, with which that one starts. */
@@ -647,7 +651,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return {
 			endedTasks: this.#background?.ended ?? new Map(),
 			lines: this.#lines,
-			messages: this.#terminal?.unrecorded() ?? [],
 			plans: this.#plans?.decided() ?? new Map(),
 			requests: this.#requests?.notes() ?? null,
 			settingsLines: this.#settingsLines,
@@ -668,9 +671,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly now = (): number => Date.now();
 
-	/** Shows a command that started the Agent, which no record holds. */
-	showFirstCommand(command: LiveFirstCommand): void {
-		this.#terminal?.showFirstCommand(command);
+	/** Shows what the Agent took before the conversation showed, but for what the record has. */
+	showFirst(messages: readonly LiveFirstMessage[]): void {
+		this.#terminal?.showFirst(messages);
+		this.#lookFailed();
 	}
 
 	/**
@@ -733,13 +737,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#screenActivity = null;
 			this.#endings.read(null, false);
 		} else if (said !== null) this.#screenActivity = said;
+		this.#onMain = false;
 		// The Agent's list of its models takes the place of its input box.
 		if (reading.kind === 'read' && reading.surface.kind === 'main') {
+			this.#onMain = true;
 			const { busy, compactsAt, ended, models, reply, retry } = reading.surface;
 			this.#compactsAt = compactsAt;
 			if (models === null) this.#main = reading.surface;
 			this.#retry = nextTry(this.#retry, retry, this.now());
-			this.#endings.read(ended, busy);
+			if (this.#endings.read(ended, busy)) this.#failSent(true);
 			this.#reply.read(reply, this.#conversation);
 			this.#placeEnding();
 		}
@@ -789,6 +795,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#disposed = true;
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		this.#ending = null;
+		if (this.#failing !== null) clearTimeout(this.#failing);
+		this.#failing = null;
 		this.#held?.dispose();
 		this.#background?.dispose();
 		this.#controls?.dispose();
@@ -811,6 +819,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#settle(): void {
 		this.#statusLine.settle();
 		this.#pages?.look();
+		this.#lookFailed();
 		if (this.#main !== null) this.#agentDraft = this.#wholeDraft(this.#main.draft);
 		this.#terminal?.settle(this.#agentDraft?.text ?? null);
 		this.#changed();
@@ -859,6 +868,33 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#plans?.recorded(this.#conversation);
 		if (point.whole) this.#inAgentBox = point.kept;
 		this.#changed();
+	}
+
+	/**
+	 * Has the turn of the message sent last fail where the screen says, as it said before, that an error
+	 * ended the last one; for a message that left the Agent's queue only now, once that stays so.
+	 */
+	#lookFailed(): void {
+		this.#failSent(false);
+		const at = this.#terminal?.mayFailAt() ?? null;
+		if (at === null) return;
+		this.#failing ??= setTimeout(() => {
+			this.#failing = null;
+			this.#lookFailed();
+		}, at - Date.now());
+	}
+
+	/**
+	 * Has the turn of the message sent last fail where the screen says that an error ended the last one:
+	 * `anew`, or as it may have said of the turn before, in the same words. One that shows anything but
+	 * the Agent's input box says nothing of that now.
+	 */
+	#failSent(anew: boolean): void {
+		const { error } = this.#endings;
+		if (error === null || !this.#onMain) return;
+		if (this.#terminal?.failed(error, anew) !== true) return;
+		this.#endings.ofLaterTurn();
+		this.#placeEnding();
 	}
 
 	/** Takes what the screen says of the last turn's ending for the last turn, once the record has it. */

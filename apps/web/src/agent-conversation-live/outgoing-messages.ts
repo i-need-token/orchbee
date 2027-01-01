@@ -7,6 +7,7 @@ import {
 import { COMPACT_COMMAND } from '../agent-conversation-policy';
 import type { LiveInterfaceShell } from './live-interface-contract';
 import type { Waiting } from './message-queue';
+import { turnError } from './turnError';
 import { withoutSpace } from './withoutSpace';
 
 /** A message that is one of the Agent's commands: a slash, its name, and what follows it. */
@@ -46,6 +47,19 @@ export interface ShellRun {
 /** A command that ran where nobody saw how it ended. */
 export const RAN_UNSEEN: ShellRun = { hidden: 0, output: '', state: null };
 
+/**
+ * How a turn failed whose message the record may never hold: the same object for all the messages that
+ * the Agent took out of its queue as one.
+ */
+export interface Failure {
+	/** When the Agent's screen was read to say so. */
+	readonly at: number;
+	/** The error it named, in the Agent's words. */
+	readonly error: string;
+	/** Whether it can be no other turn's, as one the screen had named before the message went. */
+	readonly sure: boolean;
+}
+
 /** What goes to the Agent: a command of its own, one for the person's shell, or a message. */
 export type OutgoingKind = 'command' | 'message' | 'shell';
 
@@ -71,7 +85,15 @@ export interface Outgoing {
 	queue: 'waits' | { readonly leftAt: number } | null;
 	/** Whether the record's copy took its place. */
 	recorded: boolean;
-	/** Whether the Agent was seen to begin on something once it went: on it, where it starts a turn. */
+	/**
+	 * Whether only a message of its words is taken for the record's copy: what the Agent did with it was
+	 * not all seen here, so that the next one the record has may be another, and it would be lost.
+	 */
+	byWords: boolean;
+	/**
+	 * Whether the Agent was seen to begin on something once it went, or left the queue: on it, where it
+	 * starts a turn.
+	 */
 	worked: boolean;
 	/** How a command for the person's own shell runs or ran; null until it is known to. */
 	run: ShellRun | null;
@@ -79,7 +101,12 @@ export interface Outgoing {
 	shows: boolean;
 	/** What the Agent printed to a command that opens nothing, which its record keeps nothing of. */
 	answer: string | null;
-	/** Where a command that was answered or ran stands for good; null while a message before it is on its way. */
+	/** How the turn it started failed; null while the Agent's screen says nothing of that. */
+	failure: Failure | null;
+	/**
+	 * Where a command that was answered or ran, or a message that failed, stands for good; null while a
+	 * message before it is on its way.
+	 */
 	anchor: Anchor | null;
 }
 
@@ -123,7 +150,7 @@ export function queueIds(waiting: readonly Waiting<Outgoing>[]): readonly string
 /** What of a message says how it shows. */
 type Shown = Pick<
 	Outgoing,
-	'answer' | 'kind' | 'localId' | 'place' | 'run' | 'sending' | 'sentAt' | 'text'
+	'answer' | 'failure' | 'kind' | 'localId' | 'place' | 'run' | 'sending' | 'sentAt' | 'text'
 >;
 
 export function viaOf({
@@ -172,10 +199,13 @@ function startsTurn({ answer, kind, text }: Shown): boolean {
 	return kind !== 'command' || commandIn(text)?.name !== 'exit';
 }
 
-/** The turn `sent` starts, whose Agent `runs`; the person may have `stopped` it already. */
+/**
+ * The turn `sent` starts, whose Agent `runs`; the person may have `stopped` it already, or an error
+ * ended it.
+ */
 export function shownTurn(sent: Shown, runs: boolean, stopped = false): ConversationTurn {
 	const ending = runs && startsTurn(sent) ? null : 'completed';
-	return {
+	const turn: ConversationTurn = {
 		continued: false,
 		durationMs: null,
 		ending: stopped ? 'interrupted' : ending,
@@ -186,6 +216,8 @@ export function shownTurn(sent: Shown, runs: boolean, stopped = false): Conversa
 		startedAt: sent.sentAt,
 		unrecognized: [],
 	};
+	if (sent.failure === null) return turn;
+	return { ...turn, ending: 'failed', items: [turnError(sent.failure.error, turn)] };
 }
 
 /** `items` with `item` after the one with id `after`, or first for null; as they are where that is gone. */

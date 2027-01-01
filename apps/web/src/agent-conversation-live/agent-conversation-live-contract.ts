@@ -141,8 +141,11 @@ export interface LiveConversation {
 	setActivity(activity: LiveConversationActivity): void;
 	/** What the Session reads of the Agent's screen now, which the conversation shows as cards. */
 	setInterface(reading: LiveInterfaceReading): void;
-	/** Shows a command that started the Agent, with what it printed for it, which no record holds. */
-	showFirstCommand(command: LiveFirstCommand): void;
+	/**
+	 * Shows, once the conversation is shown, the `messages` that the Agent took before, in the order they
+	 * went, but for those its record holds by now.
+	 */
+	showFirst(messages: readonly LiveFirstMessage[]): void;
 	/**
 	 * Whether another conversation the window hears of now is one the person went to from this one, as
 	 * opposed to one the Agent went to from its terminal.
@@ -223,8 +226,9 @@ export interface LiveConversationOptions {
 	readonly turnEnds: ReadonlyMap<string, number>;
 	readonly noteTurnEnd: (turn: string, at: number) => void;
 	/**
-	 * The commands run in the conversation whose output its record leaves out, as they stood when it
-	 * last closed; `noteCommands` takes them as it closes, for the next time it opens.
+	 * The commands run in the conversation whose output its record leaves out, and the messages it had no
+	 * copy of, as they stood when it last closed; `noteCommands` takes them as it closes, for the next
+	 * time it opens.
 	 */
 	readonly commands: readonly LiveKeptCommand[];
 	readonly noteCommands: (commands: readonly LiveKeptCommand[]) => void;
@@ -245,8 +249,16 @@ export interface LiveKnownModels extends Pick<
 	readonly efforts: ReadonlyMap<string, readonly string[]>;
 }
 
-/** A command run in a conversation, as the window keeps it while the conversation is closed. */
-export type LiveKeptCommand = Readonly<Outgoing>;
+/**
+ * A command run in a conversation, or a message that the record had no copy of, as the window keeps it
+ * while the conversation is closed.
+ */
+export interface LiveKeptCommand extends Readonly<Outgoing> {
+	/** Whether the person has it back where the Agent is gone by then, as nothing told what became of it. */
+	readonly returns: boolean;
+	/** The last message from the person that the record had then; null for none. A copy comes after it. */
+	readonly seen: string | null;
+}
 
 /** How a turn ended without finishing, by what the Agent's screen said of it. */
 export interface ConversationEnding {
@@ -413,14 +425,16 @@ export interface LiveReturnedMessage {
 }
 
 /**
- * A command that started the Agent, sent before its conversation showed, which its record holds nothing
- * of: one of the Agent's that opened nothing, or one for the person's own shell.
+ * What the Agent took as it started, before its conversation showed, which its record may hold nothing
+ * of: one of the Agent's commands that opened nothing, one for the person's own shell, or a message.
  */
-export interface LiveFirstCommand {
-	/** What the Agent printed for one of its own; null for the other, whose output its screen has. */
+export interface LiveFirstMessage {
+	/** What the Agent printed for one of its commands; null for the others. */
 	readonly answer: string | null;
+	/** The error its screen says ended the turn of a message, in its words; null for none so far. */
+	readonly error: string | null;
 	readonly sentAt: number;
-	/** The command as the person wrote it. */
+	/** As the person wrote it. */
 	readonly text: string;
 }
 
