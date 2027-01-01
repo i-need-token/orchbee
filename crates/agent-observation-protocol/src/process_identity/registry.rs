@@ -225,7 +225,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             P::Mastracode,
             &[unique("mastracode")],
             &["node_modules/mastracode/dist/cli.js"],
-            &grammar::DEFAULT,
+            &grammar::MASTRACODE,
         ),
         entry(P::OpenCode, &[unique("opencode")], NONE, &grammar::OPENCODE),
         // npm's launcher, now `npm-loader.js`, runs the native `copilot` of a package beside its own
@@ -255,7 +255,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 &grammar::KIMI,
             )
         },
-        entry(P::Kiro, &[unique("kiro-cli")], NONE, &grammar::DEFAULT),
+        entry(P::Kiro, &[unique("kiro-cli")], NONE, &grammar::KIRO),
         entry(P::Droid, &[unique("droid")], NONE, &grammar::DROID),
         AgentProviderEntry {
             install_roots: &[
@@ -266,7 +266,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::Amp,
                 &[shared("amp")],
                 &["node_modules/@sourcegraph/amp/dist/main.js"],
-                &grammar::DEFAULT,
+                &grammar::AMP,
             )
         },
         // The installer links `~/.grok/bin/grok` and `agent` to a release image in `downloads`, and
@@ -330,19 +330,19 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             &["node_modules/@letta-ai/letta-code/letta.js"],
             &grammar::LETTA,
         ),
-        entry(P::Maki, &[unique("maki")], NONE, &grammar::DEFAULT),
+        entry(P::Maki, &[unique("maki")], NONE, &grammar::MAKI),
         entry(
             P::Muse,
             &[unique("muse"), unique("muse-bin-#")],
             NONE,
-            &grammar::DEFAULT,
+            &grammar::MUSE,
         ),
         // The npm launcher runs the bundled native `atomcode.exe`.
         entry(
             P::AtomCode,
             &[unique("atomcode")],
             &["node_modules/@atomgit.com/atomcode/bin/atomcode.js"],
-            &grammar::DEFAULT,
+            &grammar::ATOMCODE,
         ),
         // `cbc` is also the COIN-OR solver's command.
         AgentProviderEntry {
@@ -355,7 +355,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::CodeBuddy,
                 &[unique("codebuddy"), unique("codebuddy-code"), shared("cbc")],
                 &["node_modules/@tencent-ai/codebuddy-code/bin/codebuddy"],
-                &grammar::DEFAULT,
+                &grammar::CODEBUDDY,
             )
         },
         // The package's `cmd` command is never an alias: it names the system command processor.
@@ -367,14 +367,14 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 unique("cmdc"),
             ],
             &["node_modules/command-code/dist/index.mjs"],
-            &grammar::DEFAULT,
+            &grammar::COMMAND_CODE,
         ),
         // The npm launcher runs the bundled native `deveco.exe`.
         entry(
             P::DevEco,
             &[unique("deveco")],
             &["node_modules/@deveco/deveco-code/bin/deveco"],
-            &grammar::DEFAULT,
+            &grammar::DEVECO,
         ),
         // The npm launcher `mimo.js` runs the bundled `vendor/mimo.exe`; both sit in the root. MiMo
         // Code is a shell around OpenCode 1.x, and its grammar extends OpenCode's.
@@ -391,7 +391,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             P::Reasonix,
             &[unique("reasonix")],
             &["node_modules/reasonix/bin/reasonix.js"],
-            &grammar::DEFAULT,
+            &grammar::REASONIX,
         ),
         AgentProviderEntry {
             install_roots: &[AgentInstallRoot(&["node_modules", "snow-ai"])],
@@ -399,7 +399,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::Snow,
                 &[generic("snow")],
                 &["node_modules/snow-ai/bundle/cli.mjs"],
-                &grammar::DEFAULT,
+                &grammar::SNOW,
             )
         },
         AgentProviderEntry {
@@ -417,9 +417,9 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             P::Mothx,
             &[unique("mothx")],
             &["node_modules/mothx-installer/bin/mothx"],
-            &grammar::DEFAULT,
+            &grammar::MOTHX,
         ),
-        entry(P::Jcode, &[unique("jcode")], NONE, &grammar::DEFAULT),
+        entry(P::Jcode, &[unique("jcode")], NONE, &grammar::JCODE),
         entry(
             P::OpenClaw,
             &[unique("openclaw")],
@@ -430,7 +430,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             P::PrimeAgent,
             &[unique("prime-agent")],
             NONE,
-            &grammar::DEFAULT,
+            &grammar::PRIME_AGENT,
         ),
         // The npm entry starts the native image in the per-user application directory.
         entry(

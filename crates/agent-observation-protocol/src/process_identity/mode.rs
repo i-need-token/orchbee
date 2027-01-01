@@ -618,11 +618,23 @@ pub(super) mod grammar {
         ..base(M::Interactive)
     };
 
-    /// `-r` is not listed: it is `--reasoning-effort` under `exec`.
+    /// `-r` is not listed: it is `--reasoning-effort` under `exec`. Droid reports itself with the
+    /// options a resume repeats.
     pub const DROID: AgentModeGrammar = AgentModeGrammar {
         noninteractive_options: &["-v"],
-        noninteractive_commands: &["exec", "mcp"],
+        noninteractive_commands: &[
+            "exec", "mcp", "daemon", "search", "find", "update", "plugin", "computer", "doctor",
+            "help",
+        ],
+        interactive_flags: &["--use-spec", "--disable-builtin-skills"],
         interactive_optional_options: &["--resume"],
+        interactive_options: &[
+            "--settings",
+            "--append-system-prompt",
+            "--append-system-prompt-file",
+            "--cwd",
+            "--auto",
+        ],
         ..base(M::Unclassified)
     };
 
@@ -632,7 +644,8 @@ pub(super) mod grammar {
             "setup", "model", "config", "gateway", "update", "doctor", "version", "login", "tools",
         ],
         interactive_commands: &["chat"],
-        interactive_options: &["-r", "--resume"],
+        interactive_flags: &["--cli", "--tui"],
+        interactive_options: &["-r", "--resume", "-p", "--profile"],
         ..base(M::Unclassified)
     };
 
@@ -648,7 +661,33 @@ pub(super) mod grammar {
             "--output-format",
             "--input-format",
         ],
-        interactive_options: &["--conversation", "--conv", "-C", "--agent", "-a"],
+        interactive_flags: &[
+            "-r",
+            "--resume",
+            "--new",
+            "--new-agent",
+            "--disable-memory-guard",
+            "--memfs",
+            "--no-bundled-skills",
+            "--no-mods",
+            "--no-skills",
+            "--no-system-info-reminder",
+            "--yolo",
+        ],
+        interactive_options: &[
+            "--conversation",
+            "--conv",
+            "-C",
+            "--agent",
+            "-a",
+            "--backend",
+            "-m",
+            "--model",
+            "--permission-mode",
+            "--skill-sources",
+            "--skills",
+            "--toolset",
+        ],
         ..base(M::Unclassified)
     };
 
@@ -730,7 +769,15 @@ pub(super) mod grammar {
     };
 
     pub const DEVIN: AgentModeGrammar = AgentModeGrammar {
-        interactive_options: &["-r", "--resume"],
+        interactive_flags: &["-c", "--continue", "--sandbox"],
+        interactive_options: &[
+            "-r",
+            "--resume",
+            "--config",
+            "--model",
+            "--permission-mode",
+            "--verbosity",
+        ],
         ..DEFAULT
     };
 
@@ -747,9 +794,556 @@ pub(super) mod grammar {
     /// `chat` is the local terminal UI (`tui --local`); `tui` attaches it to a Gateway session.
     pub const OPENCLAW: AgentModeGrammar = AgentModeGrammar {
         noninteractive_commands: &["attach", "config", "hooks", "mcp", "sessions"],
-        interactive_commands: &["chat", "tui"],
+        interactive_commands: &["chat", "terminal", "tui"],
         requires_command: true,
-        interactive_flags: &["--local"],
+        interactive_flags: &["--local", "--deliver"],
+        interactive_options: &["--session", "--thinking", "--timeout-ms", "--history-limit"],
         ..base(M::Unclassified)
+    };
+
+    /// `amp threads continue <thread>` opens a thread again. The listed options are those Amp itself
+    /// repeats when it starts anew.
+    pub const AMP: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-V", "-x", "--execute", "--stream-json", "--no-tui"],
+        noninteractive_commands: &[
+            "login",
+            "logout",
+            "tools",
+            "skill",
+            "permissions",
+            "mcp",
+            "usage",
+            "update",
+        ],
+        interactive_commands: &["threads"],
+        interactive_flags: &[
+            "--color",
+            "--no-color",
+            "--dangerously-allow-all",
+            "--ide",
+            "--no-ide",
+            "--notifications",
+            "--no-notifications",
+        ],
+        interactive_options: &[
+            "-m",
+            "--mode",
+            "--settings-file",
+            "--log-level",
+            "--log-file",
+            "--mcp-config",
+        ],
+        ..base(M::Interactive)
+    };
+
+    /// `resume <thread>` opens a thread again.
+    pub const MASTRACODE: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-V", "-p", "--prompt", "--acp"],
+        noninteractive_commands: &["login", "plugin", "prune", "update", "upgrade"],
+        interactive_commands: &["resume"],
+        interactive_options: &["--tui-initial-prompt", "--tui-prompt", "--pack"],
+        ..base(M::Interactive)
+    };
+
+    /// `kiro-cli` alone starts `chat`.
+    pub const KIRO: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &[
+            "-v",
+            "-V",
+            "--no-interactive",
+            "--list-sessions",
+            "--delete-session",
+            "--list-models",
+        ],
+        noninteractive_commands: &[
+            "acp",
+            "agent",
+            "diagnostic",
+            "doctor",
+            "inline",
+            "integrations",
+            "login",
+            "logout",
+            "mcp",
+            "profile",
+            "settings",
+            "theme",
+            "translate",
+            "update",
+            "whoami",
+        ],
+        interactive_commands: &["chat"],
+        interactive_flags: &[
+            "-r",
+            "--resume",
+            "--resume-picker",
+            "-a",
+            "--trust-all-tools",
+            "--classic",
+            "--tui",
+        ],
+        interactive_optional_options: &["--trust-tools"],
+        interactive_options: &["--resume-id", "--agent", "--model", "-w", "--wrap"],
+        ..base(M::Interactive)
+    };
+
+    pub const MAKI: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-V", "-p", "--print", "--output-format", "--input-format"],
+        noninteractive_commands: &[
+            "auth", "models", "session", "usage", "index", "mcp", "update", "rollback", "acp",
+            "prompt", "migrate", "trust",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--fork-session",
+            "--verbose",
+            "--no-commands",
+            "--no-plugins",
+            "--no-jit",
+            "--yolo",
+            "--dangerously-skip-permissions",
+            "--trust",
+        ],
+        interactive_optional_options: &["-r", "--resume"],
+        interactive_options: &[
+            "-m",
+            "--model",
+            "--session-id",
+            "--image",
+            "--allowed-tools",
+            "--allowedTools",
+            "--disallowed-tools",
+            "--disallowedTools",
+            "--max-turns",
+            "--max-budget-usd",
+            "--system-prompt",
+            "--append-system-prompt",
+            "--permission-mode",
+        ],
+        ..base(M::Interactive)
+    };
+
+    /// `muse resume <session>` opens a session again.
+    pub const MUSE: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-V"],
+        noninteractive_commands: &["sessions"],
+        interactive_commands: &["resume"],
+        ..base(M::Interactive)
+    };
+
+    pub const ATOMCODE: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-V", "-p", "--prompt", "--prompt-file", "--output-format"],
+        noninteractive_commands: &[
+            "login",
+            "logout",
+            "status",
+            "upgrade",
+            "rollback",
+            "codingplan",
+            "review",
+            "mcp",
+            "lsp",
+            "daemon",
+            "webui",
+            "telemetry",
+            "plugin",
+            "uninstall",
+            "setup",
+            "hooks",
+            "schedule",
+            "completion",
+            "acp",
+        ],
+        interactive_commands: &["resume"],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "-v",
+            "--verbose",
+            "--dev",
+            "--no-telemetry",
+            "-y",
+            "--dangerously-skip-permissions",
+            "--tui",
+        ],
+        interactive_options: &[
+            "--resume",
+            "--provider",
+            "--model",
+            "--lang",
+            "--config",
+            "-C",
+            "--dir",
+            "--system-prompt",
+            "--system-prompt-file",
+            "--append-system-prompt",
+            "--append-system-prompt-file",
+        ],
+        ..base(M::Interactive)
+    };
+
+    pub const CODEBUDDY: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &[
+            "-v",
+            "-V",
+            "-p",
+            "--print",
+            "--output-format",
+            "--input-format",
+            "--json-schema",
+            "--serve",
+            "--acp",
+            "--bg",
+            "--background",
+        ],
+        noninteractive_commands: &[
+            "config",
+            "mcp",
+            "sandbox",
+            "plugin",
+            "plugins",
+            "project",
+            "doctor",
+            "update",
+            "install",
+            "cleanup",
+            "daemon",
+            "ps",
+            "logs",
+            "kill",
+            "stop",
+            "rm",
+            "respawn",
+            "auto-mode",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--fork-session",
+            "--resume-create-missing",
+            "-y",
+            "--dangerously-skip-permissions",
+            "--verbose",
+            "--ide",
+            "--strict-mcp-config",
+            "--brief",
+            "--multitask",
+            "--swarm",
+        ],
+        interactive_optional_options: &["-r", "--resume", "-d", "--debug"],
+        interactive_options: &[
+            "--session-id",
+            "--permission-mode",
+            "--permission-mode-before-plan",
+            "--subagent-permission-mode",
+            "--tools",
+            "--allowedTools",
+            "--disallowedTools",
+            "--mcp-config",
+            "--channels",
+            "--model",
+            "--text-to-image-model",
+            "--image-to-image-model",
+            "--add-dir",
+            "--effort",
+            "--autocompact",
+            "--system-prompt",
+            "--system-prompt-file",
+            "--append-system-prompt",
+            "--agent",
+            "--agents",
+            "--tool-mode",
+            "--settings",
+            "--setting-sources",
+            "--plugin-dir",
+        ],
+        ..base(M::Interactive)
+    };
+
+    pub const COMMAND_CODE: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-V", "-p", "--print", "--list-models"],
+        noninteractive_commands: &[
+            "info",
+            "status",
+            "help",
+            "whoami",
+            "update",
+            "feedback",
+            "issue",
+            "config",
+            "providers",
+            "taste",
+            "learn-taste",
+            "mcp",
+            "cloud",
+            "skills",
+            "acp",
+            "mods",
+            "login",
+            "logout",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--fork-session",
+            "--local-only",
+            "-t",
+            "--trust",
+            "--plan",
+            "--accept-edits",
+            "--yolo",
+            "--dangerously-skip-permissions",
+            "--skip-onboarding",
+            "--safe-mode",
+            "--no-skills",
+            "--ide-setup",
+            "--no-auto-update",
+        ],
+        interactive_optional_options: &["-r", "--resume"],
+        interactive_options: &[
+            "--session",
+            "--add-dir",
+            "-m",
+            "--model",
+            "--effort",
+            "--permission-mode",
+            "--mod",
+            "--mod-option",
+            "--skill",
+            "--theme",
+            "--config",
+        ],
+        ..base(M::Interactive)
+    };
+
+    /// DevEco Code, a shell around OpenCode 1.x, with the options its 0.3.1 help adds. `--cors` is
+    /// left out as MiMo Code's is.
+    pub const DEVECO: AgentModeGrammar = AgentModeGrammar {
+        interactive_flags: &DEVECO_FLAGS,
+        interactive_options: &MIMO_OPTIONS,
+        ..OPENCODE
+    };
+
+    const DEVECO_FLAGS: [&str; 7] =
+        joined(OPENCODE_FLAGS, ["--pure", "--mdns", "--fork", "--auto"]);
+
+    pub const REASONIX: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-p", "--print", "--acp"],
+        noninteractive_commands: &[
+            "run",
+            "review",
+            "web",
+            "serve",
+            "acp",
+            "setup",
+            "config",
+            "report",
+            "mcp",
+            "login",
+            "whoami",
+            "logout",
+            "subagent",
+            "init",
+            "doctor",
+            "session",
+            "hook",
+            "trust",
+            "task",
+            "upgrade",
+            "update",
+            "completion",
+            "version",
+            "help",
+        ],
+        interactive_flags: &["-c", "--continue"],
+        interactive_options: &[
+            "-r",
+            "--resume",
+            "--model",
+            "--permission-mode",
+            "--effort",
+            "--add-dir",
+        ],
+        ..base(M::Unclassified)
+    };
+
+    /// `-c` takes the session to open again; without one it opens the last.
+    pub const SNOW: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &[
+            "--ask",
+            "--task",
+            "--task-list",
+            "--doctor",
+            "--update",
+            "--update-check",
+            "--sse",
+            "--sse-daemon",
+            "--sse-stop",
+            "--sse-status",
+            "--acp",
+        ],
+        noninteractive_commands: &["cmd"],
+        interactive_flags: &["--yolo", "--yolo-p", "--c-yolo"],
+        interactive_options: &["-c"],
+        ..base(M::Unclassified)
+    };
+
+    pub const MOTHX: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-P", "--print", "--list-sessions"],
+        noninteractive_commands: &[
+            "a2a",
+            "acp",
+            "completion",
+            "doctor",
+            "help",
+            "knowledge-mcp",
+            "maintenance",
+            "pure",
+            "serve",
+            "speedtest",
+            "stats",
+            "systeminit",
+            "worktree",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--artifact",
+            "--browser",
+            "--cron",
+            "--debug",
+            "--delegate",
+            "--enable-a2a-master",
+            "--multi-agent",
+            "--sandbox",
+            "--verbose",
+            "--web-search",
+            "--workflows",
+        ],
+        interactive_options: &[
+            "-r",
+            "--resume",
+            "--session",
+            "-M",
+            "--mode",
+            "-m",
+            "--model",
+            "-p",
+            "--provider",
+            "-t",
+            "--thinking",
+            "--expert",
+        ],
+        ..base(M::Unclassified)
+    };
+
+    /// `-p` names a provider here, unlike the print option of other Agents.
+    pub const JCODE: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-V"],
+        noninteractive_commands: &[
+            "mcp",
+            "serve",
+            "acp",
+            "server",
+            "run",
+            "login",
+            "account",
+            "repl",
+            "update",
+            "version",
+            "usage",
+            "telemetry",
+            "debug",
+            "auth",
+            "provider",
+            "memory",
+            "session",
+            "ambient",
+            "cloud",
+            "pair",
+            "permissions",
+            "transcript",
+            "dictate",
+            "setup-hotkey",
+            "setup-launcher",
+            "browser",
+            "replay",
+            "model",
+        ],
+        interactive_flags: &[
+            "--no-update",
+            "--quiet",
+            "--no-selfdev",
+            "--disable-base-tools",
+        ],
+        interactive_options: &[
+            "--resume",
+            "-p",
+            "--provider",
+            "--provider-profile",
+            "-C",
+            "--cwd",
+            "-m",
+            "--model",
+            "--tool-profile",
+            "--tools",
+            "--disabled-tools",
+            "--mcp-tools",
+        ],
+        ..base(M::Unclassified)
+    };
+
+    pub const PRIME_AGENT: AgentModeGrammar = AgentModeGrammar {
+        noninteractive_options: &["-v", "-p", "--print", "--mode", "--export", "--list-models"],
+        noninteractive_commands: &[
+            "agents",
+            "list",
+            "sessions",
+            "stop",
+            "rename",
+            "send",
+            "schedule",
+            "status",
+            "doctor",
+            "telemetry",
+            "incident",
+            "shutdown",
+            "package",
+            "mcp",
+            "update",
+            "model",
+            "session",
+            "prompt",
+            "skills",
+            "factory",
+            "config",
+        ],
+        interactive_flags: &[
+            "-c",
+            "--continue",
+            "--no-session",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-themes",
+            "--no-context-files",
+            "--verbose",
+            "--offline",
+        ],
+        interactive_optional_options: &["-r", "--resume"],
+        interactive_options: &[
+            "--provider",
+            "--model",
+            "--cwd",
+            "--session-dir",
+            "--thinking",
+            "--subagent-effort",
+            "--skill",
+            "--prompt-template",
+            "--theme",
+            "--system-prompt",
+            "--append-system-prompt",
+        ],
+        ..base(M::Interactive)
     };
 }
