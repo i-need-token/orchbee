@@ -56,6 +56,8 @@ const UNKNOWN: AgentProcessIdentity =
     AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::Settling);
 const RETITLED: AgentProcessIdentity =
     AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::CommandLineUnreadable);
+const UNLISTED: AgentProcessIdentity =
+    AgentProcessIdentity::Unknown(AgentIdentityUnknownReason::UnclassifiedArguments);
 
 /// The hook rule alone: a generation with no published run, run table entry or command line.
 fn select(
@@ -279,6 +281,11 @@ fn a_run_table_entry_answers_only_for_the_published_agent_run_and_only_without_a
         decide(&[codex(None)], unmarked, RETITLED, sole),
         from_entry,
         "another provider's candidate beside such a run"
+    );
+    assert_eq!(
+        decide(&[], unmarked, UNLISTED, sole),
+        from_entry,
+        "a run with arguments no grammar lists"
     );
     assert_eq!(
         decide(&[], unmarked, agent(AgentReportProvider::Codex), sole),

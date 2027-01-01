@@ -189,17 +189,49 @@ number written as 16 lowercase hex digits and never zero (see
 Primary and child Presentations remain independent. Null lists, duplicate/foreign members and
 invalid paths reject the entire document; the 2 MiB limit remains.
 
-After request/background quiescence, clean stop takes a fresh bounded observation through the existing private viewer owner before Worker disposal. A valid terminal-reported directory takes precedence over the root process directory; child process directories never substitute for the root. The final physical membership and Worker generation must still match. Unknown detach remains owned by the stopped process observer, fails this stop attempt and preserves the preceding checkpoint; a later stop may settle that exact attachment.
+After request/background quiescence, clean stop takes a fresh bounded observation through the
+existing private viewer owner before Worker disposal. A valid terminal-reported directory takes
+precedence over the root process directory; no child process's directory substitutes for the root's
+but [an Agent's](#the-directory-of-an-agent). The final physical membership and Worker generation
+must still match. Unknown detach remains owned by the stopped process observer, fails this stop
+attempt and preserves the preceding checkpoint; a later stop may settle that exact attachment.
 
 During normal operation the existing process sampler caches only its already observed validated directory, with the exact Worker generation, Host terminal identity and sample start time. Cached capture rechecks current physical membership under the Session gate. Stale, removed or replaced bindings contribute no directory. An unavailable observation does not fabricate a directory or erase retained restart intent. Saving never opens a viewer, samples processes or reads screen contents for directories; only
 [terminal output replay](#terminal-output-replay), when it is on, reads recent output before a
 save.
 
-A terminal that its Host no longer runs keeps the last directory the sampler cached until another takes its place. A terminal on a remote node keeps it too, also while its machine cannot be reached, else the one its creation named: no save, the clean stop's included, samples a node afresh. One started elsewhere because its machine could not tell whether it still has the directory keeps that directory until it leaves the one it started in. The path is stored as that machine spells it. The checks below that a directory still exists are this computer's; whether a node's terminal has its directory only its machine can say, when the node [starts it again](../README.md#remote-node-loss).
+A terminal that its Host no longer runs keeps the last directory the sampler cached until another
+takes its place. A terminal on a remote node keeps it too, also while its machine cannot be reached,
+else the one its creation named: no save, the clean stop's included, samples a node afresh. One
+started elsewhere because its machine could not tell whether it still has the directory keeps that
+directory until it leaves the one it started in. Both are replaced by
+[an Agent's](#the-directory-of-an-agent) in the same way. The path is stored as that machine spells
+it. The checks below that a directory still exists are this computer's; whether a node's terminal
+has its directory only its machine can say, when the node
+[starts it again](../README.md#remote-node-loss).
 
 Capture maps admitted observations to current Presentation identities. If observation is unavailable, retained restart intent remains; otherwise ordinary workspace/home defaults apply. Removed members disappear. Fresh launch prefers the retained directory, then workspace default; if that selected path no longer names a directory, restore holds the Presentation instead of launching (see [Held restore](#held-restore)). A terminal that had ended before the save launches nothing at all ([Ended terminals](#ended-terminals)). This restoration policy does not alter explicit user launch validation. The shared PowerShell prompt synchronization also runs in restored encoded-command shells, so directory changes after a provider exits can be observed.
 
 Evidence must cover exact identity/revision fences, primary/child separation, incompatible-format rejection, malformed rows, capture/reconstruct without live authority, unresolved viewer cleanup, actual Windows directory changes and a deleted saved directory. A process launch witness alone does not prove this directory lifecycle.
+
+#### The directory of an Agent
+
+An Agent finds its conversation by the directory it runs in, and the terminal around it may name
+another: PowerShell is in a new one only from its next prompt on, so not in the one that
+`cd project; claude` went to, a subshell changes only its own, and OpenCode enters the one it is
+given. Where the two differ, a save, a restart in place and a node that starts its terminals again
+therefore name the Agent's own, as the last sample gave it, while the Agent runs there or left only
+just before. The live directory that Clients show stays the terminal's.
+`process_observation/opening_directory.rs` decides it from the spelling of the paths alone, since a
+file system that does not answer could keep the Session waiting. The terminal's own stays where:
+
+- it may name the same directory by a link: its root process is in the Agent's directory too, and
+  both names end alike;
+- the Agent is in a worktree that Claude Code made below `.claude/worktrees` and the terminal is in
+  the checkout it belongs to: Claude Code finds the conversation from there and goes back into the
+  worktree by itself, if that still exists. A terminal elsewhere is given the checkout;
+- an option the Agent was started with, such as `--cwd web`, names its directory from there, since a
+  resume types that option again.
 
 ### Per-Presentation Agent session references
 

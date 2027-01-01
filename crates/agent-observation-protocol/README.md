@@ -167,27 +167,28 @@ reuse it rather than keeping their own tables.
   unpacked it. `unverified_native_image` says that only an image's shared or generic name leaves it
   unverified; the Server then reads the package's name from that file and classifies the image
   again as `node_modules/<package>/<image>`, so the entry's install roots decide.
-- Provider arguments: `interactive_agent_arguments` returns the provider and the arguments after
-  its program exactly as the classifier read them, and only when it finds the process interactive.
+- Provider arguments: `agent_arguments` returns the provider and the arguments after
+  its program exactly as the classifier read them, unless it finds the process noninteractive.
   A reader of a provider's own command line, such as the Server's conversation id source, uses it,
   so it never sees a runtime, launcher or wrapper token.
 - Mode: each provider's `AgentModeGrammar` classifies arguments as interactive, noninteractive, or
   unclassified. Anything the grammar does not list is unclassified, and an unreadable command line
   is never interactive. Interactive flags take no value; interactive options consume the next
-  argument unless written `--name=value`; interactive optional options are written bare or as
+  argument unless written `--name=value`, and interactive list options every one up to the next
+  option; interactive optional options are written bare or as
   `--name=value` and never consume the next argument, so `--resume <word>` still leaves `<word>` to
   the positional rule. Each grammar lists the resume option the Server types for its provider and
   that option's documented short alias, and the launch-time `--session-id` an Agent start passes
-  Grok, Gemini, Qwen Code, Copilot and Pi, with Grok's `-s` alias. OMP's grammar is Pi's without
-  that option, which OMP does not document. Kilo shares OpenCode's grammar; MiMo Code's extends it
-  with MiMo's own flags and value-taking options, joined to OpenCode's lists rather than copied, and
-  leaves out the array option `--cors`. A grammar that requires a command (OpenClaw `chat` and
-  `tui`) leaves every invocation without one of its interactive commands unclassified, the bare
-  launch included.
+  Grok, Gemini, Qwen Code, Copilot and Pi, with Grok's `-s` alias. MiMo Code and DevEco Code share
+  OpenCode's grammar, and Kilo all of it but the commands. An option that hands the work to another
+  place, as Claude Code's `--cloud` does, is left out on purpose. Folder options are those of the
+  listed ones that name the folder the Agent works in. A grammar that requires a command (OpenClaw
+  `chat` and `tui`) leaves every invocation without one of its interactive commands unclassified,
+  the bare launch included.
 - Runtime entries: the runtime skips its own listed options before the script, including the
   value-less `--expose-gc` that Qwen's `cli-entry.js` passes when it re-executes `cli.js`. Both Qwen
   files are package entries, so the outer `cli-entry.js` run anchors a Qwen sample.
-- `AGENT_PROVIDER_REGISTRY_VERSION` is 21. It changes whenever an entry's recognition meaning
+- `AGENT_PROVIDER_REGISTRY_VERSION` is 22. It changes whenever an entry's recognition meaning
   changes: a provider, alias, install root, version root, renamed image root or form, package entry,
   title or grammar option joining or leaving the registry.
 - Results: `AgentProcessIdentity` is `agent` with grade `confirmed` or `recognized`, `none`,

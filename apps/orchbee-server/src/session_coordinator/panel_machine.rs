@@ -25,7 +25,7 @@ use orchbee_workbench_protocol::{
 /// A change of a terminal's machine, as the Session stands before that machine is reached.
 pub(crate) struct PanelMachineProbe {
     pub(crate) change: PanelMachineChange,
-    /// The folder the replaced terminal is in, on the machine it runs on, once sampled.
+    /// The folder the replaced terminal opens in again on the machine it runs on, once sampled.
     pub(crate) folder: Option<WorkbenchDirectoryPath>,
     /// For a change that asks first while something runs: the replaced terminal to read, or none
     /// for one that cannot run anything.
@@ -103,7 +103,7 @@ impl SessionCoordinator {
         };
         let folder = change
             .replaces()
-            .and_then(|binding| self.terminal_directory(binding));
+            .and_then(|binding| self.opens_in(binding, self.terminal_directory(binding)));
         Ok(PanelMachineProbe {
             change,
             folder,

@@ -85,7 +85,7 @@ pub use process_identity::{
     AgentInstallShape, AgentInvocationMode, AgentModeGrammar, AgentProcessAnchor,
     AgentProcessIdentity, AgentProcessRecognition, AgentProcessRow, AgentProviderEntry,
     AgentRenamedImage, AgentSampleVerdict, AgentUnresolvedProcess, InteractiveShells, ShellRoot,
-    classify_agent_process, classify_shell_root, descends_from, evaluate_agent_sample,
-    evaluate_agent_sample_for_run, idle_shell_only, interactive_agent_arguments, is_console_host,
+    agent_arguments, classify_agent_process, classify_shell_root, descends_from,
+    evaluate_agent_sample, evaluate_agent_sample_for_run, idle_shell_only, is_console_host,
     native_agent_basename, unverified_native_image, unverified_script_operand,
 };

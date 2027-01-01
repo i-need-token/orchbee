@@ -761,9 +761,9 @@ fn recognition_matrix_rows_and_counterexamples() {
         ),
         (
             "noninteractive",
-            "gemini.exe",
-            Some(vec!["gemini", "summarize"]),
-            noninteractive(P::Gemini, S::NativeImage),
+            "qwen.exe",
+            Some(vec!["qwen", "summarize"]),
+            noninteractive(P::Qwen, S::NativeImage),
         ),
         (
             "noninteractive",
@@ -816,7 +816,7 @@ fn recognition_matrix_rows_and_counterexamples() {
         (
             "interactive form",
             "gemini.exe",
-            Some(vec!["gemini", "-i", "summarize"]),
+            Some(vec!["gemini", "summarize"]),
             interactive(P::Gemini, S::NativeImage),
         ),
         (
@@ -845,9 +845,9 @@ fn recognition_matrix_rows_and_counterexamples() {
         ),
         (
             "unclassified",
-            "droid.exe",
-            Some(vec!["droid", "task"]),
-            unresolved(Some(P::Droid), U::UnclassifiedArguments),
+            "kimi.exe",
+            Some(vec!["kimi", "task"]),
+            unresolved(Some(P::Kimi), U::UnclassifiedArguments),
         ),
         // Runtime decoys never borrow names from arguments, including a forged argv[0].
         (
@@ -961,14 +961,8 @@ fn recognition_matrix_rows_and_counterexamples() {
         (
             "resume",
             r"{npm}\node_modules\@mimo-ai\cli\vendor\mimo.exe",
-            Some(vec!["mimo", "--cors", "a", "-s", "{ses}"]),
-            unresolved(Some(P::Mimo), U::UnclassifiedArguments),
-        ),
-        (
-            "resume",
-            "opencode.exe",
-            Some(vec!["opencode", "--yolo", "-s", "{ses}"]),
-            unresolved(Some(P::OpenCode), U::UnclassifiedArguments),
+            Some(vec!["mimo", "--cors", "a", "b", "-s", "{ses}"]),
+            interactive(P::Mimo, S::NativeImage),
         ),
         (
             "resume",
@@ -1527,18 +1521,24 @@ fn recognition_matrix_rows_and_counterexamples() {
             want,
             "{row}: {image:?} {argv:?}"
         );
-        // The arguments a command-line reader gets are those of an interactive row only, and
-        // they are the row's own trailing arguments, which its provider's grammar classified.
-        let arguments = crate::interactive_agent_arguments(image, argv.as_deref());
+        // The arguments a command-line reader gets are those of a row that may be interactive
+        // only, and they are the row's own trailing arguments.
+        let arguments = crate::agent_arguments(image, argv.as_deref());
+        let may_be_interactive = match want {
+            AgentProcessRecognition::Unresolved {
+                provider,
+                reason: U::UnclassifiedArguments,
+            } => provider,
+            other => other.interactive_provider(),
+        };
         assert_eq!(
             arguments.as_ref().map(|(provider, _)| *provider),
-            want.interactive_provider(),
+            may_be_interactive,
             "{row}: {image:?} {argv:?}"
         );
-        if let (Some((provider, arguments)), Some(argv)) = (arguments, &argv) {
+        if let (Some((_, arguments)), Some(argv)) = (arguments, &argv) {
             assert!(
-                argv.join(" ").ends_with(&arguments.join(" "))
-                    && provider.classify_invocation(&arguments) == AgentInvocationMode::Interactive,
+                argv.join(" ").ends_with(&arguments.join(" ")),
                 "{row}: {argv:?} gave {arguments:?}"
             );
         }

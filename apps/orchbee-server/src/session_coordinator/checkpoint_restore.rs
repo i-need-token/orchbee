@@ -286,9 +286,10 @@ impl SessionCoordinator {
         terminals
     }
 
-    /// The folder each terminal of `bindings` on a remote node was last in: the one it still awaits,
-    /// else the one last sampled from it, which stays known while its machine cannot be reached,
-    /// else the one its creation started it in, since no save samples a remote node afresh.
+    /// The folder each terminal of `bindings` on a remote node [opens in again](Self::opens_in): the
+    /// one it still awaits, else by the one last sampled from it, which stays known while its machine
+    /// cannot be reached, else the one its creation started it in, since no save samples a remote
+    /// node afresh.
     fn node_directories(&self, bindings: &[PresentationBinding]) -> Vec<BoundDirectory> {
         let Some(workbench) = self.workbench.as_ref() else {
             return Vec::new();
@@ -308,16 +309,17 @@ impl SessionCoordinator {
                 let directory = self
                     .awaited_folder(binding)
                     .cloned()
-                    .or_else(|| self.sampled_directory(fact))
+                    .or_else(|| self.opens_in(binding, self.sampled_directory(fact)))
                     .or_else(|| self.terminal_launch_directory(binding))?;
                 Some((binding.clone(), directory))
             })
             .collect()
     }
 
-    /// `observed` with a directory of each terminal of `worker` no observation names one for: the
-    /// one its Host no longer runs was last seen in, and the one its creation started one in that
-    /// ended, as `terminals` says, since an ended terminal reports none of its own.
+    /// The folder each terminal [opens in again](Self::opens_in) by the `observed` one, and that of
+    /// each terminal of `worker` no observation names one for: the one its Host no longer runs was
+    /// last seen in, and the one its creation started one in that ended, as `terminals` says, since
+    /// an ended terminal reports none of its own.
     fn with_known_directories(
         &self,
         worker: &orchbee_workbench_protocol::WorkerId,
@@ -346,7 +348,12 @@ impl SessionCoordinator {
                 directories.push((binding, path));
             }
         }
-        directories
+        (directories.into_iter())
+            .filter_map(|(binding, path)| {
+                let path = self.opens_in(&binding, Some(path))?;
+                Some((binding, path))
+            })
+            .collect()
     }
 
     /// Every bound checkpoint member and the Presentation it shows.

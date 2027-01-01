@@ -78,9 +78,10 @@ pub fn classify_agent_process(
 }
 
 /// The provider and the arguments after its program, exactly as [classify_agent_process] reads
-/// them, when it finds the process interactive; anything else gives none. A reader of a
-/// provider's own command line uses it, so it reads only arguments the mode grammar classified.
-pub fn interactive_agent_arguments(
+/// them, when the process may hold an interactive run: also with arguments that the mode grammar
+/// does not list, as an option of a newer release. A noninteractive process, an unreadable command
+/// line and anything else give none.
+pub fn agent_arguments(
     image: Option<&str>,
     argv: Option<&[String]>,
 ) -> Option<(AgentReportProvider, Vec<String>)> {
@@ -89,7 +90,7 @@ pub fn interactive_agent_arguments(
             provider,
             args: Some(args),
             ..
-        } if provider.classify_invocation(&args) == AgentInvocationMode::Interactive => {
+        } if provider.classify_invocation(&args) != AgentInvocationMode::Noninteractive => {
             Some((provider, args.into_owned()))
         }
         _ => None,

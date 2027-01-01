@@ -368,9 +368,31 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         )
         .is_empty()
     );
+    // An option with several words is carried whole or not at all.
+    assert_eq!(
+        carried(
+            P::ClaudeCode,
+            &[
+                "--add-dir",
+                "../one",
+                "../two",
+                "--allowedTools",
+                "Edit",
+                "Bash(git *)",
+                "--model",
+                "opus",
+            ],
+        ),
+        ["--add-dir", "../one", "../two", "--model", "opus"]
+    );
     // An option that gives a first message or chooses a conversation is of that start alone.
     for (provider, once) in [
-        (P::Gemini, &["-i", "hello"][..]),
+        (
+            P::ClaudeCode,
+            &["-w", "--name", "fix", "--file", "a", "b"][..],
+        ),
+        (P::Hermes, &["-q", "hello"]),
+        (P::Gemini, &["-i", "hello"]),
         (P::GitHubCopilot, &["--interactive", "hello"]),
         (P::OpenCode, &["--prompt", "hello"]),
         (P::Omp, &["--goal", "green", "-r"]),
@@ -378,6 +400,21 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         (P::Antigravity, &["-c", "--new-project"]),
     ] {
         let arguments = [once, &["--model", "flash"]].concat();
+        assert_eq!(carried(provider, &arguments), ["--model", "flash"]);
+    }
+    // A secret is never saved, whichever way it was given.
+    for (provider, secret) in [
+        (P::Omp, &["--api-key", "key-1"][..]),
+        (P::Omp, &["--api-key=key-1=="]),
+        (P::Cursor, &["--auth-token", "-key-1"]),
+        (P::Cursor, &["-H", "X-Key:key-1"]),
+        (P::QwenCode, &["--proxy", "http://one:key-1@localhost:8080"]),
+        (
+            P::Codex,
+            &["-c", "model_providers.own.experimental_bearer_token=key-1"],
+        ),
+    ] {
+        let arguments = [secret, &["--model", "flash"]].concat();
         assert_eq!(carried(provider, &arguments), ["--model", "flash"]);
     }
     // A resume runs `tui`, and `chat` is the one without its Gateway.

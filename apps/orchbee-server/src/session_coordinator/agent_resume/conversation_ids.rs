@@ -108,7 +108,16 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
     match provider {
         P::ClaudeCode => options(
             &["--resume", "-r", "--session-id"],
-            &["-c", "--continue", "--fork-session"],
+            &[
+                "-c",
+                "--continue",
+                "--fork-session",
+                "--from-pr",
+                "--teleport",
+                "-w",
+                "--worktree",
+                "--tmux",
+            ],
         ),
         P::Codex => Binding {
             options: &[],
@@ -122,33 +131,74 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
             ],
         },
         P::Grok => options(
-            &["--resume", "-r", "--session-id", "-s"],
-            &["-c", "--continue", "--fork-session"],
+            &["--resume", "-r", "--load", "--session-id", "-s"],
+            &[
+                "-c",
+                "--continue",
+                "--fork",
+                "--fork-session",
+                "-w",
+                "--worktree",
+            ],
         ),
-        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => {
-            options(&["--session", "-s"], &["-c", "--continue", "--fork"])
-        }
-        P::Cursor | P::Droid => options(&["--resume"], &[]),
-        P::QoderCli => options(&["--resume", "-r"], &["-c", "--continue"]),
+        P::OpenCode | P::Kilo | P::Mimo | P::DevEco => options(
+            &["--session", "-s"],
+            &["-c", "--continue", "--fork", "--cloud-fork"],
+        ),
+        P::Cursor => options(
+            &["--resume", "--new-session-id"],
+            &["--continue", "-w", "--worktree"],
+        ),
+        P::Droid => Binding {
+            options: &["--resume", "-r"],
+            command: &["resume"],
+            voiding: &["--last", "--fork", "-w", "--worktree"],
+        },
+        P::QoderCli => options(
+            &["--resume", "-r", "--session-id"],
+            &["-c", "--continue", "--fork-session", "--worktree"],
+        ),
         P::Antigravity => options(&["--conversation"], &["-c", "--continue", "--new-project"]),
-        P::Kimi => options(&["--session", "-S"], &[]),
+        P::Kimi => options(
+            &["--session", "-S", "--resume", "-r"],
+            &["-C", "--continue"],
+        ),
         P::Letta => options(
             &["--conversation", "--conv", "-C"],
-            &["-r", "--resume", "--new", "--new-agent"],
+            &["-r", "--resume", "--new", "--new-agent", "--ephemeral"],
         ),
         P::Devin => options(&["--resume", "-r"], &["-c", "--continue"]),
-        P::Hermes => options(&["--resume", "-r"], &[]),
+        P::Hermes => options(
+            &["--resume", "-r"],
+            &["-c", "--continue", "-w", "--worktree"],
+        ),
         P::Pi => options(
             &["--session", "--session-id"],
-            &["-c", "--continue", "-r", "--resume"],
+            &[
+                "-c",
+                "--continue",
+                "-r",
+                "--resume",
+                "--fork",
+                "--no-session",
+            ],
         ),
         P::Omp => options(
             &["--resume", "-r", "--session"],
             &["-c", "--continue", "--from-claude", "--from-codex"],
         ),
-        P::Gemini => options(&["--resume", "-r", "--session-id"], &[]),
-        P::GitHubCopilot => options(&["--resume", "-r", "--session-id"], &["--continue"]),
-        P::QwenCode => options(&["--resume", "-r", "--session-id"], &["-c", "--continue"]),
+        P::Gemini => options(
+            &["--resume", "-r", "--session-id"],
+            &["--session-file", "-w", "--worktree"],
+        ),
+        P::GitHubCopilot => options(
+            &["--resume", "-r", "--session-id"],
+            &["--continue", "--connect", "-w", "--worktree"],
+        ),
+        P::QwenCode => options(
+            &["--resume", "-r", "--session-id"],
+            &["-c", "--continue", "--fork-session", "--worktree"],
+        ),
         P::Cline => options(&["--id"], &[]),
         P::MinimaxCode => options(&["--session"], &["-c", "--continue"]),
         P::Amp => command(&["threads", "continue"]),
@@ -158,7 +208,20 @@ const fn binding(provider: AgentResumeProvider) -> Binding {
             command: &["resume"],
             voiding: &["-c", "--continue"],
         },
-        P::CodeBuddy | P::Maki => options(
+        P::CodeBuddy => options(
+            &["--resume", "-r", "--session-id"],
+            &[
+                "-c",
+                "--continue",
+                "--fork-session",
+                "--teleport",
+                "-w",
+                "--worktree",
+                "--tmux",
+                "--tmux-classic",
+            ],
+        ),
+        P::Maki => options(
             &["--resume", "-r", "--session-id"],
             &["-c", "--continue", "--fork-session"],
         ),
@@ -236,17 +299,53 @@ fn filed_id(path: &str) -> Option<&str> {
 /// `default:<agent>` key.
 const LETTA_AGENT: [&str; 2] = ["--agent", "-a"];
 
-/// Options whose value is an initial prompt or an attachment for it, which a resume never repeats.
-const PROMPT_OPTIONS: [&str; 8] = [
+/// Options that belong to the start they were given at, which a resume never repeats: the first
+/// message and what is attached to it, the name of the new conversation, and how a new checkout or
+/// sandbox is made.
+const START_OPTIONS: [&str; 20] = [
     "-i",
     "--interactive",
     "--prompt",
     "--prompt-interactive",
+    "-q",
+    "--query",
+    "--query-file",
+    "--prompt-file",
     "--goal",
     "--image",
+    "--attachment",
+    "--file",
     "--tui-initial-prompt",
     "--tui-prompt",
+    "--computer-use",
+    "-n",
+    "--name",
+    "--worktree-dir",
+    "--worktree-branch",
+    "--sandbox-new",
 ];
+
+/// Options that send a header with every request, mostly a credential.
+const HEADER_OPTIONS: [&str; 2] = ["-H", "--header"];
+
+/// How the names of options and settings end whose value is a secret.
+const SECRET_NAMES: [&str; 6] = [
+    "api-key", "api_key", "apikey", "password", "secret", "token",
+];
+
+/// Whether `option`, an option with its value, holds a secret, as its value or in a setting
+/// `name=value` it gives. None is ever saved or typed: an Agent that was given one on its command
+/// line comes back without it.
+fn holds_secret(option: &[String]) -> bool {
+    let words = option.join("=");
+    let Some((names, _value)) = words.rsplit_once('=') else {
+        return false;
+    };
+    names.split('=').any(|name| {
+        let named = name.to_ascii_lowercase();
+        HEADER_OPTIONS.contains(&name) || SECRET_NAMES.iter().any(|end| named.ends_with(end))
+    })
+}
 
 /// The commands of OpenClaw that stand for `tui` with this option, without its Gateway.
 const OPENCLAW_LOCAL: (&str, [&str; 2]) = ("--local", ["chat", "terminal"]);
@@ -255,8 +354,8 @@ const OPENCLAW_LOCAL: (&str, [&str; 2]) = ("--local", ["chat", "terminal"]);
 /// the interactive run that held the session: every option its mode grammar classifies as
 /// interactive, with the value it takes, in order. It drops positionals, which are prompts or
 /// subcommand words, everything after `--`, the options and flags through which the table above
-/// binds or voids a conversation, prompt options, the settings that Orchbee names to every run of
-/// Antigravity, and any option whose tokens are not inert
+/// binds or voids a conversation, those of that start alone, those that hold a secret, the settings
+/// that Orchbee names to every run of Antigravity, and any option whose tokens are not inert
 /// ([`RetainedAgentSession::valid_arguments`]), so `claude --model opus "fix it"` carries
 /// `--model opus`. An option repeated with the same value is carried once, in its last place: the
 /// person's alias or function adds its own again each time a resume runs it.
@@ -290,30 +389,33 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
         let bound = binding.options.contains(&name)
             || (provider == AgentResumeProvider::Letta && LETTA_AGENT.contains(&name))
             || (provider == AgentResumeProvider::Omp && name == OMP_RESTORE);
-        let valued = inline.is_none()
-            && (grammar.interactive_options.contains(&name)
-                || (bound
-                    && arguments
-                        .get(index)
-                        .is_some_and(|next| !next.starts_with('-'))));
-        let value = valued.then(|| arguments.get(index)).flatten();
-        if valued {
-            index += 1;
-        }
-        let known = grammar.interactive_options.contains(&name)
+        let valued = grammar.takes_value(name);
+        let rest = &arguments[index..];
+        let value = match inline {
+            Some(_) => &[],
+            None if valued => grammar.value(name, rest),
+            None if bound => {
+                &rest[..usize::from(rest.first().is_some_and(|next| !next.starts_with('-')))]
+            }
+            None => &[],
+        };
+        index += value.len();
+        let known = valued
             || grammar.interactive_optional_options.contains(&name)
             || (inline.is_none() && grammar.interactive_flags.contains(&name));
         if bound
             || !known
             || binding.voiding.contains(&name)
-            || PROMPT_OPTIONS.contains(&name)
-            || (valued && value.is_none())
-            || value.is_some_and(|value| DataRoot::is_antigravity_limits(value))
+            || START_OPTIONS.contains(&name)
+            || (valued && inline.is_none() && value.is_empty())
+            || value
+                .iter()
+                .any(|value| DataRoot::is_antigravity_limits(value))
         {
             continue;
         }
         let option: Vec<String> = std::iter::once(argument).chain(value).cloned().collect();
-        if RetainedAgentSession::valid_arguments(&option) {
+        if RetainedAgentSession::valid_arguments(&option) && !holds_secret(&option) {
             carried.retain(|earlier| *earlier != option);
             carried.push(option);
         }
@@ -370,8 +472,8 @@ pub(crate) fn command_line_session(
                     Some(value) => bound.push(value),
                     None => {}
                 }
-            } else if inline.is_none() && grammar.interactive_options.contains(&name) {
-                index += 1;
+            } else if inline.is_none() {
+                index += grammar.value(name, &arguments[index..]).len();
             }
             continue;
         }

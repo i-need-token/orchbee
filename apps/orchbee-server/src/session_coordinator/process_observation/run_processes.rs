@@ -1,5 +1,6 @@
 //! The exact processes of one published run as a committed sample's rows give them: the run, the
-//! processes descending from it, and its directory. It reads no file and decides no capture.
+//! processes descending from it, and the directories it and its terminal's root process are in. It
+//! reads no file and decides no capture.
 
 use orchbee_agent_records::RunAnchor;
 use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessInfo};
@@ -7,13 +8,15 @@ use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessInfo};
 /// At most this many processes of one run are kept for a process source to look up.
 const MAXIMUM_RUN_PROCESSES: usize = 32;
 
-/// One published run's processes and directory as a committed sample's rows gave them.
+/// One published run's processes and directories as a committed sample's rows gave them.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct RunProcesses {
     pub(crate) run: RunAnchor,
     pub(crate) processes: Vec<RunAnchor>,
     pub(crate) parent: Option<u32>,
     pub(crate) directory: Option<String>,
+    /// That of the terminal's root process, mostly its shell.
+    pub(crate) root_directory: Option<String>,
 }
 
 impl RunProcesses {
@@ -40,6 +43,8 @@ impl RunProcesses {
             processes,
             parent: row.parent_pid,
             directory: row.current_directory.clone(),
+            root_directory: (rows.iter().find(|row| row.pid == sample.root_pid))
+                .and_then(|root| root.current_directory.clone()),
         })
     }
 }

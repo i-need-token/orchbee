@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 21;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 22;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -300,7 +300,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::Kilo,
                 &[shared("kilo"), unique("kilocode")],
                 NONE,
-                &grammar::OPENCODE,
+                &grammar::KILO,
             )
         },
         entry(
@@ -322,7 +322,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 "node_modules/@qwen-code/qwen-code/cli-entry.js",
                 "node_modules/@qwen-code/qwen-code/cli.js",
             ],
-            &grammar::GEMINI,
+            &grammar::QWEN,
         ),
         entry(
             P::Letta,
@@ -374,7 +374,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
             P::DevEco,
             &[unique("deveco")],
             &["node_modules/@deveco/deveco-code/bin/deveco"],
-            &grammar::DEVECO,
+            &grammar::OPENCODE,
         ),
         // The npm launcher `mimo.js` runs the bundled `vendor/mimo.exe`; both sit in the root. MiMo
         // Code is a shell around OpenCode 1.x, and its grammar extends OpenCode's.
@@ -384,7 +384,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 P::Mimo,
                 &[shared("mimo")],
                 &["node_modules/@mimo-ai/cli/mimo.js"],
-                &grammar::MIMO,
+                &grammar::OPENCODE,
             )
         },
         entry(

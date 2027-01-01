@@ -33,6 +33,7 @@ use std::{
 mod host_conventions;
 pub(crate) use host_conventions::root_shell;
 mod identity;
+mod opening_directory;
 mod run_processes;
 #[cfg(all(test, not(windows)))]
 mod tests;
@@ -227,8 +228,8 @@ pub(super) struct Sample {
     /// when it is interactive for the run's provider: while the run is published, the only command
     /// line a resume source reads. A run that ended leaves them for opening its Agent again.
     command_line: Option<(Selected, Vec<String>)>,
-    /// The published run's processes and directory as this sample's rows gave them, which the
-    /// process source read before a capture looks up.
+    /// The published run's processes and directories as this sample's rows gave them, which the
+    /// process source read before a capture looks up, or those of the run in `left` as they were.
     run_processes: Option<RunProcesses>,
     /// What the published run itself told its terminal about coming back, if anything.
     reported: Option<Reported>,
@@ -565,13 +566,6 @@ impl SessionCoordinator {
         let mut screen_input_revision = same.map_or(0, |p| p.screen_input_revision);
         let command_line = published_command_line(sample, retained, same)
             .or_else(|| tracked.and_then(|p| p.command_line.clone()));
-        let run_processes = retained.and_then(|run| {
-            let anchor = RunAnchor {
-                pid: run.pid,
-                created: run.created,
-            };
-            RunProcesses::of(anchor, sample)
-        });
         let reported = retained.and_then(|run| reported(sample, run));
         let just_left = departed
             .map(|run| (run, started))
@@ -579,6 +573,10 @@ impl SessionCoordinator {
             .filter(|(_, at)| {
                 retained.is_none() && started.saturating_duration_since(*at) < GOING_DOWN
             });
+        let run_processes = match retained {
+            Some(run) => RunProcesses::of(run.anchor(), sample),
+            None => just_left.and_then(|_| tracked?.run_processes.clone()),
+        };
         let mut fallback = None;
         let since_seen = started.saturating_duration_since(first_seen);
         if departed.is_none()
@@ -724,7 +722,7 @@ impl SessionCoordinator {
 
 /// The published run's arguments after its program: kept from the same run's earlier sample once
 /// read, else read from this sample's row with the run's pid and creation time, and only when that
-/// row is interactive for the run's provider.
+/// row may be interactive for the run's provider.
 fn published_command_line(
     sample: &TerminalProcessInfo,
     run: Option<Selected>,
@@ -740,12 +738,9 @@ fn published_command_line(
         .iter()
         .find(|p| p.pid == run.pid && p.creation_time == run.created)?;
     let argv = row.arguments();
-    orchbee_agent_observation_protocol::interactive_agent_arguments(
-        row.image.as_deref(),
-        argv.as_deref(),
-    )
-    .filter(|(provider, _)| *provider == run.provider)
-    .map(|(_, arguments)| (run, arguments))
+    orchbee_agent_observation_protocol::agent_arguments(row.image.as_deref(), argv.as_deref())
+        .filter(|(provider, _)| *provider == run.provider)
+        .map(|(_, arguments)| (run, arguments))
 }
 
 /// The presses of Enter a Host gives. Before the first of as many as it keeps there may be more.

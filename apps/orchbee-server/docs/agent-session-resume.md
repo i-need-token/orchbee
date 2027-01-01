@@ -131,9 +131,8 @@ A 2.x Panel therefore holds the exact id of the root it shows, or no reference a
 `--session=<id>`: `--continue` opens the most recently updated root session of the directory
 across every client of the shared session store, which may be another Panel's.
 
-MiMo Code is a shell around OpenCode 1.x and follows its row, with MiMo's own options in its grammar
-([unlisted options](#command-line)). None of OpenCode's plugin reporting extends to it, since its
-plugin directory is unverified.
+MiMo Code is a shell around OpenCode 1.x and follows its row. None of OpenCode's plugin reporting
+extends to it, since its plugin directory is unverified.
 
 Two Agents meet an id they do not know with worse than an error, so on this computer the session is
 looked up in the Agent's own store before the line is typed, and a reference to one that is not there is
@@ -212,7 +211,8 @@ looked up in the Agent's own store before the line is typed, and a reference to 
   that source, or none. It is read just before one capture and lives only for that capture.
 - Each committed process sample keeps the published run's arguments after its program, read from
   that run's own row, for as long as the run stays published, and the run's own process with its
-  descendants, at most 32, and its directory, which the run table and session store reads look up,
+  descendants, at most 32, and its directory, which the run table and session store reads look up
+  and its terminal [opens in again](workbench-checkpoint.md#per-terminal-directory-restoration),
   the session it [told its terminal](#the-agents-own-report), or that it has none, and the times at
   which [Enter was pressed](#last-message) in its terminal.
   They live only in memory and are never written; a conversation id bound in the arguments is the
@@ -607,46 +607,20 @@ The Server reads these databases from their files alone: it takes no lock and wr
 
 The Host's process sample carries each process's command line. At each committed sample the Session
 coordinator keeps the published run's arguments after its program, read from the row with that
-run's pid and creation time, and only when process identity finds that row interactive for the
-run's provider: `interactive_agent_arguments` in `orchbee-agent-observation-protocol` gives exactly
+run's pid and creation time, unless process identity finds that the row runs once without an
+interface: `agent_arguments` in `orchbee-agent-observation-protocol` gives exactly
 the arguments the provider's mode grammar classified, so no runtime, launcher or wrapper token is
 ever read. A capture admits a conversation id from them only when all of these hold:
 
 - the arguments come from the generation's published run, as above;
-- the option or subcommand that binds the id is in the provider's row below;
+- the option or subcommand that binds the id is in the provider's row of the binding table;
 - exactly one id is bound;
 - the id is valid in the provider's grammar.
 
-| Provider id                             | Binds the id                                                    | Binds nothing                                                         |
-| --------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `claude-code`, `grok`                   | `--resume`, `-r`, `--session-id`; Grok also `-s`                | `-c`, `--continue`, `--fork-session`                                  |
-| `codebuddy`, `maki`                     | `--resume`, `-r`, `--session-id`                                | `-c`, `--continue`, `--fork-session`                                  |
-| `command-code`                          | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`, `--fork-session`                                  |
-| `codex`                                 | the positional after a first positional `resume`                | `--last`, `--all`, `--include-non-interactive`, `--worktree`, `--env` |
-| `mastracode`, `muse`                    | the positional after a first positional `resume`                |                                                                       |
-| `atomcode`, `doubao`                    | `--resume`, or the positional after a first positional `resume` | `-c`, `--continue`                                                    |
-| `amp`                                   | the positional after `threads continue`                         |                                                                       |
-| `opencode`, `kilo`, `mimo`, `deveco`    | `--session`, `-s`                                               | `-c`, `--continue`, `--fork`                                          |
-| `cursor`, `droid`, `jcode`              | `--resume`                                                      |                                                                       |
-| `qodercli`, `devin`, `reasonix`         | `--resume`, `-r`                                                | `-c`, `--continue`                                                    |
-| `hermes`                                | `--resume`, `-r`                                                |                                                                       |
-| `prime-agent`                           | `--resume`, `-r`                                                | `-c`, `--continue`, `--fork`                                          |
-| `mothx`                                 | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`                                                    |
-| `antigravity`                           | `--conversation`                                                | `-c`, `--continue`, `--new-project`                                   |
-| `kimi`                                  | `--session`, `-S`                                               |                                                                       |
-| `letta`                                 | `--conversation`, `--conv`, `-C`                                | `-r`, `--resume`, `--new`, `--new-agent`                              |
-| `pi`                                    | `--session`, `--session-id`                                     | `-c`, `--continue`, `-r`, `--resume`                                  |
-| `omp`                                   | `--resume`, `-r`, `--session`                                   | `-c`, `--continue`, `--from-claude`, `--from-codex`                   |
-| `gemini`, `github-copilot`, `qwen-code` | `--resume`, `-r`, `--session-id`                                | `--continue`; Qwen Code also `-c`                                     |
-| `cline`                                 | `--id`                                                          |                                                                       |
-| `minimax-code`                          | `--session`                                                     | `-c`, `--continue`                                                    |
-| `kiro`                                  | `--resume-id`                                                   | `-r`, `--resume`, `--resume-picker`                                   |
-| `snow`                                  | `-c`                                                            | `--c-yolo`                                                            |
-| `openclaw`                              | `--session`                                                     |                                                                       |
-
-"Binds nothing" lists options that continue the latest conversation, fork a new one, open a picker
-or start a conversation in a place of its own; any of them gives none, since the process may hold
-another conversation than any bound id.
+`binding` in `conversation_ids.rs` is that table. A row also names the options that void every
+binding: those that continue the latest conversation, fork a new one, open a picker or start a
+conversation in a place of its own, such as a new worktree. Any of them gives none, since the
+process may hold another conversation than any bound id.
 
 - **Forms.** A long option binds as `--name <id>` or `--name=<id>`, a short one as `-n <id>` only;
   `-n=<id>` gives none. A value that begins with `-` is no id. Every other option skips the value
@@ -665,16 +639,11 @@ another conversation than any bound id.
   id from the Server, which composes the arguments from the shared startable Agent catalog; its
   process tree and command line are a typed start's, so every source reads it the same way. Claude
   Code starts without one, because its run table follows the conversation it holds.
-- **Optional values.** An option whose value is optional and written with a space, such as
-  `grok --resume <id>`, leaves the id where the provider's mode grammar reads a positional
-  argument. Most grammars with such an option, as of Grok, Qoder, Kimi, Droid and Copilot, classify that as unclassified, so
-  identity stays `Unknown` and nothing is read. The `=` form, which delivery types, is read.
-- **Unlisted options.** An option outside the provider's mode grammar leaves the run unclassified,
-  so nothing is read. MiMo Code's grammar adds to OpenCode's its
-  own flags (`--yolo`, `--dangerously-skip-permissions`, `--never-ask`, `--trust`, `--pure`,
-  `--mdns`, `--no-auth`) and value-taking options (`--port`, `--hostname`, `--mdns-domain`), so
-  `mimo --yolo -s <id>` is read; its array option `--cors`, as DevEco Code's, which consumes every following word,
-  stays unlisted, so a run carrying it gives none.
+- **Unlisted options.** An option outside the provider's mode grammar, as a newer release may have,
+  leaves the run unclassified and its identity `Unknown`, as a word the grammar cannot place does.
+  The Panel shows such a run all the same, and every source of this section tells its session too.
+  What the option takes is not known, so a resume does not repeat it, and a word after it counts as
+  a positional argument.
 - **Stale ids.** The command line names the conversation the process started in. When the person
   switches conversation inside the Agent (`/resume`, `/new`, `/clear` and the like) and none of the
   sources above it tells of the switch, the next restart reopens the conversation the process started in,
@@ -708,17 +677,22 @@ named the session, and only while the run's provider is the reference's. A run w
 cannot be read keeps those of the line that started it, if the Server typed or composed that line,
 else those its own [report](#the-agents-own-report) keeps. They are typed after the resume tokens.
 
-- **Kept.** The grammar's options with their values, its optional-value options and its flags. An
+- **Kept.** The grammar's options with their values, its optional-value options and its flags. One
+  that takes several words keeps all of them or is dropped. An
   alias or function that adds options, such as one expanding `cc` to `claude --model opus`, leaves
   them on the Agent's own command line, so they are kept too. An option repeated with the same value
   is kept once, in its last place, since such an alias adds its own again with every resume.
 - **Dropped.** Positional words and everything after `--`; every option that binds or voids a
-  conversation, as the command-line table lists, and Letta's `--agent`; every option that gives the
-  Agent a first message or something with it: `-i`, `--interactive`, `--prompt`, `--prompt-interactive`,
-  `--goal`, `--image`, `--tui-initial-prompt` and `--tui-prompt`; the settings that Orchbee names to
-  [every run of Antigravity](../../orchbee-worker/README.md#antigravitys-limits); an option missing
-  its value; and any option whose tokens break the [token rule](#tokens-and-quoting). A list longer
-  than 32 tokens or 1024 bytes in all is dropped whole.
+  conversation, as the binding table lists, and Letta's `--agent`; every option of that start alone,
+  which gives a first message or something with it, names the new conversation, or says how to make
+  a new checkout or sandbox; every option the grammar does not list; the settings that Orchbee names
+  to [every run of Antigravity](../../orchbee-worker/README.md#antigravitys-limits); an option
+  missing its value; and any option whose tokens break the [token rule](#tokens-and-quoting). A list
+  longer than 32 tokens or 1024 bytes in all is dropped whole.
+- **Never a secret.** An API key, a token, a password or a request header is neither saved nor
+  typed, whether an option takes it or a setting such as Codex's `-c name=value` gives it. An Agent
+  that was given one on its command line comes back without it, with the credentials it stored or
+  finds in its environment.
 - **Retention.** The checkpoint row keeps them as `arguments`, and a delivered reference carries
   them forward with its tokens, so every later restart types them again.
 
@@ -1055,7 +1029,8 @@ field, an invalid, option-like, repeated or non-string `sessionId`, trailing tex
 KiB and a directory in its place each giving none; a conversation without a transcript giving none,
 and a directory past the folder name bound found by its cut), Antigravity's on Windows (the lock its
 process holds locked, admitted at that process's exact creation time, while another creation time
-and a released lock give none), the carried options (what each provider's grammar keeps and drops),
+and a released lock give none), the carried options (what each provider's grammar keeps and drops,
+secrets included), the folder a terminal opens in again beside its Agent's own,
 which run a typed line started (by its tokens, or by its open command where they cannot be read;
 another provider, a manual start, a later line and an unmarked shell not), which session comes back
 of Pis that wrote a title over their command line (two in one directory each in their own; the next
