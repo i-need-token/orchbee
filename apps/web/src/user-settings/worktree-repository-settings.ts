@@ -26,13 +26,15 @@ export function readWorktreeRepositories(
 }
 
 /**
- * Whether the reader refuses the file's list, which then comes back empty. Saving one would drop
- * what the file says.
+ * Whether the reader refuses the file's list for a mistake in it, which then comes back empty. Saving
+ * one would drop what the file says. A list the file leaves empty has no mistake.
  */
 export function areWorktreeRepositoriesRefused(snapshot: SettingsSnapshot | null): boolean {
+	if (snapshot === null || readWorktreeRepositories(snapshot)?.length !== 0) return false;
+	const { items, omittedCount } = snapshot.diagnostics;
 	return (
 		isSettingSet(snapshot, WORKTREE_REPOSITORIES_KEY) &&
-		readWorktreeRepositories(snapshot)?.length === 0
+		(omittedCount > 0 || items.some(({ field }) => field === WORKTREE_REPOSITORIES_KEY))
 	);
 }
 

@@ -56,7 +56,20 @@ it('keeps the other repositories and the last change, answered or not', async ()
 	);
 });
 
-it('edits nothing of a list the settings file has wrong', () => {
-	show(memoryUserSettings({ setKeys: [WORKTREE_REPOSITORIES_KEY], worktreeRepositories: [] }));
-	expect(screen.getByRole('button', { name: 'Add repository' })).toHaveProperty('disabled', true);
+// The Server sends no repository for a list it refuses, as for one the file leaves empty.
+it.each([
+	{ disabled: true, mistakes: [WORKTREE_REPOSITORIES_KEY] },
+	{ disabled: false, mistakes: [] },
+])('edits a list without repositories only where it has no mistake', ({ disabled, mistakes }) => {
+	show(
+		memoryUserSettings({
+			mistakes,
+			setKeys: [WORKTREE_REPOSITORIES_KEY],
+			worktreeRepositories: [],
+		}),
+	);
+	expect(screen.getByRole('button', { name: 'Add repository' })).toHaveProperty(
+		'disabled',
+		disabled,
+	);
 });

@@ -29,6 +29,8 @@ export interface MemoryUserSettingsOptions {
 	readonly file?: SettingsFile;
 	readonly filePath?: string | null;
 	readonly launchProfiles?: UserLaunchProfileCatalog;
+	/** Keys whose value in the file the reader refuses, in the order of their names. */
+	readonly mistakes?: readonly string[];
 	readonly platform?: SettingsPlatform;
 	/** Keys the file sets besides those of `values`, such as a structured one. */
 	readonly setKeys?: readonly string[];
@@ -69,7 +71,14 @@ export function memoryUserSettings(options: MemoryUserSettingsOptions = {}): Mem
 		set.add(key);
 	}
 	let snapshot = SettingsSnapshotSchema.parse({
-		diagnostics: { items: [], omittedCount: 0 },
+		diagnostics: {
+			items: (options.mistakes ?? []).map((field) => ({
+				disposition: 'defaulted',
+				field,
+				reason: 'wrong-type',
+			})),
+			omittedCount: 0,
+		},
 		file: options.file ?? { status: set.size === 0 ? 'missing' : 'ok' },
 		filePath:
 			options.filePath === undefined
