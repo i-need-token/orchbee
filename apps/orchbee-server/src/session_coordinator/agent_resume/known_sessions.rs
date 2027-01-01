@@ -13,7 +13,7 @@ use crate::session_coordinator::{
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_agent_records::{Seen, same_directory, unix_milliseconds};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession, TerminalAgentBinding};
-use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessInfo};
+use orchbee_terminal_protocol::{TerminalObservedCommand, TerminalProcess, TerminalProcessInfo};
 use orchbee_workbench_protocol::PresentationBinding;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,22 +26,36 @@ pub(crate) struct Carried {
     pub(crate) arguments: Vec<String>,
     /// The id the shell marks the line's command with, where it marks one.
     pub(crate) line: Option<[u8; 16]>,
+    /// The latest command read of that shell before the line's.
+    pub(crate) before: Option<[u8; 16]>,
 }
 
 impl Carried {
     /// Whether the line started the run of `provider` whose own row holds the arguments `argv`, if
-    /// they can be read, while `command` is what its shell says of the latest command. A run a
-    /// person started there by hand is never the line's.
+    /// they can be read, while `latest` is the latest command read of its shell. A run a person
+    /// started there by hand is never the line's. None as long as only the shell's marks can tell
+    /// and none of its commands was read since: an Agent that starts drawing at once is seen before
+    /// the mark of its own line.
     pub(crate) fn started(
         &self,
         provider: AgentReportProvider,
         argv: Option<&[String]>,
-        command: CommandEvidence,
-    ) -> bool {
+        latest: Option<TerminalObservedCommand>,
+    ) -> Option<bool> {
         let typed = |argv: &[String]| !self.arguments.is_empty() && argv.ends_with(&self.arguments);
-        provider.native_provider_id() == self.session.provider().provider_id()
-            && (argv.is_some_and(typed)
-                || (self.line).is_some_and(|line| command == CommandEvidence::Open(line)))
+        if provider.native_provider_id() != self.session.provider().provider_id() {
+            return Some(false);
+        }
+        if argv.is_some_and(typed) {
+            return Some(true);
+        }
+        let Some(line) = self.line else {
+            return Some(false);
+        };
+        if latest.map(|command| command.id) == self.before {
+            return None;
+        }
+        Some(CommandEvidence::of(latest) == CommandEvidence::Open(line))
     }
 }
 
@@ -89,10 +103,14 @@ impl SessionCoordinator {
             worker_generation: target.target.worker.generation,
             identity: target.target.identity,
         };
+        let before = (self.latest_command(&physical))
+            .map(|command| command.id)
+            .filter(|id| Some(*id) != line);
         let carried = Carried {
             session,
             arguments,
             line,
+            before,
         };
         self.carried_agent_sessions
             .insert(target.key(), (physical, carried));
@@ -117,7 +135,8 @@ impl SessionCoordinator {
     }
 
     /// Applies one committed sample of `physical` to the session a line opens there: the first
-    /// published `run` is in it or drops it, and another generation drops it.
+    /// published `run` is in it or drops it, as soon as that can be told, and another generation
+    /// drops it.
     pub(in crate::session_coordinator) fn bind_carried_agent_session(
         &mut self,
         physical: &TerminalAgentBinding,
@@ -135,10 +154,11 @@ impl SessionCoordinator {
                 let argv = (sample.processes.iter())
                     .find(|p| p.pid == run.pid() && p.creation_time == run.created())
                     .and_then(TerminalProcess::arguments);
-                let command = CommandEvidence::of(self.latest_command(physical));
-                carried
-                    .started(run.provider, argv.as_deref(), command)
-                    .then(|| (run.anchor(), carried.session.clone()))
+                let latest = self.latest_command(physical);
+                let Some(started) = carried.started(run.provider, argv.as_deref(), latest) else {
+                    return;
+                };
+                started.then(|| (run.anchor(), carried.session.clone()))
             }
         };
         self.carried_agent_sessions.remove(&key);

@@ -94,32 +94,40 @@ impl Fixture {
             .carry_agent_start(&self.terminals[at], "pi", &arguments, LINE);
     }
 
-    /// Samples terminal `at` once: its shell, `agent`, a Pi, and the command its shell runs.
-    fn sample_once(&mut self, at: usize, agent: Option<Process>, command: [u8; 16]) {
+    /// Samples terminal `at` once: its shell, `agent`, a Pi, and the command its shell runs, or
+    /// none where its screen could not be read.
+    fn sample_once(
+        &mut self,
+        at: usize,
+        agent: Option<Process>,
+        command: impl Into<Option<[u8; 16]>>,
+    ) {
         self.now += Duration::from_millis(500);
         let (now, target) = (self.now, self.terminals[at].target);
         let one = NonZeroU64::MIN;
-        let command = TerminalObservedCommand {
-            id: command,
-            completed: agent.is_none(),
-            exit_code: 0,
-            start_row: 0,
-            start_column: 0,
-            end_row: 0,
-            end_column: 0,
-            generation: one,
-            output_epoch: one,
-            started_at: None,
-        };
-        let frame = Some((1, 1));
-        assert!((self.session).observe_terminal_projection(
-            target,
-            frame,
-            Some(command),
-            None,
-            now,
-            now
-        ));
+        if let Some(id) = command.into() {
+            let command = TerminalObservedCommand {
+                id,
+                completed: agent.is_none(),
+                exit_code: 0,
+                start_row: 0,
+                start_column: 0,
+                end_row: 0,
+                end_column: 0,
+                generation: one,
+                output_epoch: one,
+                started_at: None,
+            };
+            let frame = Some((1, 1));
+            assert!((self.session).observe_terminal_projection(
+                target,
+                frame,
+                Some(command),
+                None,
+                now,
+                now
+            ));
+        }
         let row = |(pid, creation_time), parent_pid, image: &str, line: &str| TerminalProcess {
             pid,
             parent_pid,
@@ -146,7 +154,12 @@ impl Fixture {
     }
 
     /// Samples terminal `at` until a run there has settled.
-    fn sample(&mut self, at: usize, agent: Option<Process>, command: [u8; 16]) {
+    fn sample(
+        &mut self,
+        at: usize,
+        agent: Option<Process>,
+        command: impl Into<Option<[u8; 16]>> + Copy,
+    ) {
         for _ in 0..2 {
             self.sample_once(at, agent, command);
         }
@@ -204,6 +217,23 @@ fn a_run_stays_in_the_session_its_line_opened_and_leaves_it_to_no_other() {
     fixture.start(0, FIRST);
     fixture.sample(0, Some((21, 210)), LATER_LINE);
     assert_eq!(fixture.comes_back(0, None), None);
+}
+
+/// The regression: of two Pis started at once in one folder, neither came back where their drawing
+/// kept the screen from being read until they were seen.
+#[test]
+fn a_run_seen_before_the_mark_of_its_line_waits_for_it() {
+    let mut fixture = Fixture::new();
+    fixture.start(0, FIRST);
+    fixture.start(1, SECOND);
+    fixture.sample(0, Some((20, 200)), None);
+    fixture.sample(1, Some((30, 300)), None);
+    assert_eq!(fixture.comes_back(0, None), None);
+    fixture.sample(0, Some((20, 200)), LINE);
+    assert_eq!(fixture.comes_back(0, None).as_deref(), Some(FIRST));
+    // The line's own failed, and this is one started by hand.
+    fixture.sample(1, Some((30, 300)), LATER_LINE);
+    assert_eq!(fixture.comes_back(1, None), None);
 }
 
 /// The regression: an Agent a person left after an update came back at the next restart.

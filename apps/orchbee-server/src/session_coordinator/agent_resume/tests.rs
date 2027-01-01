@@ -7,13 +7,16 @@ use orchbee_agent_observation_protocol::{
     AgentProcessIdentity, AgentReportProvider, AgentRunToken,
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_terminal_protocol::TerminalObservedCommand;
 use orchbee_workbench_protocol::TerminalPresentationId;
+use std::num::NonZeroU64;
 
 const CLAUDE: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const CODEX: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const STALE: &str = "a3bb189e-8bf9-3888-9912-ace4e6543002";
 const RUN: u128 = 0x1111_2222_3333_4444_5555_6666_7777_8888;
 const OTHER_RUN: u128 = 0x9999_aaaa_bbbb_cccc_dddd_eeee_ffff_0001;
+const EARLIER_RUN: u128 = 0x9999_aaaa_bbbb_cccc_dddd_eeee_ffff_0000;
 
 fn candidate(
     provider: AgentResumeProvider,
@@ -499,6 +502,22 @@ fn a_command_line_id_answers_only_for_the_published_agent_run_after_hooks_and_th
     }
 }
 
+/// What a shell's marks tell of its command `id`.
+fn observed(id: u128, completed: bool) -> TerminalObservedCommand {
+    TerminalObservedCommand {
+        id: id.to_be_bytes(),
+        completed,
+        exit_code: 0,
+        start_row: 0,
+        start_column: 0,
+        end_row: 0,
+        end_column: 0,
+        generation: NonZeroU64::MIN,
+        output_epoch: NonZeroU64::MIN,
+        started_at: None,
+    }
+}
+
 #[test]
 fn a_typed_line_gives_its_session_only_to_the_run_it_started() {
     let typed = vec![format!("--resume={CLAUDE}")];
@@ -513,16 +532,27 @@ fn a_typed_line_gives_its_session_only_to_the_run_it_started() {
         session: reference(AgentResumeProvider::ClaudeCode, CLAUDE).unwrap(),
         arguments: typed,
         line: Some(RUN.to_be_bytes()),
+        before: Some(EARLIER_RUN.to_be_bytes()),
     };
     let claude = AgentReportProvider::Claude;
-    let other = CommandEvidence::Open(OTHER_RUN.to_be_bytes());
-    let closed = CommandEvidence::Closed;
-    assert!(carried.started(claude, resumed, CommandEvidence::Unmarked));
+    let command = |id: u128, completed| Some(observed(id, completed));
+    let (open, closed) = (command(RUN, false), command(RUN, true));
+    let (earlier, other) = (command(EARLIER_RUN, true), command(OTHER_RUN, false));
+    assert_eq!(carried.started(claude, resumed, earlier), Some(true));
     // Its title hides its arguments, or a function of the person's changed them.
-    assert!(carried.started(claude, None, OPEN));
-    assert!(carried.started(claude, manual, OPEN));
+    assert_eq!(carried.started(claude, None, open), Some(true));
+    assert_eq!(carried.started(claude, manual, open), Some(true));
+    // The mark of the line is yet to be read.
+    assert_eq!(carried.started(claude, None, earlier), None);
+    let unmarked = Carried {
+        line: None,
+        before: None,
+        ..carried.clone()
+    };
+    assert_eq!(unmarked.started(claude, resumed, None), Some(true));
+    assert_eq!(unmarked.started(claude, None, None), Some(false));
     for (case, provider, argv, command) in [
-        ("another Agent", AgentReportProvider::Codex, resumed, OPEN),
+        ("another Agent", AgentReportProvider::Codex, resumed, open),
         (
             "one started by hand once the line ended",
             claude,
@@ -530,13 +560,11 @@ fn a_typed_line_gives_its_session_only_to_the_run_it_started() {
             closed,
         ),
         ("one of a later line", claude, None, other),
-        (
-            "a shell that marks none",
-            claude,
-            None,
-            CommandEvidence::Unmarked,
-        ),
     ] {
-        assert!(!carried.started(provider, argv, command), "{case}");
+        assert_eq!(
+            carried.started(provider, argv, command),
+            Some(false),
+            "{case}"
+        );
     }
 }

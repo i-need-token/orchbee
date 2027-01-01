@@ -567,8 +567,10 @@ process ends. It learns it from:
   whose arguments name a session, once the shell marks its command, open a session in one exact
   Terminal generation. The first run published there is in it when it is that provider's and its own
   arguments end with the typed tokens, or the shell's latest command is that very line, still running.
-  Any other run drops it, so a manual start of the same provider never inherits a failed resume. It is
-  not written before that run, so a resume that fails fast is never typed again.
+  Any other run drops it, so a manual start of the same provider never inherits a failed resume. While
+  only the shell's marks can tell and none was read since the line went in, as of an Agent that draws
+  from its start, the run waits for them undecided. Nothing is written before a run is in it, so a
+  resume that fails fast is never typed again.
 - **A capture**, which notes what each run told.
 - **The Server it replaced.** The references of the terminals a Server takes over stay pending until
   its first sample of each. Then one goes to the run its predecessor had recognized there, while that
