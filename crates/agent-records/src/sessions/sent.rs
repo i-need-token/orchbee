@@ -46,6 +46,8 @@ pub(super) struct Runner<'a> {
     pub(super) directory: Option<&'a str>,
     /// The session it was known in.
     pub(super) known: Option<&'a str>,
+    /// When it showed an answer of that session, which tells more than any message before.
+    pub(super) answered: Option<u64>,
     /// Whether its command line may have given it a message.
     pub(super) prompted: bool,
     pub(super) entered: &'a Entered,
@@ -74,9 +76,12 @@ pub(super) fn told(runs: &[Runner<'_>], mut messages: Vec<Message>) -> Vec<Optio
     messages.dedup();
     let sent: Vec<&[Message]> = (messages.chunk_by(|left, right| left.at == right.at)).collect();
     let mut held: Vec<Option<&str>> = runs.iter().map(|run| run.known).collect();
-    let mut told = vec![false; runs.len()];
+    let mut told: Vec<bool> = runs.iter().map(|run| run.answered.is_some()).collect();
     let mut claimed = BTreeMap::new();
     for (copies, sender) in sent.iter().zip(senders(runs, &sent)) {
+        if sender.is_some_and(|run| runs[run].answered >= Some(copies[0].at)) {
+            continue;
+        }
         let [message] = copies else {
             // A session made from another one holds its messages too, which tell nothing of who is
             // in it.

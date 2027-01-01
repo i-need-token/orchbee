@@ -1,7 +1,7 @@
 //! A Codex run's thread is the one it opened or wrote last, wherever its record lies, and a
 //! subagent's record goes only with the conversation its own line names.
 //!
-//! `tests/logs.sqlite` is a log in the form Codex 0.180 gives it, made by SQLite with pages of 512
+//! `tests/logs.sqlite` is a log in the form Codex 0.179 gives it, made by SQLite with pages of 512
 //! bytes. Four interfaces noted in it what [`NOTED`] says.
 use super::{Headers, Shown, current, shown, stored_sessions, subagent};
 use crate::{Agent, Run, RunAnchor, RunProbe, Unnamed};
@@ -284,6 +284,51 @@ fn each_interface_in_one_folder_is_in_the_thread_it_noted_opening() {
     assert_eq!(interface(104, 58, None), thread(&right));
     // A process that got the ID of one that ended noted none of it.
     assert_eq!(interface(101, 300, None), Shown::Unknown);
+}
+
+/// Since Codex 0.180 each interface has a log of its own open. This process stands in for one, as
+/// its start time is read as is on Windows alone.
+#[cfg(windows)]
+#[test]
+fn an_interface_is_in_the_thread_whose_answer_it_noted_in_the_log_it_has_open() {
+    use std::io::Write;
+
+    let home = Home::new();
+    let logs = home.path.join(".codex").join("log").join("tui");
+    fs::create_dir_all(&logs).unwrap();
+    for (thread, answered) in [(MINE, "10.300"), (NEXT, "20.000")] {
+        let answer = format!(
+            r#"{{"timestamp":"2026-12-01T12:01:{answered}Z","type":"response_item","payload":{{"type":"message","role":"assistant"}}}}"#
+        );
+        let lines = line(thread, "user", thread) + &answer + "\n";
+        home.record("2026-12-01", thread, &lines, 0);
+    }
+    let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
+    let held = || shown(&home.path, &probe(RunAnchor { pid, created }, None), None);
+    let note = |second: &str| {
+        format!(
+            "2026-12-01T12:01:{second}729Z DEBUG ConsolidateAgentMessage: replacing cells [3..4]\n"
+        )
+    };
+
+    // One that ended left this.
+    fs::write(logs.join(format!("{SUBAGENT}.1.log")), note("20.001")).unwrap();
+    assert_eq!(held(), Shown::Unknown);
+    let mut log = File::create_new(logs.join(format!("{NESTED}.1.log"))).unwrap();
+    // The words of an answer stand in the log too, and the first answer is of no record.
+    let words = "2026-12-01T12:01:20.001Z TRACE push_delta: \"DEBUG ConsolidateAgentMessage: \"\n";
+    log.write_all(
+        [&note("05.000"), &note("10.301"), words]
+            .concat()
+            .as_bytes(),
+    )
+    .unwrap();
+    let answered = |after| Shown::Answered(MINE.to_owned(), NOTED + after);
+    assert_eq!(held(), answered(70_301));
+    // It goes on in another log once that one is full, where it noted none yet.
+    drop(log);
+    let _log = File::create_new(logs.join(format!("{NESTED}.2.log"))).unwrap();
+    assert_eq!(held(), answered(70_301));
 }
 
 #[test]

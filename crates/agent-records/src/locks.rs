@@ -166,6 +166,18 @@ pub(crate) fn holding(
     Some(files)
 }
 
+/// Which of `files`, which lie beneath `root`, one of `processes` has open to write, as [`holding`]
+/// tells it: none when no process's open files could be read.
+pub(crate) fn writing(
+    root: &Path,
+    files: Vec<PathBuf>,
+    processes: &[RunAnchor],
+) -> Option<Vec<PathBuf>> {
+    #[cfg(windows)]
+    let files = files.into_iter().filter(|file| written(file)).collect();
+    holding(root, files, processes)
+}
+
 /// Whether a process holds `file` locked now: macOS and Linux tell it only of the processes `among`.
 #[cfg(unix)]
 pub(crate) fn taken(file: &Path, among: &[RunAnchor]) -> bool {
@@ -234,6 +246,22 @@ impl Holders {
             .get(file)
             .is_some_and(|holders| holders.contains(&process))
     }
+}
+
+/// Whether a process has `file` open to write, as Windows then refuses to open it without sharing
+/// that.
+#[cfg(windows)]
+fn written(file: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    /// `FILE_SHARE_READ | FILE_SHARE_DELETE`.
+    const SHARE_ALL_BUT_WRITING: u32 = 0x5;
+    /// `ERROR_SHARING_VIOLATION`.
+    const SHARING_VIOLATION: i32 = 32;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_ALL_BUT_WRITING)
+        .open(file)
+        .is_err_and(|error| error.raw_os_error() == Some(SHARING_VIOLATION))
 }
 
 /// Whether another handle holds `file` locked, so its first byte cannot be read. The file is opened

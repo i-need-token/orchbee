@@ -28,6 +28,7 @@ fn sessions_of(
             started: 0,
             directory: Some("/work"),
             known: *known,
+            answered: None,
             prompted: *prompted,
             entered,
         })
@@ -83,6 +84,30 @@ fn the_messages_copied_into_a_session_made_from_another_tell_of_no_change() {
     assert_eq!(sessions(&runs, &copied), [some("one")]);
     let sent = [copied[0], copied[1], (MINUTE + 10, "fork")];
     assert_eq!(sessions(&runs, &sent), [some("fork")]);
+}
+
+/// A run may have been sent a message elsewhere before it was seen to show an answer.
+#[test]
+fn an_answer_that_a_run_showed_tells_more_than_the_messages_before_it() {
+    let entered = Entered {
+        times: vec![1_000, MINUTE],
+        since: 0,
+    };
+    let run = Runner {
+        started: 0,
+        directory: Some("/work"),
+        known: Some("shown"),
+        answered: Some(5_000),
+        prompted: false,
+        entered: &entered,
+    };
+    let (earlier, later) = (
+        message(1_010, "earlier", "/work"),
+        message(MINUTE + 10, "later", "/work"),
+    );
+    let runs = [run];
+    assert_eq!(told(&runs, vec![earlier.clone()]), [some("shown")]);
+    assert_eq!(told(&runs, vec![earlier, later]), [some("later")]);
 }
 
 #[test]

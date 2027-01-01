@@ -140,7 +140,7 @@ fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource
         .map(|(((probe, seen), held), told)| match held {
             Shown::Thread(id) => Some((SessionSource::RunTable, id)),
             Shown::Empty => None,
-            Shown::Unknown => told
+            Shown::Answered(..) | Shown::Unknown => told
                 .map(|id| (SessionSource::Message, id))
                 .or_else(|| stored(home, probe, seen)),
         })
@@ -158,19 +158,24 @@ fn told(home: &Path, runs: &[(RunProbe, Seen)], held: &[Shown]) -> Vec<Option<St
         };
         let own =
             (runs.iter().zip(held).enumerate()).filter(|(_, ((probe, _), _))| probe.agent == agent);
-        if (own.clone()).all(|(_, (_, held))| !matches!(held, Shown::Unknown)) {
+        if (own.clone()).all(|(_, (_, held))| matches!(held, Shown::Thread(_) | Shown::Empty)) {
             continue;
         }
         let (places, members): (Vec<usize>, Vec<Runner<'_>>) = own
             .filter_map(|(index, ((probe, seen), held))| {
                 let known = match held {
-                    Shown::Thread(id) => Some(id.as_str()),
+                    Shown::Thread(id) | Shown::Answered(id, _) => Some(id.as_str()),
                     _ => seen.known.as_ref().map(|known| known.session.as_str()),
+                };
+                let answered = match held {
+                    Shown::Answered(_, at) => Some(*at),
+                    _ => None,
                 };
                 let runner = Runner {
                     started: unix_milliseconds(probe.anchor.created)?,
                     directory: probe.directory.as_deref(),
                     known,
+                    answered,
                     prompted: seen.prompted,
                     entered: &seen.entered,
                 };

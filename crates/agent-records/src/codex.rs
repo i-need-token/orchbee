@@ -14,8 +14,8 @@
 //!   background for every run of the account, so a lock says that some run shows the thread and
 //!   since when, not which run. A run without that server, as `--no-daemon` starts one, holds the
 //!   locks of its own threads. An older Codex makes none.
-//! - **The log** all of them share, in which each interface notes the threads it opens
-//!   ([`interfaces`]).
+//! - **The log** all of them share, in which each interface notes the threads it opens, or since
+//!   Codex 0.180 the one each interface keeps for itself ([`interfaces`]).
 //!
 //! So a run's thread is the one its own processes hold, else, for who opens it again later, the one
 //! its interface noted. Without one it is the thread its command line names or one of its directory,
@@ -29,6 +29,7 @@ use crate::{
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
 use std::{
+    cmp::Reverse,
     collections::{HashMap, HashSet},
     fs::Metadata,
     path::{Path, PathBuf},
@@ -184,6 +185,39 @@ pub fn current(
     }
 }
 
+/// A person's thread, as it is looked at for what was last sent to a run.
+pub(crate) struct Recent {
+    pub(crate) id: String,
+    pub(crate) directory: String,
+    pub(crate) record: PathBuf,
+    /// When it was opened, where it is open now and was begun before.
+    pub(crate) reopened: Option<u64>,
+}
+
+/// The person's threads that are open now or were written since `instant`, at most `most` of them,
+/// the ones written last.
+pub(crate) fn recent(home: &Path, instant: u64, most: usize) -> Vec<Recent> {
+    let Threads { open, mut records } = Threads::read(home, None, instant, &mut Headers::default());
+    records.retain(|record| record.thread.user);
+    records.sort_unstable_by_key(|record| Reverse(record.written));
+    records.truncate(most);
+    (records.into_iter())
+        .map(|Record { thread, path, .. }| {
+            let opened = open.get(&thread.id).copied();
+            let before = |opened: &u64| {
+                let begun = begun(&thread.id);
+                begun.is_some_and(|begun| *opened > begun + interfaces::OPENING_MILLISECONDS)
+            };
+            Recent {
+                reopened: opened.filter(before),
+                id: thread.id,
+                directory: thread.directory,
+                record: path,
+            }
+        })
+        .collect()
+}
+
 /// The thread the run of `probe` shows: of those its own processes hold open, the one opened or
 /// written last, else the one its interface noted. `known` is the one it was last found in.
 #[must_use]
@@ -198,7 +232,10 @@ pub fn shown(home: &Path, probe: &RunProbe, known: Option<&str>) -> Shown {
         return Shown::Thread(newest.thread.id.clone());
     }
     let (views, named) = (interfaces::views(home), probe.named.as_deref());
-    interfaces::shown(&views, processes, &threads, named, known)
+    match interfaces::shown(&views, processes, &threads, named, known) {
+        Shown::Unknown => interfaces::answered(home, processes, &threads),
+        told => told,
+    }
 }
 
 /// The threads of `directory` opened or written since `started`, only those still open if any is;

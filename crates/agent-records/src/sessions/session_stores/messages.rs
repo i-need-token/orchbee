@@ -5,6 +5,7 @@
 
 use super::{Message, QODER_EDITIONS, header, named};
 use crate::{
+    codex,
     files::{json_file, json_file_within, leading_lines, listed, modified, tail_text, text},
     times::{rfc3339_milliseconds, since},
 };
@@ -33,6 +34,35 @@ const ENTERED_MILLISECONDS: u64 = 60_000;
 
 /// What a line with a message of the person holds in most Agents' sessions.
 const USER: &str = "\"user\"";
+
+/// Codex gives a turn an id that tells when it began: at Enter, where a person's message began it.
+/// One typed while it works joins the turn. A thread that is opened again gets a new lock.
+pub(super) fn codex(home: &Path, instant: u64) -> Vec<Message> {
+    let threads = codex::recent(home, instant, MAXIMUM_SESSIONS);
+    let sent = threads.into_iter().flat_map(|thread| {
+        let about = |at| message(at, &thread.id, Some(&thread.directory));
+        let mut sent = read(vec![thread.record.clone()], |path| {
+            let turns = lines(path, &["\"task_started\""], codex_turn).into_iter();
+            turns.map(about).collect()
+        });
+        sent.extend(thread.reopened.map(about));
+        sent
+    });
+    sent.collect()
+}
+
+/// When the turn that a `line` of Codex's begins was typed, if a person began it.
+fn codex_turn(line: &Value) -> Option<u64> {
+    let turn = line.get("payload")?;
+    let begins = text(turn, "type")? == "task_started";
+    // Codex names nobody for a command such as `/compact`, and older releases never do. What asked
+    // for a subagent's turn is named as what began it.
+    let by = turn.get("turn_attribution");
+    let typed = by.is_none_or(|by| {
+        text(by, "turn_trigger") == Some("user") && text(by, "parent_turn_id").is_none()
+    });
+    ((begins && typed).then(|| uuid_time(text(turn, "turn_id")?))).flatten()
+}
 
 /// Pi dates a message when it takes it, also one typed while it works.
 pub(super) fn pi(home: &Path, instant: u64) -> Vec<Message> {

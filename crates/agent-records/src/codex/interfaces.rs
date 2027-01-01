@@ -1,6 +1,6 @@
 //! Which thread a Codex interface shows while Codex's background server holds the locks of every
-//! interface's threads. Each interface notes, under its own process ID, in the log that every Codex
-//! of the account shares, `~/.codex/logs_<n>.sqlite`:
+//! interface's threads. Up to Codex 0.179 each interface notes, under its own process ID, in the
+//! log that every Codex of the account shares, `~/.codex/logs_<n>.sqlite`:
 //!
 //! - a connection to the small tool server it keeps for its threads. The background server makes
 //!   one for each thread the interface opens, moments after it made the thread's lock;
@@ -9,12 +9,17 @@
 //!
 //! Only the process, the time and the part of Codex that noted a row are used, never its words.
 //! Codex soon forgets the older rows of a busy interface, so what was read of them is kept here.
+//!
+//! Later ones note only the answers, each interface in a log of its own that its process has open,
+//! `~/.codex/log/tui/<run>.<number>.log`. Beside the time a line is only asked whether it is such a
+//! note; those that hold the words of an answer are passed over.
 
 use super::{Record, Threads, begun};
 use crate::{
     RunAnchor,
     files::{listed, tail_text},
     followed::Followed,
+    locks,
     sqlite::Row,
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -29,16 +34,21 @@ use std::{
 const CONNECTED: &str = "rmcp::transport::streamable_http_server::session::local";
 /// The part that notes an answer an interface shows whole.
 const ANSWERED: &str = "codex_tui::app::agent_message_consolidation";
+/// What that part says after the time in a log of an interface's own.
+const ANSWERED_ALONE: &str = "DEBUG ConsolidateAgentMessage: ";
 /// How long after a thread was opened its interface may note the connection.
-const OPENING_MILLISECONDS: u64 = 2_000;
-/// How long after an answer was recorded its interface may note it.
+pub(super) const OPENING_MILLISECONDS: u64 = 2_000;
+/// How long after an answer was recorded its interface may note it, and how long before.
 const SHOWING_MILLISECONDS: u64 = 250;
+const AHEAD_MILLISECONDS: u64 = 20;
 /// How much of a record's end is looked at for an answer.
 const END_BYTES: u64 = 1024 * 1024;
 /// The most bytes of the log read at once. Codex keeps it well below.
 const MAXIMUM_LOG_BYTES: u64 = 192 * 1024 * 1024;
 /// The most views remembered, the latest ones.
 const MAXIMUM_VIEWS: usize = 4_096;
+/// How many of the last answers in a log of an interface's own are looked for in the records.
+const MAXIMUM_ANSWERS: usize = 4;
 
 /// One thread an interface showed, until it opened the next.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -142,6 +152,9 @@ fn noted(row: &Row<'_>) -> Option<(String, u64, bool)> {
 pub enum Shown {
     /// This one, the last it showed that has a record.
     Thread(String),
+    /// This one when it showed an answer at that time, in Unix milliseconds. It may have gone to
+    /// another since.
+    Answered(String, u64),
     /// It showed none yet that has a record.
     Empty,
     /// Nothing tells.
@@ -168,7 +181,7 @@ pub(super) fn shown(
         let near = &openings[near(view, &openings)];
         let thread = match found {
             Some(index) => Some(openings[*index].1),
-            None => answered(view, threads.records.iter()),
+            None => (view.answered).and_then(|at| answer(at, threads.records.iter())),
         };
         match thread {
             Some(id) if !user(id) => empty = true,
@@ -193,6 +206,48 @@ pub(super) fn shown(
         None if empty && !unsure => Shown::Empty,
         None => Shown::Unknown,
     }
+}
+
+/// The thread of `threads` whose answer the interface among `processes` showed last, by the log of
+/// its own.
+pub(super) fn answered(home: &Path, processes: &[RunAnchor], threads: &Threads) -> Shown {
+    let folder = home.join(".codex").join("log").join("tui");
+    let logs = (listed(&folder).into_iter())
+        .filter(|(name, _, metadata)| metadata.is_file() && name.ends_with(".log"))
+        .map(|(_, path, _)| path)
+        .collect();
+    let own = locks::writing(&folder, logs, processes).unwrap_or_default();
+    let mut times: Vec<u64> = own.iter().flat_map(|log| answers(log)).collect();
+    times.sort_unstable();
+    (times.into_iter().rev().take(MAXIMUM_ANSWERS))
+        .find_map(|at| Some((answer(at, threads.records.iter())?, at)))
+        .map_or(Shown::Unknown, |(thread, at)| {
+            Shown::Answered(thread.to_owned(), at)
+        })
+}
+
+/// When an interface noted the answers it showed, by the `log` it writes now, or while that has
+/// none by the one before it, which Codex left because it was full.
+fn answers(log: &Path) -> Vec<u64> {
+    let noted = |log: &Path| -> Vec<u64> {
+        let end = tail_text(log, END_BYTES).unwrap_or_default();
+        let times = end.lines().filter_map(|line| {
+            let (at, said) = line.split_once(' ')?;
+            let answer = said.trim_start().starts_with(ANSWERED_ALONE);
+            answer.then(|| rfc3339_milliseconds(at)).flatten()
+        });
+        times.collect()
+    };
+    let before = || {
+        let (run, number) = log.file_stem()?.to_str()?.rsplit_once('.')?;
+        let before = number.parse::<u64>().ok()?.checked_sub(1)?;
+        Some(log.with_file_name(format!("{run}.{before}.log")))
+    };
+    let times = noted(log);
+    if times.is_empty() {
+        return before().map(|log| noted(&log)).unwrap_or_default();
+    }
+    times
 }
 
 /// When each thread was opened, as far as its lock and its own ID tell, in Unix milliseconds;
@@ -242,7 +297,8 @@ fn opened(views: &[View], openings: &[(u64, &str)], threads: &Threads) -> Vec<Op
                 _ => {
                     let of = |opening: &usize| {
                         let id = openings[*opening].1;
-                        answered(view, threads.records.iter().filter(|r| r.thread.id == id))
+                        let own = threads.records.iter().filter(|r| r.thread.id == id);
+                        (view.answered).and_then(|at| answer(at, own))
                     };
                     let told = told[index].get_or_insert_with(|| {
                         near.iter()
@@ -260,9 +316,8 @@ fn opened(views: &[View], openings: &[(u64, &str)], threads: &Threads) -> Vec<Op
     }
 }
 
-/// The only thread of `records` that recorded the latest answer of `view` as it was shown.
-fn answered<'a>(view: &View, records: impl Iterator<Item = &'a Record>) -> Option<&'a str> {
-    let shown = view.answered?;
+/// The only thread of `records` that recorded an answer as it was `shown`.
+fn answer<'a>(shown: u64, records: impl Iterator<Item = &'a Record>) -> Option<&'a str> {
     let mut threads: Vec<_> = records
         .filter(|record| record.thread.user && since(record.written, shown))
         .filter(|record| records_answer(&record.path, shown))
@@ -278,8 +333,8 @@ fn sole<T>(mut of: impl Iterator<Item = T>) -> Option<T> {
     of.next().is_none().then_some(first)
 }
 
-/// Whether the end of `record` holds an answer that was written just before `shown`. Only when a
-/// line was written and whose it is are looked at.
+/// Whether the end of `record` holds an answer that was written as it was `shown`. Only when a line
+/// was written and whose it is are looked at.
 fn records_answer(record: &Path, shown: u64) -> bool {
     #[derive(Deserialize)]
     struct Line {
@@ -297,7 +352,8 @@ fn records_answer(record: &Path, shown: u64) -> bool {
             .filter(|line| line.payload.role.as_deref() == Some("assistant"))
             .filter_map(|line| rfc3339_milliseconds(&line.timestamp))
             .any(|written| {
-                written <= shown && shown.saturating_sub(written) <= SHOWING_MILLISECONDS
+                written <= shown + AHEAD_MILLISECONDS
+                    && shown.saturating_sub(written) <= SHOWING_MILLISECONDS
             })
     })
 }

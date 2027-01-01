@@ -124,6 +124,7 @@ pub(super) type Messages = fn(&Path, u64) -> Vec<Message>;
 /// The messages in the store of `agent`, if it dates them and they are read here.
 pub(super) fn messages_of(agent: Agent) -> Option<Messages> {
     Some(match agent {
+        Agent::Codex => messages::codex,
         Agent::Pi => messages::pi,
         Agent::Omp => messages::omp,
         Agent::PrimeAgent => messages::prime_agent,

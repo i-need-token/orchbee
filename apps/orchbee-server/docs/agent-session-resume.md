@@ -304,7 +304,7 @@ stays as it was.
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                         |
 | Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
-| Last message  | `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                                  |
+| Last message  | `codex`, `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                         |
 | Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                              |
 | Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, and the sessions whose [messages](#last-message) name their directory                    |
 
@@ -393,14 +393,17 @@ conversation only in the terminal that had it first. Oh My Pi 19.6.1 holds the t
 session it writes open from that session's first write until it leaves the session, its subagents'
 transcripts a level deeper.
 
-Codex 0.178.0 holds a lock file of its own for each thread it has open,
-but usually in the one server it keeps in the background for every run of the account: only a run
-without that server, such as one started with `--no-daemon`, holds its threads' locks itself. Of the
-others the Server reads the log that every Codex of the account shares. Each interface notes there,
-under its own process id, that it connected to the tool server of a thread it opened, moments after
-that thread's lock was made, and each answer it showed whole, within milliseconds of when the thread's
-record has it, which tells apart two interfaces that opened their threads at the same moment. Codex
-writes that log in batches, so for some ten seconds it may not tell yet.
+Codex 0.178.0 holds a lock file of its own for each thread it has open, but usually in the one
+server it keeps in the background for every run of the account: only a run without that server, such
+as one started with `--no-daemon`, holds its threads' locks itself. Of the others the Server reads
+the log that every Codex of the account shares. Each interface notes there, under its own process
+id, that it connected to the tool server of a thread it opened, moments after that thread's lock was
+made, and each answer it showed whole, within milliseconds of when the thread's record has it, which
+tells apart two interfaces that opened their threads at the same moment. Codex writes that log in
+batches, so for some ten seconds it may not tell yet. From 0.180 on each interface keeps a log of
+its own instead, which its process holds open and which notes only the answers. The last of them
+names a thread that the interface may have left since, so a later [message](#last-message) tells
+more.
 
 On macOS and Linux the Server reads the open files of those same processes through `open_files_in`
 and `open_files_beneath` in `orchbee-local-runtime`, each only while its process id still names the
@@ -412,35 +415,35 @@ creation time. An answer costs Windows tens of milliseconds of processor time, s
 the lock is released or its holder ends or takes another lock. Oh My Pi writes no lock, so on
 Windows its run table tells nothing.
 
-The logs of Codex, Doubao and Cline's background process grow with everything their programs do. Each
-is read once from its start, and from then on only what was added since.
+The logs that all of Codex, of Doubao and of Cline share grow with everything their programs do.
+Each is read once from its start, and from then on only what was added since.
 
 `<data>` is the Agent's folder in the person's application data on Windows, and the one the Agent uses in
 the home folder elsewhere.
 
-| Provider id      | Record                                                                                            | Admitted                                                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude-code`    | `<directory>/sessions/<pid>.json`                                                                 | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript                                                        |
-| `grok`           | `~/.grok/active_sessions.json`                                                                    | the process's newest entry, opened at or after its creation                                                                                                          |
-| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                                                                     | an interactive (`tui`) entry started at or after the process's creation; one session only                                                                            |
-| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock`                                                  | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                                                                             |
-| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`, `~/.cline/data/db/hub-events-hub-production.db`          | the newest the process started, named for a time since the run started, or the one it joined last in [Cline's background process](#clines-background-process)        |
-| `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`                                                   | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation                                                          |
-| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`                                                    | the one conversation lock the process holds open                                                                                                                     |
-| `codex`          | `~/.codex/thread-writer-locks/<id>.lock`, `~/.codex/logs_<n>.sqlite`                              | of the user threads whose lock the process holds open and that have a record, the one opened or written last; where it holds none, the one its notes in the log tell |
-| `minimax-code`   | `~/.minimax/v2/sqlite/runtime-state.sqlite`                                                       | the conversation of the last turn a person began in the process, which each turn names                                                                               |
-| `mothx`          | `<data>/sessions/sessions.db`                                                                     | the same, of its interface's turns                                                                                                                                   |
-| `amp`            | `last-threads/*-interactive-session.json` in `~/.local/share/amp` and each account's folder there | the newest note since the run started that is named for the run's terminal: its device on Linux, the process that started the run elsewhere                          |
-| `atomcode`       | `~/.atomcode/sessions/<folder>/<id>.lease`                                                        | the one lease the process holds, beside a conversation with a message                                                                                                |
-| `cursor`         | `~/.cursor/chats/<folder>/<id>/store.db`                                                          | the one chat whose database the process holds open, no subagent's                                                                                                    |
-| `doubao`         | `<data>/logs/native/doubao-<date>.log`                                                            | the conversation that an interface process named last, by its lines in the log that all share                                                                        |
-| `jcode`          | `~/.jcode/client_sessions/<pid>`                                                                  | the id it holds, written at or after the process's creation, once that session has a record                                                                          |
-| `kiro`           | `~/.kiro/sessions/<folder>/<id>/.lock`, `~/.kiro/sessions/cli/<id>.lock`                          | the one lock holding the pid, written at or after the process's creation                                                                                             |
-| `maki`           | `<data>/sessions/locks/<id>`                                                                      | the one lock the process holds open, once the session has a record                                                                                                   |
-| `mastracode`     | `<data>/locks/<id>.lock`                                                                          | on Windows, the one lock holding the pid, written at or after the process's creation                                                                                 |
-| `openclaw`       | `~/.openclaw/state/openclaw.sqlite`                                                               | the conversation written last in the agent's database that the process has the lease of; one interface at a time can have it                                         |
-| `reasonix`       | `<data>/peers/live/<name>.json`                                                                   | the newest record of the pid: the name of its conversation's file                                                                                                    |
-| `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`                                                     | the one transcript the process holds open, named by its `session` line, on macOS and Linux                                                                           |
+| Provider id      | Record                                                                                                 | Admitted                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code`    | `<directory>/sessions/<pid>.json`                                                                      | `procStart` equal to the sampled creation time on Windows, else `startedAt` at or after it; with a transcript                                                           |
+| `grok`           | `~/.grok/active_sessions.json`                                                                         | the process's newest entry, opened at or after its creation                                                                                                             |
+| `qwen-code`      | `~/.qwen/sessions/<pid>.json`                                                                          | an interactive (`tui`) entry started at or after the process's creation; one session only                                                                               |
+| `github-copilot` | `~/.copilot/session-state/<id>/inuse.<pid>.lock`                                                       | a lock holding the pid, created at or after the process, beside `events.jsonl`; one only                                                                                |
+| `cline`          | `~/.cline/data/sessions/<id>/<id>.json`, `~/.cline/data/db/hub-events-hub-production.db`               | the newest the process started, named for a time since the run started, or the one it joined last in [Cline's background process](#clines-background-process)           |
+| `kimi`           | `~/.kimi-code/sessions/<folder>/<id>/presence/`                                                        | the one session holding a `<pid>-<uuid>.json` marker of version 1 whose `startedAt` is at or after creation                                                             |
+| `antigravity`    | `~/.gemini/antigravity-cli/presence/<id>.lock`                                                         | the one conversation lock the process holds open                                                                                                                        |
+| `codex`          | `~/.codex/thread-writer-locks/<id>.lock`, `~/.codex/logs_<n>.sqlite`, `~/.codex/log/tui/<run>.<n>.log` | of the user threads whose lock the process holds open and that have a record, the one opened or written last; where it holds none, the one its notes in either log tell |
+| `minimax-code`   | `~/.minimax/v2/sqlite/runtime-state.sqlite`                                                            | the conversation of the last turn a person began in the process, which each turn names                                                                                  |
+| `mothx`          | `<data>/sessions/sessions.db`                                                                          | the same, of its interface's turns                                                                                                                                      |
+| `amp`            | `last-threads/*-interactive-session.json` in `~/.local/share/amp` and each account's folder there      | the newest note since the run started that is named for the run's terminal: its device on Linux, the process that started the run elsewhere                             |
+| `atomcode`       | `~/.atomcode/sessions/<folder>/<id>.lease`                                                             | the one lease the process holds, beside a conversation with a message                                                                                                   |
+| `cursor`         | `~/.cursor/chats/<folder>/<id>/store.db`                                                               | the one chat whose database the process holds open, no subagent's                                                                                                       |
+| `doubao`         | `<data>/logs/native/doubao-<date>.log`                                                                 | the conversation that an interface process named last, by its lines in the log that all share                                                                           |
+| `jcode`          | `~/.jcode/client_sessions/<pid>`                                                                       | the id it holds, written at or after the process's creation, once that session has a record                                                                             |
+| `kiro`           | `~/.kiro/sessions/<folder>/<id>/.lock`, `~/.kiro/sessions/cli/<id>.lock`                               | the one lock holding the pid, written at or after the process's creation                                                                                                |
+| `maki`           | `<data>/sessions/locks/<id>`                                                                           | the one lock the process holds open, once the session has a record                                                                                                      |
+| `mastracode`     | `<data>/locks/<id>.lock`                                                                               | on Windows, the one lock holding the pid, written at or after the process's creation                                                                                    |
+| `openclaw`       | `~/.openclaw/state/openclaw.sqlite`                                                                    | the conversation written last in the agent's database that the process has the lease of; one interface at a time can have it                                            |
+| `reasonix`       | `<data>/peers/live/<name>.json`                                                                        | the newest record of the pid: the name of its conversation's file                                                                                                       |
+| `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`                                                          | the one transcript the process holds open, named by its `session` line, on macOS and Linux                                                                              |
 
 Claude Code and Copilot write no conversation before its first message and cannot resume a session
 without one, so their records count only once it exists: Claude Code's
@@ -516,6 +519,7 @@ has changed.
 
 | Provider id                          | Messages                                                                                                      | Time                                                                                                        |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `codex`                              | the records of the [session store](#session-store) and the locks of the threads                               | in the id of the turn it began, a UUID of version 7; that of the lock where a thread was opened again       |
 | `pi`, `prime-agent`                  | the files of the [session store](#session-store)                                                              | a user message's `timestamp`                                                                                |
 | `omp`                                | the same                                                                                                      | the same, and the line it writes when a session is begun or opened again                                    |
 | `droid`                              | the same                                                                                                      | that of a user message typed in its interface                                                               |
@@ -1072,22 +1076,22 @@ of its name too, and nothing where it told that), which session each Agent's own
 own form, which run a message was sent to (by the nearest press alone, by what is left once others
 have theirs, by a start with a prompt, a copy, a session taken over, and nothing where two fit), the
 messages and sessions in the databases of OpenCode's relatives, Mastracode, MiniMax Code, MothX,
-Devin and Hermes, which Cline is in which session of its background process, which Doubao is in
-which conversation of their log, which interface of Codex shows which thread, and the delivery
-readiness table (a program that stays beside the shell, another launch kind, no launch kind, every
-read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish included,
-silence and no frame for each, another directory and an unknown one, and each platform's directory
-equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line (the run
-prefix, then words that POSIX quoting reads back as each provider's program and exact resume
-arguments), the change of directory before it (run by this platform's own shells, in directories
-with awkward names and one that is gone), the Clients' notice selection (once per fact, only while
-fresh), and the Retry handover (a reference handed over while the driver runs is taken before it
-ends, one handed over after it ended starts a new run, a second one takes the place of the first,
-and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the gate,
-ordering, spacing, the observer lane, saver wiring, the process source reads outside the locks, the
-run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's outside Windows,
-the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and OpenCode 2.x, the
-refusal retry and the give-up's commit are not claimed by unit tests.
+Devin and Hermes and in Codex's records, which Cline is in which session of its background process,
+which Doubao is in which conversation of their log, which interface of Codex shows which thread, and
+the delivery readiness table (a program that stays beside the shell, another launch kind, no launch
+kind, every read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish
+included, silence and no frame for each, another directory and an unknown one, and each platform's
+directory equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line
+(the run prefix, then words that POSIX quoting reads back as each provider's program and exact
+resume arguments), the change of directory before it (run by this platform's own shells, in
+directories with awkward names and one that is gone), the Clients' notice selection (once per fact,
+only while fresh), and the Retry handover (a reference handed over while the driver runs is taken
+before it ends, one handed over after it ended starts a new run, a second one takes the place of the
+first, and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the
+gate, ordering, spacing, the observer lane, saver wiring, the process source reads outside the
+locks, the run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's
+outside Windows, the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and
+OpenCode 2.x, the refusal retry and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the

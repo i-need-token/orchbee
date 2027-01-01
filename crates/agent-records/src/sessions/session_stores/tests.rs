@@ -145,6 +145,91 @@ fn the_messages_of_an_opencode_are_those_a_person_sent_by_the_time_of_enter() {
     assert!(sent(6_500).ends_with(&expected[2..]));
 }
 
+/// The id of a turn tells when it began. Beside those of a person stand what Codex began by itself
+/// and a subagent's, and no message tells of the one thread that was opened again.
+#[test]
+fn a_codex_was_sent_what_began_its_turns_and_opened_a_thread_again() {
+    let home = Home::new();
+    let codex = home.path.join(".codex");
+    let (day, locks) = (
+        codex.join("sessions").join("2030").join("03").join("17"),
+        codex.join("thread-writer-locks"),
+    );
+    fs::create_dir_all(&day).unwrap();
+    fs::create_dir_all(&locks).unwrap();
+    let id = |after: u64| {
+        let at = format!("{:012x}", STARTED + after);
+        format!("{}-{}-7abc-9abc-0123456789ab", &at[..8], &at[8..])
+    };
+    let turn = |after: u64, by: &str| {
+        let id = id(after);
+        format!(
+            r#"{{"type":"event_msg","payload":{{"type":"task_started","turn_id":"{id}"{by}}}}}"#
+        )
+    };
+    let by = |trigger: &str, parent: &str| {
+        format!(r#","turn_attribution":{{"turn_trigger":"{trigger}","parent_turn_id":{parent}}}"#)
+    };
+    let write = |thread: &str, source: &str, turns: &[String]| {
+        let header = format!(
+            r#"{{"type":"session_meta","payload":{{"id":"{thread}","cwd":"/work","thread_source":"{source}"}}}}"#
+        );
+        let lines = [&[header], turns].concat().join("\n") + "\n";
+        fs::write(
+            day.join(format!("rollout-2030-03-17T17-46-40-{thread}.jsonl")),
+            lines,
+        )
+        .unwrap();
+    };
+    // Opens the thread, which makes its lock.
+    let open = |thread: &str, after: u64| {
+        let lock = File::create(locks.join(format!("{thread}.lock"))).unwrap();
+        lock.set_modified(UNIX_EPOCH + Duration::from_millis(STARTED + after))
+            .unwrap();
+        lock.lock().unwrap();
+        lock
+    };
+    let (new, again, helper) = (id(1_000), id(2_000), id(3_000));
+    let typed = by("user", "null");
+    write(
+        &new,
+        "user",
+        &[
+            turn(4_000, &typed),
+            turn(5_000, &by("goal", "null")),
+            turn(6_000, ""),
+        ],
+    );
+    write(&again, "user", &[turn(2_100, &typed)]);
+    write(
+        &helper,
+        "subagent",
+        &[turn(7_000, &by("user", r#""turn""#))],
+    );
+    let _locks = [
+        open(&new, 1_040),
+        open(&again, 60_000),
+        open(&helper, 3_000),
+    ];
+
+    let mut messages = messages_of(Agent::Codex).unwrap()(&home.path, LONG_AGO);
+    messages.sort_unstable();
+    let told = messages.into_iter().map(|message| {
+        assert_eq!(message.directory.as_deref(), Some("/work"));
+        (message.at - STARTED, message.session)
+    });
+    let sent = [
+        (2_100, &again),
+        (4_000, &new),
+        (6_000, &new),
+        (60_000, &again),
+    ];
+    assert_eq!(
+        told.collect::<Vec<_>>(),
+        sent.map(|(at, thread)| (at, thread.clone()))
+    );
+}
+
 /// Beside them stand the answers, what the program itself wrote and a helper's session.
 #[test]
 fn the_messages_of_a_devin_are_those_marked_as_typed() {

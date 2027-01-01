@@ -4,7 +4,7 @@
 use super::super::{amp_notes, named, process_started, sole};
 use crate::{
     RunAnchor, RunProbe,
-    files::{data_folder, folders, json_file, listed, modified, written_since},
+    files::{data_folder, folders, json_file, listed, written_since},
     locks::{holding, locks},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -114,7 +114,7 @@ pub(super) fn mastracode(home: &Path, processes: &[RunAnchor]) -> Option<String>
     sole(
         (listed(&locks).into_iter()).filter_map(|(name, lock, metadata)| {
             let started = process_started(processes, mark(&lock)?.parse().ok()?)?;
-            since(modified(&metadata)?, started)
+            since(crate::files::modified(&metadata)?, started)
                 .then(|| named(name.strip_suffix(".lock")?))
                 .flatten()
         }),
