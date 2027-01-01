@@ -236,7 +236,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.projects.actions.remove': '取消分组',
 	'workbench.projects.actions.reorder': '排序项目',
 	'workbench.projects.actions.selectFolder': '选择文件夹…',
-	'workbench.sidebar.actions.chooseScope': '选择侧边栏列出的项目',
+	'workbench.sidebar.actions.chooseScope': '选择边栏列出的项目',
 	'workbench.projects.actions.toggleExpansion': '切换项目展开状态',
 	'workbench.projects.create.description': '此文件夹将作为项目及其主工作区的起始位置。',
 	'workbench.projects.create.path': '文件夹路径',

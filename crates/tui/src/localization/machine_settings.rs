@@ -262,7 +262,7 @@ impl Locale {
     pub const fn machine_remove_description(self) -> &'static str {
         match self {
             Self::EnUs => "Stops this Session's terminals there; its Workspaces stay.",
-            Self::ZhCn => "这个会话在那里的终端会停止，工作区会留在侧边栏里。",
+            Self::ZhCn => "这个会话在那里的终端会停止，工作区会留在边栏里。",
         }
     }
 
