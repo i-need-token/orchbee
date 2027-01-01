@@ -32,6 +32,8 @@ export interface WorkbenchWorkspaceLocation {
 export interface WorkbenchWorkspaceLocationSource {
 	/** The latest locations by Workspace ID; the same object until one changes. */
 	getSnapshot(): ReadonlyMap<string, WorkbenchWorkspaceLocation>;
+	/** Whether someone subscribes; otherwise the latest locations are what the last one left. */
+	isObserved(): boolean;
 	/**
 	 * A folder as the locations write theirs, with a local home folder shortened to `~`; absent where
 	 * the host knows no home folder.

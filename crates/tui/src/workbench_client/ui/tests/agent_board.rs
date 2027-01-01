@@ -16,8 +16,8 @@ fn key(code: crate::client_view::KeyCode) -> crate::client_view::KeyEvent {
     crate::client_view::KeyEvent::press(code, crate::client_view::Modifiers::NONE)
 }
 
-fn presentation(id: u64) -> String {
-    format!("{id:032x}")
+fn presentation(id: u64) -> TerminalPresentationId {
+    TerminalPresentationId::parse(&format!("{id:032x}")).unwrap()
 }
 
 fn fixture() -> (
@@ -71,33 +71,18 @@ fn ready(ui: &mut WorkbenchClientUi) {
 #[test]
 fn bootstrap_feeds_the_index_only_through_the_accepted_cache() {
     let (mut ui, mailbox, clock) = fixture();
+    assert!(ui.agent_index.binding(&presentation(0x3ea)).is_none());
+    bootstrap(&mut ui, &mailbox, &clock);
+    // `snapshot(1, ·)` paints one tab, whose terminal is presentation 0x3ea (1002).
     assert!(
         ui.agent_index
-            .placement_by_presentation(&presentation(0x3ea))
-            .is_none()
-    );
-    bootstrap(&mut ui, &mailbox, &clock);
-    // `snapshot(1, ·)` paints one tab: presentation 0x3ea (1002) on tab
-    // 0x3e8, panel 0x3e9 — the index resolves the stable identity to the
-    // exact canonical placement.
-    let placement = ui
-        .agent_index
-        .placement_by_presentation(&presentation(0x3ea))
-        .expect("the bootstrap snapshot's presentation resolves");
-    assert_eq!(
-        placement.tab_id,
-        WorkbenchTabId::parse(&format!("{:032x}", 0x3e8)).unwrap()
-    );
-    assert_eq!(
-        placement.panel_id,
-        WorkbenchPanelId::parse(&format!("{:032x}", 0x3e9)).unwrap()
+            .binding(&presentation(0x3ea))
+            .flatten()
+            .is_some(),
+        "the bootstrap snapshot's presentation resolves"
     );
     // An identity the snapshot never painted resolves to nothing.
-    assert!(
-        ui.agent_index
-            .placement_by_presentation(&presentation(0x9ff))
-            .is_none()
-    );
+    assert!(ui.agent_index.binding(&presentation(0x9ff)).is_none());
 }
 
 #[test]
@@ -116,9 +101,7 @@ fn an_accepted_refresh_rebuilds_but_an_unaccepted_snapshot_never_feeds() {
     assert!(ui.tick());
     mailbox.take_deposited_reply(&wait).unwrap();
     assert!(
-        ui.agent_index
-            .placement_by_presentation(&presentation(0x3f4))
-            .is_some(),
+        ui.agent_index.binding(&presentation(0x3f4)).is_some(),
         "the accepted snapshot's new presentation resolves"
     );
     mailbox.finish_lease(lease).unwrap();
@@ -151,18 +134,12 @@ fn an_accepted_refresh_rebuilds_but_an_unaccepted_snapshot_never_feeds() {
         "a generation the flight never staged is refused at admission"
     );
     // `snapshot(3, ·)` would add presentation 0x3fe (1022); the refused
-    // reply leaves the accepted placements intact and adds nothing.
+    // reply leaves the accepted presentations intact and adds nothing.
     assert!(
-        ui.agent_index
-            .placement_by_presentation(&presentation(0x3f4))
-            .is_some(),
-        "accepted placements survive the refused reply"
+        ui.agent_index.binding(&presentation(0x3f4)).is_some(),
+        "accepted presentations survive the refused reply"
     );
-    assert!(
-        ui.agent_index
-            .placement_by_presentation(&presentation(0x3fe))
-            .is_none()
-    );
+    assert!(ui.agent_index.binding(&presentation(0x3fe)).is_none());
 }
 
 #[test]

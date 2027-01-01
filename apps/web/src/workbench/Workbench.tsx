@@ -858,6 +858,7 @@ export function Workbench({
 		confirmations: view.authority.agentConfirmations,
 		floatingWindows,
 		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
+		machineOf: terminalMachine,
 		nameSource: agentNameSource,
 		navigateAgent: view.navigateAgent,
 		notificationObserver: agentNotificationObserver,
@@ -867,6 +868,7 @@ export function Workbench({
 		source: agentObservationSource,
 		root: view.shortcutScopeReference,
 		starts: agentStarts,
+		workspaceLocationSource,
 	});
 	const setGitGraphAgents = fileBarView?.setGitGraphAgents;
 	React.useEffect(

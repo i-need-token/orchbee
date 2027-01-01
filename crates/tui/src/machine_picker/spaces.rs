@@ -192,6 +192,29 @@ impl Picker {
             (workspace_id == workspace).then_some(row.project_id.as_ref())
         })
     }
+    /// The branch a Workspace of the Session on screen stands on, as its row shows it; none while
+    /// no row has Git asked, whose last answer may be an old one.
+    pub(crate) fn workspace_branch(
+        &self,
+        workspace: &orchbee_workbench_protocol::WorkbenchWorkspaceId,
+    ) -> Option<&str> {
+        use crate::workbench_projection::ClientContextLocation;
+        if !self.wants_spaces()
+            || !self.spaces.settings.needs_git()
+            || self.space_stale.contains(&self.current)
+        {
+            return None;
+        }
+        let rows = &self.space_checkpoint(&self.current)?.rows;
+        let row = rows.iter().find(|row| {
+            matches!(
+                &row.target.location,
+                ClientContextLocation::Workspace { workspace_id, .. } if workspace_id == workspace
+            )
+        })?;
+        let git = row.git.as_ref().filter(|_| !row.git_stale)?;
+        git.branch.as_deref()
+    }
     pub fn wants_spaces(&self) -> bool {
         self.spaces.visible() || self.search_reads
     }

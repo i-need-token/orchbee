@@ -460,10 +460,13 @@ impl<H: ClientHost> WorkbenchClient<H> {
                     || ui::notification_available(view, Some(native.view())));
             let session = view.sessions.notification_label().map(str::to_owned);
             let session = session.as_deref();
+            let machines = &view.machines;
             // The Session on screen first, then the Agents of this computer's Sessions in the
             // background.
             if let Some((delivery, message, target, event)) = native
-                .take_agent_notification(locale, automatic_accepting, session)
+                .take_agent_notification(locale, automatic_accepting, session, |workspace| {
+                    machines.workspace_branch(workspace)
+                })
                 .map(|(delivery, message, target, event)| {
                     (delivery, message, target.map(CardTarget::Agent), event)
                 })

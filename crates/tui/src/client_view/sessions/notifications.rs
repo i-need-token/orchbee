@@ -10,7 +10,7 @@ use crate::agent_notifications::{
     AgentNotificationIdentity, AgentNotificationKind, AgentNotificationObservation,
     AgentNotificationPolicy, AgentNotificationScheduler, AgentNotificationState,
 };
-use crate::localization::Locale;
+use crate::localization::{Locale, NoticeLevel, NoticePlace};
 use orchbee_agent_observation_protocol::{
     AgentAttachmentGeneration, AgentHostEpoch, AgentHostTerminalId, AgentLaunchBinding,
     AgentPresentationId,
@@ -52,6 +52,29 @@ fn physical(agent: &Agent) -> Option<AgentLaunchBinding> {
         host_epoch: AgentHostEpoch::parse(&agent.host_epoch).ok()?,
         host_terminal_id: AgentHostTerminalId::parse(&agent.host_terminal_id).ok()?,
     })
+}
+
+/// Where the Server of `session` lists `agent`: its own names are unknown but for the Tab's, and a
+/// Tab nobody named is listed by its place.
+fn notice_place<'a>(session: &'a str, agent: &'a Agent) -> NoticePlace<'a> {
+    let unnamed = |position: u32| NoticeLevel {
+        name: None,
+        position: usize::try_from(position).unwrap_or(usize::MAX),
+    };
+    NoticePlace {
+        session: Some(session),
+        workspace: &agent.workspace,
+        branch: None,
+        tab: agent.tab.parse().map_or(
+            NoticeLevel {
+                name: Some(&agent.tab),
+                position: 1,
+            },
+            unnamed,
+        ),
+        panel: unnamed(agent.panel),
+        child: agent.child.map(unnamed),
+    }
 }
 
 impl Switcher {
@@ -133,20 +156,9 @@ impl Switcher {
             &command.agent,
             matches!(command.kind, AgentNotificationKind::Request),
         );
-        // The Server lists no title for another Session's terminal, so the terminal goes by its
-        // place, as the GUI locates it, never by the label it was given at creation.
-        let context = locale.agent_notification_context(
-            Some(&agent.workspace),
-            None,
-            Some(&agent.tab),
-            crate::localization::NotificationTerminal::Place {
-                panel: agent.panel,
-                child: agent.child,
-            },
-        );
-        let body = Locale::agent_notification_in_session(
-            Self::label(row, self.default_label),
-            Some(&context),
+        let body = locale.agent_notification_place(
+            &command.agent,
+            &notice_place(Self::label(row, self.default_label), agent),
         );
         let sound = match (command.sound, command.kind) {
             (false, _) => NotificationSound::None,

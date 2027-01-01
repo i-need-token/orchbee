@@ -425,9 +425,6 @@ pub struct WorkbenchClientView<'a> {
     link_box: Option<&'a crate::link_box::LinkBoxCard>,
     /// This window's part of the Ports & Processes pages.
     processes: Option<&'a processes_page::ProcessesPages>,
-    /// Whether the title of the conversation an Agent holds names its terminal: everywhere but
-    /// in what a notification says.
-    conversation_titles: bool,
     /// This window's part of the usage pages.
     usage: Option<&'a usage_page::UsagePages>,
 }
@@ -450,13 +447,6 @@ pub struct HeldRestoreView<'a> {
 pub(crate) use crate::localization::LaunchProfile;
 
 impl<'a> WorkbenchClientView<'a> {
-    /// This view naming terminals as a notification does: without the title of the conversation
-    /// an Agent holds, which stays out of notifications.
-    pub(crate) const fn without_conversation_titles(mut self) -> Self {
-        self.conversation_titles = false;
-        self
-    }
-
     /// A file or page card's Desktop button.
     pub(crate) const fn desktop_button(&self) -> DesktopButton {
         self.desktop
@@ -1041,16 +1031,13 @@ impl<'a> WorkbenchClientView<'a> {
     /// The title of the conversation the member's Agent holds, then the new conversation a draft
     /// or its start names the member by, then the title by the rule both Clients share, then the
     /// launched program. While a draft's start runs its Agent, no terminal title names the member:
-    /// neither the shell's nor one a helper of the Agent's sets. A notification's names leave the
-    /// conversation's title out.
+    /// neither the shell's nor one a helper of the Agent's sets.
     fn presentation_fallback(
         &self,
         panel: &'a super::ClientPanel,
         member: &'a crate::workbench_projection::ClientPresentation,
     ) -> Option<ChromeName<'a>> {
-        if self.conversation_titles
-            && let Some(title) = member.conversation_title()
-        {
+        if let Some(title) = member.conversation_title() {
             return Some(ChromeName::Text(title));
         }
         if let Some(agent) = member.new_conversation() {
@@ -1788,7 +1775,6 @@ impl<'a> WorkbenchClientView<'a> {
             unsaved_contents: &[],
             link_box: None,
             processes: None,
-            conversation_titles: true,
             usage: None,
         }
     }
@@ -1848,7 +1834,6 @@ impl<'a> WorkbenchClientView<'a> {
             unsaved_contents: &[],
             link_box: None,
             processes: None,
-            conversation_titles: true,
             usage: None,
         }
     }
@@ -2432,7 +2417,6 @@ impl WorkbenchClientUi {
             unsaved_contents: self.unsaved_contents(),
             link_box: self.link_boxes.card(),
             processes: Some(&self.processes),
-            conversation_titles: true,
             usage: Some(&self.usage),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),

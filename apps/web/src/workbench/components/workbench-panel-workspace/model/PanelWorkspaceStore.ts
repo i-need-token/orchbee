@@ -1,9 +1,7 @@
 import type { TabModel } from '@orchbee/tab-strip/model';
 
-import type { PanelContent } from './panel-layout-types';
 import {
 	findPanel,
-	panelContentNoticeTitle,
 	panelContentTitle,
 	transitionPanelWorkspace,
 	type PanelWorkspaceEvent,
@@ -61,15 +59,6 @@ export class PanelWorkspaceStore {
 	/** The title the Tab strip shows, while the Tab is there. */
 	public getTabTitle(tabId: string): string | null {
 		return this.tabModel.getSnapshot().tabs.find((tab) => tab.id === tabId)?.title ?? null;
-	}
-	/**
-	 * The title a notification names the Tab by, while the Tab is there: the one the strip shows, but
-	 * without the title of an Agent's conversation, which stays out of notifications.
-	 */
-	public getTabNoticeTitle(tabId: string): string | null {
-		return this.tabTitlePolicies.has(tabId)
-			? this.resolveTabTitle(tabId, panelContentNoticeTitle)
-			: null;
 	}
 	public getTabTitlePolicies(): readonly WorkbenchTabTitlePolicy[] {
 		return this.tabModel.getSnapshot().tabs.map((tab) => this.requireTabTitlePolicy(tab.id));
@@ -132,16 +121,13 @@ export class PanelWorkspaceStore {
 		return policy;
 	}
 
-	private resolveTabTitle(
-		tabId: string,
-		nameContent: (content: PanelContent) => string = panelContentTitle,
-	): string {
+	private resolveTabTitle(tabId: string): string {
 		const policy = this.requireTabTitlePolicy(tabId);
 		if (policy.customTitle !== null) return policy.customTitle;
 		const tab = this.state.tabs.find((candidate) => candidate.tabId === tabId);
 		if (tab === undefined) return policy.fallbackTitle;
 		const panel = findPanel(tab.root, tab.focusedPanelId);
-		return panel === null ? policy.fallbackTitle : nameContent(panel.content);
+		return panel === null ? policy.fallbackTitle : panelContentTitle(panel.content);
 	}
 
 	private syncTabTitles(): void {

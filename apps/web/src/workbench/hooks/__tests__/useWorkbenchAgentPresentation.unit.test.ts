@@ -77,6 +77,7 @@ describe('useWorkbenchAgentPresentation', () => {
 				useWorkbenchAgentPresentation({
 					floatingWindows: new WorkbenchFloatingWindows(),
 					hiddenDockedAreas: new WorkbenchHiddenDockedAreas(),
+					machineOf: () => 'local',
 					navigateAgent: () => undefined,
 					notificationObserver: undefined,
 					notificationSession: () => null,
@@ -127,6 +128,7 @@ describe('useWorkbenchAgentPresentation', () => {
 					useWorkbenchAgentPresentation({
 						floatingWindows: new WorkbenchFloatingWindows(),
 						hiddenDockedAreas: new WorkbenchHiddenDockedAreas(),
+						machineOf: () => 'local',
 						navigateAgent: () => undefined,
 						notificationObserver: undefined,
 						notificationSession: () => null,

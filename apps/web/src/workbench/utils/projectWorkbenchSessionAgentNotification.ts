@@ -5,6 +5,9 @@ import type { WorkbenchAgentNotification } from '../types/workbench-agent-notifi
 import { formatWorkbenchAgentNoticePlace } from './formatWorkbenchAgentNoticePlace';
 import { formatWorkbenchAgentName } from './workbench-agent-names';
 
+/** A Tab nobody named, which its Session's Server lists by its place. */
+const UNNAMED_TAB = /^\d+$/u;
+
 interface ProjectWorkbenchSessionAgentNotificationOptions {
 	readonly candidate: WorkbenchSessionAgentCandidate;
 	readonly intl: IntlShape;
@@ -26,18 +29,19 @@ export function projectWorkbenchSessionAgentNotification({
 	switchTo,
 }: ProjectWorkbenchSessionAgentNotificationOptions): WorkbenchAgentNotification {
 	const { name } = row;
-	const provider = formatWorkbenchAgentName(intl, agent.agent);
 	const binding = `${agent.generation}:${agent.hostEpoch}:${agent.hostTerminalId}`;
 	return {
 		key: `${agent.presentationId}\0${binding}\0${agent.sequence}`,
 		notification: {
 			body: formatWorkbenchAgentNoticePlace(intl, {
-				panelPosition: agent.panel,
-				provider,
+				agent: agent.agent,
+				checkout: null,
+				child: agent.child === null ? null : { name: null, position: agent.child },
+				panel: { name: null, position: agent.panel },
 				session,
-				tabTitle: agent.tab,
-				terminalPosition:
-					agent.child === null ? { kind: 'primary' } : { kind: 'child', position: agent.child },
+				tab: UNNAMED_TAB.test(agent.tab)
+					? { name: null, position: Number(agent.tab) }
+					: { name: agent.tab, position: 1 },
 				workspace: agent.workspace,
 			}),
 			onActivate: () => switchTo(name, agent.presentationId),
@@ -47,7 +51,7 @@ export function projectWorkbenchSessionAgentNotification({
 				kind === 'done'
 					? agentObservationMessages.notificationDoneTitle
 					: agentObservationMessages.notificationRequestTitle,
-				{ provider },
+				{ provider: formatWorkbenchAgentName(intl, agent.agent) },
 			),
 		},
 	};

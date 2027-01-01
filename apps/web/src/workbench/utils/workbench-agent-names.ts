@@ -82,7 +82,7 @@ const PROVIDER_COMMANDS: ReadonlyMap<string, readonly string[]> = new Map([
  * Every name that only names this Agent's provider, as the TUI compares them: its report label,
  * its product name, its provider-registry ID and the commands that start it.
  */
-function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string): readonly string[] {
+export function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string): readonly string[] {
 	const registryIds = [...PROVIDER_LABELS].flatMap(([id, label]) => (label === agent ? [id] : []));
 	return [
 		agent,

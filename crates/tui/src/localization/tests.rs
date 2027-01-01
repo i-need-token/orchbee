@@ -1,6 +1,6 @@
 use std::{collections::HashMap, ffi::OsString};
 
-use super::{Locale, select_locale};
+use super::{Locale, NoticeLevel, NoticePlace, select_locale};
 
 #[test]
 fn compact_terminal_end_copy_keeps_complete_results_within_twenty_cells_in_both_locales() {
@@ -247,5 +247,44 @@ fn a_start_notice_names_the_picker_key_by_its_effective_label() {
             forms[0].contains(&host_label("Ctrl+b Shift+G")),
             "{forms:?}"
         );
+    }
+}
+
+#[test]
+fn a_notification_says_only_what_tells_its_agent_from_the_next() {
+    let nameless = |position| NoticeLevel {
+        name: None,
+        position,
+    };
+    let named = |name| NoticeLevel {
+        name: Some(name),
+        position: 2,
+    };
+    let first = NoticePlace {
+        session: None,
+        workspace: "storefront",
+        branch: Some("fix-cart"),
+        tab: nameless(1),
+        panel: nameless(1),
+        child: None,
+    };
+    let second = NoticePlace {
+        branch: None,
+        tab: nameless(2),
+        ..first
+    };
+    let say = |place: NoticePlace<'_>| Locale::EnUs.agent_notification_place("claude", &place);
+
+    assert_eq!(say(first), "storefront · fix-cart");
+    assert_eq!(say(second), "storefront · Tab 2");
+    let checkout = NoticePlace {
+        tab: named("Checkout"),
+        ..first
+    };
+    assert_eq!(say(checkout), "storefront · Checkout");
+    // The title names the Agent, and the Workspace comes first as it is.
+    for repeated in ["Claude Code", "Storefront"] {
+        let tab = named(repeated);
+        assert_eq!(say(NoticePlace { tab, ..second }), say(second));
     }
 }

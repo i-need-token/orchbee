@@ -50,7 +50,7 @@ pub(crate) use machines::SidebarPlacementLabel;
 mod navigator;
 mod notification;
 mod one_time_hints;
-pub(crate) use notification::NotificationTerminal;
+pub(crate) use notification::{NoticeLevel, NoticePlace};
 mod panel_contents;
 pub(crate) use panel_contents::{
     ContentCardLabel, ContentMoveLabel, DesktopButton, DesktopUnavailable,

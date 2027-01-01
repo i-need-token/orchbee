@@ -1,5 +1,6 @@
 import type { TerminalPresentation } from '../components/workbench-panel-workspace/model/panel-layout-types';
 import type { WorkbenchAgentNames } from '../types/workbench-agent-observation';
+import { workbenchNameKey } from '../utils/workbenchNameKey';
 
 /** What an Agent row may be named from: its terminal's names as this window holds them. */
 export type WorkbenchAgentTitleSource = Pick<
@@ -40,7 +41,7 @@ export function resolveWorkbenchAgentTitle(
 	providerNames: readonly string[],
 	terminalTitleNames = true,
 ): string | null {
-	const providerKeys = new Set(providerNames.map(nameKey));
+	const providerKeys = new Set(providerNames.map(workbenchNameKey));
 	const terminalTitle =
 		reported?.terminalTitle === undefined ? naturalTask : reported.terminalTitle;
 	const candidates: ReadonlyArray<readonly [string | null | undefined, boolean]> = [
@@ -53,12 +54,7 @@ export function resolveWorkbenchAgentTitle(
 	for (const [candidate, numbered] of candidates) {
 		const text = candidate?.trim() ?? '';
 		if (text === '' || (numbered && AUTOMATIC_NUMBER.test(text))) continue;
-		if (!providerKeys.has(nameKey(text))) return text;
+		if (!providerKeys.has(workbenchNameKey(text))) return text;
 	}
 	return null;
-}
-
-/** Compares names ignoring case, spacing and punctuation, so `Claude Code` names `claude-code`. */
-function nameKey(name: string): string {
-	return name.replaceAll(/[^\p{Alphabetic}\p{N}]/gu, '').toLowerCase();
 }

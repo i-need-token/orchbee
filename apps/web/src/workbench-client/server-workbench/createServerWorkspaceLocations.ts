@@ -293,6 +293,7 @@ export function createServerWorkspaceLocations({
 			stop();
 		},
 		getSnapshot: () => presented,
+		isObserved: () => watch !== null,
 		shortenFolder:
 			homeDirectory === null
 				? undefined

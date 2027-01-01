@@ -486,13 +486,3 @@ impl WorkbenchClientUi {
         changed
     }
 }
-
-impl crate::agent_board::LivePlacementNames for super::WorkbenchClientView<'_> {
-    fn terminal_title(
-        &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
-        binding: Option<&crate::workbench_projection::ClientTerminalBinding>,
-    ) -> Option<crate::terminal_title::ChromeName<'_>> {
-        self.terminal_title_name(presentation, binding, None)
-    }
-}

@@ -23,6 +23,8 @@ export interface WorkbenchAgentDestination {
 	/** The folder the terminal's shell last said it is in; null until it says one. */
 	readonly currentDirectory: string | null;
 	readonly panelId: string;
+	/** The name a person gave its Panel; null without one. */
+	readonly panelName: string | null;
 	readonly panelPosition: number;
 	readonly presentationId: TerminalPresentationId;
 	readonly projectId: string | null;
@@ -270,8 +272,11 @@ function collectAreaDestinations(
 		if (panelTab === undefined) continue;
 		const panels = collectPanelLeaves(panelTab.root);
 		for (const [panelIndex, panel] of panels.entries()) {
+			const content = panelTerminal(panel);
+			if (content === null) continue;
 			const location = {
 				panelId: panel.id,
+				panelName: content.primaryPresentation.customTitle ?? null,
 				panelPosition: panelIndex + 1,
 				projectId: workspace.projectId,
 				tabId: tab.id,
@@ -280,8 +285,6 @@ function collectAreaDestinations(
 				workspaceId: workspace.id,
 				workspaceName: workspace.name,
 			};
-			const content = panelTerminal(panel);
-			if (content === null) continue;
 			const soleInTab = panels.length === 1 && content.childPresentations.length === 0;
 			destinations.push({
 				...location,

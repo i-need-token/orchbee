@@ -50,6 +50,7 @@ import type {
 	WorkbenchWorkspaceAgentOverviewView,
 	WorkbenchWorkspaceAgentRowView,
 } from '../types/workbench-agent-overview';
+import type { WorkbenchWorkspaceLocationSource } from '../types/workbench-workspace-location';
 import {
 	formatWorkbenchAgentGroupName,
 	formatWorkbenchAgentName,
@@ -75,6 +76,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** The docked Areas this window keeps out of view, whose terminals the person does not see. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
+	/** The machine that runs a terminal, or that holds a Workspace's files, by the ID of either. */
+	readonly machineOf: (id: string) => string;
 	/** The names the Server reports for Agents, which an Agent row's title comes from first. */
 	readonly nameSource?: WorkbenchAgentNameSource | undefined;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
@@ -91,6 +94,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	 * Session reports it; absent where the Session holds no drafts.
 	 */
 	readonly starts?: Pick<WorkbenchAgentStarts, 'agentOf' | 'getSnapshot' | 'subscribe'> | undefined;
+	/** Where the Workspaces stand, whose branch a notification may name. */
+	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
 }
 
 interface WorkbenchAgentPresentationView {
@@ -234,6 +239,7 @@ export function useWorkbenchAgentPresentation({
 	confirmations,
 	floatingWindows,
 	hiddenDockedAreas,
+	machineOf,
 	nameSource,
 	navigateAgent,
 	notificationObserver,
@@ -243,11 +249,14 @@ export function useWorkbenchAgentPresentation({
 	root,
 	source,
 	starts,
+	workspaceLocationSource,
 }: UseWorkbenchAgentPresentationOptions): WorkbenchAgentPresentationView {
 	const agentIconGradientPrefix = React.useId().replaceAll(':', '');
 	const intl = useOrchbeeIntl();
 	const painted = useWorkbenchAgentNotifications({
 		intl,
+		locations: workspaceLocationSource,
+		machineOf,
 		navigateAgent,
 		observer: notificationObserver,
 		projectWorkspaceRuntime,

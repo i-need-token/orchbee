@@ -2,15 +2,13 @@
 //!
 //! The owner holds one open picker episode: its exact-draw proof, the Session's Agent catalog and
 //! start state the picker lists from, and which Panels the Session's Agents hold. The index maps
-//! each Presentation to its Workbench placement for notification names and terminal titles.
+//! each Presentation to its binding for terminal titles.
 //! Canonical Agent state stays Server-owned; nothing here synthesizes status of its own.
 
 // module-layer: state
 
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 
-mod names;
-pub(crate) use names::{LivePlacementNames, NameFacts};
 pub(crate) mod picker;
 pub(crate) mod session_agents;
 pub mod start;
@@ -129,29 +127,15 @@ impl AgentBoardInputContext {
     }
 }
 
-/// A workbench placement resolved from a `TerminalPresentationId`: which
-/// context owns it, which tab, which panel — plus the display labels the
-/// snapshot carried at index-build time.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct PresentationPlacement {
-    pub(crate) location: crate::workbench_projection::ClientContextLocation,
-    pub(crate) tab_id: orchbee_workbench_protocol::WorkbenchTabId,
-    pub(crate) panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
-    pub(crate) tab_label: String,
-    pub(crate) panel_name: NameFacts,
-    pub(crate) panel_position: usize,
-    /// The attached Presentation's naming facts for the Tab strip's rule.
-    pub(crate) presentation_name: NameFacts,
-    pub(crate) project_label: Option<String>,
-    pub(crate) workspace_label: Option<String>,
-}
-
-/// `presentation_id → placement` over the latest observed Workbench
-/// snapshot. Rebuilt wholesale on every snapshot-bearing worker event —
-/// the index is a function of canonical state, never a second authority.
+/// Every Presentation of the latest observed Workbench snapshot and its binding. Rebuilt
+/// wholesale on every snapshot-bearing worker event — the index is a function of canonical
+/// state, never a second authority.
 #[derive(Default)]
 pub(crate) struct PresentationIndex {
-    placements: std::collections::HashMap<String, PresentationPlacement>,
+    bindings: std::collections::HashMap<
+        orchbee_workbench_protocol::TerminalPresentationId,
+        Option<crate::workbench_projection::ClientTerminalBinding>,
+    >,
     /// Every bound Presentation in canonical Workspace, Tab, Panel and member order.
     bound: Vec<orchbee_workbench_protocol::TerminalPresentationId>,
 }
@@ -180,60 +164,18 @@ impl PresentationIndex {
         &mut self,
         tabs: &crate::workbench_projection::ClientContextTabs,
     ) {
-        let (project_label, workspace_label) = tabs
-            .navigation()
-            .iter()
-            .find(|context| &context.location == tabs.docked_location())
-            .map(|context| {
-                (
-                    context
-                        .project_label
-                        .as_ref()
-                        .map(|label| label.as_str().to_owned()),
-                    context
-                        .workspace_label
-                        .as_ref()
-                        .map(|label| label.as_str().to_owned()),
-                )
-            })
-            .unwrap_or((None, None));
-        for (tab_index, tab) in tabs.tabs().iter().enumerate() {
-            for panel_index in 0..tab.panel_count() {
-                let Some(panel) = tab.panel(panel_index) else {
-                    continue;
-                };
+        for tab in tabs.tabs() {
+            for panel in (0..tab.panel_count()).filter_map(|index| tab.panel(index)) {
                 for member in panel.presentations() {
+                    let presentation = member.presentation_id();
                     if member.binding().is_some() {
-                        self.bound.push(member.presentation_id().clone());
+                        self.bound.push(presentation.clone());
                     }
-                    self.placements.insert(
-                        member.presentation_id().as_str().to_owned(),
-                        PresentationPlacement {
-                            location: tabs.location().clone(),
-                            tab_id: tab.tab_id().clone(),
-                            panel_id: panel.panel_id().clone(),
-                            tab_label: tab.display_label(tab_index).into_owned(),
-                            panel_name: NameFacts::of(
-                                panel.main_of(member.presentation_id()).unwrap_or(member),
-                            ),
-                            panel_position: panel_index + 1,
-                            presentation_name: NameFacts::of(member),
-                            project_label: project_label.clone(),
-                            workspace_label: workspace_label.clone(),
-                        },
-                    );
+                    self.bindings
+                        .insert(presentation.clone(), member.binding().cloned());
                 }
             }
         }
-    }
-
-    /// Resolve one stable presentation identity to a live placement — identity only; labels are
-    /// never used to locate.
-    pub(crate) fn placement_by_presentation(
-        &self,
-        presentation_id: &str,
-    ) -> Option<&PresentationPlacement> {
-        self.placements.get(presentation_id)
     }
 
     /// Every bound Presentation of every indexed Workspace, in canonical order: the ones whose
@@ -250,14 +192,7 @@ impl PresentationIndex {
         &self,
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
     ) -> Option<Option<&crate::workbench_projection::ClientTerminalBinding>> {
-        self.placements
-            .get(presentation.as_str())
-            .map(|placement| placement.presentation_name.binding.as_ref())
-    }
-
-    #[cfg(test)]
-    fn len(&self) -> usize {
-        self.placements.len()
+        self.bindings.get(presentation).map(Option::as_ref)
     }
 }
 

@@ -40,10 +40,8 @@ their system delivery follows the [session routes](tui-platforms.md#linux-and-ma
 The Windows main-TUI Client may notify for state changes from already detected terminal Agents. This
 first slice uses only complete physical observations; canonical-only Agents do not enter the model,
 and canonical plus physical observations are never merged heuristically. A notification carries a
-normalized detected Agent label and bounded workspace, Tab and pane context, which the label of the
-Session the Agent runs in leads while two or more of this computer's Sessions exist, as the
-[Session switcher](session-switcher.md) shows it. It never includes the Agent's prompt, response,
-report message or terminal contents.
+normalized detected Agent label and [where the Agent is](#where-the-agent-is). It never includes the
+Agent's prompt, response, report message or terminal contents.
 
 `notifications.agent_reminder` and `notifications.sound` govern automatic reminders. Both
 default to off (`never` and `false`). The same table supplies the delay and per-Agent sound
@@ -67,6 +65,23 @@ Agent keys are lowercase detector IDs of at most 64 ASCII letters, digits, dots 
 alphanumeric first and last character. No Agent is muted by default. Done uses the Windows information cue and request uses the Windows
 exclamation cue. Custom files, decoder dependencies and helper processes are not part of this
 contract; [opening the notification target](#opening-the-notification-target) is its only navigation.
+
+### Where the Agent is
+
+The desktop's and the TUI's notifications say it in one line, such as `storefront · fix-cart-total`:
+
+- the label of the Agent's Session while two or more of this computer's Sessions exist, as the
+  [Session switcher](session-switcher.md) shows it, and its Workspace;
+- the names a person gave its Tab, its Panel and the child terminal it runs in;
+- without any of these names, the branch it works on;
+- below the last name, the place of a Tab or Panel that is not the first, as `Tab 2` or `Panel 2`,
+  and of any child terminal. A Workspace's Tabs count on from one Area to the next.
+
+A name that repeats the Workspace or the Agent's product is left out. Automatic names never appear,
+because an Agent writes its conversation's title where they come from. A Workspace's branch is that
+of its first terminal's folder, so it stands only for an Agent known to be there and only while the
+sidebar has Git asked; for an Agent in another folder the desktop says that folder's name. Of a
+Session in the background a Client knows the Tab's name and the places its Server lists.
 
 ### Domain model and transitions
 

@@ -66,7 +66,7 @@ fn shared_never_remains_disabled_after_legacy_notification_reload() {
         publish_physical(&mut ui, &state);
         ui.after_close_draw(draw(&ui, 8, 2, &ClientView::new(8)));
         assert_eq!(
-            ui.take_agent_notification(Locale::EnUs, true, None)
+            ui.take_agent_notification(Locale::EnUs, true, None, |_| None)
                 .is_some(),
             enabled
         );
@@ -173,23 +173,18 @@ fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() 
     publish_physical(&mut background, &state);
     assert!(
         background
-            .take_agent_notification(Locale::EnUs, true, None)
+            .take_agent_notification(Locale::EnUs, true, None, |_| None)
             .is_none(),
         "even zero delay waits for a successful post-transition draw"
     );
     background.after_close_draw(draw(&background, 120, 40, &shell));
     let (delivery, message, _, _) = background
-        .take_agent_notification(Locale::EnUs, true, None)
+        .take_agent_notification(Locale::EnUs, true, None, |_| None)
         .unwrap();
     assert_eq!(delivery, Delivery::Tui);
     assert_eq!(message.title, "pi finished");
     assert_eq!(message.sound, NotificationSound::None);
-    assert!(
-        message
-            .body
-            .as_deref()
-            .is_some_and(|body| body.contains("Tab"))
-    );
+    assert_eq!(message.body.as_deref(), Some("Workspace · Tab 1"));
 
     let (mut visible, _, mut state, _) = physical_fixture();
     enable_shared_notifications(&mut visible, &settings);
@@ -204,7 +199,7 @@ fn hidden_physical_transition_emits_after_draw_but_visible_transition_is_seen() 
     assert!(physical_seen(&visible, &state));
     assert!(
         visible
-            .take_agent_notification(Locale::EnUs, true, None)
+            .take_agent_notification(Locale::EnUs, true, None, |_| None)
             .is_none()
     );
 }
@@ -235,13 +230,13 @@ fn unfocused_exact_visible_paint_suppresses_only_that_notification_version() {
         "an unfocused paint must preserve the attention badge"
     );
     assert!(
-        ui.take_agent_notification(Locale::EnUs, true, None)
+        ui.take_agent_notification(Locale::EnUs, true, None, |_| None)
             .is_none(),
         "the exact visible version must suppress both popup and sound"
     );
     publish_physical(&mut ui, &state);
     assert!(
-        ui.take_agent_notification(Locale::EnUs, true, None)
+        ui.take_agent_notification(Locale::EnUs, true, None, |_| None)
             .is_none(),
         "repeating the same unseen sequence must not undo paint suppression"
     );
@@ -255,7 +250,7 @@ fn unfocused_exact_visible_paint_suppresses_only_that_notification_version() {
     ui.after_close_draw(draw(&ui, 8, 2, &shell));
     assert!(!physical_seen(&ui, &state));
     let (_, message, _, _) = ui
-        .take_agent_notification(Locale::EnUs, true, None)
+        .take_agent_notification(Locale::EnUs, true, None, |_| None)
         .unwrap();
     assert_eq!(message.sound, NotificationSound::Done);
 }
@@ -294,7 +289,7 @@ fn shared_hidden_request_uses_localized_context_and_per_agent_sound_mute_is_hard
         publish_physical(&mut ui, &state);
         let shell = ClientView::new(120);
         ui.after_close_draw(draw(&ui, 120, 40, &shell));
-        let notification = ui.take_agent_notification(Locale::ZhCn, true, None);
+        let notification = ui.take_agent_notification(Locale::ZhCn, true, None, |_| None);
         assert!(notification.is_some());
         if let Some((delivery, message, target, _)) = notification {
             assert_eq!(delivery, Delivery::Tui);
@@ -313,12 +308,7 @@ fn shared_hidden_request_uses_localized_context_and_per_agent_sound_mute_is_hard
                     NotificationSound::None
                 }
             );
-            assert!(
-                message
-                    .body
-                    .as_deref()
-                    .is_some_and(|body| body.contains("标签页"))
-            );
+            assert_eq!(message.body.as_deref(), Some("Workspace · Tab 1"));
         }
     }
 }

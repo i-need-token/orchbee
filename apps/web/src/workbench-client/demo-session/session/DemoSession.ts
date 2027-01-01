@@ -284,6 +284,7 @@ export class DemoSession {
 
 	public readonly locations: WorkbenchWorkspaceLocationSource = {
 		getSnapshot: () => this.#locations,
+		isObserved: () => this.#locationListeners.size > 0,
 		shortenFolder: (folder) => this.place(folder).display,
 		subscribe: (listener) => {
 			this.#locationListeners.add(listener);

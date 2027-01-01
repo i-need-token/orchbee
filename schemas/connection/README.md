@@ -147,7 +147,8 @@ decoders only.
   `generation`, 32 lowercase hexadecimal digits naming the terminal's incarnation; `hostEpoch`
   and `hostTerminalId`, its Terminal Host's epoch and terminal in the same spelling; `sequence`,
   decimal digits that advance when the Agent's label or state changes; `agent`, its label; `state`
-  and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the Tab's shown name;
+  and `completion`, as the panel Agent reads spell them; `workspace`; `tab`, the name a
+  person gave the Tab, else its place among its Workspace's Tabs from 1;
   `panel`, the Panel's place in its Tab from 1; `child`, the terminal's place among its Panel's
   child terminals from 1, or null for the primary one; and `label`, the terminal's own label. The
   four names carry at most 64 characters, a longer one ending in `…`. It also adds `machines`: at

@@ -103,32 +103,10 @@ impl Row {
             == Some(orchbee_agent_observation_protocol::AgentReportProvider::Gemini)
     }
 
-    /// Whether `text` only names this Agent's provider: its shown or reported label, canonical
-    /// ID, or a command of it, ignoring case, spacing and punctuation, so `Claude Code` names
-    /// `claude-code`.
+    /// Whether `text` only names this Agent's provider, by its shown name or any other.
     fn names_provider(&self, text: &str) -> bool {
-        let key = |name: &str| -> String {
-            name.chars()
-                .filter(|ch| ch.is_alphanumeric())
-                .flat_map(char::to_lowercase)
-                .collect()
-        };
-        let text = key(text);
-        let known =
-            orchbee_agent_observation_protocol::AgentReportProvider::lookup(&self.target.agent);
-        [self.provider(), self.target.agent.as_str()]
-            .into_iter()
-            .chain(known.into_iter().flat_map(|provider| {
-                [
-                    Some(provider.report_label()),
-                    Some(provider.native_provider_id()),
-                    crate::agent_provider::executable(provider.native_provider_id()),
-                    crate::agent_provider::other_edition(provider.native_provider_id()),
-                ]
-                .into_iter()
-                .flatten()
-            }))
-            .any(|name| key(name) == text)
+        use crate::agent_provider::{name_key, names_agent};
+        name_key(self.provider()) == name_key(text) || names_agent(&self.target.agent, text)
     }
     pub(crate) fn display_state(&self) -> MetadataState {
         match self.status() {
