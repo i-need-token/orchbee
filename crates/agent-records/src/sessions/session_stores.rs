@@ -32,7 +32,7 @@
 //! - An Agent of whose store only the [messages](messages) are read: the sessions with one in the
 //!   directory.
 
-use super::{amp_notes, named, sent::Message};
+use super::{amp_notes, named, sent::Message, titles::Titled};
 use crate::{
     Agent, RunAnchor, codex,
     files::{
@@ -144,6 +144,18 @@ pub(super) fn messages_of(agent: Agent) -> Option<Messages> {
         Agent::Mastracode => tables::mastracode,
         Agent::Muse => messages::muse,
         Agent::Snow => messages::snow,
+        _ => return None,
+    })
+}
+
+/// The sessions in the store of `agent` with their titles, if it shows that of a session in its
+/// terminal's.
+pub(super) fn titles_of(agent: Agent) -> Option<fn(&Path) -> Vec<Titled>> {
+    Some(match agent {
+        Agent::OpenCode => |home| tables::opencode_titles(home, "opencode"),
+        Agent::Kilo => |home| tables::opencode_titles(home, "kilo"),
+        Agent::Mimo => |home| tables::opencode_titles(home, "mimocode"),
+        Agent::DevEco => |home| tables::opencode_titles(home, "deveco"),
         _ => return None,
     })
 }

@@ -1,7 +1,10 @@
 //! Whose a session is where an Agent's files leave room for doubt: in a store that tells its sessions
 //! apart only by directory and time, or by when its messages were sent, and with a process that holds
 //! those of several runs.
-use super::{Entered, Known, Seen, SessionSource, sessions};
+use super::{
+    Entered, Known, Seen, SessionSource, sessions,
+    titles::{self, Titled},
+};
 use crate::{Agent, RunAnchor, RunProbe};
 use std::{
     fs::{self, File},
@@ -242,6 +245,69 @@ fn each_of_several_pis_in_one_directory_is_in_its_own_session() {
         stored: false,
     });
     assert_eq!(sessions(&home.path, &runs), [of(MINE), of(THEIRS)]);
+}
+
+/// Nothing else tells of a session that was only opened again. Beside it stand a copy made of it, a
+/// subagent's, which has no conversation of its own, and one of `opencode run` with the same title.
+#[test]
+fn each_opencode_is_in_the_session_whose_title_its_terminal_shows() {
+    let home = Home::new();
+    let folder = home.path.join(".local").join("share").join("opencode");
+    fs::create_dir_all(&folder).unwrap();
+    let database = include_bytes!("session_stores/tests/messages.db");
+    fs::write(folder.join("opencode.db"), database).unwrap();
+    let shows = |pid: u32, title: &str| {
+        let mut run = home.pi(pid, true);
+        run.agent = Agent::OpenCode;
+        let known = Known {
+            session: "ses_before".into(),
+            stored: false,
+        };
+        let seen = Seen {
+            known: Some(known),
+            title: Some(title.into()),
+            ..Seen::default()
+        };
+        (run, seen)
+    };
+    let runs = [
+        shows(1, "OC | A title"),
+        shows(2, "OC | A title (fork #1)"),
+        shows(3, "OC | Look (@explore subagent)"),
+        shows(4, "OpenCode"),
+    ];
+    let shown = |session: &str| Some((SessionSource::RunTable, session.to_owned()));
+    let before = Some((SessionSource::Message, "ses_before".to_owned()));
+    assert_eq!(
+        sessions(&home.path, &runs),
+        [shown("ses_one"), shown("ses_fork"), before.clone(), before]
+    );
+}
+
+#[test]
+fn a_title_cut_short_names_the_only_session_of_the_directory_that_begins_so() {
+    let session = |id: &str, directory: &str, title: &str| Titled {
+        session: id.into(),
+        directory: directory.into(),
+        title: title.into(),
+    };
+    let long = "Why the search index grows while nobody looks";
+    let sessions = [
+        session("ses_long", "/work", long),
+        session("ses_other", "/other", long),
+        session("ses_short", "/work", "Why not"),
+    ];
+    let named = |terminal: &str, directory: &str| {
+        titles::named(titles::shown(terminal)?, Some(directory), &sessions)
+    };
+    for (program, cut) in [("OC", '…'.to_string()), ("Kilo CLI", "...".into())] {
+        let terminal = format!("{program} | {}{cut}", &long[..37]);
+        assert_eq!(named(&terminal, "/work").as_deref(), Some("ses_long"));
+        assert_eq!(named(&terminal, "/other").as_deref(), Some("ses_other"));
+        assert_eq!(named(&terminal, "/else"), None, "either of two");
+    }
+    assert_eq!(named("OC | Why not", "/else").as_deref(), Some("ses_short"));
+    assert_eq!(named("OC | ...", "/work"), None);
 }
 
 /// The first Cline starts a process in the background, which on Windows stays one of its run's and

@@ -281,7 +281,7 @@ When no hook candidate remains, the generation's published run names its session
 process, in this order:
 
 1. what its Agent [told the terminal](#the-agents-own-report);
-2. its Agent's [run table](#run-table) entry;
+2. its Agent's [run table](#run-table) entry, or the title it gives its terminal;
 3. the session that holds the [last message](#last-message) sent from the terminal;
 4. the conversation id bound on its own [command line](#command-line), for every provider in the
    table;
@@ -305,26 +305,26 @@ stays as it was.
 | Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                         |
 | Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
 | Last message  | `codex`, `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                         |
+| Title         | `opencode`, `kilo`, `mimo`, `deveco`                                                                                                                                                                                                                              |
 | Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                              |
 | Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, and the sessions whose [messages](#last-message) name their directory                    |
 
 Hermes before 0.23.5 records a CLI run under an id that its own session list never holds, so its run
 entry would resume nothing and its messages tell the conversation.
 
-The paths of the Agents' files are the ones the Server's home gives: process samples carry
-no environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code
-is the exception: a person often keeps another account's directory beside `~/.claude` and gives a
-run `CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the Server's own
+The paths of the Agents' files are the ones the Server's home gives: process samples carry no
+environment, so an Agent pointed at another directory for itself alone is not seen. Claude Code is
+the exception: a person often keeps another account's directory beside `~/.claude` and gives a run
+`CLAUDE_CONFIG_DIR` for it, so its entry is looked for in the directory the Server's own
 `CLAUDE_CONFIG_DIR` names, in `~/.claude` and in each `~/.claude-*` folder, and its transcript in
 the directory that holds the entry. The Server never reads another process's environment. Before
-each capture the Server lists, under the coordinator
-lock, the published runs of a covered provider that step 3 keeps, each with its processes and
-directory from the latest sample, whether another published run of that provider shares the
-directory, what is known of its session and when Enter was pressed in its terminal, then reads their
-files with no lock held, those of all runs of one Agent on one machine together. Every read is
-bounded: at most 4,096 entries per listing or open files per process, a whole JSON file within 1 MiB,
-a header line within 256 KiB, and 64 MiB of a database, its log included, or 192 MiB where it is itself
-a log, and anything missing,
+each capture the Server lists, under the coordinator lock, the published runs of a covered provider
+that step 3 keeps, each with its processes and directory from the latest sample, whether another
+published run of that provider shares the directory, what is known of its session, the title of its
+terminal and when Enter was pressed there, then reads their files with no lock held, those of all
+runs of one Agent on one machine together. Every read is bounded: at most 4,096 entries per listing
+or open files per process, a whole JSON file within 1 MiB, a header line within 256 KiB, and 64 MiB
+of a database, its log included, or 192 MiB where it is itself a log, and anything missing,
 unreadable, oversized, malformed or ambiguous is no session, never an error. The capture admits an
 entry only while the generation still publishes that exact run, so a run that changed in between
 gains nothing. Restore never reads these files, and the entries are kept only for that capture.
@@ -417,6 +417,12 @@ Windows its run table tells nothing.
 
 The logs that all of Codex, of Doubao and of Cline share grow with everything their programs do.
 Each is read once from its start, and from then on only what was added since.
+
+OpenCode, Kilo, MiMo Code and DevEco Code leave no mark, but give their terminal the title of the
+session on their screen, `<program> | <title>`, one of more than 40 characters cut short. The run is
+in the one session of its directory that has this title in the [database](#session-store), or where
+none there has it, in the one of another directory. Two that have it tell nothing, and neither does
+a session that has no title yet: its program then gives its own name alone.
 
 `<data>` is the Agent's folder in the person's application data on Windows, and the one the Agent uses in
 the home folder elsewhere.
@@ -523,7 +529,7 @@ has changed.
 | `pi`, `prime-agent`                  | the files of the [session store](#session-store)                                                              | a user message's `timestamp`                                                                                |
 | `omp`                                | the same                                                                                                      | the same, and the line it writes when a session is begun or opened again                                    |
 | `droid`                              | the same                                                                                                      | that of a user message typed in its interface                                                               |
-| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                                                       | that of the line with the same words in `logs.json`, which both write at Enter                              |
+| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                                                       | at Enter, by the same words in `logs.json`; Gemini also notes when a session is opened again                |
 | `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                                                           | when the file was written, which is at Enter                                                                |
 | `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                                                           | in the message's id                                                                                         |
 | `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                                                           | that of the line on a request with a message                                                                |
@@ -535,8 +541,9 @@ has changed.
 | `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl`                                        | when its turn starts, or when it was queued                                                                 |
 | `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                                                                     | its `timestamp`                                                                                             |
 
-What this cannot tell: a session opened again inside the Agent until the first message in it, except where
-the Agent writes that down, and a message sent with another key than Enter.
+What this cannot tell: a session opened again inside the Agent until the first message in it, except
+where the Agent writes that down or shows the session's [title](#run-table) in its terminal's, and a
+message sent with another key than Enter.
 
 #### Session store
 
@@ -741,9 +748,9 @@ Stale ids stay harmless:
 
 - If the Agent exits and a new session starts without a report, the process is gone, and what was
   known of it with it.
-- If the conversation switches inside the process and nothing tells of it yet, as of one opened again in
-  OpenCode without a message since, the next restart reopens an older conversation that still exists.
-  That is never a prompt.
+- If the conversation switches inside the process and nothing tells of it yet, as of one opened
+  again in Command Code without a message since, the next restart reopens an older conversation that
+  still exists. That is never a prompt.
 - A later report decides at the next capture, a few seconds away. A report that appears and ends
   between two captures can leave the old id, which is stale but harmless.
 

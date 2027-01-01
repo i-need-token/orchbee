@@ -80,8 +80,13 @@ impl Resume {
 
     /// The published Agent runs whose files may tell their sessions, by their machine.
     fn runs(self, service: &LocalTerminalService) -> Vec<(WorkbenchPlacement, SeenRuns)> {
-        match service.coordinator.lock() {
-            Ok(coordinator) if self.0 => coordinator.process_source_probes(),
+        // The Worker registry is released before the coordinator is taken.
+        let titles = service
+            .workers
+            .lock()
+            .map(|workers| workers.terminal_titles());
+        match (titles, service.coordinator.lock()) {
+            (Ok(titles), Ok(coordinator)) if self.0 => coordinator.process_source_probes(&titles),
             _ => Vec::new(),
         }
     }

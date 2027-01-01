@@ -1,11 +1,12 @@
 //! Reads what a run's own files say about the session it holds, for who opens it again later: its
 //! Agent's run table, a record one of the run's processes keeps that names its process id or the
-//! conversation file it holds open, or what it notes of itself in its Agent's log. Where an Agent
-//! keeps none of these but dates the messages of its sessions, the session is the one that holds
-//! what was [sent](sent) from the run's terminal last, and where nothing was sent since, the one it
-//! was told in. What is left is its session store, where only the one session in the run's directory
-//! written since the run has been alone there counts; where there is none, the one the run was last
-//! known in stands, and of several, the run may have gone on to another, so none counts.
+//! conversation file it holds open, or what it notes of itself in its Agent's log, or the
+//! [title](titles) its terminal shows for the session. Where an Agent has none of these but dates the
+//! messages of its sessions, the session is the one that holds what was [sent](sent) from the run's
+//! terminal last, and where nothing was sent since, the one it was told in. What is left is its session
+//! store, where only the one session in the run's directory written since the run has been alone there
+//! counts; where there is none, the one the run was last known in stands, and of several, the run may
+//! have gone on to another, so none counts.
 //!
 //! Every read is bounded and every parse strict; anything missing, unreadable, oversized or malformed
 //! is no session, never an error. The caller decides what one is worth, and whether its id is one its
@@ -27,18 +28,20 @@ mod sent;
 mod session_stores;
 #[cfg(test)]
 mod tests;
+mod titles;
 
 pub use sent::Entered;
 use sent::Runner;
 use session_stores::Place;
 pub use session_stores::{opens, qoder_program};
+use titles::Titled;
 
 /// Where a session is named, which orders it against the run's command line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SessionSource {
     /// The Agent's run table: a record one of the run's own processes keeps under its exact process
-    /// id, telling the conversation it holds now.
+    /// id, telling the conversation it holds now, or the title it gives its terminal for that.
     RunTable,
     /// What the run was sent: the session that holds the last message Enter sent from its terminal;
     /// where nothing was sent since, the one it was told in.
@@ -63,6 +66,8 @@ pub struct Seen {
     pub watched: Option<u64>,
     /// When Enter was pressed in the run's terminal.
     pub entered: Entered,
+    /// The title of the run's terminal, as far as the caller knows it.
+    pub title: Option<String>,
     /// Whether the run's command line may have given it a first message.
     pub prompted: bool,
 }
@@ -125,6 +130,7 @@ pub(crate) fn unix_now() -> u64 {
 /// `runs` are all there are on this computer, so that runs of one Agent in one directory can be told
 /// apart.
 fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource, String)>> {
+    let mut titled = Vec::new();
     let held: Vec<Shown> = runs
         .iter()
         .map(|(probe, seen)| match probe.agent {
@@ -132,7 +138,9 @@ fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource
                 let known = seen.known.as_ref().map(|known| known.session.as_str());
                 codex::shown(home, probe, known)
             }
-            _ => run_tables::read(home, probe).map_or(Shown::Unknown, Shown::Thread),
+            _ => run_tables::read(home, probe)
+                .or_else(|| by_title(home, probe, seen, &mut titled))
+                .map_or(Shown::Unknown, Shown::Thread),
         })
         .collect();
     let told = told(home, runs, &held);
@@ -145,6 +153,24 @@ fn sessions(home: &Path, runs: &[(RunProbe, Seen)]) -> Vec<Option<(SessionSource
                 .or_else(|| stored(home, probe, seen)),
         })
         .collect()
+}
+
+/// The session whose title the run's terminal shows, where its Agent puts that there. `read` keeps
+/// the sessions of each Agent for the next of its runs.
+fn by_title(
+    home: &Path,
+    probe: &RunProbe,
+    seen: &Seen,
+    read: &mut Vec<(Agent, Vec<Titled>)>,
+) -> Option<String> {
+    let store = session_stores::titles_of(probe.agent)?;
+    let shown = titles::shown(seen.title.as_deref()?)?;
+    let kept = read.iter().position(|(agent, _)| *agent == probe.agent);
+    let kept = kept.unwrap_or_else(|| {
+        read.push((probe.agent, store(home)));
+        read.len() - 1
+    });
+    titles::named(shown, probe.directory.as_deref(), &read[kept].1)
 }
 
 /// The session each of `runs` was last sent a message in, where its Agent's store dates those: all

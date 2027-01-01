@@ -6,6 +6,7 @@ use crate::{
     agent_service::{AgentPolicy, AgentService},
     binding_record::RecordedAgent,
     session_coordinator::process_observation::now_as_creation,
+    terminal_titles::TerminalTitles,
 };
 use orchbee_agent_observation_protocol::StartableAgent;
 use orchbee_agent_records::{RunProbe, Seen, SessionSource, unix_milliseconds};
@@ -197,7 +198,10 @@ impl Fixture {
 
     /// The probe of the run whose process has the id `pid`, with what the Session saw of it.
     fn probe(&self, pid: u32) -> (RunProbe, Seen) {
-        let probes = self.session.process_source_probes().into_iter();
+        let probes = self
+            .session
+            .process_source_probes(&TerminalTitles::default())
+            .into_iter();
         let mut probes = probes.flat_map(|(_, runs)| runs);
         probes.find(|(probe, _)| probe.anchor.pid == pid).unwrap()
     }
@@ -207,7 +211,7 @@ impl Fixture {
     fn comes_back(&mut self, at: usize, told: Option<(u32, &str)>) -> Option<String> {
         let entries: Vec<_> = self
             .session
-            .process_source_probes()
+            .process_source_probes(&TerminalTitles::default())
             .into_iter()
             .flat_map(|(_, runs)| runs)
             .map(|(probe, seen)| {

@@ -345,6 +345,53 @@ fn a_minimax_code_process_holds_the_session_of_its_last_turn() {
     assert_eq!(held(41, STARTED + MINUTE), None, "one before had its id");
 }
 
+/// A message is in its session later than it was entered, and nobody writes anything in one that
+/// was only opened again. Beside them stand an answer and the summary that the next Gemini adds.
+#[test]
+fn a_gemini_was_sent_what_was_entered_and_opened_a_session_again() {
+    let home = Home::new();
+    let project = home.path.join(".gemini").join("tmp").join("work");
+    fs::create_dir_all(project.join("chats")).unwrap();
+    fs::write(project.join(".project_root"), "/work").unwrap();
+    // The seconds after the start of the runs.
+    let at = |second: u64| format!("2030-03-17T17:46:{}.000Z", 40 + second);
+    let updated = |second: u64| format!(r#"{{"$set":{{"lastUpdated":"{}"}}}}"#, at(second));
+    let said = |kind: &str, second: u64| {
+        format!(
+            r#"{{"id":"1","type":"{kind}","timestamp":"{}","content":[{{"text":"apple"}}]}}"#,
+            at(second)
+        )
+    };
+    let lines = [
+        format!(
+            r#"{{"sessionId":"held","kind":"main","lastUpdated":"{}"}}"#,
+            at(0)
+        ),
+        said("user", 5),
+        updated(5),
+        said("gemini", 7),
+        updated(7),
+        r#"{"$set":{"sessionId":"held"}}"#.into(),
+        r#"{"$patch":{"updates":[]}}"#.into(),
+        updated(12),
+        r#"{"$set":{"summary":"Apples"}}"#.into(),
+    ];
+    fs::write(project.join("chats/session-held.jsonl"), lines.join("\n")).unwrap();
+    let entered = format!(
+        r#"[{{"sessionId":"held","messageId":0,"type":"user","message":"apple","timestamp":"{}"}}]"#,
+        at(2)
+    );
+    fs::write(project.join("logs.json"), entered).unwrap();
+
+    let messages = messages_of(Agent::Gemini).unwrap()(&home.path, LONG_AGO);
+    let message = |at| Message {
+        at: STARTED + at,
+        session: "held".into(),
+        directory: Some("/work".into()),
+    };
+    assert_eq!(messages, [message(2_000), message(12_000)]);
+}
+
 /// A Gemini that starts adds a summary to the directory's session before, whose file is then as new.
 #[test]
 fn a_gemini_run_does_not_hold_the_session_it_only_added_a_summary_to() {

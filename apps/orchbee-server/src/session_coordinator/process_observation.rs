@@ -809,6 +809,7 @@ impl ProcessObservationTarget {
 pub(crate) struct SampledRun<'a> {
     /// The Worker of its terminal, so its machine.
     pub(crate) worker: &'a str,
+    pub(crate) terminal: &'a TerminalAgentBinding,
     pub(crate) run: Selected,
     /// The identity result of its Terminal generation.
     pub(crate) identity: orchbee_agent_observation_protocol::AgentProcessIdentity,
@@ -906,6 +907,7 @@ impl SessionCoordinator {
             .filter_map(|((worker, _), sample)| {
                 Some(SampledRun {
                     worker,
+                    terminal: &sample.target,
                     run: sample.published()?,
                     identity: sample.identity.result(),
                     processes: sample.run_processes.as_ref(),

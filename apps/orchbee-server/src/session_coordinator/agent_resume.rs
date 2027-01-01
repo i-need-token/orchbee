@@ -14,11 +14,14 @@ use super::{
     conversation_ids::{self, Reported},
     process_observation::RunAnchor,
 };
-use crate::{agent_files::SeenRuns, agent_service::AgentResumeCandidate};
+use crate::{
+    agent_files::SeenRuns, agent_service::AgentResumeCandidate, terminal_titles::TerminalTitles,
+};
 use orchbee_agent_observation_protocol::{
     AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
 };
 use orchbee_agent_records::{Agent, Entered, SessionSource};
+use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationName, AgentConversationProvider, WorkbenchMachineId, WorkbenchPlacement,
@@ -78,6 +81,8 @@ pub(crate) struct ProcessSourceEntry {
 struct Probed {
     /// The Worker of its terminal, so its machine.
     worker: String,
+    /// Its terminal and the Worker generation that serves it.
+    terminal: (WorkerGeneration, HostTerminalIdentity),
     machine: WorkbenchPlacement,
     /// Whether its Agent is there for certain, so that its files may tell its session.
     held: bool,
@@ -239,12 +244,16 @@ pub(super) fn named_conversation(
 impl super::SessionCoordinator {
     /// A probe of every tracked generation's published run whose files may tell its session, with
     /// what the Session saw of it, for the read that precedes a capture: those of one Agent on one
-    /// machine together, by which its files tell them apart. Capture checks each entry against the
-    /// generation's published run again, so a run that changed after this read gains nothing.
-    pub(crate) fn process_source_probes(&self) -> Vec<(WorkbenchPlacement, SeenRuns)> {
+    /// machine together, by which its files tell them apart. `titles` holds what their terminals
+    /// are called. Capture checks each entry against the generation's published run again, so a run
+    /// that changed after this read gains nothing.
+    pub(crate) fn process_source_probes(
+        &self,
+        titles: &TerminalTitles,
+    ) -> Vec<(WorkbenchPlacement, SeenRuns)> {
         let mut runs: BTreeMap<(WorkbenchPlacement, &str), SeenRuns> = BTreeMap::new();
         for probed in self.run_probes().into_iter().filter(|probed| probed.held) {
-            let seen = self.seen(&probed);
+            let seen = self.seen(&probed, titles);
             let of = (probed.machine, probed.probe.agent.id());
             runs.entry(of).or_default().push((probed.probe, seen));
         }
@@ -305,6 +314,10 @@ impl super::SessionCoordinator {
                     machine: (nodes.get(sampled.worker).cloned())
                         .map_or(WorkbenchPlacement::Local, WorkbenchPlacement::Machine),
                     worker: sampled.worker.to_owned(),
+                    terminal: (
+                        sampled.terminal.worker_generation,
+                        sampled.terminal.identity,
+                    ),
                     held: held_provider(&sampled.identity, Some(run.provider))
                         == Some(run.provider),
                     entered: sampled.entered.clone(),

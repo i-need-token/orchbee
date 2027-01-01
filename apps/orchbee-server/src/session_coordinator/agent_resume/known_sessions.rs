@@ -6,15 +6,18 @@
 //! written there before may be that run's.
 
 use super::{CommandEvidence, Probed, RunAnchor, conversation_ids};
-use crate::session_coordinator::{
-    ProcessObservationTarget, SessionCoordinator, agent_start,
-    process_observation::{Selected, key},
+use crate::{
+    session_coordinator::{
+        ProcessObservationTarget, SessionCoordinator, agent_start,
+        process_observation::{Selected, key},
+    },
+    terminal_titles::TerminalTitles,
 };
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_agent_records::{Known, Seen, unix_milliseconds};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession, TerminalAgentBinding};
 use orchbee_terminal_protocol::{TerminalObservedCommand, TerminalProcess, TerminalProcessInfo};
-use orchbee_workbench_protocol::PresentationBinding;
+use orchbee_workbench_protocol::{PresentationBinding, PresentationTitle};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The session a typed line opens, until the first run published in its terminal decides whether it
@@ -280,7 +283,7 @@ impl SessionCoordinator {
     }
 
     /// What the Session saw of the run `probed` is of, for the read of its files.
-    pub(super) fn seen(&self, probed: &Probed) -> Seen {
+    pub(super) fn seen(&self, probed: &Probed, titles: &TerminalTitles) -> Seen {
         let probe = &probed.probe;
         let known = self.known_session(probe.anchor).map(|known| Known {
             session: known.session.session_id().to_owned(),
@@ -297,11 +300,17 @@ impl SessionCoordinator {
                 .map(|(_, at)| *at)
                 .max()
         });
+        let (generation, identity) = probed.terminal;
+        let title = match titles.title(generation, identity) {
+            PresentationTitle::Observed { title } => title,
+            PresentationTitle::Unavailable {} => None,
+        };
         Seen {
             known,
             neighbour_left,
             watched: (self.watched_since(&probed.worker)).and_then(unix_milliseconds),
             entered: probed.entered.clone(),
+            title,
             prompted: probed.prompted,
         }
     }

@@ -259,6 +259,7 @@ pub(super) fn cursor(home: &Path, instant: u64) -> Vec<Message> {
 
 /// Gemini writes a message into its session only once it has chosen a model for it, which may take
 /// seconds, but what was entered into `logs.json` at once. What only its session holds is its own.
+/// A session that is opened again is named anew in its file, where the next time is that of it.
 pub(super) fn gemini(home: &Path, instant: u64) -> Vec<Message> {
     let projects = folders(&home.join(".gemini").join("tmp")).into_iter();
     let messages = projects.map(|project| {
@@ -274,7 +275,24 @@ pub(super) fn gemini(home: &Path, instant: u64) -> Vec<Message> {
                 let at = rfc3339_milliseconds(text(line, "timestamp")?)?;
                 typed.then(|| (words(said), at))
             });
-            Some((session, directory, sent, false))
+            let set = lines(path, &["\"$set\""], |line| {
+                let set = line.get("$set")?;
+                match text(set, "lastUpdated") {
+                    Some(at) => rfc3339_milliseconds(at).map(Some),
+                    None => set.get("sessionId").map(|_| None),
+                }
+            });
+            let opened = set.windows(2).filter_map(|pair| match pair {
+                [None, at] => *at,
+                _ => None,
+            });
+            Some(Logs {
+                session,
+                directory,
+                sent,
+                counts: false,
+                opened: opened.collect(),
+            })
         })
     });
     messages.flatten().collect()
@@ -306,7 +324,13 @@ pub(super) fn qoder(home: &Path, instant: u64) -> Vec<Message> {
                 (typed.then(|| Some((words(text(input, "text")?), at)))).flatten()
             });
             let session = named(text(&begun, "sessionId")?)?;
-            Some((session, directory.map(str::to_owned), sent, true))
+            Some(Logs {
+                session,
+                directory: directory.map(str::to_owned),
+                sent,
+                counts: true,
+                opened: Vec::new(),
+            })
         })
     });
     messages.flatten().collect()
@@ -322,14 +346,22 @@ struct Logged {
     timestamp: Option<String>,
 }
 
-/// A session, its directory, its messages by a hash of their words with the time each was sent on, and
-/// whether one that was never noted as entered counts by that time.
-type Sent = (String, Option<String>, Vec<(u64, u64)>, bool);
+/// What the file of a session gives.
+struct Logs {
+    session: String,
+    directory: Option<String>,
+    /// Its messages by a hash of their words, with the time each was sent on.
+    sent: Vec<(u64, u64)>,
+    /// Whether one that was never noted as entered counts by that time.
+    counts: bool,
+    /// When it was opened again.
+    opened: Vec<u64>,
+}
 
-/// The messages that `sent` gives of the sessions in `files`, each dated by the line with its words in
-/// the list `log` of what was entered. Of several lines alike only one entered in the process that
-/// began with the session tells.
-fn logged(log: PathBuf, files: &[PathBuf], sent: impl Fn(&Path) -> Option<Sent>) -> Vec<Message> {
+/// The messages that `logs` gives of the sessions in `files`, each dated by the line with its words
+/// in the list `log` of what was entered. Of several lines alike only one entered in the process
+/// that began with the session tells.
+fn logged(log: PathBuf, files: &[PathBuf], logs: impl Fn(&Path) -> Option<Logs>) -> Vec<Message> {
     if files.is_empty() {
         return Vec::new();
     }
@@ -347,11 +379,12 @@ fn logged(log: PathBuf, files: &[PathBuf], sent: impl Fn(&Path) -> Option<Sent>)
             })
             .collect();
         let mut all: Vec<(u64, u64, Message, bool)> = Vec::new();
-        for (session, directory, sent, counts) in files.iter().filter_map(|path| sent(path)) {
-            all.extend(sent.into_iter().map(|(words, at)| {
-                let message = message(at, &session, directory.as_deref());
-                (at, words, message, counts)
-            }));
+        let mut opened = Vec::new();
+        for of in files.iter().filter_map(|path| logs(path)) {
+            let message = |at| message(at, &of.session, of.directory.as_deref());
+            opened.extend(of.opened.iter().copied().map(message));
+            let sent = of.sent.iter();
+            all.extend(sent.map(|(words, at)| (*at, *words, message(*at), of.counts)));
         }
         all.sort_unstable_by_key(|(at, ..)| *at);
         let dated = all
@@ -371,7 +404,9 @@ fn logged(log: PathBuf, files: &[PathBuf], sent: impl Fn(&Path) -> Option<Sent>)
                 message.at = entered.remove(line).1;
                 Some(message)
             });
-        dated.collect()
+        opened.extend(dated);
+        opened.sort_unstable();
+        opened
     })
 }
 

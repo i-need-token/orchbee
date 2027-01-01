@@ -14,7 +14,7 @@
 //! - OpenClaw: the process that holds an agent's database in `agent_database_leases` of
 //!   `~/.openclaw/state/openclaw.sqlite`, and its conversations in `session_nodes` there.
 
-use super::{LEAVING_MILLISECONDS, Message, Place, named};
+use super::{LEAVING_MILLISECONDS, Message, Place, Titled, named};
 use crate::{
     RunAnchor,
     files::{data_folder, leading_lines, listed, modified, same_directory},
@@ -145,6 +145,25 @@ fn opencode_held(row: &Row<'_>) -> Option<(String, String)> {
         && title != "semantic-selection";
     let directory = held.then(|| row.text("directory")).flatten()?;
     Some((named(row.text("id")?)?, directory.to_owned()))
+}
+
+/// The sessions a person holds in the interface of `program`, which stems from OpenCode, with their
+/// titles.
+pub(super) fn opencode_titles(home: &Path, program: &str) -> Vec<Titled> {
+    read(&opencode_database(home, program), |database| {
+        let titled = |row: &Row<'_>| {
+            let title = row.text("title")?.to_owned();
+            let (session, directory) = opencode_held(row)?;
+            Some(Titled {
+                session,
+                directory,
+                title,
+            })
+        };
+        let mut found = every(database, "session", titled)?;
+        found.extend(every(database, "session_v2", titled)?);
+        Ok(found)
+    })
 }
 
 /// The messages the interface of `program`, which stems from OpenCode, sent since `instant`. The id of
