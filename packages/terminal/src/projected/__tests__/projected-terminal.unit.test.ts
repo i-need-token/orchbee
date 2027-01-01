@@ -5558,6 +5558,107 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
+	it('returns to the exact row a person read, and to the bottom once that row is another', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const openAt = async (outputEpoch: bigint, generation: bigint, scrollbackRows: bigint) => {
+			const commands: ProjectedTerminalCommand[] = [];
+			const painted: (number | undefined)[] = [];
+			const terminal = new ProjectedTerminal({
+				attachmentId,
+				creationId,
+				hostEpoch,
+				labels: { input: 'input', screen: 'screen' },
+				port: {
+					send: (command) => {
+						commands.push(command);
+					},
+				},
+				terminalId,
+			});
+			terminal.onFrameTelemetry(() => {
+				painted.push(Number(terminal.metadata?.scrollbackRows));
+			});
+			await terminal.open(browser.root);
+			const epoch = new Uint8Array(10);
+			new DataView(epoch.buffer).setBigUint64(0, outputEpoch, true);
+			terminal.applyFrame(
+				terminalFrame(
+					'snapshot',
+					1n,
+					1n,
+					['a', 'b'],
+					null,
+					[0, 1],
+					scrollbackRows,
+					interaction,
+					{ column: 0, row: 0 },
+					generation,
+					2,
+					ActiveScreen.primary,
+					0n,
+					{},
+					[{ data: epoch, kind: 5, required: false }],
+				),
+			);
+			const answer = (startRow: bigint, totalRows: bigint): unknown => {
+				const read = commands.filter((command) => command.kind === 'read-rows').at(-1);
+				if (read?.kind !== 'read-rows') throw new Error('No rows were asked for.');
+				terminal.applyRows(
+					renderRowWindow(
+						BigInt(read.payload.requestSequence),
+						2n,
+						startRow,
+						totalRows,
+						Array.from({ length: read.payload.rowCount }, (_, index) => `${index}`),
+						{ generation },
+					),
+				);
+				return commands.filter((command) => command.kind === 'read-rows').at(-1);
+			};
+			return { answer, commands, painted, terminal };
+		};
+
+		const left = await openAt(7n, 1n, 40n);
+		expect(left.terminal.captureHistoryPosition()).toBeNull();
+		left.terminal.scrollLines(-30);
+		left.answer(10n, 42n);
+		const position = left.terminal.captureHistoryPosition();
+		expect(position).toMatchObject({ generation: 1n, outputEpoch: 7n, startRow: 10n });
+		if (position === null) throw new Error('No history position was captured.');
+		left.terminal.dispose();
+
+		// Sixty rows came while the terminal was away, and three more on the way of the first answer.
+		const back = await openAt(7n, 1n, 100n);
+		back.painted.length = 0;
+		expect(back.terminal.returnToHistoryPosition(position)).toBe(true);
+		browser.flushFrames();
+		expect(back.answer(13n, 105n)).toMatchObject({
+			payload: { origin: { delta: -3, kind: 'committed' } },
+		});
+		browser.flushFrames();
+		expect(back.painted).toEqual([]);
+		back.answer(10n, 105n);
+		expect(back.terminal.historyPhase).toBe(ProjectedHistoryPhase.viewingHistory);
+		expect(back.terminal.captureHistoryPosition()).toEqual(position);
+		browser.flushFrames();
+		expect(back.painted).toEqual([10]);
+		back.terminal.dispose();
+
+		for (const [outputEpoch, generation] of [
+			[8n, 1n],
+			[7n, 2n],
+		] as const) {
+			const other = await openAt(outputEpoch, generation, 100n);
+			expect(other.terminal.returnToHistoryPosition(position)).toBe(false);
+			expect(other.terminal.historyPhase).toBe(ProjectedHistoryPhase.followingBottom);
+			expect(other.commands.some((command) => command.kind === 'read-rows')).toBe(false);
+			other.terminal.dispose();
+		}
+	});
+
 	it('admits bounded line, page, top, and bottom history intents only on the primary screen', async () => {
 		const browser = createFakeBrowser();
 		vi.stubGlobal('document', browser.document);

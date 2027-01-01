@@ -572,6 +572,18 @@ export interface ProjectedTerminalOptions {
 	readonly trimTrailingBlankRows?: boolean;
 }
 
+/**
+ * Where a person reads a terminal's history, for a later attachment of the same client to return
+ * to. The row number names the same row only for the same terminal, generation and output epoch.
+ */
+export interface ProjectedTerminalHistoryPosition {
+	readonly generation: bigint;
+	readonly hostEpoch: HostEpoch;
+	readonly outputEpoch: bigint;
+	readonly startRow: bigint;
+	readonly terminalId: TerminalId;
+}
+
 export type ProjectedTerminalErrorEvent =
 	| {
 			readonly error: unknown;
@@ -1184,6 +1196,8 @@ export class ProjectedTerminal {
 	#historyStore: PackedTerminalViewport | undefined;
 	#historyTotalRows = 0n;
 	#historyRowsBefore = 0;
+	/** The row a return to a history position asked for, until the rows from it on can show. */
+	#historyReturn: { corrected: boolean; readonly row: bigint } | undefined;
 	#tailPresentationHistoryDemand = false;
 	#tailPresentationRowsBefore = 0;
 	#tailPresentationStartRow = 0n;
@@ -1450,6 +1464,58 @@ export class ProjectedTerminal {
 			return null;
 		}
 		return visibleStore.capturePresentationSnapshot();
+	}
+
+	/** Where the person reads history, or null while the surface follows the bottom. */
+	captureHistoryPosition(): ProjectedTerminalHistoryPosition | null {
+		// The epoch is the last live frame's. Rows that left history since then moved the Host to
+		// another one, so the position is refused later instead of naming other rows.
+		const outputEpoch = this.#store.metadata?.outputEpoch ?? null;
+		const metadata = this.#historyStore?.metadata;
+		if (
+			outputEpoch === null ||
+			metadata === null ||
+			metadata === undefined ||
+			(this.#historyPhase !== ProjectedHistoryPhase.viewingHistory &&
+				this.#historyPhase !== ProjectedHistoryPhase.requestingHistory)
+		) {
+			return null;
+		}
+		return {
+			generation: metadata.generation,
+			hostEpoch: this.#hostEpoch,
+			outputEpoch,
+			startRow: this.#historyStartRow,
+			terminalId: this.#terminalId,
+		};
+	}
+
+	/**
+	 * Shows history from `position` on, or keeps following the bottom where the position no longer
+	 * names the same row. Call it once a live frame is committed. The surface keeps what it shows
+	 * until the rows are there, so the bottom never flashes in between.
+	 */
+	returnToHistoryPosition(position: ProjectedTerminalHistoryPosition): boolean {
+		const metadata = this.#store.metadata;
+		if (
+			this.#phase !== ProjectedTerminalPhase.open ||
+			this.#historyPhase !== ProjectedHistoryPhase.followingBottom ||
+			!this.canScrollHistory ||
+			position.hostEpoch !== this.#hostEpoch ||
+			position.terminalId !== this.#terminalId ||
+			position.generation !== metadata?.generation ||
+			position.outputEpoch !== metadata.outputEpoch
+		) {
+			return false;
+		}
+		this.#clearTailPresentation(false, false);
+		this.#historyReturn = { corrected: false, row: position.startRow };
+		this.#requestHistoryStartRow(position.startRow);
+		// A row the bottom now shows needs no history.
+		if (this.historyPhase === ProjectedHistoryPhase.requestingHistory) return true;
+		this.#historyReturn = undefined;
+		this.#reconcileTailPresentation();
+		return false;
 	}
 
 	/** Report whether the most recently painted frame exactly fits the mounted surface. */
@@ -2155,8 +2221,24 @@ export class ProjectedTerminal {
 		}
 		this.#continueSelectionAutoscrollGesture();
 		this.#scheduleRender();
+		this.#continueHistoryReturn();
 		this.#dispatchPendingHistoryIntent();
 		return 'committed';
+	}
+
+	/**
+	 * Rows printed since the frame that placed a return moved the tail it was counted from, so its
+	 * first rows can start past the row. The Host then holds them, and the distance left is exact.
+	 */
+	#continueHistoryReturn(): void {
+		const returning = this.#historyReturn;
+		if (returning === undefined) return;
+		if (returning.corrected || returning.row === this.#historyStartRow) {
+			this.#historyReturn = undefined;
+			return;
+		}
+		returning.corrected = true;
+		this.#scrollHistoryLines(Number(returning.row - this.#historyStartRow));
 	}
 
 	#applyTailPresentationRows(
@@ -3779,8 +3861,9 @@ export class ProjectedTerminal {
 		const callback = (): void => {
 			this.#frameHandle = undefined;
 			const renderForceAll = this.#scheduledRenderForceAll;
+			// The rows a return waits for schedule their own frame, as the bottom does without them.
+			if (this.#isDisposed() || this.#historyReturn !== undefined) return;
 			this.#scheduledRenderForceAll = false;
-			if (this.#isDisposed()) return;
 			const renderer = this.#renderer;
 			if (renderer === undefined) return;
 			try {
@@ -4555,6 +4638,7 @@ export class ProjectedTerminal {
 		const flight = this.#rowFlights.get('viewport');
 		if (flight !== undefined) this.#retireRowFlight(flight);
 		this.#historyViewportGeometry = undefined;
+		this.#historyReturn = undefined;
 		if (pendingIntentPolicy === 'discard') this.#pendingHistoryDelta = 0;
 		this.#pendingHistoryTransition = undefined;
 		if (pendingIntentPolicy === 'discard') {

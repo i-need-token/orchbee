@@ -94,6 +94,8 @@ export interface ProjectedTerminalMetadata {
 	};
 	readonly generation: bigint;
 	readonly interaction: TerminalInteraction;
+	/** Which oldest retained row row numbers count from; null in a row window and where none is told. */
+	readonly outputEpoch: bigint | null;
 	/** The program takes a person's clipboard paste as a kitty paste event it reads. */
 	readonly pasteEvents: boolean;
 	readonly progress: TerminalProgress;
@@ -626,6 +628,7 @@ function metadataFromFrame(frame: DecodedTerminalFrame): ProjectedTerminalMetada
 		defaultColors: frame.defaultColors,
 		generation: frame.generation,
 		interaction: frame.interaction,
+		outputEpoch: frame.outputEpoch,
 		pasteEvents: frame.pasteEvents,
 		progress: frame.progress,
 		revision: frame.revision,
@@ -650,6 +653,7 @@ function metadataFromProjectionBuffer(
 		defaultColors: frame.defaultColors,
 		generation: frame.generation,
 		interaction: frame.interaction,
+		outputEpoch: null,
 		pasteEvents: false,
 		progress: { state: 'remove', value: null },
 		revision: frame.revision,
@@ -908,6 +912,7 @@ function metadataExtensionBytes(metadata: ProjectedTerminalMetadata): number {
 	return (
 		(metadata.progress.state === 'remove' && metadata.progress.value === null ? 0 : 8 + 2) +
 		(metadata.commandCompletion === null ? 0 : 8 + 25) +
+		(metadata.outputEpoch === null ? 0 : 8 + 10) +
 		(metadata.pasteEvents ? 8 : 0)
 	);
 }

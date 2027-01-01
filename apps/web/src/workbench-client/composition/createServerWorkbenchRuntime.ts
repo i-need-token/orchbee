@@ -2,6 +2,7 @@ import { ActionRuntime } from '@orchbee/actions';
 import { createOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import {
 	DEFAULT_TERMINAL_INTERACTION_CONFIGURATION_SOURCE,
+	type ProjectedTerminalHistoryPosition,
 	type ProjectedTerminalPresentationSnapshot,
 	type TerminalInteractionConfigurationSource,
 } from '@orchbee/terminal';
@@ -497,6 +498,14 @@ export function createServerWorkbenchRuntime({
 			}
 		}
 	};
+	const historyPositions = new Map<TerminalPresentationId, ProjectedTerminalHistoryPosition>();
+	const forgetHistoryPositions = (snapshot: WorkbenchSnapshot): void => {
+		if (historyPositions.size === 0) return;
+		const terminals = listServerTerminalBindings(snapshot);
+		for (const presentationId of historyPositions.keys()) {
+			if (!terminals.has(presentationId)) historyPositions.delete(presentationId);
+		}
+	};
 	const terminalEnds = new ServerTerminalEndObserver(
 		() => session.snapshot,
 		() => adoptPublication(session.snapshot),
@@ -522,6 +531,7 @@ export function createServerWorkbenchRuntime({
 			return;
 		}
 		followTerminalTitles(snapshot);
+		forgetHistoryPositions(snapshot);
 	};
 	const stopPublication = session.subscribe(adoptPublication);
 	// Registered after the publication's own adoption, so each view it reports holds that publication.
@@ -799,6 +809,7 @@ export function createServerWorkbenchRuntime({
 		agentObservationSource,
 		applicationLocaleSource,
 		documentElement,
+		historyPositions,
 		inputConfigurationSource: terminalInputConfigurationSource,
 		interactionConfigurationSource: terminalInteractionConfigurationSource,
 		observeTerminalMetadata: (presentationId, metadata) => {
@@ -934,6 +945,7 @@ export function createServerWorkbenchRuntime({
 			disposed = true;
 			metadataCursors.clear();
 			titleCursors.clear();
+			historyPositions.clear();
 			presentationSnapshots.clear();
 			runApplicationCleanup(
 				[

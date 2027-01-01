@@ -130,6 +130,7 @@ export const TerminalRowFlag = {
 /** The live-frame extensions this codec decodes; every other kind passes through undecoded. */
 const TerminalFrameExtensionKind = {
 	commandCompletion: 4,
+	commandObservation: 5,
 	kittyGraphics: 2,
 	pasteEvents: 8,
 	progress: 3,
@@ -448,6 +449,8 @@ export const TerminalFrameSchema = z
 		if (!commandCompletion.ok) addIssue(context, ['extensions'], commandCompletion.detail);
 		const pasteEvents = pasteEventsFromExtensions(frame.extensions);
 		if (!pasteEvents.ok) addIssue(context, ['extensions'], pasteEvents.detail);
+		const outputEpoch = outputEpochFromExtensions(frame.extensions);
+		if (!outputEpoch.ok) addIssue(context, ['extensions'], outputEpoch.detail);
 	});
 
 export type TerminalColor = z.infer<typeof TerminalColorSchema>;
@@ -511,6 +514,11 @@ export interface DecodedTerminalFrame {
 	readonly ignoredOptionalFlags: number;
 	readonly interaction: TerminalInteraction;
 	readonly kind: TerminalFrameKind;
+	/**
+	 * Which oldest retained row the numbers of rows count from: while it and `generation` stay, a
+	 * number names the same row. Null where the Host tells none.
+	 */
+	readonly outputEpoch: bigint | null;
 	/**
 	 * The program turned on kitty paste events (mode 5522): a person's clipboard paste reaches it as
 	 * an offer it reads, not as typed text.
@@ -1565,6 +1573,34 @@ function pasteEventsFromExtensions(
 	return protocolSuccess(true);
 }
 
+/** The extension also carries the shell's last command, which no consumer of this codec reads. */
+function outputEpochFromExtensions(
+	extensions: readonly TerminalFrameExtension[],
+): ProtocolResult<bigint | null> {
+	const matches = extensions.filter(
+		(extension) => extension.kind === TerminalFrameExtensionKind.commandObservation,
+	);
+	if (matches.length === 0) return protocolSuccess(null);
+	const data = matches[0]?.data;
+	const invalid = protocolFailure(
+		ProtocolErrorCode.invalidField,
+		'Terminal command observation extension is invalid',
+	);
+	if (matches.length !== 1 || data === undefined || data.byteLength < 10) return invalid;
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	const outputEpoch = view.getBigUint64(0, true);
+	const phase = view.getUint8(9);
+	if (
+		outputEpoch === 0n ||
+		view.getUint8(8) > 1 ||
+		phase > 2 ||
+		data.byteLength !== (phase === 0 ? 10 : 66)
+	) {
+		return invalid;
+	}
+	return protocolSuccess(outputEpoch);
+}
+
 function commandCompletionFromExtensions(
 	extensions: readonly TerminalFrameExtension[],
 ): ProtocolResult<TerminalCommandCompletion | null> {
@@ -1638,6 +1674,8 @@ export function decodeTerminalFrame(bytes: Uint8Array): ProtocolResult<DecodedTe
 	if (!commandCompletion.ok) return commandCompletion;
 	const pasteEvents = pasteEventsFromExtensions(extensions.value);
 	if (!pasteEvents.ok) return pasteEvents;
+	const outputEpoch = outputEpochFromExtensions(extensions.value);
+	if (!outputEpoch.ok) return outputEpoch;
 	if (reader.failure) return reader.failure;
 	if (reader.offset !== bytes.byteLength) {
 		return protocolFailure(ProtocolErrorCode.lengthMismatch, 'Terminal frame has trailing bytes');
@@ -1683,6 +1721,7 @@ export function decodeTerminalFrame(bytes: Uint8Array): ProtocolResult<DecodedTe
 		ignoredOptionalFlags: header.value.ignoredOptionalFlags,
 		interaction: header.value.interaction,
 		kind: header.value.kind,
+		outputEpoch: outputEpoch.value,
 		pasteEvents: pasteEvents.value,
 		progress: progress.value,
 		revision: header.value.revision,

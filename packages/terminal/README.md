@@ -502,6 +502,26 @@ before any queued history intent can run.
 Clear, screen replacement, eviction, or any other invalid anchor resumes bottom projection while a
 fresh snapshot replaces the last readable history window.
 
+### Returning to a history position
+
+An attachment always starts at the bottom, and the pin its history view was read from ends with it. A
+person who comes back to a terminal, as after a Tab switch, still expects the rows they were reading.
+`captureHistoryPosition()` therefore names the first row in sight while history is read, and
+`returnToHistoryPosition(position)` shows history from that row in a later attachment of the same
+terminal. The application keeps the position in between; it is client state that no Host sees.
+
+A row number names the same row only while the Host epoch, the terminal, the generation and the output
+epoch of the [command observation](../../schemas/terminal/references/protocol.md#correlated-command-observation-extension)
+all stay. Output printed meanwhile keeps every number, so the rows stay in place and the bottom moves
+away. A resize, a clear, a change of screen, or a full history that dropped its oldest rows moves
+them; the terminal then keeps following the bottom, and no nearby row is guessed.
+
+The rows are read back from the tail, which moves while the program prints, so an answer that starts
+past the row is followed by one read from the pin the Host then holds. Until the exact rows are there,
+or the return gives way to the bottom, nothing is painted: the surface keeps the presentation snapshot
+it opened with, and the bottom never flashes. A return waits for the first committed frame and, where
+the surface presents themes, for its first theme commit, which needs a view that follows the bottom.
+
 ### Retained-history resize model
 
 The resize owner may propose a newly measured grid while retained history is visible, but that
