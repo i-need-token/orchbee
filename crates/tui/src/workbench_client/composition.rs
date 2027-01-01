@@ -94,11 +94,10 @@ pub struct WorkbenchClient<H: ClientHost> {
     window_title: Option<window_title::Subscription>,
     terminal_titles:
         Option<presentation_rows::Subscription<orchbee_workbench_protocol::PresentationTitleRow>>,
-    agent_confirmations: Option<
-        presentation_rows::Subscription<orchbee_workbench_protocol::PresentationConfirmationRow>,
-    >,
-    /// When the Session's handshake answer is next asked whether it serves confirmation rows.
-    agent_confirmations_check: Option<Instant>,
+    agent_confirmations:
+        presentation_rows::Served<orchbee_workbench_protocol::PresentationConfirmationRow>,
+    quota_resumes:
+        presentation_rows::Served<orchbee_workbench_protocol::PresentationQuotaResumeRow>,
     client_control: Option<ui::control_steps::ClientControl>,
     backend: ClientBackend,
     /// The mailbox's worker side, until retirement takes its evidence.
@@ -129,8 +128,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
             notifications: None,
             window_title: None,
             terminal_titles: None,
-            agent_confirmations: None,
-            agent_confirmations_check: None,
+            agent_confirmations: presentation_rows::Served::confirmations(),
+            quota_resumes: presentation_rows::Served::quota_resumes(),
             client_control,
             backend: ClientBackend::Native(Box::new(ui)),
             connection,
@@ -249,9 +248,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
         if let Some(mut titles) = self.terminal_titles.take() {
             titles.close();
         }
-        if let Some(mut confirmations) = self.agent_confirmations.take() {
-            confirmations.close();
-        }
+        self.agent_confirmations.close();
+        self.quota_resumes.close();
         focus
     }
     /// Shows this Client again with the host `focus` the shell saw, and restarts its control
@@ -632,44 +630,22 @@ impl<H: ClientHost> WorkbenchClient<H> {
                 if let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)
                 {
-                    let now = native.configuration_clock().now();
-                    let follows_another = self
-                        .agent_confirmations
-                        .as_ref()
-                        .is_some_and(|confirmations| confirmations.follows_another(&session));
-                    if follows_another {
-                        self.agent_confirmations = None;
-                        self.agent_confirmations_check = None;
+                    let clock = native.configuration_clock();
+                    if self.agent_confirmations.follow(port, &clock, &session) {
                         native.forget_agent_confirmations();
                     }
-                    // Only a Session whose handshake answer lists the capability is asked: an
-                    // older one would refuse the read. The answer is asked again after a while,
-                    // since a reconnect replaces it.
-                    if self.agent_confirmations.is_none()
-                        && self.agent_confirmations_check.is_none_or(|at| now >= at)
-                    {
-                        self.agent_confirmations_check =
-                            Some(now + std::time::Duration::from_secs(5));
-                        if port.session_capabilities().is_some_and(|answer| {
-                            answer.contains(orchbee_connection_handshake::AGENT_CONFIRMATION)
-                        }) {
-                            self.agent_confirmations =
-                                Some(presentation_rows::Subscription::spawn(
-                                    presentation_rows::CONFIRMATIONS,
-                                    port.clone(),
-                                    native.configuration_clock(),
-                                    session,
-                                ));
-                        }
+                    if self.quota_resumes.follow(port, &clock, &session) {
+                        native.forget_quota_resumes();
                     }
                 }
-                if let Some(confirmations) = &mut self.agent_confirmations {
-                    if served_again {
-                        confirmations.reopen_now();
-                    }
-                    let rows = confirmations.poll(native.title_presentations());
-                    configuration_changed |= native.receive_agent_confirmations(rows);
-                }
+                let rows = self
+                    .agent_confirmations
+                    .poll(native.title_presentations(), served_again);
+                configuration_changed |= native.receive_agent_confirmations(rows);
+                let rows = self
+                    .quota_resumes
+                    .poll(native.title_presentations(), served_again);
+                configuration_changed |= native.receive_quota_resumes(rows);
                 let accepting = Self::accepting_explicit(native, view);
                 if let Some(listener) = &self.notifications
                     && let Some(message) = listener.poll(accepting)
@@ -1469,9 +1445,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
         if let Some(titles) = &mut self.terminal_titles {
             titles.close();
         }
-        if let Some(confirmations) = &mut self.agent_confirmations {
-            confirmations.close();
-        }
+        self.agent_confirmations.stop();
+        self.quota_resumes.stop();
         if let Some(listener) = &mut self.notifications {
             listener.close();
         }

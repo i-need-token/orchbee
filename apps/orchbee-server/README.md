@@ -76,8 +76,8 @@ moves to, `attempts`, the attempts so far that ended without the move, and for a
 `reason`; it is `warning` for `not-started` and for an end other than `restarted`.
 
 [Quota resume](docs/agent-screen-model.md#quota-resume) writes `agent-quota-resume` when it first
-reads a Codex usage-limit notice, when that notice's delivery ends, and once when a notice on the
-screen could not be used for a minute. A notice records `outcome`
+reads a Codex usage-limit notice, when that notice's delivery ends, when a person has it otherwise,
+and once when a notice on the screen could not be used for a minute. A notice records `outcome`
 `armed`, with `waitSeconds` until its deadline, or `unarmed`, with `reason` `no-origin` when no
 observed turn, clear composer or launch came before it, as for a notice already shown when the
 Session started, or `no-deadline` when its time names no instant ahead within reach. An end records
@@ -93,8 +93,9 @@ in the composer and its Enter did not follow. A notice that
 could not be used records `outcome` `unread`, with `reason` `composer` when no composer would send
 the conversation's next message, `footer` when something else is drawn under the composer, `time`
 when the notice names no readable time, or `time-zone` when that of the terminal's machine is not
-known. `armed`, `unarmed` and `queued` are `info`, the rest
-`warning`. A record names no terminal or Agent.
+known. A person's word records `outcome` `chosen`, with `choice` `resume`, `decline` or `hide`.
+`armed`, `unarmed`, `chosen` and `queued` are `info`, the rest `warning`. A record names no terminal
+or Agent.
 
 `listener-fault`, `candidate-dropped`, `worker-request-failed`, `worker-reply-dropped`,
 `client-stream-failed` and `panicked` are written at most once a minute per site, and `suppressed`

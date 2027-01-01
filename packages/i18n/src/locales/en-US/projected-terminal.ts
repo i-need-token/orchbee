@@ -21,6 +21,8 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': 'Scroll to top',
 	'terminal.projected.action.selectAll': 'Select all',
 	'terminal.projected.action.takeControl': 'Type here',
+	'terminal.projected.action.quotaResumeDecline': "Don't resume after quota reset",
+	'terminal.projected.action.quotaResumeRequest': 'Resume after quota reset',
 	'terminal.projected.unavailable.disconnected': 'Terminal disconnected',
 	'terminal.projected.unavailable.noSelection': 'Select text first',
 	'terminal.projected.accessibility.deleted': 'Deleted: {text}',
@@ -83,6 +85,20 @@ export const enUSProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'Send your typing to this terminal. Until then only the part around the cursor is shown; scroll up to read the rest.',
 	'terminal.projected.control.viewOnlyReason': 'Send your typing to this terminal.',
+	'terminal.projected.quotaResume.accept': 'Resume',
+	'terminal.projected.quotaResume.decline': "Don't resume",
+	'terminal.projected.quotaResume.dismiss': 'Dismiss',
+	'terminal.projected.quotaResume.due':
+		'Resuming now · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}',
+	'terminal.projected.quotaResume.failed': "Couldn't resume",
+	'terminal.projected.quotaResume.held':
+		"Resumes when you're done · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}",
+	'terminal.projected.quotaResume.inUse': 'Not resumed: the terminal was in use',
+	'terminal.projected.quotaResume.notChanged': "Couldn't apply the change.",
+	'terminal.projected.quotaResume.now': 'Resume now',
+	'terminal.projected.quotaResume.offered': 'Resume at {time}?',
+	'terminal.projected.quotaResume.waiting':
+		'Resumes at {time} · {sends, select, prompt {sends: {prompt}} other {sends what is in the input box}}',
 	'terminal.projected.failure.control': 'Not sure it finished. Check, then try again.',
 	'terminal.projected.failure.input': "Couldn't send the input.",
 	'terminal.projected.failure.request': "Couldn't finish the terminal action.",

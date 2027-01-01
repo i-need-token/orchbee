@@ -1,7 +1,8 @@
-import { webPageMessages, workbenchMessages } from '@orchbee/i18n';
+import { projectedTerminalMessages, webPageMessages, workbenchMessages } from '@orchbee/i18n';
 
 import { PANEL_ACTION_IDS } from '../components/workbench-panel-workspace/actions/panel-action-contracts';
 import type { WorkbenchAuthorityNotice } from '../model/workbench-authority-notice';
+import { TERMINAL_ACTION_IDS } from './terminal-action-contracts';
 import { WORKBENCH_ACTION_IDS } from './workbench-action-ids';
 
 type WorkbenchNoticeDescriptor = WorkbenchAuthorityNotice['descriptor'];
@@ -54,6 +55,8 @@ const WORKBENCH_ACTION_NOT_APPLIED: Readonly<Partial<Record<string, WorkbenchNot
 	[PANEL_ACTION_IDS.move]: workbenchMessages.panelsMoveNotApplied,
 	[PANEL_ACTION_IDS.resize]: workbenchMessages.panelResizeFailed,
 	[PANEL_ACTION_IDS.split]: workbenchMessages.panelsSplitNotApplied,
+	[TERMINAL_ACTION_IDS.quotaResumeDecline]: projectedTerminalMessages.quotaResumeNotChanged,
+	[TERMINAL_ACTION_IDS.quotaResumeRequest]: projectedTerminalMessages.quotaResumeNotChanged,
 };
 
 /** The TUI's sentence for this Action, or undefined when the TUI names none for it. */

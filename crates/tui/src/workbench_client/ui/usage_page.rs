@@ -8,7 +8,7 @@ mod menu;
 
 use super::page_commands::WorkspacePage;
 use super::{WorkbenchClientUi, WorkbenchClientView};
-use crate::usage_page::count::{Member, TimeOfDay};
+use crate::usage_page::count::{Member, TimeOfDay, minute_on_clock};
 use crate::usage_page::{Drawn, Page, View};
 use crate::workbench_client::lane_origin::LaneOrigin;
 use crate::workbench_client::usage::{Kept, Now, Usage};
@@ -153,6 +153,11 @@ impl WorkbenchClientUi {
     /// Takes how this computer tells the time of day.
     pub(in crate::workbench_client) fn observe_local_clock(&mut self, local: TimeOfDay) {
         self.usage.local = local;
+    }
+
+    /// The minute of `instant`, in Unix milliseconds, on the person's clock.
+    pub(super) fn minute_here(&self, instant: u64) -> i64 {
+        minute_on_clock(&self.usage.local, instant)
     }
 
     /// Takes whether the limits of Agents' plans show, and has the painted pages counted anew when

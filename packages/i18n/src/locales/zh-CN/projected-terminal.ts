@@ -23,6 +23,8 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.action.scrollToTop': '滚动到顶部',
 	'terminal.projected.action.selectAll': '全选',
 	'terminal.projected.action.takeControl': '在这里输入',
+	'terminal.projected.action.quotaResumeDecline': '额度恢复后不继续',
+	'terminal.projected.action.quotaResumeRequest': '额度恢复后继续',
 	'terminal.projected.unavailable.disconnected': '终端已断开',
 	'terminal.projected.unavailable.noSelection': '请先选中文本',
 	'terminal.projected.accessibility.deleted': '已删除：{text}',
@@ -84,6 +86,20 @@ export const zhCNProjectedTerminalMessages = {
 	'terminal.projected.control.viewOnlyCroppedReason':
 		'把键盘输入发到这个终端。在此之前只显示光标附近的一部分；向上滚动可查看其余内容。',
 	'terminal.projected.control.viewOnlyReason': '把键盘输入发到这个终端。',
+	'terminal.projected.quotaResume.accept': '到时继续',
+	'terminal.projected.quotaResume.decline': '不继续',
+	'terminal.projected.quotaResume.dismiss': '关闭提示',
+	'terminal.projected.quotaResume.due':
+		'马上继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
+	'terminal.projected.quotaResume.failed': '没能继续',
+	'terminal.projected.quotaResume.held':
+		'等你用完就继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
+	'terminal.projected.quotaResume.inUse': '没有继续：终端当时有人在用',
+	'terminal.projected.quotaResume.notChanged': '没能应用更改。',
+	'terminal.projected.quotaResume.now': '现在继续',
+	'terminal.projected.quotaResume.offered': '{time} 自动继续？',
+	'terminal.projected.quotaResume.waiting':
+		'{time} 自动继续 · {sends, select, prompt {会发送：{prompt}} other {会发送输入框里的内容}}',
 	'terminal.projected.failure.control': '不确定是否完成，请先看一下再重试。',
 	'terminal.projected.failure.input': '没能发送输入。',
 	'terminal.projected.failure.request': '没能完成终端操作。',

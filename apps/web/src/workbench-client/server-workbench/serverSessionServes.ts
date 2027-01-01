@@ -21,6 +21,7 @@ type ServerSessionAction =
 	| 'follow-agent-conversations'
 	| 'follow-agent-conversations-on-machines'
 	| 'follow-available-updates'
+	| 'follow-quota-resumes'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'hold-agent-drafts'
@@ -78,6 +79,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Only the CLI tells the Session which Agent started which, and asks for the last answer of one
 	// and for messages that came during a wait.
 	['agent-orchestration', []],
+	// A terminal whose Agent stopped at its usage limit says whether it goes on by itself, and lets a
+	// person change that, only where it is listed; elsewhere it says nothing about it.
+	['agent-quota-resume', ['follow-quota-resumes']],
 	// A conversation shows the person's own status line, and what a screen it cannot read shows, only
 	// where it is listed; elsewhere the Session sends no rows, and it shows neither.
 	['agent-screen-rows', []],

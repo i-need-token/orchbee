@@ -371,7 +371,7 @@ impl WorkbenchClientUi {
 
     fn note_confirmation_not_changed(&mut self, now: Instant) {
         self.command_notice.set(Some((
-            WorkbenchClientNotice::ConfirmationNotChanged,
+            WorkbenchClientNotice::ChoiceNotApplied,
             now + NOTICE,
         )));
     }

@@ -274,7 +274,8 @@ Stream rows never change the current CWD, notifications, or Agent state.
 `ServerPresentationRowSource`, and is composed only where the Session's handshake answer lists
 `agent-confirmation`. It publishes how the Server answers each Agent's routine confirmations and
 sends the two requests that change it, each naming the terminal the row was read for. A choice
-shows only as the Server's answer or its next row reports it.
+shows only as the Server's answer or its next row reports it. `ServerQuotaResumes` does the same
+for the `quota-resumes` rows, where the handshake answer lists `agent-quota-resume`.
 
 Suspicious paste text opens one localized review dialog owned by the shared projected-terminal
 surface. It presents a bounded, control-visible preview of the retained original text and identifies

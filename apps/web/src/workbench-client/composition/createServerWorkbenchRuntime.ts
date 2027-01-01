@@ -83,6 +83,7 @@ import {
 	ServerTerminalLastLines,
 	ServerTerminalProjectionClient,
 	ServerProcesses,
+	ServerQuotaResumes,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
 	ServerUsage,
@@ -294,6 +295,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentConfirmations?: boolean | undefined;
 	/**
+	 * Whether the Session tells what becomes of Agents at their usage limits, as its handshake answer
+	 * lists `agent-quota-resume`.
+	 */
+	readonly quotaResumes?: boolean | undefined;
+	/**
 	 * Follows Agents' records where the Session's Server reads the conversations of its Agents, as
 	 * its handshake answer lists `agent-conversation-record`, on other `machines` too where it lists
 	 * `agent-conversation-machines`. Without it, no Panel offers a conversation.
@@ -381,6 +387,7 @@ export function createServerWorkbenchRuntime({
 	navigationIcons = false,
 	showsUsage = false,
 	agentConfirmations = false,
+	quotaResumes = false,
 	agentConversations,
 	agentInterfaces = false,
 	agentOffers = NO_AGENT_OFFERS,
@@ -569,6 +576,7 @@ export function createServerWorkbenchRuntime({
 	const confirmations = agentConfirmations
 		? new ServerAgentConfirmations(connection, session)
 		: undefined;
+	const quotaResumeRows = quotaResumes ? new ServerQuotaResumes(connection, session) : undefined;
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
@@ -767,6 +775,7 @@ export function createServerWorkbenchRuntime({
 		conversations?.reopenClosed();
 		interfaces?.reopenClosed();
 		processes?.reopenClosed();
+		quotaResumeRows?.reopenClosed();
 		titleSource.reopenClosed();
 	});
 	const windowTitle =
@@ -860,6 +869,7 @@ export function createServerWorkbenchRuntime({
 		projectionClient,
 		quitAll,
 		...(sessionSwitch === undefined ? {} : { sessionSwitch }),
+		quotaResumes: quotaResumeRows,
 		readTerminalPasteRoute: (presentationId) => {
 			// Only a terminal on this computer opens its paths and reads its clipboard; one on another
 			// machine gets copies of the files there where its Session stores them. The system another
@@ -974,6 +984,7 @@ export function createServerWorkbenchRuntime({
 					() => stopTerminalRuntimeObservation?.(),
 					() => terminalRuntimeSource?.dispose(),
 					() => processes?.dispose(),
+					() => quotaResumeRows?.dispose(),
 					() => navigationIconChoices?.dispose(),
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),

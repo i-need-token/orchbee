@@ -9,6 +9,7 @@ import { ProjectedTerminalLaunchFailure } from './components/projected-terminal-
 import { ProjectedTerminalMobileInputBar } from './components/projected-terminal-mobile-input-bar/ProjectedTerminalMobileInputBar';
 import { ProjectedTerminalPasteReviewDialog } from './components/projected-terminal-paste-review-dialog/ProjectedTerminalPasteReviewDialog';
 import { ProjectedTerminalPersistentStatus } from './components/projected-terminal-persistent-status/ProjectedTerminalPersistentStatus';
+import { ProjectedTerminalQuotaResumeLine } from './components/projected-terminal-quota-resume-line/ProjectedTerminalQuotaResumeLine';
 import { useProjectedTerminalSurface } from './hooks/useProjectedTerminalSurface';
 
 /**
@@ -73,27 +74,32 @@ function ProjectedTerminalSurfaceContent({
 						rootRef={view.launchFailureRoot}
 					/>
 				)}
-				{view.terminalOutcome === null ? null : (
-					<ProjectedTerminalPersistentStatus
-						state={{
-							kind: 'ended',
-							onClose: view.closeTerminal,
-							onCreateChildTerminal: view.createChildTerminal,
-							onCreateTab: view.createTab,
-							outcome: view.terminalOutcome,
-						}}
-					/>
-				)}
-				{terminalShown && view.controlPresentation !== 'none' ? (
-					<ProjectedTerminalPersistentStatus
-						state={{
-							cropped: view.liveCropped,
-							kind: 'view-only',
-							onTakeControl: view.takeControl,
-							taking: view.controlPresentation === 'taking-control',
-						}}
-					/>
-				) : null}
+				<div className={styles['notices']}>
+					{terminalShown && view.connectionStatus === null ? (
+						<ProjectedTerminalQuotaResumeLine host={props} />
+					) : null}
+					{view.terminalOutcome === null ? null : (
+						<ProjectedTerminalPersistentStatus
+							state={{
+								kind: 'ended',
+								onClose: view.closeTerminal,
+								onCreateChildTerminal: view.createChildTerminal,
+								onCreateTab: view.createTab,
+								outcome: view.terminalOutcome,
+							}}
+						/>
+					)}
+					{terminalShown && view.controlPresentation !== 'none' ? (
+						<ProjectedTerminalPersistentStatus
+							state={{
+								cropped: view.liveCropped,
+								kind: 'view-only',
+								onTakeControl: view.takeControl,
+								taking: view.controlPresentation === 'taking-control',
+							}}
+						/>
+					) : null}
+				</div>
 				{mobileInputBar ? (
 					<ProjectedTerminalMobileInputBar
 						onKey={view.sendMobileKey}

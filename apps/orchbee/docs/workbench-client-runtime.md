@@ -1363,6 +1363,16 @@ What the rows say to the person:
 The [action menu contract](native-action-menus.md) owns the menus that answer, and the
 [Server reference](../../orchbee-server/docs/agent-confirmation.md) owns what is pressed and when.
 
+## Quota resume rows
+
+`ui/quota_resumes.rs` keeps the Server's `quota-resumes` rows the same way, behind the capability
+`agent-quota-resume`, and the [status line](../../../docs/tui/overlays-and-status.md#notices) says
+what the focused terminal's row does. A person's word is one `quota-resume-choose` with that row's
+terminal and time. A press within 500 ms of one that was sent is the second of a double click and is
+dropped, since the line's action has turned into its opposite by then. The
+[Server reference](../../orchbee-server/docs/agent-screen-model.md#quota-resume) owns what is typed
+and when.
+
 ## Native grouped and pinned Tab projection
 
 The selected-context projection retains every canonical group record, including unused groups,

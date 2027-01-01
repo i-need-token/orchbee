@@ -101,23 +101,9 @@ impl From<Rows> for Range<usize> {
 impl RetryTime {
     /// Codex prints the time to the minute as the clock `there`, on its own machine, will show it.
     /// Wait through that minute so the time it rounded down has passed. A time without a date means
-    /// today on that clock, so the evidence has to come from the same day there.
-    pub(super) fn deadline(self, there: LocalTime, now: u64, observed_before: u64) -> Option<u64> {
-        let (year, month, day) = match self.date {
-            Some(date) => date,
-            None => {
-                let date = |unix_milliseconds| {
-                    let clock = there.clock_at(unix_milliseconds)?;
-                    Some((clock.year, clock.month, clock.day))
-                };
-                let today = date(there.now)?;
-                let elapsed = now.saturating_sub(observed_before);
-                if date(there.now.checked_sub(elapsed)?)? != today {
-                    return None;
-                }
-                today
-            }
-        };
+    /// today on that clock.
+    pub(super) fn deadline(self, there: LocalTime, now: u64) -> Option<u64> {
+        let (year, month, day) = self.date.or_else(|| date(there, there.now))?;
         let minute = there.unix_milliseconds_at(LocalClock {
             year,
             month,
@@ -128,6 +114,21 @@ impl RetryTime {
         let deadline = minute.checked_add(MINUTE_MS)?;
         (deadline > now && deadline - now <= MAX_WAIT_MS).then_some(deadline)
     }
+
+    /// Whether it is certain which day is meant: one without a date needs evidence of the notice's
+    /// age from the same day there.
+    pub(super) fn dated(self, there: LocalTime, now: u64, observed_before: u64) -> bool {
+        let then = there.now.checked_sub(now.saturating_sub(observed_before));
+        self.date.is_some()
+            || then.is_some_and(|then| {
+                date(there, then).is_some_and(|then| Some(then) == date(there, there.now))
+            })
+    }
+}
+
+fn date(there: LocalTime, unix_milliseconds: u64) -> Option<(u16, u16, u16)> {
+    let clock = there.clock_at(unix_milliseconds)?;
+    Some((clock.year, clock.month, clock.day))
 }
 
 pub(super) fn composer(frame: &TerminalTextFrame) -> Option<Composer> {

@@ -157,6 +157,9 @@ impl InteractionTarget {
                 super::GlobalChromeAction::Update => HitTarget::UpdateButton,
                 super::GlobalChromeAction::OpenHintPage(hint) => HitTarget::HintPageButton(*hint),
                 super::GlobalChromeAction::CloseHint => HitTarget::HintCloseButton,
+                super::GlobalChromeAction::QuotaResume(choice) => {
+                    HitTarget::QuotaResumeButton(*choice)
+                }
                 super::GlobalChromeAction::SidebarRowEnd(part) => {
                     HitTarget::SidebarRowEndButton(*part)
                 }

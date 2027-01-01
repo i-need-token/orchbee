@@ -316,7 +316,6 @@ fn static_codex_reads_its_screen_from_a_frame_no_older_than_process_before() {
                     &target,
                     &stop,
                     &crate::agent_screen::ScreenDetector::bundled().unwrap(),
-                    None,
                     &mut Default::default(),
                 )
                 .is_none(),
@@ -701,7 +700,6 @@ fn discovered_target_cannot_attach_a_new_worker_generation_or_run_after_cancel()
                 &target,
                 &stop,
                 &crate::agent_screen::ScreenDetector::bundled().unwrap(),
-                None,
                 &mut Default::default(),
             )
             .is_none()
@@ -716,7 +714,6 @@ fn discovered_target_cannot_attach_a_new_worker_generation_or_run_after_cancel()
                 &target,
                 &stop,
                 &crate::agent_screen::ScreenDetector::bundled().unwrap(),
-                None,
                 &mut Default::default(),
             )
             .is_none()

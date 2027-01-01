@@ -209,7 +209,7 @@ pub(crate) enum WorkbenchClientNotice {
     /// Orchbee stopped answering for one Agent run because a confirmation kept coming back.
     ConfirmationStopped,
     /// A choice about answering confirmations did not reach the Server or was refused.
-    ConfirmationNotChanged,
+    ChoiceNotApplied,
     LinkNoLink,
     LinkBusy,
     LinkFailed,

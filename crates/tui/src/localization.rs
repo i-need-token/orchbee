@@ -91,6 +91,8 @@ pub(crate) use location_labels::{LocationLabelStatus, LocationLabelTarget};
 mod panel_close;
 mod prefix;
 pub(crate) use prefix::PrefixDesc;
+mod quota_resume;
+pub(crate) use quota_resume::QuotaResumeLine;
 mod search;
 pub use search::SearchFilter;
 pub(crate) use search::{SearchKind, SearchVerb};

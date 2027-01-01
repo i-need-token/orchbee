@@ -233,6 +233,7 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Observe { .. }
             | PanelAgentAction::Read { .. }
             | PanelAgentAction::Confirmations { .. }
+            | PanelAgentAction::QuotaResumes { .. }
             | PanelAgentAction::Conversation { .. }
             | PanelAgentAction::Interface { .. }
             | PanelAgentAction::LastAnswer { .. }
@@ -242,6 +243,7 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
+            | PanelAgentAction::QuotaResumeChoose { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
             | PanelAgentAction::StartedBy { .. }
             | PanelAgentAction::TypedStart { .. }

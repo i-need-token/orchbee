@@ -21,6 +21,8 @@ export const PROJECTED_TERMINAL_ACTION_IDS = {
 	paste: TERMINAL_ACTION_IDS.paste,
 	promptNext: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.promptNext,
 	promptPrevious: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.promptPrevious,
+	quotaResumeDecline: TERMINAL_ACTION_IDS.quotaResumeDecline,
+	quotaResumeRequest: TERMINAL_ACTION_IDS.quotaResumeRequest,
 	reset: TERMINAL_ACTION_IDS.reset,
 	scrollLineDown: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.scrollLineDown,
 	scrollLineUp: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.scrollLineUp,

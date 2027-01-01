@@ -924,6 +924,15 @@ impl MenuAction {
             Self::AgentConfirmation(answer) => {
                 declared(confirmation_answer(*answer), operation::CONFIRMATIONS)
             }
+            // They share the window's identities: the same two requests.
+            Self::QuotaResume { resume: true } => declared(
+                words("Resume after quota reset", "额度恢复后继续"),
+                built_in("terminal.quota-resume.request", C::Agent, AGENT),
+            ),
+            Self::QuotaResume { resume: false } => declared(
+                words("Don't resume after quota reset", "额度恢复后不继续"),
+                built_in("terminal.quota-resume.decline", C::Agent, AGENT),
+            ),
             Self::ReleasePointer => declared(
                 words("Release mouse", "释放鼠标"),
                 built_in("orchbee.native.pointer-capture.toggle", C::Input, MOUSE),

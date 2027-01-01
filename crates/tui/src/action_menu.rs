@@ -363,6 +363,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::PreviousAgent,
     MenuAction::OpenNotificationTarget,
     MenuAction::AgentConfirmations,
+    MenuAction::QuotaResume { resume: true },
+    MenuAction::QuotaResume { resume: false },
     MenuAction::ReleasePointer,
 ];
 /// Keys the global menu lists after every runnable row and shows only to a search: each works

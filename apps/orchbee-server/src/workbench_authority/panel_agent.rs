@@ -397,6 +397,8 @@ impl WorkbenchAuthority {
             | Action::Confirmations { .. }
             | Action::ConfirmationChoose { .. }
             | Action::ConfirmationDecline { .. }
+            | Action::QuotaResumes { .. }
+            | Action::QuotaResumeChoose { .. }
             | Action::Conversation { .. }
             | Action::InterfaceAct { .. }
             | Action::Interface { .. }
@@ -531,6 +533,8 @@ impl WorkbenchAuthority {
                     | Action::Confirmations { .. }
                     | Action::ConfirmationChoose { .. }
                     | Action::ConfirmationDecline { .. }
+                    | Action::QuotaResumes { .. }
+                    | Action::QuotaResumeChoose { .. }
                     | Action::CompletionAcknowledge { .. }
                     | Action::Conversation { .. }
                     | Action::InterfaceAct { .. }

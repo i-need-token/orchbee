@@ -33,6 +33,7 @@ export { ServerAgentConversations } from './ServerAgentConversations';
 export type { ServerAgentConversationsOptions } from './ServerAgentConversations';
 export { ServerAgentInterfaces } from './ServerAgentInterfaces';
 export { ServerProcesses } from './ServerProcesses';
+export { ServerQuotaResumes } from './ServerQuotaResumes';
 export { ServerNavigationIcons } from './ServerNavigationIcons';
 export { ServerAgentNameSource } from './ServerAgentNameSource';
 export { ServerTerminalAgentSource } from './ServerTerminalAgentSource';

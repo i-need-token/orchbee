@@ -2,23 +2,32 @@
 //! needs fresh evidence from the same live Agent and the Host's input gate.
 //! Each notice's arming, the end of its delivery and a screen that keeps it
 //! from being used are recorded in the diagnostic log, so a resume that never
-//! came names why.
+//! came names why. Clients read what is going to happen from here, and a person
+//! can have it otherwise for one limit.
 use std::{
     collections::{BTreeMap, BTreeSet},
+    sync::{Arc, Mutex},
     time::Instant,
 };
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_capability_node_protocol::{
-    SendKey, SendKeyStroke, SendPasteContent, SendPrecondition, SendProgress, SendRecord,
-    SendRecords, SendRejection, SendScreenState, SendStrokeKey, SendUnavailable,
-    TerminalSendOutcome,
+    HostTerminalIdentity, SendKey, SendKeyStroke, SendPasteContent, SendPrecondition, SendProgress,
+    SendRecord, SendRecords, SendRejection, SendScreenState, SendStrokeKey, SendUnavailable,
+    TerminalSendOutcome, WorkerGeneration,
 };
 use orchbee_local_runtime::{LocalTime, LogLevel, LogValue, UserSettingsField, log_event};
+use orchbee_server::{SessionChangeSignal, SessionChangeSource};
 use orchbee_terminal_protocol::TerminalTextFrame;
-use orchbee_workbench_protocol::PanelAgentState;
+use orchbee_workbench_protocol::{
+    PanelAgentAction, PanelAgentFailure, PanelAgentOutcome, PanelAgentRequest, PanelAgentResult,
+    PanelAgentState, PresentationBinding, PresentationQuotaResumeRow, ProtocolVersion,
+    QuotaResumeChoice, QuotaResumeView, SessionId, TerminalPresentationId,
+};
 
-use super::{LocalTerminalService, agent_interface::gate as rows_gate};
+use super::{
+    LocalTerminalService, agent_confirmation::terminal_key, agent_interface::gate as rows_gate,
+};
 use crate::{
     agent_interface::{Capture, rows as screen_rows},
     agent_screen::Detection,
@@ -36,74 +45,92 @@ const RECORD: &str = "agent-quota-resume";
 /// The modifier bit of a [`SendKeyStroke`].
 const CONTROL: u8 = 1;
 
+/// What becomes of each Codex that stopped at its usage limit, keyed by its terminal's id.
 pub(super) struct QuotaResumes {
+    /// An Agent born later has been observed from its start.
     observed_since: Option<u64>,
-    runs: BTreeMap<[u8; 16], Run>,
+    /// A leaf lock: no other lock is taken while it is held.
+    runs: Mutex<BTreeMap<[u8; 16], Entry>>,
+    changes: SessionChangeSource,
+}
+
+struct Entry {
+    target: BindingViewerTarget,
+    run: Run,
+    /// What Clients read.
+    shown: Option<QuotaResumeView>,
+}
+
+/// The settings, read before the runs are locked.
+struct Settings {
+    enabled: bool,
+    prompt: String,
 }
 
 impl Default for QuotaResumes {
     fn default() -> Self {
         Self {
             observed_since: unix_now(),
-            runs: BTreeMap::new(),
+            runs: Mutex::default(),
+            changes: SessionChangeSource::default(),
         }
     }
 }
 
 impl QuotaResumes {
-    pub(super) fn retain(&mut self, retained: &BTreeSet<[u8; 16]>) {
-        self.runs.retain(|terminal, _| retained.contains(terminal));
+    pub(super) fn retain(&self, retained: &BTreeSet<[u8; 16]>) {
+        if let Ok(mut runs) = self.runs.lock() {
+            runs.retain(|terminal, _| retained.contains(terminal));
+        }
     }
 
-    /// `there` reads the clock of the machine the terminal is on.
-    #[expect(clippy::too_many_arguments, reason = "the parts of one sample")]
-    pub(super) fn observe(
-        &mut self,
-        service: &LocalTerminalService,
-        handle: &WorkerRequestHandle,
+    /// The entry of `target`, where `agent` runs now if it was seen.
+    fn entry<'a>(
+        &self,
+        runs: &'a mut BTreeMap<[u8; 16], Entry>,
         target: BindingViewerTarget,
-        agent: HostAgentRun,
-        frame: &TerminalTextFrame,
-        detection: Option<Detection>,
-        there: impl FnOnce() -> Option<LocalTime>,
-    ) {
-        if agent.provider != AgentReportProvider::Codex {
-            return;
-        }
-        let Some(observed) = screen_evidence(frame, detection) else {
-            return;
-        };
-        let Some(now) = unix_now() else {
-            return;
+        agent: Option<HostAgentRun>,
+    ) -> Option<&'a mut Entry> {
+        let key = target.terminal_id.as_bytes();
+        let Some(agent) = agent else {
+            return runs
+                .get_mut(&key)
+                .filter(|entry| entry.target.identity == target.identity);
         };
         let born = agent
             .created_unix_milliseconds()
             .filter(|born| self.observed_since.is_some_and(|since| *born > since));
-        let run = self
-            .runs
-            .entry(target.terminal_id.as_bytes())
-            .or_insert_with(|| Run::new(target.identity, agent, born));
-        if run.identity != target.identity {
+        let entry = runs.entry(key).or_insert_with(|| Entry {
+            target,
+            run: Run::new(agent, born),
+            shown: None,
+        });
+        if entry.target.identity != target.identity {
             // A different Host epoch has a different input record. Only a
             // new observation can establish authority there.
-            *run = Run::new(target.identity, agent, None);
-        } else if run.agent != agent {
-            *run = Run::new(target.identity, agent, born);
+            entry.run = Run::new(agent, None);
+        } else if entry.run.agent != agent {
+            entry.run = Run::new(agent, born);
         }
-        let tick = Instant::now();
-        let mut step = run.observe(frame.route, observed, now, tick, there, || {
-            service.quota_resume_enabled()
+        entry.target = target;
+        Some(entry)
+    }
+}
+
+impl Entry {
+    /// Whether what Clients read changed.
+    fn publish(&mut self, settings: Option<&Settings>) -> bool {
+        let shown = settings.zip(unix_now()).and_then(|(settings, now)| {
+            let Settings { enabled, prompt } = settings;
+            self.run.view(*enabled, prompt, now, Instant::now())
         });
-        if let Step::Send(attempt) = step {
-            let delivery = service.type_at_notice(handle, target, agent, frame, attempt);
-            step = run.answered(attempt.keys, delivery, tick, Instant::now());
-        }
-        match step {
-            Step::Quiet | Step::Send(_) => {}
-            Step::Notice(arming) => record_notice(arming),
-            Step::Unread(reason) => record_unread(reason),
-            Step::End(end, attempts) => record_end(end, attempts),
-        }
+        let changed = self.shown != shown;
+        self.shown = shown;
+        changed
+    }
+
+    fn is_at(&self, physical: Option<(WorkerGeneration, HostTerminalIdentity)>) -> bool {
+        physical == Some((self.target.worker.generation, self.target.identity))
     }
 }
 
@@ -136,6 +163,22 @@ fn record_unread(reason: Unread) {
         &[
             ("outcome", LogValue::Token("unread")),
             ("reason", LogValue::Token(reason)),
+        ],
+    );
+}
+
+fn record_choice(choice: QuotaResumeChoice) {
+    let choice = match choice {
+        QuotaResumeChoice::Resume => "resume",
+        QuotaResumeChoice::Decline => "decline",
+        QuotaResumeChoice::Hide => "hide",
+    };
+    log_event(
+        LogLevel::Info,
+        RECORD,
+        &[
+            ("outcome", LogValue::Token("chosen")),
+            ("choice", LogValue::Token(choice)),
         ],
     );
 }
@@ -277,21 +320,86 @@ const fn rejection(reason: SendRejection, by_rows: bool) -> Delivery {
 }
 
 impl LocalTerminalService {
-    fn quota_resume_enabled(&self) -> bool {
-        self.configuration
-            .with_settings(quota_enabled)
-            .unwrap_or(false)
-    }
-
-    fn quota_resume_prompt(&self) -> Option<String> {
+    /// None without a prompt to send, as while the file's is not a valid one.
+    fn quota_resume_settings(&self) -> Option<Settings> {
+        let key = UserSettingsField::QuotaResumePrompt.key()?;
         self.configuration
             .with_settings(|settings| {
-                quota_enabled(settings).then(|| settings.values.quota_resume_prompt.clone())
+                let valid =
+                    !settings.file_keys.contains(key) || settings.file_values.contains_key(key);
+                valid.then(|| Settings {
+                    enabled: settings.values.quota_resume_enabled,
+                    prompt: settings.values.quota_resume_prompt.clone(),
+                })
             })
             .flatten()
     }
 
-    /// Types `attempt` at the notice that `frame` shows.
+    /// Wakes `signal` when what Clients read here changes.
+    pub(crate) fn watch_quota_resumes(&self, signal: &Arc<SessionChangeSignal>) {
+        self.quota_resumes.changes.watch(signal);
+    }
+
+    /// One sampler turn's observation of `target`: `agent` is the run both process samples around
+    /// the `frame` name, and `there` reads the clock of the machine the terminal is on. Types what
+    /// a due notice takes before it returns. Only the sampler's thread calls it, so one attempt is
+    /// answered before the next is decided.
+    pub(in crate::local_terminal_service) fn observe_quota_resume(
+        &self,
+        handle: &WorkerRequestHandle,
+        target: BindingViewerTarget,
+        agent: Option<HostAgentRun>,
+        frame: Option<&TerminalTextFrame>,
+        detection: Option<Detection>,
+        there: impl FnOnce() -> Option<LocalTime>,
+    ) {
+        let seen = agent
+            .filter(|agent| agent.provider == AgentReportProvider::Codex)
+            .zip(frame)
+            .and_then(|(agent, frame)| Some((agent, frame, screen_evidence(frame, detection)?)));
+        let settings = self.quota_resume_settings();
+        let switch = settings.as_ref().map(|settings| settings.enabled);
+        let resumes = &self.quota_resumes;
+        let asked = Instant::now();
+        let (mut step, mut changed) = {
+            let (Ok(mut runs), Some(now)) = (resumes.runs.lock(), unix_now()) else {
+                return;
+            };
+            let run = seen.map(|(agent, ..)| agent);
+            let Some(entry) = resumes.entry(&mut runs, target, run) else {
+                return;
+            };
+            let step = seen.map_or(Step::Quiet, |(_, frame, screen)| {
+                (entry.run).observe(frame.route, screen, now, asked, there, switch)
+            });
+            (step, entry.publish(settings.as_ref()))
+        };
+        if let Step::Send(attempt) = step
+            && let Some(((agent, frame, _), settings)) = seen.zip(settings.as_ref())
+        {
+            let prompt = &settings.prompt;
+            let delivery = self.type_at_notice(handle, target, agent, frame, attempt, prompt);
+            let Ok(mut runs) = resumes.runs.lock() else {
+                return;
+            };
+            let Some(entry) = resumes.entry(&mut runs, target, None) else {
+                return;
+            };
+            step = (entry.run).answered(attempt.keys, delivery, asked, Instant::now());
+            changed |= entry.publish(Some(settings));
+        }
+        match step {
+            Step::Quiet | Step::Send(_) => {}
+            Step::Notice(arming) => record_notice(arming),
+            Step::Unread(reason) => record_unread(reason),
+            Step::End(end, attempts) => record_end(end, attempts),
+        }
+        if changed {
+            resumes.changes.notify_agent_confirmations();
+        }
+    }
+
+    /// Types `attempt` at the notice that `frame` shows, unless it is not wanted any more.
     fn type_at_notice(
         &self,
         handle: &WorkerRequestHandle,
@@ -299,38 +407,141 @@ impl LocalTerminalService {
         agent: HostAgentRun,
         frame: &TerminalTextFrame,
         attempt: Attempt,
+        prompt: &str,
     ) -> Delivery {
-        let Some(prompt) = self.quota_resume_prompt() else {
-            return Delivery::Retry(Reason::Off);
-        };
         let precondition = match attempt.gate {
             Gate::Frame(gate) => Some(SendPrecondition::Screen(gate)),
             Gate::Rows { rows, age } => screen_rows(frame)
                 .and_then(|text| rows_gate(agent, &Capture::new(frame, text), rows.into(), age))
                 .map(SendPrecondition::Region),
         };
-        let Some((precondition, records)) = precondition.zip(records(attempt.keys, &prompt)) else {
+        let Some((precondition, records)) = precondition.zip(records(attempt.keys, prompt)) else {
             return Delivery::Refused(Reason::Rejected);
         };
         self.send_at_agent_screen(handle, target, Some(agent), precondition, records, || {
-            self.configuration
-                .with_settings(|settings| {
-                    quota_enabled(settings) && settings.values.quota_resume_prompt == prompt
-                })
-                .unwrap_or(false)
+            let settings = self.quota_resume_settings();
+            let switch = settings
+                .filter(|settings| settings.prompt == prompt)
+                .map(|settings| settings.enabled);
+            self.quota_resumes.runs.lock().is_ok_and(|mut runs| {
+                (self.quota_resumes.entry(&mut runs, target, None))
+                    .is_some_and(|entry| entry.run.wanted(switch))
+            })
         })
         .map_or(Delivery::Retry(Reason::Unavailable), |result| {
             delivery(result, matches!(attempt.gate, Gate::Rows { .. }))
         })
     }
-}
 
-fn quota_enabled(settings: &orchbee_local_runtime::UserSettings) -> bool {
-    let key = UserSettingsField::QuotaResumePrompt
-        .key()
-        .expect("prompt key");
-    settings.values.quota_resume_enabled
-        && (!settings.file_keys.contains(key) || settings.file_values.contains_key(key))
+    /// One row per requested Presentation, in request order.
+    fn quota_resume_rows(
+        &self,
+        session: &SessionId,
+        presentation_ids: &[TerminalPresentationId],
+    ) -> Result<Vec<PresentationQuotaResumeRow>, PanelAgentFailure> {
+        let targets = self
+            .coordinator
+            .lock()
+            .map_err(|_| PanelAgentFailure::Unavailable)?
+            .presentation_title_targets(session, presentation_ids)?;
+        let runs = (self.quota_resumes.runs.lock()).map_err(|_| PanelAgentFailure::Unavailable)?;
+        Ok(presentation_ids
+            .iter()
+            .zip(targets)
+            .map(|(presentation_id, target)| {
+                let terminal = target.binding.as_ref().and_then(terminal_key);
+                let entry = terminal.and_then(|terminal| runs.get(&terminal));
+                let resume = entry
+                    .filter(|entry| entry.is_at(target.physical))
+                    .and_then(|entry| entry.shown.clone());
+                PresentationQuotaResumeRow {
+                    presentation_id: presentation_id.clone(),
+                    binding: target.binding,
+                    resume,
+                }
+            })
+            .collect())
+    }
+
+    /// Takes a person's word about the limit whose row said `resumes_at`.
+    fn choose_quota_resume(
+        &self,
+        session: &SessionId,
+        presentation_id: &TerminalPresentationId,
+        expected: &PresentationBinding,
+        resumes_at: u64,
+        choice: QuotaResumeChoice,
+    ) -> Result<PanelAgentOutcome, PanelAgentFailure> {
+        let presentation = std::slice::from_ref(presentation_id);
+        let target = self
+            .coordinator
+            .lock()
+            .map_err(|_| PanelAgentFailure::Unavailable)?
+            .presentation_title_targets(session, presentation)?
+            .pop()
+            .ok_or(PanelAgentFailure::Unavailable)?;
+        let binding = target.binding.as_ref().ok_or(PanelAgentFailure::Unbound)?;
+        if binding != expected {
+            return Err(PanelAgentFailure::BindingChanged);
+        }
+        let settings = self.quota_resume_settings();
+        {
+            let mut runs =
+                (self.quota_resumes.runs.lock()).map_err(|_| PanelAgentFailure::Unavailable)?;
+            let entry = terminal_key(binding)
+                .and_then(|terminal| runs.get_mut(&terminal))
+                .filter(|entry| {
+                    entry.is_at(target.physical)
+                        && (entry.shown.as_ref()).is_some_and(|view| view.resumes_at == resumes_at)
+                })
+                .ok_or(PanelAgentFailure::NotFound)?;
+            entry.run.choose(choice, Instant::now());
+            entry.publish(settings.as_ref());
+        }
+        record_choice(choice);
+        self.quota_resumes.changes.notify_agent_confirmations();
+        let row = self
+            .quota_resume_rows(session, presentation)?
+            .pop()
+            .filter(|row| row.binding.as_ref() == Some(expected))
+            .ok_or(PanelAgentFailure::BindingChanged)?;
+        Ok(PanelAgentOutcome::QuotaResumeChosen {
+            presentation: Box::new(row),
+        })
+    }
+
+    pub(super) fn execute_quota_resume(&self, request: &PanelAgentRequest) -> PanelAgentResult {
+        let session = &request.session_id;
+        let outcome = match (self.workbench_session_matches(session), &request.action) {
+            (None, _) => Err(PanelAgentFailure::Unavailable),
+            (Some(false), _) => Err(PanelAgentFailure::SessionMismatch),
+            (_, PanelAgentAction::QuotaResumes { presentation_ids }) => self
+                .quota_resume_rows(session, presentation_ids)
+                .map(|presentations| PanelAgentOutcome::QuotaResumes { presentations }),
+            (
+                _,
+                PanelAgentAction::QuotaResumeChoose {
+                    presentation_id,
+                    expected_binding,
+                    resumes_at,
+                    choice,
+                },
+            ) => self.choose_quota_resume(
+                session,
+                presentation_id,
+                expected_binding,
+                *resumes_at,
+                *choice,
+            ),
+            _ => Err(PanelAgentFailure::InvalidRequest),
+        };
+        PanelAgentResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id.clone(),
+            session_id: session.clone(),
+            outcome: outcome.unwrap_or_else(|reason| PanelAgentOutcome::Failed { reason }),
+        }
+    }
 }
 
 fn records(keys: Keys, prompt: &str) -> Option<SendRecords> {

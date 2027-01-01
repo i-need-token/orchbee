@@ -13,6 +13,7 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Padding, Paragraph},
 };
+mod action_line;
 mod action_menu;
 #[cfg(test)]
 pub(crate) fn render_action_menu_for_test(
@@ -123,6 +124,7 @@ mod panel_page;
 mod panel_reports;
 mod presentation_selector;
 mod processes_page;
+mod quota_resume;
 mod recovery;
 mod selection;
 mod sessions;
@@ -1142,13 +1144,33 @@ pub fn render_terminal_shell_with_resize<'a>(
     );
     // The status floats over the last row and covers only the cells it paints; nothing shows at
     // rest.
-    let status_visible = status_overlay_visible(view, workbench_client.as_ref(), capture_owner)
-        || notice.is_some()
+    let status_speaks =
+        status_overlay_visible(view, workbench_client.as_ref(), capture_owner) || notice.is_some();
+    let status_visible = status_speaks
         || zoomed
         || hidden_panels.is_some()
         || floating_marked > 0
         || tier == ViewportTier::TooSmall;
     let chip_area = status_chip_area(&areas);
+    let caret_cell = pane_cursor.map(|caret| caret.position);
+    // A line that stands at rest never covers a placed image, which would end at its edge.
+    let line_row = (!status_speaks
+        && tier != ViewportTier::TooSmall
+        && *resize == crate::tui_layout::ResizeProjection::Canonical
+        && !workbench_client
+            .as_ref()
+            .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)))
+        && !view.sessions.stopped())
+    .then_some(chip_area);
+    // What becomes of an Agent at its usage limit stands before the marks that only say where the
+    // person is.
+    let quota_resume = workbench_client
+        .as_ref()
+        .and_then(|native| native.quota_resume())
+        .zip(line_row)
+        .and_then(|(line, row)| {
+            quota_resume::render(frame, row, caret_cell, line, locale, theme, hits)
+        });
     let copy_status = capture_owner == Some(CaptureOwner::Copy)
         && workbench_client
             .as_ref()
@@ -1163,8 +1185,11 @@ pub fn render_terminal_shell_with_resize<'a>(
             .is_some_and(|native| native.settings().is_some());
     // One owner paints the status cells in a frame: a local owner's feedback replaces the
     // ordinary status instead of stacking a second chip beside it.
-    let status_replaced =
-        native_recovery.is_some() || copy_status || menu_status || settings_status;
+    let status_replaced = native_recovery.is_some()
+        || copy_status
+        || menu_status
+        || settings_status
+        || quota_resume.is_some();
     let painted = if status_visible && !status_replaced {
         render_status(
             frame,
@@ -1198,7 +1223,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     // Covered cells never forward a click to the terminal beneath the status. A tooltip keeps clear
     // of the picture-in-picture boxes too, and a caret beneath one hides.
     let mut status_surfaces = picture_surfaces;
-    if let Some(surface) = painted.surface {
+    if let Some(surface) = painted.surface.or(quota_resume) {
         hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
         status_surfaces.push(surface);
     }
@@ -1225,20 +1250,10 @@ pub fn render_terminal_shell_with_resize<'a>(
         }
     }
     // A one-time hint comes last of all the status line shows: it waits for every notice, question,
-    // gesture and waiting Agent, and never covers a placed image, which would end at its edge.
-    let hint_row = (!status_visible
-        && !status_replaced
-        && capture_owner.is_none()
-        && view.overlay().is_none()
-        && *resize == crate::tui_layout::ResizeProjection::Canonical
-        && !workbench_client
-            .as_ref()
-            .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)))
-        && view.notifications.empty()
-        && !view.sessions.stopped()
-        && !view.agent_waits())
-    .then_some(chip_area);
-    let caret_cell = pane_cursor.map(|caret| caret.position);
+    // gesture and waiting Agent.
+    let hint_row = line_row.filter(|_| {
+        !status_visible && !status_replaced && view.notifications.empty() && !view.agent_waits()
+    });
     let hint_room = hint_row
         .is_some_and(|row| one_time_hint::fits(frame.area(), row, caret_cell, locale, theme));
     if let Some(row) = hint_row

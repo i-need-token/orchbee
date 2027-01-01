@@ -5,7 +5,7 @@ use super::nullable;
 use crate::{PresentationBinding, TerminalPresentationId};
 use serde::{Deserialize, Serialize};
 
-/// The most Presentations one `confirmations` read names.
+/// The most Presentations one `confirmations` or `quota-resumes` read names.
 pub const MAXIMUM_AGENT_CONFIRMATION_ROWS: usize = 64;
 /// The most UTF-8 bytes of a pressed confirmation's text, its truncation ellipsis included.
 pub const MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES: usize = 512;

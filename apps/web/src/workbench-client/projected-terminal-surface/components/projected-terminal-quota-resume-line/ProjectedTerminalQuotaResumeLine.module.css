@@ -1,0 +1,30 @@
+.root {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-0-5) var(--ob-ref-space-0-5)
+		var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* Alone it stays over the blank row and the footer that Codex draws under its input box, so that it
+   covers nothing of what the person types there. */
+.root:only-child {
+	margin-block-end: calc(-1 * var(--ob-ref-space-1));
+	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
+}
+
+.text {
+	min-inline-size: 0;
+	max-inline-size: var(--ob-ref-container-sm);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

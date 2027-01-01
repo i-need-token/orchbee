@@ -25,6 +25,7 @@ use episode::{
     Discovery, Intent, Origin, ParentMenu, ProjectContext, Stage, TabResolverSource, Target,
 };
 pub(super) use episode::{MenuEpisode, NavigationKey};
+use orchbee_workbench_protocol::QuotaResumeChoice;
 pub(super) use search::SearchSources;
 use std::time::Duration;
 mod episode;
@@ -1445,6 +1446,13 @@ impl WorkbenchClientUi {
             // The row exists only for an Agent the Server can answer for.
             actions.retain(|action| *action != MenuAction::AgentConfirmations);
         }
+        // Of these two, only the one that changes what becomes of the focused terminal's Agent.
+        let resumable = self
+            .quota_resume_line()
+            .map(|line| line.choice() == QuotaResumeChoice::Resume);
+        actions.retain(|action| {
+            !matches!(action, MenuAction::QuotaResume { resume } if resumable != Some(*resume))
+        });
         for action in &mut actions {
             if let MenuAction::SidebarRowEnd { part, shown } = action {
                 *shown = self.sidebar_row_end.shows(*part);

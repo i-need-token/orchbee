@@ -29,8 +29,8 @@ mod tab_duplication;
 mod tab_groups;
 mod terminal_clear;
 
-use crate::localization::DesktopButton;
 pub(crate) use crate::localization::NoticeContext;
+use crate::localization::{DesktopButton, QuotaResumeLine};
 #[cfg(any(test, feature = "test-support"))]
 pub(in crate::workbench_client) use agent_attention::test_support::focused_physical_agent_fixture;
 mod agent_focus;
@@ -90,6 +90,7 @@ mod panel;
 mod panel_close;
 mod presentation_titles;
 mod presentations;
+mod quota_resumes;
 mod rejoin_focus;
 mod retained_frames;
 /// Volatile Client view data carried across a targeted context surface replacement.
@@ -369,6 +370,7 @@ pub struct WorkbenchClientView<'a> {
     held_restore: Option<&'a held_restore::HeldRestore>,
     /// The report label of the Agent whose open offer the status line states.
     confirmation_offer: Option<&'a str>,
+    quota_resume: Option<QuotaResumeLine<'a>>,
     completion_reminder: Option<&'a super::completion_reminders::Reminder>,
     menu: Option<&'a action_menus::MenuEpisode>,
     state: Option<ClientStateView<'a>>,
@@ -677,6 +679,10 @@ impl<'a> WorkbenchClientView<'a> {
     /// its report label.
     pub(crate) fn confirmation_offer(&self) -> Option<&'a str> {
         self.confirmation_offer
+    }
+    /// What the status line says about the usage limit that the focused terminal's Agent stopped at.
+    pub(crate) const fn quota_resume(&self) -> Option<QuotaResumeLine<'a>> {
+        self.quota_resume
     }
     /// A shell-local projection never changes the cache or canonical layout inspection.
     pub fn set_resize_projection(&mut self, resize: &'a crate::tui_layout::ResizeProjection) {
@@ -1738,6 +1744,7 @@ impl<'a> WorkbenchClientView<'a> {
             duplication: None,
             held_restore: None,
             confirmation_offer: None,
+            quota_resume: None,
             completion_reminder: None,
             state: None,
             resize: None,
@@ -1797,6 +1804,7 @@ impl<'a> WorkbenchClientView<'a> {
             duplication: None,
             held_restore: None,
             confirmation_offer: None,
+            quota_resume: None,
             completion_reminder: None,
             state: Some(state.view()),
             resize: None,
@@ -1944,6 +1952,7 @@ pub struct WorkbenchClientUi {
     /// The focus the Client this one replaces showed, which this one's start could not name.
     rejoin_focus: Option<rejoin_focus::RejoinFocus>,
     agent_confirmations: agent_confirmations::AgentConfirmations,
+    quota_resumes: quota_resumes::QuotaResumes,
     completion_acknowledgements: agent_completion::CompletionAcknowledgements,
     machine_release: machine_release::MachineRelease,
     /// The Server's resume facts this Client already decided to show or not.
@@ -2150,6 +2159,7 @@ impl WorkbenchClientUi {
             .chain(self.processes.wake())
             .chain(self.usage.wake())
             .chain(self.agent_confirmations.wake())
+            .chain(self.quota_resumes.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
             .chain(self.held_intent_wake())
@@ -2249,6 +2259,7 @@ impl WorkbenchClientUi {
             held_restore: held_restore::HeldRestore::default(),
             rejoin_focus: None,
             agent_confirmations: agent_confirmations::AgentConfirmations::default(),
+            quota_resumes: quota_resumes::QuotaResumes::default(),
             completion_acknowledgements: agent_completion::CompletionAcknowledgements::default(),
             machine_release: machine_release::MachineRelease::default(),
             agent_not_resumed: agent_not_resumed::AgentNotResumedNotices::default(),
@@ -2424,6 +2435,7 @@ impl WorkbenchClientUi {
             duplication: self.duplication.progress(),
             held_restore: Some(&self.held_restore),
             confirmation_offer: self.confirmation_offer(),
+            quota_resume: self.quota_resume_line(),
             completion_reminder: self
                 .retirement
                 .is_none()
@@ -2910,6 +2922,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_processes_pages();
             changed |= self.drive_usage_pages();
             changed |= self.drive_agent_confirmations();
+            changed |= self.drive_quota_resumes();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();
             changed |= self.drive_completion_reminders();
@@ -3989,6 +4002,10 @@ impl WorkbenchClientUi {
         command: impl Into<super::InputAction>,
     ) -> ClientActionDisposition {
         let (action, captured) = command.into().into_parts();
+        // The prefix's own way out closes one thing on the status line: a notice, else the line
+        // about a usage limit beneath it.
+        let closes_quota_line =
+            action == ClientAction::DismissPrefix && self.view().notice().is_none();
         if !self.admit_client_action(&action) {
             return ClientActionDisposition::KeepNavigator;
         }
@@ -4043,6 +4060,10 @@ impl WorkbenchClientUi {
             }
             ClientAction::OpenSettings => self.request_settings(),
             ClientAction::OpenHintPage(hint) => self.open_hint_page(hint),
+            ClientAction::QuotaResume(choice) => {
+                self.choose_quota_resume(choice);
+                ClientActionDisposition::KeepNavigator
+            }
             ClientAction::OpenMachines => self.request_machine_settings(),
             // The input dispatcher opens the machine picker, which it owns.
             ClientAction::BrowseMachines
@@ -4171,9 +4192,15 @@ impl WorkbenchClientUi {
             | ClientAction::CloseWorkbenchNavigator
             | ClientAction::TogglePointerCapture
             | ClientAction::ForwardLiteralPrefix
-            | ClientAction::DismissPrefix
             | ClientAction::UnknownPrefix
             | ClientAction::Exit => {
+                self.clear_notice();
+                ClientActionDisposition::KeepNavigator
+            }
+            ClientAction::DismissPrefix => {
+                if closes_quota_line {
+                    self.dismiss_quota_resume();
+                }
                 self.clear_notice();
                 ClientActionDisposition::KeepNavigator
             }

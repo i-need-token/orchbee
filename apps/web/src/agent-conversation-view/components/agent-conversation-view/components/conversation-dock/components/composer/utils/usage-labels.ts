@@ -5,7 +5,7 @@ import type {
 	ConversationUsage,
 } from '../../../../../../../../agent-conversation-model';
 import { tokenCount } from '../../../../../utils/conversation-format';
-import { resetTime } from '../../../../../utils/resetTime';
+import { resetTime } from '../../../../../../../../resetTime';
 
 const messages = agentConversationComposerMessages;
 

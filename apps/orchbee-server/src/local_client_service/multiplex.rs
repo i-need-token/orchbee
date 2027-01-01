@@ -1199,11 +1199,11 @@ fn file_message(
 /// Invalidation streams count commits. A terminal output frame only concerns the streams that
 /// deliver semantic values, so a printing terminal cannot make one Client reread its checkpoints.
 /// A published-title read follows commits, which move bindings, and title changes, never output;
-/// no other stream follows title changes. A confirmation read follows commits and the Server's
-/// confirmation decisions, never output. An Agent catalog read follows only the catalog's own
-/// changes, a terminal-runtime read only that state's, a watch of the Session's processes only the
-/// readings', and the page registry and the page host's inbox only theirs, which the registry
-/// advances after the commits it reads.
+/// no other stream follows title changes. A read of confirmations or quota resumes follows commits
+/// and the Server's decisions about them, never output. An Agent catalog read follows only the
+/// catalog's own changes, a terminal-runtime read only that state's, a watch of the Session's
+/// processes only the readings', and the page registry and the page host's inbox only theirs, which
+/// the registry advances after the commits it reads.
 fn stream_revision(
     signal: &SessionChangeSignal,
     mode: StreamMode,

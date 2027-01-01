@@ -15,7 +15,7 @@ import { useConversationView } from '../../contexts/conversation-view-context';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { agentName } from '../../utils/agentName';
 import { errorSummary, toldByWords } from '../../utils/error-summary';
-import { resetTime } from '../../utils/resetTime';
+import { resetTime } from '../../../../../resetTime';
 import { FoldedText } from '../folded-text/FoldedText';
 import { ResumeButton } from '../resume-button/ResumeButton';
 import styles from './ErrorNotice.module.css';

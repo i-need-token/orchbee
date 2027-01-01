@@ -390,7 +390,7 @@ impl Locale {
             N::WorkspaceCloseUnavailable => {
                 say("Select a Workspace to close.", "请选择要关闭的工作区。")
             }
-            N::WorkspaceChanged | N::DraftCancelled | N::ConfirmationNotChanged => {
+            N::WorkspaceChanged | N::DraftCancelled | N::ChoiceNotApplied => {
                 say("Couldn't apply the change.", "没能应用更改。")
             }
             // Without its command the notice still says what happened.

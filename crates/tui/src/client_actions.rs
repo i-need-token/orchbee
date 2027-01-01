@@ -8,6 +8,7 @@
 
 use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
 use crate::one_time_hint::OneTimeHint;
+use orchbee_workbench_protocol::QuotaResumeChoice;
 
 /// A part an Agent's row can show at its end beside its title.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -42,6 +43,8 @@ pub enum ClientAction {
     Update,
     /// Opens the web page this hint leads to.
     OpenHintPage(OneTimeHint),
+    /// A person's word about the usage limit that the focused terminal's Agent stopped at.
+    QuotaResume(QuotaResumeChoice),
     ConfiguredCommand(String),
     EnterCopyMode,
     /// Opens the Find bar over the focused Panel.
@@ -140,7 +143,9 @@ impl ClientAction {
     pub(crate) fn backend_action(&self) -> Option<BackendAction> {
         match self {
             Self::OpenActionMenu | Self::OpenSearch | Self::FocusBusinessSidebar => None,
-            Self::OpenSettings | Self::Update | Self::OpenHintPage(_) => None,
+            Self::OpenSettings | Self::Update | Self::OpenHintPage(_) | Self::QuotaResume(_) => {
+                None
+            }
             Self::EnterCopyMode
             | Self::FindInTerminal
             | Self::CopySelection
@@ -436,6 +441,11 @@ pub enum MenuAction {
     AgentConfirmations,
     /// One of those answers.
     AgentConfirmation(crate::localization::ConfirmationAnswer),
+    /// Has the focused terminal's Agent go on by itself after the usage limit it stopped at, or not
+    /// to. Each shows only while it would change something.
+    QuotaResume {
+        resume: bool,
+    },
     ReleasePointer,
     Detach,
     NextTab,
@@ -667,6 +677,11 @@ impl MenuAction {
             Self::Settings => ClientAction::OpenSettings,
             Self::Update => ClientAction::Update,
             Self::OpenHintPage(hint) => ClientAction::OpenHintPage(*hint),
+            Self::QuotaResume { resume } => ClientAction::QuotaResume(if *resume {
+                QuotaResumeChoice::Resume
+            } else {
+                QuotaResumeChoice::Decline
+            }),
             Self::OpenSearch => ClientAction::OpenSearch,
             Self::Machines => ClientAction::OpenMachines,
             Self::BrowseMachines => ClientAction::BrowseMachines,

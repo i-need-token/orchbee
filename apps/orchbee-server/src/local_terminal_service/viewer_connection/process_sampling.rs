@@ -10,7 +10,6 @@ use super::{
     WorkerRequestError, WorkerRequestHandle, WorkerResponseFailure,
 };
 use crate::agent_screen::ScreenDetector;
-use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
 use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
 use crate::worker_obcn_carrier::{ExchangeWait, PendingExchange};
 use orchbee_capability_node_protocol::{
@@ -302,20 +301,11 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
         detector: &ScreenDetector,
-        quota_resumes: Option<&mut QuotaResumes>,
         needs: &mut ScreenNeeds,
     ) -> Option<PendingCleanup> {
         self.with_observation_viewer(target, stop, None, |viewer, template| {
             let started = Instant::now();
-            screen::observe(
-                viewer,
-                template,
-                stop,
-                detector,
-                quota_resumes,
-                needs,
-                started,
-            );
+            screen::observe(viewer, template, stop, detector, needs, started);
         })
     }
 
@@ -374,20 +364,11 @@ impl LocalTerminalService {
         answer: Result<WorkerOperationResult, WorkerRequestError>,
         stop: &AtomicBool,
         detector: &ScreenDetector,
-        quota_resumes: &mut QuotaResumes,
     ) -> (ScreenNeeds, Option<PendingCleanup>) {
         let mut needs = std::mem::take(&mut sample.needs);
         let asked = sample.asked;
         let pending = self.read_node_sample(sample, answer, stop, |viewer, template| {
-            needs.last = screen::observe(
-                viewer,
-                template,
-                stop,
-                detector,
-                Some(quota_resumes),
-                &mut needs,
-                asked,
-            );
+            needs.last = screen::observe(viewer, template, stop, detector, &mut needs, asked);
         });
         (needs, pending)
     }

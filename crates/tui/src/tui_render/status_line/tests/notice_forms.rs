@@ -117,7 +117,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::ConfirmationAllowed(orchbee_workbench_protocol::AgentConfirmationKind::Create),
         N::ConfirmationAllowed(orchbee_workbench_protocol::AgentConfirmationKind::Edit),
         N::ConfirmationStopped,
-        N::ConfirmationNotChanged,
+        N::ChoiceNotApplied,
         N::LinkNoLink,
         N::LinkBusy,
         N::LinkFailed,
@@ -324,7 +324,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::RestoreNotStarted
             | N::ConfirmationAllowed(_)
             | N::ConfirmationStopped
-            | N::ConfirmationNotChanged
+            | N::ChoiceNotApplied
             | N::LinkNoLink
             | N::LinkBusy
             | N::LinkFailed

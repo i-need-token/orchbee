@@ -285,6 +285,10 @@ The `workbench.tab.title.set` Action, titled Rename Tab, exposes that title poli
 
 A Tab's menu offers no group for now, neither Add to group ▸ nor New group…; the groups a Workspace already holds still show, and their Tabs keep Remove from group. A group's Rename row opens the shared Name Dialog as Rename Tab Group, where a blank name leaves the group unnamed, and the dialog closes with its group.
 
+### Usage limit
+
+While the Codex in a terminal stands at its usage limit, one line at the end of that terminal's last rows says what the [TUI's status line](../../orchbee/docs/workbench-client-runtime.md#quota-resume-rows) says, in the same words: when Codex goes on by itself and what is sent then, an offer where it would not, or that it did not. Its button has it otherwise for that limit alone, as the Actions `terminal.quota-resume.request` and `terminal.quota-resume.decline` do, each offered only while it would change something, and × closes the line except while something will be sent. The line moves and resizes nothing. Alone it is low enough to cover only the blank row and the footer that Codex draws under its input box; beside View only it shares one row. It takes no focus, a press leaves the focus in the terminal, and the second click of a double click does nothing, since the button has turned into its opposite by then.
+
 ### Links
 
 A link in a terminal, and in a conversation a link or the name of a file, in a message, on a page of

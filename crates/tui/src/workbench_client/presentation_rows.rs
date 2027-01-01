@@ -2,20 +2,25 @@
 //! thread: the Session's bound Presentations in groups of at most the read's row bound, each group
 //! one stream. They keep no row. A failed or closed stream changes nothing, since its consumer
 //! keeps what it last read, and it opens again after a delay.
+use super::lane_origin::LaneOrigin;
 use crate::time::Clock;
 use crate::workbench_port::{RecordStream, StreamEvent, WorkbenchPort};
 use orchbee_client_exchange::time::Instant;
+use orchbee_connection_handshake::{AGENT_CONFIRMATION, AGENT_QUOTA_RESUME};
 use orchbee_workbench_protocol::{
     MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_PRESENTATION_TITLE_ROWS, PanelAgentAction,
-    PanelAgentOutcome, PanelAgentRequest, PresentationConfirmationRow, PresentationTitleRow,
-    ProtocolVersion, SessionId, StreamMode, TerminalPresentationId, WorkbenchRequest,
-    WorkbenchResponse, read_workbench_response,
+    PanelAgentOutcome, PanelAgentRequest, PresentationConfirmationRow, PresentationQuotaResumeRow,
+    PresentationTitleRow, ProtocolVersion, SessionId, StreamMode, TerminalPresentationId,
+    WorkbenchRequest, WorkbenchResponse, read_workbench_response,
 };
 use std::{io::Cursor, rc::Rc, time::Duration};
 
 /// An ended stream opens again after this long, so a Server that refused it for capacity or
 /// restarted publishes again without waiting for its Presentations to change.
 const REOPEN_DELAY: Duration = Duration::from_secs(5);
+/// How often a Session's handshake answer is asked for a capability it did not list: a reconnect
+/// replaces the answer.
+const CAPABILITY_DELAY: Duration = Duration::from_secs(5);
 
 /// One read whose answer is a row per requested Presentation.
 pub(super) struct Read<Row> {
@@ -36,13 +41,22 @@ pub(super) const TITLES: Read<PresentationTitleRow> = Read {
     },
 };
 
-/// How the Server answers the routine confirmations of the Agent in each Presentation. Only a
-/// Session whose handshake answer lists `agent-confirmation` serves it.
-pub(super) const CONFIRMATIONS: Read<PresentationConfirmationRow> = Read {
+/// How the Server answers the routine confirmations of the Agent in each Presentation.
+const CONFIRMATIONS: Read<PresentationConfirmationRow> = Read {
     limit: MAXIMUM_AGENT_CONFIRMATION_ROWS,
     action: |presentation_ids| PanelAgentAction::Confirmations { presentation_ids },
     rows: |outcome| match outcome {
         PanelAgentOutcome::Confirmations { presentations } => Some(presentations),
+        _ => None,
+    },
+};
+
+/// Whether the Agent in each Presentation goes on by itself after the usage limit it stopped at.
+const QUOTA_RESUMES: Read<PresentationQuotaResumeRow> = Read {
+    limit: MAXIMUM_AGENT_CONFIRMATION_ROWS,
+    action: |presentation_ids| PanelAgentAction::QuotaResumes { presentation_ids },
+    rows: |outcome| match outcome {
+        PanelAgentOutcome::QuotaResumes { presentations } => Some(presentations),
         _ => None,
     },
 };
@@ -154,6 +168,100 @@ impl<Row> Subscription<Row> {
     pub(super) fn close(&mut self) {
         self.groups.clear();
         self.source = None;
+    }
+}
+
+/// A read that only a Session whose handshake answer lists its capability serves. An older one
+/// would refuse it, so it is never asked.
+pub(super) struct Served<Row> {
+    capability: &'static str,
+    read: fn() -> Read<Row>,
+    subscription: Option<Subscription<Row>>,
+    check_at: Option<Instant>,
+}
+
+impl Served<PresentationConfirmationRow> {
+    pub(super) const fn confirmations() -> Self {
+        Self::new(AGENT_CONFIRMATION, || CONFIRMATIONS)
+    }
+}
+
+impl Served<PresentationQuotaResumeRow> {
+    pub(super) const fn quota_resumes() -> Self {
+        Self::new(AGENT_QUOTA_RESUME, || QUOTA_RESUMES)
+    }
+}
+
+impl<Row> Served<Row> {
+    const fn new(capability: &'static str, read: fn() -> Read<Row>) -> Self {
+        Self {
+            capability,
+            read,
+            subscription: None,
+            check_at: None,
+        }
+    }
+
+    /// Follows `session` through `port` once it serves the read. True when what was read belongs
+    /// to another Session, so it no longer holds.
+    pub(super) fn follow(
+        &mut self,
+        port: &Rc<dyn LaneOrigin>,
+        clock: &Clock,
+        session: &SessionId,
+    ) -> bool {
+        let another = self
+            .subscription
+            .as_ref()
+            .is_some_and(|open| open.follows_another(session));
+        if another {
+            self.close();
+        }
+        let now = clock.now();
+        if self.subscription.is_none() && self.check_at.is_none_or(|at| now >= at) {
+            self.check_at = Some(now + CAPABILITY_DELAY);
+            if port
+                .session_capabilities()
+                .is_some_and(|answer| answer.contains(self.capability))
+            {
+                self.subscription = Some(Subscription::spawn(
+                    (self.read)(),
+                    port.clone(),
+                    clock.clone(),
+                    session.clone(),
+                ));
+            }
+        }
+        another
+    }
+
+    /// As [`Subscription::poll`], after [`Subscription::reopen_now`] when the Server
+    /// `served_again`.
+    pub(super) fn poll(
+        &mut self,
+        presentations: &[TerminalPresentationId],
+        served_again: bool,
+    ) -> Vec<Row> {
+        let Some(subscription) = &mut self.subscription else {
+            return Vec::new();
+        };
+        if served_again {
+            subscription.reopen_now();
+        }
+        subscription.poll(presentations)
+    }
+
+    /// Ends the read until the next [`Self::follow`].
+    pub(super) fn close(&mut self) {
+        self.subscription = None;
+        self.check_at = None;
+    }
+
+    /// Ends an open read for good.
+    pub(super) fn stop(&mut self) {
+        if let Some(subscription) = &mut self.subscription {
+            subscription.close();
+        }
     }
 }
 

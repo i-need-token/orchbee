@@ -1111,9 +1111,10 @@ cursor it covers. The rest of the row stays terminal content. Opening, changing 
 never resize a PTY, and closing repaints the covered cells. At TooSmall the whole last row carries
 the exit hint.
 
-Nothing floats at rest. Prefix hints appear only after the effective prefix is pressed and leave when
-the prefix ends. The chip otherwise appears for other input modes, sidebar navigation, meaningful
-notices, connection or recovery,
+Nothing floats at rest but a usage limit and a one-time hint
+([notices](../../../docs/tui/overlays-and-status.md#notices)). Prefix hints appear only after the
+effective prefix is pressed and leave when the prefix ends. The chip otherwise appears for other
+input modes, sidebar navigation, meaningful notices, connection or recovery,
 released pointer capture and persistent states. Directory missing, Disconnected and Terminal
 exited show one or two words with their severity marker, followed by the fixing binding when it
 fits, such as `Ctrl+b c` to create a Tab for an ended terminal, or the Actions menu for an ended

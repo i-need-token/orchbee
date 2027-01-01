@@ -462,6 +462,11 @@ fn machine(now: u64, offset: i32) -> LocalTime {
     }
 }
 
+/// When a notice seen at `now` arms, with evidence of its age from `since`.
+fn armed(retry: RetryTime, there: LocalTime, now: u64, since: u64) -> Option<u64> {
+    (retry.deadline(there, now)).filter(|_| retry.dated(there, now, since))
+}
+
 /// The start of a minute of November 2026 in UTC.
 fn at(day: u16, hour: u16, minute: u16) -> u64 {
     const FIRST: u64 = 1_793_491_200_000;
@@ -471,7 +476,7 @@ fn at(day: u16, hour: u16, minute: u16) -> u64 {
 #[test]
 fn reset_time_uses_the_date_there_and_waits_through_the_displayed_minute() {
     let now = at(23, 8, 0);
-    let deadline = |retry: RetryTime, now, since| retry.deadline(machine(now, 0), now, since);
+    let deadline = |retry, now, since| armed(retry, machine(now, 0), now, since);
     let today = retry_time("■ You've hit your usage limit. Try again at 12:03 PM.").unwrap();
     assert_eq!(deadline(today, now, now), Some(at(23, 12, 4)));
     assert_eq!(deadline(today, now, at(22, 8, 0)), None);
@@ -525,28 +530,23 @@ fn a_reset_time_is_read_on_the_clock_of_the_machine_that_printed_it() {
         ),
     ] {
         let there = machine(now, offset);
-        assert_eq!(
-            read(time).deadline(there, now, since),
-            due,
-            "{offset} {time}"
-        );
+        assert_eq!(armed(read(time), there, now, since), due, "{offset} {time}");
     }
     // Ten minutes fast, that clock shows the 23rd already, so Codex leaves the date out.
     let now = at(22, 23, 55);
     let fast = machine(now + 10 * MINUTE_MS, 0);
-    let due = read("1:00 AM").deadline(fast, now, now - MINUTE_MS);
+    let due = armed(read("1:00 AM"), fast, now, now - MINUTE_MS);
     assert_eq!(due, Some(at(23, 1, 1)));
 }
 
 use super::super::state::{Arming, Attempt, Delivery, End, Gate, Keys, Reason, Run, Screen, Step};
 use crate::session_coordinator::{HostAgentRun, identify_host_agent};
-use orchbee_capability_node_protocol::{
-    HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, SendScreenGate,
-};
+use orchbee_capability_node_protocol::SendScreenGate;
 use orchbee_terminal_protocol::{
     AttachmentId, SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRoute, TerminalId, TerminalProcess,
     TerminalProcessConsole, TerminalProcessInfo,
 };
+use orchbee_workbench_protocol::{QuotaResumeChoice, QuotaResumeState};
 use std::{
     num::NonZeroU64,
     time::{Duration, Instant},
@@ -582,13 +582,8 @@ impl Timeline {
             launch_kind: None,
         };
         let agent: HostAgentRun = identify_host_agent(&process, None).unwrap();
-        let identity = HostTerminalIdentity::new(
-            HostCreationId::from_bytes([7; 16]).unwrap(),
-            HostEpoch::from_bytes(epoch).unwrap(),
-            HostTerminalId::from_bytes(terminal).unwrap(),
-        );
         Self {
-            run: Run::new(identity, agent, born),
+            run: Run::new(agent, born),
             attachment_id,
             epoch,
             start: Instant::now(),
@@ -652,8 +647,17 @@ impl Timeline {
         };
         let there = self.zone_known.then(|| machine(now, 0));
         let tick = self.tick(now);
-        self.run
-            .observe(frame, screen, now, tick, || there, || enabled)
+        (self.run).observe(frame, screen, now, tick, || there, Some(enabled))
+    }
+
+    /// What Clients show: the state, and whether the prompt is what goes in.
+    fn shown(&self, now: u64, enabled: bool) -> Option<(QuotaResumeState, bool)> {
+        let view = (self.run).view(enabled, "continue", now, self.tick(now))?;
+        Some((view.state, view.sends.is_some()))
+    }
+
+    fn choose(&mut self, choice: QuotaResumeChoice, now: u64) {
+        self.run.choose(choice, self.tick(now));
     }
 }
 
@@ -1188,4 +1192,128 @@ fn a_draft_present_at_the_reset_is_sent_under_the_frame_that_shows_it() {
         .see(1, 13, draft, due, true)
         .expect("the draft is due");
     assert_eq!((gate.revision, gate.first_revision), (13, 13));
+}
+
+#[test]
+fn a_persons_word_goes_before_the_setting_for_one_limit() {
+    use QuotaResumeState::{Offered, Waiting};
+    let due = at(23, 17, 1);
+    let quota = same_time_quota();
+    for enabled in [false, true] {
+        let mut timeline = stopped(due);
+        let now = due - MINUTE_MS;
+        let setting = if enabled { Waiting } else { Offered };
+        assert_eq!(timeline.shown(now, enabled), Some((setting, true)));
+        timeline.choose(QuotaResumeChoice::Decline, now);
+        assert_eq!(timeline.shown(now, enabled), Some((Offered, true)));
+        // Codex says it again when somebody tries before the time has come.
+        for (revision, screen) in [(12, Screen::Working), (13, quota)] {
+            timeline.step(1, revision, screen, now + 1000, enabled);
+        }
+        assert_eq!(timeline.shown(now + 1000, enabled), Some((Offered, true)));
+        timeline.choose(QuotaResumeChoice::Hide, now + 1000);
+        assert_eq!(timeline.shown(now + 1000, enabled), None);
+        assert!(timeline.see(1, 13, quota, due, enabled).is_none());
+        // The next limit is a new question.
+        let later = Screen::Quota {
+            retry: retry_time("■ You've hit your usage limit. Try again at 10:00 PM.").unwrap(),
+            input: Input::Empty,
+            rows: ROWS,
+        };
+        for (revision, screen) in [(14, Screen::Working), (15, later)] {
+            timeline.step(1, revision, screen, due + MINUTE_MS, enabled);
+        }
+        let asked = timeline.shown(due + MINUTE_MS, enabled);
+        assert_eq!(asked, Some((setting, true)));
+        timeline.choose(QuotaResumeChoice::Resume, due + MINUTE_MS);
+        let now = at(23, 22, 1);
+        assert!(timeline.see(1, 15, later, now, enabled).is_some());
+    }
+}
+
+#[test]
+fn a_notice_that_a_restart_found_goes_on_once_a_person_asks() {
+    let due = at(23, 17, 1);
+    let quota = same_time_quota();
+    let offered = Some((QuotaResumeState::Offered, true));
+    let mut timeline = Timeline::new(None);
+    timeline.step(1, 10, quota, due - MINUTE_MS, true);
+    assert_eq!(timeline.shown(due - MINUTE_MS, true), offered);
+    // Nobody asked, and its time passes.
+    timeline.step(1, 10, quota, due, true);
+    assert_eq!(timeline.shown(due, true), None);
+
+    let mut timeline = Timeline::new(None);
+    timeline.step(1, 10, quota, due - MINUTE_MS, true);
+    timeline.choose(QuotaResumeChoice::Resume, due - MINUTE_MS);
+    let waiting = Some((QuotaResumeState::Waiting, true));
+    assert_eq!(timeline.shown(due - MINUTE_MS, true), waiting);
+    let gate = timeline.see(1, 11, quota, due, true).unwrap();
+    assert_eq!(gate.first_revision, 10);
+}
+
+#[test]
+fn the_line_says_what_is_sent_and_who_goes_first() {
+    use QuotaResumeState::{Held, InUse, Waiting};
+    let due = at(23, 17, 1);
+    let draft = quota_with(Input::Draft);
+    let busy = Delivery::Retry(Reason::PersonRecent);
+    let mut timeline = stopped(due);
+    timeline.step(1, 12, draft, due - 1000, true);
+    assert_eq!(timeline.shown(due - 1000, true), Some((Waiting, false)));
+    assert!(timeline.by_rows(12, draft, due).is_some());
+    timeline.answer(Keys::Submit, busy, due);
+    assert_eq!(timeline.shown(due, true), Some((Held, false)));
+    let late = due + 5 * MINUTE_MS;
+    assert!(matches!(
+        timeline.step(1, 12, draft, late, true),
+        Step::End(End::Expired(_), 1)
+    ));
+    assert_eq!(timeline.shown(late, true), Some((InUse, false)));
+    // Whoever asks again has seen the draft, and only what they do after that holds it back.
+    timeline.choose(QuotaResumeChoice::Resume, late);
+    let now = late + 1000;
+    assert_eq!(
+        timeline.by_rows(12, draft, now),
+        Some((Keys::Submit, Duration::ZERO))
+    );
+    timeline.answer(Keys::Submit, busy, now);
+    let now = now + 2 * SCREEN_GATE_QUIET_MILLISECONDS;
+    let (_, age) = timeline.by_rows(12, draft, now).unwrap();
+    assert_eq!(age, Duration::from_secs(4));
+
+    // The prompt that stands in the composer is no draft.
+    let mut timeline = typed_alone(due, Delivery::Queued);
+    timeline.step(1, 12, draft, due + 100, true);
+    assert_eq!(timeline.shown(due + 100, true), Some((Waiting, true)));
+}
+
+#[test]
+fn a_notice_that_outlasts_what_was_sent_is_told() {
+    let due = at(23, 17, 1);
+    let quota = same_time_quota();
+    let mut timeline = stopped(due);
+    assert!(timeline.see(1, 11, quota, due, true).is_some());
+    timeline.answer(Keys::Prompt, Delivery::Queued, due);
+    assert_eq!(timeline.shown(due, true), None);
+    timeline.step(1, 11, quota, due + 5000, true);
+    let failed = Some((QuotaResumeState::Failed, true));
+    assert_eq!(timeline.shown(due + 5000, true), failed);
+    timeline.step(1, 12, Screen::Working, due + 5050, true);
+    assert_eq!(timeline.shown(due + 5050, true), None);
+}
+
+#[test]
+fn a_notice_out_of_sight_is_not_shown() {
+    let due = at(23, 17, 1);
+    let quota = same_time_quota();
+    let mut timeline = stopped(due);
+    let now = due - 30_000;
+    timeline.step(1, 12, quota, now, true);
+    // A redraw hides it from a look, a picker or another program for longer.
+    assert!(timeline.shown(now + 900, true).is_some());
+    assert!(timeline.shown(now + 1100, true).is_none());
+    timeline.step(1, 13, quota, now + 2000, true);
+    timeline.step(1, 14, Screen::Clear, now + 2050, true);
+    assert!(timeline.shown(now + 2050, true).is_none());
 }

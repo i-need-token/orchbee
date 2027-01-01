@@ -245,6 +245,19 @@ impl Locale {
         }
     }
 
+    /// When something happens: its time, after its day where that is not today.
+    pub(crate) fn usage_moment(self, at: i64, now: i64) -> String {
+        let clock = time(at);
+        if day_start(at) == day_start(now) {
+            return clock;
+        }
+        let day = self.usage_day(at, now);
+        match self {
+            Self::EnUs => format!("{day}, {clock}"),
+            Self::ZhCn => format!("{day} {clock}"),
+        }
+    }
+
     /// When an Agent was told something: within an hour how long ago, else its time or its day.
     pub(crate) fn usage_told(self, at: i64, now: i64) -> String {
         let ago = (now - at).max(1);

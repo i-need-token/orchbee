@@ -70,6 +70,7 @@ impl WorkbenchClientUi {
         self.processes.set_origin(lanes.clone());
         self.usage.set_origin(lanes.clone(), wake);
         self.agent_confirmations.set_origin(lanes.clone());
+        self.quota_resumes.set_origin(lanes.clone());
         self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(lanes.clone());
         self.start_jobs.set_origin(lanes.clone());

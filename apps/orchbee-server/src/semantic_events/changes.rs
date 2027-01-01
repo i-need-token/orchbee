@@ -141,8 +141,9 @@ impl SessionChangeSignal {
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
-    /// What the Server shows about answering an Agent's confirmations changed. It is neither commit
-    /// nor output, so only the streams that follow it reevaluate.
+    /// What the Server shows about answering an Agent's confirmations, or about an Agent going on
+    /// after its usage limit, changed. It is neither commit nor output, so only the streams that
+    /// follow it reevaluate.
     pub fn notify_agent_confirmations(&self) {
         let mut state = self
             .state

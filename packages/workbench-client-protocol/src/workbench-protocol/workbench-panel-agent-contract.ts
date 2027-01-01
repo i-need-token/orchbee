@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isQuotaResumePrompt } from '../setting-keys';
 import {
 	SessionIdSchema,
 	TerminalPresentationIdSchema,
@@ -68,6 +69,7 @@ export const TerminalAgentBindingSchema = z
 		hostTerminalId: hostIdentity,
 	})
 	.readonly();
+const quotaResumeTime = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 /** The Server's routine-confirmation choice for one Agent: off, this run only, or every Agent of its type. */
 const AgentConfirmationChoiceSchema = z.enum(['off', 'run', 'agent-type']);
 const AgentConfirmationWaitSchema = z.enum([
@@ -115,6 +117,30 @@ const PresentationConfirmationRowSchema = z
 		confirmation: AgentConfirmationViewSchema.nullable(),
 	})
 	.refine((row) => row.confirmation === null || row.binding !== null)
+	.readonly();
+/** Whether an Agent that stopped at its usage limit goes on by itself once the limit has reset. */
+const QuotaResumeViewSchema = z
+	.strictObject({
+		/**
+		 * `offered` waits for a person's word, `waiting` goes on at `resumesAt`, `held` is due and waits
+		 * for a person at the terminal to pause, and the others were given up: `in-use` since somebody
+		 * used the terminal, `failed` for any other reason.
+		 */
+		state: z.enum(['offered', 'waiting', 'held', 'in-use', 'failed']),
+		/** Unix milliseconds. */
+		resumesAt: quotaResumeTime,
+		/** The prompt that is sent; null where the text in the Agent's input box is, as it stands. */
+		sends: z.string().refine(isQuotaResumePrompt).nullable(),
+	})
+	.readonly();
+/** One requested Presentation; a resume needs the Presentation's binding. */
+const PresentationQuotaResumeRowSchema = z
+	.strictObject({
+		presentationId: TerminalPresentationIdSchema,
+		binding: WorkbenchPresentationBindingSchema.nullable(),
+		resume: QuotaResumeViewSchema.nullable(),
+	})
+	.refine((row) => row.resume === null || row.binding !== null)
 	.readonly();
 const conversationPath = z
 	.string()
@@ -1153,6 +1179,26 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			expectedBinding: WorkbenchPresentationBindingSchema,
 		})
 		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resumes'),
+			presentationIds: z
+				.array(TerminalPresentationIdSchema)
+				.max(64)
+				.refine((ids) => new Set(ids).size === ids.length)
+				.readonly(),
+		})
+		.readonly(),
+	/** A person's word about one limit, the one whose row said `resumesAt`. */
+	z
+		.strictObject({
+			kind: z.literal('quota-resume-choose'),
+			presentationId: TerminalPresentationIdSchema,
+			expectedBinding: WorkbenchPresentationBindingSchema,
+			resumesAt: quotaResumeTime,
+			choice: z.enum(['resume', 'decline', 'hide']),
+		})
+		.readonly(),
 	/** Marks the finished turn in the Presentation's terminal as seen, as typed input there does. */
 	z
 		.strictObject({
@@ -1748,6 +1794,22 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('confirmation-chosen'),
 			presentation: PresentationConfirmationRowSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resumes'),
+			presentations: z
+				.array(PresentationQuotaResumeRowSchema)
+				.max(64)
+				.refine((rows) => new Set(rows.map((row) => row.presentationId)).size === rows.length)
+				.readonly(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('quota-resume-chosen'),
+			presentation: PresentationQuotaResumeRowSchema,
 		})
 		.readonly(),
 	/** `changed` is false when no completion awaited input in that terminal. */

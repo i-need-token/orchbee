@@ -7,7 +7,6 @@ use crate::{
     agent_confirmation::StyledRow,
     agent_screen::{Detection, ScreenDetector, ScreenInput},
     local_terminal_service::agent_confirmation::ConfirmationScreen,
-    local_terminal_service::agent_quota_resume::QuotaResumes,
     local_terminal_service::tab_close::evidence::{CloseFacts, CloseSample, ShellReport},
     session_coordinator::host_time_as_creation,
 };
@@ -817,7 +816,6 @@ pub(super) fn observe(
     template: WorkerRequest,
     stop: &AtomicBool,
     detector: &ScreenDetector,
-    quota_resumes: Option<&mut QuotaResumes>,
     needs: &mut super::ScreenNeeds,
     started: Instant,
 ) -> Option<SampledScreen> {
@@ -944,16 +942,12 @@ pub(super) fn observe(
             agent.zip(projection),
         );
     }
-    if !stop.load(Ordering::Acquire)
-        && let Some((resumes, agent)) = quota_resumes.zip(agent)
-        && let Some(frame) = projection
-    {
-        resumes.observe(
-            viewer.service,
+    if !stop.load(Ordering::Acquire) {
+        viewer.service.observe_quota_resume(
             &viewer.handle,
             viewer.target,
             agent,
-            frame,
+            projection,
             detection,
             || local_time(viewer, template, stop),
         );

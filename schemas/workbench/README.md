@@ -1502,6 +1502,18 @@ Server's handshake answer lists the `client-server` capability `agent-confirmati
 Shared conformance cases in `workbench-panel-agent-confirmation-conformance-v1.json`
 cover the actions, the outcomes, each choice, a pressed text and the rejected shapes.
 
+`quota-resumes` and `quota-resume-choose` tell a Client whether an Agent goes on by itself after the
+usage limit it stopped at, and take a person's word about that limit, in the shape and under the
+rules of the confirmations above. A row's `resume` is null while its terminal shows no limit to go
+on after. `offered` sends nothing unless a person asks, `waiting` goes on at `resumesAt`, `held` is
+due and lets the person at the terminal go first, and `in-use` and `failed` say that it was given up,
+the first since somebody used the terminal until then. `sends` is the prompt, or null where the text
+in the Agent's input box goes as it stands. A choice names the binding and the `resumesAt` the
+person saw and holds for that limit alone; `not-found` says that the limit is gone. `hide` takes the
+row away for every Client, except while something is going to be sent. A Client sends these actions
+only after the Server's handshake answer lists the `client-server` capability `agent-quota-resume`.
+Shared conformance cases in `workbench-panel-agent-quota-resume-conformance-v1.json` cover them.
+
 `completion-acknowledge` takes one Presentation ID and the binding the Client expects, and
 marks the finished turn of the Agent in that terminal as seen, as typed input accepted there
 does: a completion awaiting input becomes acknowledged until the Agent's state changes, and

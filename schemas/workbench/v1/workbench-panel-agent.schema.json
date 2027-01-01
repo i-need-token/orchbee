@@ -602,6 +602,48 @@
 						}
 					},
 					"required": ["kind", "presentationId", "expectedBinding", "providerId"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-quota-resume.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resumes"
+						},
+						"presentationIds": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/identity"
+							},
+							"maxItems": 64,
+							"uniqueItems": true
+						}
+					},
+					"required": ["kind", "presentationIds"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-quota-resume.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resume-choose"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"expectedBinding": {
+							"$ref": "#/$defs/binding"
+						},
+						"resumesAt": {
+							"$ref": "#/$defs/quotaResumeTime"
+						},
+						"choice": {
+							"enum": ["resume", "decline", "hide"]
+						}
+					},
+					"required": ["kind", "presentationId", "expectedBinding", "resumesAt", "choice"]
 				}
 			]
 		},
@@ -1219,6 +1261,36 @@
 						}
 					},
 					"required": ["kind", "presentationId", "binding"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resumes"
+						},
+						"presentations": {
+							"type": "array",
+							"maxItems": 64,
+							"items": {
+								"$ref": "#/$defs/presentationQuotaResumeRow"
+							}
+						}
+					},
+					"required": ["kind", "presentations"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "quota-resume-chosen"
+						},
+						"presentation": {
+							"$ref": "#/$defs/presentationQuotaResumeRow"
+						}
+					},
+					"required": ["kind", "presentation"]
 				}
 			]
 		},
@@ -2151,6 +2223,84 @@
 					}
 				},
 				"required": ["confirmation"]
+			},
+			"then": {
+				"properties": {
+					"binding": {
+						"$ref": "#/$defs/binding"
+					}
+				}
+			}
+		},
+		"quotaResumeTime": {
+			"$comment": "Unix milliseconds.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 9007199254740991
+		},
+		"quotaResumeView": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"state": {
+					"enum": ["offered", "waiting", "held", "in-use", "failed"]
+				},
+				"resumesAt": {
+					"$ref": "#/$defs/quotaResumeTime"
+				},
+				"sends": {
+					"anyOf": [
+						{
+							"$comment": "A prompt that the setting agents.quota_resume.prompt admits.",
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 1024,
+							"pattern": "^(?!\\s*[/!])(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]+$"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["state", "resumesAt", "sends"]
+		},
+		"presentationQuotaResumeRow": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"presentationId": {
+					"$ref": "#/$defs/identity"
+				},
+				"binding": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/binding"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"resume": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/quotaResumeView"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["presentationId", "binding", "resume"],
+			"if": {
+				"properties": {
+					"resume": {
+						"type": "object"
+					}
+				},
+				"required": ["resume"]
 			},
 			"then": {
 				"properties": {

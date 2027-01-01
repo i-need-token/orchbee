@@ -156,6 +156,31 @@ interface ProjectedTerminalRuntimeSource {
 	subscribe(listener: () => void): () => void;
 }
 
+/** Whether an Agent that stopped at its usage limit goes on by itself once the limit has reset. */
+export interface ProjectedTerminalQuotaResume {
+	/** When it goes on, in Unix milliseconds. */
+	readonly resumesAt: number;
+	/** The prompt that is sent; null where the text in the Agent's input box is, as it stands. */
+	readonly sends: string | null;
+	/**
+	 * `offered` waits for a person's word, `waiting` goes on at that time, and `held` is due and lets
+	 * the person at the terminal finish. The others were given up: `in-use` since somebody used the
+	 * terminal, `failed` for any other reason.
+	 */
+	readonly state: 'failed' | 'held' | 'in-use' | 'offered' | 'waiting';
+}
+
+interface ProjectedTerminalQuotaResumeSource {
+	/** The same object answers until it changes. */
+	getSnapshot(presentationId: TerminalPresentationId): ProjectedTerminalQuotaResume | null;
+	subscribe(listener: () => void): () => void;
+	/** A person's word about the limit that shows now; resolves false where it was not taken. */
+	choose(
+		presentationId: TerminalPresentationId,
+		choice: 'decline' | 'hide' | 'resume',
+	): Promise<boolean>;
+}
+
 export interface ProjectedTerminalSurfaceCapability {
 	readonly agentObservationSource?: WorkbenchAgentSource | undefined;
 	readonly applicationLocaleSource?: ApplicationLocaleSource | undefined;
@@ -218,6 +243,8 @@ export interface ProjectedTerminalSurfaceCapability {
 	readonly mobileInputBar?: boolean | undefined;
 	/** Opens the Quit All confirmation; absent where this Client offers no Quit All. */
 	readonly quitAll?: (() => void) | undefined;
+	/** What becomes of Agents at their usage limits; absent where the Server does not tell. */
+	readonly quotaResumes?: ProjectedTerminalQuotaResumeSource | undefined;
 	/**
 	 * The Session's terminal-runtime state, where its Server publishes one. Without it, every terminal
 	 * keeps its own recovery and Retry.

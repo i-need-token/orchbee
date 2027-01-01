@@ -267,6 +267,8 @@ pub enum HitTarget {
     HintPageButton(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control.
     HintCloseButton,
+    /// A control of the line about a usage limit.
+    QuotaResumeButton(orchbee_workbench_protocol::QuotaResumeChoice),
     /// The eye beside one part of an Agent's card.
     SidebarRowEndButton(crate::client_actions::RowEndPart),
     TabListButton,
@@ -465,6 +467,8 @@ pub enum GlobalChromeAction {
     OpenHintPage(crate::one_time_hint::OneTimeHint),
     /// The one-time hint's close control, which takes it away for good.
     CloseHint,
+    /// A person's word about the usage limit that the focused terminal's Agent stopped at.
+    QuotaResume(orchbee_workbench_protocol::QuotaResumeChoice),
     /// The eye beside one part of an Agent's card: shows the part at the end of every Agent's row, or
     /// hides it there, as its menu row does.
     SidebarRowEnd(crate::client_actions::RowEndPart),

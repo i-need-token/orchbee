@@ -1,0 +1,459 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "quota-resumes-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"33333333333333333333333333333333",
+						"77777777777777777777777777777777"
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-resume-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resumesAt": 1798790460000,
+					"choice": "resume"
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-decline-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resumesAt": 1798790460000,
+					"choice": "decline"
+				}
+			}
+		},
+		{
+			"name": "quota-resume-choose-hide-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resumesAt": 1798790460000,
+					"choice": "hide"
+				}
+			}
+		},
+		{
+			"name": "quota-resumes-result",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": null,
+							"resume": null
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "000000000000000000000000000000a1",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "offered",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						},
+						{
+							"presentationId": "000000000000000000000000000000a2",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						},
+						{
+							"presentationId": "000000000000000000000000000000a3",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "held",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						},
+						{
+							"presentationId": "000000000000000000000000000000a4",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "in-use",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						},
+						{
+							"presentationId": "000000000000000000000000000000a5",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "failed",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "quota-resume-chosen-with-text-in-the-input-box",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resume-chosen",
+					"presentation": {
+						"presentationId": "33333333333333333333333333333333",
+						"binding": {
+							"workerId": "44444444444444444444444444444444",
+							"terminalId": "66666666666666666666666666666666"
+						},
+						"resume": {
+							"state": "waiting",
+							"resumesAt": 1798790460000,
+							"sends": null
+						}
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "quota-resumes-request-repeated-id",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resumes",
+					"presentationIds": [
+						"33333333333333333333333333333333",
+						"33333333333333333333333333333333"
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resume-choose-unknown-choice",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resumesAt": 1798790460000,
+					"choice": "always"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resume-choose-time-zero",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "quota-resume-choose",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"resumesAt": 0,
+					"choice": "resume"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-unknown-state",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "called-off",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-command-prompt",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": " /quit"
+							}
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-blank-prompt",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": " "
+							}
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-prompt-over-byte-bound",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+							}
+						}
+					]
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "quota-resumes-result-resume-without-binding",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": null,
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-unknown-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": "continue",
+								"notice": 1
+							}
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "quota-resumes-result-repeated-presentation-id",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "quota-resumes",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": null
+						},
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"binding": {
+								"workerId": "44444444444444444444444444444444",
+								"terminalId": "66666666666666666666666666666666"
+							},
+							"resume": {
+								"state": "waiting",
+								"resumesAt": 1798790460000,
+								"sends": "continue"
+							}
+						}
+					]
+				}
+			},
+			"boundary": "semantic"
+		}
+	]
+}

@@ -196,8 +196,17 @@ Transient refusals that prove zero queued input can retry from a fresh frame eve
 for up to five minutes from the first look at the due notice, so a machine that slept through
 the deadline still resumes when it wakes. An outcome that may have submitted the composer
 consumes the notice. Right ends the paste burst of a Codex on Windows before an Enter in the same
-input submits the composer, and changes nothing elsewhere. Each notice's arming, the end of its delivery and a screen that keeps it from
-being used are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
+input submits the composer, and changes nothing elsewhere.
+
+While the notice stands, Clients say on its terminal when the Agent goes on and what is sent, or
+that it did not go on. A person's word there goes before the switch and holds for that limit alone,
+until the Session restarts. A yes also stands in for the evidence above: a notice that is not known
+to be new is answered too, one whose delivery has ended is answered again, and what anyone did at
+the terminal before the yes no longer counts.
+
+Each notice's arming, the end of its delivery, a person's word and a screen that keeps the notice
+from being used are recorded as `agent-quota-resume` in the
+[diagnostic log](../README.md#diagnostic-log).
 
 ## Program status precedence
 
