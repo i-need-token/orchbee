@@ -55,7 +55,7 @@ pub(super) fn atomcode(home: &Path, processes: &[RunAnchor]) -> Option<String> {
     let held = holding(&sessions, leases, processes)?;
     let begun = |lease: &&PathBuf| {
         let kept = |kind: &&str| lease.with_extension(kind).is_file();
-        ["events", "jsonl"].iter().any(|kind| kept(kind))
+        ["events", "jsonl"].iter().any(kept)
     };
     sole((held.iter().filter(begun)).filter_map(|lease| named(stem(lease)?)))
 }
