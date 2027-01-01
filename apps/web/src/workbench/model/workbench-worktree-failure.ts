@@ -75,20 +75,30 @@ export function workbenchWorktreeFailureDescriptor(
 	return WORKTREE_FAILURE_DESCRIPTORS[cause];
 }
 
-/** What a failed Worktree command says: a removal names what is in use, where the Session says it. */
+/**
+ * What a failed Worktree command says: a creation or opening gives Git's reason, and a removal names
+ * what is in use, where the Session says it.
+ */
 export function workbenchWorktreeFailureMessage(
 	command: WorkbenchWorktreeCommand['kind'],
 	{
 		cause,
+		gitReason,
 		inUse,
 	}: {
 		readonly cause: WorkbenchWorktreeFailureCause;
+		readonly gitReason?: string;
 		readonly inUse?: WorkbenchWorktreeInUse;
 	},
 ): WorktreeFailureMessage {
-	if (inUse === undefined || command === 'create' || command === 'open') {
-		return { descriptor: workbenchWorktreeFailureDescriptor(command, cause) };
+	const descriptor = workbenchWorktreeFailureDescriptor(command, cause);
+	if (gitReason !== undefined && descriptor === workbenchMessages.worktreeCreateFailed) {
+		return { descriptor: workbenchMessages.worktreeCreateRefused, values: { reason: gitReason } };
 	}
+	if (gitReason !== undefined && descriptor === workbenchMessages.worktreeOpenFailed) {
+		return { descriptor: workbenchMessages.worktreeOpenRefused, values: { reason: gitReason } };
+	}
+	if (inUse === undefined || command === 'create' || command === 'open') return { descriptor };
 	const { path, program } = inUse;
 	// The system says who has a file open, and of a folder only that somebody does.
 	if (path === null) return { descriptor: workbenchMessages.worktreeFailureFolderInUse };

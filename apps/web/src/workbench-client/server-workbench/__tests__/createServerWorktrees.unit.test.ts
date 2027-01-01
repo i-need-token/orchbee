@@ -159,6 +159,32 @@ describe('createServerWorktrees', () => {
 		expect(outcome).toMatchObject({ kind: 'unknown' });
 	});
 
+	it("gives Git's reason for refusing a creation, without its progress and hints", async () => {
+		const output =
+			"Preparing worktree (new branch 'topic')\nfatal: not a valid object name: 'develop'\nhint: none\n";
+		const { outcome } = await run(CREATE, () => ({
+			kind: 'failed',
+			progress: {
+				checkout: null,
+				gitEffect: 'may-have-changed',
+				path: NEW_CHECKOUT,
+				workspace: { kind: 'unassociated' },
+			},
+			reason: {
+				diagnostics: [...new TextEncoder().encode(output)],
+				error: 'git-failed',
+				kind: 'git',
+				stage: 'mutate',
+				status: 128,
+			},
+			resumable: true,
+		}));
+		expect(outcome).toMatchObject({
+			cause: 'git-failed',
+			gitReason: "not a valid object name: 'develop'",
+		});
+	});
+
 	it('names what keeps a checkout, and leaves the next removal to ask anew', async () => {
 		const { outcome } = await run(
 			{ directory: CHECKOUT, kind: 'remove', path: CHECKOUT, workspaceId: WORKSPACE },

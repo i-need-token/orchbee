@@ -3,7 +3,7 @@
 
 use super::WorkbenchClientView;
 pub(crate) use crate::localization::PersistentStatus;
-use crate::localization::{Locale, MachineUpdate, WorkbenchClientNotice};
+use crate::localization::{Locale, MachineUpdate, WorkbenchClientNotice, WorktreeMode};
 use crate::workbench_state::workspace_setup::{LocationLabelStatus, SetupStatus};
 use orchbee_workbench_protocol::{
     PresentationHold, TerminalRuntimeMachineState, TerminalRuntimeState, TerminalRuntimeStopReason,
@@ -90,6 +90,15 @@ impl WorkbenchClientView<'_> {
                 return NativeStatus::notice(
                     locale.native_notice_forms(WorkbenchClientNotice::LaunchRequestTooLarge, None),
                 );
+            }
+            if notice == crate::localization::WorktreeNotice::Failed
+                && (view.worktree()).is_some_and(|worktree| worktree.mode() != WorktreeMode::Remove)
+                && let Some(refused) =
+                    (view.worktree_failure()).and_then(|failure| locale.worktree_refused(failure))
+            {
+                let mut status = NativeStatus::fact(refused);
+                status.shorter = vec![locale.worktree_status_line(notice, None)];
+                return status;
             }
             if notice == crate::localization::WorktreeNotice::Pending
                 && let Some((mode, files)) = view.worktree_files()

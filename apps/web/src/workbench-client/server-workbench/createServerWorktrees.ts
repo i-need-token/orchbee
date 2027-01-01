@@ -257,6 +257,18 @@ function whatIsInUse(reason: WorktreeOperationFailure): {
 		: {};
 }
 
+/** The characters of Git's reason a notice shows, at the most. */
+const MAXIMUM_GIT_REASON_LENGTH = 300;
+
+/** The first line of Git's output that names an error, which its progress and hints surround. */
+function whyGitRefused(reason: WorktreeOperationFailure): { readonly gitReason?: string } {
+	if (reason.kind !== 'git') return {};
+	const output = new TextDecoder().decode(Uint8Array.from(reason.diagnostics));
+	const gitReason = /^(?:error|fatal): (.*\S)/mu.exec(output)?.[1];
+	if (gitReason === undefined) return {};
+	return { gitReason: gitReason.replaceAll(/\p{Cc}/gu, ' ').slice(0, MAXIMUM_GIT_REASON_LENGTH) };
+}
+
 function failed(cause: WorkbenchWorktreeFailureCause): WorkbenchWorktreeOutcome {
 	return { kind: 'failed', cause, resumable: null };
 }
@@ -371,6 +383,7 @@ export function createServerWorktrees(
 					kind: 'failed',
 					cause: failureCause(reason),
 					...whatIsInUse(reason),
+					...whyGitRefused(reason),
 				} as const;
 				if (
 					expectation.kind !== 'removed' ||

@@ -192,6 +192,8 @@ export type WorkbenchWorktreeOutcome =
 	| {
 			readonly kind: 'failed';
 			readonly cause: WorkbenchWorktreeFailureCause;
+			/** Why Git refused, in its own words; absent where it gave no reason. */
+			readonly gitReason?: string;
 			/** With `directory-in-use`, what is in use, where the Session says it. */
 			readonly inUse?: WorkbenchWorktreeInUse;
 			readonly resumable: WorkbenchWorktreeStoppedRemoval | null;

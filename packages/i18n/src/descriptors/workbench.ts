@@ -2474,6 +2474,18 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.openFailed'],
 		description: 'Status line when Git or the Worker stopped opening a Worktree.',
 	},
+	worktreeCreateRefused: {
+		id: 'workbench.worktrees.createRefused',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.createRefused'],
+		description:
+			"Notice when Git refused to create a Worktree; reason is Git's own line, in English and without a final stop, such as: not a valid object name: 'develop'.",
+	},
+	worktreeOpenRefused: {
+		id: 'workbench.worktrees.openRefused',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.openRefused'],
+		description:
+			"Notice when Git refused to open a Worktree; reason is Git's own line, in English and without a final stop.",
+	},
 	worktreeFailureCheckoutInUse: {
 		id: 'workbench.worktrees.failure.checkoutInUse',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.checkoutInUse'],

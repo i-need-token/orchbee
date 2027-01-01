@@ -607,6 +607,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.outcomeUnknown': '不确定是否完成，请先看一下再重试。',
 	'workbench.worktrees.createFailed': '没能创建工作树。',
 	'workbench.worktrees.openFailed': '没能打开工作树。',
+	'workbench.worktrees.createRefused': '没能创建工作树。Git：{reason}',
+	'workbench.worktrees.openRefused': '没能打开工作树。Git：{reason}',
 	'workbench.worktrees.failure.checkoutInUse': '其他工作区仍在使用此检出目录。请先关闭对应工作区。',
 	'workbench.worktrees.failure.checkoutNotFound': 'Git 已不再将此检出登记为工作树。',
 	'workbench.worktrees.failure.closeIncomplete': '没能关闭所有终端。请检查固定标签页和标签页组。',

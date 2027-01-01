@@ -1,6 +1,6 @@
 //! Localized Worktree forms, retained receipts and progress hints.
 use super::Locale;
-use orchbee_workbench_protocol::WorktreeFileCount;
+use orchbee_workbench_protocol::{WorktreeFileCount, WorktreeOperationFailure};
 use std::borrow::Cow;
 mod removal;
 
@@ -246,6 +246,22 @@ impl Locale {
                 "没能移除工作树：它的工作区里有网页要求离开前确认。请在桌面端关闭该网页，然后重试。"
             }
         }
+    }
+    /// A creation or an opening that Git refused, with the first line of its output that names an
+    /// error; none where it gave no reason.
+    pub(crate) fn worktree_refused(self, failure: &WorktreeOperationFailure) -> Option<String> {
+        let WorktreeOperationFailure::Git { diagnostics, .. } = failure else {
+            return None;
+        };
+        let output = String::from_utf8_lossy(diagnostics);
+        let reason = output.lines().find_map(|line| {
+            (line.strip_prefix("error: ")).or_else(|| line.strip_prefix("fatal: "))
+        })?;
+        let reason = crate::terminal_text::sanitize_terminal_text(reason.trim_end());
+        Some(match self {
+            Self::EnUs => format!("Couldn't finish the worktree action. Git: {reason}"),
+            Self::ZhCn => format!("没能完成工作树操作。Git：{reason}"),
+        })
     }
     /// How far a running operation has come with the checkout's files; 100% only once none is left.
     pub(crate) fn worktree_files(self, mode: WorktreeMode, files: WorktreeFileCount) -> String {

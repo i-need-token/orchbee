@@ -353,6 +353,9 @@ fn render_task(
         let removed_branch = view
             .removed_branch()
             .filter(|_| notice == WorktreeNotice::Removed);
+        let refused = (view.removal_failure())
+            .filter(|_| notice == WorktreeNotice::Failed)
+            .and_then(|reason| locale.worktree_refused(reason));
         let text: Cow<'_, str> = match view.removal_failure() {
             Some(WorktreeOperationFailure::LaunchRequestTooLarge {})
                 if notice == WorktreeNotice::Failed =>
@@ -372,7 +375,10 @@ fn render_task(
                 .into(),
             _ => match view.files().filter(|_| notice == WorktreeNotice::Pending) {
                 Some((mode, files)) => locale.worktree_files(mode, files).into(),
-                None => locale.worktree_stage_notice(notice, stage).into(),
+                None => refused.map_or_else(
+                    || locale.worktree_stage_notice(notice, stage).into(),
+                    Cow::Owned,
+                ),
             },
         };
         // A branch the removal could not delete as asked is the part that did not go as planned.

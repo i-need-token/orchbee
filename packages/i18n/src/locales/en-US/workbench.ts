@@ -639,6 +639,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.outcomeUnknown': 'Not sure it finished. Check, then try again.',
 	'workbench.worktrees.createFailed': "Couldn't create the worktree.",
 	'workbench.worktrees.openFailed': "Couldn't open the worktree.",
+	'workbench.worktrees.createRefused': "Couldn't create the worktree. Git: {reason}",
+	'workbench.worktrees.openRefused': "Couldn't open the worktree. Git: {reason}",
 	'workbench.worktrees.failure.checkoutInUse':
 		'Another Workspace uses this checkout. Close that Workspace first.',
 	'workbench.worktrees.failure.checkoutNotFound':
