@@ -38,7 +38,7 @@ pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};
 pub(crate) use orchbee_agent_records::{Found as FoundConversation, RunProbe, comes_back};
 pub(crate) use process_sources::{antigravity_open, opens, qoder_program};
 pub(super) use returning::Returns;
-pub(crate) use returning::{ConversationAgent, ConversationHolder};
+pub(crate) use returning::{ConversationAgent, ConversationHolder, Resuming};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

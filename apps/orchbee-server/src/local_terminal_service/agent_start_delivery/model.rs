@@ -39,13 +39,12 @@ pub(super) const SETTLING: Duration =
 /// What the prompt readiness rule, which resume also uses, made of one read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Prompt {
-    /// Worth one gated send now: the shell is idle, and its own prompt marks say it waits for
-    /// input.
+    /// Worth one gated send now: the shell's own prompt marks say it waits for input.
     Marked,
-    /// Idle and silent, with no prompt mark left on its screen: only the Host's gate can tell
-    /// whether it waits at its prompt.
+    /// Silent, with no prompt mark left on its screen: only the Host's gate can tell whether it
+    /// waits at its prompt.
     Silent,
-    /// The shell's own report, or another program in its console, says a command runs.
+    /// The shell's own report says a command runs.
     Busy,
     /// The read cannot tell.
     Unknown,

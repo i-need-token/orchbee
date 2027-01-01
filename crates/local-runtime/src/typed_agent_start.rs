@@ -2,8 +2,11 @@
 //! typed line carries: one composition for every caller that types one, a Client's start in a Panel
 //! and the Server's typed start and resume, so all of them type the same text into the same
 //! shells. It builds text only; whether and when a line is typed stays with its caller.
-use crate::command::posix_command_line;
+use crate::command::{posix_command_line, posix_shell_word, windows_powershell_literal};
 use crate::directory::{windows_cmd_agent_start_line, windows_powershell_agent_start_line};
+
+#[cfg(test)]
+mod tests;
 
 /// The family of shell a line is typed into, as the Host's launch record names the shell.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,6 +60,28 @@ pub fn typed_agent_start_line(
         TypedLineShell::Posix => posix_command_line(program, arguments),
     }
     .filter(|line| line.len() <= TYPED_LIMIT)
+}
+
+/// `line` typed into a shell that stands in another folder than `directory`, an absolute one, where
+/// the line is to run: it takes the shell there first and leaves it there, and runs nothing where
+/// that fails. Nothing when the shell cannot be told the folder's name, as cmd one with a `%`,
+/// which it expands inside quotes too.
+#[must_use]
+pub fn line_in_directory(shell: TypedLineShell, directory: &str, line: &str) -> Option<String> {
+    if directory.chars().any(char::is_control) {
+        return None;
+    }
+    Some(match shell {
+        TypedLineShell::Powershell => {
+            let directory = windows_powershell_literal(directory);
+            format!("Set-Location -LiteralPath {directory} -ErrorAction Stop; {line}")
+        }
+        TypedLineShell::Cmd if directory.contains(['"', '%']) => return None,
+        TypedLineShell::Cmd => format!("cd /d \"{directory}\" && {line}"),
+        TypedLineShell::Posix => {
+            format!("builtin cd {} && {line}", posix_shell_word(directory)?)
+        }
+    })
 }
 
 /// `line` as typed, marked with `run_token` for a shell that [strips the

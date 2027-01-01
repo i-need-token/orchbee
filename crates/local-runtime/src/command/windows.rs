@@ -48,7 +48,8 @@ pub(crate) fn windows_agent_invocation(program: &str, args: &[String]) -> Option
     ))
 }
 
-fn literal(value: &str) -> String {
+/// `value` as one PowerShell expression that gives exactly that text.
+pub(crate) fn literal(value: &str) -> String {
     // PowerShell recognizes smart quote characters as delimiters too.
     if value.contains(['\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}']) {
         return format!(

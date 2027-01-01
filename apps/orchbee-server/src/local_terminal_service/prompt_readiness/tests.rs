@@ -1,4 +1,4 @@
-//! How a reported directory compares with the one a line expects.
+//! How a reported directory compares with the one a line is for.
 use super::directory::{same_directory, same_directory_on};
 use crate::local_terminal_service::TerminalPathRules::{Posix, Windows};
 

@@ -34,9 +34,9 @@ impl LocalTerminalService {
     /// found of a run tells, which the reads of its title and each look at its conversation keep up
     /// to date.
     pub(super) fn open_conversations(&self, machine: &WorkbenchPlacement) -> OpenConversations {
-        let resuming = self.agent_resume.waits();
+        let resuming = self.agent_resume.resuming();
         let holders = (self.coordinator.lock().ok())
-            .and_then(|coordinator| coordinator.conversation_agents(resuming))
+            .and_then(|coordinator| coordinator.conversation_agents(&resuming))
             .unwrap_or_default();
         let here = *machine == WorkbenchPlacement::Local;
         let mut open: Vec<_> = holders

@@ -29,8 +29,8 @@
 //! give-up cannot be provoked or read through the CLI, and stay with the Server's decision tables.
 //!
 //! A restored terminal carries no launch environment: the Host projects `PATH` from the registry,
-//! where a real provider may be installed. cmd resolves a command from its current directory
-//! first, a resume is typed only in the retained directory, and every work directory holds every
+//! where a real provider may be installed. cmd resolves a command from its current directory first,
+//! a resumed Agent always starts in the retained directory, and every work directory holds every
 //! provider's shim, so the line always reaches a stub. PowerShell resolves only through `PATH`, so
 //! it is never this witness's shell. cmd's prompt marks pass the system ConHost, so the witness
 //! runs under it, or under the product's ConPTY when `ORCHBEE_TEST_CONPTY_DIR` names a verified
@@ -231,7 +231,7 @@ enum Listed {
 
 #[test]
 #[ignore = "drives real Session restarts with stub Agents for about a minute; run explicitly"]
-fn every_retained_agent_resumes_once_per_restart_in_its_own_shell_and_never_in_a_moved_or_touched_one()
+fn every_retained_agent_resumes_once_per_restart_in_its_own_shell_and_never_in_a_gone_or_touched_one()
  {
     let labels: Vec<&'static str> = TABLE
         .iter()

@@ -1,23 +1,27 @@
 //! Owns the one thread that types each retained Agent session reference's resume command into its
 //! restored shell after a managed restart. It waits for the first Client view of this
-//! Server lifetime, then attempts each pending reference once, viewed terminals first. An attempt
-//! sends only through the Host's prompt gate, into a shell the Host launched with prompt marks, of
-//! the restored Terminal generation in the retained directory that no Client input or command has
-//! touched. A Host refusal typed nothing, so it puts the reference back and the attempt reads and
-//! sends again until its deadline; every wait runs on this thread. A held Panel's reference joins
-//! when a Retry starts its shell: behind the running driver, or in a new run once the last one
-//! ended. An attempt consumes its reference when it ends, by a refutation, an accepted or otherwise
-//! failed send, or its deadline, and leaves it pending only while its terminal is unavailable or
-//! the Server stops. An attempt that ends because the prompt could not be confirmed publishes one
-//! not-resumed fact on its Presentation, the only thing Clients are shown; no session id is ever
-//! logged or published.
+//! Server lifetime, then looks at each pending reference in turn, viewed terminals first, until its
+//! line went in, so a shell that is slow to start, or whose startup asks the person something,
+//! neither holds up another nor loses its Agent. A look sends only through the Host's prompt gate,
+//! into a shell the Host launched with prompt marks, of the restored Terminal generation, that no
+//! command and no Client input at its prompt has touched; one that stands elsewhere goes to the
+//! retained directory first. A Host refusal typed nothing, so it puts the reference
+//! back for the next look; every wait runs on this thread. A held Panel's reference joins when a
+//! Retry starts its shell: the running driver, or a new run once the last one ended. A reference is
+//! consumed by a refutation, an accepted or otherwise failed send, or when its time is over, and
+//! stays pending while its terminal is unavailable or once the Server stops. One whose time is over
+//! because the prompt could not be confirmed publishes one not-resumed fact on its Presentation,
+//! the only thing Clients are shown; no session id is ever logged or published.
 use super::{
     LocalTerminalService, agent_line,
     prompt_line::{self, Answer},
     prompt_readiness::MarkedShell,
+    tab_close::evidence::ShellReport,
 };
 use crate::{
-    session_coordinator::{ProcessObservationTarget, ResumeTarget, SessionCoordinator, opens},
+    session_coordinator::{
+        ProcessObservationTarget, ResumeTarget, Resuming, SessionCoordinator, opens,
+    },
     terminal_coordinator::{BindingViewerTarget, WorkerPlacement},
 };
 use orchbee_client_server_protocol::{SendPromptState, ServerMessage};
@@ -26,7 +30,6 @@ use orchbee_workbench_protocol::{
     AgentNotResumedReason, PresentationBinding, TerminalPresentationId, WorkbenchDirectoryPath,
 };
 use std::{
-    collections::VecDeque,
     io,
     sync::{Arc, Mutex, Weak},
     thread::{self, JoinHandle},
@@ -44,11 +47,12 @@ use admission::{Readiness, readiness};
 const SETTLE: Duration = Duration::from_secs(1);
 /// The least time between two deliveries.
 const SPACING: Duration = Duration::from_millis(250);
-/// The time between two reads of one candidate.
-const POLL: Duration = Duration::from_millis(250);
-/// How long one candidate may take to read as ready and pass the Host's prompt gate, from the
-/// start of its attempt.
-const READINESS: Duration = Duration::from_secs(10);
+/// How long a shell that was at its prompt may take to let the line in, and how long a conversation
+/// shown in its terminal's place is said to come back while the shell still starts.
+const READINESS: Duration = Duration::from_secs(60);
+/// How long a shell may take to come to its first prompt, as one whose startup asks the person
+/// something that they answer later.
+const STARTING: Duration = Duration::from_secs(30 * 60);
 /// The wait before sending again after the Host found the prompt younger than its quiet period.
 const SETTLING: Duration =
     Duration::from_millis(orchbee_terminal_protocol::PROMPT_LINE_QUIET_MILLISECONDS);
@@ -61,11 +65,10 @@ pub(super) enum Reason {
     ClientInput,
     CommandObserved,
     BindingChanged,
-    DirectoryMismatch,
-    NotIdle,
     UnsupportedShell,
+    /// The shell never came to a prompt.
     NotReady,
-    /// The Host refused every gated send until the deadline, typing nothing.
+    /// The shell was at its prompt, but the Host could not confirm it in time and typed nothing.
     PromptUnconfirmed,
     /// The terminal's Host predates the prompt gate.
     TerminalTooOld,
@@ -78,19 +81,18 @@ pub(super) enum Reason {
 
 impl Reason {
     /// The fact a give-up publishes: only where the prompt could not be confirmed, so the person
-    /// expected the conversation back and nothing came. Client input, an observed command, a
-    /// changed or gone Presentation and a moved directory say the person or the layout already
-    /// moved on, and an unavailable token, a lost session or a failed send stays a diagnostic.
+    /// expected the conversation back and nothing came. Client input, an observed command and a
+    /// changed or gone Presentation say the person or the layout already moved on, and an
+    /// unavailable token, a lost session or a failed send stays a diagnostic.
     const fn notice(self) -> Option<AgentNotResumedReason> {
         match self {
-            Self::NotIdle | Self::UnsupportedShell | Self::NotReady | Self::PromptUnconfirmed => {
+            Self::UnsupportedShell | Self::NotReady | Self::PromptUnconfirmed => {
                 Some(AgentNotResumedReason::PromptUnconfirmed)
             }
             Self::TerminalTooOld => Some(AgentNotResumedReason::TerminalTooOld),
             Self::ClientInput
             | Self::CommandObserved
             | Self::BindingChanged
-            | Self::DirectoryMismatch
             | Self::TokenUnavailable
             | Self::SessionLost
             | Self::Gone
@@ -104,6 +106,8 @@ impl Reason {
 enum Kept {
     Unavailable,
     Stopping,
+    /// Its Presentation has a newer terminal, whose own candidate takes it.
+    Replaced,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,8 +125,6 @@ impl Outcome {
             Self::Skipped(Reason::ClientInput) => "skipped:client-input",
             Self::Skipped(Reason::CommandObserved) => "skipped:command-observed",
             Self::Skipped(Reason::BindingChanged) => "skipped:binding-changed",
-            Self::Skipped(Reason::DirectoryMismatch) => "skipped:directory-mismatch",
-            Self::Skipped(Reason::NotIdle) => "skipped:not-idle",
             Self::Skipped(Reason::UnsupportedShell) => "skipped:unsupported-shell",
             Self::Skipped(Reason::NotReady) => "skipped:not-ready",
             Self::Skipped(Reason::PromptUnconfirmed) => "skipped:prompt-unconfirmed",
@@ -133,10 +135,11 @@ impl Outcome {
             Self::Skipped(Reason::SendFailed) => "skipped:send-failed",
             Self::Kept(Kept::Unavailable) => "kept:unavailable",
             Self::Kept(Kept::Stopping) => "kept:stopping",
+            Self::Kept(Kept::Replaced) => "kept:replaced",
         }
     }
 
-    /// Whether this attempt reached the Worker, which spaces the next one.
+    /// Whether the line reached the Worker, which spaces the next one.
     const fn sent(self) -> bool {
         matches!(self, Self::Sent | Self::Skipped(Reason::SendFailed))
     }
@@ -144,10 +147,17 @@ impl Outcome {
 
 /// What one gated send came to.
 enum Delivery {
-    /// The attempt ended.
+    /// The candidate is done with.
     Done(Outcome),
     /// The Host typed nothing and the reference is pending again.
     Refused(SendPromptState),
+}
+
+/// What one look at a candidate came to.
+enum Look {
+    Ended(Outcome),
+    /// It is looked at again after this time.
+    Later(Duration),
 }
 
 struct Candidate {
@@ -160,8 +170,49 @@ struct Candidate {
 pub(super) struct Admitted {
     candidate: Candidate,
     committed: Option<PresentationBinding>,
-    /// When a Retry started its shell; its attempt waits `SETTLE` from then.
+    /// When a Retry started its shell; its first look waits `SETTLE` from then.
     retried: Option<Instant>,
+}
+
+/// What the looks at one candidate have shown so far.
+#[derive(Clone, Copy, Default)]
+struct Progress {
+    /// When it was looked at first.
+    since: Option<Instant>,
+    /// The Terminal generation found first, the only one its line may reach.
+    restored: Option<BindingViewerTarget>,
+    /// When its shell was first seen to have shown its prompt. What a Client sent before answered
+    /// the shell's startup; what it sends from then on uses the shell.
+    prompted: Option<Instant>,
+}
+
+/// A candidate the driver still looks at.
+struct Waiting {
+    admitted: Admitted,
+    progress: Progress,
+    /// When it is looked at next.
+    due: Instant,
+}
+
+impl Waiting {
+    fn new(admitted: Admitted, now: Instant) -> Self {
+        Self {
+            due: admitted.retried.map_or(now, |retried| retried + SETTLE),
+            admitted,
+            progress: Progress::default(),
+        }
+    }
+}
+
+/// The time between two looks at a candidate first looked at `waited` ago. Most shells come to
+/// their prompt within seconds; one that does not may wait for the person, whose answer should
+/// bring the Agent back at once.
+const fn pace(waited: Duration) -> Duration {
+    if waited.as_secs() < 10 {
+        Duration::from_millis(250)
+    } else {
+        Duration::from_secs(1)
+    }
 }
 
 /// The restored Presentations whose reference survived startup, in restoration order, each with
@@ -189,9 +240,9 @@ pub(super) struct AgentResume {
 }
 
 impl AgentResume {
-    /// Whether the references a restart left are still to be typed.
-    pub(super) fn waits(&self) -> bool {
-        self.signals.waiting()
+    /// The references a restart left that are still to be typed.
+    pub(super) fn resuming(&self) -> Resuming {
+        self.signals.resuming()
     }
 }
 
@@ -238,9 +289,10 @@ impl LocalTerminalService {
     }
 
     /// Hands the pending reference of a Presentation a Retry just started in `directory` to the
-    /// driver: behind the running one, or as a new run when none runs. The caller holds the
-    /// registry and coordinator locks it committed the new binding under, so notes about the new
-    /// terminal start before any Client can reach it. A refusal leaves the reference pending.
+    /// driver: the running one, or a new run when none runs. The caller holds the registry and
+    /// coordinator locks it committed the new binding under, so notes about the new terminal start
+    /// before any Client can reach it, and a candidate of the terminal it replaces is known to be
+    /// replaced. A refusal leaves the reference pending.
     pub(super) fn resume_retried_agent(
         self: &Arc<Self>,
         coordinator: &SessionCoordinator,
@@ -353,9 +405,9 @@ impl LocalTerminalService {
         Outcome::Skipped(reason)
     }
 
-    /// Ends the attempt for `reason`: consumes the reference and, when the prompt could not be
-    /// confirmed, publishes that nothing was typed on the Presentation still bound as `committed`,
-    /// in one Workbench revision.
+    /// Gives the candidate up for `reason`: consumes the reference and, when the prompt could not
+    /// be confirmed, publishes that nothing was typed on the Presentation still bound as
+    /// `committed`, in one Workbench revision.
     fn give_up(
         &self,
         candidate: &Candidate,
@@ -406,14 +458,14 @@ impl LocalTerminalService {
         &self,
         candidate: &Candidate,
         committed: Option<&PresentationBinding>,
-        restored: Option<BindingViewerTarget>,
+        progress: Progress,
     ) -> Result<ProcessObservationTarget, Outcome> {
         let (Ok(workers), Ok(mut coordinator)) = (self.workers.lock(), self.coordinator.lock())
         else {
             return Err(Outcome::Kept(Kept::Unavailable));
         };
         let current = |worker| super::serving_placement(&workers, worker);
-        let refuted = self.refutation(&coordinator, candidate, committed, restored, current);
+        let refuted = self.refutation(&coordinator, candidate, committed, progress, current);
         if let Err(Outcome::Skipped(_)) = refuted {
             coordinator.take_pending_agent_session(&candidate.presentation);
         }
@@ -421,34 +473,45 @@ impl LocalTerminalService {
     }
 
     /// The guards themselves, read under the coordinator lock the caller holds: the reference is
-    /// still pending, the Presentation keeps its committed binding and restored generation, and no
-    /// Client input or shell command has reached that terminal. `current` names the generation
-    /// serving the binding's own Worker now.
+    /// still pending, the Presentation keeps its committed binding and restored generation, no
+    /// shell command has reached that terminal, and no Client input since its shell was at its
+    /// prompt. `current` names the generation serving the binding's own Worker now.
     fn refutation(
         &self,
         coordinator: &SessionCoordinator,
         candidate: &Candidate,
         committed: Option<&PresentationBinding>,
-        restored: Option<BindingViewerTarget>,
+        progress: Progress,
         current: impl FnOnce(orchbee_capability_node_protocol::WorkerId) -> Option<WorkerPlacement>,
     ) -> Result<ProcessObservationTarget, Outcome> {
         if !coordinator.has_pending_agent_session(&candidate.presentation) {
             return Err(Outcome::Skipped(Reason::Gone));
         }
+        let signals = &self.agent_resume.signals;
+        let changed = || {
+            Err(if signals.rejoins(&candidate.presentation) {
+                Outcome::Kept(Kept::Replaced)
+            } else {
+                Outcome::Skipped(Reason::BindingChanged)
+            })
+        };
         let target = match coordinator.agent_resume_target(&candidate.presentation, current) {
             ResumeTarget::Gone => return Err(Outcome::Skipped(Reason::Gone)),
             ResumeTarget::Unavailable(binding) if Some(&binding) == committed => {
                 return Err(Outcome::Kept(Kept::Unavailable));
             }
-            ResumeTarget::Unavailable(_) => return Err(Outcome::Skipped(Reason::BindingChanged)),
+            ResumeTarget::Unavailable(_) => return changed(),
             ResumeTarget::Started(target) => target,
         };
         if Some(&target.binding) != committed
-            || restored.is_some_and(|restored| restored != target.target)
+            || (progress.restored).is_some_and(|restored| restored != target.target)
         {
-            return Err(Outcome::Skipped(Reason::BindingChanged));
+            return changed();
         }
-        if self.agent_resume.signals.touched(target.target) {
+        let used = (progress.prompted)
+            .zip(signals.input(target.target))
+            .is_some_and(|(prompted, input)| input >= prompted);
+        if used {
             return Err(Outcome::Skipped(Reason::ClientInput));
         }
         if coordinator.agent_resume_command_observed(&target) {
@@ -457,67 +520,92 @@ impl LocalTerminalService {
         Ok(target)
     }
 
-    /// One candidate's whole attempt: guards and a read, then a gated send when the read is worth
-    /// it, again and again until the Host accepts, a guard or read refutes, or the deadline.
-    fn attempt(
-        &self,
-        signals: &signals::Signals,
-        candidate: &Candidate,
-        committed: Option<&PresentationBinding>,
-    ) -> Outcome {
-        let deadline = Instant::now() + READINESS;
-        let mut restored = None;
-        let mut refused = false;
-        loop {
-            if signals.stopping() {
-                return Outcome::Kept(Kept::Stopping);
-            }
-            let target = match self.guard(candidate, committed, restored) {
-                Ok(target) => target,
-                Err(outcome) => return outcome,
-            };
-            restored = Some(target.target);
-            let facts = self
-                .request_resume_facts(target.clone())
-                .unwrap_or_default();
-            let mut pause = POLL;
-            match readiness(&facts, &candidate.directory) {
-                Readiness::Try(shell) => match self.deliver(candidate, committed, &target, shell) {
-                    Delivery::Done(outcome) => return outcome,
+    /// One look at a candidate: the guards and a read, then a gated send when the read is worth
+    /// it. It is the last one when the Host accepts, a guard or the read refutes, or the
+    /// candidate's time is over.
+    fn look(&self, waiting: &mut Waiting) -> Look {
+        let signals = &self.agent_resume.signals;
+        let (candidate, progress) = (&waiting.admitted.candidate, &mut waiting.progress);
+        let committed = waiting.admitted.committed.as_ref();
+        let now = Instant::now();
+        let waited = now.saturating_duration_since(*progress.since.get_or_insert(now));
+        let mut pause = pace(waited);
+        // A terminal out of reach may come back.
+        let ended = |outcome| match outcome {
+            Outcome::Kept(Kept::Unavailable) if waited < STARTING => Look::Later(pace(waited)),
+            outcome => Look::Ended(outcome),
+        };
+        let target = match self.guard(candidate, committed, *progress) {
+            Ok(target) => target,
+            Err(outcome) => return ended(outcome),
+        };
+        progress.restored = Some(target.target);
+        let facts = self
+            .request_resume_facts(target.clone())
+            .unwrap_or_default();
+        // Its marks on the screen say that it came to its prompt, or already left it.
+        if matches!(
+            facts.report,
+            Some(ShellReport::AtPrompt | ShellReport::Running)
+        ) {
+            progress.prompted.get_or_insert_with(Instant::now);
+        }
+        match readiness(&facts, &candidate.directory) {
+            Readiness::Try { shell, elsewhere } => {
+                match self.deliver(candidate, committed, *progress, &target, (shell, elsewhere)) {
+                    Delivery::Done(outcome) => return ended(outcome),
+                    // A Client wrote at its prompt before this look found it there.
+                    Delivery::Refused(SendPromptState::InputPending)
+                        if signals.input(target.target).is_some() =>
+                    {
+                        return Look::Ended(self.consume(candidate, Reason::ClientInput));
+                    }
                     Delivery::Refused(state) => {
-                        refused = true;
                         if state == SendPromptState::Settling {
                             pause = SETTLING;
                         }
+                        if prompt_shown(state) {
+                            progress.prompted.get_or_insert_with(Instant::now);
+                        }
                     }
-                },
-                Readiness::Skip(reason) => return self.give_up(candidate, committed, reason),
-                Readiness::Wait => {}
+                }
             }
-            let next = Instant::now() + pause;
-            if next >= deadline {
-                let reason = if refused {
-                    Reason::PromptUnconfirmed
-                } else {
-                    Reason::NotReady
-                };
-                return self.give_up(candidate, committed, reason);
+            Readiness::Skip(reason) => {
+                return Look::Ended(self.give_up(candidate, committed, reason));
             }
-            if !signals.sleep_until(next) {
-                return Outcome::Kept(Kept::Stopping);
-            }
+            Readiness::Wait => {}
         }
+        let over = match progress.prompted {
+            Some(prompted) => prompted.elapsed() >= READINESS,
+            None => waited >= STARTING,
+        };
+        if !over {
+            if waited >= READINESS {
+                signals.note_late(&candidate.presentation);
+            }
+            return Look::Later(pause);
+        }
+        let reason = if signals.input(target.target).is_some() {
+            Reason::ClientInput
+        } else if progress.prompted.is_some() {
+            Reason::PromptUnconfirmed
+        } else {
+            Reason::NotReady
+        };
+        Look::Ended(self.give_up(candidate, committed, reason))
     }
 
-    /// Builds the line, then admits and sends it through the Host's prompt gate in one critical
+    /// Builds the line, for a `shell` that stands `elsewhere` one that goes to the retained
+    /// directory first, then admits and sends it through the Host's prompt gate in one critical
     /// section: the guards are checked again under the send's own locks, and the reference is
     /// taken before the records leave.
     fn deliver(
         &self,
         candidate: &Candidate,
         committed: Option<&PresentationBinding>,
+        progress: Progress,
         target: &ProcessObservationTarget,
-        shell: MarkedShell,
+        (shell, elsewhere): (MarkedShell, bool),
     ) -> Delivery {
         let pending = self.coordinator.lock().ok().and_then(|coordinator| {
             let session = coordinator.pending_agent_session(&candidate.presentation)?;
@@ -538,7 +626,8 @@ impl LocalTerminalService {
         } else {
             None
         };
-        let Some(request) = agent_line::resuming(&session, shell, token.as_deref())
+        let directory = elsewhere.then(|| candidate.directory.as_str());
+        let Some(request) = agent_line::resuming(&session, directory, shell, token.as_deref())
             .and_then(|text| prompt_line::request(target, &text, powershell))
         else {
             return Delivery::Done(self.consume(candidate, Reason::SendFailed));
@@ -546,8 +635,14 @@ impl LocalTerminalService {
         let line = token.as_deref().and_then(prompt_line::marked_command);
         let mut admission = None;
         let message = self.deliver_send(&request, |coordinator, sent| {
-            let typed = (&session, line);
-            let outcome = self.admit(coordinator, candidate, committed, target, *sent, typed);
+            let refuted = match self.refutation(coordinator, candidate, committed, progress, |_| {
+                Some(sent.worker)
+            }) {
+                Ok(current) if current.target == *sent => None,
+                Ok(_) => Some(Outcome::Skipped(Reason::BindingChanged)),
+                Err(outcome) => Some(outcome),
+            };
+            let outcome = admit(coordinator, candidate, target, refuted, (&session, line));
             let admitted = outcome.is_none();
             admission = Some(outcome);
             admitted
@@ -589,45 +684,48 @@ impl LocalTerminalService {
             _ => Delivery::Done(self.give_up(candidate, committed, Reason::TerminalTooOld)),
         }
     }
+}
 
-    /// The final check under the send's locks. Nothing means admitted, with the reference taken
-    /// and handed to the coordinator to carry forward, with the command its shell marks as `line`.
-    fn admit(
-        &self,
-        coordinator: &mut SessionCoordinator,
-        candidate: &Candidate,
-        committed: Option<&PresentationBinding>,
-        target: &ProcessObservationTarget,
-        sent: BindingViewerTarget,
-        (session, line): (&RetainedAgentSession, Option<[u8; 16]>),
-    ) -> Option<Outcome> {
-        let refusal = match self.refutation(
-            coordinator,
-            candidate,
-            committed,
-            Some(target.target),
-            |_| Some(sent.worker),
-        ) {
-            Ok(current) if current.target == sent => None,
-            Ok(_) => Some(Outcome::Skipped(Reason::BindingChanged)),
-            Err(outcome) => Some(outcome),
-        };
-        match refusal {
-            Some(Outcome::Kept(kept)) => Some(Outcome::Kept(kept)),
-            Some(outcome) => {
-                coordinator.take_pending_agent_session(&candidate.presentation);
-                Some(outcome)
-            }
-            None => match coordinator.take_pending_agent_session(&candidate.presentation) {
-                Some(taken) if taken == *session => {
-                    let typed = crate::session_coordinator::resume_arguments(session);
-                    coordinator.expect_agent_return(target, taken.clone());
-                    coordinator.carry_agent_session(target, taken, typed, line);
-                    None
-                }
-                _ => Some(Outcome::Skipped(Reason::Gone)),
-            },
+/// Settles what the guards, as the send's own locks see them, `refuted`. Nothing means admitted,
+/// with the reference taken and handed to the coordinator to carry forward, with the command its
+/// shell marks as `line`.
+fn admit(
+    coordinator: &mut SessionCoordinator,
+    candidate: &Candidate,
+    target: &ProcessObservationTarget,
+    refuted: Option<Outcome>,
+    (session, line): (&RetainedAgentSession, Option<[u8; 16]>),
+) -> Option<Outcome> {
+    match refuted {
+        Some(Outcome::Kept(kept)) => Some(Outcome::Kept(kept)),
+        Some(outcome) => {
+            coordinator.take_pending_agent_session(&candidate.presentation);
+            Some(outcome)
         }
+        None => match coordinator.take_pending_agent_session(&candidate.presentation) {
+            Some(taken) if taken == *session => {
+                let typed = crate::session_coordinator::resume_arguments(session);
+                coordinator.expect_agent_return(target, taken.clone());
+                coordinator.carry_agent_session(target, taken, typed, line);
+                None
+            }
+            _ => Some(Outcome::Skipped(Reason::Gone)),
+        },
+    }
+}
+
+/// Whether the Host's refusal `state` says that the shell showed a prompt since it started: each of
+/// these rules is asked only once it did. While its startup runs a program it is none of them.
+const fn prompt_shown(state: SendPromptState) -> bool {
+    match state {
+        SendPromptState::NotAtPrompt
+        | SendPromptState::InputPending
+        | SendPromptState::Changed
+        | SendPromptState::Settling => true,
+        SendPromptState::NotShell
+        | SendPromptState::Busy
+        | SendPromptState::FullScreen
+        | SendPromptState::Unmarked => false,
     }
 }
 
@@ -695,25 +793,43 @@ fn run(service: &Weak<LocalTerminalService>, signals: &signals::Signals, initial
     };
     let mut ordered: Vec<_> = viewed.into_iter().zip(initial).collect();
     ordered.sort_by_key(|(viewed, _)| !viewed);
-    let mut queue: VecDeque<Admitted> = ordered.into_iter().map(|(_, admitted)| admitted).collect();
+    let now = Instant::now();
+    let mut waiting: Vec<Waiting> = (ordered.into_iter())
+        .map(|(_, admitted)| Waiting::new(admitted, now))
+        .collect();
     let mut last_send: Option<Instant> = None;
     loop {
-        let Some(admitted) = queue.pop_front().or_else(|| signals.next_retried()) else {
-            finish.armed = false;
-            return;
-        };
-        let settled = admitted
-            .retried
-            .is_none_or(|retried| signals.sleep_until(retried + SETTLE));
-        let spaced = settled && last_send.is_none_or(|last| signals.sleep_until(last + SPACING));
-        let Some(service) = spaced.then(|| service.upgrade()).flatten() else {
-            return keep(1 + queue.len());
-        };
-        let outcome = service.attempt(signals, &admitted.candidate, admitted.committed.as_ref());
-        drop(service);
-        if outcome.sent() {
-            last_send = Some(Instant::now());
+        // Of those due together the one that stands first goes first.
+        let first = (waiting.iter().enumerate())
+            .min_by_key(|(_, waiting)| waiting.due)
+            .map(|(index, waiting)| (index, waiting.due));
+        let due = first.map(|(_, due)| last_send.map_or(due, |last| due.max(last + SPACING)));
+        match (signals.next(due), first) {
+            (signals::Next::Stopped, _) => return keep(waiting.len()),
+            (signals::Next::Joined(admitted), _) => {
+                let presentation = &admitted.candidate.presentation;
+                waiting.retain(|other| other.admitted.candidate.presentation != *presentation);
+                waiting.push(Waiting::new(admitted, Instant::now()));
+            }
+            (signals::Next::Due, Some((index, _))) => {
+                let Some(service) = service.upgrade() else {
+                    return keep(waiting.len());
+                };
+                match service.look(&mut waiting[index]) {
+                    Look::Later(pause) => waiting[index].due = Instant::now() + pause,
+                    Look::Ended(outcome) => {
+                        waiting.remove(index);
+                        if outcome.sent() {
+                            last_send = Some(Instant::now());
+                        }
+                        report(outcome);
+                    }
+                }
+            }
+            (signals::Next::Due | signals::Next::Ended, _) => {
+                finish.armed = false;
+                return;
+            }
         }
-        report(outcome);
     }
 }

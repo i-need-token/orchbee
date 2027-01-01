@@ -59,14 +59,25 @@ pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
 }
 
 /// The line that resumes `session`, with the argument tokens of [`resume_arguments`], which shares
-/// one closed table with the reader of a running Agent's command line. `token` is as for [`line`].
+/// one closed table with the reader of a running Agent's command line. A shell that stands
+/// elsewhere goes to `directory` first; where it cannot be told to, the Agent starts where it
+/// stands. `token` is as for [`line`].
 pub(super) fn resuming(
     session: &RetainedAgentSession,
+    directory: Option<&str>,
     shell: MarkedShell,
     token: Option<&str>,
 ) -> Option<String> {
     let program = agent_program(session.provider(), Some(session.session_id()));
-    line(program, &resume_arguments(session), shell, token)
+    let words = words(program, &resume_arguments(session), shell)?;
+    let there = directory.and_then(|directory| {
+        orchbee_local_runtime::line_in_directory(shell.family(), directory, &words)
+    });
+    Some(orchbee_local_runtime::run_marked_line(
+        there.as_deref().unwrap_or(&words),
+        shell.family(),
+        token,
+    ))
 }
 
 /// The line that opens `provider`'s Agent again in the `shell` it exited in, with the inert
@@ -93,23 +104,33 @@ pub(super) fn reopening(
     line(program, &arguments, shell, token.as_deref())
 }
 
-/// The line that runs an Agent's `program` with the inert tokens `arguments`. PowerShell resolves
-/// the program as a typed line does, so the person's own alias or function of its name runs, and
-/// single-quotes every argument token, so each reaches the program verbatim and none is read as a
-/// parameter. cmd takes the tokens bare. zsh, bash and fish take the words as an Agent start types
-/// them, through the shared POSIX quoting, so the person's own alias or function of the program's
-/// name runs, as for a line they typed; every token is a plain word there.
-/// `token` is the run prefix's token and is given exactly when the shell
-/// [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> ` comment, or zsh's, bash's
-/// and fish's `: orchbee-run:<token>; ` no-op, which the managed shells strip: the run mark every
-/// typed line shares. Nothing when a word cannot be typed.
+/// [The words](words) as typed into the shell. `token` is the run prefix's token and is given
+/// exactly when the shell [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> `
+/// comment, or zsh's, bash's and fish's `: orchbee-run:<token>; ` no-op, which the managed shells
+/// strip: the run mark every typed line shares.
 fn line(
     program: &'static str,
     arguments: &[String],
     shell: MarkedShell,
     token: Option<&str>,
 ) -> Option<String> {
-    let line = match shell {
+    let words = words(program, arguments, shell)?;
+    Some(orchbee_local_runtime::run_marked_line(
+        &words,
+        shell.family(),
+        token,
+    ))
+}
+
+/// The words that run an Agent's `program` with the inert tokens `arguments`. PowerShell resolves
+/// the program as a typed line does, so the person's own alias or function of its name runs, and
+/// single-quotes every argument token, so each reaches the program verbatim and none is read as a
+/// parameter. cmd takes the tokens bare. zsh, bash and fish take the words as an Agent start types
+/// them, through the shared POSIX quoting, so the person's own alias or function of the program's
+/// name runs, as for a line they typed; every token is a plain word there. Nothing when a word
+/// cannot be typed.
+fn words(program: &'static str, arguments: &[String], shell: MarkedShell) -> Option<String> {
+    Some(match shell {
         MarkedShell::ManagedPowerShell => {
             let mut words = vec![orchbee_local_runtime::windows_powershell_agent(program)];
             words.extend(arguments.iter().map(|argument| format!("'{argument}'")));
@@ -123,10 +144,5 @@ fn line(
         MarkedShell::ManagedZsh | MarkedShell::ManagedBash | MarkedShell::ManagedFish => {
             orchbee_local_runtime::posix_command_line(program, arguments)?
         }
-    };
-    Some(orchbee_local_runtime::run_marked_line(
-        &line,
-        shell.family(),
-        token,
-    ))
+    })
 }

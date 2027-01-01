@@ -1,18 +1,19 @@
 //! What Clients did to restored terminals while resumes are pending: the first Client view of this
-//! Server lifetime, which terminals a Client viewed, and which received Client input; and the
-//! retried candidates waiting for the running driver. Notes are taken while the noting path holds
-//! the coordinator lock, and the driver's final check reads them under the same lock, so an input
-//! either precedes a delivery's admission or follows its send. A run ends in the same critical
-//! section that finds no retried candidate waiting, so each one either joins the running driver or
-//! starts the next run. The state lock is a leaf: nothing is acquired while it is held. It does not
-//! decide delivery.
+//! Server lifetime, which terminals a Client viewed, and when each last received Client input; and
+//! the retried candidates waiting for the running driver. Notes are taken while the noting path
+//! holds the coordinator lock, and the driver's final check reads them under the same lock, so an
+//! input either precedes a delivery's admission or follows its send. A run ends in the same
+//! critical section that finds no retried candidate waiting, so each one either joins the running
+//! driver or starts the next run. The state lock is a leaf: nothing is acquired while it is held.
+//! It does not decide delivery.
 use super::Admitted;
 use crate::{
-    local_terminal_service::controller_connection::ControlTarget,
+    local_terminal_service::controller_connection::ControlTarget, session_coordinator::Resuming,
     terminal_coordinator::BindingViewerTarget,
 };
+use orchbee_workbench_protocol::TerminalPresentationId;
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{Condvar, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -26,9 +27,12 @@ struct State {
     stop: bool,
     first_view: Option<Instant>,
     viewed: BTreeSet<ControlTarget>,
-    touched: BTreeSet<ControlTarget>,
-    /// Retried candidates for the running driver, in Retry order. Each Retry releases its hold, so
-    /// the held Presentations bound it.
+    /// When Client input last reached each terminal.
+    inputs: BTreeMap<ControlTarget, Instant>,
+    /// The Presentations whose shell has started for so long that their Agent is no longer said to
+    /// come back.
+    late: BTreeSet<TerminalPresentationId>,
+    /// Retried candidates for the running driver, in Retry order and one of each Presentation.
     retried: VecDeque<Admitted>,
 }
 
@@ -40,6 +44,18 @@ pub(super) enum Offer {
     Start(Admitted),
     /// The Server is stopping; the reference stays pending for the final checkpoint.
     Refused,
+}
+
+/// What the running driver does next.
+pub(super) enum Next {
+    /// The Server is stopping.
+    Stopped,
+    /// This retried candidate joins it.
+    Joined(Admitted),
+    /// The look it waits for is due.
+    Due,
+    /// It waits for nothing, which ends the run: notes stop, and the next Retry starts a new one.
+    Ended,
 }
 
 #[derive(Default)]
@@ -74,21 +90,45 @@ impl Signals {
         state.active = false;
         state.ended = true;
         state.viewed.clear();
-        state.touched.clear();
+        state.inputs.clear();
+        state.late.clear();
     }
 
-    /// Whether a run is still to attempt what is pending, also before the first one started.
-    pub(super) fn waiting(&self) -> bool {
-        !self.state().ended
+    /// What is pending and still to be typed: all of it, also before the first run started, but
+    /// what is late, and nothing once the last run ended.
+    pub(super) fn resuming(&self) -> Resuming {
+        let state = self.state();
+        if state.ended {
+            Resuming::default()
+        } else {
+            Resuming::all_but(state.late.clone())
+        }
     }
 
-    /// Hands a retried candidate to the running driver, or starts keeping notes for a new run.
+    /// The shell of `presentation` starts for so long that its Agent is no longer said to come
+    /// back.
+    pub(super) fn note_late(&self, presentation: &TerminalPresentationId) {
+        let mut state = self.state();
+        if state.active && !state.late.contains(presentation) {
+            state.late.insert(presentation.clone());
+        }
+    }
+
+    /// Hands a retried candidate to the running driver, or starts keeping notes for a new run. It
+    /// takes the place of one that waits for the same Presentation, whose terminal it replaced.
     pub(super) fn offer(&self, candidate: Admitted) -> Offer {
         let mut state = self.state();
         if state.stop {
-            Offer::Refused
-        } else if state.active {
+            return Offer::Refused;
+        }
+        let presentation = &candidate.candidate.presentation;
+        state.late.remove(presentation);
+        if state.active {
+            state
+                .retried
+                .retain(|other| other.candidate.presentation != *presentation);
             state.retried.push_back(candidate);
+            self.changed.notify_all();
             Offer::Queued
         } else {
             state.active = true;
@@ -97,24 +137,43 @@ impl Signals {
         }
     }
 
-    /// The next retried candidate, or none, which ends the run: notes stop, and the next Retry
-    /// starts a new run.
-    pub(super) fn next_retried(&self) -> Option<Admitted> {
+    /// Whether a retried candidate of `presentation` waits for the running driver.
+    pub(super) fn rejoins(&self, presentation: &TerminalPresentationId) -> bool {
+        (self.state().retried.iter()).any(|waiting| waiting.candidate.presentation == *presentation)
+    }
+
+    /// Waits until `due`, unless a stop or a retried candidate comes first; without anything due
+    /// the run ends here.
+    pub(super) fn next(&self, due: Option<Instant>) -> Next {
         let mut state = self.state();
-        let next = state.retried.pop_front();
-        if next.is_none() {
-            Self::end(&mut state);
+        loop {
+            if state.stop {
+                return Next::Stopped;
+            }
+            if let Some(joined) = state.retried.pop_front() {
+                return Next::Joined(joined);
+            }
+            let Some(due) = due else {
+                Self::end(&mut state);
+                return Next::Ended;
+            };
+            let Some(wait) = due
+                .checked_duration_since(Instant::now())
+                .filter(|wait| !wait.is_zero())
+            else {
+                return Next::Due;
+            };
+            state = self
+                .changed
+                .wait_timeout(state, wait)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
-        next
     }
 
     pub(super) fn stop(&self) {
         self.state().stop = true;
         self.changed.notify_all();
-    }
-
-    pub(super) fn stopping(&self) -> bool {
-        self.state().stop
     }
 
     pub(super) fn note_view(&self, target: BindingViewerTarget) {
@@ -129,7 +188,7 @@ impl Signals {
     pub(super) fn note_input(&self, target: BindingViewerTarget) {
         let mut state = self.state();
         if state.active {
-            state.touched.insert(ControlTarget::from(target));
+            (state.inputs).insert(ControlTarget::from(target), Instant::now());
         }
     }
 
@@ -137,8 +196,11 @@ impl Signals {
         self.state().viewed.contains(&ControlTarget::from(target))
     }
 
-    pub(super) fn touched(&self, target: BindingViewerTarget) -> bool {
-        self.state().touched.contains(&ControlTarget::from(target))
+    /// When Client input last reached `target`.
+    pub(super) fn input(&self, target: BindingViewerTarget) -> Option<Instant> {
+        (self.state().inputs)
+            .get(&ControlTarget::from(target))
+            .copied()
     }
 
     /// Waits for the first Client view, then until `settle` has passed since it. False when a stop
@@ -155,27 +217,6 @@ impl Signals {
                     Some(wait) if !wait.is_zero() => wait,
                     _ => return true,
                 },
-            };
-            state = self
-                .changed
-                .wait_timeout(state, wait)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
-        }
-    }
-
-    /// Sleeps until `until` unless a stop arrives first, which returns false.
-    pub(super) fn sleep_until(&self, until: Instant) -> bool {
-        let mut state = self.state();
-        loop {
-            if state.stop {
-                return false;
-            }
-            let Some(wait) = until
-                .checked_duration_since(Instant::now())
-                .filter(|wait| !wait.is_zero())
-            else {
-                return true;
             };
             state = self
                 .changed

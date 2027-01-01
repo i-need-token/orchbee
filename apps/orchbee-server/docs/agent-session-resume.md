@@ -790,6 +790,14 @@ chooses the line; the root's command line is never read.
 | Any other shell, unmanaged PowerShell included                  | Nothing: the reference is given up.                                                                         |
 | None: the Host predates the prompt gate                         | Nothing: the reference is given up as `terminal-too-old`.                                                   |
 
+Where the shell does not stand in the retained directory, because its startup took it elsewhere or
+nothing tells where it stands, the line goes there first, behind the same run prefix:
+`Set-Location -LiteralPath '<directory>' -ErrorAction Stop; …` in PowerShell,
+`cd /d "<directory>" && …` in cmd and `builtin cd <directory> && …` in zsh, bash and fish. Resuming
+elsewhere fails for Claude Code, whose session lookup is per project, misplaces Codex, and for other
+providers changes the outcome where the [table](#rows) says so. Only a directory cmd cannot be told,
+one with a `%`, leaves the line as it is.
+
 The line is an idle-prompt send, as an Agent start's is: the Host types it only while the root
 shell waits at a fresh, empty, marked prompt, and otherwise refuses with `prompt-unconfirmed`,
 having typed nothing ([prompt-gated input](../../orchbee/docs/windows-agent-start.md#prompt-gated-input)).
@@ -813,17 +821,19 @@ observer starts, before any Client listener opens.
 ### Retry
 
 While the setting is on, a Retry that starts a held Panel's shell in its saved directory hands a
-still pending reference to the driver under the registry and coordinator locks it committed the
-new binding under. The candidate queues behind the running driver, which takes it after its other
-candidates, or, when the driver already ended in this Server lifetime, starts a new run. A run
-ends in the same critical section that finds no queued candidate, so a handed-over reference is
-never left unattempted while the Server runs. Its attempt waits one second from the Retry so the
-Client can size the new terminal, then follows the same gate, spacing, readiness, guards and
-consumption as a startup candidate. Start in home folder consumes the reference instead. A
-stopping Server refuses the handover, and the final capture carries the reference.
+still pending reference to the driver under the registry and coordinator locks it committed the new
+binding under. The candidate joins the running driver, or, when the driver already ended in this
+Server lifetime, starts a new run. A run ends in the same critical section that finds nothing left
+to look at, so a handed-over reference is never left unattempted while the Server runs. Its first
+look waits one second from the Retry so the Client can size the new terminal, then it follows the
+same gate, spacing, readiness, guards and consumption as a startup candidate. Start in home folder
+consumes the reference instead. A stopping Server refuses the handover, and the final capture
+carries the reference.
 
-A terminal that [starts again on another machine](../README.md#remote-node-loss) in the folder it was
-last in hands its reference over in the same way.
+A terminal that [starts again on another machine](../README.md#remote-node-loss) in the folder it
+was last in hands its reference over in the same way. Where its machine is lost once more before the
+line went in, the candidate of the next terminal takes the place of the earlier one, which leaves it
+the reference.
 
 ### Gate, order and spacing
 
@@ -834,14 +844,21 @@ last in hands its reference over in the same way.
   carry over.
 - **Order.** Terminals a Client viewed either way go first, then the rest, each group in
   restoration order. Deliveries are at least 250 ms apart.
-- **Readiness.** Each candidate's attempt has a 10-second deadline from its start. The driver reads
-  the terminal every 250 ms through the process observer's on-demand lane, which keeps every
-  temporary viewer serialized with the periodic samples, or on another machine in
+- **Readiness.** The driver looks at its candidates in turn, so a shell that is slow to start, or
+  whose startup asks the person something, holds up no other: every 250 ms during a candidate's
+  first 10 seconds, then every second. Each look reads the terminal through the process observer's
+  on-demand lane, which keeps every temporary viewer serialized with the periodic samples, or on
+  another machine in
   [one request beside them](agent-report-model.md#periodic-windows-sampling-owner): one fresh frame
   for the shell's report and reported directory, then one process sample, whose root directory
   stands in when the shell reports none. Every wait, a refused send's included, sleeps on the
   driver's own thread, which holds no lock and no shared channel, so neither the Server's dispatch,
-  the Worker channel nor anyone's typing waits for it; stop wakes it.
+  the Worker channel nor anyone's typing waits for it; stop and a Retry wake it.
+- **Time.** A shell has 60 seconds to let the line in from the look that found it had shown a
+  prompt: its report says that it stands at one or runs a command, or the Host's gate refuses for a
+  reason that only a shell with a prompt has. One that has shown none yet has 30 minutes from its
+  first look, since the person may answer its startup later. A terminal out of reach is looked at
+  for as long, and then keeps its reference.
 - **Not viewed.** A Panel no Client viewed resumes at its current geometry, 80x24 if no Client sized
   it. The Agent redraws its live region at the next resize; transcript already printed stays
   wrapped.
@@ -850,44 +867,43 @@ last in hands its reference over in the same way.
 
 Before every read, under the registry and coordinator locks, the reference must still be pending,
 the Presentation must keep the binding it had when the driver took the candidate (at the driver's
-start, or at the Retry) and the started Terminal generation of its first attempt, no Client input
-may have reached that terminal since then, and its shell must not have echoed any command. Client input is typed bytes, key and text
-input and pastes on a controller, and every Client send; focus, mouse reports and resizes are not.
-Notes about Client views and input are taken while their paths hold the coordinator lock.
+start, or at the Retry) and the started Terminal generation of its first look, no Client input may
+have reached that terminal since a look found that its shell had shown a prompt, and its shell must
+not have echoed any command. What a Client sent before answered the shell's startup. Client input is
+typed bytes, key and text input and pastes on a controller, and every Client send; focus, mouse
+reports and resizes are not. Notes about Client views and input are taken while their paths hold the
+coordinator lock.
 
 Each read then decides:
 
-| Shell report        | Process sample                                        | Decision                    |
-| ------------------- | ----------------------------------------------------- | --------------------------- |
-| Running             | Any                                                   | Give up: not idle.          |
-| Any                 | No sample                                             | Wait.                       |
-| Any                 | Another program beside the shell and its console host | Give up: not idle.          |
-| Any                 | Launch kind is another shell                          | Give up: unsupported shell. |
-| Any                 | No launch kind                                        | Give up: terminal too old.  |
-| Any                 | Row limit reached or an unreadable row                | Wait.                       |
-| At prompt or silent | Shell only                                            | Try the gated send.         |
-| No frame            | Shell only                                            | Wait.                       |
+| Shell report        | Process sample               | Decision                    |
+| ------------------- | ---------------------------- | --------------------------- |
+| Running             | Any                          | Wait.                       |
+| Any                 | No sample                    | Wait.                       |
+| Any other           | Launch kind is another shell | Give up: unsupported shell. |
+| Any other           | No launch kind               | Give up: terminal too old.  |
+| At prompt or silent | A shell with prompt marks    | Try the gated send.         |
+| No frame            | A shell with prompt marks    | Wait.                       |
 
-A shell's report is only a sign that a send is worth trying; the Host's gate decides, typing only
-at a fresh, empty prompt it confirmed. A silent shell is tried too: the Client viewing a restored
-Panel resizes it within the settle, and the console host's repaint, or zsh's and bash's redraw of
-the prompt line, erases the prompt's marks from every later frame while the Host's gate still holds
-that prompt. With no Client input or command since the restore and the shell alone in its console,
-nothing else can be waiting for input there. A creation's Agent start delivery does not count
-silence; a [typed start](agent-start-delivery.md#typed-start), whose terminal already ran and may
-have been repainted, tries a silent shell too.
+A shell's report is only a sign that a send is worth trying; the Host's gate decides, typing only at
+a fresh, empty prompt it confirmed. The gate also knows exactly whether a program holds the
+terminal. The sample cannot tell that from a program that only stays beside the shell, as the helper
+of a prompt theme does for as long as its shell runs, so what else it lists decides nothing. A
+silent shell is tried too: the Client viewing a restored Panel resizes it within the settle, and the
+console host's repaint, or zsh's and bash's redraw of the prompt line, erases the prompt's marks
+from every later frame while the Host's gate still holds that prompt. A creation's Agent start
+delivery does not count silence; a [typed start](agent-start-delivery.md#typed-start), whose
+terminal already ran and may have been repainted, tries a silent shell too.
 
-The shell-only rule is the strict idle-shell rule an Agent start uses, shared in
-`orchbee-agent-observation-protocol`. The directory, the reported one else the root's, must equal
-the retained one by the rule of the platform the terminal runs on: this computer's, or the one a
-remote machine's link reported, before which no directory is read there. On Windows the two compare
-ASCII case-insensitively with one trailing separator trimmed, except a drive root's. On macOS and
-Linux they are equal byte for byte after one trailing `/` is trimmed, except the root's, or, on this
-computer only, both are absolute and name the same existing directory by device and inode, as zsh,
-bash and fish decide whether `$PWD` still names the current directory; a link, the `/private` spelling
-macOS gives `/tmp` and `/var`, and another case on a case-insensitive volume therefore match. Another directory skips: resuming elsewhere fails for
-Claude Code, whose session lookup is per project, misplaces Codex, and for other providers changes
-the outcome where the [table](#rows) says so. No directory evidence waits.
+The shell stands in the retained directory, or the line [goes there first](#delivery). Its directory
+is the reported one, else the root's, and is compared by the rule of the platform the terminal runs
+on: this computer's, or the one a remote machine's link reported, before which no directory is read
+there. On Windows the two compare ASCII case-insensitively with one trailing separator trimmed,
+except a drive root's. On macOS and Linux they are equal byte for byte after one trailing `/` is
+trimmed, except the root's, or, on this computer only, both are absolute and name the same existing
+directory by device and inode, as zsh, bash and fish decide whether `$PWD` still names the current
+directory; a link, the `/private` spelling macOS gives `/tmp` and `/var`, and another case on a
+case-insensitive volume therefore match.
 
 On a try, the send's own admission checks every guard again under its locks and takes the
 pending reference before any record leaves, so an input admitted before that point refutes the
@@ -895,28 +911,29 @@ delivery and one admitted after it follows the typed line.
 
 The Host answers the gated send:
 
-| Answer                                 | Then                                                                                                     |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Accepted                               | Sent; the reference is carried.                                                                          |
-| `prompt-unconfirmed`, `settling`       | The reference goes back to pending; after the Host's 100 ms quiet period the guards and reads run again. |
-| `prompt-unconfirmed`, any other state  | The reference goes back to pending; after 250 ms the guards and reads run again.                         |
-| The Host lacks the gate                | Given up as `terminal-too-old` at once; never retried and never sent ungated.                            |
-| Any other failure, or partial progress | Skipped and consumed.                                                                                    |
+| Answer                                                          | Then                                                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Accepted                                                        | Sent; the reference is carried.                                                                          |
+| `prompt-unconfirmed`, `input-pending`, and a Client wrote there | Skipped and consumed: the person uses the shell.                                                         |
+| `prompt-unconfirmed`, `settling`                                | The reference goes back to pending; after the Host's 100 ms quiet period the guards and reads run again. |
+| `prompt-unconfirmed`, any other state                           | The reference goes back to pending until the next look.                                                  |
+| The Host lacks the gate                                         | Given up as `terminal-too-old` at once; never retried and never sent ungated.                            |
+| Any other failure, or partial progress                          | Skipped and consumed.                                                                                    |
 
-A refusal typed nothing, so retrying within the deadline is safe. A deadline that a refusal reached
-gives up as `prompt-unconfirmed`; one that no read decided gives up as not ready.
+A refusal typed nothing, so trying again is safe. A candidate whose time is over gives up as
+`prompt-unconfirmed` where its shell had shown a prompt and as not ready where it never did, or is
+skipped where a Client wrote into it.
 
 ### Consumption
 
-A reference is consumed, without retry in this Server lifetime, by Client input, an observed
-command, a changed binding or generation, a Presentation that is gone, a directory mismatch, a
-busy terminal, an unsupported or too-old shell, a deadline, unavailable entropy, a session its Agent
-[could not open](#rows), and every
-attempted send except a gate refusal that typed nothing, which puts it back for the next read
-within the deadline. It stays pending, for the next checkpoint to carry, when its terminal has no
-started physical target or the Server stops first. The driver
-stops and joins early in clean stop and startup abort, while the Worker still runs, so the final
-capture carries every reference not yet attempted.
+A reference is consumed, without retry in this Server lifetime, by Client input at the prompt, an
+observed command, a changed binding or generation, a Presentation that is gone, an unsupported or
+too-old shell, the end of its time, unavailable entropy, a session its Agent
+[could not open](#rows), and every attempted send except a gate refusal that typed nothing, which
+puts it back for the next look. It stays pending, for the next checkpoint to carry, when its
+terminal stays out of reach or the Server stops first. The driver stops and joins early in clean
+stop and startup abort, while the Worker still runs, so the final capture carries every reference
+not yet attempted.
 
 ### Failures
 
@@ -924,12 +941,13 @@ capture carries every reference not yet attempted.
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Retained directory missing at restore                                | Held with its reference; Retry resumes it, Start in home folder consumes it.          |
 | Another machine does not find the retained directory, or cannot tell | Pending while the terminal [awaits it](workspace-terminal-directory.md#remote-nodes). |
-| Directory differs when ready                                         | Skipped and consumed.                                                                 |
+| Shell stands in another directory when ready                         | The line goes to the retained directory first.                                        |
+| Shell slow to start, or asking the person something                  | Typed once it is at its prompt, for up to 30 minutes.                                 |
 | Provider not on `PATH`                                               | The shell prints its own error and stays; no run binds, so no capture writes it.      |
 | Session gone, such as a deleted transcript                           | The provider errors and exits, or opens an empty or new session; the shell stays.     |
 | MiMo Code's session gone, or a thread an older Mastracode left       | Consumed; nothing typed.                                                              |
-| Busy, unknown or touched terminal                                    | Skipped and consumed.                                                                 |
-| Prompt never confirmed within the deadline                           | Given up with a notice; nothing typed.                                                |
+| A Client wrote at the prompt, or a command ran                       | Skipped and consumed.                                                                 |
+| Prompt never confirmed in time                                       | Given up with a notice; nothing typed.                                                |
 | Terminal started by an older Orchbee                                 | Given up with a notice; nothing typed.                                                |
 | No Client before stop                                                | Nothing typed; the references carry over.                                             |
 
@@ -940,10 +958,11 @@ the provider's own output or error. One that shows a conversation the Server loc
 shell: from the restart until the Agent is in its conversation the
 [`conversation`](../../../schemas/workbench/README.md) stream answers `returning` with that
 conversation's record, which the Client shows with the Agent starting, and the Presentation keeps
-the conversation's title. The answer ends early once the driver gives the reference up, the typed
-line ends without an Agent or another Agent runs there; with none, it is `left`, and the Client
-offers to open the Agent in the conversation again. Sidebar Agent rows appear through ordinary
-observation once the Agent starts.
+the conversation's title. The answer ends early once the driver gives the reference up or has looked
+for 60 seconds without typing, so that the person can see what the shell waits for, and once the
+typed line ends without an Agent or another Agent runs there; with none, it is `left`, and the
+Client offers to open the Agent in the conversation again. Sidebar Agent rows appear through
+ordinary observation once the Agent starts.
 
 A give-up the person could not tell from the screen publishes a one-shot fact on the Presentation,
 `agentNotResumed { at, providerId, reason }` in the
@@ -951,18 +970,18 @@ A give-up the person could not tell from the screen publishes a one-shot fact on
 provider and the reason. Both Clients show it as a 4-second status notice, the TUI's status line
 and the GUI's notice with the same words, an identical notice already showing keeping its time:
 
-| Reason               | Given up for                                                                | Notice                                                                                                   |
-| -------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `prompt-unconfirmed` | A gate refusal at the deadline, a busy terminal, another shell, no decision | "{Agent} conversation not resumed: the shell was not at its prompt, so nothing was typed."               |
-| `terminal-too-old`   | No launch kind, or a Host without the gate                                  | "{Agent} conversation not resumed: this terminal was started by an older Orchbee, so nothing was typed." |
+| Reason               | Given up for                               | Notice                                                                                                   |
+| -------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `prompt-unconfirmed` | No confirmed prompt in time, another shell | "{Agent} conversation not resumed: the shell was not at its prompt, so nothing was typed."               |
+| `terminal-too-old`   | No launch kind, or a Host without the gate | "{Agent} conversation not resumed: this terminal was started by an older Orchbee, so nothing was typed." |
 
-Client input, an observed command, a changed binding, a gone Presentation, a directory mismatch, a
-session its Agent could not open, unavailable entropy and a failed send stay quiet: the person caused or sees them, or no notice can
-help. The fact is runtime-only, never checkpointed, and leaves only with its binding: a rebind,
-the Presentation's removal or a Server restart. No timer clears it, so each published fact advances
-the revision exactly once and a refusal or a returned reference never does. A Client shows each fact
-once, keyed by Presentation and time, and only within 60 seconds of `at` by its own clock, so a
-Client that connects later says nothing.
+Client input, an observed command, a changed binding, a gone Presentation, a session its Agent could
+not open, unavailable entropy and a failed send stay quiet: the person caused or sees them, or no
+notice can help. The fact is runtime-only, never checkpointed, and leaves only with its binding: a
+rebind, the Presentation's removal or a Server restart. No timer clears it, so each published fact
+advances the revision exactly once and a refusal or a returned reference never does. A Client shows
+each fact once, keyed by Presentation and time, and only within 60 seconds of `at` by its own clock,
+so a Client that connects later says nothing.
 
 ## Setting
 
@@ -992,10 +1011,10 @@ installs its configuration reads as off. The
 - When Enter was pressed stays in the Host and the Server's memory: it reaches no Client, log or file.
 - With the setting off, no row is written and nothing is typed.
 - Delivery happens only when all of these hold: the setting was on at startup, the binding and
-  Terminal generation are unchanged, no Client input reached that terminal, no command was
-  observed, the directory equals the retained one, the strict idle-shell rule holds, the shell
-  reports its prompt, and the Host confirms the prompt and types the line itself. No resume is
-  ever sent ungated.
+  Terminal generation are unchanged, no Client input reached that terminal since its shell showed a
+  prompt, no command was observed, the Host launched the shell with prompt marks, and the Host
+  confirms the prompt and types the line itself. No resume is ever sent ungated.
+- A shell not known to stand in the retained directory is taken there before its Agent starts.
 - A give-up with a notice costs one Workbench revision; a quiet give-up, a refusal, a retry and a
   returned reference cost none. The notice names the provider and the reason, never the session.
 - Native session ids never reach logs or notices, and no Client but one that asks for the
@@ -1010,60 +1029,58 @@ Deterministic tests cover the checkpoint rows (every fault, the omitted list, ca
 override, the directory-row requirement, first-Presentation dedupe and recording off), each
 provider's id grammar (its accepted forms and alternates, a leading `-`, whitespace, a wrong prefix,
 wrong case where it matters, overlong ids and an embedded `'`), that every provider id is a native
-and, of an Agent with a hook adapter, a hook-contract provider id, that every typed form is an interactive
-start of its provider, and the capture decision table (run token match, mismatch and
+and, of an Agent with a hook adapter, a hook-contract provider id, that every typed form is an
+interactive start of its provider, and the capture decision table (run token match, mismatch and
 tokenless; open, completed and unmarked command evidence; same provider, other provider, `None`,
 `Unknown` and `Unsupported` identities; ambiguity and invalid ids), the process source decision
-table (the published run's own entry
-without a hook session; a hook session over an entry naming another; hook ambiguity and a sole
-invalid key staying none; candidates refuted by provider or by an ended command leaving the entry;
-an entry of a reused pid or another process, no published run, and `Unknown`, other-provider,
-`None` and `Unsupported` identities giving none), the command-line source decision table (an id
-alone; a hand-typed resume; Claude Code's own command line without an entry; its run table entry
-over its command line; a hook session over both; two bound ids, one id bound twice, a continue flag,
-another provider's id format, the command line of a reused pid's process, no sampled command line,
-another provider's identity and `Unknown` giving none; the catalog's first-command arguments under
-the run's start marker naming the id for each of the five launch-time providers), the command-line
-binding table (every typed
-resume reading back its own id for every provider, every binding option in each written form, and
-look-alike options, glued short options, foreign ids, repeated bindings, options after `--`,
-dash-led values and voiding flags giving none, with Codex's subcommand and Letta's default key
-forms), the identity matrix and argument reader for each launch-time session option, Claude Code's
-run table reader (the exact pid and creation
-time admitted, and outside Windows a `startedAt` at or after it, while an earlier, missing or
-textual `startedAt` gives none; a reused pid's later or earlier creation time, no entry, an entry
-filed under another pid and a missing directory giving none; an empty, truncated, BOM-prefixed, non-JSON or
-array entry, a numeric, zero-padded, signed or .NET-ticks `procStart`, a textual pid, a missing
-field, an invalid, option-like, repeated or non-string `sessionId`, trailing text, an entry past
-64 KiB and a directory in its place each giving none; a conversation without a transcript giving
-none, and a directory past the folder name bound found by its cut), Antigravity's on Windows (the
-lock its process holds locked, admitted at that process's exact creation time, while another
-creation time and a released lock give none), the carried options (what each
-provider's grammar keeps and drops), which run a typed line started (by its tokens, or by its open
-command where they cannot be read; another provider, a manual start, a later line and an unmarked
-shell not), which session comes back of Pis that wrote a title over their command line (two in one
-directory each in their own; the next one in a terminal never in that of the last; a replaced
-Server's reference with its Agent, and gone with it; a stored one never the one a neighbour may have
-written; what each told its terminal last, through a launcher of its name too, and nothing where it
-told that), which session each Agent's own report names in its own form, which run a message was sent
-to (by the nearest press alone, by what is left once others have theirs, by a start with a prompt, a
-copy, a session taken over, and nothing where two fit), the messages and sessions in the databases of
-OpenCode's relatives, Mastracode, MiniMax Code, MothX and Devin, which Cline is in which session of its
-background process, which Doubao is in which conversation of their log, which interface of Codex shows
-which thread, and the delivery readiness table (a running command, another
-program, another launch kind, no launch kind, every undecidable sample, each marked shell at its
-prompt, managed zsh, bash and fish
-included, silence and no frame for each, and each platform's directory equality, with a link, its
-target and a sibling on POSIX), the zsh, bash and fish line (the run prefix, then words that POSIX
-quoting reads back as each provider's program and exact resume arguments), the Clients' notice
-selection (once per fact, only while fresh),
-and the Retry handover (a reference handed over while the driver runs is taken before
-it ends, one handed over after it ended starts a new run, and a stopping Server refuses it and
-leaves it pending). Candidate joining, lock order, the gate, ordering, spacing, the observer lane, saver
-wiring, the process source reads outside the locks, the run tables of Grok, Qwen Code, Copilot,
-Cline, Kimi and Oh My Pi, and Antigravity's outside Windows, the session store readers of Oh My Pi,
-Droid, Qoder CLI, Kimi, Antigravity and OpenCode 2.x, the refusal retry and the give-up's commit are
-not claimed by unit tests.
+table (the published run's own entry without a hook session; a hook session over an entry naming
+another; hook ambiguity and a sole invalid key staying none; candidates refuted by provider or by an
+ended command leaving the entry; an entry of a reused pid or another process, no published run, and
+`Unknown`, other-provider, `None` and `Unsupported` identities giving none), the command-line source
+decision table (an id alone; a hand-typed resume; Claude Code's own command line without an entry;
+its run table entry over its command line; a hook session over both; two bound ids, one id bound
+twice, a continue flag, another provider's id format, the command line of a reused pid's process, no
+sampled command line, another provider's identity and `Unknown` giving none; the catalog's
+first-command arguments under the run's start marker naming the id for each of the five launch-time
+providers), the command-line binding table (every typed resume reading back its own id for every
+provider, every binding option in each written form, and look-alike options, glued short options,
+foreign ids, repeated bindings, options after `--`, dash-led values and voiding flags giving none,
+with Codex's subcommand and Letta's default key forms), the identity matrix and argument reader for
+each launch-time session option, Claude Code's run table reader (the exact pid and creation time
+admitted, and outside Windows a `startedAt` at or after it, while an earlier, missing or textual
+`startedAt` gives none; a reused pid's later or earlier creation time, no entry, an entry filed
+under another pid and a missing directory giving none; an empty, truncated, BOM-prefixed, non-JSON
+or array entry, a numeric, zero-padded, signed or .NET-ticks `procStart`, a textual pid, a missing
+field, an invalid, option-like, repeated or non-string `sessionId`, trailing text, an entry past 64
+KiB and a directory in its place each giving none; a conversation without a transcript giving none,
+and a directory past the folder name bound found by its cut), Antigravity's on Windows (the lock its
+process holds locked, admitted at that process's exact creation time, while another creation time
+and a released lock give none), the carried options (what each provider's grammar keeps and drops),
+which run a typed line started (by its tokens, or by its open command where they cannot be read;
+another provider, a manual start, a later line and an unmarked shell not), which session comes back
+of Pis that wrote a title over their command line (two in one directory each in their own; the next
+one in a terminal never in that of the last; a replaced Server's reference with its Agent, and gone
+with it; a stored one never the one a neighbour may have written; what each told its terminal last,
+through a launcher of its name too, and nothing where it told that), which session each Agent's own
+report names in its own form, which run a message was sent to (by the nearest press alone, by what
+is left once others have theirs, by a start with a prompt, a copy, a session taken over, and nothing
+where two fit), the messages and sessions in the databases of OpenCode's relatives, Mastracode,
+MiniMax Code, MothX and Devin, which Cline is in which session of its background process, which
+Doubao is in which conversation of their log, which interface of Codex shows which thread, and the
+delivery readiness table (a program that stays beside the shell, another launch kind, no launch
+kind, every read that cannot decide, each marked shell at its prompt, managed zsh, bash and fish
+included, silence and no frame for each, another directory and an unknown one, and each platform's
+directory equality, with a link, its target and a sibling on POSIX), the zsh, bash and fish line
+(the run prefix, then words that POSIX quoting reads back as each provider's program and exact
+resume arguments), the change of directory before it (run by this platform's own shells, in
+directories with awkward names and one that is gone), the Clients' notice selection (once per fact,
+only while fresh), and the Retry handover (a reference handed over while the driver runs is taken
+before it ends, one handed over after it ended starts a new run, a second one takes the place of the
+first, and a stopping Server refuses it and leaves it pending). Candidate joining, lock order, the
+gate, ordering, spacing, the observer lane, saver wiring, the process source reads outside the
+locks, the run tables of Grok, Qwen Code, Copilot, Cline, Kimi and Oh My Pi, and Antigravity's
+outside Windows, the session store readers of Oh My Pi, Droid, Qoder CLI, Kimi, Antigravity and
+OpenCode 2.x, the refusal retry and the give-up's commit are not claimed by unit tests.
 
 `apps/orchbee/tests/cli_windows_agent_resume.rs` witnesses them across real stops and restarts in
 one Session through the process sources, since Windows withdrew the

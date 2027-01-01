@@ -116,9 +116,9 @@ impl LocalTerminalService {
         machines: bool,
         memory: &mut ConversationMemory,
     ) -> AgentConversation {
-        let resuming = self.agent_resume.waits();
+        let resuming = self.agent_resume.resuming();
         let agent = match self.coordinator.lock() {
-            Ok(coordinator) => coordinator.conversation_agent(presentation, resuming),
+            Ok(coordinator) => coordinator.conversation_agent(presentation, &resuming),
             Err(_) => Err(Absence::NotFound),
         };
         let (machine, agent) = match agent {

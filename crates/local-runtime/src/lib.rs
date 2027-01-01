@@ -134,7 +134,9 @@ mod shell_path;
 #[cfg(windows)]
 pub use shell_path::{development_terminal_path, shell_search_path, shell_variable};
 mod typed_agent_start;
-pub use typed_agent_start::{TypedLineShell, run_marked_line, typed_agent_start_line};
+pub use typed_agent_start::{
+    TypedLineShell, line_in_directory, run_marked_line, typed_agent_start_line,
+};
 mod typed_command;
 pub use typed_command::{Questions, TypedCommand, TypedOutput, finds_command};
 mod activation_record;

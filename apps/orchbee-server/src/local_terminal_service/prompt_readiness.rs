@@ -1,15 +1,14 @@
 //! Whether one fresh read of a terminal makes a gated line worth trying now, later or never. Only a
-//! shell the Host launched with prompt marks, with nothing else in its console, and in the expected
-//! directory when one is given, is worth trying: at its prompt, or silent where the caller counts
-//! silence; the Host's prompt gate alone decides whether anything is typed. Every doubt waits, and
-//! every refutation refuses. It reads evidence only and never decides timing, ordering or
-//! consumption. Agent session resume reads a restored shell through it with the retained directory
-//! and also tries a silent one, and Agent start delivery reads a new shell through it without one.
+//! shell the Host launched with prompt marks is worth trying: at its prompt, or silent where the
+//! caller counts silence; the Host's prompt gate alone decides whether anything is typed. That gate
+//! knows exactly whether a program holds the terminal, so one that only stays beside the shell, as
+//! the helper of a prompt theme does, hinders nothing here. Every doubt waits, and every refutation
+//! refuses. It reads evidence only and never decides timing, ordering or consumption. Agent session
+//! resume reads a restored shell through it, Agent start delivery a new or a running one, and the
+//! reopening of an exited Agent the one it ran in.
 use crate::local_terminal_service::{TerminalPathRules, tab_close::evidence::ShellReport};
-use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only, is_console_host};
 use orchbee_terminal_protocol::{
-    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalCommandObservation, TerminalLaunchKind,
-    TerminalProcessInfo,
+    TerminalCommandObservation, TerminalLaunchKind, TerminalProcessInfo,
 };
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 
@@ -69,14 +68,12 @@ impl MarkedShell {
 /// Why a read refutes the line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::local_terminal_service) enum Refusal {
-    /// A command or another program runs.
-    NotIdle,
+    /// The shell's own marks say that a command runs in it.
+    Running,
     /// The Host launched a program without prompt marks.
     UnsupportedShell,
     /// The terminal's Host records no launch kind, so it predates the prompt gate.
     TerminalTooOld,
-    /// The shell is in another directory than the expected one.
-    DirectoryMismatch,
 }
 
 /// What one read admits.
@@ -95,31 +92,18 @@ pub(in crate::local_terminal_service) enum Readiness {
     Refuse(Refusal),
 }
 
-/// Decides one read. A running command or any other program refuses as not idle. The Host's own
-/// launch record names the shell: managed PowerShell, marked cmd and managed zsh, bash or fish are
-/// tried, another program refuses as unsupported, and a Host that records no launch kind predates
-/// the prompt gate and refuses as too old. When `expected` is given, a directory other than it
-/// refuses as a mismatch and a missing directory waits. A truncated sample, an unreadable row and a
-/// missing frame wait. A shell at its prompt is tried, and a silent one is named for the caller to
-/// decide.
-pub(in crate::local_terminal_service) fn readiness(
-    facts: &ResumeFacts,
-    expected: Option<&WorkbenchDirectoryPath>,
-) -> Readiness {
+/// Decides one read. A shell that says a command runs refuses. The Host's own launch record names
+/// the shell: managed PowerShell, marked cmd and managed zsh, bash or fish are tried, another
+/// program refuses as unsupported, and a Host that records no launch kind predates the prompt gate
+/// and refuses as too old. A missing sample or frame waits. A shell at its prompt is tried, and a
+/// silent one is named for the caller to decide.
+pub(in crate::local_terminal_service) fn readiness(facts: &ResumeFacts) -> Readiness {
     if facts.report == Some(ShellReport::Running) {
-        return Readiness::Refuse(Refusal::NotIdle);
+        return Readiness::Refuse(Refusal::Running);
     }
     let Some(sample) = &facts.sample else {
         return Readiness::Wait;
     };
-    let others = || sample.processes.iter().filter(|p| p.pid != sample.root_pid);
-    if others().any(|p| {
-        p.image
-            .as_deref()
-            .is_some_and(|image| !is_console_host(image))
-    }) {
-        return Readiness::Refuse(Refusal::NotIdle);
-    }
     let shell = match sample.launch_kind {
         Some(TerminalLaunchKind::ManagedPowershell) => MarkedShell::ManagedPowerShell,
         Some(TerminalLaunchKind::Cmd) => MarkedShell::Cmd,
@@ -129,28 +113,18 @@ pub(in crate::local_terminal_service) fn readiness(
         Some(TerminalLaunchKind::Other) => return Readiness::Refuse(Refusal::UnsupportedShell),
         None => return Readiness::Refuse(Refusal::TerminalTooOld),
     };
-    let complete = sample.processes.len() < MAXIMUM_PROCESS_SAMPLE_ROWS;
-    if !idle_shell_only(
-        ShellRoot::Interactive,
-        complete,
-        others().map(|p| p.image.as_deref()),
-    ) {
-        return Readiness::Wait;
-    }
-    if let Some(expected) = expected {
-        match &facts.directory {
-            None => return Readiness::Wait,
-            Some(directory)
-                if !same_directory_on(facts.rules, directory.as_str(), expected.as_str()) =>
-            {
-                return Readiness::Refuse(Refusal::DirectoryMismatch);
-            }
-            Some(_) => {}
-        }
-    }
     match facts.report {
         Some(ShellReport::AtPrompt) => Readiness::Try(shell),
         Some(ShellReport::Silent) => Readiness::Silent(shell),
         None | Some(ShellReport::Running) => Readiness::Wait,
     }
+}
+
+/// Whether the shell is known to stand in `directory`, by the rules of the machine it runs on.
+pub(in crate::local_terminal_service) fn stands_in(
+    facts: &ResumeFacts,
+    directory: &WorkbenchDirectoryPath,
+) -> bool {
+    (facts.directory.as_ref())
+        .is_some_and(|stands| same_directory_on(facts.rules, stands.as_str(), directory.as_str()))
 }

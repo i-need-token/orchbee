@@ -749,7 +749,7 @@ const fn typed_once(fact: Option<Fact>) -> Run {
     }
 }
 
-/// The shell's own report, or another program in its console, says a command runs.
+/// The shell's own report says a command runs.
 const fn command_runs(kind: TerminalLaunchKind, idle: bool) -> Event {
     shows(Some(kind), idle, false, Prompt::Busy)
 }
@@ -799,7 +799,7 @@ fn a_typed_start_types_nothing_unless_its_prompt_is_confirmed() {
         usize::try_from(RUNNING_DEADLINE.as_millis() / POLL.as_millis()).unwrap();
     let cases: [TypedStartCase<'_>; 17] = [
         (
-            "another program runs in the shell",
+            "the shell reports the command of another program running",
             |_, _| command_runs(ManagedZsh, false),
             &[],
             untyped(0, Some(PromptUnconfirmed)),

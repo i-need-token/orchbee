@@ -115,9 +115,9 @@ const fn anchor(agent: &ConversationAgent) -> Option<RunAnchor> {
 impl Titles {
     /// One pass: asks for every Agent's title and publishes each Presentation's.
     fn pass(&mut self, service: &LocalTerminalService, wake: &Wake) {
-        let resuming = service.agent_resume.waits();
+        let resuming = service.agent_resume.resuming();
         let agents = match service.coordinator.lock() {
-            Ok(coordinator) => coordinator.conversation_agents(resuming),
+            Ok(coordinator) => coordinator.conversation_agents(&resuming),
             Err(_) => None,
         };
         let Some(agents) = agents else {

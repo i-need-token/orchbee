@@ -79,9 +79,8 @@ A marked cmd runs a plain command directly when its tokens need no quoting. Othe
 in the PowerShell argv adapter's encoded command, within the 8000 bytes of every typed line, which
 `orchbee_local_runtime::typed_agent_start_line` composes. The line is sent
 only when the prompt readiness rule it shares with
-[resume](agent-session-resume.md#guards), without resume's directory check, admits a shell its frame
-shows at its prompt with nothing else in its console, a silent one waiting unlike in resume, and
-only through the Host's prompt gate, as one idle-prompt
+[resume](agent-session-resume.md#guards) admits a shell its frame shows at its prompt, a silent one
+waiting unlike in resume, and only through the Host's prompt gate, as one idle-prompt
 submission of a paste and Enter. A refusal that typed nothing waits 250 milliseconds, or the
 prompt's quiet period when the Host found it settling, and reads again. A Host without the gate ends
 `terminal-too-old`. Any other result ends with no fact and is never sent again, since part of the
@@ -114,8 +113,8 @@ provider seen, the candidate reads on until 3 minutes from the launch's acceptan
   Agent still running then ends nothing, and a shell idle again before then ends `exited`.
 - The command's end by its marks, or the shell back at its prompt, with none seen ends `not-found`
   at that read, so the fact's `at` is when the command gave up. Back at its prompt means what the
-  readiness rule admits: idle, and the shell's own prompt marks say it waits for input. Idle alone
-  does not count here, since a script runs its children from the shell one after another, and
+  readiness rule admits: the shell's own prompt marks say it waits for input. An idle shell does not
+  count here, since a script runs its children from the shell one after another, and
   between two of them the shell looks idle while its command still runs.
 - The cap ends with no fact, as does a terminal without a sample for 30 seconds.
 
@@ -182,11 +181,12 @@ person waits to hear why nothing was typed:
   over the bound ends `unsupported-shell`.
 - Deadline: 10 seconds from the request, not 30, and a terminal no read sampled by then ends
   `prompt-unconfirmed`.
-- Prompt: a read that shows a command running in the shell ends `prompt-unconfirmed` at once, and
-  one that cannot tell reads again until the deadline. An idle shell goes to the Host's gate
+- Prompt: a read whose marks show a command running in the shell ends `prompt-unconfirmed` at once,
+  and one that cannot tell reads again until the deadline. Any other shell goes to the Host's gate
   whether its frame shows it at its prompt or shows no prompt mark at all, as in
   [resume](agent-session-resume.md#guards): a repaint erases the marks while the gate still holds
-  the prompt, and the gate alone decides whether it is fresh and empty.
+  the prompt, and the gate alone decides whether it is fresh and empty and no program holds the
+  terminal.
 - Refusals: a prompt that still settles, or a shell that has marked none since its launch, is asked
   again as a creation's is, up to the deadline. Any other refusal that typed nothing ends
   `prompt-unconfirmed` at once, since that prompt stays as it is until the person acts.

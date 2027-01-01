@@ -13,7 +13,7 @@ use orchbee_workbench_protocol::{
     WorkbenchPlacement,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     time::{Duration, Instant},
 };
 #[cfg(test)]
@@ -36,6 +36,22 @@ pub(in crate::session_coordinator) struct Return {
 
 /// Each terminal's return, keyed like process samples.
 pub(in crate::session_coordinator) type Returns = BTreeMap<(String, String), Return>;
+
+/// The references a restart left that are still to be typed: none, or all that are pending but
+/// those of these Presentations, whose shell takes too long to start for anyone to wait for it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Resuming(Option<BTreeSet<TerminalPresentationId>>);
+
+impl Resuming {
+    pub(crate) const fn all_but(late: BTreeSet<TerminalPresentationId>) -> Self {
+        Self(Some(late))
+    }
+
+    /// Whether what is pending for `presentation` is still to be typed.
+    fn expects(&self, presentation: &TerminalPresentationId) -> bool {
+        (self.0.as_ref()).is_some_and(|late| !late.contains(presentation))
+    }
+}
 
 /// Where the Agent of a Presentation's terminal is.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -141,12 +157,12 @@ impl SessionCoordinator {
     }
 
     /// The machine that runs `presentation`'s terminal and where its Agent is, or why no
-    /// conversation of one can be told. `resuming` says whether the references a restart left are
-    /// still to be typed.
+    /// conversation of one can be told. `resuming` says which references a restart left are still
+    /// to be typed.
     pub(crate) fn conversation_agent(
         &self,
         presentation: &TerminalPresentationId,
-        resuming: bool,
+        resuming: &Resuming,
     ) -> Result<(WorkbenchPlacement, ConversationAgent), Absence> {
         let machine = (self.presentation_machine(presentation.as_str())).ok_or(Absence::NoAgent)?;
         let agent = match self.conversation_terminal(presentation) {
@@ -169,7 +185,7 @@ impl SessionCoordinator {
         &self,
         presentation: &TerminalPresentationId,
     ) -> Result<(WorkbenchPlacement, RunProbe), Absence> {
-        match self.conversation_agent(presentation, false)? {
+        match self.conversation_agent(presentation, &Resuming::default())? {
             (machine, ConversationAgent::Runs(probe)) => Ok((machine, probe)),
             (
                 _,
@@ -184,7 +200,10 @@ impl SessionCoordinator {
     /// they hold and where one is open: read under the Session lock, the Agents' files outside it.
     /// One whose records this build does not locate is left out. `None` when the Agent registrations
     /// cannot be read.
-    pub(crate) fn conversation_agents(&self, resuming: bool) -> Option<Vec<ConversationHolder>> {
+    pub(crate) fn conversation_agents(
+        &self,
+        resuming: &Resuming,
+    ) -> Option<Vec<ConversationHolder>> {
         let facts = self.agent_registration_snapshot().ok()?;
         let probes = self.run_probes();
         Some(
@@ -223,7 +242,7 @@ impl SessionCoordinator {
         presentation: &TerminalPresentationId,
         terminal: &TerminalAgentBinding,
         probes: &[Probed],
-        resuming: bool,
+        resuming: &Resuming,
     ) -> Result<ConversationAgent, Absence> {
         match self.agent_probe(terminal, probes) {
             Ok(probe) => Ok(ConversationAgent::Runs(probe)),
@@ -250,9 +269,9 @@ impl SessionCoordinator {
     fn resumed_session(
         &self,
         presentation: &TerminalPresentationId,
-        resuming: bool,
+        resuming: &Resuming,
     ) -> Option<RetainedAgentSession> {
-        resuming
+        (resuming.expects(presentation))
             .then(|| self.pending_agent_session(presentation))
             .flatten()
     }

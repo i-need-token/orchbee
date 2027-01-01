@@ -1,13 +1,14 @@
-//! The delivery rule's decisions: a gated resume is tried only in an idle shell the Host launched
-//! with prompt marks, at its prompt or silent in the retained directory, and never in a busy, foreign or
-//! too-old terminal; the line a managed POSIX shell receives; and the handover of a retried
-//! reference to the driver at any point of its run. Timing, ordering, the Host's gate and wiring
-//! are witnessed end to end by `cli_windows_agent_resume`.
+//! The delivery rule's decisions: a gated resume is tried in a shell the Host launched with prompt
+//! marks, at its prompt or silent, whatever else runs beside it, and never in a foreign or too-old
+//! terminal; the line each shell receives, which goes to the retained directory first where the
+//! shell stands elsewhere; and the handover of a retried reference to the driver at any point of
+//! its run. Timing, ordering, the Host's gate and wiring are witnessed end to end by
+//! `cli_windows_agent_resume`.
 use super::{
     Admitted, Candidate, Reason,
     admission::{Readiness, readiness},
     agent_line,
-    signals::{Offer, Signals},
+    signals::{Next, Offer, Signals},
 };
 use crate::local_terminal_service::{
     prompt_readiness::{MarkedShell, ResumeFacts},
@@ -15,8 +16,8 @@ use crate::local_terminal_service::{
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_terminal_protocol::{
-    AttachmentId, MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalId, TerminalLaunchKind, TerminalProcess,
-    TerminalProcessConsole, TerminalProcessInfo,
+    AttachmentId, TerminalId, TerminalLaunchKind, TerminalProcess, TerminalProcessConsole,
+    TerminalProcessInfo,
 };
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchDirectoryPath};
 
@@ -163,8 +164,16 @@ fn decide(facts: &ResumeFacts) -> Readiness {
     readiness(facts, &WorkbenchDirectoryPath::parse(RETAINED).unwrap())
 }
 
+/// A try in the directory the shell already stands in.
+const fn there(shell: MarkedShell) -> Readiness {
+    Readiness::Try {
+        shell,
+        elsewhere: false,
+    }
+}
+
 #[test]
-fn a_shell_at_its_prompt_in_the_retained_directory_receives_the_resume_for_its_kind() {
+fn a_shell_at_its_prompt_receives_the_resume_for_its_kind() {
     for (idle, shell) in marked_shells() {
         assert_eq!(
             decide(&facts(
@@ -172,13 +181,13 @@ fn a_shell_at_its_prompt_in_the_retained_directory_receives_the_resume_for_its_k
                 Some(idle),
                 Some(RETAINED)
             )),
-            Readiness::Try(shell)
+            there(shell)
         );
     }
 }
 
 #[test]
-fn a_silent_shell_in_the_retained_directory_is_offered_to_the_hosts_gate() {
+fn a_silent_shell_is_offered_to_the_hosts_gate() {
     // The viewing Client's resize repaints the console, or the shell redraws its prompt line, which
     // erases the prompt's marks from every later frame while the Host's gate still holds the
     // prompt: only the gate can tell.
@@ -189,45 +198,33 @@ fn a_silent_shell_in_the_retained_directory_is_offered_to_the_hosts_gate() {
                 Some(idle),
                 Some(RETAINED)
             )),
-            Readiness::Try(shell)
+            there(shell)
         );
     }
 }
 
 #[test]
-fn a_busy_foreign_or_too_old_terminal_never_receives_the_resume() {
-    let idle = || sample(managed_powershell(), vec![conhost(2)]);
-    let at_prompt = Some(ShellReport::AtPrompt);
-    // A running command skips even when its sample shows nothing else, as a cmdlet does.
-    assert_eq!(
-        decide(&facts(
-            Some(ShellReport::Running),
-            Some(idle()),
-            Some(RETAINED)
-        )),
-        Readiness::Skip(Reason::NotIdle)
-    );
-    // Any program beside the shell and its console host, attached or not, whatever the report.
-    for report in [at_prompt, Some(ShellReport::Silent), None] {
-        let mut helper = row(3, Some("C:\\nodejs\\node.exe"), "node.exe agent.js");
+fn a_program_that_stays_beside_the_shell_never_costs_the_agent() {
+    // The helper of a prompt theme runs as long as its shell, and a program whose image cannot be
+    // read says nothing either: whether one holds the terminal is the Host's gate to tell.
+    for image in [Some("C:\\tools\\gitstatusd.exe"), None] {
+        let mut helper = row(3, image, "");
         helper.console = TerminalProcessConsole::Detached;
-        let busy = sample(managed_powershell(), vec![conhost(2), helper]);
+        let beside = sample(managed_powershell(), vec![conhost(2), helper]);
         assert_eq!(
-            decide(&facts(report, Some(busy), Some(RETAINED))),
-            Readiness::Skip(Reason::NotIdle)
+            decide(&facts(
+                Some(ShellReport::AtPrompt),
+                Some(beside),
+                Some(RETAINED)
+            )),
+            there(MarkedShell::ManagedPowerShell)
         );
     }
-    // A program refutes even a sample that reached its row limit.
-    let mut crowded = vec![row(3, Some("C:\\tools\\task.exe"), "task.exe")];
-    crowded.extend((4..).take(MAXIMUM_PROCESS_SAMPLE_ROWS).map(conhost));
-    assert_eq!(
-        decide(&facts(
-            at_prompt,
-            Some(sample(managed_powershell(), crowded)),
-            Some(RETAINED)
-        )),
-        Readiness::Skip(Reason::NotIdle)
-    );
+}
+
+#[test]
+fn a_foreign_or_too_old_terminal_never_receives_the_resume() {
+    let at_prompt = Some(ShellReport::AtPrompt);
     // Only a shell the Host launched with prompt marks can have its prompt confirmed: its own
     // launch record decides, whatever the root's command line says.
     assert_eq!(
@@ -250,51 +247,61 @@ fn a_busy_foreign_or_too_old_terminal_never_receives_the_resume() {
 }
 
 #[test]
-fn a_resume_never_starts_outside_the_retained_directory() {
-    let idle = || Some(sample(cmd(), vec![]));
+fn a_resume_starts_in_the_retained_directory_wherever_the_shell_stands() {
+    // Another directory, or none that is known.
+    for directory in [Some("C:\\work\\other"), None] {
+        for (idle, shell) in marked_shells() {
+            assert_eq!(
+                decide(&facts(Some(ShellReport::AtPrompt), Some(idle), directory)),
+                Readiness::Try {
+                    shell,
+                    elsewhere: true
+                }
+            );
+        }
+    }
+    let session = &sessions()[0];
+    for (_, shell) in marked_shells() {
+        let token = agent_line::takes_run_prefix(shell).then_some(TOKEN);
+        let there = agent_line::resuming(session, None, shell, token).unwrap();
+        let marked =
+            |line: &str| orchbee_local_runtime::run_marked_line(line, shell.family(), token);
+        // The same words after the change of folder, all of it behind the one run mark.
+        let words = there.strip_prefix(&marked("")).unwrap();
+        let moved =
+            orchbee_local_runtime::line_in_directory(shell.family(), RETAINED, words).unwrap();
+        assert_eq!(
+            agent_line::resuming(session, Some(RETAINED), shell, token),
+            Some(marked(&moved))
+        );
+    }
+    // A directory cmd cannot be told does not cost the Agent.
     assert_eq!(
-        decide(&facts(
-            Some(ShellReport::AtPrompt),
-            idle(),
-            Some("C:\\work\\other")
-        )),
-        Readiness::Skip(Reason::DirectoryMismatch)
-    );
-    // Without directory evidence the read cannot decide.
-    assert_eq!(
-        decide(&facts(Some(ShellReport::AtPrompt), idle(), None)),
-        Readiness::Wait
+        agent_line::resuming(session, Some("C:\\100%"), MarkedShell::Cmd, None),
+        agent_line::resuming(session, None, MarkedShell::Cmd, None)
     );
 }
 
 #[test]
 fn evidence_that_cannot_decide_waits() {
-    let at_prompt = Some(ShellReport::AtPrompt);
-    let full: Vec<_> = (2..)
-        .take(MAXIMUM_PROCESS_SAMPLE_ROWS)
-        .map(conhost)
-        .collect();
-    for unknown in [
-        // No sample at all.
-        None,
-        // A truncated sample may hide a program.
-        Some(sample(cmd(), full)),
-        // A row whose image cannot be read may be any program.
-        Some(sample(cmd(), vec![row(2, None, "")])),
-    ] {
-        assert_eq!(
-            decide(&facts(at_prompt, unknown, Some(RETAINED))),
-            Readiness::Wait
-        );
-    }
-    // No frame: nothing says what the shell shows, whatever the shell.
-    for root in [cmd(), managed_powershell()] {
-        assert_eq!(
-            decide(&facts(None, Some(sample(root, vec![])), Some(RETAINED))),
-            Readiness::Wait
-        );
+    for (idle, _) in marked_shells() {
+        for (report, sample) in [
+            // No sample at all.
+            (Some(ShellReport::AtPrompt), None),
+            // No frame: nothing says what the shell shows.
+            (None, Some(idle.clone())),
+            // No command was observed, so a shell that marks one is still starting.
+            (Some(ShellReport::Running), Some(idle)),
+        ] {
+            assert_eq!(
+                decide(&facts(report, sample, Some(RETAINED))),
+                Readiness::Wait
+            );
+        }
     }
 }
+
+const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
 /// One valid session of every provider, and Letta's stored default key.
 fn sessions() -> Vec<RetainedAgentSession> {
@@ -328,17 +335,16 @@ fn sessions() -> Vec<RetainedAgentSession> {
 
 #[test]
 fn a_posix_resume_line_is_the_run_prefix_then_the_resume_words() {
-    let token = "0123456789abcdef0123456789abcdef";
     for session in sessions() {
         for shell in [
             MarkedShell::ManagedZsh,
             MarkedShell::ManagedBash,
             MarkedShell::ManagedFish,
         ] {
-            let line = agent_line::resuming(&session, shell, Some(token)).unwrap();
+            let line = agent_line::resuming(&session, None, shell, Some(TOKEN)).unwrap();
             // The prefix the shell's managed startup strips before the line runs with its token.
             let rest = line
-                .strip_prefix(&format!(": orchbee-run:{token}; "))
+                .strip_prefix(&format!(": orchbee-run:{TOKEN}; "))
                 .unwrap();
             // The shell reads back the program and exactly the arguments that bind the id.
             let words = orchbee_terminal_protocol::split_posix_command_line(rest).unwrap();
@@ -362,8 +368,13 @@ fn retried(seed: u8) -> Admitted {
     }
 }
 
-fn presentation(admitted: Option<Admitted>) -> Option<TerminalPresentationId> {
-    admitted.map(|admitted| admitted.candidate.presentation)
+/// The Presentation of the retried candidate that joins the run now; none where the run ends.
+fn joined(signals: &Signals) -> Option<TerminalPresentationId> {
+    match signals.next(None) {
+        Next::Joined(admitted) => Some(admitted.candidate.presentation),
+        Next::Ended => None,
+        Next::Stopped | Next::Due => panic!("the run neither stops nor waits for a look"),
+    }
 }
 
 #[test]
@@ -372,11 +383,8 @@ fn a_retried_reference_is_attempted_whether_or_not_a_driver_already_ran() {
     // The startup driver runs: a Retry joins it, and it takes the reference before it ends.
     assert!(signals.activate());
     assert!(matches!(signals.offer(retried(1)), Offer::Queued));
-    assert_eq!(
-        presentation(signals.next_retried()),
-        Some(retried(1).candidate.presentation)
-    );
-    assert!(signals.next_retried().is_none());
+    assert_eq!(joined(&signals), Some(retried(1).candidate.presentation));
+    assert_eq!(joined(&signals), None);
     // That driver ended: the next Retry starts a run of its own instead of waiting for a restart.
     let Offer::Start(started) = signals.offer(retried(2)) else {
         panic!("a Retry after the driver ended must start a run");
@@ -386,11 +394,26 @@ fn a_retried_reference_is_attempted_whether_or_not_a_driver_already_ran() {
         retried(2).candidate.presentation
     );
     assert!(matches!(signals.offer(retried(3)), Offer::Queued));
+    assert_eq!(joined(&signals), Some(retried(3).candidate.presentation));
+    assert_eq!(joined(&signals), None);
+}
+
+#[test]
+fn a_terminal_lost_again_before_its_resume_is_attempted_once_in_the_newest_one() {
+    let signals = Signals::default();
+    assert!(signals.activate());
+    for seed in [1, 2, 1] {
+        assert!(matches!(signals.offer(retried(seed)), Offer::Queued));
+    }
+    assert!(signals.rejoins(&retried(1).candidate.presentation));
+    let mut joining = [joined(&signals), joined(&signals)].map(Option::unwrap);
+    joining.sort();
     assert_eq!(
-        presentation(signals.next_retried()),
-        Some(retried(3).candidate.presentation)
+        joining,
+        [1, 2].map(|seed| retried(seed).candidate.presentation)
     );
-    assert!(signals.next_retried().is_none());
+    assert!(!signals.rejoins(&retried(1).candidate.presentation));
+    assert_eq!(joined(&signals), None);
 }
 
 #[test]

@@ -112,7 +112,7 @@ impl LocalTerminalService {
             let facts = self
                 .request_resume_facts(now.target.clone())
                 .unwrap_or_default();
-            if !matches!(readiness(&facts, None), Readiness::Try(_)) {
+            if !matches!(readiness(&facts), Readiness::Try(_)) {
                 back = None;
             } else if back.get_or_insert_with(Instant::now).elapsed() >= BACK {
                 return Ok(refused(Reason::NoEffect));
@@ -126,11 +126,11 @@ impl LocalTerminalService {
         let facts = self
             .request_resume_facts(place.target.clone())
             .unwrap_or_default();
-        let shell = match readiness(&facts, None) {
+        let shell = match readiness(&facts) {
             Readiness::Try(shell) | Readiness::Silent(shell) => shell,
             Readiness::Wait => return Try::Later(Reason::NotDelivered),
-            // What the Agent started may outlive it for a moment.
-            Readiness::Refuse(Refusal::NotIdle) => return Try::Later(Reason::StateChanged),
+            // The shell may take a moment to come back from the Agent.
+            Readiness::Refuse(Refusal::Running) => return Try::Later(Reason::StateChanged),
             Readiness::Refuse(_) => return Try::Never(refused(Reason::Unsupported)),
         };
         let provider = AgentResumeProvider::Antigravity;

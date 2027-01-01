@@ -682,14 +682,14 @@ fn observe(
     provider: &str,
     command: StartCommand,
 ) -> (Option<Observation>, Option<MarkedShell>) {
-    let (prompt, shell) = match readiness(facts, None) {
+    let (prompt, shell) = match readiness(facts) {
         Readiness::Try(shell) => (Prompt::Marked, Some(shell)),
         Readiness::Silent(shell) => (Prompt::Silent, Some(shell)),
-        Readiness::Refuse(Unready::NotIdle) => (Prompt::Busy, None),
+        Readiness::Refuse(Unready::Running) => (Prompt::Busy, None),
         Readiness::Wait
-        | Readiness::Refuse(
-            Unready::UnsupportedShell | Unready::TerminalTooOld | Unready::DirectoryMismatch,
-        ) => (Prompt::Unknown, None),
+        | Readiness::Refuse(Unready::UnsupportedShell | Unready::TerminalTooOld) => {
+            (Prompt::Unknown, None)
+        }
     };
     (observation(facts, provider, prompt, command), shell)
 }

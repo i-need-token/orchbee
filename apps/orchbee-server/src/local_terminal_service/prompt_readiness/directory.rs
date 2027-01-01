@@ -1,5 +1,5 @@
-//! Whether a shell's directory is the one a line expects, by the rules of the machine the shell
-//! runs on. Only Agent session resume gives an expected directory.
+//! Whether a shell's directory is the one a line is for, by the rules of the machine the shell runs
+//! on. Only Agent session resume asks.
 use crate::local_terminal_service::TerminalPathRules;
 
 /// Whether `left` and `right` name one directory by `rules`: this computer's own rule, or another
