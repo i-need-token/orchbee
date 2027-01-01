@@ -278,15 +278,16 @@ combinations and control behavior.
 - The head of the column a list is ordered by ends in `↓` from the largest and in `↑` from the
   smallest, with `v` and `^` as ASCII fallbacks.
 - A checked option, such as a group's applied color in its menu, shows `✓` in its checked track,
-  with `*` as its ASCII fallback.
+  with `*` as its ASCII fallback and `√` in a
+  [text console](terminal-environment.md#capability-detection).
 - A sidebar Workspace without Agents marks its disclosure track with `▫`, and with `▪` while it is
   current, with `o` and `@` as ASCII fallbacks; a Workspace with Agents shows its disclosure there.
   A Workspace on another machine marks that track with the globe `⊕` (`=`) in the mark's roles, or
   with `⊘` (`!`) while that machine is disconnected, and shows its disclosure there only under the
-  pointer or focus.
+  pointer or focus. A text console shows both ASCII forms.
 - An eye on an Agent's card is `◉` while the sidebar's rows show the part beside it and `◌` while
   they leave it out, inside the brackets of an icon action, with `o` and `-` as ASCII fallbacks, which
-  a [text console](terminal-environment.md#capability-detection) shows too.
+  a text console shows too.
 - A chart's bars end in the eighth blocks `▁` to `▇`, or in `▄` alone on a
   [host without the others](terminal-environment.md#capability-detection), and in whole cells in
   ASCII. A thin bar beside a value is `━`, ending in `╸` at half a cell, over the track `─` where it

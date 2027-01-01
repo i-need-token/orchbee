@@ -278,6 +278,8 @@ pub struct GlyphSet {
     pub(crate) meter_track: &'static str,
     /// One-cell Working frames; every frame has the same display width.
     pub(crate) working_frames: &'static [&'static str],
+    /// An Agent at rest, beside the solid Working frame.
+    pub(crate) agent_at_rest: &'static str,
 }
 
 impl GlyphSet {
@@ -324,6 +326,7 @@ impl GlyphSet {
         meter_half: Some("╸"),
         meter_track: "─",
         working_frames: &["⬢"],
+        agent_at_rest: "⬡",
     };
 
     #[cfg(any(test, feature = "test-support"))]
@@ -370,6 +373,7 @@ impl GlyphSet {
         meter_half: None,
         meter_track: "-",
         working_frames: &["-", "\\", "|", "/"],
+        agent_at_rest: "o",
     };
 
     pub(crate) const fn mode(self) -> GlyphMode {
@@ -701,26 +705,21 @@ impl Theme {
         state: orchbee_workbench_protocol::MetadataState,
     ) -> &'static str {
         use orchbee_workbench_protocol::MetadataState::*;
+        let working = self.glyphs.working_frames.first().copied().unwrap_or("~");
         if self.agent_glyphs_show_color() {
             return match state {
-                Idle => "⬡",
+                Idle => self.glyphs.agent_at_rest,
                 Unknown => self.glyphs.status_bullet,
-                Working | Blocked | Done | Error => "⬢",
+                Working | Blocked | Done | Error => working,
             };
         }
         let ascii = self.glyphs.ellipsis == "..";
         match state {
-            Working => self.glyphs.working_frames.first().copied().unwrap_or("~"),
+            Working => working,
             Blocked => "#",
             Done => "+",
             Error => "x",
-            Idle => {
-                if ascii {
-                    "o"
-                } else {
-                    "⬡"
-                }
-            }
+            Idle => self.glyphs.agent_at_rest,
             Unknown => {
                 if ascii {
                     "."
@@ -1628,10 +1627,16 @@ impl Theme {
         ));
     }
 
-    /// Draws with what a text console's own font has: a chart's columns end in halves of a cell, and
-    /// a letter stands for an eye.
+    /// Draws with what a text console's own font has: circles for the hexagons of an Agent's state, a
+    /// root sign for the check mark, a chart's columns that end in halves of a cell, and plain signs for
+    /// an eye and for another machine.
     #[must_use]
     pub(crate) const fn for_text_console(mut self) -> Self {
+        self.glyphs.working_frames = &["●"];
+        self.glyphs.agent_at_rest = "○";
+        self.glyphs.checked_marker = "√";
+        self.glyphs.workspace_remote = "=";
+        self.glyphs.workspace_disconnected = "!";
         self.glyphs.bar_ends = &["▄"];
         self.glyphs.eye_open = "o";
         self.glyphs.eye_closed = "-";

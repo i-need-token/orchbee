@@ -686,7 +686,8 @@ computer's Session to acknowledge that exact terminal binding, as the GUI's doub
 row still opens the Agent, and a Session without that capability is left to typed input.
 Sidebar, Tab and pane-title state glyphs are hexagons echoing the honeycomb mark: color names the
 state and the shape says whether the Agent is at rest, as the GUI's glyph does, wherever the glyph
-stands. Idle is the hollow `⬡` (U+2B21) and every other known state the filled `⬢` (U+2B22);
+stands. Idle is the hollow `⬡` (U+2B21) and every other known state the filled `⬢` (U+2B22), in a
+[text console](../../../docs/tui/terminal-environment.md#capability-detection) `○` and `●`;
 selection rests on the row's fill, the guide and the title. Working breathes from
 white to gray over two seconds on the shared 100 ms clock; terminal-native Working uses the host
 foreground and adopts the current Tab's paired foreground. Idle is gray; attention, done and
