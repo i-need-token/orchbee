@@ -197,8 +197,18 @@ pub(super) fn folder_available(
     worker: WorkerPlacement,
     path: &str,
 ) -> bool {
+    folder_found(handle, worker, path) == Some(true)
+}
+
+/// What the Worker `handle` serves as `worker` says of `path`: whether it is a folder that can be
+/// opened there; none where that Worker does not answer or cannot tell, as while a disk stalls.
+pub(super) fn folder_found(
+    handle: &WorkerRequestHandle,
+    worker: WorkerPlacement,
+    path: &str,
+) -> Option<bool> {
     let (Some(operation_id), Ok(cwd)) = (validation_identity(), AbsoluteCwd::new(path)) else {
-        return false;
+        return None;
     };
     let request = TerminalCwdValidationRequest {
         operation_id,
@@ -206,12 +216,15 @@ pub(super) fn folder_available(
         worker_generation: worker.generation,
         cwd,
     };
-    handle
-        .validate_terminal_cwd(request.clone())
-        .is_ok_and(|result| {
-            result.request == request
-                && result.outcome == TerminalCwdValidationOutcome::DirectoryAvailable
-        })
+    let result = handle.validate_terminal_cwd(request.clone()).ok()?;
+    match result.outcome {
+        _ if result.request != request => None,
+        TerminalCwdValidationOutcome::DirectoryAvailable => Some(true),
+        TerminalCwdValidationOutcome::DirectoryMissing
+        | TerminalCwdValidationOutcome::NotADirectory
+        | TerminalCwdValidationOutcome::DirectoryInaccessible => Some(false),
+        TerminalCwdValidationOutcome::WorkerUnavailable => None,
+    }
 }
 
 /// `folder`, a folder under the home `from`, at the same place under the home `to`, spelled with

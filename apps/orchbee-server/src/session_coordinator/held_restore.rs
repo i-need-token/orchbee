@@ -22,6 +22,9 @@ pub(crate) struct HeldRestoreProbe {
     pub(crate) placement: WorkbenchPlacement,
     /// None for home, or for an ended terminal's hold that names no directory.
     pub(crate) directory: Option<WorkbenchDirectoryPath>,
+    /// Whether another machine said that it no longer has `directory` or cannot open it, so the
+    /// terminal starts in that machine's home, as one started there again without a person does.
+    pub(crate) gone: bool,
     /// The kept output the held Presentation replays when it starts, if any; none when a retained
     /// Agent reference resumes in the saved directory.
     pub(crate) output: Option<(TerminalPresentationId, u64)>,
@@ -119,6 +122,7 @@ impl SessionCoordinator {
         Ok(HeldRestoreProbe {
             placement: hold.placement,
             directory: hold.directory.filter(|_| saved),
+            gone: false,
             // An Agent that resumes there shows its own conversation, so no kept output replays.
             output: (!(saved && hold.agent_resume))
                 .then(|| self.restart_output(target.presentation_id))
@@ -157,19 +161,24 @@ impl SessionCoordinator {
                 WorkbenchRejectionReason::PanelUnavailable,
             ));
         }
-        let cwd = match target.directory {
-            WorkbenchRestoreDirectory::Saved if probed.directory == held => held
+        if target.directory == WorkbenchRestoreDirectory::Saved && probed.directory != held {
+            return Err(rejected(
+                self,
+                command,
+                WorkbenchRejectionReason::PanelUnavailable,
+            ));
+        }
+        let start = if probed.gone {
+            WorkbenchRestoreDirectory::Home
+        } else {
+            target.directory
+        };
+        let cwd = match start {
+            WorkbenchRestoreDirectory::Saved => held
                 .as_ref()
                 .map(|held| WorkingDirectory::parse(held.as_str()))
                 .transpose()
                 .map_err(|_| rejected(self, command, WorkbenchRejectionReason::PanelUnavailable))?,
-            WorkbenchRestoreDirectory::Saved => {
-                return Err(rejected(
-                    self,
-                    command,
-                    WorkbenchRejectionReason::PanelUnavailable,
-                ));
-            }
             WorkbenchRestoreDirectory::Home => None,
         };
         let worker = inputs.worker().ok_or_else(|| {
@@ -195,11 +204,11 @@ impl SessionCoordinator {
                     && restore.panel_id() == target.panel_id
             })
             .ok_or_else(|| rejected(self, command, WorkbenchRejectionReason::PanelUnavailable))?;
-        let resumes = agent_resume && target.directory == WorkbenchRestoreDirectory::Saved;
+        let resumes = agent_resume && start == WorkbenchRestoreDirectory::Saved;
         let (terminal, binding, revision) = self
             .prepare_restore_binding(&restore, inputs, cwd, resumes)
             .map_err(|_| busy())?;
-        let agent_resume = match target.directory {
+        let agent_resume = match start {
             WorkbenchRestoreDirectory::Saved => held.filter(|_| agent_resume),
             WorkbenchRestoreDirectory::Home => {
                 if let Some(workbench) = self.workbench.as_mut() {

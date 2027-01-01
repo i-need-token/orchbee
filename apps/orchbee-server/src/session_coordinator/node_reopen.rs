@@ -15,9 +15,22 @@ use orchbee_client_server_protocol::WorkingDirectory;
 use orchbee_server::{TerminalFacts, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
     PresentationBinding, PresentationTerminalEnd, TerminalPresentationId, TerminalRuntimeStop,
-    TerminalRuntimeStopReason, WorkbenchMachineId, WorkbenchTerminalOutcome, WorkerId,
+    TerminalRuntimeStopReason, WorkbenchDirectoryPath, WorkbenchMachineId,
+    WorkbenchTerminalOutcome, WorkerId,
 };
-use std::io;
+use std::{collections::BTreeMap, io};
+
+/// Each terminal that started elsewhere because its machine could not tell whether it still has the
+/// folder the terminal was last in.
+pub(super) type AwaitedFolders = BTreeMap<(String, String), AwaitedFolder>;
+
+/// The folder a reopened terminal was last in, which saves go on naming until the terminal leaves
+/// the one it started in instead, so its next start asks for it again.
+pub(super) struct AwaitedFolder {
+    folder: WorkbenchDirectoryPath,
+    /// Where the terminal was first seen; none before its first sample.
+    started_in: Option<WorkbenchDirectoryPath>,
+}
 
 /// A terminal reserved on a remote node for an unbound Presentation and bound to it, waiting for
 /// its dispatch to settle.
@@ -175,12 +188,14 @@ impl SessionCoordinator {
 
     /// Reserves `target`'s terminal on the Worker `inputs` admit it on and binds the still unbound
     /// Presentation to it in one revision, or replaces the one that still shows the binding the
-    /// target replaces, which then retires; no launch IPC is performed here.
+    /// target replaces, which then retires; no launch IPC is performed here. `awaited` is the folder
+    /// the terminal was last in when `cwd` stands in for it.
     pub(crate) fn prepare_node_reopen(
         &mut self,
         target: &WorkbenchRestoreTarget,
         inputs: CreateInputs,
         cwd: Option<WorkingDirectory>,
+        awaited: Option<&WorkbenchDirectoryPath>,
     ) -> io::Result<PendingNodeReopen> {
         if inputs
             .worker()
@@ -192,6 +207,15 @@ impl SessionCoordinator {
         let (terminal, binding, _revision) =
             self.prepare_restore_binding(target, inputs, cwd, false)?;
         self.retire_replaced(target);
+        if let Some(folder) = awaited {
+            self.awaited_folders.insert(
+                super::process_observation::key(&binding),
+                AwaitedFolder {
+                    folder: folder.clone(),
+                    started_in: None,
+                },
+            );
+        }
         let presentation_id = self
             .workbench
             .as_ref()
@@ -208,6 +232,32 @@ impl SessionCoordinator {
             presentation_id,
             binding,
         })
+    }
+
+    /// The folder the terminal `binding` names was last in, while it still is where it started
+    /// instead.
+    pub(super) fn awaited_folder(
+        &self,
+        binding: &PresentationBinding,
+    ) -> Option<&WorkbenchDirectoryPath> {
+        let awaited = self
+            .awaited_folders
+            .get(&super::process_observation::key(binding))?;
+        Some(&awaited.folder)
+    }
+
+    /// Notes that a sample found `terminal` in `directory`: once that is another folder than the
+    /// one it started in, the terminal is where it was taken and awaits no other.
+    pub(super) fn follow_awaited_folder(
+        &mut self,
+        terminal: &(String, String),
+        directory: &WorkbenchDirectoryPath,
+    ) {
+        if let Some(awaited) = self.awaited_folders.get_mut(terminal)
+            && awaited.started_in.get_or_insert_with(|| directory.clone()) != directory
+        {
+            self.awaited_folders.remove(terminal);
+        }
     }
 
     /// Settles a reopened terminal's one launch and records a known failure on its Presentation;

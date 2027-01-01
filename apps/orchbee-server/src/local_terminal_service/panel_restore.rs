@@ -1,14 +1,15 @@
 //! Drives the start of a Presentation a restore held for an unavailable directory or for a terminal
 //! that had ended before the restart, on the machine that terminal ran on: it reaches that machine
-//! and rechecks the saved directory there outside every gate, launches through current Worker
-//! placement without holding the coordinator lock during I/O, and hands a retained Agent reference
-//! to the resume driver once the shell started where it was recorded. It never retries on its own.
+//! and rechecks the saved directory there outside every gate, starts in the home of another machine
+//! that no longer has it, launches through current Worker placement without holding the coordinator
+//! lock during I/O, and hands a retained Agent reference to the resume driver once the shell started
+//! where it was recorded. It never retries on its own.
 
 use super::{
     LocalTerminalService,
     checkpoint::{Riders, attach_held_seed},
     create_reference, current_placement, lease_expiry,
-    other_machine::folder_available,
+    other_machine::folder_found,
     placement,
 };
 use crate::session_coordinator::PostcommitCoordinationError;
@@ -27,7 +28,7 @@ impl LocalTerminalService {
         let busy = |command: &WorkbenchCommand| {
             unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy)
         };
-        let probe = {
+        let mut probe = {
             let Ok(coordinator) = self.coordinator.lock() else {
                 return Ok(busy(&command));
             };
@@ -47,19 +48,22 @@ impl LocalTerminalService {
                 WorkbenchCommandUnavailableReason::NoCompatibleWorker,
             ));
         };
-        // The same check startup restore makes, which another machine's Worker makes there; a still
-        // unavailable directory keeps the hold.
-        if probe.directory.as_ref().is_some_and(|directory| {
+        // The same check startup restore makes, which another machine's Worker makes there. A
+        // directory still unavailable here, or one that Worker cannot tell about, keeps the hold;
+        // one it finds gone gives way to that machine's home.
+        if let Some(directory) = &probe.directory {
             let directory = directory.as_str();
-            match machine {
-                None => !std::path::Path::new(directory).is_dir(),
-                Some(_) => !folder_available(&reached, worker, directory),
-            }
-        }) {
-            return Ok(unavailable(
-                &command,
-                WorkbenchCommandUnavailableReason::DirectoryUnavailable,
-            ));
+            let found = match machine {
+                None => std::path::Path::new(directory).is_dir().then_some(true),
+                Some(_) => folder_found(&reached, worker, directory),
+            };
+            let Some(found) = found else {
+                return Ok(unavailable(
+                    &command,
+                    WorkbenchCommandUnavailableReason::DirectoryUnavailable,
+                ));
+            };
+            probe.gone = !found;
         }
         let capture = self.launch_capture().placed_on(machine);
         let riders = Riders::current(self);

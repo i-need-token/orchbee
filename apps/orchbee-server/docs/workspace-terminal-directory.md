@@ -55,7 +55,8 @@ ID. Missing configuration is `workspace-directory-unavailable`; an already confi
 nonempty context is `workspace-directory-conflict`. A negative Worker observation keeps the cause the
 Worker named: `directory-missing` when nothing exists at the path or a parent component is not a
 directory, `not-a-directory` when something else exists there, and `directory-inaccessible` when it
-cannot be inspected or opened for listing, as when access is denied. A path that is not an absolute
+cannot be inspected or opened for listing, as when access is denied or the folder does not answer
+within two seconds. A path that is not an absolute
 cwd for the Worker platform uses `directory-unavailable`. Carrier/Worker unavailability retains
 existing typed unavailable results.
 
@@ -88,13 +89,29 @@ A machine a person disconnected, whose connect the hub refuses as `disabled-mach
 connected for a node: the launch or creation reports `machine-disconnected` instead, to a Client
 whose handshake answer lists that capability, which says how to connect the machine in the TUI,
 Desktop and CLI alike. A checkpoint keeps the node's Directory, with its
-machine and Worker, each Tab's and Presentation's machine, and none of the node terminals' bindings
-or observations: a restart binds again the terminals the
+machine and Worker, each Tab's and Presentation's machine and the folder each node terminal was last
+in, and none of those terminals' bindings: a restart binds again the terminals the
 [binding record](workbench-checkpoint.md#binding-record) keeps running on each machine and starts
 the others there again once that machine's node serves, as
 [remote node loss](../README.md#remote-node-loss) states; a node no Directory names is reached under
-a fresh Worker id. A terminal of a Workspace on another machine starts again in its own machine's
-home, or on this computer in the folder it was last seen in.
+a fresh Worker id. A terminal starts again on its own machine in the folder it was last in, whichever
+machine its Workspace is on. Whether that folder is still there only its machine can say, so
+the node's Worker is asked just before the launch, and one it finds gone or cannot open for listing
+gives way to that machine's home without an error, where a terminal of this computer is
+[held](workbench-checkpoint.md#held-restore) instead. A Worker that does not answer, or cannot tell
+within two seconds, as while a network disk is not ready, forgets nothing: the terminal starts in its
+Workspace's folder when its Workspace is on that machine and the Worker, asked about that one too,
+finds it, else in that machine's home, and each save goes on naming the folder it was last in until
+a sample finds that the terminal left the one it started in, or until the Session restarts while
+that terminal runs on. No terminal starts in a folder the Worker cannot tell about: the Terminal
+Host would wait there for the disk and serve none of the machine's terminals. While the terminals of
+one machine start again, a folder the Worker could not tell about is not asked about again, and
+neither is one below it, so the Workspace's folder is asked about before one in it. After eight
+folders it could not tell about, the Worker is asked about no other, and every folder it was not
+asked about by then counts as one it could not tell about: disks that do not answer hold the
+machine's terminals up for 16 seconds at most. A terminal that had ended
+waits until a person reopens it: a folder found gone then gives way to that home too, and one the
+Worker cannot tell about keeps it held.
 A Client places a new Workspace beside one on another machine with a
 [current-directory read](../README.md#workspace-current-directory-reads) that names a new Workspace:
 it answers that machine's home too, which a Client's typed `~` names, and answers the home in place

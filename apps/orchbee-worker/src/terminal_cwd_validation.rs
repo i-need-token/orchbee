@@ -16,11 +16,13 @@ use orchbee_local_worker_protocol::WorkerId;
 
 use crate::bounded_helper::HelperPool;
 
-/// A probe that has not answered by then is answered as inaccessible and its late result dropped.
+/// A probe that has not answered by then says nothing about its folder, and its late result is
+/// dropped.
 const PROBE_DEADLINE: Duration = Duration::from_secs(2);
-/// Probes still running, stalled ones included; at four, a new request is answered as inaccessible
-/// without starting another.
-static PROBES: HelperPool = HelperPool::new(4);
+/// Probes still running, stalled ones included; at sixteen, a new request starts no other and says
+/// nothing about its folder either. A Server that starts a machine's terminals again gives up after
+/// eight, so those leave room to look at a folder on another disk.
+static PROBES: HelperPool = HelperPool::new(16);
 
 pub(crate) fn validate(
     request: TerminalCwdValidationRequest,
@@ -32,18 +34,20 @@ pub(crate) fn validate(
     {
         TerminalCwdValidationOutcome::WorkerUnavailable
     } else {
-        probe(request.cwd.as_str().to_owned())
+        probe(&PROBES, request.cwd.as_str().to_owned())
     };
     TerminalCwdValidationResult { request, outcome }
 }
 
-/// Observes `path` on a helper thread and waits at most [`PROBE_DEADLINE`] for it.
-fn probe(path: String) -> TerminalCwdValidationOutcome {
-    PROBES
+/// Observes `path` on a helper thread of `probes` and waits at most [`PROBE_DEADLINE`] for it. One
+/// that gives no answer, as on a network folder that is not ready yet, leaves this Worker unable to
+/// tell, which it never reports as a fact about the folder.
+fn probe(probes: &'static HelperPool, path: String) -> TerminalCwdValidationOutcome {
+    probes
         .run("cwd-probe", PROBE_DEADLINE, move || {
             observe(Path::new(&path))
         })
-        .unwrap_or(TerminalCwdValidationOutcome::DirectoryInaccessible)
+        .unwrap_or(TerminalCwdValidationOutcome::WorkerUnavailable)
 }
 
 fn observe(path: &Path) -> TerminalCwdValidationOutcome {
