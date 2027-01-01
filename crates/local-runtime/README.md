@@ -320,7 +320,8 @@ peer would never see it close. On macOS, `RetainedChild` therefore starts its ch
 private `src/retained_spawn_native.rs` adapter, this crate's second authored unsafe boundary, with
 `POSIX_SPAWN_CLOEXEC_DEFAULT`: the child receives only `/dev/null` as its three standard streams.
 It otherwise keeps the standard library's launch: `/` as the working directory, the parent's
-environment without the relaunch protocol's variable (and with the given `PATH`), an empty signal
+environment without the relaunch protocol's variable and the
+[marks of a Claude Code run](#marks-of-a-claude-code-run) (and with the given `PATH`), an empty signal
 mask and `SIGPIPE` at its default action, so a signal the spawning thread blocks still reaches the
 child. The executable must be an absolute path. The hub's SSH carrier, which is long-lived and holds
 its pipes, starts through the same adapter when its caller uses `CommandChild::spawn_with_streams`
@@ -379,6 +380,28 @@ absolute path without `=`, a variable whose name is empty or starts with `-` is 
 program that does not exist or cannot be run is refused before any process starts. The command
 tests run on Linux too: a command with its own streams, an unmasked command and a `DetachedChild`
 see no other descriptor, and a dropped `DetachedChild` keeps running and reports its status.
+
+## Marks of a Claude Code run
+
+An Agent, or an app that hosts one, can start a Session, which then outlives that Agent's run. Claude
+Code marks what it starts through environment variables, and a `claude` that inherits
+`CLAUDE_CODE_ENTRYPOINT` sends that run's entry point with its requests, such as `sdk-cli` in place
+of `cli`, so Anthropic counts them as the Agent SDK's. On macOS and Linux a terminal inherits the
+environment of its Host, so a retained child, which every Server, Worker, Host and Keeper is,
+receives none of the names in `CLAUDE_RUN_VARIABLES` (`src/retained_child/environment.rs`). A
+terminal's own launch environment and the person's shell files still set any of them. A Windows
+terminal takes its environment from the registry and never sees them.
+
+The list names variables, never a prefix, because a person's own settings share it. A run also sets
+three names of other programs, `GIT_EDITOR`, `COREPACK_ENABLE_AUTO_PIN` and
+`NoDefaultCurrentDirectoryInExePath`. A child receives none of them that holds exactly the run's value
+beside an inherited `CLAUDECODE`; any other value is the person's. The folder a run puts at the front
+of `PATH` stays.
+
+To check the list against a Claude Code version, have the Bash tool run `env` in a `claude -p` started
+from an empty environment, once as it is and once with `--no-session-persistence`, and have an MCP
+server of that run write its own environment to a file. Add what the run set under a name of its own,
+and compare the values of the three others.
 
 ## macOS host capacity
 

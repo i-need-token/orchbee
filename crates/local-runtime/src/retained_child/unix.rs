@@ -26,8 +26,8 @@ impl RetainedChild {
     ) -> io::Result<Self> {
         // The child outlives the activating Client, so it keeps none of that Client's directories
         // busy or reachable, such as a Worktree the person later removes or unmounts. Nor does it
-        // receive the relaunch protocol's variable, which only a launcher's own Client may read,
-        // nor any descriptor beyond its standard streams (see `macos` and `linux`).
+        // receive what `environment::for_child` leaves out, nor any descriptor beyond its standard
+        // streams (see `macos` and `linux`).
         Process::spawn(executable, arguments, path).map(|child| Self(Some(child)))
     }
     /// As [`Self::spawn`], with the child stopped before it starts `executable` until
