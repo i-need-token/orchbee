@@ -7,7 +7,7 @@
 //! `tests/messages.db` and `tests/minimax-turns.sqlite` are ones with such columns of the tables
 //! OpenCode 1.19 and 2.2, Devin CLI 3000.11, Hermes 0.23 and MiniMax Code 0.9 keep messages and
 //! turns in, Mastracode its threads and Cline's hub its events.
-use super::{Place, marks::data, messages_of, minimax_turn, of, opens};
+use super::{Place, data_folder, messages_of, minimax_turn, of, opens};
 use crate::{
     Agent, RunAnchor,
     sessions::{sent::Message, tests::Home},
@@ -149,7 +149,7 @@ fn the_messages_of_an_opencode_are_those_a_person_sent_by_the_time_of_enter() {
 #[test]
 fn the_messages_of_a_devin_are_those_marked_as_typed() {
     let home = Home::new();
-    let folder = data(&home.path, "devin", ".local/share/devin").join("cli");
+    let folder = data_folder(&home.path, "devin", ".local/share/devin").join("cli");
     fs::create_dir_all(&folder).unwrap();
     fs::write(
         folder.join("sessions.db"),
@@ -239,7 +239,7 @@ fn a_mastracode_is_started_only_with_a_thread_that_its_command_opens() {
         "macos" => "Library/Application Support/mastracode",
         _ => ".local/share/mastracode",
     };
-    let folder = data(&home.path, "mastracode", elsewhere);
+    let folder = data_folder(&home.path, "mastracode", elsewhere);
     fs::create_dir_all(&folder).unwrap();
     assert!(!opens("thread-new"), "no database could be read");
     let database = include_bytes!("tests/messages.db");

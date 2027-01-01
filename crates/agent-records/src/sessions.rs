@@ -21,6 +21,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::SystemTime};
 
+mod amp_notes;
 mod run_tables;
 mod sent;
 mod session_stores;

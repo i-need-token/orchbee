@@ -49,9 +49,7 @@ use std::path::Path;
 
 mod cline;
 mod doubao;
-pub(super) mod marks;
-
-pub(super) use cline::cline_begun_since;
+mod marks;
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
     let processes = probe.processes.as_slice();

@@ -1,37 +1,18 @@
 //! The run tables of Agents that leave a file of its own for the conversation a process of theirs is
 //! in: one the process holds open, one named for the process, or one that names it.
 
-use super::super::{named, process_started, sole};
+use super::super::{amp_notes, named, process_started, sole};
 use crate::{
     RunAnchor, RunProbe,
-    files::{json_file, listed, modified, written_since},
+    files::{data_folder, folders, json_file, listed, modified, written_since},
     locks::{holding, locks},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 /// A file that only names a process or a conversation is no longer than this.
 const MAXIMUM_MARK_BYTES: u64 = 256;
-
-/// The folder a program keeps its data in, in the home folder `home`: `roaming` in the person's
-/// application data on Windows, `elsewhere` on other systems.
-pub(in crate::sessions) fn data(home: &Path, roaming: &str, elsewhere: &str) -> PathBuf {
-    if cfg!(windows) {
-        home.join("AppData").join("Roaming").join(roaming)
-    } else {
-        home.join(elsewhere)
-    }
-}
-
-/// The folders in `folder`.
-fn folders(folder: &Path) -> Vec<PathBuf> {
-    (listed(folder).into_iter())
-        .filter(|(_, _, metadata)| metadata.is_dir())
-        .map(|(_, path, _)| path)
-        .collect()
-}
 
 /// The text of the small file at `path`.
 fn mark(path: &Path) -> Option<String> {
@@ -63,7 +44,7 @@ pub(super) fn atomcode(home: &Path, processes: &[RunAnchor]) -> Option<String> {
 /// Maki keeps the lock of its conversation, `sessions/locks/<id>`, and writes `sessions/<id>.jsonl` with
 /// the first message.
 pub(super) fn maki(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let sessions = data(home, "maki", ".local/state/maki").join("sessions");
+    let sessions = data_folder(home, "maki", ".local/state/maki").join("sessions");
     let folder = sessions.join("locks");
     let files = locks([folder.as_path()], "").into_iter();
     let held = holding(&folder, files.map(|(_, _, lock)| lock).collect(), processes)?;
@@ -129,7 +110,7 @@ pub(super) fn kiro(home: &Path, processes: &[RunAnchor]) -> Option<String> {
 /// Elsewhere it has sockets in their place.
 #[cfg(windows)]
 pub(super) fn mastracode(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let locks = data(home, "mastracode", "").join("locks");
+    let locks = data_folder(home, "mastracode", "").join("locks");
     sole(
         (listed(&locks).into_iter()).filter_map(|(name, lock, metadata)| {
             let started = process_started(processes, mark(&lock)?.parse().ok()?)?;
@@ -151,7 +132,7 @@ struct ReasonixPeer {
 /// Reasonix keeps `peers/live/<name>.json` for each conversation that is open, with the process and the
 /// conversation's file, whose name without its ending is the id.
 pub(super) fn reasonix(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let live = data(home, "reasonix", ".reasonix")
+    let live = data_folder(home, "reasonix", ".reasonix")
         .join("peers")
         .join("live");
     let (_, conversation) = (listed(&live).into_iter())
@@ -167,37 +148,6 @@ pub(super) fn reasonix(home: &Path, processes: &[RunAnchor]) -> Option<String> {
         .flatten()
 }
 
-/// The folders in which Amp notes the thread each terminal shows, one for each account.
-fn amp_notes(home: &Path) -> impl Iterator<Item = (String, PathBuf, u64)> {
-    let data = home.join(".local").join("share").join("amp");
-    let accounts = folders(&data.join("accounts"));
-    (std::iter::once(data).chain(accounts))
-        .flat_map(|account| listed(&account.join("last-threads")))
-        .filter_map(|(name, note, metadata)| Some((name, note, modified(&metadata)?)))
-}
-
-/// The thread in the newest note written since `instant` whose name `wanted` admits.
-pub(in crate::sessions) fn amp_noted(
-    home: &Path,
-    instant: u64,
-    wanted: impl Fn(&str) -> bool,
-) -> Option<String> {
-    let (_, note) = amp_notes(home)
-        .filter(|(name, _, written)| wanted(name) && since(*written, instant))
-        .map(|(_, note, written)| (written, note))
-        .max()?;
-    named(&json_file::<String>(&note)?)
-}
-
-/// What Amp's notes are named by in place of `text`.
-pub(in crate::sessions) fn amp_digest(text: &str) -> String {
-    let digest = Sha256::digest(text);
-    digest[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 /// Amp notes each thread it shows under its folder and its terminal: the terminal's device on Linux,
 /// the process that started it elsewhere. One started inside another terminal application, whose
 /// variables it inherited, names its terminal by those.
@@ -209,10 +159,10 @@ pub(super) fn amp(home: &Path, probe: &RunProbe) -> Option<String> {
         Some(format!("tty:{}", input.to_str()?))
     });
     let endings: Vec<String> = (parents.chain(devices))
-        .map(|terminal| format!("-{}-interactive-session.json", amp_digest(&terminal)))
+        .map(|terminal| format!("-{}-interactive-session.json", amp_notes::digest(&terminal)))
         .collect();
     let started = unix_milliseconds(probe.anchor.created)?;
-    amp_noted(home, started, |name| {
+    amp_notes::noted(home, started, |name| {
         endings.iter().any(|ending| name.ends_with(ending))
     })
 }

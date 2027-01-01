@@ -1,10 +1,10 @@
-//! Where a resumable provider's command line carries a conversation id, as one closed table read
-//! in both directions: the argument tokens a resume types after the program, and the options and
+//! Where a resumable provider's command line carries a conversation id, as one closed table read in
+//! both directions: the argument tokens a resume types after the program, and the options and
 //! subcommands through which a running Agent's own command line binds the id it opened. Every typed
 //! form is one of the read bindings, so a resumed run reads back the id it was given. The same
-//! table picks the options a resume carries from the run that held the session, and reads the command
-//! an Agent itself reports for coming back. It decides no capture: the capture rule admits a read id
-//! only for the published run it was sampled from.
+//! table picks the options a resume carries from the run that held the session, and reads the
+//! command an Agent itself reports for coming back. It decides no capture: the capture rule admits
+//! a read id only for the published run it was sampled from.
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_local_runtime::DataRoot;
@@ -260,10 +260,10 @@ const fn filed_by(provider: AgentResumeProvider) -> Option<&'static str> {
     }
 }
 
-/// What `command`, which a process of `provider` reported for coming back, says of its conversation,
-/// and none where it names one in a way this table does not know. The program alone names none. Only
-/// an id valid in the provider's grammar is ever taken from a command; the command itself is never
-/// run.
+/// What `command`, which a process of `provider` reported for coming back, says of its
+/// conversation, and none where it names one in a way this table does not know. The program alone
+/// names none. Only an id valid in the provider's grammar is ever taken from a command; the command
+/// itself is never run.
 pub(crate) fn reported_session(
     provider: AgentResumeProvider,
     command: Option<&TerminalResumeCommand>,

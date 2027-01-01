@@ -72,8 +72,8 @@ fn read(provider: AgentResumeProvider, line: &str) -> Option<String> {
     command_line_session(provider, &arguments).map(|session| session.session_id().to_owned())
 }
 
-/// The in-step rule: the tokens a resume types start the Agent's interface, as its process is told by
-/// them, and read back as exactly the id they resume.
+/// The in-step rule: the tokens a resume types start the Agent's interface, as its process is told
+/// by them, and read back as exactly the id they resume.
 #[test]
 fn every_typed_resume_reads_back_its_own_id() {
     let letta_default = "default:agent-0f8fad5b-d9cb-469f-a165-70867728950e";

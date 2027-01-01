@@ -64,11 +64,13 @@ mod agent_confirmation;
 mod agent_names;
 mod agent_registration;
 mod agent_resume;
+mod conversation_ids;
 mod conversation_titles;
 pub(crate) use agent_resume::{
     ConversationAgent, ConversationHolder, FoundConversation, ProcessSourceEntry, Resuming,
-    antigravity_open, comes_back, conversation_name, opens, qoder_program, resume_arguments,
+    antigravity_open, comes_back, conversation_name, opens, qoder_program,
 };
+pub(crate) use conversation_ids::resume_arguments;
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
 mod directory_label;

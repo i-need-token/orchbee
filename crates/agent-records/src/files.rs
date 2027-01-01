@@ -33,6 +33,24 @@ pub(crate) fn listed(directory: &Path) -> Vec<(String, PathBuf, Metadata)> {
         .collect()
 }
 
+/// The folder a program keeps its data in, in the home folder `home`: `roaming` in the person's
+/// application data on Windows, `elsewhere` on other systems.
+pub(crate) fn data_folder(home: &Path, roaming: &str, elsewhere: &str) -> PathBuf {
+    if cfg!(windows) {
+        home.join("AppData").join("Roaming").join(roaming)
+    } else {
+        home.join(elsewhere)
+    }
+}
+
+/// The folders in `folder`.
+pub(crate) fn folders(folder: &Path) -> Vec<PathBuf> {
+    (listed(folder).into_iter())
+        .filter(|(_, _, metadata)| metadata.is_dir())
+        .map(|(_, path, _)| path)
+        .collect()
+}
+
 /// A time the filesystem gives, in Unix milliseconds.
 pub fn system_milliseconds(time: std::io::Result<SystemTime>) -> Option<u64> {
     let elapsed = time.ok()?.duration_since(UNIX_EPOCH).ok()?;

@@ -4,7 +4,7 @@
 //! the hub's process. The hub notes what it does in `~/.cline/data/db/hub-events-hub-production.db`: each
 //! Cline that connects with its process, and who takes part in each session that is opened.
 
-use super::super::named;
+use super::super::{named, session_stores::cline_begun_since};
 use crate::{
     RunAnchor,
     files::{holds_open, json_file, listed, text},
@@ -208,11 +208,4 @@ pub(super) fn read(home: &Path, processes: &[RunAnchor]) -> Option<String> {
     let data = home.join(".cline").join("data");
     let last = kept(&data, processes).max(held(&data, processes));
     last.map(|(_, session)| session)
-}
-
-/// Whether the Cline session `name` began at or after `instant`, by the start in its name.
-pub(in crate::sessions) fn cline_begun_since(name: &str, instant: u64) -> bool {
-    name.get(..13)
-        .and_then(|digits| digits.parse::<u64>().ok())
-        .is_some_and(|begun| since(begun, instant))
 }

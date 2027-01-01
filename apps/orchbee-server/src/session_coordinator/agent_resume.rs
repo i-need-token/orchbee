@@ -10,7 +10,10 @@
 //! reports, process names and screen detection never grant a reference. It does not persist,
 //! deduplicate across Presentations or deliver a resume.
 
-use super::process_observation::RunAnchor;
+use super::{
+    conversation_ids::{self, Reported},
+    process_observation::RunAnchor,
+};
 use crate::{agent_files::SeenRuns, agent_service::AgentResumeCandidate};
 use orchbee_agent_observation_protocol::{
     AgentIdentityUnknownReason, AgentProcessIdentity, AgentReportProvider,
@@ -23,7 +26,6 @@ use orchbee_workbench_protocol::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-mod conversation_ids;
 mod found;
 mod known_sessions;
 mod process_sources;
@@ -31,7 +33,6 @@ mod returning;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use conversation_ids::{Reported, reported_session, resume_arguments};
 pub(super) use found::FoundConversations;
 use known_sessions::Source;
 pub(super) use known_sessions::{CarriedSessions, Departures, KnownSessions};

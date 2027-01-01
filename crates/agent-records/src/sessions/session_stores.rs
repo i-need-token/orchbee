@@ -32,16 +32,12 @@
 //! - An Agent of whose store only the [messages](messages) are read: the sessions with one in the
 //!   directory.
 
-use super::{
-    named,
-    run_tables::{cline_begun_since, marks},
-    sent::Message,
-};
+use super::{amp_notes, named, sent::Message};
 use crate::{
     Agent, RunAnchor, codex,
     files::{
-        directories_since, files_since, json_file, leading_lines, listed, modified, same_directory,
-        tail_text, text, written_since,
+        data_folder, directories_since, files_since, json_file, leading_lines, listed, modified,
+        same_directory, tail_text, text, written_since,
     },
     times::{rfc3339_milliseconds, since},
 };
@@ -110,7 +106,7 @@ pub(super) fn of(agent: Agent) -> Option<Store> {
         Agent::Cline => cline,
         Agent::MinimaxCode => tables::minimax,
         Agent::Maki => |home, place| {
-            let maki = marks::data(home, "maki", ".local/state/maki");
+            let maki = data_folder(home, "maki", ".local/state/maki");
             filed(&maki.join("sessions"), place)
         },
         Agent::PrimeAgent => {
@@ -204,14 +200,21 @@ fn header(path: &Path) -> Option<(String, String)> {
         .find_map(|line| Some((named(text(line, "id")?)?, text(line, "cwd")?.to_owned())))
 }
 
+/// Whether the Cline session `name` began at or after `instant`, by the start in its name.
+pub(super) fn cline_begun_since(name: &str, instant: u64) -> bool {
+    name.get(..13)
+        .and_then(|digits| digits.parse::<u64>().ok())
+        .is_some_and(|begun| since(begun, instant))
+}
+
 /// Amp names the note of a directory's last thread for the repository the directory lies in, else for
 /// the directory.
 fn amp(home: &Path, place: &Place<'_>) -> Vec<String> {
     let names: Vec<String> = (Path::new(place.directory).ancestors())
         .filter_map(Path::to_str)
-        .map(|folder| format!("{}-interactive-session.json", marks::amp_digest(folder)))
+        .map(|folder| format!("{}-interactive-session.json", amp_notes::digest(folder)))
         .collect();
-    let noted = marks::amp_noted(home, place.alone(), |name| {
+    let noted = amp_notes::noted(home, place.alone(), |name| {
         names.iter().any(|own| own == name)
     });
     noted.into_iter().collect()

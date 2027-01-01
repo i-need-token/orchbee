@@ -2,8 +2,8 @@
 use super::{
     SessionCoordinator,
     agent_registration::RegistrationFact,
-    agent_resume::{Reported, reported_session},
     agent_starts::Sampled,
+    conversation_ids::{Reported, reported_session},
 };
 use crate::agent_screen::{Detection, Stability};
 use crate::binding_record::RecordedAgent;

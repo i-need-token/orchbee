@@ -17,8 +17,8 @@
 use super::{LEAVING_MILLISECONDS, Message, Place, named};
 use crate::{
     RunAnchor,
-    files::{leading_lines, listed, modified, same_directory},
-    sessions::{process_started, run_tables::marks::data},
+    files::{data_folder, leading_lines, listed, modified, same_directory},
+    sessions::process_started,
     sqlite::{Database, Row},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -338,7 +338,7 @@ fn mastracode_database(home: &Path) -> PathBuf {
     } else {
         ".local/share/mastracode"
     };
-    data(home, "mastracode", elsewhere).join("mastra.db")
+    data_folder(home, "mastracode", elsewhere).join("mastra.db")
 }
 
 /// The threads that Mastracode can open again.
@@ -403,7 +403,7 @@ struct DevinAbout {
 /// Devin CLI marks what the person typed and dates it when it takes it. Its helpers have sessions of
 /// their own, which are hidden.
 pub(super) fn devin(home: &Path, instant: u64) -> Vec<Message> {
-    let folder = data(home, "devin", ".local/share/devin").join("cli");
+    let folder = data_folder(home, "devin", ".local/share/devin").join("cli");
     read(&folder.join("sessions.db"), |database| {
         let shown = every(database, "sessions", |row| {
             let directory = row.text("working_directory")?.to_owned();
@@ -481,7 +481,7 @@ pub(super) fn hermes(home: &Path, instant: u64) -> Vec<Message> {
 /// The session of the last turn MothX began in one of `processes`, the run's. It notes with each turn
 /// which process holds it, to the second; the runs of its interface have names of their own.
 pub(in crate::sessions) fn mothx_turn(home: &Path, processes: &[RunAnchor]) -> Option<String> {
-    let database = data(home, "mothx", ".mothx")
+    let database = data_folder(home, "mothx", ".mothx")
         .join("sessions")
         .join("sessions.db");
     let turns = read(&database, |database| {
