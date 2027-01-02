@@ -33,7 +33,11 @@ export function WorkbenchNoWorkspace({ startWork }: WorkbenchNoWorkspaceProps): 
 							<span className={styles['words']}>
 								<span className={styles['name']}>
 									{label}
-									{shortcut === undefined ? null : <Kbd aria-hidden='true'>{shortcut}</Kbd>}
+									{shortcut === undefined ? null : (
+										<Kbd aria-hidden='true' className={styles['key']}>
+											{shortcut}
+										</Kbd>
+									)}
 								</span>
 								<span className={styles['note']}>{note}</span>
 							</span>

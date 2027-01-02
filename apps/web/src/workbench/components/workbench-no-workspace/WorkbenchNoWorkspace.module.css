@@ -50,6 +50,11 @@
 	gap: var(--ob-ref-space-0) var(--ob-ref-space-2);
 }
 
+/* A key is taller than the name's line and may not push the note away from it. */
+.key {
+	margin-block: calc(var(--ob-ref-space-0-5) * -1);
+}
+
 .note {
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);

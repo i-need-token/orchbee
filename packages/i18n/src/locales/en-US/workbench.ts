@@ -587,7 +587,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.actions.createInSameFolder': 'Another Workspace in the Same Folder',
 	'workbench.workspaces.first.title': 'Where do you want to start?',
 	'workbench.workspaces.first.openFolder': 'Choose a folder, and a terminal opens in it',
-	'workbench.workspaces.first.newProject': 'Make a new folder, and a terminal opens in it',
+	'workbench.workspaces.first.newProject':
+		'Choose where to make a folder, and a terminal opens in it',
 	'workbench.workspaces.first.newTerminal': 'Opens right away, with no folder to choose',
 	'workbench.workspaces.actions.openFolder': 'Open Folder…',
 	'workbench.workspaces.actions.addRepository': 'Add a Repository…',

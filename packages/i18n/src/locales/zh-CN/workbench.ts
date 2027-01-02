@@ -558,7 +558,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.actions.createInSameFolder': '同一个文件夹再开一个工作区',
 	'workbench.workspaces.first.title': '从哪里开始？',
 	'workbench.workspaces.first.openFolder': '选一个文件夹，终端会在里面打开',
-	'workbench.workspaces.first.newProject': '新建一个空文件夹，终端会在里面打开',
+	'workbench.workspaces.first.newProject': '选个位置新建文件夹，终端会在里面打开',
 	'workbench.workspaces.first.newTerminal': '不选文件夹，直接打开',
 	'workbench.workspaces.actions.openFolder': '打开文件夹…',
 	'workbench.workspaces.actions.addRepository': '加一个仓库…',

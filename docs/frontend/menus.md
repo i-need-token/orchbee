@@ -132,7 +132,9 @@ first, down to two fifths of the row, then the trailing slot, each cut with an e
 row's accessible name keeps both whole. What tells rows apart, such as where an Area sits, stands in
 the trailing slot, so a name gives way before it. A phrase that says why a row is unavailable, such as
 that the Agent is still at work, is too long for that slot: it stands under the label, whole, in the
-small label type.
+small label type. So does what a click leads to, in a menu that opens where nothing shows it yet, as
+in a window without any Workspace; then every row of the menu says it. Elsewhere the label alone has
+to say what a row does.
 
 Use separators to express meaningful groups, including separation of destructive commands when
 their consequence requires it. Do not add lines around individual menu items.
