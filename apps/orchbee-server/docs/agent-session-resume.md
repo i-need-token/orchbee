@@ -305,14 +305,14 @@ stays as it was.
 
 #### Coverage
 
-| Source        | Provider ids                                                                                                                                                                                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                         |
-| Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
-| Last message  | `codex`, `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `snow`                                                         |
-| Title         | `opencode`, `kilo`, `mimo`, `deveco`                                                                                                                                                                                                                              |
-| Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                              |
-| Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, and the sessions whose [messages](#last-message) name their directory                    |
+| Source        | Provider ids                                                                                                                                                                                                                                                               |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own report    | `kimi`; `pi` from 1.7.0, `omp` from 19.4.1, `qodercli` from 1.2.0, `droid` from 1.23.0, `hermes` from 0.23.5, `maki` from 0.8.3, `prime-agent` from 0.10.9 and `devin` from 3000.17.16 on; on macOS and Linux `codex` without full access                                  |
+| Run table     | `claude-code`, `codex`, `grok`, `cursor`, `qwen-code`, `github-copilot`, `cline`, `kimi`, `antigravity`, `minimax-code`, `mothx`, `amp`, `atomcode`, `doubao`, `jcode`, `kiro`, `letta`, `maki`, `openclaw`, `reasonix`; on Windows `mastracode`; on macOS and Linux `omp` |
+| Last message  | `codex`, `pi`, `omp`, `prime-agent`, `cursor`, `droid`, `gemini`, `qodercli`, `opencode`, `kilo`, `mimo`, `deveco`, `devin`, `hermes`, `letta`, `codebuddy`, `command-code`, `mastracode`, `muse`, `openclaw`, `snow`                                                      |
+| Title         | `opencode`, `kilo`, `mimo`, `deveco`                                                                                                                                                                                                                                       |
+| Command line  | every provider in the [table](#rows)                                                                                                                                                                                                                                       |
+| Session store | `codex`, `pi`, `omp`, `prime-agent`, `droid`, `qodercli`, `kimi`, `gemini`, `antigravity`, `opencode`, `kilo`, `mimo`, `deveco`, `cline`, `minimax-code`, `maki`, `amp`, `letta`, and the sessions whose [messages](#last-message) name their directory                    |
 
 Hermes before 0.23.5 records a CLI run under an id that its own session list never holds, so its run
 entry would resume nothing and its messages tell the conversation.
@@ -452,9 +452,10 @@ the home folder elsewhere.
 | `doubao`         | `<data>/logs/native/doubao-<date>.log`                                                                 | the conversation that an interface process named last, by its lines in the log that all share                                                                           |
 | `jcode`          | `~/.jcode/client_sessions/<pid>`                                                                       | the id it holds, written at or after the process's creation, once that session has a record                                                                             |
 | `kiro`           | `~/.kiro/sessions/<folder>/<id>/.lock`, `~/.kiro/sessions/cli/<id>.lock`                               | the one lock holding the pid, written at or after the process's creation                                                                                                |
+| `letta`          | `~/.letta/logs/debug/<agent>/<begun>-<random>.log`, `<directory>/.letta/settings.local.json`           | the conversation named last in the one log begun within 15 s after the process's creation, or the [directory's last one](#letta-codes-first-conversation)               |
 | `maki`           | `<data>/sessions/locks/<id>`                                                                           | the one lock the process holds open, once the session has a record                                                                                                      |
 | `mastracode`     | `<data>/locks/<id>.lock`                                                                               | on Windows, the one lock holding the pid, written at or after the process's creation                                                                                    |
-| `openclaw`       | `~/.openclaw/state/openclaw.sqlite`                                                                    | the conversation written last in the agent's database that the process has the lease of; one interface at a time can have it                                            |
+| `openclaw`       | `~/.openclaw/state/openclaw.sqlite`                                                                    | the conversation that came last to a screen since the run started, of the agent whose database the process has the lease of, or of the only interface there is          |
 | `reasonix`       | `<data>/peers/live/<name>.json`                                                                        | the newest record of the pid: the name of its conversation's file                                                                                                       |
 | `omp`            | `~/.omp/agent/sessions/<folder>/<file>.jsonl`                                                          | the one transcript the process holds open, named by its `session` line, on macOS and Linux                                                                              |
 
@@ -495,6 +496,21 @@ A capture that meets an entry while Claude Code rewrites it may read nothing for
 at that capture. Claude Code 2.1.357 on Windows rewrites `sessionId` at once when the process goes to
 another conversation (`/clear`, `/resume`, `/branch`), and later captures follow it.
 
+##### Letta Code's first conversation
+
+Each Letta Code begins a log as it starts. There it names the conversation of every message and
+every one that comes to its screen, except the one that an agent begins with. That one is told by
+the directory's note of the conversation shown last, when it was written after the last name in the
+log, and only while no other Letta Code runs in the directory, as all there write the same note.
+Where the logs are switched off that note alone tells.
+
+##### OpenClaw's Gateway
+
+An interface without a Gateway has its agent's database to itself, and the note of the conversation
+on its screen too. Those that work through one Gateway share a note for each agent, so it tells for
+the only interface there is, and with more than one the [last message](#last-message) tells them
+apart: each writes it within a third of a second of the Enter that changed the conversation.
+
 ##### Cline's background process
 
 The first Cline that starts keeps its sessions itself and leaves a background process, which holds those
@@ -530,23 +546,24 @@ Of the messages only the time, the session, its directory and, for Gemini and Qo
 words leave the reader. At most the 32 sessions written last are read, each from its last 4 MiB and only when it
 has changed.
 
-| Provider id                          | Messages                                                                                                      | Time                                                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `codex`                              | the records of the [session store](#session-store) and the locks of the threads                               | in the id of the turn it began, a UUID of version 7; that of the lock where a thread was opened again       |
-| `pi`, `prime-agent`                  | the files of the [session store](#session-store)                                                              | a user message's `timestamp`                                                                                |
-| `omp`                                | the same                                                                                                      | the same, and the line it writes when a session is begun or opened again                                    |
-| `droid`                              | the same                                                                                                      | that of a user message typed in its interface                                                               |
-| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                                                       | at Enter, by the same words in `logs.json`; Gemini also notes when a session is opened again                |
-| `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                                                           | when the file was written, which is at Enter                                                                |
-| `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                                                           | in the message's id                                                                                         |
-| `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                                                           | that of the line on a request with a message                                                                |
-| `devin`                              | `<data>/cli/sessions.db`                                                                                      | that of a message marked as typed by the person                                                             |
-| `hermes`                             | `~/.hermes/state.db`, on Windows `AppData\Local\hermes\state.db`, and that of each folder in `profiles` there | when its turn starts                                                                                        |
-| `codebuddy`                          | `~/.codebuddy/projects/<folder>/*.jsonl`                                                                      | in the message's id, a UUID of version 7; the line its `/resume` and `/clear` write names the other session |
-| `command-code`                       | `~/.commandcode/projects/<folder>/*.jsonl`                                                                    | its `createdAt`                                                                                             |
-| `mastracode`                         | `<data>/mastra.db`                                                                                            | its `acceptedAt`, in a thread that can be [opened again](#rows)                                             |
-| `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl`                                        | when its turn starts, or when it was queued                                                                 |
-| `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                                                                     | its `timestamp`                                                                                             |
+| Provider id                          | Messages                                                                                                            | Time                                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `codex`                              | the records of the [session store](#session-store) and the locks of the threads                                     | in the id of the turn it began, a UUID of version 7; that of the lock where a thread was opened again                            |
+| `pi`, `prime-agent`                  | the files of the [session store](#session-store)                                                                    | a user message's `timestamp`                                                                                                     |
+| `omp`                                | the same                                                                                                            | the same, and the line it writes when a session is begun or opened again                                                         |
+| `droid`                              | the same                                                                                                            | that of a user message typed in its interface                                                                                    |
+| `gemini`, `qodercli`                 | the same, and the project's `logs.json`                                                                             | at Enter, by the same words in `logs.json`; Gemini also notes when a session is opened again                                     |
+| `cursor`                             | `~/.cursor/chats/<folder>/<id>/prompt_history.json`                                                                 | when the file was written, which is at Enter                                                                                     |
+| `opencode`, `kilo`, `mimo`, `deveco` | the database of the [session store](#session-store)                                                                 | in the message's id                                                                                                              |
+| `letta`                              | `~/.letta/logs/debug/<agent>/*.log`                                                                                 | that of the line on a request with a message, or on another conversation that comes to its screen, but for the agent's first one |
+| `devin`                              | `<data>/cli/sessions.db`                                                                                            | that of a message marked as typed by the person                                                                                  |
+| `hermes`                             | `~/.hermes/state.db`, on Windows `AppData\Local\hermes\state.db`, and that of each folder in `profiles` there       | when its turn starts                                                                                                             |
+| `codebuddy`                          | `~/.codebuddy/projects/<folder>/*.jsonl`                                                                            | in the message's id, a UUID of version 7; the line its `/resume` and `/clear` write names the other session                      |
+| `command-code`                       | `~/.commandcode/projects/<folder>/*.jsonl`                                                                          | its `createdAt`                                                                                                                  |
+| `mastracode`                         | `<data>/mastra.db`                                                                                                  | its `acceptedAt`, in a thread that can be [opened again](#rows)                                                                  |
+| `muse`                               | `~/.local/share/muse/sessions/<year>/<month>/<day>/<id>/session.jsonl`                                              | when its turn starts, or when it was queued                                                                                      |
+| `openclaw`                           | `session_nodes` in the database of each agent that a process has open, and the notes of its [run table](#run-table) | when the Gateway took it, or when another conversation came to a screen                                                          |
+| `snow`                               | `~/.snow/sessions/<project>/<day>/*.json`                                                                           | its `timestamp`                                                                                                                  |
 
 What this cannot tell: a session opened again inside the Agent until the first message in it, except
 where the Agent writes that down or shows the session's [title](#run-table) in its terminal's, and a
@@ -590,6 +607,7 @@ or separator.
 | `cline`                                                              | `~/.cline/data/sessions/<id>/<id>.json`                              | the `session_id` of an interactive `cli` session, in its `cwd`                  |
 | `minimax-code`                                                       | `~/.minimax/v2/sqlite/runtime-state.sqlite`                          | the `session_id` of a `local_runtime_sessions` row, in its `workspace_dir`      |
 | `amp`                                                                | the notes of its [run table](#run-table)                             | the thread shown last in the directory, or in the repository it lies in         |
+| `letta`                                                              | `<directory>/.letta/settings.local.json`                             | the last conversation there, which a Letta Code that starts opens by itself     |
 | Every other one with [messages](#last-message) that name a directory | as there                                                             | a session with a message in the directory                                       |
 
 A Gemini that starts adds a summary to the session its directory had before. A Gemini session

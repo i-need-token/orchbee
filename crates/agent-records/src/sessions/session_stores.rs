@@ -29,6 +29,8 @@
 //! - Maki: `~/.local/state/maki/sessions/<id>.jsonl`, on Windows in the person's application data, and
 //!   Prime Agent: `~/.prime/agent/sessions/<id>.jsonl`, whose first line carries `id` and `cwd`.
 //! - Amp: the note of the thread shown last in the directory or the repository it lies in.
+//! - Letta Code: the conversation the directory's `.letta/settings.local.json` names as the last
+//!   one.
 //! - An Agent of whose store only the [messages](messages) are read: the sessions with one in the
 //!   directory.
 
@@ -48,6 +50,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
+pub(super) use messages::{letta_folders, letta_noted};
 #[cfg(windows)]
 pub(super) use tables::mastracode_opens;
 pub(super) use tables::{minimax_turn, mothx_turn, openclaw_conversation};
@@ -113,6 +116,7 @@ pub(super) fn of(agent: Agent) -> Option<Store> {
             |home, place| filed(&home.join(".prime").join("agent").join("sessions"), place)
         }
         Agent::Amp => amp,
+        Agent::Letta => letta,
         _ => return None,
     })
 }
@@ -143,6 +147,7 @@ pub(super) fn messages_of(agent: Agent) -> Option<Messages> {
         Agent::CommandCode => messages::command_code,
         Agent::Mastracode => tables::mastracode,
         Agent::Muse => messages::muse,
+        Agent::OpenClaw => tables::openclaw,
         Agent::Snow => messages::snow,
         _ => return None,
     })
@@ -231,6 +236,28 @@ fn amp(home: &Path, place: &Place<'_>) -> Vec<String> {
         names.iter().any(|own| own == name)
     });
     noted.into_iter().collect()
+}
+
+fn letta(_: &Path, place: &Place<'_>) -> Vec<String> {
+    // One that starts opens the last one by itself, and then does not write it again.
+    let own = |written| place.alone() == place.started || since(written, place.alone());
+    (letta_last(place.directory).into_iter())
+        .filter(|(written, _)| own(*written))
+        .map(|(_, session)| session)
+        .collect()
+}
+
+/// The conversation that came last to the screen of a Letta Code in `directory`, and when that was
+/// written there. Every one of them writes it when that is another than the one before.
+pub(super) fn letta_last(directory: &str) -> Option<(u64, String)> {
+    let path = Path::new(directory)
+        .join(".letta")
+        .join("settings.local.json");
+    let written = modified(&std::fs::metadata(&path).ok()?)?;
+    let settings: serde_json::Value = json_file(&path)?;
+    let last = settings.get("lastSession")?;
+    let session = messages::letta_session(text(last, "conversationId")?, text(last, "agentId")?)?;
+    Some((written, session))
 }
 
 /// The folder and the program of each edition of Qoder CLI. A person may have both.

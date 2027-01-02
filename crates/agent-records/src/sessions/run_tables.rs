@@ -27,7 +27,9 @@
 //! - MiniMax Code and MothX: the last turn in their database that the process holds.
 //! - Amp, AtomCode, Cursor, J-Code, Kiro, Maki, Mastracode on Windows, and Reasonix: a file each leaves
 //!   for the conversation it is in, as [`marks`] says.
-//! - OpenClaw: the conversation written last, while the process holds the database of its agent.
+//! - Letta Code: the conversation it named last in the [log](letta) it began as it started.
+//! - OpenClaw: the conversation that came last to a screen, while no other interface can have noted
+//!   it.
 //! - Doubao: what the process notes of itself in the [log](doubao) of every Doubao.
 //! - Codex keeps locks and a log instead, which [`codex`](crate::codex) reads.
 //! - Oh My Pi, on macOS and Linux: `~/.omp/agent/sessions/<folder>/<file>.jsonl`, the one session
@@ -51,6 +53,7 @@ mod cline;
 mod copilot;
 mod doubao;
 mod grok;
+mod letta;
 mod marks;
 
 pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
@@ -70,11 +73,12 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<String> {
         Agent::Doubao => doubao::read(home, processes),
         Agent::JCode => marks::jcode(home, processes),
         Agent::Kiro => marks::kiro(home, processes),
+        Agent::Letta => letta::read(home, probe),
         Agent::Maki => marks::maki(home, processes),
         #[cfg(windows)]
         Agent::Mastracode => marks::mastracode(home, processes)
             .filter(|thread| super::session_stores::mastracode_opens(home, thread)),
-        Agent::OpenClaw => openclaw_conversation(home, processes),
+        Agent::OpenClaw => openclaw_conversation(home, probe),
         Agent::Reasonix => marks::reasonix(home, processes),
         #[cfg(unix)]
         Agent::Omp => omp(home, processes),

@@ -11,14 +11,15 @@
 //! - Devin CLI: the table `sessions` of `sessions.db`, and every message in `message_nodes`.
 //! - Hermes: every message in `messages` of `state.db`.
 //! - MothX: the process that holds a session in `session_runtime_leases` of `sessions/sessions.db`.
-//! - OpenClaw: the process that holds an agent's database in `agent_database_leases` of
-//!   `~/.openclaw/state/openclaw.sqlite`, and its conversations in `session_nodes` there.
+//! - OpenClaw: in `~/.openclaw/state/openclaw.sqlite` the processes that have the database of an
+//!   agent open, in `agent_database_leases`, and the conversations that came to a screen last, in
+//!   `config_machine_state`; in each of those databases its conversations, in `session_nodes`.
 
 use super::{LEAVING_MILLISECONDS, Message, Place, Titled, named};
 use crate::{
-    RunAnchor,
+    RunAnchor, RunProbe,
     files::{data_folder, leading_lines, listed, modified, same_directory},
-    sessions::process_started,
+    sessions::{amp_notes::digest, process_started},
     sqlite::{Database, Row},
     times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
@@ -516,27 +517,117 @@ pub(in crate::sessions) fn mothx_turn(home: &Path, processes: &[RunAnchor]) -> O
     turns.into_iter().max().map(|(_, session)| session)
 }
 
-/// The conversation written last in the agent's database that one of `processes`, the run's, holds.
-/// Only one interface of OpenClaw can hold one at a time, and it opens that conversation by itself.
-pub(in crate::sessions) fn openclaw_conversation(
-    home: &Path,
-    processes: &[RunAnchor],
-) -> Option<String> {
+/// What the state that all programs of OpenClaw share tells.
+struct OpenClaw {
+    open: Vec<OpenClawDatabase>,
+    shown: Vec<OpenClawShown>,
+}
+
+/// An agent's database that a process has open. Only one process can have it at a time: a Gateway,
+/// or an interface that works without one.
+struct OpenClawDatabase {
+    agent: String,
+    path: PathBuf,
+    process: u64,
+    opened: u64,
+}
+
+/// The conversation that came last to the screen of an interface, of all that show this agent
+/// through one Gateway, or of the one that shows it without.
+struct OpenClawShown {
+    agent: String,
+    conversation: String,
+    at: u64,
+    alone: bool,
+}
+
+fn openclaw_state(home: &Path) -> Option<OpenClaw> {
     let state = home.join(".openclaw").join("state").join("openclaw.sqlite");
-    let held = read(&state, |database| {
-        every(database, "agent_database_leases", |row| {
-            let process = u64::try_from(row.integer("owner_pid")?).ok()?;
-            let own = dated(row, "opened_at", process_started(processes, process)?);
-            own.then(|| row.text("path").map(PathBuf::from)).flatten()
-        })
+    let state = read(&state, |database| {
+        let open = every(database, "agent_database_leases", |row| {
+            Some(OpenClawDatabase {
+                agent: row.text("agent_id")?.to_owned(),
+                path: PathBuf::from(row.text("path")?),
+                process: u64::try_from(row.integer("owner_pid")?).ok()?,
+                opened: time(row, "opened_at")?,
+            })
+        })?;
+        let shown = every(database, "config_machine_state", |row| {
+            let place = row.text("state_key")?.strip_prefix("tui.lastSession.")?;
+            let conversation: String = serde_json::from_str(row.text("value_json")?).ok()?;
+            let agent = conversation.split(':').nth(1)?.to_owned();
+            let alone = digest(&format!("per-sender\n{agent}\nlocal embedded"));
+            Some(OpenClawShown {
+                alone: place.starts_with(&alone),
+                at: time(row, "updated_at_ms")?,
+                agent,
+                conversation,
+            })
+        })?;
+        Ok(vec![OpenClaw { open, shown }])
     });
-    let conversations = read(held.first()?, |database| {
+    state.into_iter().next()
+}
+
+/// The conversation on the screen of the interface `probe`, where no other can have noted it: of
+/// one without a Gateway, or of the only one there is.
+pub(in crate::sessions) fn openclaw_conversation(home: &Path, probe: &RunProbe) -> Option<String> {
+    let started = unix_milliseconds(probe.anchor.created)?;
+    let state = openclaw_state(home)?;
+    let own = |open: &&OpenClawDatabase| {
+        process_started(&probe.processes, open.process).is_some_and(|own| since(open.opened, own))
+    };
+    let open: Vec<&OpenClawDatabase> = state.open.iter().filter(own).collect();
+    let mut shown = state.shown;
+    if let Some(first) = open.first() {
+        shown.retain(|shown| shown.alone && open.iter().any(|open| open.agent == shown.agent));
+        if shown.is_empty() {
+            // Older ones note none, and open the conversation written last by themselves.
+            let conversations = openclaw_conversations(&first.path, "updated_at");
+            return conversations.into_iter().max().map(|(_, key)| key);
+        }
+    } else if probe.others.is_empty() {
+        shown.retain(|shown| !shown.alone);
+    } else {
+        return None;
+    }
+    let last = shown.into_iter().max_by_key(|shown| shown.at)?;
+    since(last.at, started).then_some(last.conversation)
+}
+
+/// The conversations in the agent's database at `path`, each with the time it has in `column`.
+fn openclaw_conversations(path: &Path, column: &str) -> Vec<(u64, String)> {
+    read(path, |database| {
         every(database, "session_nodes", |row| {
-            Some((
-                time(row, "updated_at")?,
-                row.text("session_key")?.to_owned(),
-            ))
+            Some((time(row, column)?, row.text("session_key")?.to_owned()))
+        })
+    })
+}
+
+/// The last message of each conversation that a Gateway has, which dates it as it takes it, and the
+/// conversations that came to the screen of an interface. A person may also write from elsewhere,
+/// as from a telephone, so no message counts as what an interface was started with: its directory
+/// is that of its agent, where none runs.
+pub(super) fn openclaw(home: &Path, instant: u64) -> Vec<Message> {
+    let Some(state) = openclaw_state(home) else {
+        return Vec::new();
+    };
+    let shown = state.shown.into_iter().filter(|shown| !shown.alone);
+    let shown = shown.map(|shown| Message {
+        at: shown.at,
+        session: shown.conversation,
+        directory: None,
+    });
+    let sent = state.open.iter().flat_map(|open| {
+        let directory = open.path.parent().and_then(Path::to_str);
+        let messages = openclaw_conversations(&open.path, "last_interaction_at").into_iter();
+        messages.map(move |(at, session)| Message {
+            at,
+            session,
+            directory: Some(directory.unwrap_or_default().to_owned()),
         })
     });
-    conversations.into_iter().max().map(|(_, key)| key)
+    (shown.chain(sent))
+        .filter(|message| since(message.at, instant))
+        .collect()
 }

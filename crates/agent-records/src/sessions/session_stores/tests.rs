@@ -271,9 +271,10 @@ fn the_messages_of_a_hermes_are_those_a_person_typed() {
     }
 }
 
-/// What tools gave is sent the same way.
+/// What tools gave is sent the same way. The conversation it starts in is named like one a person
+/// opens, but nobody pressed Enter for it.
 #[test]
-fn the_messages_of_a_letta_are_the_requests_that_hold_one() {
+fn a_letta_was_sent_the_requests_that_hold_a_message_and_opened_another_conversation() {
     let home = Home::new();
     let logs = home.path.join(".letta").join("logs").join("debug");
     let folder = logs.join("agent-1");
@@ -285,20 +286,35 @@ fn the_messages_of_a_letta_are_the_requests_that_hold_one() {
             40 + second
         )
     };
+    let shown = |second: u64, conversation: &str| {
+        format!(
+            "2030-03-17T17:46:{}.050Z [conversations] retrieve({conversation}) [syncConversationModel]\n",
+            40 + second
+        )
+    };
     let noted = [
-        "2030-03-17T17:46:40.000Z [conversations] retrieve(conv-2) [syncConversationModel]\n"
-            .into(),
+        shown(0, "conv-2"),
         request(1, "default", "message:parts:2"),
         request(2, "default", "approval:1"),
         request(3, "conv-2", "message:str:9"),
+        shown(4, "conv-2"),
+        shown(5, "conv-3"),
     ];
     fs::write(folder.join("1900000000000-a1.log"), noted.concat()).unwrap();
     let messages = messages_of(Agent::Letta).unwrap()(&home.path, LONG_AGO);
-    let told = |message: &Message| (message.at - STARTED, message.session.clone());
-    let typed = [(1_050, "default:agent-1"), (3_050, "conv-2")];
+    let told = |message: &Message| {
+        let after = message.at.saturating_sub(STARTED);
+        (after, message.session.clone())
+    };
+    let expected = [
+        (0, "conv-2"),
+        (1_050, "default:agent-1"),
+        (3_050, "conv-2"),
+        (5_050, "conv-3"),
+    ];
     assert_eq!(
         messages.iter().map(told).collect::<Vec<_>>(),
-        typed.map(|(at, session)| (at, session.to_owned()))
+        expected.map(|(at, session)| (at, session.to_owned()))
     );
 }
 

@@ -150,15 +150,51 @@ pub(super) fn codebuddy(home: &Path, instant: u64) -> Vec<Message> {
     })
 }
 
-/// Letta Code keeps most conversations with the account, and notes every request it sends in a log of
-/// the run, in a folder named for the agent: one with messages, or one with what tools gave. The
-/// conversation an agent begins with has no id of its own.
+/// Letta Code keeps most conversations with the account, and notes every request it sends in a log
+/// of the run, in a folder named for the agent: one with messages, or one with what tools gave. It
+/// also names there the conversation that comes to its screen, but for the one an agent begins
+/// with, which has no id of its own.
 pub(super) fn letta(home: &Path, instant: u64) -> Vec<Message> {
-    let logs = home.join(".letta").join("logs").join("debug");
-    read(records(folders(&logs), ".log", instant), |path| {
+    let logs = letta_folders(home);
+    letta_noted(records(logs, ".log", instant))
+}
+
+/// The folders with the logs of Letta Code, one for each agent.
+pub(in crate::sessions) fn letta_folders(home: &Path) -> Vec<PathBuf> {
+    folders(&home.join(".letta").join("logs").join("debug"))
+}
+
+/// What each of `logs` names, in its order. The conversation a run starts in is dated at no time,
+/// as nobody pressed Enter there for it.
+pub(in crate::sessions) fn letta_noted(logs: Vec<PathBuf>) -> Vec<Message> {
+    read(logs, |path| {
         let end = tail_text(path, END_BYTES).unwrap_or_default();
-        end.lines().filter_map(letta_message).collect()
+        let mut noted: Vec<Message> = Vec::new();
+        for line in end.lines() {
+            if let Some(sent) = letta_message(line) {
+                noted.push(sent);
+            } else if let Some(mut shown) = letta_shown(line)
+                && noted
+                    .last()
+                    .is_none_or(|last| last.session != shown.session)
+            {
+                if noted.is_empty() {
+                    shown.at = 0;
+                }
+                noted.push(shown);
+            } else if line.contains(" [debug] log truncated after ") {
+                // It writes nothing more, whatever comes to its screen.
+                noted.clear();
+            }
+        }
+        noted
     })
+}
+
+fn letta_shown(line: &str) -> Option<Message> {
+    let (at, conversation) = line.split_once(" [conversations] retrieve(")?;
+    let conversation = named(conversation.strip_suffix(") [syncConversationModel]")?)?;
+    Some(message(rfc3339_milliseconds(at)?, &conversation, None))
 }
 
 fn letta_message(line: &str) -> Option<Message> {
@@ -167,15 +203,19 @@ fn letta_message(line: &str) -> Option<Message> {
         (request.split(' ')).find_map(|word| word.strip_prefix(name)?.strip_prefix('='))
     };
     let typed = about("messages")?.starts_with("message:");
-    let conversation = named(about("conversation_id")?)?;
-    let session = if conversation == "default" {
-        format!("default:{}", named(about("agent_id")?)?)
-    } else {
-        conversation
-    };
+    let session = letta_session(about("conversation_id")?, about("agent_id")?)?;
     typed
         .then(|| Some(message(rfc3339_milliseconds(at)?, &session, None)))
         .flatten()
+}
+
+/// The session of a `conversation` of `agent`. The one an agent begins with has no id of its own.
+pub(super) fn letta_session(conversation: &str, agent: &str) -> Option<String> {
+    if conversation == "default" {
+        Some(format!("default:{}", named(agent)?))
+    } else {
+        named(conversation)
+    }
 }
 
 /// Muse dates a message when its turn starts, one typed while it works when it is queued.

@@ -268,6 +268,51 @@ fn a_grok_is_in_the_conversation_it_opened_or_was_sent_a_message_in_last() {
     assert_eq!(shown(1).as_deref(), Some(THEIRS));
 }
 
+/// A Letta Code names no process in its log, so only the time it started tells whose that is, and
+/// it notes nothing there as it goes back to the conversation its agent began with.
+#[test]
+fn a_letta_is_in_the_conversation_it_named_last_in_the_log_it_began() {
+    let home = Home::new();
+    let logs = home.path.join(".letta/logs/debug/agent-1");
+    fs::create_dir_all(&logs).unwrap();
+    let work = home.path.join("work");
+    fs::create_dir_all(work.join(".letta")).unwrap();
+    let shows = |after: u64, conversations: &[&str]| {
+        let begun = home.now - 60 * MINUTE + after;
+        let line = |conversation| {
+            format!(
+                "2027-01-01T15:08:46.377Z [conversations] retrieve({conversation}) [syncConversationModel]\n"
+            )
+        };
+        let lines: String = conversations.iter().map(line).collect();
+        fs::write(logs.join(format!("{begun}-a1b2c3.log")), lines).unwrap();
+    };
+    let run = |shared_directory: bool| {
+        let mut run = home.pi(1, shared_directory);
+        run.agent = Agent::Letta;
+        run.directory = work.to_str().map(str::to_owned);
+        run
+    };
+    let shown = |run: RunProbe| only(&home.path, run, Seen::default()).map(|held| held.id);
+    shows(1_200, &["conv-1"]);
+    assert_eq!(shown(run(true)).as_deref(), Some("conv-1"));
+    shows(1_200, &["conv-1", "conv-2"]);
+    assert_eq!(shown(run(true)).as_deref(), Some("conv-2"));
+
+    let last = serde_json::json!({ "agentId": "agent-1", "conversationId": "default" });
+    let note = serde_json::json!({ "lastSession": last }).to_string();
+    fs::write(work.join(".letta/settings.local.json"), note).unwrap();
+    assert_eq!(shown(run(true)).as_deref(), Some("conv-2"));
+    assert_eq!(shown(run(false)).as_deref(), Some("default:agent-1"));
+
+    let mut beside = run(true);
+    beside.others = vec![RunAnchor {
+        pid: 2,
+        created: beside.anchor.created + 9_000_000,
+    }];
+    assert_eq!(shown(beside), None);
+}
+
 /// The first Cline leaves one process behind that holds the sessions of all later ones. Theirs went on to
 /// another session and back, and a window of Cline's looks on in one.
 #[test]
