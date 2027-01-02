@@ -66,7 +66,7 @@ its entry. `release.json` lists the entries in the order they show, `new` before
 - How to update and what each platform needs is the same for every version, so
   `scripts/release-notes.mjs` holds it, and adds it to the message of the release's tag.
 - `scripts/release-cut.mjs` renames `next` to the version it cuts and gives `release.json` its
-  `version` and `date`, the day the number says.
+  `version` and `date`, the UTC day of the cut.
 
 `node scripts/release-notes.mjs check` holds the files to this, and `check --release next` the coming
 release in every language. A window built before the cut leaves `next` out.

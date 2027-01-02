@@ -1,11 +1,12 @@
-// Cuts the next release: takes the number of the current UTC minute (release-version.mjs) and writes
-// it wherever a change before the release could only say `next`.
+// Cuts the next release: takes the number of the current UTC minute, or with `--beta` the one after the
+// recorded beta (release-version.mjs), and writes it wherever a change before the release could only
+// say `next`.
 //
-//   node scripts/release-cut.mjs
+//   node scripts/release-cut.mjs [--beta]
 //
 // - The recorded product versions, as `release-version.mjs set` writes them.
 // - packages/release-notes/versions/next becomes the version's folder, and its release.json gains the
-//   version and the day.
+//   version and the UTC day of the cut.
 // - schemas/connection/v1/connections.json: every capability added in `next`, and the `sha256` that
 //   seals each frozen fixture without one (schemas/connection/README.md).
 //
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { UPCOMING, notesFolder, readReleaseNotes } from './release-notes.mjs';
 import {
 	compareVersions,
-	cutDay,
+	nextBeta,
 	setVersion,
 	versionAt,
 	workspaceVersion,
@@ -46,10 +47,10 @@ function cutRegistry(text, version, root) {
 	return cut;
 }
 
-/** Cuts the release of the tree under `root` at `moment` and returns its version. */
-export function cutRelease(moment, root = repository) {
-	const version = versionAt(moment);
+/** Cuts the release of the tree under `root` at `moment`, as the next `beta` or not, and returns its version. */
+export function cutRelease(moment, { beta = false, root = repository } = {}) {
 	const recorded = workspaceVersion(root);
+	const version = beta ? nextBeta(recorded) : versionAt(moment);
 	if (compareVersions(version, recorded) <= 0)
 		throw new Error(`${version} does not rise above ${recorded}, which the tree records`);
 	const { problems } = readReleaseNotes({ root, release: UPCOMING });
@@ -67,7 +68,7 @@ export function cutRelease(moment, root = repository) {
 		facts,
 		readFileSync(facts, 'utf8').replace(
 			/^\{\s*/u,
-			`{\n\t"version": "${version}",\n\t"date": "${cutDay(version)}",\n\t`,
+			`{\n\t"version": "${version}",\n\t"date": "${moment.toISOString().slice(0, 10)}",\n\t`,
 		),
 	);
 	return version;
@@ -77,12 +78,13 @@ if (
 	process.argv[1] !== undefined &&
 	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-	if (process.argv.length > 2) {
-		process.stderr.write('Usage: node scripts/release-cut.mjs\n');
+	const [option, ...rest] = process.argv.slice(2);
+	if (rest.length > 0 || (option !== undefined && option !== '--beta')) {
+		process.stderr.write('Usage: node scripts/release-cut.mjs [--beta]\n');
 		process.exitCode = 2;
 	} else {
 		try {
-			process.stdout.write(`Cut ${cutRelease(new Date())}.\n`);
+			process.stdout.write(`Cut ${cutRelease(new Date(), { beta: option === '--beta' })}.\n`);
 		} catch (error) {
 			process.stderr.write(`${error.message}\n`);
 			process.exitCode = 1;

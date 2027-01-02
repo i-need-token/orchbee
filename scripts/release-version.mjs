@@ -7,8 +7,9 @@
 // Behind its major number a version says when its release was cut, in UTC: the date, then the time,
 // so 1.261229.1337 was cut on 29 December 2026 at 13:37. SemVer, which Cargo, npm and every updater
 // already out read, admits no leading zeros, so 08:30 reads 830. The numbers rise with time and rank
-// above the 0.1.0-beta line before them. scripts/release-cut.mjs takes the number; between two
-// releases the tree keeps the released one.
+// above the 0.1.0-beta line before them, which goes on until the owner ends it: 0.1.0-beta.39 follows
+// 0.1.0-beta.38. scripts/release-cut.mjs takes the number; between two releases the tree keeps the
+// released one.
 //
 // The root Cargo.toml records the version under [workspace.package], and the Rust programs inherit
 // it with `version.workspace = true`. The Desktop package, the Terminal Host default version and the
@@ -79,6 +80,13 @@ export function versionAt(moment) {
 	const [day, time] = moment.toISOString().split('T');
 	const date = day.slice(2).replaceAll('-', '');
 	return `${MAJOR}.${date}.${Number(time.slice(0, 5).replace(':', ''))}`;
+}
+
+/** The beta after `version`, which has to be one. */
+export function nextBeta(version) {
+	const [, line, number] = /^(.+-beta\.)(\d+)$/u.exec(version) ?? [];
+	if (line === undefined) throw new Error(`${version} is no beta, so no beta follows it`);
+	return `${line}${Number(number) + 1}`;
 }
 
 /** The UTC day `version` was cut on, as `2026-12-29`; undefined for one of the 0.1.0-beta line. */

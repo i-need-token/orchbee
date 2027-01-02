@@ -246,7 +246,7 @@ describe('release-cut', () => {
 
 	it('gives the notes, the registry and every recorded place the same number', () => {
 		const root = cutTree(ORCHBEE_LOCALES);
-		const version = cutRelease(new Date('2099-01-05T08:30:59Z'), root);
+		const version = cutRelease(new Date('2099-01-05T08:30:59Z'), { root });
 		assert.equal(version, '1.990105.830');
 		assert.equal(runReleaseVersion(['check', `v${version}`], root).status, 0);
 		const { versions, upcoming, problems } = readReleaseNotes({ root, release: version });
@@ -263,17 +263,32 @@ describe('release-cut', () => {
 		assert.equal(kept.sha256, sealed);
 	});
 
+	it('goes on with the beta line until a release leaves it, dating the notes by the day of the cut', () => {
+		const root = cutTree(ORCHBEE_LOCALES);
+		assert.equal(runReleaseVersion(['set', '0.1.0-beta.99'], root).status, 0);
+		const moment = new Date('2099-01-05T08:30:59Z');
+		const version = cutRelease(moment, { beta: true, root });
+		assert.equal(version, '0.1.0-beta.100');
+		const { versions, problems } = readReleaseNotes({ root, release: version });
+		assert.deepEqual(problems, []);
+		assert.equal(versions.at(-1).facts.date, '2099-01-05');
+
+		const dated = cutTree(ORCHBEE_LOCALES);
+		cutRelease(moment, { root: dated });
+		assert.throws(() => cutRelease(moment, { beta: true, root: dated }), /is no beta/u);
+	});
+
 	it('writes nothing while a language lacks notes, or for a time before the recorded version', () => {
 		const later = new Date('2099-01-05T08:30:00Z');
 		const lacking = cutTree(['en-US', 'zh-CN']);
 		const recorded = workspaceVersion(lacking);
-		assert.throws(() => cutRelease(later, lacking), /fr-FR\.json is missing/u);
+		assert.throws(() => cutRelease(later, { root: lacking }), /fr-FR\.json is missing/u);
 		assert.equal(workspaceVersion(lacking), recorded);
 		assert.ok(readFile(lacking, registryFile).includes('"next"'));
 
 		const root = cutTree(ORCHBEE_LOCALES);
-		const version = cutRelease(later, root);
-		assert.throws(() => cutRelease(later, root), /does not rise above/u);
+		const version = cutRelease(later, { root });
+		assert.throws(() => cutRelease(later, { root }), /does not rise above/u);
 		assert.equal(workspaceVersion(root), version);
 	});
 });

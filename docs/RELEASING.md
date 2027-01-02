@@ -80,8 +80,9 @@ repository>`. Print each public half with the command in
 2. Cut the release, commit what it writes, and take the commit to `main`:
    `node scripts/release-cut.mjs`. It takes the number, `1.` and the UTC date and time
    (`1.261229.1337` is 29 December 2026, 13:37), and writes it into the recorded versions, the
-   notes and the [connection registry](../schemas/connection/README.md#generation-registry). A fix
-   before the tag keeps the number. A number that is not released after all gives its notes back:
+   notes and the [connection registry](../schemas/connection/README.md#generation-registry). While the
+   owner keeps the product in beta, `node scripts/release-cut.mjs --beta` takes the number after the
+   recorded beta instead, as `0.1.0-beta.39` after `0.1.0-beta.38`. A fix before the tag keeps the number. A number that is not released after all gives its notes back:
    rename their folder to `next`, take `version` and `date` out of `release.json`, and cut again.
    Numbers only rise, because no installation takes a lower one, and the first of them rises only
    when the owner says so.
