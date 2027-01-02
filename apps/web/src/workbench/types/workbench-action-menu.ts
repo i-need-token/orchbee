@@ -31,9 +31,12 @@ export interface WorkbenchActionMenuCommand {
 	readonly kind: 'command';
 	readonly label: string;
 	readonly leadingMark?: React.ReactNode;
+	/**
+	 * A phrase that stands whole under the label: why the row is unavailable, or what a person gets
+	 * from it where nothing on screen shows that yet.
+	 */
+	readonly note?: string | undefined;
 	readonly onSelect: (event: React.MouseEvent<HTMLElement>) => void;
-	/** Why it is unavailable, in a phrase that stands under the label and never cuts it short. */
-	readonly reason?: string | undefined;
 	readonly shortcut?: string | undefined;
 	/** The menu widens to show the whole label, as for one that says in words what the row makes. */
 	readonly whole?: boolean | undefined;

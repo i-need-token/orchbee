@@ -42,20 +42,20 @@ export function WorkbenchActionContextMenuItems({
 		<ContextMenuItem
 			key={command.id}
 			aria-label={command.accessibleLabel}
-			className={command.reason === undefined ? undefined : styles['explained']}
+			className={command.note === undefined ? undefined : styles['explained']}
 			disabled={command.disabled}
 			variant={command.destructive === true ? 'destructive' : 'default'}
 			onClick={command.onSelect}
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
-			{command.reason === undefined ? (
+			{command.note === undefined ? (
 				<span className={styles['label']} data-menu-whole={command.whole === true ? '' : undefined}>
 					{command.label}
 				</span>
 			) : (
-				<span className={styles['words']}>
+				<span className={styles['words']} data-menu-whole={command.whole === true ? '' : undefined}>
 					<span className={styles['label']}>{command.label}</span>
-					<span className={styles['reason']}>{command.reason}</span>
+					<span className={styles['note']}>{command.note}</span>
 				</span>
 			)}
 			{command.external === true ? (

@@ -70,7 +70,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {작업 영역을 닫을까요?} =1 {작업 영역을 닫을까요?} other {작업 영역 #개를 닫을까요?}}',
 	'workbench.sidebar.items.newWorkspace': '새 작업 영역',
-	'workbench.projects.newFolder.description': '선택한 상위 폴더에 폴더를 만들고 프로젝트로 엽니다.',
 	'workbench.projects.newFolder.parent': '상위 폴더',
 	'workbench.projects.newFolder.name': '폴더 이름',
 	'workbench.projects.newFolder.nameHint':
@@ -245,8 +244,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.actions.reorder': '프로젝트 순서 변경',
 	'workbench.sidebar.actions.chooseScope': '사이드바에 표시할 프로젝트 선택',
 	'workbench.projects.actions.toggleExpansion': '프로젝트 확장/축소 전환',
-	'workbench.projects.create.description':
-		'이 폴더가 프로젝트와 기본 작업 영역의 시작 위치가 됩니다.',
 	'workbench.projects.create.path': '폴더 경로',
 	'workbench.projects.create.pathDescription':
 		'절대 경로를 입력하세요. 브라우저에서는 경로가 존재하는지 확인할 수 없습니다.',

@@ -6,13 +6,51 @@
 	padding: var(--ob-ref-space-4);
 }
 
-.fact {
-	margin: 0 0 var(--ob-ref-space-1);
+.question {
+	margin: 0;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-/* The buttons' washes reach past their icons, which stand under the text above. */
+/* The ways light as one column of one width, which reaches past their icons, so that these stand
+   under the question's first letter. */
+.ways {
+	display: grid;
+	max-width: 100%;
+	gap: var(--ob-ref-space-1);
+	margin-inline: calc(var(--ob-ref-space-2-5) * -1);
+}
+
+/* A button of two lines: its name, and under it what a click leads to, however it has to wrap. */
 .way {
-	margin-inline-start: calc(var(--ob-ref-space-2-5) * -1);
+	height: auto;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: var(--ob-ref-space-2);
+	padding-block: var(--ob-ref-space-1-5);
+	text-align: start;
+	white-space: normal;
+}
+
+/* The icon belongs to the name's line. */
+.way > :first-child {
+	margin-block-start: var(--ob-ref-space-0-5);
+}
+
+.words {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+}
+
+.name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-0) var(--ob-ref-space-2);
+}
+
+.note {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 }

@@ -294,7 +294,8 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.newFolder.title'],
 	},
 	projectNewFolderDescription: {
-		description: 'Explains explicit creation under the displayed local parent.',
+		description:
+			'What the New Project form makes, above the parent folder chosen before and the new name.',
 		id: 'workbench.projects.newFolder.description',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.newFolder.description'],
 	},
@@ -416,7 +417,8 @@ export const workbenchMessages = defineMessages({
 	newTerminal: {
 		id: 'workbench.sidebar.items.newTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.newTerminal'],
-		description: 'Label for the new-terminal entry in the Workbench sidebar.',
+		description:
+			'Title of the Action that opens a terminal, and its row in a window without any Workspace.',
 	},
 	terminalCloseActive: {
 		id: 'workbench.terminal.actions.closeActive',
@@ -826,7 +828,7 @@ export const workbenchMessages = defineMessages({
 	projectCreateDescription: {
 		id: 'workbench.projects.create.description',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.create.description'],
-		description: 'Explanation of how the selected Folder is used when creating a Project.',
+		description: 'What happens with the Folder whose path is typed into the Open Folder form.',
 	},
 	projectCreatePath: {
 		id: 'workbench.projects.create.path',
@@ -2237,15 +2239,25 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.createInSameFolder'],
 		description: 'Command that makes another Workspace at once in the folder where one stands.',
 	},
-	workspaceCreateInHomeFolder: {
-		id: 'workbench.workspaces.actions.createInHomeFolder',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.createInHomeFolder'],
-		description: 'Command that makes the first Workspace, in the person’s home folder.',
+	workspaceFirstTitle: {
+		id: 'workbench.workspaces.first.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.title'],
+		description: 'Question above the ways to start in a window without any Workspace.',
 	},
-	workspaceNoneOpen: {
-		id: 'workbench.workspaces.noneOpen',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.noneOpen'],
-		description: 'Fact that an empty window states above its ways to open a Workspace.',
+	workspaceFirstOpenFolder: {
+		id: 'workbench.workspaces.first.openFolder',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.openFolder'],
+		description: 'What a click on Open Folder… leads to, under its name while nothing is open.',
+	},
+	workspaceFirstNewProject: {
+		id: 'workbench.workspaces.first.newProject',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.newProject'],
+		description: 'What a click on New Project… leads to, under its name while nothing is open.',
+	},
+	workspaceFirstNewTerminal: {
+		id: 'workbench.workspaces.first.newTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.newTerminal'],
+		description: 'What a click on New Terminal leads to, under its name while nothing is open.',
 	},
 	workspaceOpenFolder: {
 		id: 'workbench.workspaces.actions.openFolder',

@@ -448,9 +448,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		expect(screen.queryByRole('heading', { name: /Workspaces/u })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Collapse Workspaces' })).toBeNull();
 		fireEvent.click(newWorkspace);
-		fireEvent.click(
-			await screen.findByRole('menuitem', { name: /^New Workspace in Your Home Folder/u }),
-		);
+		fireEvent.click(await screen.findByRole('menuitem', { name: /^New Terminal/u }));
 		await waitFor(() => expect(runtime.getSnapshot().workspaces).toHaveLength(1));
 		fireEvent.click(screen.getByRole('button', { name: 'Collapse Workspaces' }));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Workspace' })).toBeNull());
@@ -1129,8 +1127,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			cancel: 'Cancel',
 			close: 'Close',
 			create: 'Create',
-			description:
-				'This folder becomes the starting location for the Project and its Primary Workspace.',
+			description: 'A terminal opens in this folder.',
 			locale: 'en-US' as const,
 			newFolder: 'New Folder…',
 			newProject: 'New Project…',
@@ -1144,7 +1141,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			cancel: '取消',
 			close: '关闭',
 			create: '创建',
-			description: '此文件夹将作为项目及其主工作区的起始位置。',
+			description: '终端会在这个文件夹里打开。',
 			locale: 'zh-CN' as const,
 			newFolder: '新建文件夹…',
 			newProject: '新建项目…',
@@ -1337,7 +1334,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		const rail = document.querySelector<HTMLElement>('[data-slot="workbench-rail"]');
 		if (rail === null) throw new Error('Expected the rail.');
 		fireEvent.contextMenu(rail, { clientX: 20, clientY: 300 });
-		fireEvent.click(await screen.findByRole('menuitem', { name: 'Open Folder…' }));
+		fireEvent.click(await screen.findByRole('menuitem', { name: /^Open Folder…/u }));
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
 				path: '/workspace/orchbee',

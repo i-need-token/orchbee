@@ -71,7 +71,7 @@ export const enUSWorkbenchMessages = {
 
 	'workbench.projects.newFolder.title': 'New Project',
 	'workbench.projects.newFolder.description':
-		'Create a folder in the selected parent and open it as a Project.',
+		'Makes a folder in the one you chose, and a terminal opens in it.',
 	'workbench.projects.newFolder.parent': 'Parent folder',
 	'workbench.projects.newFolder.name': 'Folder name',
 	'workbench.projects.newFolder.nameHint':
@@ -249,8 +249,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Reorder Project',
 	'workbench.sidebar.actions.chooseScope': 'Choose the Project the sidebar lists',
 	'workbench.projects.actions.toggleExpansion': 'Toggle Project expansion',
-	'workbench.projects.create.description':
-		'This folder becomes the starting location for the Project and its Primary Workspace.',
+	'workbench.projects.create.description': 'A terminal opens in this folder.',
 	'workbench.projects.create.path': 'Folder path',
 	'workbench.projects.create.pathDescription':
 		'Enter an absolute path. The browser cannot verify that it exists.',
@@ -586,8 +585,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.branches.reading': 'Reading branches…',
 	'workbench.branches.none': 'No other branches',
 	'workbench.workspaces.actions.createInSameFolder': 'Another Workspace in the Same Folder',
-	'workbench.workspaces.actions.createInHomeFolder': 'New Workspace in Your Home Folder',
-	'workbench.workspaces.noneOpen': 'No Workspace is open.',
+	'workbench.workspaces.first.title': 'Where do you want to start?',
+	'workbench.workspaces.first.openFolder': 'Choose a folder, and a terminal opens in it',
+	'workbench.workspaces.first.newProject': 'Make a new folder, and a terminal opens in it',
+	'workbench.workspaces.first.newTerminal': 'Opens right away, with no folder to choose',
 	'workbench.workspaces.actions.openFolder': 'Open Folder…',
 	'workbench.workspaces.actions.addRepository': 'Add a Repository…',
 	'workbench.worktrees.form.title': 'New Branch in {place}',

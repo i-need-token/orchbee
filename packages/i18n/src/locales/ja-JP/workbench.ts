@@ -69,8 +69,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {ワークスペースを閉じますか?} =1 {ワークスペースを閉じますか?} other {#個のワークスペースを閉じますか?}}',
 	'workbench.sidebar.items.newWorkspace': '新しいワークスペース',
-	'workbench.projects.newFolder.description':
-		'選択した親フォルダーにフォルダーを作成し、プロジェクトとして開きます。',
 	'workbench.projects.newFolder.parent': '親フォルダー',
 	'workbench.projects.newFolder.name': 'フォルダー名',
 	'workbench.projects.newFolder.nameHint':
@@ -247,8 +245,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'プロジェクトの並べ替え',
 	'workbench.sidebar.actions.chooseScope': 'サイドバーに一覧表示するプロジェクトを選択',
 	'workbench.projects.actions.toggleExpansion': 'プロジェクトの展開の切り替え',
-	'workbench.projects.create.description':
-		'このフォルダーが、プロジェクトとそのプライマリ ワークスペースの開始位置になります。',
 	'workbench.projects.create.path': 'フォルダーのパス',
 	'workbench.projects.create.pathDescription':
 		'絶対パスを入力してください。ブラウザーではパスが存在するかどうかを確認できません。',

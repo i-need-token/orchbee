@@ -71,8 +71,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fechar os espaços de trabalho?} =1 {Fechar o espaço de trabalho?} other {Fechar # espaços de trabalho?}}',
 	'workbench.sidebar.items.newWorkspace': 'Novo espaço de trabalho',
-	'workbench.projects.newFolder.description':
-		'Crie uma pasta dentro da pasta-mãe selecionada e abra-a como projeto.',
 	'workbench.projects.newFolder.parent': 'Pasta-mãe',
 	'workbench.projects.newFolder.name': 'Nome da pasta',
 	'workbench.projects.newFolder.nameHint':
@@ -252,8 +250,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Reordenar projeto',
 	'workbench.sidebar.actions.chooseScope': 'Escolher o projeto que a barra lateral lista',
 	'workbench.projects.actions.toggleExpansion': 'Alternar a expansão do projeto',
-	'workbench.projects.create.description':
-		'Esta pasta passa a ser a localização inicial do projeto e do respetivo espaço de trabalho principal.',
 	'workbench.projects.create.path': 'Caminho da pasta',
 	'workbench.projects.create.pathDescription':
 		'Introduza um caminho absoluto. O browser não consegue verificar se existe.',

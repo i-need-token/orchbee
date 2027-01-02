@@ -70,8 +70,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {¿Cerrar espacios de trabajo?} =1 {¿Cerrar espacio de trabajo?} other {¿Cerrar # espacios de trabajo?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nuevo espacio de trabajo',
-	'workbench.projects.newFolder.description':
-		'Crea una carpeta en la carpeta principal seleccionada y ábrela como proyecto.',
 	'workbench.projects.newFolder.parent': 'Carpeta principal',
 	'workbench.projects.newFolder.name': 'Nombre de la carpeta',
 	'workbench.projects.newFolder.nameHint':
@@ -251,8 +249,6 @@ export const esESWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Reordenar proyecto',
 	'workbench.sidebar.actions.chooseScope': 'Elegir el proyecto que muestra la barra lateral',
 	'workbench.projects.actions.toggleExpansion': 'Alternar la expansión del proyecto',
-	'workbench.projects.create.description':
-		'Esta carpeta pasa a ser la ubicación inicial del proyecto y de su espacio de trabajo principal.',
 	'workbench.projects.create.path': 'Ruta de la carpeta',
 	'workbench.projects.create.pathDescription':
 		'Escribe una ruta absoluta. El navegador no puede comprobar que exista.',

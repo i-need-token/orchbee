@@ -77,8 +77,8 @@ export function conversationMenuEntries({
 						kind: 'command',
 						label,
 						leadingMark: taken.underWay ? busyMark : undefined,
+						note: taken.held ?? undefined,
 						onSelect,
-						reason: taken.held ?? undefined,
 					},
 				];
 	const ways = foldsWays

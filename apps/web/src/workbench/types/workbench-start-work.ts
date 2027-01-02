@@ -7,6 +7,8 @@ export interface StartWorkCommands {
 	readonly newFolderAvailable: boolean;
 	/** Starts a Project from a folder a person selects, or makes for it. */
 	readonly newProject: (folder: 'existing' | 'new') => void;
+	/** The key for a new terminal, which makes the Workspace around it while there is none. */
+	readonly newTerminalShortcutLabel: string | undefined;
 	/** The key that makes another Workspace in the same folder at once. */
 	readonly newWorkspaceShortcutLabel: string | undefined;
 }

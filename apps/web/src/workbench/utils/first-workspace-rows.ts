@@ -14,13 +14,20 @@ export function openFolderRow(intl: IntlShape, onSelect: () => void): WorkbenchA
 	};
 }
 
-/** The ways to a Workspace while there is none to start from. */
+/**
+ * The ways to a Workspace while there is none to start from. Each says under its name what a person
+ * gets, a terminal in every case, because nothing on screen shows yet what a click leads to.
+ */
 export function firstWorkspaceRows(
 	intl: IntlShape,
-	{ createWorkspace, newFolderAvailable, newProject, newWorkspaceShortcutLabel }: StartWorkCommands,
+	{ createWorkspace, newFolderAvailable, newProject, newTerminalShortcutLabel }: StartWorkCommands,
 ): readonly WorkbenchActionMenuCommand[] {
 	return [
-		openFolderRow(intl, () => newProject('existing')),
+		{
+			...openFolderRow(intl, () => newProject('existing')),
+			note: intl.formatMessage(workbenchMessages.workspaceFirstOpenFolder),
+			whole: true,
+		},
 		...(newFolderAvailable
 			? [
 					{
@@ -28,17 +35,20 @@ export function firstWorkspaceRows(
 						id: 'new-project',
 						kind: 'command' as const,
 						label: intl.formatMessage(workbenchMessages.projectNew),
+						note: intl.formatMessage(workbenchMessages.workspaceFirstNewProject),
 						onSelect: () => newProject('new'),
+						whole: true,
 					},
 				]
 			: []),
 		{
-			icon: 'add',
-			id: 'home-folder',
+			icon: 'terminal',
+			id: 'new-terminal',
 			kind: 'command',
-			label: intl.formatMessage(workbenchMessages.workspaceCreateInHomeFolder),
+			label: intl.formatMessage(workbenchMessages.newTerminal),
+			note: intl.formatMessage(workbenchMessages.workspaceFirstNewTerminal),
 			onSelect: () => createWorkspace(),
-			shortcut: newWorkspaceShortcutLabel,
+			shortcut: newTerminalShortcutLabel,
 			whole: true,
 		},
 	];

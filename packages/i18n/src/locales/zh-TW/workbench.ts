@@ -66,7 +66,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {要關閉工作區嗎？} =1 {要關閉工作區嗎？} other {要關閉 # 個工作區嗎？}}',
 	'workbench.sidebar.items.newWorkspace': '新增工作區',
-	'workbench.projects.newFolder.description': '在選取的上層資料夾中建立資料夾，並以專案開啟。',
 	'workbench.projects.newFolder.parent': '上層資料夾',
 	'workbench.projects.newFolder.name': '資料夾名稱',
 	'workbench.projects.newFolder.nameHint': '請輸入一個新名稱，不含路徑，結尾也不能是句點或空格。',
@@ -229,7 +228,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.projects.actions.reorder': '重新排序專案',
 	'workbench.sidebar.actions.chooseScope': '選擇側邊欄列出的專案',
 	'workbench.projects.actions.toggleExpansion': '切換專案的展開狀態',
-	'workbench.projects.create.description': '此資料夾會成為專案及其主要工作區的起始位置。',
 	'workbench.projects.create.path': '資料夾路徑',
 	'workbench.projects.create.pathDescription': '請輸入絕對路徑。瀏覽器無法確認該路徑是否存在。',
 	'workbench.projects.create.pathOnMachine':

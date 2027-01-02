@@ -70,8 +70,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fermer les espaces de travail ?} =1 {Fermer l’espace de travail ?} other {Fermer # espaces de travail ?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nouvel espace de travail',
-	'workbench.projects.newFolder.description':
-		'Crée un dossier dans le dossier parent sélectionné et l’ouvre en tant que projet.',
 	'workbench.projects.newFolder.parent': 'Dossier parent',
 	'workbench.projects.newFolder.name': 'Nom du dossier',
 	'workbench.projects.newFolder.nameHint':
@@ -251,8 +249,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Réorganiser le projet',
 	'workbench.sidebar.actions.chooseScope': 'Choisir le projet affiché dans la barre latérale',
 	'workbench.projects.actions.toggleExpansion': 'Développer/réduire le projet',
-	'workbench.projects.create.description':
-		'Ce dossier devient l’emplacement de départ du projet et de son espace de travail principal.',
 	'workbench.projects.create.path': 'Chemin du dossier',
 	'workbench.projects.create.pathDescription':
 		'Saisissez un chemin absolu. Le navigateur ne peut pas vérifier qu’il existe.',

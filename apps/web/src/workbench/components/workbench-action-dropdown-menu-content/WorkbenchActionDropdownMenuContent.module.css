@@ -39,8 +39,8 @@
 	margin-inline-end: calc(-1 * var(--ob-ref-space-0-5));
 }
 
-/* A row that says why it is unavailable has that under its label, as long as it is, with the icon
-   on the label's line. */
+/* A row that says why it is unavailable, or what it gives, has that under its label, as long as it
+   is, with the icon on the label's line. */
 .explained {
 	align-items: flex-start;
 }
@@ -55,6 +55,13 @@
 	flex-direction: column;
 }
 
-.reason {
+.note {
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+/* A highlighted row's note takes its color, as a shortcut does, and an unavailable row dims as one. */
+.explained[data-highlighted] .note,
+.explained[data-disabled] .note {
+	color: inherit;
 }

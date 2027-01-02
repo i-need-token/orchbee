@@ -2152,9 +2152,24 @@ export function useWorkbench({
 	const newWorkspaceShortcutLabel = visibleShortcutLabel(
 		formatWorkbenchShortcut('newWorkspace', shortcutPlatform, shortcutBindings),
 	);
+	const newTerminalShortcutLabel = visibleShortcutLabel(
+		formatWorkbenchShortcut('newTerminal', shortcutPlatform, shortcutBindings),
+	);
 	const startWork = React.useMemo<StartWorkCommands>(
-		() => ({ createWorkspace, newFolderAvailable, newProject, newWorkspaceShortcutLabel }),
-		[createWorkspace, newFolderAvailable, newProject, newWorkspaceShortcutLabel],
+		() => ({
+			createWorkspace,
+			newFolderAvailable,
+			newProject,
+			newTerminalShortcutLabel,
+			newWorkspaceShortcutLabel,
+		}),
+		[
+			createWorkspace,
+			newFolderAvailable,
+			newProject,
+			newTerminalShortcutLabel,
+			newWorkspaceShortcutLabel,
+		],
 	);
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.deleteWorkspace, { workspaceId }, 'menu');

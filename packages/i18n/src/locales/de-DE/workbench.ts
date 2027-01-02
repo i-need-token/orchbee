@@ -70,8 +70,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Arbeitsbereiche schließen?} =1 {Arbeitsbereich schließen?} other {# Arbeitsbereiche schließen?}}',
 	'workbench.sidebar.items.newWorkspace': 'Neuer Arbeitsbereich',
-	'workbench.projects.newFolder.description':
-		'Erstellt einen Ordner im ausgewählten übergeordneten Ordner und öffnet ihn als Projekt.',
 	'workbench.projects.newFolder.parent': 'Übergeordneter Ordner',
 	'workbench.projects.newFolder.name': 'Ordnername',
 	'workbench.projects.newFolder.nameHint':
@@ -251,8 +249,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.projects.actions.reorder': 'Projekt neu anordnen',
 	'workbench.sidebar.actions.chooseScope': 'Projekt für die Seitenleiste wählen',
 	'workbench.projects.actions.toggleExpansion': 'Projekt erweitern/reduzieren',
-	'workbench.projects.create.description':
-		'Dieser Ordner wird zum Ausgangsort für das Projekt und seinen primären Arbeitsbereich.',
 	'workbench.projects.create.path': 'Ordnerpfad',
 	'workbench.projects.create.pathDescription':
 		'Geben Sie einen absoluten Pfad ein. Der Browser kann nicht prüfen, ob er existiert.',
