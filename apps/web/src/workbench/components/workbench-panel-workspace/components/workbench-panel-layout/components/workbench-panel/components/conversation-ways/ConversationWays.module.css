@@ -1,0 +1,6 @@
+/* The ways to another conversation stand apart from the Conversation | Terminal switch. */
+.root {
+	display: flex;
+	align-items: center;
+	margin-inline-end: var(--ob-ref-space-1);
+}

@@ -1,9 +1,10 @@
 import type { ConversationHeading } from '../../../../agent-conversation-view';
 
 /**
- * What names the conversation one Panel shows in its main terminal's place and the ways from it, as
- * the conversation view tells them, for the Panel's header to show; null while no view shows. It is
- * this window's alone and lasts only as long as the view: nothing stores it or sends it on.
+ * What names the conversation that shows in a terminal's place, a Panel's main one or a child of it,
+ * and the ways from it, as the conversation view tells them, for the header above it to show; null
+ * while no view shows. It is this window's alone and lasts only as long as the view: nothing stores it
+ * or sends it on.
  */
 export class PanelConversationHeading {
 	readonly #listeners = new Set<() => void>();

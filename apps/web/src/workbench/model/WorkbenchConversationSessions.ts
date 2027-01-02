@@ -59,7 +59,7 @@ import { WorkbenchReadiedTerminals } from './WorkbenchReadiedTerminals';
 /** What carries out the person's intents on the screens of the Agents in the Session's terminals. */
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 
-/** What a Panel shows of the conversation of the Agent in its main terminal. */
+/** What a Panel shows of the conversation of the Agent in one of its terminals. */
 export type WorkbenchConversationShown =
 	| { readonly kind: 'locating' }
 	/** Nothing of it was read yet, and the machine its Agent runs on is out of reach. */
@@ -105,7 +105,7 @@ export type WorkbenchConversationShown =
 			readonly subagents: LiveSubagentRecords;
 	  };
 
-/** The Agent in a Panel's main terminal as its conversation starts to show. */
+/** The Agent in a Panel's terminal as its conversation starts to show. */
 interface WorkbenchConversationStart {
 	/** What it does now. */
 	readonly activity: LiveConversationActivity;
@@ -1306,7 +1306,7 @@ export class WorkbenchConversationSessions {
 		}
 	}
 
-	/** Holds the conversation of the Agent in a Panel's main terminal. */
+	/** Holds the conversation of the Agent in one of a Panel's terminals. */
 	hold(
 		presentationId: TerminalPresentationId,
 		start: WorkbenchConversationStart,

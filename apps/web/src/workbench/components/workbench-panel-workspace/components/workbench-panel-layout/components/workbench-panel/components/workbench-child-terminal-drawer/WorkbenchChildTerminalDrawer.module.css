@@ -99,16 +99,14 @@
 
 /* Rounded at the top only and square where it meets the bottom bar, as a drawer pulled out of it.
    The Panel's own corners stay square: the sheet is a layer over the main terminal rather than a
-   surface set into the Panel's frame. It is the color of the terminal it shows throughout, its
-   header included, as a Panel is, and its shadow falls upward, onto the rows it covers. */
+   surface set into the Panel's frame. The child it shows gives it its color throughout, as what a
+   Panel shows does, and its shadow falls upward, onto the rows it covers. */
 .sheet {
 	/* Positioned, so it stays over the fade beneath its corners, which is a layer of its own while it
-	   lightens. */
+	   lightens, and holds the children, each of which takes all of it. */
 	position: relative;
-	display: flex;
 	min-height: 0;
 	flex: 1;
-	flex-direction: column;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-block-end: none;
@@ -120,105 +118,4 @@
 
 .root[data-open] .sheet {
 	pointer-events: auto;
-}
-
-/* As a Panel's header: the title leads, the action ends the row, and both stand under the Panel
-   header's own, whose insets the sheet's border takes its width from. */
-.header {
-	box-sizing: border-box;
-	display: flex;
-	height: var(--ob-comp-workbench-panel-header-height);
-	min-height: var(--ob-comp-workbench-panel-header-height);
-	flex: none;
-	align-items: center;
-	cursor: default;
-	user-select: none;
-}
-
-.actions {
-	display: flex;
-	flex: none;
-	align-items: center;
-	padding-inline: var(--ob-ref-space-1)
-		calc(var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
-}
-
-.titleGroup {
-	display: flex;
-	min-width: 0;
-	flex: 1;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	padding-inline: calc(
-			var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-border-width-default)
-		)
-		var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.header[data-focused] .titleGroup {
-	color: var(--ob-sys-color-text-primary);
-}
-
-/* What leads the title stands centered in the box the Panel header gives it. */
-.agentGlyph,
-.kindIcon {
-	display: flex;
-	width: var(--ob-ref-size-icon-md);
-	flex: none;
-	align-items: center;
-	justify-content: center;
-}
-
-.kindIcon {
-	color: var(--ob-sys-color-icon-secondary);
-}
-
-/* Text beside the glyph sits on its center line (G19): trimmed to cap height, raised by the shared
-   shift, and padded so ascenders and descenders stay inside the truncation clip. */
-.title {
-	min-width: 0;
-	overflow: hidden;
-	padding-block: var(--ob-ref-space-1);
-	text-box: trim-both cap alphabetic;
-	text-overflow: ellipsis;
-	translate: 0 var(--ob-ref-text-icon-center-shift);
-	white-space: nowrap;
-}
-
-.mutedAction {
-	color: var(--ob-sys-color-icon-muted);
-}
-
-.mutedAction:hover,
-.mutedAction:focus-visible {
-	color: var(--ob-sys-color-icon-hover);
-}
-
-/* A finger gets a button as large as the header is high. */
-@media (pointer: coarse) {
-	.mutedAction {
-		width: var(--ob-comp-workbench-panel-header-height);
-		height: var(--ob-comp-workbench-panel-header-height);
-	}
-}
-
-/* Every mounted child takes the whole content area; only the shown one is visible. */
-.content {
-	position: relative;
-	min-height: 0;
-	flex: 1;
-}
-
-.slot {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	flex-direction: column;
-	visibility: hidden;
-}
-
-.slot[data-visible] {
-	visibility: inherit;
 }

@@ -2,20 +2,21 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import type { WorkbenchAgentPanelView } from '../../../../../../../../../../../workbench-layout-storage';
+import type { WorkbenchAgentPanelView } from '../../../../../../../../../workbench-layout-storage';
 import styles from './AgentViewSwitch.module.css';
 
 interface AgentViewSwitchProps {
 	/** Icons stand for the words, where these would leave the header's title no room. */
 	readonly compact: boolean;
-	/** What the Panel shows now. */
+	/** What shows now. */
 	readonly shown: WorkbenchAgentPanelView;
 	readonly onShow: (view: WorkbenchAgentPanelView) => void;
 }
 
 /**
- * The Panel's choice between its Agent's conversation and its terminal, side by side with the shown
- * one filled. Either way the terminal keeps running; only what the Panel shows changes.
+ * The choice between an Agent's conversation and its terminal, side by side with the shown one filled,
+ * in the header of the Panel or of the child terminal the Agent runs in. Either way the terminal keeps
+ * running; only what shows in its place changes.
  */
 export function AgentViewSwitch({ compact, onShow, shown }: AgentViewSwitchProps): React.ReactNode {
 	const intl = useOrchbeeIntl();

@@ -8,18 +8,18 @@ import type { WorkbenchTerminalPresentationReadiness } from '../../../../../../.
 const STAYS_MS = 700;
 
 /**
- * What stands in the place of a Panel's main terminal: the page a new conversation starts on, the
- * conversation of the Agent there, or the terminal.
+ * What stands in the place of a terminal, a Panel's main one or a child of it: the page a new
+ * conversation starts on, the conversation of the Agent there, or the terminal.
  */
-type MainView = 'conversation' | 'start' | 'terminal';
+export type MainView = 'conversation' | 'start' | 'terminal';
 
 /** The view that leaves: a conversation with its Agent, which may be gone by then, or the terminal. */
-type LeavingMainView =
+export type LeavingMainView =
 	| { readonly agent: WorkbenchConversationAgent; readonly view: 'conversation' }
 	| { readonly view: 'terminal' };
 
 interface MainViewChange {
-	/** The Agent the main terminal had last. */
+	/** The Agent the terminal had last. */
 	readonly agent: WorkbenchConversationAgent | undefined;
 	readonly leaves: LeavingMainView | null;
 	readonly presentationId: string | null;
@@ -46,7 +46,7 @@ function showsAll(
 	return readiness === 'redraw-ready' || (agent === undefined && readiness === 'activation-ready');
 }
 
-/** What stays of `change` over the view that `comes` now, with this `agentNow` in the main terminal. */
+/** What stays of `change` over the view that `comes` now, with this `agentNow` in the terminal. */
 function leaving(
 	{ agent, leaves, terminal, view }: MainViewChange,
 	comes: MainView | null,
@@ -62,10 +62,10 @@ function leaving(
 }
 
 /**
- * Follows what a Panel shows in the place of its main terminal, `presentationId`, whose Agent is
- * `agent`: as the Agent's conversation and the terminal take each other's place, the one that leaves
- * stays until the one that comes has something to show, so that the Panel changes in one frame and
- * none of them is empty. With the terminal `readied` beneath the conversation, that is so at once.
+ * Follows what a Panel shows in the place of a terminal, `presentationId`, whose Agent is `agent`: as
+ * the Agent's conversation and the terminal take each other's place, the one that leaves stays until
+ * the one that comes has something to show, so that the Panel changes in one frame and none of them is
+ * empty. With the terminal `readied` beneath the conversation, that is so at once.
  */
 export function useMainViewChange(
 	presentationId: string | null,

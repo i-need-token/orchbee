@@ -259,9 +259,7 @@ function mapShownConversationNames(
 	names: ReadonlyMap<string, ShownConversationName>,
 ): PanelLayoutNode {
 	let node = root;
-	for (const panel of collectPanelLeaves(root)) {
-		const terminal = panelTerminal(panel)?.primaryPresentation;
-		if (terminal === undefined) continue;
+	for (const terminal of collectPanelLeaves(root).flatMap(panelTerminalPresentations)) {
 		const shownConversation = names.get(terminal.presentationId);
 		const { shownConversation: named } = terminal;
 		if (

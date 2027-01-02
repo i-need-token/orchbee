@@ -176,7 +176,7 @@ export class WorkbenchAgentPanelViews {
 	}
 
 	/**
-	 * The Agent that exited in the Panel's main terminal while the Panel showed its conversation, which
+	 * The Agent that exited in one of the Panel's terminals while the Panel showed its conversation, which
 	 * it can go on showing, or that another window showed there until this one sees it; undefined for
 	 * none. Only a Panel where no Agent runs has one.
 	 */

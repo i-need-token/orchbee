@@ -122,10 +122,3 @@
 		height: var(--ob-comp-workbench-panel-header-height);
 	}
 }
-
-/* The ways to another conversation stand apart from the Conversation | Terminal switch. */
-.ways {
-	display: flex;
-	align-items: center;
-	margin-inline-end: var(--ob-ref-space-1);
-}

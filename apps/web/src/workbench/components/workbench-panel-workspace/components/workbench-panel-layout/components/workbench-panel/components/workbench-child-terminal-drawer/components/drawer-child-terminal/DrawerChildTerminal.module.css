@@ -1,0 +1,122 @@
+/* Each child the drawer holds takes the whole sheet; only the one it shows is visible. As a Panel is,
+   it is the color of what it shows throughout, its header included. */
+.root {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--ob-comp-workbench-terminal-surface);
+	visibility: hidden;
+}
+
+.root[data-shown] {
+	visibility: inherit;
+}
+
+.root[data-surface='conversation'] {
+	background: var(--ob-sys-color-surface-conversation);
+}
+
+/* As a Panel's header: the title leads, the actions end the row, and both stand under the Panel
+   header's own, whose insets the sheet's border takes its width from. */
+.header {
+	box-sizing: border-box;
+	display: flex;
+	height: var(--ob-comp-workbench-panel-header-height);
+	min-height: var(--ob-comp-workbench-panel-header-height);
+	flex: none;
+	align-items: center;
+	cursor: default;
+	user-select: none;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-1)
+		calc(var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
+}
+
+/* The size container of a subagent's way back, which its parts take shares of. However narrow the
+   drawer, nothing in it is drawn over the actions. */
+.titleGroup {
+	container-type: inline-size;
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	overflow-x: clip;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding-inline: calc(
+			var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-border-width-default)
+		)
+		var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.header[data-focused] .titleGroup {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* What leads the title stands centered in the box the Panel header gives it. */
+.agentGlyph,
+.kindIcon {
+	display: flex;
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+}
+
+.kindIcon {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* Text beside the glyph sits on its center line (G19): trimmed to cap height, raised by the shared
+   shift, and padded so ascenders and descenders stay inside the truncation clip. */
+.title {
+	min-width: 0;
+	overflow: hidden;
+	padding-block: var(--ob-ref-space-1);
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+/* A subagent's way back to the main conversation stands where its title would, its parts keeping
+   their own height. */
+.trail {
+	display: flex;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.mutedAction {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.mutedAction:hover,
+.mutedAction:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* A finger gets a button as large as the header is high. */
+@media (pointer: coarse) {
+	.mutedAction {
+		width: var(--ob-comp-workbench-panel-header-height);
+		height: var(--ob-comp-workbench-panel-header-height);
+	}
+}
+
+/* The terminal and its Agent's conversation stand in one place, each of which fills it. */
+.body {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	isolation: isolate;
+}

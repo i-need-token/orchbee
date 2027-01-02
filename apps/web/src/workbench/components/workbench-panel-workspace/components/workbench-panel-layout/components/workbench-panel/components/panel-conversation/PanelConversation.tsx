@@ -43,7 +43,7 @@ interface PanelConversationProps {
 	/** Whether the Panel layout has its sizes, before which an incoming Tab is not ready to show. */
 	readonly layoutSettled: boolean;
 	readonly panelId: string;
-	/** The main terminal, whose Agent's conversation shows in its place. */
+	/** The terminal whose Agent's conversation shows in its place. */
 	readonly presentation: TerminalPresentation;
 	readonly view: WorkbenchPanelWorkspaceView;
 	/** Hears that the conversation shows, or why there is none, rather than that it is on its way. */
@@ -80,7 +80,7 @@ interface KeysAsked {
 const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 
 /**
- * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
+ * The conversation of the Agent in one of a Panel's terminals, in the terminal's place: read from the
  * Agent's own record while it shows, and there from the first frame where the window showed it before.
  * Where the Session acts on the Agent's screen, the person does everything from it and never meets that
  * screen, and once the Agent exited by itself it stays, with the way to open the Agent again; otherwise

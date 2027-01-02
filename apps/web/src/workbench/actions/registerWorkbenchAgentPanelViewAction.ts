@@ -7,12 +7,12 @@ import {
 } from '@orchbee/actions';
 import { workbenchMessages } from '@orchbee/i18n';
 
-import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentConversations } from '../types/workbench-agent-conversations';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
+import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from './workbench-action-ids';
 
@@ -27,26 +27,12 @@ interface RegisterWorkbenchAgentPanelViewActionOptions {
 	readonly views: WorkbenchAgentPanelViews;
 }
 
-/** The main terminal of the active Tab's focused Panel; null where it shows none. */
-function focusedMainTerminal(runtime: WorkbenchProjectWorkspaceRuntime): string | null {
-	const location = runtime.getSnapshot().activeLocation;
-	const terminalContext = runtime.getFocusedTerminalContext();
-	if (location.kind === 'no-workspace' || terminalContext === null) return null;
-	const activeTabId = terminalContext.tabModel.getSnapshot().activeTabId;
-	const activeTab = terminalContext.panelWorkspaceStore
-		.getSnapshot()
-		.tabs.find((tab) => tab.tabId === activeTabId);
-	const panel =
-		activeTab === undefined ? null : findPanel(activeTab.root, activeTab.focusedPanelId);
-	const shown = panel === null ? null : panel.content;
-	return shown?.kind === 'terminal' ? shown.primaryPresentation.presentationId : null;
-}
-
 /**
- * Switch Between Conversation and Terminal: the focused Panel shows the conversation of the Agent in
- * its main terminal in place of the terminal, or the terminal again, as the switch in its header
- * does, also once the Agent exited and its conversation stays. The terminal keeps running either way; only what this window shows changes, and the keys
- * go to what the Panel shows now once the surface that asked has closed.
+ * Switch Between Conversation and Terminal: the terminal the focused Panel shows, its main one or the
+ * child its drawer is open on, gives its place to the conversation of the Agent in it, or takes it
+ * back, as the switch in the header above it does, also once the Agent exited and its conversation
+ * stays. The terminal keeps running either way; only what this window shows changes, and the keys go
+ * to what the Panel shows now once the surface that asked has closed.
  */
 export function registerWorkbenchAgentPanelViewAction({
 	beginTerminalHandover,
@@ -57,9 +43,9 @@ export function registerWorkbenchAgentPanelViewAction({
 	typedRuntime,
 	views,
 }: RegisterWorkbenchAgentPanelViewActionOptions): ActionDisposable {
-	/** The focused Panel's main terminal, where it can show the conversation of an Agent. */
+	/** The terminal the focused Panel shows, where the conversation of an Agent can take its place. */
 	const target = (): string | null => {
-		const presentationId = focusedMainTerminal(projectWorkspaceRuntime);
+		const presentationId = resolveActiveTerminalPresentationId(projectWorkspaceRuntime);
 		if (presentationId === null) return null;
 		const agent = source?.getSnapshot().presentations.get(presentationId)?.agent;
 		const shows =
