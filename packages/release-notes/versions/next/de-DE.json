@@ -35,10 +35,6 @@
 		"title": "Updates fallen leichter auf",
 		"text": "Eine neue Version meldet sich jetzt mit Worten unten in der Seitenleiste. Zeigen Sie darauf, um alles zu lesen, was sich ändert; die Einstellungen listen die Änderungen der Version auf, die Sie verwenden."
 	},
-	"gear-menu": {
-		"title": "Das Zahnrad öffnet ein Menü",
-		"text": "Das Zahnrad unten in der schmalen Leiste öffnet jetzt ein Menü: Nutzung, Ports & Prozesse, Orchbee auf GitHub und X, Neuigkeiten, Tastenkombinationen und Einstellungen. So bleibt die Leiste Ihren Projekten vorbehalten. Die Tastenkombination für die Einstellungen öffnet diese weiterhin direkt."
-	},
 	"workspace-services": {
 		"title": "Dienste eines Arbeitsbereichs über seine Karte öffnen",
 		"text": "Zeigen Sie in der Seitenleiste auf einen Arbeitsbereich: Seine Karte listet jetzt auch die Dienste auf, die dort laufen, etwa localhost:5173. Ein Klick wechselt zu diesem Arbeitsbereich und öffnet die Seite."
@@ -103,16 +99,9 @@
 		"title": "Arbeitende Agenten belasten den Computer weniger",
 		"text": "Einen arbeitenden Agenten anzuzeigen, braucht weniger Prozessorzeit, im Fenster und in den Programmen dahinter. Ohne Grafikbeschleunigung braucht das Fenster weniger als die Hälfte, und auch das Scrollen kostet weniger."
 	},
-	"dated-versions": {
-		"title": "Version 1, nummeriert nach Datum",
-		"text": "Hinter der 1 steht, wann die Version entstanden ist: Jahr, Monat und Tag, dann die Uhrzeit in UTC. Die Version davor ist 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Startet auch auf einem frischen Windows",
 		"text": "Orchbee braucht die Visual-C++-Laufzeit von Microsoft nicht mehr. Fehlte sie, blieb das Installationsprogramm stehen oder `orchbee` endete sofort mit einem Fehler."
-	},
-	"new-project-menu": {
-		"text": "**Neues Projekt** funktioniert wieder im eigenen Menü der Seitenleiste, wo es nur einen Fehler anzeigte."
 	},
 	"terminal-place": {
 		"text": "Ein Terminal, in dem Sie nach oben gescrollt haben, behält Ihre Stelle, wenn Sie zu einem anderen Tab wechseln und zurückkommen."

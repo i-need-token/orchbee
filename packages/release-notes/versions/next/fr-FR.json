@@ -35,10 +35,6 @@
 		"title": "Des mises à jour plus faciles à remarquer",
 		"text": "Une nouvelle version s’annonce en toutes lettres en bas de la barre latérale. Survolez l’annonce pour lire tout ce qu’elle change ; les Paramètres listent les changements de la version que vous utilisez."
 	},
-	"gear-menu": {
-		"title": "La roue dentée ouvre un menu",
-		"text": "La roue dentée en bas de la barre étroite ouvre désormais un menu : Utilisation, Ports et processus, Orchbee sur GitHub et X, Quoi de neuf, Raccourcis clavier et Paramètres. La barre est ainsi réservée à vos projets. Le raccourci des Paramètres les ouvre toujours directement."
-	},
 	"workspace-services": {
 		"title": "Ouvrez les services d’un espace de travail depuis sa carte",
 		"text": "Laissez le pointeur sur un espace de travail dans la barre latérale : sa carte liste désormais aussi les services qui s’y exécutent, comme localhost:5173. Un appui mène à cet espace de travail et ouvre la page."
@@ -103,16 +99,9 @@
 		"title": "Les agents au travail pèsent moins sur l’ordinateur",
 		"text": "Afficher un agent au travail prend moins de temps processeur, dans la fenêtre comme dans les programmes en arrière-plan. Sans accélération graphique, la fenêtre en prend moins de la moitié, et le défilement coûte moins lui aussi."
 	},
-	"dated-versions": {
-		"title": "Version 1, numérotée par date",
-		"text": "Après le 1, le numéro indique quand la version a été créée : année, mois et jour, puis l’heure en UTC. La version précédente est la 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Démarre sur un Windows tout neuf",
 		"text": "Orchbee n’a plus besoin de l’environnement d’exécution Visual C++ de Microsoft. Quand il manquait, le programme d’installation restait bloqué ou `orchbee` s’arrêtait aussitôt avec une erreur."
-	},
-	"new-project-menu": {
-		"text": "**Nouveau projet** fonctionne de nouveau dans le menu de la barre latérale, où il n’affichait qu’une erreur."
 	},
 	"terminal-place": {
 		"text": "Un terminal dans lequel vous êtes remonté garde votre position quand vous passez à un autre onglet puis revenez."

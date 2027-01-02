@@ -35,10 +35,6 @@
 		"title": "Atualizações mais fáceis de notar",
 		"text": "Uma nova versão é agora anunciada por palavras no fundo da barra lateral. Aponte para o aviso para ler tudo o que ela muda; as Definições listam as alterações da versão que está a usar."
 	},
-	"gear-menu": {
-		"title": "A roda dentada abre um menu",
-		"text": "A roda dentada no fundo da barra estreita abre agora um menu: Utilização, Portas e Processos, o Orchbee no GitHub e no X, Novidades, Atalhos de teclado e Definições. Assim, a barra fica livre para os seus projetos. A tecla das Definições continua a abri-las de imediato."
-	},
 	"workspace-services": {
 		"title": "Abrir os serviços de um espaço de trabalho pelo cartão",
 		"text": "Deixe o ponteiro sobre um espaço de trabalho na barra lateral: o cartão passa a listar também os serviços lá em execução, como localhost:5173. Um clique muda para esse espaço de trabalho e abre a página."
@@ -103,16 +99,9 @@
 		"title": "Agentes a trabalhar pesam menos no computador",
 		"text": "Mostrar um agente a trabalhar gasta menos tempo de processador, na janela e nos programas em segundo plano. Sem aceleração gráfica, a janela gasta menos de metade, e deslocar o ecrã também custa menos."
 	},
-	"dated-versions": {
-		"title": "Versão 1, numerada pela data",
-		"text": "A seguir ao 1, o número indica quando a versão foi feita: ano, mês e dia, e depois a hora em UTC. A versão anterior é a 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Arranca num Windows acabado de instalar",
 		"text": "O Orchbee deixou de precisar do runtime do Visual C++ da Microsoft. Quando este faltava, o instalador ficava parado ou o `orchbee` terminava logo com um erro."
-	},
-	"new-project-menu": {
-		"text": "**Novo projeto** volta a funcionar no menu da própria barra lateral, onde só mostrava um erro."
 	},
 	"terminal-place": {
 		"text": "Um terminal em que tenha deslocado para cima mantém a posição quando muda para outro separador e depois volta."

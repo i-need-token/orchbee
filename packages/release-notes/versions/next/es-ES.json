@@ -35,10 +35,6 @@
 		"title": "Actualizaciones que se notan más",
 		"text": "Cuando hay una versión nueva, un texto lo dice al pie de la barra lateral. Deja el puntero encima para leer todo lo que cambia; Configuración enumera los cambios de la versión que usas."
 	},
-	"gear-menu": {
-		"title": "El engranaje abre un menú",
-		"text": "El engranaje al pie de la barra estrecha ahora abre un menú: Uso, Puertos y procesos, Orchbee en GitHub y en X, Novedades, métodos abreviados de teclado y Configuración. Así la barra queda para tus proyectos. El método abreviado de Configuración la sigue abriendo al momento."
-	},
 	"workspace-services": {
 		"title": "Abre los servicios de un espacio de trabajo desde su tarjeta",
 		"text": "Deja el puntero sobre un espacio de trabajo en la barra lateral: su tarjeta ahora muestra también los servicios que se ejecutan en él, como localhost:5173. Una pulsación lleva a ese espacio de trabajo y abre la página."
@@ -103,16 +99,9 @@
 		"title": "Los agentes en marcha le cuestan menos al ordenador",
 		"text": "Mostrar un agente que está trabajando consume menos tiempo de procesador, tanto en la ventana como en los programas en segundo plano. Sin aceleración gráfica, la ventana consume menos de la mitad, y desplazarse también cuesta menos."
 	},
-	"dated-versions": {
-		"title": "Versión 1, numerada por fecha",
-		"text": "Tras el 1, el número indica cuándo se hizo la versión: año, mes y día, y después la hora en UTC. La versión anterior es 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Arranca en un Windows recién instalado",
 		"text": "Orchbee ya no necesita el entorno de ejecución de Visual C++ de Microsoft. Si faltaba, el instalador se quedaba parado o `orchbee` terminaba al momento con un error."
-	},
-	"new-project-menu": {
-		"text": "**Nuevo proyecto** vuelve a funcionar en el menú de la propia barra lateral, donde solo mostraba un error."
 	},
 	"terminal-place": {
 		"text": "Un terminal en el que te habías desplazado hacia arriba conserva tu posición al cambiar a otra pestaña y volver."

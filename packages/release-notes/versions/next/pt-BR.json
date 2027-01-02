@@ -35,10 +35,6 @@
 		"title": "Atualizações mais fáceis de notar",
 		"text": "Uma nova versão agora é anunciada por escrito no rodapé da barra lateral. Deixe o ponteiro sobre o aviso para ler tudo o que ela muda; as Configurações listam as mudanças da versão que você usa."
 	},
-	"gear-menu": {
-		"title": "A engrenagem abre um menu",
-		"text": "A engrenagem no rodapé da barra estreita agora abre um menu: Uso, Portas e Processos, o Orchbee no GitHub e no X, novidades, atalhos de teclado e Configurações. Assim, a barra fica livre para os seus projetos. O atalho das Configurações continua abrindo direto."
-	},
 	"workspace-services": {
 		"title": "Abra os serviços de um espaço de trabalho pelo cartão dele",
 		"text": "Deixe o ponteiro sobre um espaço de trabalho na barra lateral: o cartão dele agora também lista os serviços em execução ali, como localhost:5173. Um clique vai para esse espaço de trabalho e abre a página."
@@ -103,16 +99,9 @@
 		"title": "Agentes trabalhando pesam menos no computador",
 		"text": "Mostrar um agente trabalhando consome menos tempo de processador, na janela e nos programas em segundo plano. Sem aceleração gráfica, a janela consome menos da metade, e rolar a tela também custa menos."
 	},
-	"dated-versions": {
-		"title": "Versão 1, numerada pela data",
-		"text": "Depois do 1, o número diz quando a versão foi feita: ano, mês e dia, e em seguida a hora em UTC. A versão anterior é a 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Abre em um Windows recém-instalado",
 		"text": "O Orchbee não precisa mais do runtime do Visual C++ da Microsoft. Sem ele, o instalador ficava parado ou o `orchbee` encerrava na hora com um erro."
-	},
-	"new-project-menu": {
-		"text": "**Novo projeto** voltou a funcionar no menu da própria barra lateral, onde só mostrava um erro."
 	},
 	"terminal-place": {
 		"text": "Um terminal em que você rolou para cima mantém o seu lugar quando você muda de aba e volta."

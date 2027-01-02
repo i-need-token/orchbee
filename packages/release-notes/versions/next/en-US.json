@@ -16,8 +16,8 @@
 		"text": "When you choose another machine for a Workspace, its idle terminals and its web pages can go along. What is still running stays where it is."
 	},
 	"start-work": {
-		"title": "Start on a branch in one step",
-		"text": "**New workspace** now asks what you want: a new branch with its own files, a branch that exists, even if only the remote has it, another Workspace in the same folder, or another folder. Close a Workspace that has a worktree, and a line says that its files are still on disk, with buttons to reopen or delete them."
+		"title": "Start anything from one +",
+		"text": "The **+** in the narrow bar lists a new Workspace, a new Project, a new branch with its own worktree, a branch that exists, even if only the remote has it, and a folder to open. A Project needs only a name. Close a Workspace that has a worktree, and a line says that its files are still on disk, with buttons to reopen or delete them."
 	},
 	"feature-repositories": {
 		"title": "One feature across several repositories",
@@ -30,6 +30,10 @@
 	"child-terminal-key": {
 		"title": "A key for child terminals",
 		"text": "`Ctrl+Backquote`, the key left of the 1, opens and collapses the child terminals of a Panel."
+	},
+	"child-conversations": {
+		"title": "Conversations in child terminals",
+		"text": "A child terminal that runs Antigravity CLI shows its conversation too, and switches to its terminal and back as a Panel does."
 	},
 	"agents-come-back": {
 		"title": "Every Agent comes back in its own conversation",
@@ -45,7 +49,7 @@
 	},
 	"gear-menu": {
 		"title": "The gear opens a menu",
-		"text": "The gear at the foot of the narrow bar now opens a menu: Usage, Ports & Processes, Orchbee on GitHub and X, what's new, keyboard shortcuts and Settings. That leaves the bar to your Projects. The key for Settings still opens it at once."
+		"text": "The gear at the foot of the narrow bar now opens a menu: Usage, Ports & Processes, Orchbee on GitHub and X, what's new, keyboard shortcuts and Settings. Usage and Ports & Processes open even without a Workspace. The key for Settings still opens it at once."
 	},
 	"workspace-services": {
 		"title": "Open a Workspace's services from its card",
@@ -111,16 +115,9 @@
 		"title": "Agents at work cost your computer less",
 		"text": "Showing an Agent at work takes less processor time, in the window and in the programs behind it. Without graphics acceleration the window takes less than half, and scrolling costs less too."
 	},
-	"dated-versions": {
-		"title": "Version 1, numbered by date",
-		"text": "Behind the 1, a number now says when its version was made: year, month and day, then the time in UTC. The version before this one is 0.1.0-beta.38."
-	},
 	"fresh-windows": {
 		"title": "Starts on a fresh Windows",
 		"text": "Orchbee no longer needs Microsoft's Visual C++ runtime. Where that was missing, the installer stood still or `orchbee` ended at once with an error."
-	},
-	"new-project-menu": {
-		"text": "**New Project** works again in the Sidebar's own menu, where it only showed an error."
 	},
 	"terminal-place": {
 		"text": "A terminal you scrolled up in keeps your place when you switch to another Tab and back."

@@ -33,6 +33,10 @@
 			"kind": "new"
 		},
 		{
+			"id": "child-conversations",
+			"kind": "new"
+		},
+		{
 			"id": "agents-come-back",
 			"kind": "improved"
 		},
@@ -113,15 +117,7 @@
 			"kind": "improved"
 		},
 		{
-			"id": "dated-versions",
-			"kind": "improved"
-		},
-		{
 			"id": "fresh-windows",
-			"kind": "fixed"
-		},
-		{
-			"id": "new-project-menu",
 			"kind": "fixed"
 		},
 		{
