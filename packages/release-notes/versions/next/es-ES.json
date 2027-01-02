@@ -165,6 +165,9 @@
 	"agy-commands": {
 		"text": "Los comandos de agente sin interfaz, como `agy --hub` y `agy login`, ya no cuentan como un agente o una conversación abiertos, tampoco los que añadan las versiones nuevas de un agente."
 	},
+	"link-menu": {
+		"text": "Al hacer clic derecho en un archivo o vínculo de un terminal, ahora también puedes **Copiar ruta de acceso** o **Copiar vínculo**, y el menú dice cuál de los dos abre."
+	},
 	"codex-resume-clock": {
 		"text": "Codex continúa tras su límite aunque entretanto hayas hecho clic, te hayas desplazado o hayas escrito en su terminal, y a la hora correcta en una máquina con otra zona horaria."
 	},

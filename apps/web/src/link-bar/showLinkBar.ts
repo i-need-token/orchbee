@@ -1,5 +1,6 @@
 import { projectedTerminalMessages as messages, type IntlShape } from '@orchbee/i18n';
 
+import { LINK_WORDS } from './link-words';
 import styles from './LinkBar.module.css';
 
 /** What a link names, which the words of its bar go by. */
@@ -55,17 +56,6 @@ const HELD_KEYS: ReadonlySet<string> = new Set([
 	'Meta',
 	'Shift',
 ]);
-
-const OPEN = {
-	email: messages.linkOpenEmail,
-	file: messages.linkOpenFile,
-	web: messages.linkOpenUrl,
-} as const;
-const COPY = {
-	email: messages.linkCopyEmail,
-	file: messages.linkCopyPath,
-	web: messages.linkCopy,
-} as const;
 
 /** Where an item's keys lead to, from the item at `index` of `count`; null for another key. */
 function nextItem({ key, shiftKey }: KeyboardEvent, index: number, count: number): number | null {
@@ -154,7 +144,7 @@ export function showLinkBar({
 
 	if (open !== null) {
 		add(
-			intl.formatMessage(OPEN[kind]),
+			intl.formatMessage(LINK_WORDS[kind].open),
 			modifier === null ? null : intl.formatMessage(messages.linkShortcut, { modifier }),
 			open,
 		);
@@ -169,7 +159,7 @@ export function showLinkBar({
 			onlyOn === null ? otherWay.open : null,
 		);
 	}
-	const copyWords = intl.formatMessage(COPY[kind]);
+	const copyWords = intl.formatMessage(LINK_WORDS[kind].copy);
 	const copiedWords = intl.formatMessage(messages.linkCopied);
 	const shown = span(undefined, copyWords);
 	// What the item says before or after, out of sight, so that it is as wide for either.

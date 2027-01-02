@@ -4,6 +4,7 @@ export const frFRProjectedTerminalMessages = {
 	'terminal.projected.action.category': 'Terminal',
 	'terminal.projected.action.clear': 'Effacer le terminal',
 	'terminal.projected.action.copy': 'Copier',
+	'terminal.projected.action.copyLink': 'Copier le lien ou le chemin',
 	'terminal.projected.action.findNext': 'Résultat suivant',
 	'terminal.projected.action.findOpen': 'Rechercher dans le terminal',
 	'terminal.projected.action.findPrevious': 'Résultat précédent',

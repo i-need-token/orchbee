@@ -22,6 +22,7 @@ import {
 	type ProjectedTerminalActionTarget,
 	type ProjectedTerminalBracketedPaste,
 	type ProjectedTerminalFileOpener,
+	type ProjectedTerminalLinkCopier,
 	type ProjectedTerminalWebLinks,
 } from './registerProjectedTerminalActions';
 import {
@@ -66,6 +67,8 @@ interface ProjectedTerminalActionCompositionOptions {
 	readonly conditions?: ProjectedTerminalActionConditions | undefined;
 	/** Present only where another Client can hold the terminal's input and size. */
 	readonly control?: ProjectedTerminalControlTarget | undefined;
+	/** Copies what a link names; without it nothing offers to. */
+	readonly copyLink?: ProjectedTerminalLinkCopier | undefined;
 	/** Opens a link's file target; without it the target goes to the attachment's broker. */
 	readonly openFile?: ProjectedTerminalFileOpener | undefined;
 	/** Pastes a text only as one bracketed paste; without it such a text is not typed. */
@@ -87,6 +90,7 @@ export function createProjectedTerminalActionComposition(
 	const {
 		conditions,
 		control,
+		copyLink,
 		openFile,
 		pasteBracketed,
 		platformEffects = {},
@@ -104,6 +108,7 @@ export function createProjectedTerminalActionComposition(
 		...registerProjectedTerminalActions({
 			clipboardActionCoordinator,
 			...(conditions === undefined ? {} : { conditions }),
+			...(copyLink === undefined ? {} : { copyLink }),
 			findController,
 			...(openFile === undefined ? {} : { openFile }),
 			...(pasteBracketed === undefined ? {} : { pasteBracketed }),

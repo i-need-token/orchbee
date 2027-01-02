@@ -10,6 +10,7 @@ import { PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS } from '../../projected-terminal
 
 export const PROJECTED_TERMINAL_ACTION_IDS = {
 	clear: TERMINAL_ACTION_IDS.clear,
+	copyLink: TERMINAL_ACTION_IDS.copyLink,
 	copySelection: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.copySelection,
 	findNext: TERMINAL_ACTION_IDS.findNext,
 	findOpen: PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS.findOpen,

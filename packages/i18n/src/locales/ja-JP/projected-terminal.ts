@@ -4,6 +4,7 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.action.category': 'ターミナル',
 	'terminal.projected.action.clear': 'ターミナルをクリア',
 	'terminal.projected.action.copy': 'コピー',
+	'terminal.projected.action.copyLink': 'リンクまたはパスをコピー',
 	'terminal.projected.action.findNext': '次の一致項目を検索',
 	'terminal.projected.action.findOpen': 'ターミナル内を検索',
 	'terminal.projected.action.findPrevious': '前の一致項目を検索',

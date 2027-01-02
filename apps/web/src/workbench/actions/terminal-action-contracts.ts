@@ -4,6 +4,7 @@ import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 export const TERMINAL_ACTION_IDS = {
 	clear: 'terminal.clear',
 	takeControl: 'terminal.control.take',
+	copyLink: 'terminal.link.copy',
 	copySelection: 'terminal.selection.copy',
 	findNext: 'terminal.search.next',
 	findOpen: 'terminal.search.open',
@@ -40,7 +41,7 @@ export function terminalActionScopeId(presentationId: string): string {
 	return `workbench.terminal:${presentationId}`;
 }
 
-/** A link to follow, with the facts that pin it to where the terminal showed it. */
+/** A link to follow or to copy, with the facts that pin it to where the terminal showed it. */
 export interface WorkbenchTerminalLinkActionInput {
 	/** Absent only for a file chosen by its name, on the card that looks into it. */
 	readonly context?:
@@ -106,6 +107,8 @@ export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.history.scroll-bottom': ActionSignature<void>;
 	readonly 'terminal.history.scroll-top': ActionSignature<void>;
 	readonly 'terminal.hints.open': ActionSignature<void>;
+	/** Copies what a link names, a file's whole path or an address, and opens nothing. */
+	readonly 'terminal.link.copy': ActionSignature<WorkbenchTerminalLinkActionInput>;
 	readonly 'terminal.link.open': ActionSignature<WorkbenchTerminalLinkActionInput>;
 	/** Types paths into the terminal as a drop of them does: it takes focus, then pastes them. */
 	readonly 'terminal.paths.insert': ActionSignature<WorkbenchTerminalPathsInput>;

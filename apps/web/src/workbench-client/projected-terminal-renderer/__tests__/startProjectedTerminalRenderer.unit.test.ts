@@ -473,6 +473,7 @@ describe('startProjectedTerminalRenderer', () => {
 					onTerminalEdit,
 					runtime: actionRuntime,
 					scope: actionScope,
+					wholePath: async ({ path }) => `/work/app/${path}`,
 				},
 				interactionConfigurationSource,
 				undefined,
@@ -543,6 +544,35 @@ describe('startProjectedTerminalRenderer', () => {
 			if (clearAction?.kind !== 'ready') throw new Error('Expected the terminal Clear action.');
 			await contextProvider?.executePrepared(clearAction.invocation).completion;
 			expect(clearTerminal).toHaveBeenCalledOnce();
+			// The menu on a file copies its whole path, and a copy opens nothing.
+			isClipboardWriteAvailable.mockReturnValue(true);
+			captureActionContext.mockReturnValueOnce({
+				kind: 'product',
+				link: {
+					context: { column: 0, generation: '1', linkEpoch: '1', revision: '1', row: '1' },
+					target: { kind: 'file', line: 3, path: 'README.md' },
+				},
+			});
+			const onFile = contextProvider?.capture({
+				altKey: false,
+				clientX: 12,
+				clientY: 24,
+				ctrlKey: false,
+				metaKey: false,
+				shiftKey: false,
+			});
+			if (onFile?.kind !== 'product') throw new Error('Expected the menu of the terminal.');
+			const copyPath = actionRuntime
+				.discover(
+					{ scope: actionScope, source: 'context-menu' },
+					{ inputByActionId: onFile.actionInputs ?? {} },
+				)
+				.find((result) => result.kind === 'ready' && result.descriptor.id === 'terminal.link.copy');
+			if (copyPath?.kind !== 'ready') throw new Error('Expected the link to have a copy.');
+			await contextProvider?.executePrepared(copyPath.invocation).completion;
+			expect(writeClipboardText).toHaveBeenLastCalledWith('/work/app/README.md');
+			expect(notify).not.toHaveBeenCalled();
+			isClipboardWriteAvailable.mockReturnValue(false);
 			emitTransportMessage({ frame: new Uint8Array([1, 2, 3]).buffer, kind: 'frame' });
 			emitTransportMessage({
 				event: { attachmentId: bootstrap.attachmentId, sequence: '5' },

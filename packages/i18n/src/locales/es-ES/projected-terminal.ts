@@ -4,6 +4,7 @@ export const esESProjectedTerminalMessages = {
 	'terminal.projected.action.category': 'Terminal',
 	'terminal.projected.action.clear': 'Borrar terminal',
 	'terminal.projected.action.copy': 'Copiar',
+	'terminal.projected.action.copyLink': 'Copiar vínculo o ruta de acceso',
 	'terminal.projected.action.findNext': 'Buscar coincidencia siguiente',
 	'terminal.projected.action.findOpen': 'Buscar en el terminal',
 	'terminal.projected.action.findPrevious': 'Buscar coincidencia anterior',

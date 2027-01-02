@@ -97,6 +97,12 @@ describe('useWorkbenchTerminalActions', () => {
 		const provider: WorkbenchTerminalActionContextProvider = {
 			capture: () => ({
 				actionInputs: { 'terminal.link.open': capturedInput },
+				actionLooks: {
+					'terminal.link.open': {
+						icon: 'globe',
+						title: { defaultMessage: 'Open link', id: 'test.terminal.link.look' },
+					},
+				},
 				focus: { terminal: true },
 				kind: 'product',
 				target: { id: 'attachment-1', type: 'terminal-attachment' },
@@ -117,19 +123,17 @@ describe('useWorkbenchTerminalActions', () => {
 			rendered.result.current.onMenuOpenChange(true);
 		});
 
+		// The link's own rows, in its own words, stand first and apart; Reset is in no menu.
 		await waitFor(() =>
-			expect(rendered.result.current.entries.map((entry) => entry.label)).toContain(
-				'Open terminal link',
-			),
-		);
-		expect(rendered.result.current.entries.map((entry) => entry.label)).not.toContain(
-			'Reset terminal',
+			expect(
+				rendered.result.current.entries.map((entry) =>
+					entry.kind === 'command' ? entry.label : entry.kind,
+				),
+			).toEqual(['Open link', 'separator']),
 		);
 		capturedInput.url = 'https://orchbee.dev/changed';
-		const linkEntry = rendered.result.current.entries.find(
-			(entry) => entry.id === 'terminal-action:terminal.link.open',
-		);
-		if (linkEntry === undefined) throw new Error('Expected the pinned link action.');
+		const [linkEntry] = rendered.result.current.entries;
+		if (linkEntry?.kind !== 'command') throw new Error('Expected the pinned link action.');
 		expect(linkEntry.shortcut).toBe('⌘L');
 		act(() => linkEntry.onSelect({} as React.MouseEvent<HTMLElement>));
 

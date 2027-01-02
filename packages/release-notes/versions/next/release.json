@@ -185,6 +185,10 @@
 			"kind": "fixed"
 		},
 		{
+			"id": "link-menu",
+			"kind": "fixed"
+		},
+		{
 			"id": "codex-resume-clock",
 			"kind": "fixed"
 		},

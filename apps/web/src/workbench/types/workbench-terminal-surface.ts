@@ -2,11 +2,13 @@ import type {
 	ActionDisposable,
 	ActionExecution,
 	ActionInvocationSource,
+	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
 	ActionTarget,
 	PreparedActionInvocation,
 } from '@orchbee/actions';
+import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, RefObject } from 'react';
 
 import type { FileLinkHover } from '../../file-hover';
@@ -40,6 +42,18 @@ export type WorkbenchTerminalActionContextCapture =
 	| { readonly kind: 'terminal-owned' }
 	| {
 			readonly actionInputs?: Readonly<Record<string, unknown>> | undefined;
+			/**
+			 * How a menu shows the Actions on what lies there, in words for that very thing, which an
+			 * Action's own title cannot have.
+			 */
+			readonly actionLooks?:
+				| Readonly<
+						Record<
+							string,
+							{ readonly icon: ProductIconName; readonly title: ActionMessageDescriptor }
+						>
+				  >
+				| undefined;
 			readonly focus?: Readonly<Record<string, string | boolean | null>> | undefined;
 			readonly kind: 'product';
 			readonly target?: ActionTarget | undefined;

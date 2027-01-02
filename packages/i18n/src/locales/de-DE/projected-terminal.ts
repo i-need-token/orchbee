@@ -4,6 +4,7 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.action.category': 'Terminal',
 	'terminal.projected.action.clear': 'Terminal leeren',
 	'terminal.projected.action.copy': 'Kopieren',
+	'terminal.projected.action.copyLink': 'Link oder Pfad kopieren',
 	'terminal.projected.action.findNext': 'Nächste Übereinstimmung suchen',
 	'terminal.projected.action.findOpen': 'Im Terminal suchen',
 	'terminal.projected.action.findPrevious': 'Vorherige Übereinstimmung suchen',

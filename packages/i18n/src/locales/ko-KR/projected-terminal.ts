@@ -4,6 +4,7 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.action.category': '터미널',
 	'terminal.projected.action.clear': '터미널 지우기',
 	'terminal.projected.action.copy': '복사',
+	'terminal.projected.action.copyLink': '링크 또는 경로 복사',
 	'terminal.projected.action.findNext': '다음 일치 항목 찾기',
 	'terminal.projected.action.findOpen': '터미널에서 찾기',
 	'terminal.projected.action.findPrevious': '이전 일치 항목 찾기',

@@ -71,6 +71,8 @@ import type { ProjectedTerminalPasteRoute } from './agentImagePasteKey';
 import { offerTransferredImage, transferredFileText } from './terminal-file-transfer';
 import { createTerminalThemePresentationParticipant } from './createTerminalThemePresentationParticipant';
 import { showProjectedTerminalLinkAction } from './showProjectedTerminalLinkAction';
+import { terminalLinkMenu } from './terminalLinkMenu';
+import { terminalLinkText } from './terminalLinkText';
 import { TerminalRedraw } from './TerminalRedraw';
 import {
 	MobileTerminalInputController,
@@ -606,12 +608,13 @@ export async function startProjectedTerminalRenderer(
 		}, 5_000);
 	};
 	const webLinks = workbenchHost?.webLinks;
+	const wholePath = workbenchHost?.wholePath;
 	/** Whether the link followed now opens the other way, as its bar's second item asked. */
 	let linkOpensOtherWay = false;
 	/** Opens a file chosen on the card that looks into it, once the terminal has its Actions. */
 	let openLookedInto: (target: ProjectedTerminalFileLinkTarget) => void = () => undefined;
 	const hoverFile = workbenchHost?.hoverFile;
-	/** Copies what a link names, as its bar does, and says so where it could not; whether it did. */
+	/** Copies what a link names, for its bar and its menu, and says where it could not; whether it did. */
 	const copyLink = async (text: string, kind: LinkBarKind): Promise<boolean> => {
 		let copied: boolean;
 		try {
@@ -965,7 +968,7 @@ export async function startProjectedTerminalRenderer(
 									},
 									otherWay: webLinks.otherWay,
 								},
-					wholePath: workbenchHost?.wholePath,
+					wholePath,
 				}),
 			...(workbenchHost?.probeFile === undefined ? {} : { probeFileLink: workbenchHost.probeFile }),
 			...(hoverFile === undefined
@@ -1225,6 +1228,10 @@ export async function startProjectedTerminalRenderer(
 						return inputGranted ? null : 'view-only';
 					},
 				},
+				copyLink: async (target) => {
+					const { kind, read } = terminalLinkText(target, wholePath);
+					return copyLink(await read(), kind);
+				},
 				openFile: workbenchHost?.openFile,
 				pasteBracketed:
 					readPasteRoute === undefined || pasteBracketed === undefined
@@ -1252,10 +1259,9 @@ export async function startProjectedTerminalRenderer(
 					const capture = terminal.captureActionContext(terminalRequest);
 					if (capture.kind === 'terminal-owned') return capture;
 					return {
-						actionInputs:
-							capture.link === null
-								? {}
-								: { [PROJECTED_TERMINAL_ACTION_IDS.openLink]: capture.link },
+						...(capture.link === null
+							? {}
+							: terminalLinkMenu(capture.link, { webLinks, wholePath })),
 						focus: { terminal: true },
 						kind: 'product',
 						target: { id: bootstrap.attachmentId, type: 'terminal-attachment' },
@@ -2090,6 +2096,7 @@ function projectedTerminalActionResultPresentation(
 		return reason === undefined ? null : { message: reason, role: 'alert' };
 	}
 	if (
+		event.actionId === PROJECTED_TERMINAL_ACTION_IDS.copyLink ||
 		event.actionId === PROJECTED_TERMINAL_ACTION_IDS.copySelection ||
 		event.actionId === PROJECTED_TERMINAL_ACTION_IDS.findOpen ||
 		event.actionId === PROJECTED_TERMINAL_ACTION_IDS.findNext ||

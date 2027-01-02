@@ -4,6 +4,7 @@ export const zhTWProjectedTerminalMessages = {
 	'terminal.projected.action.category': '終端機',
 	'terminal.projected.action.clear': '清除終端機',
 	'terminal.projected.action.copy': '複製',
+	'terminal.projected.action.copyLink': '複製連結或路徑',
 	'terminal.projected.action.findNext': '尋找下一個相符項目',
 	'terminal.projected.action.findOpen': '在終端機中尋找',
 	'terminal.projected.action.findPrevious': '尋找上一個相符項目',

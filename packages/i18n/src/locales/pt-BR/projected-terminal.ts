@@ -4,6 +4,7 @@ export const ptBRProjectedTerminalMessages = {
 	'terminal.projected.action.category': 'Terminal',
 	'terminal.projected.action.clear': 'Limpar terminal',
 	'terminal.projected.action.copy': 'Copiar',
+	'terminal.projected.action.copyLink': 'Copiar link ou caminho',
 	'terminal.projected.action.findNext': 'Localizar próxima correspondência',
 	'terminal.projected.action.findOpen': 'Localizar no terminal',
 	'terminal.projected.action.findPrevious': 'Localizar correspondência anterior',

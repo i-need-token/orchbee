@@ -84,6 +84,14 @@ export type ProjectedTerminalFileOpener = (
 ) => Promise<ProjectedTerminalSideEffectResult>;
 
 /**
+ * Copies what a link names, as the link's bar does, and tells the person itself where it could not;
+ * settles whether it did.
+ */
+export type ProjectedTerminalLinkCopier = (
+	target: Extract<ProjectedTerminalLinkActionInput['target'], { readonly kind: 'file' | 'url' }>,
+) => Promise<boolean>;
+
+/**
  * Pastes a text only while the terminal's program has bracketed paste on, as its Host decides when
  * the text arrives; settles false when nothing was typed.
  */
@@ -114,6 +122,8 @@ export interface RegisterProjectedTerminalActionsOptions {
 	readonly clipboardActionCoordinator?: ProjectedTerminalClipboardActionCoordinator;
 	/** Lets a disabled action name the surface state that stops it. */
 	readonly conditions?: ProjectedTerminalActionConditions;
+	/** Copies what a link names; without it nothing offers to. */
+	readonly copyLink?: ProjectedTerminalLinkCopier;
 	readonly findController: TerminalFindController;
 	/** Opens a link's file target; without it the target goes to the attachment's broker. */
 	readonly openFile?: ProjectedTerminalFileOpener;
@@ -138,6 +148,7 @@ function isWebAddress(url: string): boolean {
 export function registerProjectedTerminalActions({
 	clipboardActionCoordinator = createProjectedTerminalClipboardActionCoordinator(),
 	conditions = UNKNOWN_PROJECTED_TERMINAL_ACTION_CONDITIONS,
+	copyLink,
 	findController,
 	openFile,
 	pasteBracketed,
@@ -627,6 +638,37 @@ export function registerProjectedTerminalActions({
 				title: projectedTerminalMessages.openLinkAction,
 			}),
 		),
+		...(copyLink === undefined
+			? []
+			: [
+					typedRuntime.register(
+						scope,
+						defineAction({
+							category,
+							execution: {
+								concurrency: 'replace-latest',
+								concurrencyKey: () => 'terminal-link-copy',
+								mode: 'foreground',
+							},
+							getAvailability: (_context, { target }) =>
+								target.kind === 'unknown' ? { kind: 'disabled' } : clipboardWriteAvailability(),
+							handler: {
+								// What the person chose is copied as it was, also once output has moved it away.
+								execute: async (context, { target }) => {
+									if (context.signal.aborted) return { kind: 'cancelled' };
+									if (target.kind === 'unknown' || !(await copyLink(target))) {
+										return { failure: { code: 'link-copy-failed' }, kind: 'failed' };
+									}
+									context.markCommitted();
+									return { kind: 'completed' };
+								},
+							},
+							id: PROJECTED_TERMINAL_ACTION_IDS.copyLink,
+							input: projectedTerminalLinkActionInput,
+							title: projectedTerminalMessages.copyLinkAction,
+						}),
+					),
+				]),
 	];
 }
 

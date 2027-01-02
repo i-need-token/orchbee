@@ -41,6 +41,7 @@ export const projectedTerminalMessages = defineMessages({
 	quotaResumeWaiting: message('terminal.projected.quotaResume.waiting'),
 	runtimeFailure: message('terminal.projected.runtimeFailure'),
 	copyAction: message('terminal.projected.action.copy'),
+	copyLinkAction: message('terminal.projected.action.copyLink'),
 	copyFailed: message('terminal.projected.copy.failed'),
 	clearAction: message('terminal.projected.action.clear'),
 	clipboardWriteFailed: message('terminal.projected.clipboard.writeFailed'),

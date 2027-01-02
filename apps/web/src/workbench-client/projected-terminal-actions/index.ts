@@ -13,6 +13,7 @@ export {
 } from './registerProjectedTerminalQuotaResumeActions';
 export type {
 	ProjectedTerminalFileOpener,
+	ProjectedTerminalLinkCopier,
 	ProjectedTerminalWebLinks,
 } from './registerProjectedTerminalActions';
 export { installProjectedTerminalShortcuts } from './installProjectedTerminalShortcuts';

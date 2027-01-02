@@ -702,7 +702,10 @@ test('terminal-parity/IN-11-context', async () => {
 		await expect(root).not.toHaveAttribute('data-witness-failure', /.+/u);
 		await expect(root).toHaveAttribute('data-witness-application-mouse-owned', 'true');
 		await expect(root).toHaveAttribute('data-witness-pinned-context', 'true');
-		await expect(root).toHaveAttribute('data-witness-action-inputs', 'terminal.link.open');
+		await expect(root).toHaveAttribute(
+			'data-witness-action-inputs',
+			'terminal.link.copy,terminal.link.open',
+		);
 		await expect(root).toHaveAttribute('data-witness-external-open-count', '0');
 		await expect(root).toHaveAttribute(
 			'data-witness-typed-results',

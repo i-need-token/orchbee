@@ -1,5 +1,6 @@
 import type {
 	ActionDisposable,
+	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
 	PreparedActionInvocation,
@@ -13,7 +14,10 @@ import {
 	TERMINAL_ACTION_IDS,
 	terminalActionScopeId,
 } from '../../../../../../../../../actions/terminal-action-contracts';
-import type { WorkbenchActionMenuCommand } from '../../../../../../../../../types/workbench-action-menu';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuEntry,
+} from '../../../../../../../../../types/workbench-action-menu';
 import type {
 	WorkbenchTerminalActionContextCapture,
 	WorkbenchTerminalActionContextProvider,
@@ -37,8 +41,8 @@ interface WorkbenchTerminalActions {
 		provider: WorkbenchTerminalActionContextProvider,
 	) => ActionDisposable;
 	readonly captureContext: (event: React.MouseEvent<HTMLElement>) => boolean;
-	/** Empty while the context menu is closed. */
-	readonly entries: readonly WorkbenchActionMenuCommand[];
+	/** What can be done with a link under the pointer, then with the terminal; empty while closed. */
+	readonly entries: readonly WorkbenchActionMenuEntry[];
 	/** The context menu's open and close-complete events; entries are discovered only between them. */
 	readonly onMenuOpenChange: (open: boolean) => void;
 	readonly onMenuOpenChangeComplete: (open: boolean) => void;
@@ -49,8 +53,9 @@ interface WorkbenchTerminalActions {
 	readonly takeControl: WorkbenchActionMenuCommand | undefined;
 }
 
+const linkActionOrder = [TERMINAL_ACTION_IDS.openLink, TERMINAL_ACTION_IDS.copyLink] as const;
+
 const terminalActionOrder = [
-	TERMINAL_ACTION_IDS.openLink,
 	TERMINAL_ACTION_IDS.copySelection,
 	TERMINAL_ACTION_IDS.paste,
 	TERMINAL_ACTION_IDS.selectAll,
@@ -72,7 +77,6 @@ const terminalActionIcons: Readonly<Record<TerminalMenuActionId, ProductIconName
 	[TERMINAL_ACTION_IDS.takeControl]: 'terminal',
 	[TERMINAL_ACTION_IDS.copySelection]: 'copy',
 	[TERMINAL_ACTION_IDS.findOpen]: 'search',
-	[TERMINAL_ACTION_IDS.openLink]: 'link',
 	[TERMINAL_ACTION_IDS.paste]: 'clipboard',
 	[TERMINAL_ACTION_IDS.selectAll]: 'select-all',
 };
@@ -173,21 +177,40 @@ export function useWorkbenchTerminalActions({
 				.filter((result) => result.kind === 'ready')
 				.map((result) => [result.descriptor.id, result] as const),
 		);
+		const links = linkActionOrder.flatMap((actionId) => {
+			const look = capture?.actionLooks?.[actionId];
+			return look === undefined ? [] : (commandFor(actionId, look) ?? []);
+		});
 		return {
-			entries: terminalActionOrder.flatMap((actionId) => commandFor(actionId) ?? []),
-			takeControl: commandFor(TERMINAL_ACTION_IDS.takeControl),
+			entries: [
+				...links,
+				...(links.length === 0
+					? []
+					: [{ id: 'terminal-link-actions', kind: 'separator' } as const]),
+				...terminalActionOrder.flatMap((actionId) => terminalCommandFor(actionId) ?? []),
+			],
+			takeControl: terminalCommandFor(TERMINAL_ACTION_IDS.takeControl),
 		};
 
-		function commandFor(actionId: TerminalMenuActionId): WorkbenchActionMenuCommand | undefined {
+		function terminalCommandFor(
+			actionId: TerminalMenuActionId,
+		): WorkbenchActionMenuCommand | undefined {
+			return commandFor(actionId, { icon: terminalActionIcons[actionId] });
+		}
+
+		function commandFor(
+			actionId: string,
+			look: { readonly icon: ProductIconName; readonly title?: ActionMessageDescriptor },
+		): WorkbenchActionMenuCommand | undefined {
 			const result = readyById.get(actionId);
 			if (result === undefined) return undefined;
 			const shortcut = shortcutLabelForAction(actionId);
 			return {
 				disabled: result.availability.kind !== 'enabled',
-				icon: terminalActionIcons[actionId],
+				icon: look.icon,
 				id: `terminal-action:${actionId}`,
 				kind: 'command',
-				label: formatWorkbenchActionMessage(intl, result.descriptor.title),
+				label: formatWorkbenchActionMessage(intl, look.title ?? result.descriptor.title),
 				onSelect: () => executePrepared(result.invocation),
 				...(shortcut === undefined ? {} : { shortcut }),
 			};

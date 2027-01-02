@@ -4,8 +4,9 @@ import type {
 	ProjectedTerminalLinkAction,
 } from '@orchbee/terminal';
 
-import { linkedAddress, pathToCopy, showLinkBar, type LinkBarKind } from '../../link-bar';
+import { showLinkBar, type LinkBarKind } from '../../link-bar';
 import type { ProjectedTerminalWebLinks } from '../projected-terminal-actions';
+import { terminalLinkText } from './terminalLinkText';
 
 /** What the bar of a terminal's link has the window do. */
 interface ProjectedTerminalLinkEffects {
@@ -33,36 +34,22 @@ export function showProjectedTerminalLinkAction(
 	intl: IntlShape,
 	{ copy, web, wholePath }: ProjectedTerminalLinkEffects,
 ): void {
-	const bar = {
+	const { kind, read } = terminalLinkText(target, wholePath);
+	showLinkBar({
 		anchor,
+		copy: async () => copy(await read(), kind),
 		dismiss,
 		giveKeysBack: null,
 		intl,
+		kind,
 		link: null,
 		modifier: macOS ? '⌘' : 'Ctrl',
 		open,
+		otherWay:
+			web !== undefined && target.kind === 'url' && /^https?:/iu.test(target.url)
+				? { ...web.otherWay(target.url), open: web.openOtherWay }
+				: null,
 		root,
 		signal,
-	} as const;
-	if (target.kind === 'file') {
-		const path = pathToCopy(target.path, wholePath?.(target) ?? Promise.resolve(null));
-		showLinkBar({
-			...bar,
-			copy: async () => copy(await path(), 'file'),
-			kind: 'file',
-			otherWay: null,
-		});
-		return;
-	}
-	const { url } = target;
-	const { kind, text } = linkedAddress(url);
-	showLinkBar({
-		...bar,
-		copy: () => copy(text, kind),
-		kind,
-		otherWay:
-			web !== undefined && /^https?:/iu.test(url)
-				? { ...web.otherWay(url), open: web.openOtherWay }
-				: null,
 	});
 }
