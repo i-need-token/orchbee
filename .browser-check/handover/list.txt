@@ -1,0 +1,27 @@
+# script scenario name arguments
+# `midseq` stands in the middle of a control sequence for good: a Host up to beta.34 keeps such a terminal until its program goes on.
+matrix.py plain a1-plain 38 39 echo,tick,tui,child,midseq
+matrix6.py keeps a2-screens 38 39
+matrix.py restart a3-restart 38 39
+matrix.py plain a4-from-37 37 39 echo,tick,tui,child
+matrix.py plain a5-from-36 36 39 echo,tick,tui,child
+matrix.py chain a6-chain 36-37-38-39 echo,tick,tui 25
+matrix5.py hung a7-keeper-hung 38 39 before
+matrix.py killing a8-old-host-ends 38 39 old:host moved:1
+matrix.py killing a9-new-worker-ends 38 39 new:worker moved:1
+matrix.py sessions b1-three-sessions 38 39
+matrix6.py lost b2-new-host-ends 39 kill
+matrix6.py strikes b3-new-host-ends-often 39 6 tick=0.01,tui,zh,image,scroll=3000
+# Not an update: a start where Qoder stands under its other name.
+starts.py qoder c1-qoder-for-china 39
+# What a person made before the update: Projects, Workspaces, a worktree, Tabs, names, settings. Then the computer restarts.
+kept.py data d1-data 38 39
+kept.py data d2-data-from-36 36 39
+# Lines typed into every terminal while the update moves it.
+lines.py typed l1-typed 38 39 16 3.2 4
+lines.py typed l2-typed 38 39 16 2.6 4
+lines.py typed l3-typed 37 39 16 3.2 4
+# The same typed letter by letter over a connection that lasts, as a window has.
+lines.py keys k1-keys 38 39 8 2.0 3.6
+lines.py keys k2-keys 38 39 8 2.0 2.8
+lines.py keys k3-keys 37 39 8 2.0 3.2
