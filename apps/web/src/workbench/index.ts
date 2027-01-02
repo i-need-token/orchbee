@@ -144,6 +144,7 @@ export type {
 	WorkbenchAuthorityPanelTerminalCreation,
 	WorkbenchAuthorityChildTerminalCreation,
 	WorkbenchAuthorityPanelTerminalReceipt,
+	WorkbenchAuthorityProjectReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchFileContentOpened,
 	WorkbenchAreaChange,

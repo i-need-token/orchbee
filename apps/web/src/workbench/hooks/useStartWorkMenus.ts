@@ -2,15 +2,12 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 
 import type { ProjectWorkspaceState, WorkbenchProject } from '../../project-workspace';
 import type { WorkbenchWorktreeCommands } from '../components/workbench-sidebar/types/workbench-sidebar-types';
-import type {
-	WorkbenchActionMenuCommand,
-	WorkbenchActionMenuEntry,
-} from '../types/workbench-action-menu';
+import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { WorkbenchMachineMarks } from '../types/workbench-other-machines';
 import type { StartWorkCommands } from '../types/workbench-start-work';
-import { firstWorkspaceRows, openFolderRow } from '../utils/first-workspace-rows';
 import { newWorkspaceSource, projectWorkSource } from '../utils/new-workspace-source';
 import { projectFolderRows } from '../utils/projectFolderRows';
+import { newProjectRow, newWorkspaceRow, openFolderRow } from '../utils/start-work-rows';
 import { useWorkspaceWorktrees, type WorkspaceOwnWorktrees } from './useWorkspaceWorktrees';
 
 interface UseStartWorkMenusOptions {
@@ -24,6 +21,8 @@ interface UseStartWorkMenusOptions {
 }
 
 export interface StartWorkMenus {
+	/** Makes a Workspace in a Project at once. */
+	readonly createIn: (projectId: string) => void;
 	/** Whether Git is known where a Workspace stands, without which it has no changes and no graph. */
 	readonly inGit: (workspaceId: string) => boolean;
 	/** What the `+` offers, and the list's own menu first: work from where the person is. */
@@ -49,10 +48,10 @@ export interface StartWorkMenus {
 type StartWorkPlace = { readonly projectId: string } | { readonly workspaceId: string } | null;
 
 /**
- * The rows that start work: a new branch with its own files, one that exists, another Workspace in
- * the same folder, and another folder. They stand in this order under the same names in every menu,
- * and each says what it does, so nobody has to know first what a worktree is. What they make lands in
- * the Project they start from.
+ * The rows that start work: a new Workspace at once, where the person is, and, where Git is, one on a
+ * new branch or on one that exists; then one in another folder. They stand in this order under the
+ * same names in every menu, and what they make lands in the Project they start from. The `+` also
+ * makes a Project, and while nothing is open yet it offers these two things alone.
  */
 export function useStartWorkMenus({
 	locations,
@@ -69,33 +68,36 @@ export function useStartWorkMenus({
 		workspaces: projectWorkspaceState.workspaces,
 	});
 	const keySource = newWorkspaceSource(projectWorkspaceState);
-	const sameFolderLabel = intl.formatMessage(workbenchMessages.workspaceCreateInSameFolder);
-	const sameFolder = (workspaceId: string): WorkbenchActionMenuCommand => ({
-		icon: 'add',
-		id: 'same-folder',
-		kind: 'command',
-		label: sameFolderLabel,
-		onSelect: () => createWorkspace({ besideWorkspaceId: workspaceId }),
-		// The key does the same where it starts from that Workspace too.
-		shortcut: keySource.workspaceId === workspaceId ? newWorkspaceShortcutLabel : undefined,
-		whole: true,
-	});
+	const beside = (workspaceId: string) =>
+		newWorkspaceRow(
+			intl,
+			() => createWorkspace({ besideWorkspaceId: workspaceId }),
+			// The key does the same where it starts from that Workspace too.
+			keySource.workspaceId === workspaceId ? newWorkspaceShortcutLabel : undefined,
+		);
 	const sourceOf = (of: StartWorkPlace): string | null => {
 		if (of === null) return keySource.workspaceId;
 		return 'workspaceId' in of
 			? of.workspaceId
 			: projectWorkSource(projectWorkspaceState, of.projectId);
 	};
+	const createIn = (projectId: string) => createWorkspace({ inProjectId: projectId });
 	return {
+		createIn,
 		inGit: worktrees.inGit,
 		list: () => {
 			const { workspaceId } = keySource;
+			const made = [
+				newWorkspaceRow(intl, () => createWorkspace(), newWorkspaceShortcutLabel),
+				newProjectRow(intl, startWork.newProject),
+			];
 			return workspaceId === null
-				? firstWorkspaceRows(intl, startWork)
+				? made
 				: [
+						...made,
+						{ id: 'open-separator', kind: 'separator' },
 						...worktrees.branches(workspaceId),
-						sameFolder(workspaceId),
-						openFolderRow(intl, () => startWork.newProject('existing')),
+						openFolderRow(intl, startWork.openFolder),
 					];
 		},
 		own: worktrees.own,
@@ -108,9 +110,8 @@ export function useStartWorkMenus({
 			const folder = openFolderRow(intl, () =>
 				createWorkspace({ projectId: project.id, selectDirectory: true }),
 			);
-			if (source === null) return [folder];
+			if (source === null) return [newWorkspaceRow(intl, () => createIn(project.id)), folder];
 			return [
-				...worktrees.branches(source),
 				// A Project in several folders asks which of them it is.
 				project.folders.length > 1
 					? {
@@ -121,12 +122,12 @@ export function useStartWorkMenus({
 								},
 							],
 							icon: 'add',
-							id: 'same-folder',
+							id: 'new-workspace',
 							kind: 'submenu',
-							label: sameFolderLabel,
-							whole: true,
+							label: intl.formatMessage(workbenchMessages.projectCreateWorkspace),
 						}
-					: sameFolder(source),
+					: beside(source),
+				...worktrees.branches(source),
 				folder,
 			];
 		},
@@ -137,8 +138,8 @@ export function useStartWorkMenus({
 		workspace: (workspaceId) => {
 			const { addRepository } = worktrees.own(workspaceId);
 			return [
+				beside(workspaceId),
 				...(worktrees.inGit(workspaceId) ? worktrees.branches(workspaceId) : []),
-				sameFolder(workspaceId),
 				...(addRepository === null ? [] : [addRepository]),
 			];
 		},

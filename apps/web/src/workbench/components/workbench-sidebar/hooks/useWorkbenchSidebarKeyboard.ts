@@ -54,9 +54,16 @@ function navigationTargets(root: HTMLElement): HTMLElement[] {
 
 function rowKind(target: HTMLElement): SidebarNavigationRowKind | null {
 	const kind = target.dataset['sidebarNav'];
-	return kind === 'agent' || kind === 'heading' || kind === 'sub-agent' || kind === 'workspace'
-		? kind
-		: null;
+	switch (kind) {
+		case 'agent':
+		case 'heading':
+		case 'new-workspace':
+		case 'sub-agent':
+		case 'workspace':
+			return kind;
+		default:
+			return null;
+	}
 }
 
 /**
@@ -239,8 +246,8 @@ export function useWorkbenchSidebarKeyboard({
 				return true;
 			case 'open': {
 				const kind = rowKind(subject);
-				// Agent navigation hands focus to the Agent's terminal itself.
-				if (kind === 'agent' || kind === 'sub-agent') {
+				// An Agent and a new Workspace take the keyboard to their terminal themselves.
+				if (kind === 'agent' || kind === 'new-workspace' || kind === 'sub-agent') {
 					subject.click();
 					return true;
 				}

@@ -36,6 +36,7 @@ import type {
 import type {
 	WorkbenchAreaDestination,
 	WorkbenchAreaReference,
+	WorkbenchAuthorityProjectReceipt,
 	WorkbenchContentDestination,
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
@@ -49,6 +50,7 @@ export const WORKBENCH_ACTION_IDS = {
 	activateWorkspace: 'workbench.workspace.activate',
 	createProject: 'workbench.project.create',
 	newProject: 'workbench.project.new',
+	openFolder: 'workbench.workspace.open-folder',
 	createTerminal: 'workbench.terminal.create',
 	createTerminalInCurrentDirectory: 'workbench.terminal.create-current-directory',
 	decreaseTerminalFontSize: 'workbench.terminal.font-size.decrease',
@@ -300,12 +302,7 @@ export interface WorkbenchProjectInput {
 }
 
 interface WorkbenchProjectCreateInput {
-	readonly path: string;
-}
-
-/** Where a new Project's folder comes from: one that exists, or one created for it. */
-export interface WorkbenchProjectNewInput {
-	readonly folder: 'existing' | 'new';
+	readonly name: string;
 }
 
 /** A Workspace, with the folder whose repository to read in place of those in its reach. */
@@ -346,6 +343,8 @@ type WorkbenchWorkspaceCreateInput =
 	| void
 	/** In the folder where that Workspace stands, on its machine and in its Project. */
 	| { readonly besideWorkspaceId: string }
+	/** In that Project, beside the Workspace its commands start work from. */
+	| { readonly inProjectId: string }
 	| {
 			readonly projectId: string | null;
 			readonly path: string;
@@ -774,9 +773,10 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.activateWorkspace]: ActionSignature<WorkbenchWorkspaceActivationInput>;
 	readonly [WORKBENCH_ACTION_IDS.createProject]: ActionSignature<
 		WorkbenchProjectCreateInput,
-		WorkbenchProjectCreationReceipt
+		WorkbenchAuthorityProjectReceipt
 	>;
-	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<WorkbenchProjectNewInput>;
+	readonly [WORKBENCH_ACTION_IDS.newProject]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.openFolder]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.createChildTerminal]: ActionSignature<WorkbenchChildTerminalCreateInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFloatingArea]: ActionSignature<WorkbenchFloatingAreaInput>;
 	readonly [WORKBENCH_ACTION_IDS.floatPanel]: ActionSignature<WorkbenchPanelTargetInput>;
@@ -2059,17 +2059,11 @@ export const workbenchWorkspaceActivationInput: ActionInputValidation<WorkbenchW
 export const workbenchProjectCreateInput: ActionInputValidation<WorkbenchProjectCreateInput> = {
 	name: 'WorkbenchProjectCreateInput',
 	parse: (input) =>
-		isRecord(input) && typeof input['path'] === 'string' && input['path'].trim().length > 0
-			? { success: true, data: { path: input['path'].trim() } }
+		isRecord(input) &&
+		typeof input['name'] === 'string' &&
+		WorkbenchLabelSchema.safeParse(input['name']).success
+			? { success: true, data: { name: input['name'] } }
 			: { success: false, code: 'expected-workbench-project-create-input' },
-};
-
-export const workbenchProjectNewInput: ActionInputValidation<WorkbenchProjectNewInput> = {
-	name: 'WorkbenchProjectNewInput',
-	parse: (input) =>
-		isRecord(input) && (input['folder'] === 'existing' || input['folder'] === 'new')
-			? { success: true, data: { folder: input['folder'] } }
-			: { success: false, code: 'expected-workbench-project-new-input' },
 };
 
 export const workbenchProjectRenameInput: ActionInputValidation<WorkbenchProjectRenameInput> = {
@@ -2267,6 +2261,7 @@ const workspaceCreateSchema = z.union([
 		directoryId: z.string().min(1),
 	}),
 	z.strictObject({ besideWorkspaceId: z.string().min(1) }),
+	z.strictObject({ inProjectId: z.string().min(1) }),
 ]);
 export const workbenchWorkspaceCreateInput: ActionInputValidation<WorkbenchWorkspaceCreateInput> = {
 	name: 'WorkbenchWorkspaceCreateInput',

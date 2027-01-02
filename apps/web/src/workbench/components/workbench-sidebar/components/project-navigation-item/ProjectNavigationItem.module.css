@@ -180,6 +180,50 @@
 	list-style: none;
 }
 
+/* New Workspace, where a Project has none, stands where the first would: its icon in the lead icons'
+   column and its text where the names start. */
+.newWorkspace {
+	display: flex;
+	min-width: 0;
+	height: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-2));
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	margin: 0;
+	padding: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+	cursor: default;
+}
+
+.newWorkspace:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.newWorkspace:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.newWorkspace:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+.newWorkspaceName {
+	min-width: 0;
+	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.chevronIcon {
 		transition: none;
@@ -191,7 +235,7 @@
 	visibility: visible;
 }
 
-/* Touch sizes (D18): a heading is a 44 px row. */
-:global([data-workbench-touch]) .heading {
+/* Touch sizes (D18): a heading and New Workspace are 44 px rows. */
+:global([data-workbench-touch]) :is(.heading, .newWorkspace) {
 	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }

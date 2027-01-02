@@ -69,6 +69,8 @@ export const enUSWorkbenchMessages = {
 		'{count, plural, =0 {Close Workspaces?} =1 {Close Workspace?} other {Close # Workspaces?}}',
 	'workbench.sidebar.items.newWorkspace': 'New workspace',
 
+	'workbench.projects.new.name': 'Name',
+	'workbench.projects.new.title': 'New Project',
 	'workbench.projects.newFolder.title': 'New Project',
 	'workbench.projects.newFolder.description':
 		'Makes a folder in the one you chose, and a terminal opens in it.',
@@ -104,6 +106,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.increase': 'Increase Terminal Font Size',
 	'workbench.terminal.actions.fontSize.reset': 'Reset Terminal Font Size',
 	'workbench.rail.label': 'Projects',
+	'workbench.rail.new': 'New',
 	'workbench.rail.allWorkspaces': 'All Workspaces',
 	'workbench.rail.recents': 'Workspaces outside Projects',
 	'workbench.rail.scopeState': '{scope}, {state}',
@@ -221,6 +224,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.split.limit':
 		"Couldn't split here: too many splits already. Choose another place or a new Tab.",
 	'workbench.terminal.paths.notInserted': "Couldn't insert the paths into the terminal.",
+	'workbench.projects.create.notApplied': "Couldn't create the Project.",
 	'workbench.projects.rename.notApplied': "Couldn't rename the Project.",
 	'workbench.workspaces.rename.notApplied': "Couldn't rename the Workspace.",
 	'workbench.workspaces.create.notApplied': "Couldn't create the Workspace.",
@@ -574,7 +578,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.accessibility.unsaved': 'unsaved changes',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {added to} other {removed from}} {groupKind, select, named {group {groupTitle}} other {unnamed group}}, {contents}',
-	'workbench.branches.new': 'New Branch with Its Own Files (Worktree)…',
+	'workbench.branches.new': 'New Branch (Worktree)…',
 	'workbench.branches.open': 'Open Existing Branch',
 	'workbench.branches.onDisk': 'Already on Disk',
 	'workbench.branches.others': 'Other Branches',
@@ -584,12 +588,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.branches.more': 'More branches: type to find them',
 	'workbench.branches.reading': 'Reading branches…',
 	'workbench.branches.none': 'No other branches',
-	'workbench.workspaces.actions.createInSameFolder': 'Another Workspace in the Same Folder',
-	'workbench.workspaces.first.title': 'Where do you want to start?',
-	'workbench.workspaces.first.openFolder': 'Choose a folder, and a terminal opens in it',
-	'workbench.workspaces.first.newProject':
-		'Choose where to make a folder, and a terminal opens in it',
-	'workbench.workspaces.first.newTerminal': 'Opens right away, with no folder to choose',
 	'workbench.workspaces.actions.openFolder': 'Open Folder…',
 	'workbench.workspaces.actions.addRepository': 'Add a Repository…',
 	'workbench.worktrees.form.title': 'New Branch in {place}',

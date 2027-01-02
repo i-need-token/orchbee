@@ -175,6 +175,11 @@ export function ProjectNavigationItem({
 	const shownWorkspaces = expanded
 		? workspaces
 		: workspaces.filter((workspace) => workspace.id === heldWorkspaceId);
+	const empty =
+		project !== null &&
+		group.progress === undefined &&
+		workspaces.length === 0 &&
+		creations.length === 0;
 	const refreshStartWork = (open: boolean) => {
 		if (open && project !== null) startWork.refresh({ projectId: project.id });
 	};
@@ -344,6 +349,19 @@ export function ProjectNavigationItem({
 					/>
 				</ContextMenu>
 			)}
+			{expanded && empty ? (
+				<button
+					className={styles['newWorkspace']}
+					data-sidebar-nav='new-workspace'
+					data-slot='workbench-sidebar-new-workspace'
+					tabIndex={-1}
+					type='button'
+					onClick={() => startWork.createIn(project.id)}
+				>
+					<ProductIcon name='add' />
+					<span className={styles['newWorkspaceName']}>{messages.createWorkspace}</span>
+				</button>
+			) : null}
 			{(shownWorkspaces.length > 0 || creations.length > 0) && (
 				<ul className={styles['workspaceList']}>
 					{shownWorkspaces.map((workspace) => {

@@ -556,13 +556,8 @@ export function workbenchCreationFailureNotice(
 	result: ActionResult<unknown>,
 ): WorkbenchAuthorityNotice | null {
 	const refusal = readWorkbenchDirectoryRefusal(result);
-	if (
-		refusal === null ||
-		(creation.type !== 'project-created' && creation.type !== 'workspace-created-at-path')
-	) {
-		return creation.type === 'project-created'
-			? workbenchFailureNotice(result)
-			: workbenchNamedFailureNotice(result, workbenchMessages.workspaceCreateNotApplied);
+	if (refusal === null || creation.type !== 'workspace-created-at-path') {
+		return workbenchNamedFailureNotice(result, workbenchMessages.workspaceCreateNotApplied);
 	}
 	return {
 		descriptor: DIRECTORY_REFUSAL_NOTICES[refusal],

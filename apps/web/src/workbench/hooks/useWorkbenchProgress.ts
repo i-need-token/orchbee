@@ -27,7 +27,6 @@ type Target =
 	| {
 			readonly kind: 'create';
 			readonly projectId: string | null;
-			readonly projectName?: string;
 			readonly path?: string;
 	  }
 	| {
@@ -82,17 +81,6 @@ function activity(request: Request, before: ProjectWorkspaceState): Activity | n
 		};
 	}
 	switch (request.type) {
-		case 'project-created':
-			return {
-				target: {
-					kind: 'create',
-					projectId: null,
-					projectName: request.projectName,
-					path: request.path,
-				},
-				name: deriveProjectNameFromPath(request.path),
-				label: messages.workspaceCreating,
-			};
 		case 'workspace-created':
 		case 'workspace-created-at-path':
 		case 'workspace-created-beside': {

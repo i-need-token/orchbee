@@ -533,6 +533,12 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 		close: (context, closure) =>
 			Promise.resolve(context.signal.aborted ? CANCELLED : closeNow(context, closure)),
 		create: () => Promise.resolve(UNSUPPORTED),
+		createProject: (context, name) => {
+			if (context.signal.aborted) return Promise.resolve(CANCELLED);
+			const { projectId } = session.addProject(name);
+			committed(context);
+			return Promise.resolve({ kind: 'completed', value: { projectId } });
+		},
 		createChildTerminal: (context, creation) => {
 			if (context.signal.aborted) return Promise.resolve(CANCELLED);
 			const label = startLabel(creation.agentStart);

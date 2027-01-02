@@ -10,7 +10,6 @@ import {
 import type { ReactNode } from 'react';
 
 import { CreateProjectDialog } from './components/create-project-dialog/CreateProjectDialog';
-import { CreateProjectFolderDialog } from './components/create-project-folder-dialog/CreateProjectFolderDialog';
 import type { WorkbenchProjectCreationView } from './hooks/useWorkbenchProjectCreation';
 import type { WorkbenchProjectCreationMessages } from './types/workbench-project-creation-messages';
 import styles from './WorkbenchProjectCreation.module.css';
@@ -20,10 +19,10 @@ interface WorkbenchProjectCreationProps {
 	readonly view: WorkbenchProjectCreationView;
 }
 
-/** The dialogs of a Project started from Search: a folder path, a new folder, or why it failed. */
+/** The dialogs of Open Folder: the folder's path where the host has no picker, or why it failed. */
 export function WorkbenchProjectCreation({
 	messages,
-	view: { dismissFailure, failure, newFolder, pathForm },
+	view: { dismissFailure, failure, pathForm },
 }: WorkbenchProjectCreationProps): ReactNode {
 	return (
 		<>
@@ -41,16 +40,6 @@ export function WorkbenchProjectCreation({
 					title={pathForm.title}
 				/>
 			)}
-			{'parent' in newFolder.state ? (
-				<CreateProjectFolderDialog
-					messages={messages}
-					onClose={newFolder.close}
-					onNameChange={newFolder.setName}
-					onRecover={newFolder.recover}
-					onSubmit={newFolder.submit}
-					state={newFolder.state}
-				/>
-			) : null}
 			{failure === null ? null : (
 				<AlertDialog
 					onOpenChange={(open) => {

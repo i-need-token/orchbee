@@ -9,11 +9,7 @@ import {
 } from '@orchbee/actions';
 import { workbenchMessages } from '@orchbee/i18n';
 
-import {
-	deriveProjectNameFromPath,
-	sameSidebarScope,
-	type ProjectWorkspaceEvent,
-} from '../../project-workspace';
+import { sameSidebarScope, type ProjectWorkspaceEvent } from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { matchesWorkbenchProjectCreation } from '../model/matchesWorkbenchProjectCreation';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
@@ -27,7 +23,11 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchProjectCreationReceipt } from '../types/workbench-project-folder-acquisition';
-import { newWorkspaceSource } from '../utils/new-workspace-source';
+import {
+	newWorkspaceSource,
+	projectWorkSource,
+	type NewWorkspaceSource,
+} from '../utils/new-workspace-source';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import { closeReturningToTerminal } from './closeReturningToTerminal';
 import {
@@ -119,6 +119,19 @@ export function registerWorkbenchProjectWorkspaceActions({
 		projectWorkspaceRuntime
 			.getSnapshot()
 			.workspaces.find((workspace) => workspace.id === input.workspaceId);
+	/** Where a Workspace made at once starts: beside the one named, in the Project named, or by the key's rule. */
+	const sourceOfNewWorkspace = (
+		input: { readonly besideWorkspaceId: string } | { readonly inProjectId: string } | void,
+	): NewWorkspaceSource => {
+		const state = projectWorkspaceRuntime.getSnapshot();
+		if (input === undefined) return newWorkspaceSource(state);
+		return 'inProjectId' in input
+			? { projectId: input.inProjectId, workspaceId: projectWorkSource(state, input.inProjectId) }
+			: {
+					projectId: workspaceFor({ workspaceId: input.besideWorkspaceId })?.projectId ?? null,
+					workspaceId: input.besideWorkspaceId,
+				};
+	};
 	const projectExecution = {
 		concurrency: 'serialize' as const,
 		concurrencyKey: (input: WorkbenchProjectInput) => input.projectId,
@@ -210,12 +223,21 @@ export function registerWorkbenchProjectWorkspaceActions({
 				},
 				getAvailability: () => ({ kind: 'enabled' }),
 				handler: {
-					execute: (context, input) =>
-						createAndEnter(context, {
-							path: input.path,
-							projectName: deriveProjectNameFromPath(input.path),
-							type: 'project-created',
-						}),
+					execute: async (context, { name }) => {
+						const created = await authority.createProject(context, name);
+						if (created.kind !== 'completed' || created.value === undefined) return created;
+						// The list shows what a person made: one of a single Project turns to the new one, and
+						// so does one without any Workspace, whose first then lands in the new Project.
+						const { projectId } = created.value;
+						const { sidebarScope, workspaces } = projectWorkspaceRuntime.getSnapshot();
+						if (sidebarScope.kind !== 'all' || workspaces.length === 0) {
+							transitionWithCommit(context, projectWorkspaceRuntime, {
+								scope: { kind: 'project', projectId },
+								type: 'scope-chosen',
+							});
+						}
+						return created;
+					},
 				},
 				id: WORKBENCH_ACTION_IDS.createProject,
 				input: workbenchProjectCreateInput,
@@ -445,6 +467,11 @@ export function registerWorkbenchProjectWorkspaceActions({
 							? WORKSPACE_MISSING
 							: { kind: 'enabled' };
 					}
+					if ('inProjectId' in input) {
+						return projectFor(input.inProjectId) === undefined
+							? PROJECT_MISSING
+							: { kind: 'enabled' };
+					}
 					if (!('directoryId' in input)) {
 						return input.projectId !== null && projectFor(input.projectId) === undefined
 							? PROJECT_MISSING
@@ -475,16 +502,8 @@ export function registerWorkbenchProjectWorkspaceActions({
 								directoryId: input.directoryId,
 							};
 						} else {
-							const source =
-								input === undefined
-									? newWorkspaceSource(projectWorkspaceRuntime.getSnapshot())
-									: {
-											projectId:
-												workspaceFor({ workspaceId: input.besideWorkspaceId })?.projectId ?? null,
-											workspaceId: input.besideWorkspaceId,
-										};
 							creation = {
-								...source,
+								...sourceOfNewWorkspace(input),
 								focusedPanel: resolveFocusedPanel(projectWorkspaceRuntime),
 								type: 'workspace-created-beside',
 							};

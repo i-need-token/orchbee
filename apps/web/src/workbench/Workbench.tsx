@@ -89,6 +89,7 @@ import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchM
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
 import { WorkbenchWindowStartPlace } from './components/workbench-window-start-place/WorkbenchWindowStartPlace';
 import { NameDialog } from './components/name-dialog/NameDialog';
+import { NewProjectDialog } from './components/new-project-dialog/NewProjectDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
 import { WorkbenchWorktreeRemovalDialog } from './components/workbench-worktree-removal-dialog/WorkbenchWorktreeRemovalDialog';
 import { WorkbenchMachineMoveDialog } from './components/workbench-machine-move-dialog/WorkbenchMachineMoveDialog';
@@ -1522,11 +1523,8 @@ export function Workbench({
 	});
 	const sidebarMenu = useWorkbenchSidebarMenu({
 		afterMenu: view.afterMenu,
-		hasWorkspaces: view.projectWorkspaceState.workspaces.length > 0,
 		limits,
 		machinesSaved: machineMarks !== null,
-		newFolderAvailable: view.startWork.newFolderAvailable,
-		newProject: view.startWork.newProject,
 		rowEnd: sidebarRowEnd,
 		sidebarShortcutLabel: view.sidebarShortcutLabel,
 		sidebarToggleLabel: view.sidebarToggleLabel,
@@ -1561,7 +1559,7 @@ export function Workbench({
 			messages={view.projectNavigationMessages}
 			moreMenu={moreMenu}
 			navigationIcons={view.authority.navigationIcons}
-			newWorkspaceLabel={view.newWorkspaceLabel}
+			newLabel={view.newLabel}
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
 			onSearch={view.search}
@@ -2802,6 +2800,9 @@ export function Workbench({
 				messages={view.projectCreationMessages}
 				view={view.projectCreation}
 			/>
+			{view.newProjectDialog.open ? (
+				<NewProjectDialog onClose={view.newProjectDialog.close} onCreate={view.createProject} />
+			) : null}
 		</div>
 	);
 	return (

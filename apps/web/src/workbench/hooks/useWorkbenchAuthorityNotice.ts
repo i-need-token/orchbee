@@ -590,6 +590,12 @@ export function useWorkbenchAuthorityNotice(
 				);
 				return result;
 			},
+			createProject: async (context, name) => {
+				setNotice(null);
+				const result = await authority.createProject(context, name);
+				setNotice(workbenchNamedFailureNotice(result, workbenchMessages.projectCreateNotApplied));
+				return result;
+			},
 			createChildTerminal: async (context, creation) => {
 				setNotice(null);
 				const result = await track(

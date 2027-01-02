@@ -288,6 +288,16 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.newWorkspace'],
 	},
 
+	projectNewName: {
+		description: 'Stands in the empty field of the dialog that makes a Project.',
+		id: 'workbench.projects.new.name',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.new.name'],
+	},
+	projectNewTitle: {
+		description: 'Title of the dialog that makes a Project; it also names its only field.',
+		id: 'workbench.projects.new.title',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.new.title'],
+	},
 	projectNewFolderTitle: {
 		description: 'Title of the native-parent and single-child-name creation dialog.',
 		id: 'workbench.projects.newFolder.title',
@@ -823,7 +833,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.projects.actions.new',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.new'],
 		description:
-			'Search Action that starts a new Project from a Folder that is selected or created for it.',
+			'Command that asks for the name of a new Project, which starts without Workspaces.',
 	},
 	projectCreateDescription: {
 		id: 'workbench.projects.create.description',
@@ -2017,6 +2027,11 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Notice after files and folders dropped on a terminal could not be typed into it as their paths.',
 	},
+	projectCreateNotApplied: {
+		id: 'workbench.projects.create.notApplied',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.create.notApplied'],
+		description: 'Notice after creating a Project was refused or failed.',
+	},
 	projectRenameNotApplied: {
 		id: 'workbench.projects.rename.notApplied',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.rename.notApplied'],
@@ -2123,6 +2138,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.rail.label'],
 		description:
 			"Accessible label of the narrow bar at the window's start, whose tiles choose which Project the sidebar lists.",
+	},
+	railNew: {
+		id: 'workbench.rail.new',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.new'],
+		description:
+			'Name and tooltip of the plus in the rail, whose menu makes a Workspace or a Project.',
 	},
 	railAllWorkspaces: {
 		id: 'workbench.rail.allWorkspaces',
@@ -2233,31 +2254,6 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.branches.none',
 		defaultMessage: enUSWorkbenchMessages['workbench.branches.none'],
 		description: 'Disabled row where the repository has no branch to open.',
-	},
-	workspaceCreateInSameFolder: {
-		id: 'workbench.workspaces.actions.createInSameFolder',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.actions.createInSameFolder'],
-		description: 'Command that makes another Workspace at once in the folder where one stands.',
-	},
-	workspaceFirstTitle: {
-		id: 'workbench.workspaces.first.title',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.title'],
-		description: 'Question above the ways to start in a window without any Workspace.',
-	},
-	workspaceFirstOpenFolder: {
-		id: 'workbench.workspaces.first.openFolder',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.openFolder'],
-		description: 'What a click on Open Folder… leads to, under its name while nothing is open.',
-	},
-	workspaceFirstNewProject: {
-		id: 'workbench.workspaces.first.newProject',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.newProject'],
-		description: 'What a click on New Project… leads to, under its name while nothing is open.',
-	},
-	workspaceFirstNewTerminal: {
-		id: 'workbench.workspaces.first.newTerminal',
-		defaultMessage: enUSWorkbenchMessages['workbench.workspaces.first.newTerminal'],
-		description: 'What a click on New Terminal leads to, under its name while nothing is open.',
 	},
 	workspaceOpenFolder: {
 		id: 'workbench.workspaces.actions.openFolder',

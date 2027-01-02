@@ -1,5 +1,6 @@
 import {
 	defineAction,
+	noActionInput,
 	type ActionExecution,
 	type ActionScope,
 	type TypedActionRuntime,
@@ -11,36 +12,21 @@ import * as React from 'react';
 import type { WorkbenchPlace } from '../../../../project-workspace';
 import {
 	WORKBENCH_ACTION_IDS,
-	workbenchProjectNewInput,
 	type WorkbenchActionCatalog,
-	type WorkbenchProjectNewInput,
 } from '../../../actions/workbench-action-ids';
 import {
 	readWorkbenchDirectoryRefusal,
 	type WorkbenchDirectoryRefusal,
 } from '../../../model/readWorkbenchDirectoryRefusal';
 import type {
-	WorkbenchProjectCreationReceipt,
 	WorkbenchProjectFolderAcquisition,
 	WorkbenchProjectFolderAcquisitionFailureCode,
 } from '../../../types/workbench-project-folder-acquisition';
-import { useNewProjectFolder, type NewProjectFolderView } from './useNewProjectFolder';
 import { useProjectFolderAcquisition } from './useProjectFolderAcquisition';
 
 interface UseWorkbenchProjectCreationOptions {
 	/** Absent where the host offers no folder picker, so a person enters the folder's path. */
 	readonly acquisition: WorkbenchProjectFolderAcquisition | undefined;
-	readonly activateCreatedProject: (
-		receipt: WorkbenchProjectCreationReceipt,
-	) => ActionExecution<void>;
-	/**
-	 * Opens the Project for the New Folder dialog. The dialog shows a failure in its own recovery,
-	 * so the outcome is not reported again.
-	 */
-	readonly createNewFolderProject: (
-		path: string,
-	) => ActionExecution<WorkbenchProjectCreationReceipt>;
-	readonly isCreatedProjectActive: (receipt: WorkbenchProjectCreationReceipt) => boolean;
 	/** The path form now says why its folder was refused, so the status line need not. */
 	readonly onDirectoryRefusalShown: () => void;
 	/**
@@ -51,8 +37,10 @@ interface UseWorkbenchProjectCreationOptions {
 		place: WorkbenchPlace,
 		projectId: string | null,
 	) => ActionExecution<unknown> | null;
+	/** The Project whose list alone shows, where an opened folder would otherwise not be seen. */
+	readonly listedProjectId: () => string | null;
 	readonly scope: ActionScope;
-	/** The Workbench's own, as the Sidebar's menu starts New Project through it. */
+	/** The Workbench's own, as its menus and Search start Open Folder through it. */
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
@@ -82,7 +70,7 @@ interface WorkbenchProjectPathForm {
 	readonly submit: (path: string) => void;
 }
 
-/** Shared Folder acquisition for new Projects and Workspaces in an existing Project. */
+/** The questions for a folder that a Workspace opens in. */
 export interface WorkbenchProjectCreationView {
 	/** `otherMachine` opens the folder field for that machine in place of this computer's picker. */
 	readonly requestWorkspaceDirectory: (
@@ -92,21 +80,20 @@ export interface WorkbenchProjectCreationView {
 	) => void;
 	readonly dismissFailure: () => void;
 	readonly failure: WorkbenchProjectFolderAcquisitionFailureCode | null;
-	readonly newFolder: NewProjectFolderView;
 	/** The folder path form, open where the host has no folder picker. */
 	readonly pathForm: WorkbenchProjectPathForm | null;
 }
 
-/** Where a typed folder opens a new Workspace: in a Project, on another machine where one is named. */
+/** Where a folder opens: in a Project, null for none, and on another machine where one is named. */
 interface WorkspaceTarget {
-	readonly projectId: string;
+	readonly projectId: string | null;
 	readonly otherMachine?: WorkbenchOtherMachineFolder | undefined;
 }
 
 /** A path form submission whose refusal can reopen the form as it was. */
 interface PathFormSubmission {
 	readonly path: string;
-	readonly target: WorkspaceTarget | null;
+	readonly target: WorkspaceTarget;
 	readonly title: string | undefined;
 }
 
@@ -127,17 +114,14 @@ function underHome(path: string, home: string | null): string {
 }
 
 /**
- * Opens a folder a person selects, or starts a Project in one made for it, through the New Project
- * Action that Search offers. The workflow belongs to the window rather than the sidebar, so it runs
- * while the sidebar is hidden. As in the TUI, a folder typed in the path form that the Server
- * refuses reopens the form with the typed text and the reason under it, unless another creation
- * opened meanwhile.
+ * Opens a folder a person selects through the Open Folder Action that Search offers too. The
+ * workflow belongs to the window rather than the sidebar, so it runs while the sidebar is hidden. As
+ * in the TUI, a folder typed in the path form that the Server refuses reopens the form with the typed
+ * text and the reason under it, unless another question opened meanwhile.
  */
 export function useWorkbenchProjectCreation({
 	acquisition,
-	activateCreatedProject,
-	createNewFolderProject,
-	isCreatedProjectActive,
+	listedProjectId,
 	onDirectoryRefusalShown,
 	openFolder,
 	scope,
@@ -150,80 +134,60 @@ export function useWorkbenchProjectCreation({
 		readonly path: string;
 		readonly reason: WorkbenchDirectoryRefusal;
 	} | null>(null);
-	const workspaceTarget = React.useRef<WorkspaceTarget | null>(null);
+	const workspaceTarget = React.useRef<WorkspaceTarget>({ projectId: null });
 	const latestSubmission = React.useRef<PathFormSubmission | null>(null);
 	const openPath = useMemoizedFn((selectedPath: string): ActionExecution<unknown> | null => {
-		const target = workspaceTarget.current;
-		const other = target?.otherMachine;
+		const { otherMachine: other, projectId } = workspaceTarget.current;
 		return openFolder(
 			other === undefined
 				? { path: selectedPath }
 				: { machine: other.machine, path: underHome(selectedPath, other.home) },
-			target?.projectId ?? null,
+			projectId,
 		);
 	});
 	const folderAcquisition = useProjectFolderAcquisition({
 		acquisition,
 		createProject: openPath,
 	});
-	const newFolder = useNewProjectFolder({
-		activateCreatedProject,
-		capability: acquisition?.newFolder,
-		createProject: createNewFolderProject,
-		isCreatedProjectActive,
-		selectExisting: folderAcquisition.requestCreateProject,
-	});
 	const openPathForm = useMemoizedFn((initial?: string) => {
 		setPath(initial ?? '');
 		setRefused(null);
 		setPathFormOpen(true);
 	});
-	const open = useMemoizedFn(({ folder }: WorkbenchProjectNewInput) => {
+	const open = useMemoizedFn(() => {
 		if (pending) return;
-		workspaceTarget.current = null;
+		workspaceTarget.current = { projectId: listedProjectId() };
 		setPathTitle(undefined);
-		if (folder === 'new') {
-			newFolder.open();
-		} else if (acquisition === undefined) {
-			openPathForm();
-		} else {
-			folderAcquisition.requestCreateProject();
-		}
+		if (acquisition === undefined) openPathForm();
+		else folderAcquisition.requestCreateProject();
 	});
-	const pending = folderAcquisition.selecting || newFolder.busy || pathFormOpen;
-	const newFolderAvailable = acquisition?.newFolder !== undefined;
+	const pending = folderAcquisition.selecting || pathFormOpen;
 
 	React.useEffect(() => {
-		const busy = { kind: 'disabled' } as const;
 		const registration = typedRuntime.register(
 			scope,
 			defineAction({
 				category: { id: 'projects', title: workbenchMessages.actionCategoryProjects },
 				execution: {
 					concurrency: 'parallel',
-					concurrencyKey: () => 'project-new',
+					concurrencyKey: () => 'folder-open',
 					mode: 'foreground',
 				},
-				getDiscoveryAvailability: () => (pending ? busy : { kind: 'enabled' }),
-				getAvailability: (_context, input) => {
-					// Only a host that cannot make a folder lacks New Project in a new folder.
-					if (input.folder === 'new' && !newFolderAvailable) return { kind: 'hidden' };
-					return pending ? busy : { kind: 'enabled' };
-				},
+				getAvailability: () => ({ kind: pending ? 'disabled' : 'enabled' }),
 				handler: {
-					execute: (context, input) => {
+					execute: (context) => {
 						context.markCommitted();
-						open(input);
+						open();
 						return { kind: 'completed' };
 					},
 				},
-				id: WORKBENCH_ACTION_IDS.newProject,
-				input: workbenchProjectNewInput,
-				title: workbenchMessages.projectNew,
+				id: WORKBENCH_ACTION_IDS.openFolder,
+				input: noActionInput,
+				title: workbenchMessages.workspaceOpenFolder,
 			}),
 		);
 		return () => registration.dispose();
-	}, [newFolderAvailable, open, pending, scope, typedRuntime]);
+	}, [open, pending, scope, typedRuntime]);
 
 	const closePathForm = useMemoizedFn(() => setPathFormOpen(false));
 	const reopenRefused = useMemoizedFn(
@@ -263,18 +227,12 @@ export function useWorkbenchProjectCreation({
 			else if (acquisition === undefined) openPathForm();
 			else folderAcquisition.requestCreateProject();
 		}),
-		dismissFailure: useMemoizedFn(() => {
-			folderAcquisition.dismissFailure();
-			newFolder.close();
-		}),
-		failure:
-			folderAcquisition.failure ??
-			(newFolder.state.kind === 'failed' ? newFolder.state.code : null),
-		newFolder,
+		dismissFailure: folderAcquisition.dismissFailure,
+		failure: folderAcquisition.failure,
 		pathForm: pathFormOpen
 			? {
 					close: closePathForm,
-					help: workspaceTarget.current?.otherMachine?.help,
+					help: workspaceTarget.current.otherMachine?.help,
 					path,
 					refusal: refused !== null && refused.path === path ? refused.reason : null,
 					setPath,

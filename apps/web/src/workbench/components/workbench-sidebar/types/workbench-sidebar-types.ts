@@ -109,6 +109,7 @@ export interface WorkbenchProjectNavigationMessages {
 export type WorkbenchSidebarWorkspaceCreation =
 	| { readonly projectId: string; readonly selectDirectory: true }
 	| { readonly besideWorkspaceId: string }
+	| { readonly inProjectId: string }
 	| {
 			/** Absent for this computer. */
 			readonly machine?: string | undefined;

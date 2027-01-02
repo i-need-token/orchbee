@@ -33,7 +33,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly listOpen: boolean | undefined;
 	/** The menu of the gear at the foot; empty where the host has nothing for it. */
 	readonly moreMenu: readonly WorkbenchActionMenuEntry[];
-	readonly newWorkspaceLabel: string;
+	/** Names the plus, which makes a Workspace or a Project. */
+	readonly newLabel: string;
 	/**
 	 * A press on the mark or a tile: shows the Sidebar's list of what it stands for, or hides the list
 	 * that shows it already.
@@ -111,7 +112,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	messages,
 	moreMenu,
 	navigationIcons,
-	newWorkspaceLabel,
+	newLabel,
 	onScope,
 	onSearch,
 	onShowReleaseNotes,
@@ -205,12 +206,12 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 					<div className={styles['actions']} data-slot='workbench-rail-actions'>
 						<RailDoor
 							icon='add'
-							label={newWorkspaceLabel}
+							label={newLabel}
 							menu={menu.startWorkEntries}
 							menuAlign='start'
 							onMenuOpen={menu.refreshStartWork}
 							onReach={() => menu.prefetch(null)}
-							slot='workbench-rail-new-workspace'
+							slot='workbench-rail-new'
 						/>
 						<RailDoor
 							icon='search'

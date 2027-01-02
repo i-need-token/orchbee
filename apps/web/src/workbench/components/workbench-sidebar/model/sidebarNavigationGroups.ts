@@ -118,19 +118,7 @@ export function sidebarNavigationGroups(
 	for (const item of progress) {
 		const { target } = item;
 		if (target.kind === 'create') {
-			let bucket = destination(target.projectId);
-			if (target.projectName !== undefined) {
-				const project = state.projects.find(
-					(row) =>
-						row.name === target.projectName &&
-						!item.before.projects.some((old) => old.id === row.id),
-				);
-				if (project === undefined) {
-					const key = 'creating-project-' + item.id;
-					bucket = group(key, null, target.projectName);
-					pending.set(key, bucket);
-				} else bucket = projects.get(project.id);
-			}
+			const bucket = destination(target.projectId);
 			if (bucket !== undefined && !published(bucket, item, claimed)) bucket.creations.push(item);
 		}
 		if (target.kind !== 'alongside') continue;

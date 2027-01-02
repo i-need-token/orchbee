@@ -20,7 +20,8 @@ export type NameDialogBlankRule =
 
 interface NameDialogProps {
 	readonly blank: NameDialogBlankRule;
-	readonly finalFocus?: (() => HTMLElement | null) | undefined;
+	/** Takes the keyboard as the dialog closes; null returns it where it was, false leaves it to others. */
+	readonly finalFocus?: (() => HTMLElement | false | null) | undefined;
 	/** The most characters a name may have; a Workbench label's limit unless the name's owner sets less. */
 	readonly limit?: number | undefined;
 	readonly messages: NameDialogMessages;
@@ -28,7 +29,7 @@ interface NameDialogProps {
 	readonly onClose: () => void;
 	readonly onNameChange: (name: string) => void;
 	readonly onSubmit: (name: string) => void;
-	/** Shown while the field is empty, such as an automatic name that stays until one is typed. */
+	/** Shown while the field is empty: what to type, or an automatic name that stays until then. */
 	readonly placeholder?: string | undefined;
 	readonly submitLabel: string;
 	/** Names the only field too, so the field has no label of its own. */

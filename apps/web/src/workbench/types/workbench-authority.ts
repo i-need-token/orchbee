@@ -179,12 +179,12 @@ export type WorkbenchAuthorityCreation =
 			readonly type: 'workspace-created';
 			readonly directoryId: string;
 			readonly projectId: string | null;
-	  }
-	| {
-			readonly type: 'project-created';
-			readonly path: string;
-			readonly projectName: string;
 	  };
+
+/** A new Project, which has no Workspace yet. */
+export interface WorkbenchAuthorityProjectReceipt {
+	readonly projectId: string;
+}
 
 /** A Tab with its first terminal, committed as one change. */
 export interface WorkbenchAuthorityTabCreation {
@@ -773,6 +773,11 @@ export interface WorkbenchAuthority {
 		context: WorkbenchAuthorityContext,
 		creation: WorkbenchAuthorityCreation,
 	): Promise<ActionResult<WorkbenchProjectCreationReceipt>>;
+	/** Makes a Project without any Workspace, after the Projects there are. */
+	createProject(
+		context: WorkbenchAuthorityContext,
+		name: string,
+	): Promise<ActionResult<WorkbenchAuthorityProjectReceipt>>;
 	/** A completed creation without a receipt exists, but this Client can no longer read it. */
 	createChildTerminal(
 		context: WorkbenchAuthorityContext,

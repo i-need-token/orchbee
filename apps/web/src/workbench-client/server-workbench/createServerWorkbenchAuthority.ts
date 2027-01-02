@@ -12,6 +12,7 @@ import type {
 	WorkbenchAuthorityCreation,
 	WorkbenchAuthorityMachineChange,
 	WorkbenchAuthorityPanelTerminalReceipt,
+	WorkbenchAuthorityProjectReceipt,
 	WorkbenchAuthoritySplitRatioChange,
 	WorkbenchAuthorityTabReceipt,
 	WorkbenchConfiguredCommands,
@@ -385,12 +386,6 @@ function launchPlan(
 	defaultPlace: WorkspacePlace,
 ): WorkspaceLaunchPlan | null {
 	switch (creation.type) {
-		case 'project-created':
-			return {
-				directory: creation.path,
-				machine: null,
-				placement: { kind: 'new-project', label: creation.projectName },
-			};
 		case 'workspace-created-at-path':
 			return {
 				directory: creation.path,
@@ -630,6 +625,20 @@ export function createServerWorkbenchAuthority({
 			);
 			return namingServerRefusedMachine(result, machine);
 		},
+		createProject: async (context, name) =>
+			serverWorkbenchResult<WorkbenchAuthorityProjectReceipt>(
+				context,
+				await session.submit(() =>
+					handOverServerWorkbenchAction(
+						context,
+						readServerWorkbenchAction({ kind: 'project.create', label: name }),
+					),
+				),
+				(outcome) =>
+					outcome.kind === 'project-created'
+						? { kind: 'completed', value: { projectId: outcome.projectId } }
+						: { failure: { code: 'unexpected-outcome' }, kind: 'failed' },
+			),
 		createChildTerminal: async (context, creation) => {
 			if (creation.agentStart !== undefined && !childTerminalActions)
 				return { kind: 'unsupported' };
